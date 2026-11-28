@@ -61,3 +61,21 @@ export function Text({
     />
   );
 }
+
+export type MutedProps = ComponentProps<"span">;
+
+/**
+ * The small grey words beside or under the main ones: a count, a date, a source, a total
+ * ("3 Entwürfe", "seit 12. November"). It is a `span` in the small muted type with tabular digits,
+ * so it can stand inside a line, a table cell or a heading's row and its numbers keep their width
+ * as they change. For a paragraph of its own use `Text size="sm" tone="muted"`.
+ */
+export function Muted({ className, ...props }: MutedProps) {
+  return (
+    <span
+      data-slot="muted"
+      className={cn("text-sm text-fg-muted tabular-nums", className)}
+      {...props}
+    />
+  );
+}
