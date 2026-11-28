@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Text } from "./text";
+import { Muted, Text } from "./text";
 
 const meta = {
   title: "Components/Text",
@@ -33,6 +33,28 @@ export const Sizes: Story = {
       <Text numeric weight="semibold" tone="strong">
         4.280,00 €
       </Text>
+    </div>
+  ),
+};
+
+/** `Muted` beside the main words, inside a line and under a figure. */
+export const MutedLine: Story = {
+  parameters: { visual: { viewport: { width: 480, height: 220 } } },
+  render: () => (
+    <div className="flex max-w-md flex-col gap-4">
+      <Text>
+        Angebot für die Bäckerei Kornprobst <Muted>· 3 Entwürfe</Muted>
+      </Text>
+      <div className="flex items-baseline justify-between gap-4">
+        <Text numeric weight="semibold" tone="strong">
+          4.280,00 €
+        </Text>
+        <Muted>seit 12. November 2026</Muted>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Text tone="strong">1.204 Aufrufe</Text>
+        <Muted>davon 312 von Suchmaschinen</Muted>
+      </div>
     </div>
   ),
 };
