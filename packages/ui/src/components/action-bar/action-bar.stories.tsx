@@ -187,10 +187,11 @@ export const Phone: Story = {
 };
 
 /**
- * The keys on a phone, as a test (the story tests run at a phone's width): each shows its symbol
- * alone, is named by its words, and shows them in a tooltip when pointed at or reached with Tab.
+ * The keys on a phone, as a test (it runs at a phone's width): each shows its symbol alone, is
+ * named by its words, and shows them in a tooltip when pointed at.
  */
 export const PhoneKeys: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
   render: () => <Selection start={["2026-0421"]} narrow />,
   play: async ({ canvas, userEvent, step }) => {
     const send = canvas.getByRole("button", { name: "Senden" });
