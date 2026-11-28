@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { itemAcross, type ItemBox, rangeOf } from "./use-selection";
+import { itemAcross, type ItemBox, rangeOf, withRun } from "./use-selection";
 
 /** A tile 160 wide and 200 high at a column and a row of a grid with 12px gaps. */
 const tile = (id: string, column: number, top: number, height = 200): ItemBox => ({
@@ -67,5 +67,26 @@ describe("rangeOf", () => {
   it("is only the end where the start is gone", () => {
     expect(rangeOf(ids, "gone", "c")).toEqual(["c"]);
     expect(rangeOf(ids, "c", "gone")).toEqual([]);
+  });
+});
+
+describe("withRun", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+
+  it("adds the run to what is chosen, in the order shown", () => {
+    expect(withRun(ids, ["e"], "b", "c")).toEqual(["b", "c", "e"]);
+    expect(withRun(ids, ["a", "d"], "d", "b")).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("never takes anything away", () => {
+    expect(withRun(ids, ["a", "b", "c"], "b", "b")).toEqual(["a", "b", "c"]);
+  });
+
+  it("adds only the end where the start is gone", () => {
+    expect(withRun(ids, ["a"], "gone", "c")).toEqual(["a", "c"]);
+  });
+
+  it("drops what is no longer shown", () => {
+    expect(withRun(ids, ["gone", "a"], "d", "e")).toEqual(["a", "d", "e"]);
   });
 });

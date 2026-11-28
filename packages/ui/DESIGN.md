@@ -1142,6 +1142,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   Ctrl and an arrow moves without choosing, Space adds or takes away, Cmd or Ctrl and A takes
   all, Enter opens, Escape lets go of all, and with nothing chosen leaves Escape to the page.
   Keys in a field inside an item stay the field's. What is chosen rises in an `ActionBar`.
+  A list or gallery that is looked through rather than worked in (`mode="browse"`) turns this
+  around: a click opens, the arrows only move the focus, and choosing is begun on purpose (Cmd
+  or Ctrl and a click, the mark, Space). While anything is chosen every click adds or takes
+  away, and a double click opens nothing. Shift adds the run from the last choice and never
+  takes anything away, with a click or an arrow, the one rule for every browsed page. It came
+  from the hub's CDN, links and images pages (Claude, 2026-11-28; Justin to confirm).
 - **FileDropArea** takes files where they are let go: a card of a file browser, dropped from the
   system or pasted while the focus is inside it. While files hang over it, it takes the field's
   halo on `snap` and a plate fades in in its middle that says where they will go („In
