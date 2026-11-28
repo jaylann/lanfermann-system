@@ -27,7 +27,12 @@ import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
-import { fieldShellGrowing, focusFieldControl } from "@/internal/field";
+import {
+  fieldShellDock,
+  fieldShellDockFocus,
+  fieldShellGrowing,
+  focusFieldControl,
+} from "@/internal/field";
 import { StopGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
@@ -89,6 +94,19 @@ export type PromptInputProps = Omit<
   /** The largest size a file may have, in bytes. */
   maxSize?: number;
   disabled?: boolean;
+  /**
+   * What the field is cut as. `field` (the default): a socket in the page, like every text
+   * field. `dock`: one raised surface that floats over the page it belongs to, like an
+   * `ActionBar`, for a composer docked at the foot of a list or a grid. The page places it
+   * (`sticky bottom-0`, a width); a toast is kept off it with `useToasterLift`.
+   */
+  surface?: "field" | "dock";
+  /**
+   * For a `dock`: with the caret in it, wear the accent's edge and a field's halo, as a `field`
+   * always does. Off by default: the caret alone says that the dock is typed into, and the
+   * surface stays as it is. A file hanging over the dock shows the halo either way.
+   */
+  focusHalo?: boolean;
 };
 
 /**
@@ -122,6 +140,8 @@ export function PromptInput({
   accept,
   maxSize,
   disabled = false,
+  surface = "field",
+  focusHalo = false,
   className,
   children,
   ...props
@@ -205,6 +225,7 @@ export function PromptInput({
     <PromptContext value={context}>
       <form
         data-slot="prompt-input"
+        data-surface={surface}
         data-running={running ? "" : undefined}
         data-dragging={dragging ? "" : undefined}
         className={cn("w-full min-w-0", className)}
@@ -249,9 +270,12 @@ export function PromptInput({
           // The field eases to a new height with its text held at its foot: the line being
           // typed is there from its first frame, and only the top edge moves.
           className={cn(
-            fieldShellGrowing,
+            surface === "dock" ? fieldShellDock : fieldShellGrowing,
+            surface === "dock" && focusHalo && fieldShellDockFocus,
             "flex flex-col justify-end rounded-xl [--field-pad:0.75rem] [--field-radius:var(--radius-xl)]",
-            "in-data-dragging:depth-field-focus",
+            surface === "dock"
+              ? "in-data-dragging:depth-dock-focus"
+              : "in-data-dragging:depth-field-focus",
           )}
           // A grid (its areas are in assistant.css); as a utility, so it beats Grow's own box.
           contentClassName="grid p-1"
