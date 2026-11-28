@@ -93,6 +93,11 @@ export {
 } from "./components/checkbox-group/checkbox-group";
 export { Chip, type ChipProps } from "./components/chip/chip";
 export { ChipGroup, type ChipGroupProps } from "./components/chip/chip-group";
+export {
+  ChoiceDialog,
+  type ChoiceDialogAnswer,
+  type ChoiceDialogProps,
+} from "./components/choice-dialog/choice-dialog";
 export { Code } from "./components/code/code";
 export { CodeBlock, type CodeBlockProps } from "./components/code-block/code-block";
 export {
@@ -768,7 +773,7 @@ export {
   type TabsPanelsProps,
   type TabsProps,
 } from "./components/tabs/tabs";
-export { Text, type TextProps } from "./components/text/text";
+export { Muted, type MutedProps, Text, type TextProps } from "./components/text/text";
 export { Textarea, type TextareaProps } from "./components/textarea/textarea";
 export {
   ThemeMenuItems,
