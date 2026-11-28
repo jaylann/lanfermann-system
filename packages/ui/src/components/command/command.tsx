@@ -20,7 +20,6 @@ import { useGround } from "@/components/ground/ground";
 import { Grow } from "@/components/grow/grow";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
-import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { Shortcut, useShortcut } from "@/components/shortcut/shortcut";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { overlayBackdrop } from "@/internal/overlay";
@@ -36,8 +35,8 @@ export type CommandEntry = {
   /**
    * What leads up to the label, muted, on the same line: the folders above a folder
    * („Bewerbung / Check24 / 2026 / “, with its separator and space). Where the row is too
-   * narrow for both it gives way first, from its start, so the label and the nearest of what
-   * leads to it stay readable. It is typed against together with the label.
+   * narrow for both it gives way first, cut at its end with an ellipsis, so the label stays
+   * readable. It is typed against together with the label.
    */
   prefix?: string;
   /** Stands before the label. Give every entry of a list one or none. */
@@ -411,65 +410,23 @@ export function CommandInput({ className, placeholder, onKeyDown, ...props }: Co
 }
 
 /**
- * How a prefix gives way where the row is too narrow for it and the label. `start`: it keeps its
- * end and fades out at its start, so the nearest of what leads to the label stays
- * („…eck24 / 2026 / Zweitgespräch“). `end`: it is cut at its end with an ellipsis, as text
- * usually is („Bewerbung / Che… Zweitgespräch“), which loses the separator before the label.
- */
-const PREFIX_GIVES_WAY: "start" | "end" = "start";
-
-/** The prefix, cut at its end: one line with an ellipsis. */
-function PrefixCutAtEnd({ text }: { text: string }) {
-  return (
-    <span
-      data-slot="command-item-prefix"
-      className="min-w-0 truncate whitespace-pre text-fg-muted group-data-disabled:text-on-disabled"
-    >
-      {text}
-    </span>
-  );
-}
-
-/**
- * The prefix, keeping its end. A box read from the right starts scrolled to its end, so what
- * does not fit leaves at the left, where the library's own fade says that more came before
- * (`scroll-fade.css`); a box that fits has no fade.
- */
-function PrefixFadingAtStart({ text }: { text: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  useScrollEdges(box, "x", text);
-  return (
-    <span
-      ref={box}
-      dir="rtl"
-      data-slot="command-item-prefix"
-      data-scroll-fade="x"
-      // The fade's side is named here: the stylesheet tells a box read from the right by its
-      // language, and this one has none of its own.
-      className="min-w-0 overflow-hidden whitespace-pre text-fg-muted [--scroll-fade-size:1.5rem] [--scroll-fade-to:left] group-data-disabled:text-on-disabled"
-    >
-      <span dir="ltr" className="inline-block">
-        {text}
-      </span>
-    </span>
-  );
-}
-
-/**
- * A label with what leads up to it, on one line: the prefix is muted and gives way first, the
- * label keeps its whole width for as long as the row has it and is cut at its end only when
- * even it does not fit.
+ * A label with what leads up to it, on one line: the prefix is muted and gives way first, cut at
+ * its end with an ellipsis as text usually is („Bewerbungen / Che… Zweitgespräch“; Justin,
+ * 2026-11-28, chosen over a prefix that keeps its end and fades out at its start). The label
+ * keeps its whole width for as long as the row has it and is cut at its end only when even it
+ * does not fit.
  */
 function CommandPath({ prefix, label }: { prefix: string; label: string }) {
-  // Cut at its end, the prefix loses its last space to the ellipsis: that one goes with the label.
-  const lead = PREFIX_GIVES_WAY === "start" ? prefix : prefix.trimEnd();
+  // The prefix loses its last space to the ellipsis: that one goes with the label.
+  const lead = prefix.trimEnd();
   return (
     <span data-slot="command-item-path" className="flex min-w-0 flex-1 overflow-hidden">
-      {PREFIX_GIVES_WAY === "start" ? (
-        <PrefixFadingAtStart text={lead} />
-      ) : (
-        <PrefixCutAtEnd text={lead} />
-      )}
+      <span
+        data-slot="command-item-prefix"
+        className="min-w-0 truncate whitespace-pre text-fg-muted group-data-disabled:text-on-disabled"
+      >
+        {lead}
+      </span>
       <span data-slot="command-item-label" className="max-w-full shrink-0 truncate whitespace-pre">
         {prefix.slice(lead.length)}
         {label}

@@ -311,8 +311,8 @@ export const Paths: Story = {
 };
 
 /**
- * The same in a narrow window: a path gives way from its start, so the folder's own name and
- * the nearest folders above it stay; only a name too long for the row is cut at its end.
+ * The same in a narrow window: a path gives way first, cut at its end with an ellipsis, so the
+ * folder's own name stays whole; only a name too long for the row is cut as well.
  */
 export const PathsNarrow: Story = {
   name: "Paths, narrow",
