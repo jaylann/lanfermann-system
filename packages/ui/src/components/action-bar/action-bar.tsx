@@ -4,12 +4,15 @@ import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 
 import { Button, type ButtonProps } from "@/components/button/button";
+import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { useToasterLift } from "@/components/toast/toaster-lift";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
 export type ActionBarProps = Omit<ComponentProps<"div">, "children"> & {
@@ -195,21 +198,68 @@ export function ActionBar({
 /** `Omit` that keeps a union a union: a button is named either by its words or by `aria-label`. */
 type Without<Props, Key extends PropertyKey> = Props extends unknown ? Omit<Props, Key> : never;
 
-export type ActionBarButtonProps = Without<ButtonProps, "variant" | "size">;
+/** An action given as its symbol and words, which the button lays out itself. */
+type Labelled = {
+  /** The action's symbol: 14px before the words, 16px alone where the bar is narrow. */
+  icon: IconSvgElement;
+  /** The action's words ("Als PDF herunterladen"); its name and tooltip where the bar is narrow. */
+  label: string;
+  children?: never;
+  iconOnly?: never;
+  "aria-label"?: never;
+};
+
+export type ActionBarButtonProps =
+  | Without<ButtonProps, "variant" | "size">
+  | (Without<ButtonProps, "variant" | "size" | "children" | "iconOnly" | "aria-label"> & Labelled);
+
+/** Below this width the bar is narrow: Tailwind's `sm`, where a phone ends. */
+const NARROW = "(max-width: 39.98rem)";
 
 /**
- * One action on the selection: a quiet button on the bar, with a 14px symbol before its words
- * if it helps. Where the bar is narrow (a phone), `iconOnly` leaves the symbol alone and
- * `aria-label` names it. The one that cannot be undone goes last, and is confirmed in an
- * `AlertDialog`.
+ * One action on the selection: a quiet button on the bar. Give it `icon` and `label` and it
+ * lays itself out: the 14px symbol before the words, and where the bar is narrow (a phone) the
+ * symbol alone, named by the words for assistive tech and in a tooltip. Or compose it yourself:
+ * the words, with a 14px symbol before them if it helps, or `iconOnly` with `aria-label`.
+ * The one that cannot be undone goes last, and is confirmed in an `AlertDialog`.
  */
-export function ActionBarButton({ className, disabled, ...props }: ActionBarButtonProps) {
+export function ActionBarButton(props: ActionBarButtonProps) {
+  if ("label" in props && props.label !== undefined) return <LabelledButton {...props} />;
+  const { className, disabled, ...rest } = props;
   return (
     <ToolbarPrimitive.Button
       data-slot="action-bar-button"
       // The toolbar keeps a disabled action in reach of the arrow keys and says that it is one.
       disabled={disabled}
-      render={<Button size="sm" variant="quiet" {...props} className={cn("shrink-0", className)} />}
+      render={<Button size="sm" variant="quiet" {...rest} className={cn("shrink-0", className)} />}
     />
+  );
+}
+
+/**
+ * The laid-out form. Before the window is known (on the server, while hydrating) it has the
+ * words: most windows are wide, and a phone swaps to the symbol as soon as it hydrates.
+ */
+function LabelledButton({
+  icon,
+  label,
+  ...props
+}: Without<ButtonProps, "variant" | "size" | "children" | "iconOnly" | "aria-label"> & Labelled) {
+  const narrow = useMediaQuery(NARROW);
+  if (!narrow) {
+    return (
+      <ActionBarButton {...props}>
+        <Icon icon={icon} size={14} />
+        {label}
+      </ActionBarButton>
+    );
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<ActionBarButton {...props} iconOnly aria-label={label} />}>
+        <Icon icon={icon} size={16} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -48,7 +48,7 @@ const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR"
 type SelectionProps = {
   /** The rows that are ticked when the story opens. */
   start?: readonly string[];
-  /** A narrow window: the actions are symbols alone. */
+  /** A narrow window: the table leaves out a column (the actions turn to symbols by themselves). */
   narrow?: boolean;
   /** What the bar is cut from: the dark sheet (the default) or the light one. */
   ground?: ActionBarProps["ground"];
@@ -112,34 +112,9 @@ function Selection({ start = [], narrow = false, ground, listeners }: SelectionP
         onClear={() => setSelected([])}
         {...listeners}
       >
-        {narrow ? (
-          <>
-            <ActionBarButton iconOnly aria-label="Senden">
-              <Icon icon={SentIcon} size={16} />
-            </ActionBarButton>
-            <ActionBarButton iconOnly aria-label="Als PDF herunterladen">
-              <Icon icon={Download01Icon} size={16} />
-            </ActionBarButton>
-            <ActionBarButton iconOnly aria-label="Löschen">
-              <Icon icon={Delete02Icon} size={16} />
-            </ActionBarButton>
-          </>
-        ) : (
-          <>
-            <ActionBarButton>
-              <Icon icon={SentIcon} size={14} />
-              Senden
-            </ActionBarButton>
-            <ActionBarButton>
-              <Icon icon={Download01Icon} size={14} />
-              Als PDF herunterladen
-            </ActionBarButton>
-            <ActionBarButton>
-              <Icon icon={Delete02Icon} size={14} />
-              Löschen
-            </ActionBarButton>
-          </>
-        )}
+        <ActionBarButton icon={SentIcon} label="Senden" />
+        <ActionBarButton icon={Download01Icon} label="Als PDF herunterladen" />
+        <ActionBarButton icon={Delete02Icon} label="Löschen" />
       </ActionBar>
     </div>
   );
@@ -202,10 +177,44 @@ export const Many: Story = {
   parameters: { visual: { viewport: { width: 760, height: 140 } } },
 };
 
-/** On a phone: 8px off the edges, above the home indicator, and the actions as symbols alone. */
+/**
+ * On a phone: 8px off the edges, above the home indicator, and the actions as symbols alone,
+ * each named by its words and showing them in a tooltip.
+ */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 520 } } },
   render: () => <Selection start={["2026-0421", "2026-0418", "2026-0412"]} narrow />,
+};
+
+/**
+ * The keys on a phone, as a test (it runs at a phone's width): each shows its symbol alone, is
+ * named by its words, and shows them in a tooltip when pointed at.
+ */
+export const PhoneKeys: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => <Selection start={["2026-0421"]} narrow />,
+  play: async ({ canvas, userEvent, step }) => {
+    const send = canvas.getByRole("button", { name: "Senden" });
+
+    await step("a key shows its symbol alone and is named by its words", async () => {
+      await expect(send).toHaveTextContent(/^$/);
+      await expect(send).toHaveAttribute("aria-label", "Senden");
+    });
+
+    await step("pointed at, it shows its words in a tooltip", async () => {
+      await userEvent.hover(send);
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent("Senden"),
+      );
+      await userEvent.unhover(send);
+    });
+
+    await step("the arrows still move between the keys", async () => {
+      send.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(canvas.getByRole("button", { name: "Als PDF herunterladen" })).toHaveFocus();
+    });
+  },
 };
 
 /** A toast that tells of the last thing done, there from the start and until it is dismissed. */
