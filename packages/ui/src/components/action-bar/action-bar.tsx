@@ -10,6 +10,7 @@ import { useToasterLift } from "@/components/toast/toaster-lift";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
+import { useLocale } from "@/locale/locale";
 
 export type ActionBarProps = Omit<ComponentProps<"div">, "children"> & {
   /** There is a selection: the bar shows. */
@@ -70,10 +71,10 @@ const places = {
 export function ActionBar({
   open,
   count,
-  countLabel = () => "ausgewählt",
+  countLabel,
   onClear,
-  clearLabel = "Auswahl aufheben",
-  "aria-label": label = "Auswahl",
+  clearLabel,
+  "aria-label": label,
   position = "fixed",
   ground = "ink",
   className,
@@ -81,6 +82,7 @@ export function ActionBar({
   ref,
   ...props
 }: ActionBarProps) {
+  const { messages } = useLocale();
   // A toast must not cover the bar: while it is open at the window's foot, the stack of the
   // `Toaster` stands above it.
   const bar = useRef<HTMLDivElement>(null);
@@ -121,7 +123,7 @@ export function ActionBar({
         data-slot="action-bar"
         data-theme={ground}
         data-open={open ? "" : undefined}
-        aria-label={label}
+        aria-label={label ?? messages.actionBar.label}
         // Unseen, it is out of reach of the keyboard and of assistive tech as well.
         inert={!open}
         onFocus={(event) => {
@@ -147,7 +149,9 @@ export function ActionBar({
           className="flex shrink-0 items-center gap-1.5 pr-2 font-medium whitespace-nowrap"
         >
           <RollingNumber key={arrivals} value={open ? count : last} />
-          <span className="text-fg-body">{countLabel(open ? count : last)}</span>
+          <span className="text-fg-body">
+            {countLabel ? countLabel(open ? count : last) : messages.actionBar.count}
+          </span>
         </p>
         <ToolbarPrimitive.Separator
           data-slot="action-bar-separator"
@@ -170,7 +174,7 @@ export function ActionBar({
               iconOnly
               size="sm"
               variant="quiet"
-              aria-label={clearLabel}
+              aria-label={clearLabel ?? messages.actionBar.clear}
               className="ml-1 shrink-0 text-fg-muted"
             />
           }

@@ -5,6 +5,7 @@ import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import { chartFormat } from "@/internal/chart/format";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 export type SegmentedBarItem = {
   name: string;
@@ -54,13 +55,14 @@ export function SegmentedBar({
   label,
   size = "thin",
   format,
-  locale = "de-DE",
+  locale,
   legend = true,
   drawIn = true,
   className,
   ...props
 }: SegmentedBarProps) {
-  const numbers = chartFormat(locale, format);
+  const { tag } = useLocale();
+  const numbers = chartFormat(locale ?? tag, format);
   const [active, setActive] = useState<string | null>(null);
   const bar = useRef<HTMLDivElement>(null);
 
