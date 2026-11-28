@@ -925,7 +925,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   Beside a sidebar it stands in the page's own column (`position="sticky"`). It is cut like a
   key that floats (`depth-dock`): a key's glossy face, edge, top light and lip, over a long, wide
   shadow, so it reads as a machined part above the list rather than a sheet.
-  A toast that shows meanwhile stands above the bar (see Toasts).
+  A toast that shows meanwhile stands above the bar (see Toasts). An action given as its symbol
+  and words (`icon`, `label`) lays itself out: the words beside a 14px symbol, and below 40rem the
+  16px symbol alone, named by the words and showing them in a tooltip.
 - **Stat** is a figure: what it is (small, muted), the figure (24px, tabular digits, never
   broken over two lines) and how it changed. Several stand in a **StatGroup**: one row with
   hairlines only between the figures (the grid clips the ones before the first of each line),
