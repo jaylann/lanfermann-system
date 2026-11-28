@@ -605,10 +605,12 @@ export {
   type SelectFieldProps,
 } from "./components/select-field/select-field";
 export {
+  type ItemBox,
   type Selection,
   type SelectionContainerProps,
   type SelectionItemProps,
   type SelectionLayout,
+  type SelectionMode,
   useSelection,
   type UseSelectionOptions,
 } from "./components/selection/use-selection";

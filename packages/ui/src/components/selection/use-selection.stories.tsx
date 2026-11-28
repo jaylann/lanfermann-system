@@ -7,10 +7,12 @@ import {
   PencilEdit02Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 
 import { ActionBar, ActionBarButton } from "@/components/action-bar/action-bar";
 import { kindOf } from "@/components/attachment/kinds";
+import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import {
   ContextMenu,
@@ -35,7 +37,7 @@ import {
   TableRow,
 } from "@/components/table/table";
 
-import { useSelection } from "./use-selection";
+import { type SelectionMode, useSelection, type UseSelectionOptions } from "./use-selection";
 
 const meta = {
   title: "Components/Selection",
@@ -77,13 +79,24 @@ function Actions({ count, onClear }: { count: number; onClear: () => void }) {
 function Files({
   initial = [],
   onOpen,
+  mode,
+  across,
   className = "",
 }: {
   initial?: string[];
   onOpen?: (id: string) => void;
+  mode?: SelectionMode;
+  across?: UseSelectionOptions["across"];
   className?: string;
 }) {
-  const selection = useSelection({ ids: IDS, defaultSelected: initial, layout: "grid", onOpen });
+  const selection = useSelection({
+    ids: IDS,
+    defaultSelected: initial,
+    layout: "grid",
+    onOpen,
+    mode,
+    across,
+  });
   const tile = (entry: (typeof ENTRIES)[number]) => {
     const { id, folder, ...rest } = entry;
     return (
@@ -432,5 +445,148 @@ export const WithMenu: Story = {
       await expect(hero).toHaveAttribute("aria-selected", "true");
       await expect(thumbnail).toHaveAttribute("aria-selected", "false");
     });
+  },
+};
+
+/** Which tiles are chosen, by id, in the order shown. */
+const chosenIn = (canvas: { getAllByRole: (role: string) => HTMLElement[] }) =>
+  canvas
+    .getAllByRole("row")
+    .filter((row) => row.getAttribute("aria-selected") === "true")
+    .map((row) => row.dataset.selectionItem);
+
+/**
+ * `mode="browse"`, as a test: a gallery that is looked through. A click opens, the arrows only
+ * move, and choosing is begun on purpose; while anything is chosen every click adds or takes
+ * away, and Shift adds the run from the last choice.
+ */
+export const Browse: Story = {
+  render: () => <Files mode="browse" onOpen={opened} className="w-[44rem]" />,
+  play: async ({ canvas, userEvent, step }) => {
+    opened.mockClear();
+    const tile = (name: RegExp) => canvas.getByRole("row", { name });
+    const chosen = () => chosenIn(canvas);
+
+    await step("a click opens the tile and chooses nothing", async () => {
+      await userEvent.click(tile(/hero/));
+      await expect(opened).toHaveBeenCalledWith("hero");
+      await expect(chosen()).toEqual([]);
+    });
+    await step("the arrows move the focus and choose nothing", async () => {
+      tile(/badges/).focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(tile(/entwürfe/)).toHaveFocus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(tile(/thumbnail/)).toHaveFocus();
+      await expect(chosen()).toEqual([]);
+    });
+    await step("Space chooses the tile with the focus", async () => {
+      await userEvent.keyboard(" ");
+      await expect(chosen()).toEqual(["thumbnail"]);
+    });
+    await step("Shift and an arrow adds the way along", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}");
+      await expect(tile(/building-gbar\.svg/)).toHaveFocus();
+      await expect(chosen()).toEqual(["thumbnail", "badge", "logo"]);
+    });
+    await step("a plain arrow moves on and keeps what is chosen", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(chosen()).toEqual(["thumbnail", "badge", "logo"]);
+    });
+    opened.mockClear();
+    await step("while choosing, a click adds a tile and opens nothing", async () => {
+      await userEvent.click(tile(/teaser/));
+      await expect(chosen()).toEqual(["thumbnail", "badge", "logo", "teaser"]);
+      await expect(opened).not.toHaveBeenCalled();
+    });
+    await step("a second click takes it away, and a double click opens nothing", async () => {
+      await userEvent.click(tile(/teaser/));
+      await expect(chosen()).toEqual(["thumbnail", "badge", "logo"]);
+      await userEvent.dblClick(tile(/hero/));
+      await expect(opened).not.toHaveBeenCalled();
+      await expect(chosen()).toEqual(["thumbnail", "badge", "logo"]);
+    });
+    await step("Shift and a click adds the run from the last choice", async () => {
+      // The last choice was hero's second press, which took it away again: the run starts there.
+      await userEvent.keyboard("{Shift>}");
+      await userEvent.click(tile(/Angebot/));
+      await userEvent.keyboard("{/Shift}");
+      await expect(chosen()).toEqual(["hero", "thumbnail", "badge", "logo", "angebot"]);
+    });
+    await step("Escape lets go, and a click opens again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await expect(chosen()).toEqual([]);
+      await userEvent.click(tile(/archiv/));
+      await expect(opened).toHaveBeenCalledWith("archiv");
+    });
+    await step("Cmd and a click begins choosing", async () => {
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(tile(/preise/i));
+      await userEvent.keyboard("{/Meta}");
+      await expect(chosen()).toEqual(["preise"]);
+    });
+  },
+};
+
+/** A grid whose second file can be hidden and shown again, the way the trash takes and gives. */
+function Restoring() {
+  const [hidden, setHidden] = useState(false);
+  const ids = hidden ? IDS.filter((id) => id !== "thumbnail") : IDS;
+  const selection = useSelection({ ids, defaultSelected: ["thumbnail", "badge"], layout: "grid" });
+  return (
+    <div className="flex w-[44rem] flex-col items-start gap-4">
+      <Button onClick={() => setHidden(!hidden)}>
+        {hidden ? "Aus dem Papierkorb holen" : "In den Papierkorb"}
+      </Button>
+      <FileGrid aria-label="Dateien" {...selection.containerProps}>
+        <FileGridSection label="Dateien">
+          {FILES.filter(({ id }) => ids.includes(id)).map(({ id, ...rest }) => (
+            <FileTile
+              key={id}
+              variant="file"
+              {...rest}
+              selected={selection.isSelected(id)}
+              {...selection.itemProps(id)}
+            />
+          ))}
+        </FileGridSection>
+      </FileGrid>
+    </div>
+  );
+}
+
+/** An item that leaves and comes back (to the trash and out again) comes back unchosen. */
+export const Restored: Story = {
+  render: () => <Restoring />,
+  play: async ({ canvas, userEvent, step }) => {
+    const chosen = () => chosenIn(canvas);
+    await step("two are chosen", async () => {
+      await expect(chosen()).toEqual(["thumbnail", "badge"]);
+    });
+    await step("one goes to the trash and comes back unchosen", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "In den Papierkorb" }));
+      await waitFor(() => expect(chosen()).toEqual(["badge"]));
+      await userEvent.click(canvas.getByRole("button", { name: "Aus dem Papierkorb holen" }));
+      await waitFor(() => expect(canvas.getByRole("row", { name: /thumbnail/ })).toBeVisible());
+      await expect(chosen()).toEqual(["badge"]);
+    });
+  },
+};
+
+/** Up and down by a rule of the page's own: here five places along, as a masonry might count. */
+const fiveAlong: UseSelectionOptions["across"] = (boxes, from, direction) => {
+  const index = boxes.findIndex((box) => box.id === from);
+  return boxes[index + (direction === "down" ? 5 : -5)]?.id ?? null;
+};
+
+/** A grid without rows brings its own way up and down (`across`), as a test. */
+export const OwnAcross: Story = {
+  render: () => <Files mode="browse" across={fiveAlong} className="w-[44rem]" />,
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("row", { name: /hero/ }).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(canvas.getByRole("row", { name: /Preise/ })).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(canvas.getByRole("row", { name: /hero/ })).toHaveFocus();
   },
 };
