@@ -18,6 +18,7 @@ import { disclosureChevron, disclosurePanel } from "@/internal/disclosure";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { renderAs } from "@/internal/render-as";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -155,13 +156,14 @@ export function SideNavTreeItem({
   open,
   defaultOpen,
   onOpenChange,
-  toggleLabel = "Unterordner",
+  toggleLabel,
   contextMenu,
   render,
   className,
   children,
   ...props
 }: SideNavTreeItemProps) {
+  const { messages } = useLocale();
   const inherited = use(DepthContext);
   const level = depth ?? inherited;
   const id = useId();
@@ -216,7 +218,7 @@ export function SideNavTreeItem({
         <CollapsiblePrimitive.Trigger
           id={toggleId}
           data-slot="side-nav-tree-toggle"
-          aria-label={toggleLabel}
+          aria-label={toggleLabel ?? messages.sideNavTree.toggle}
           aria-labelledby={`${toggleId} ${nameId}`}
           className={cn(
             "group touch-target absolute top-1.5 z-10 flex size-5 items-center justify-center rounded-xs",

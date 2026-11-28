@@ -408,6 +408,14 @@ const german = {
     /** What the picture under the pointer says for this many dragged items. */
     items: (count: number) => (count === 1 ? "1 Datei" : `${count} Dateien`),
   },
+  selectField: {
+    /** Shown in the select while nothing is chosen. */
+    placeholder: "Bitte wählen",
+  },
+  sideNavTree: {
+    /** The name of the chevron that folds a row's children. */
+    toggle: "Unterordner",
+  },
   tracker: {
     /** What assistive tech calls the strip. */
     role: "Verlauf",
@@ -762,6 +770,12 @@ export const en: Messages = {
   },
   fileDropArea: {
     items: (count) => (count === 1 ? "1 file" : `${count} files`),
+  },
+  selectField: {
+    placeholder: "Please choose",
+  },
+  sideNavTree: {
+    toggle: "Subfolders",
   },
   tracker: {
     role: "History",

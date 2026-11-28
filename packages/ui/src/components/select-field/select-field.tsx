@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   type SelectTriggerProps,
 } from "@/components/select/select";
+import { Localized } from "@/locale/localized";
 
 import { SelectFieldError } from "./select-field-error";
 
@@ -119,7 +120,8 @@ export function SelectField({
   required,
   requiredMessage,
   disabled,
-  placeholder = "Bitte wählen",
+  // A client leaf says it in the provider's language: this file stays server-safe.
+  placeholder = <Localized ns="selectField" name="placeholder" />,
   size,
   defaultOpen,
   modal,
