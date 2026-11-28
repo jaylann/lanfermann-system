@@ -70,7 +70,30 @@ export type PaginationProps = Omit<ComponentProps<"nav">, "children"> & {
   previousLabel?: string;
   /** The name of the arrow that goes one page on. */
   nextLabel?: string;
+  /**
+   * For pages with steps inside them (a slide that builds up): the arrows step instead of
+   * turning the page, and this hears which way (`"previous"` or `"next"`). The caller moves
+   * through the steps, and on to the next page after the last, and sets `page` to match; the
+   * numbers still go straight to a page through `onPageChange`. The arrows are buttons then,
+   * also where the numbers are links. Name them for the step (`previousLabel`, `nextLabel`).
+   */
+  onStep?: (direction: StepDirection, event: MouseEvent<HTMLElement>) => void;
+  /**
+   * With `onStep`: which arrows lead anywhere. By default those the pages allow (not back from
+   * the first, not on from the last), which is wrong as soon as the first or last page has
+   * steps left: say it here. One that leads nowhere keeps its place and the focus, as always.
+   */
+  canStep?: Record<StepDirection, boolean>;
+  /**
+   * `always` (the default): the numbers in every width. `wide`: the numbers only from 40rem
+   * up, and below that the arrows alone, for a place that is narrow on a phone and says the
+   * position in a line of its own.
+   */
+  numbers?: "always" | "wide";
 };
+
+/** Which way an arrow goes. */
+export type StepDirection = "previous" | "next";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -114,6 +137,9 @@ export function Pagination({
   positionLabel,
   previousLabel,
   nextLabel,
+  onStep,
+  canStep,
+  numbers = "always",
   className,
   ...props
 }: PaginationProps) {
@@ -151,8 +177,33 @@ export function Pagination({
   const address = (to: number, off: boolean) =>
     off ? { role: "link", tabIndex: 0 } : { href: hrefOf(to) };
 
+  /** With `onStep`: what an arrow says and does, as `leads` does for a page. */
+  const steps = (direction: StepDirection, name: string) => {
+    const on = canStep ? canStep[direction] : direction === "previous" ? page > 1 : page < pages;
+    return {
+      off: !on,
+      says: {
+        "aria-label": name,
+        "aria-disabled": !on || undefined,
+        onClick: (event: MouseEvent<HTMLElement>) => {
+          if (on) onStep?.(direction, event);
+        },
+      },
+    };
+  };
+  const previousName = previousLabel ?? messages.pagination.previous;
+  const nextName = nextLabel ?? messages.pagination.next;
+
   if (variant === "compact") {
     const step = (to: number, name: string, glyph: ReactNode) => {
+      if (onStep) {
+        const { off, says } = steps(to < page ? "previous" : "next", name);
+        return (
+          <Button iconOnly disabled={off} focusableWhenDisabled {...says} aria-label={name}>
+            {glyph}
+          </Button>
+        );
+      }
       const { off, ...says } = leads(to, name);
       // A page with an address is a link, and a link is not drawn through `Button`: it takes
       // the key's look from the group's own recipe.
@@ -188,8 +239,8 @@ export function Pagination({
           {typeof position === "string" ? fill(position, page, pages) : position(page, pages)}
         </span>
         <ButtonGroup size="sm" aria-label={label ?? messages.pagination.label}>
-          {step(page - 1, previousLabel ?? messages.pagination.previous, <ChevronLeftGlyph />)}
-          {step(page + 1, nextLabel ?? messages.pagination.next, <ChevronRightGlyph />)}
+          {step(page - 1, previousName, <ChevronLeftGlyph />)}
+          {step(page + 1, nextName, <ChevronRightGlyph />)}
         </ButtonGroup>
       </nav>
     );
@@ -216,6 +267,24 @@ export function Pagination({
     "aria-disabled:pointer-events-none aria-disabled:text-on-disabled",
     focusRing,
   );
+  /** An arrow of the row: it turns the page, or with `onStep` steps. */
+  const arrowTo = (direction: StepDirection, children: ReactNode) => {
+    const name = direction === "previous" ? previousName : nextName;
+    if (onStep) {
+      return (
+        <button type="button" {...steps(direction, name).says} className={arrow}>
+          {children}
+        </button>
+      );
+    }
+    return go(direction === "previous" ? page - 1 : page + 1, {
+      label: name,
+      className: arrow,
+      children,
+    });
+  };
+  // Below 40rem, with `numbers="wide"`, the numbers, the gaps and the tint step aside.
+  const wideOnly = numbers === "wide" ? "max-sm:hidden" : "";
   return (
     <nav
       data-slot="pagination"
@@ -231,24 +300,21 @@ export function Pagination({
         className="relative isolate flex items-center gap-0.5 [--pagination-current:var(--lf-tint)] data-placed:[--pagination-current:transparent]"
       >
         <li>
-          {go(page - 1, {
-            label: previousLabel ?? messages.pagination.previous,
-            className: arrow,
-            children: (
-              <ChevronLeftGlyph
-                className={cn(lean, "motion-safe:group-hover/arrow:-translate-x-px")}
-              />
-            ),
-          })}
+          {arrowTo(
+            "previous",
+            <ChevronLeftGlyph
+              className={cn(lean, "motion-safe:group-hover/arrow:-translate-x-px")}
+            />,
+          )}
         </li>
         {pageRange(page, pages, siblings).map((entry, index) =>
           entry === GAP ? (
             // Keyed by its place: the gap before the current page and the one after it.
-            <li key={`gap-${index}`} aria-hidden className={cn(place, "text-fg-muted")}>
+            <li key={`gap-${index}`} aria-hidden className={cn(place, "text-fg-muted", wideOnly)}>
               <GapGlyph />
             </li>
           ) : (
-            <li key={entry}>
+            <li key={entry} className={wideOnly || undefined}>
               {go(entry, {
                 label: nameOf(entry),
                 className: cn(
@@ -265,22 +331,19 @@ export function Pagination({
           ),
         )}
         <li>
-          {go(page + 1, {
-            label: nextLabel ?? messages.pagination.next,
-            className: arrow,
-            children: (
-              <ChevronRightGlyph
-                className={cn(lean, "motion-safe:group-hover/arrow:translate-x-px")}
-              />
-            ),
-          })}
+          {arrowTo(
+            "next",
+            <ChevronRightGlyph
+              className={cn(lean, "motion-safe:group-hover/arrow:translate-x-px")}
+            />,
+          )}
         </li>
         <li
           ref={mark}
           aria-hidden
           role="presentation"
           data-slot="pagination-mark"
-          className="travels -z-10 rounded-md bg-tint"
+          className={cn("travels -z-10 rounded-md bg-tint", wideOnly)}
         />
       </ul>
     </nav>

@@ -4,7 +4,7 @@ import { expect } from "storybook/test";
 
 import { Text } from "@/components/text/text";
 
-import { Pagination, type PaginationProps } from "./pagination";
+import { Pagination, type PaginationProps, type StepDirection } from "./pagination";
 
 const meta = {
   title: "Components/Pagination",
@@ -192,4 +192,115 @@ export const Buttons: Story = {
       await expect(back).not.toHaveAttribute("aria-disabled");
     });
   },
+};
+
+/** How many build steps each slide of a short deck has: the first two, the last three. */
+const DECK_STEPS = [2, 0, 0, 1, 0, 3];
+
+/**
+ * A deck's slides with steps inside them, kept in state: the arrows step through a slide and
+ * on to the next, the numbers go straight to a slide. The line says where one is.
+ */
+function Deck({ start = 1, ...props }: Partial<PaginationProps> & { start?: number }) {
+  const [at, setAt] = useState({ page: start, step: 0 });
+  const pages = DECK_STEPS.length;
+  const stepsOf = (page: number) => DECK_STEPS[page - 1] ?? 0;
+  const step = (direction: StepDirection) =>
+    setAt(({ page, step: now }) => {
+      if (direction === "next") {
+        return now < stepsOf(page) ? { page, step: now + 1 } : { page: page + 1, step: 0 };
+      }
+      return now > 0 ? { page, step: now - 1 } : { page: page - 1, step: stepsOf(page - 1) };
+    });
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <Text size="sm" tone="muted" numeric role="status">
+        Folie {at.page} von {pages}, Schritt {at.step} von {stepsOf(at.page)}
+      </Text>
+      <Pagination
+        {...props}
+        page={at.page}
+        pages={pages}
+        aria-label="Folien"
+        pageLabel="Folie {page}"
+        previousLabel="Zurück"
+        nextLabel="Weiter"
+        onPageChange={(page) => setAt({ page, step: 0 })}
+        onStep={step}
+        canStep={{
+          previous: at.page > 1 || at.step > 0,
+          next: at.page < pages || at.step < stepsOf(pages),
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * `onStep`, as a test: the arrows step through a slide's steps and on to the next slide, stay
+ * active on the first and last slide while steps are left there, and the numbers still go
+ * straight to a slide.
+ */
+export const Steps: Story = {
+  tags: ["visual-skip"],
+  render: () => <Deck />,
+  play: async ({ canvas, userEvent, step }) => {
+    const back = canvas.getByRole("button", { name: "Zurück" });
+    const on = canvas.getByRole("button", { name: "Weiter" });
+    const status = () => canvas.getByRole("status");
+
+    await step("on the first slide at its start, back leads nowhere and on steps", async () => {
+      await expect(back).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(on);
+      await expect(status()).toHaveTextContent("Folie 1 von 6, Schritt 1 von 2");
+      await expect(back).not.toHaveAttribute("aria-disabled");
+    });
+
+    await step("after the last step, on goes to the next slide", async () => {
+      await userEvent.click(on);
+      await userEvent.click(on);
+      await expect(status()).toHaveTextContent("Folie 2 von 6, Schritt 0 von 0");
+      await expect(canvas.getByRole("button", { name: "Folie 2" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+
+    await step("back from a slide's start lands on the last step of the one before", async () => {
+      await userEvent.click(back);
+      await expect(status()).toHaveTextContent("Folie 1 von 6, Schritt 2 von 2");
+    });
+
+    await step("on the last slide, on stays active while steps are left", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Folie 6" }));
+      await expect(status()).toHaveTextContent("Folie 6 von 6, Schritt 0 von 3");
+      await expect(on).not.toHaveAttribute("aria-disabled");
+      await userEvent.click(on);
+      await userEvent.click(on);
+      await userEvent.click(on);
+      await expect(status()).toHaveTextContent("Folie 6 von 6, Schritt 3 von 3");
+      await expect(on).toHaveAttribute("aria-disabled", "true");
+    });
+
+    await step("an arrow that leads nowhere keeps the focus and does nothing", async () => {
+      on.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect(on).toHaveFocus();
+      await expect(status()).toHaveTextContent("Folie 6 von 6, Schritt 3 von 3");
+    });
+  },
+};
+
+/** `numbers="wide"` on a phone: the arrows alone, beside the line that says where one is. */
+export const NumbersWide: Story = {
+  parameters: {
+    visual: { viewport: { width: 390, height: 110 }, target: '[aria-label="Weiter"]' },
+  },
+  render: () => <Deck start={3} numbers="wide" />,
+};
+
+/** The same at a normal width: the numbers are there. */
+export const NumbersWideRoomy: Story = {
+  parameters: { visual: { target: '[aria-label="Folie 4"]' } },
+  render: () => <Deck start={3} numbers="wide" />,
 };
