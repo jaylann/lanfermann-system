@@ -922,6 +922,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   on every page, so the arrows stay under the pointer, and the tint glides from number to
   number. An arrow that leads nowhere keeps its place and the keyboard focus and says so. The
   line beside it ("21 bis 40 von 248 Angeboten") is the caller's.
+  Where the pages have steps inside them (a slide that builds up), the arrows step and the
+  numbers still jump (`onStep`, `canStep`): an arrow stays active on the first or last page while
+  steps are left there. `numbers="wide"` keeps only the arrows below 40rem, for a place that says
+  the position in a line of its own (Claude, 2026-11-28; Justin to confirm).
 - **ActionBar** is what can be done with the rows that are ticked in a list. It rises at the
   foot with the first row and leaves with the last, counts them with digits that roll, and
   never takes the focus as it appears. It is one stop for Tab, the arrows move inside it, and

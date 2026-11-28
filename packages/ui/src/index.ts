@@ -508,7 +508,11 @@ export {
   type PageHeaderTitleProps,
 } from "./components/page-header/page-header";
 export { Pager, PagerLink, type PagerLinkProps, type PagerProps } from "./components/pager/pager";
-export { Pagination, type PaginationProps } from "./components/pagination/pagination";
+export {
+  Pagination,
+  type PaginationProps,
+  type StepDirection,
+} from "./components/pagination/pagination";
 export {
   Parameter,
   ParameterList,
