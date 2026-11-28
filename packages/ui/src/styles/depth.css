@@ -528,14 +528,14 @@
     0 0 0 1px var(--depth-surface-edge), 0 0 0 0 transparent,
     0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
     0 28px 60px -20px var(--depth-sheet-far);
-  /* A dock that is typed into (a `PromptInput` with `surface="dock"`): with the caret in it, its
-     edge is the accent's and a field's halo stands around it, over the same float. The second
-     layer is the halo's place, empty at rest, so the two ease into each other.
-     `--d-dock-edge` and `--d-dock-halo` let a board show the other ways it could look. */
+  /* A dock that a file hangs over, or that is typed into with `focusHalo` (a `PromptInput` with
+     `surface="dock"`): its edge is the accent's and a field's halo stands around it, over the
+     same float. The second layer is the halo's place, empty at rest, so the two ease into each
+     other. */
   --shadow-dock-focus:
-    0 0 0 1px var(--d-dock-edge, var(--lf-accent)),
-    0 0 0 4px var(--d-dock-halo, var(--depth-field-halo)), 0 1px 2px 0 var(--depth-surface-contact),
-    0 12px 28px -10px var(--depth-sheet-mid), 0 28px 60px -20px var(--depth-sheet-far);
+    0 0 0 1px var(--lf-accent), 0 0 0 4px var(--depth-field-halo),
+    0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
+    0 28px 60px -20px var(--depth-sheet-far);
   --shadow-dock-invalid:
     0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger),
     0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),

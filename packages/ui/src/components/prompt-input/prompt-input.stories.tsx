@@ -48,12 +48,14 @@ function Prompt({
   running: initialRunning = false,
   disabled,
   surface,
+  focusHalo,
 }: {
   text?: string;
   files?: PromptFile[];
   running?: boolean;
   disabled?: boolean;
   surface?: "field" | "dock";
+  focusHalo?: boolean;
 }) {
   const [files, setFiles] = useState(initialFiles);
   const [running, setRunning] = useState(initialRunning);
@@ -64,6 +66,7 @@ function Prompt({
       running={running}
       disabled={disabled}
       surface={surface}
+      focusHalo={focusHalo}
       onSubmit={(message) => {
         sent(message);
         setFiles([]);
@@ -289,11 +292,20 @@ const dockParameters = {
 
 /**
  * `surface="dock"`: the composer as one raised surface that floats at the foot of a page, cut
- * like an `ActionBar`. With the caret in it, it takes the accent's edge and a field's halo.
+ * like an `ActionBar`. With the caret in it, the surface stays as it is: the caret says it.
  */
 export const Dock: Story = {
   parameters: dockParameters,
   render: () => <Docked />,
+};
+
+/**
+ * `focusHalo`: with the caret in it, the dock takes the accent's edge and a field's halo, as a
+ * field does. The capture of states shows it under keyboard focus.
+ */
+export const DockFocusHalo: Story = {
+  parameters: dockParameters,
+  render: () => <Docked focusHalo />,
 };
 
 /** The dock with text and a file: the keys inside stay 4px from its edge, corners concentric. */

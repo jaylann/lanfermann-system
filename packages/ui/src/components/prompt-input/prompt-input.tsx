@@ -27,7 +27,12 @@ import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
-import { fieldShellDock, fieldShellGrowing, focusFieldControl } from "@/internal/field";
+import {
+  fieldShellDock,
+  fieldShellDockFocus,
+  fieldShellGrowing,
+  focusFieldControl,
+} from "@/internal/field";
 import { StopGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -94,6 +99,12 @@ export type PromptInputProps = Omit<
    * (`sticky bottom-0`, a width); a toast is kept off it with `useToasterLift`.
    */
   surface?: "field" | "dock";
+  /**
+   * For a `dock`: with the caret in it, wear the accent's edge and a field's halo, as a `field`
+   * always does. Off by default: the caret alone says that the dock is typed into, and the
+   * surface stays as it is. A file hanging over the dock shows the halo either way.
+   */
+  focusHalo?: boolean;
 };
 
 /**
@@ -128,6 +139,7 @@ export function PromptInput({
   maxSize,
   disabled = false,
   surface = "field",
+  focusHalo = false,
   className,
   children,
   ...props
@@ -246,6 +258,7 @@ export function PromptInput({
           // typed is there from its first frame, and only the top edge moves.
           className={cn(
             surface === "dock" ? fieldShellDock : fieldShellGrowing,
+            surface === "dock" && focusHalo && fieldShellDockFocus,
             "flex flex-col justify-end rounded-xl [--field-pad:0.75rem] [--field-radius:var(--radius-xl)]",
             surface === "dock"
               ? "in-data-dragging:depth-dock-focus"
