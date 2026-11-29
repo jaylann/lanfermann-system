@@ -6,6 +6,8 @@
  * their hue (teal, amber, blue, green, magenta), stepped a little lighter so a 2px line reads as
  * a colour and not as text. The order is fixed: a chart takes series 1, 2, 3 … in turn and never
  * cycles; a series keeps its colour when another is hidden. More than six series is a table.
+ * A series with an identity of its own (a service, a state) names its colour instead and wears
+ * it in every chart, whatever its place (`SeriesColor`, `src/internal/chart/series-color.ts`).
  *
  * The order was chosen by search over every order of six of the hues, checked with the dataviz
  * validator (OKLab ΔE ×100 between neighbours, under deuteranopia and protanopia simulated with
@@ -25,7 +27,11 @@
 
 :root,
 [data-theme="paper"],
-[data-theme="tint"] {
+[data-mode="dark"] [data-mode="light"][data-theme="paper"],
+[data-mode="dark"] [data-mode="light"] [data-theme="paper"],
+[data-theme="tint"],
+[data-mode="dark"] [data-mode="light"][data-theme="tint"],
+[data-mode="dark"] [data-mode="light"] [data-theme="tint"] {
   --lf-series-1: #5f50d0;
   --lf-series-2: #079390;
   --lf-series-3: #b36e00;
@@ -42,11 +48,15 @@
   --lf-on-series-4: #13121c;
   --lf-on-series-5: #13121c;
   --lf-on-series-6: #000000;
+  /* On the de-emphasis grey: a remainder that names `muted` in a tall `SegmentedBar`. */
+  --lf-on-series-muted: #13121c;
 }
 
 /* Ink's, and in dark mode every ground's but Indigo's. */
 .dark,
 [data-theme="ink"],
+[data-mode="dark"] [data-mode="light"][data-theme="ink"],
+[data-mode="dark"] [data-mode="light"] [data-theme="ink"],
 :root[data-mode="dark"]:not([data-theme]),
 [data-mode="dark"][data-theme="paper"],
 [data-mode="dark"] [data-theme="paper"],
@@ -68,9 +78,12 @@
   --lf-on-series-4: #13121c;
   --lf-on-series-5: #13121c;
   --lf-on-series-6: #13121c;
+  --lf-on-series-muted: #fbfbfd;
 }
 
 [data-theme="indigo"],
+[data-mode="dark"] [data-mode="light"][data-theme="indigo"],
+[data-mode="dark"] [data-mode="light"] [data-theme="indigo"],
 [data-mode="dark"][data-theme="indigo"],
 [data-mode="dark"] [data-theme="indigo"] {
   --lf-series-1: #ffffff;
@@ -87,6 +100,7 @@
   --lf-on-series-4: #13121c;
   --lf-on-series-5: #13121c;
   --lf-on-series-6: #13121c;
+  --lf-on-series-muted: #13121c;
 }
 
 /* The deeper Indigo of dark mode: the de-emphasis grey steps down with it. */

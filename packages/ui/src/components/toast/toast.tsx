@@ -9,6 +9,7 @@ import { Spinner } from "@/components/spinner/spinner";
 import { CloseGlyph } from "@/internal/glyphs";
 import { statusIcons, statusIconTone, type StatusTone } from "@/internal/status-icon";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 /** The one stack of the app. `toast()` adds to it from anywhere, also from outside React. */
 export const toastManager = ToastPrimitive.createToastManager();
@@ -22,7 +23,7 @@ export type ToastOptions = {
   description?: ReactNode;
   /** Adds the status icon. The words still carry the message. */
   tone?: ToastTone;
-  /** One action, usually the way back ("Rückgängig"). */
+  /** One action, usually the way back ("Rückgängig"). Taken, it closes the toast. */
   action?: { label: ReactNode; onClick: () => void };
   /** Milliseconds until it leaves by itself; 0 keeps it until dismissed. */
   timeout?: number;
@@ -33,7 +34,7 @@ export type ToastOptions = {
 function show(options: ToastOptions | string): string {
   const { title, description, tone, action, timeout, id } =
     typeof options === "string" ? ({ title: options } satisfies ToastOptions) : options;
-  return toastManager.add({
+  const shown: string = toastManager.add({
     id,
     title,
     description,
@@ -41,8 +42,20 @@ function show(options: ToastOptions | string): string {
     timeout,
     // A failure interrupts the screen reader; everything else waits its turn.
     priority: tone === "danger" ? "high" : "low",
-    actionProps: action ? { children: action.label, onClick: action.onClick } : undefined,
+    actionProps: action
+      ? {
+          children: action.label,
+          onClick: () => {
+            // The action answers the toast. Left standing, it would still say what is no
+            // longer so and offer the same way back a second time. It leaves first, so an
+            // action that shows a toast under the same id gets a new one.
+            toastManager.close(shown);
+            action.onClick();
+          },
+        }
+      : undefined,
   });
+  return shown;
 }
 
 /**
@@ -144,23 +157,28 @@ export type ToasterProps = {
  * Where toasts appear: bottom right, newest in front, older ones peeking out behind it. Hovering
  * or focusing the stack (F6 jumps to it) spreads it into a list and holds the timers. A toast can
  * be swiped away to the right or downwards.
+ *
+ * The stack stands clear of what is docked at the window's foot: an `ActionBar` lifts it by
+ * itself, and a page's own docked part (a composer) does with `useToasterLift`.
  */
-export function Toaster({
-  limit = 3,
-  timeout = 5000,
-  closeLabel = "Schließen",
-  label = "Benachrichtigungen",
-}: ToasterProps) {
+export function Toaster({ limit = 3, timeout = 5000, closeLabel, label }: ToasterProps) {
+  const { messages } = useLocale();
   return (
     <ToastPrimitive.Provider toastManager={toastManager} limit={limit} timeout={timeout}>
       <ToastPrimitive.Portal>
         <ToastPrimitive.Viewport
           data-slot="toast-viewport"
-          aria-label={label}
-          // On a phone the stack keeps clear of the home indicator and the rounded corners.
-          className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 w-[calc(100vw-2rem)] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:w-90"
+          aria-label={label ?? messages.toast.label}
+          className={cn(
+            // On a phone the stack keeps clear of the home indicator and the rounded corners.
+            "fixed right-[max(1rem,env(safe-area-inset-right))] bottom-(--toaster-foot) z-50 w-[calc(100vw-2rem)] [--toaster-foot:max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:w-90 sm:[--toaster-foot:max(1.5rem,env(safe-area-inset-bottom))]",
+            // Above whatever is docked at the window's foot (`useToasterLift`), 12px clear of
+            // it. The stack is quicker than the bar under it: it is out of the way before the
+            // bar is seen, and it waits for a leaving bar to fade before it comes back down.
+            "translate-y-[calc(-1*max(0px,var(--toaster-lift,0px)+0.75rem-var(--toaster-foot)))] transition-[translate] delay-100 spring-settle in-data-toaster-lifted:delay-0 motion-reduce:transition-none",
+          )}
         >
-          <ToastList closeLabel={closeLabel} />
+          <ToastList closeLabel={closeLabel ?? messages.toast.close} />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>

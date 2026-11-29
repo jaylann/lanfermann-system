@@ -34,6 +34,7 @@ export {
   type DeckManifest,
   type DeckPackage,
   PackageError,
+  type PackageErrorCode,
   packDeck,
   type PackedFile,
   parsePackage,

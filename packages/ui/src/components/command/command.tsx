@@ -7,14 +7,16 @@ import {
   type ComponentProps,
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import { Chip } from "@/components/chip/chip";
-import { useGround } from "@/components/ground/ground";
+import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Grow } from "@/components/grow/grow";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
@@ -23,6 +25,7 @@ import { ChevronRightGlyph } from "@/internal/glyphs";
 import { overlayBackdrop } from "@/internal/overlay";
 import { listGroupLabel, listItem, listItemDetail } from "@/internal/popup";
 import { cn, mergeClassName } from "@/lib/cn";
+import { useLocale, useProvidedTag } from "@/locale/locale";
 
 /** One thing the palette offers: a page to go to, or something to do. */
 export type CommandEntry = {
@@ -30,6 +33,13 @@ export type CommandEntry = {
   value: string;
   /** What is shown and typed against. */
   label: string;
+  /**
+   * What leads up to the label, muted, on the same line: the folders above a folder
+   * („Bewerbung / Check24 / 2026 / “, with its separator and space). Where the row is too
+   * narrow for both it gives way first, cut at its end with an ellipsis, so the label stays
+   * readable. It is typed against together with the label.
+   */
+  prefix?: string;
   /** Stands before the label. Give every entry of a list one or none. */
   icon?: IconSvgElement;
   /** Other words it is found by: "neu" and "erstellen" for "Angebot schreiben". */
@@ -47,6 +57,10 @@ export type CommandEntry = {
   page?: CommandItems;
   /** The placeholder of the field while its page is open: an example of one of its entries. */
   pagePlaceholder?: string;
+  /**
+   * Shown, but not to be chosen: where the thing already is, what its state rules out. Say why
+   * in `detail` („Hier“). The highlight never starts on it.
+   */
   disabled?: boolean;
 };
 
@@ -98,7 +112,10 @@ export type CommandProps = {
   onQueryChange?: (query: string) => void;
   /** The name of the palette and of its field for assistive tech. */
   label?: string;
-  /** The language entries are compared in while typing (`"de-DE"`). The machine's unless set. */
+  /**
+   * The language entries are compared in while typing (`"de-DE"`). Left out, it is the one of
+   * the nearest `LocaleProvider`, and the machine's without one.
+   */
   locale?: Intl.LocalesArgument;
   /**
    * Whether the page behind is inert. Leave it on: the palette is a dialog. `false` is for a
@@ -115,7 +132,7 @@ export type CommandProps = {
  *
  * Give it the entries as `items` and put a `CommandContent` inside, with a `CommandInput`, a
  * `CommandList` and a `CommandFooter`. An entry does something (`onSelect`) or opens a list of
- * its own (`page`). Typing filters by label and keywords, ignoring case and accents.
+ * its own (`page`). Typing filters by label, `prefix` and keywords, ignoring case and accents.
  *
  * Word an entry like a button, the thing first and the action last ("Angebot schreiben"), or
  * as the place it leads to ("Einstellungen"). An entry that opens a second list ends in an
@@ -129,11 +146,14 @@ export function Command({
   shortcut = "mod+k",
   defaultQuery = "",
   onQueryChange,
-  label = "Befehle",
-  locale,
+  label,
+  locale: localeProp,
   modal = true,
   children,
 }: CommandProps) {
+  const { messages } = useLocale();
+  const providedTag = useProvidedTag();
+  const locale = localeProp ?? providedTag;
   const [kept, setKept] = useState(defaultOpen);
   const open = controlled ?? kept;
   const [trail, setTrail] = useState<readonly CommandEntry[]>([]);
@@ -158,9 +178,10 @@ export function Command({
 
   useShortcut(shortcut || "mod+k", () => setOpen(!open), { enabled: shortcut !== false });
 
+  const name = label ?? messages.command.label;
   const state = useMemo<CommandState>(
     () => ({
-      label,
+      label: name,
       locale,
       items: trail[trail.length - 1]?.page ?? items,
       trail,
@@ -189,7 +210,7 @@ export function Command({
         setQuery("");
       },
     }),
-    [label, locale, items, trail, direction, query, setQuery, setOpen],
+    [name, locale, items, trail, direction, query, setQuery, setOpen],
   );
 
   return (
@@ -218,6 +239,44 @@ export function CommandTrigger(props: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="command-trigger" {...props} />;
 }
 
+/**
+ * Base UI highlights the first row of a list by itself (when the palette opens, after each
+ * letter, on a new page), disabled or not, and Enter then does nothing. It has no prop to steer
+ * the highlight, so the first row that can be taken is pointed at instead: a pointer moving
+ * onto a row is how Base UI sets the highlight anyway (`highlightItemOnHover`).
+ *
+ * Only Base UI's own choice is corrected. A disabled row the reader went to with the arrows or
+ * the pointer keeps the highlight, as it does in every list of Base UI: the arrows stop on
+ * every row, so a screen reader hears the disabled ones and why („Hier“).
+ *
+ * `rows` is an element around the list; what is returned goes to the autocomplete's root as
+ * `onItemHighlighted`.
+ */
+function useFirstEnabledHighlight(rows: RefObject<HTMLElement | null>) {
+  const { query, trail } = useCommand("CommandContent");
+  // The row the reader went to by key or pointer, and the list it was in.
+  const visited = useRef<{ value: string; query: string; page: number } | null>(null);
+  return (entry: CommandEntry | undefined, reason: string) => {
+    const here = { query, page: trail.length };
+    if (reason !== "none") {
+      visited.current = entry ? { value: entry.value, ...here } : null;
+      return;
+    }
+    if (!entry?.disabled) return;
+    const kept = visited.current;
+    if (kept?.value === entry.value && kept.query === here.query && kept.page === here.page) return;
+    // After this commit: Base UI numbers the rows of a new list in a commit of its own.
+    queueMicrotask(() => {
+      const box = rows.current;
+      if (!box?.querySelector('[data-slot="command-item"][data-highlighted][data-disabled]'))
+        return;
+      const row = box.querySelector<HTMLElement>('[data-slot="command-item"]:not([data-disabled])');
+      // WebKit takes a pointer to have moved only if the event says by how much.
+      row?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
+    });
+  };
+}
+
 export type CommandContentProps = DialogPrimitive.Popup.Props;
 
 /**
@@ -230,6 +289,7 @@ export type CommandContentProps = DialogPrimitive.Popup.Props;
  */
 export function CommandContent({ className, children, ...props }: CommandContentProps) {
   const ground = useGround();
+  const groundMode = useGroundMode();
   const { label, locale, items, query, setQuery, close } = useCommand("CommandContent");
   // Base UI's own matcher, set to compare letters by their base: "gart" finds "Gärtnerei". Its
   // default is the locale's search collation, and the German one keeps "ä" apart from "a".
@@ -240,20 +300,25 @@ export function CommandContent({ className, children, ...props }: CommandContent
   });
   const matches = useCallback(
     (entry: CommandEntry, typed: string) =>
-      contains(entry.label, typed) ||
+      // With what leads up to it: a folder is found by a folder above it, or by a piece of path.
+      contains((entry.prefix ?? "") + entry.label, typed) ||
       (entry.keywords?.some((keyword) => contains(keyword, typed)) ?? false),
     [contains],
   );
+  const rows = useRef<HTMLDivElement>(null);
+  const highlightFirstEnabled = useFirstEnabledHighlight(rows);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop data-slot="command-backdrop" className={overlayBackdrop} />
       <DialogPrimitive.Viewport
+        ref={rows}
         data-slot="command-viewport"
         className="fixed inset-0 z-50 flex max-h-dvh items-start justify-center overflow-hidden px-3 pt-[min(18dvh,9rem)] pb-3"
       >
         <DialogPrimitive.Popup
           data-slot="command-content"
           data-theme={ground}
+          data-mode={groundMode}
           aria-label={label}
           className={mergeClassName(
             [
@@ -278,6 +343,9 @@ export function CommandContent({ className, children, ...props }: CommandContent
             // Enter always has something to take, and the pointer leaving the list changes nothing.
             autoHighlight="always"
             keepHighlight
+            onItemHighlighted={(entry: CommandEntry | undefined, details) =>
+              highlightFirstEnabled(entry, details.reason)
+            }
             value={query}
             onValueChange={(value, details) => {
               // Choosing an entry would write its label into the field.
@@ -321,7 +389,7 @@ export function CommandInput({ className, placeholder, onKeyDown, ...props }: Co
         <Chip
           key={opened.value}
           data-slot="command-page"
-          className="max-w-40 shrink-0 delay-0 starting:scale-90 starting:opacity-0"
+          className="max-w-40 shrink-0 delay-0 starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100"
         >
           {/* The ellipsis said that more follows. Here it has followed. */}
           {opened.label.replace(/\s*…$/, "")}
@@ -351,6 +419,32 @@ export function CommandInput({ className, placeholder, onKeyDown, ...props }: Co
   );
 }
 
+/**
+ * A label with what leads up to it, on one line: the prefix is muted and gives way first, cut at
+ * its end with an ellipsis as text usually is („Bewerbungen / Che… Zweitgespräch“; Justin,
+ * 2026-11-28, chosen over a prefix that keeps its end and fades out at its start). The label
+ * keeps its whole width for as long as the row has it and is cut at its end only when even it
+ * does not fit.
+ */
+function CommandPath({ prefix, label }: { prefix: string; label: string }) {
+  // The prefix loses its last space to the ellipsis: that one goes with the label.
+  const lead = prefix.trimEnd();
+  return (
+    <span data-slot="command-item-path" className="flex min-w-0 flex-1 overflow-hidden">
+      <span
+        data-slot="command-item-prefix"
+        className="min-w-0 truncate whitespace-pre text-fg-muted group-data-disabled:text-on-disabled"
+      >
+        {lead}
+      </span>
+      <span data-slot="command-item-label" className="max-w-full shrink-0 truncate whitespace-pre">
+        {prefix.slice(lead.length)}
+        {label}
+      </span>
+    </span>
+  );
+}
+
 function CommandRow({ entry }: { entry: CommandEntry }) {
   const { choose } = useCommand("CommandList");
   return (
@@ -369,7 +463,11 @@ function CommandRow({ entry }: { entry: CommandEntry }) {
           className="text-fg-muted group-data-disabled:text-on-disabled group-data-highlighted:text-fg"
         />
       )}
-      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+      {entry.prefix ? (
+        <CommandPath prefix={entry.prefix} label={entry.label} />
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+      )}
       {entry.detail !== undefined && <span className={listItemDetail}>{entry.detail}</span>}
       {entry.shortcut && <Shortcut keys={entry.shortcut} className="ml-auto pl-3" />}
       {entry.page && (
@@ -396,9 +494,10 @@ export type CommandListProps = Omit<ComponentProps<"div">, "children"> & {
 };
 
 /**
- * The entries that match what was typed, in their sections. The first one is highlighted, so
- * Enter takes it; the arrows move the highlight, which is instant like a menu's. The list is
- * as tall as what it holds, up to a limit, and the sheet follows it instead of jumping.
+ * The entries that match what was typed, in their sections. The first one that can be chosen is
+ * highlighted, so Enter takes it; the arrows move the highlight, which is instant like a menu's,
+ * and stop on a disabled entry too, so its reason is read. The list is as tall as what it
+ * holds, up to a limit, and the sheet follows it instead of jumping.
  */
 export function CommandList({ empty, className, ...props }: CommandListProps) {
   const { trail, direction } = useCommand("CommandList");
@@ -478,14 +577,15 @@ export type CommandFooterProps = ComponentProps<"div"> & {
  * not there on a touch screen, which has no keys. Pass children to put something else there.
  */
 export function CommandFooter({
-  chooseLabel = "Auswählen",
-  moveLabel = "Bewegen",
-  backLabel = "Zurück",
-  closeLabel = "Schließen",
+  chooseLabel,
+  moveLabel,
+  backLabel,
+  closeLabel,
   className,
   children,
   ...props
 }: CommandFooterProps) {
+  const { messages } = useLocale();
   const { trail } = useCommand("CommandFooter");
   return (
     <div
@@ -499,17 +599,17 @@ export function CommandFooter({
     >
       {children ?? (
         <>
-          <Hint keys="enter">{chooseLabel}</Hint>
+          <Hint keys="enter">{chooseLabel ?? messages.command.choose}</Hint>
           <span className="flex items-center gap-1.5">
             <span className="flex gap-1">
               <Shortcut keys="up" />
               <Shortcut keys="down" />
             </span>
-            {moveLabel}
+            {moveLabel ?? messages.command.move}
           </span>
-          {trail.length > 0 && <Hint keys="backspace">{backLabel}</Hint>}
+          {trail.length > 0 && <Hint keys="backspace">{backLabel ?? messages.command.back}</Hint>}
           <span className="ml-auto">
-            <Hint keys="esc">{closeLabel}</Hint>
+            <Hint keys="esc">{closeLabel ?? messages.command.close}</Hint>
           </span>
         </>
       )}

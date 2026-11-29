@@ -6,15 +6,16 @@ import {
   Delete02Icon,
   Download01Icon,
   EuroIcon,
+  PaintBoardIcon,
   Pdf01Icon,
   PencilEdit02Icon,
   UserIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
-import { Icon } from "@/components/icon/icon";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 
 import {
@@ -70,9 +71,8 @@ export const Default: Story = {
           <MenuItem icon={Download01Icon}>Als PDF herunterladen</MenuItem>
         </MenuGroup>
         <MenuSeparator />
-        {/* In the danger colour, its symbol too: given as a child, it takes the row's colour. */}
-        <MenuItem className="text-danger">
-          <Icon icon={Delete02Icon} />
+        {/* What destroys stands last, under a line, in the danger tone. */}
+        <MenuItem tone="danger" icon={Delete02Icon}>
           Löschen
         </MenuItem>
       </MenuContent>
@@ -104,8 +104,7 @@ export const Open: Story = {
           </MenuItem>
         </MenuGroup>
         <MenuSeparator />
-        <MenuItem className="text-danger">
-          <Icon icon={Delete02Icon} />
+        <MenuItem tone="danger" icon={Delete02Icon}>
           Löschen
         </MenuItem>
       </MenuContent>
@@ -211,6 +210,152 @@ export const OptionsWithIcons: Story = {
  * ArrowRight and ArrowLeft enter and leave the submenu, and Escape closes the menu and hands the
  * focus back to the trigger.
  */
+/**
+ * A row that destroys: last, under a line, in the danger tone. Its highlight is the danger wash,
+ * under the pointer and from the keyboard alike, so the row warns before it is pressed.
+ */
+export const Destructive: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 380, height: 300 },
+      clip: "viewport",
+      target: '[data-tone="danger"]',
+    },
+  },
+  render: () => (
+    <Menu defaultOpen modal={false}>
+      <MenuTrigger
+        render={
+          <Button>
+            Datei
+            <ChevronDownGlyph className="text-fg-muted" />
+          </Button>
+        }
+      />
+      <MenuContent>
+        <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
+        <MenuItem icon={Copy01Icon}>Adresse kopieren</MenuItem>
+        <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
+        <MenuSeparator />
+        <MenuItem tone="danger" icon={Delete02Icon}>
+          In den Papierkorb
+        </MenuItem>
+        <MenuItem tone="danger" icon={Delete02Icon} disabled>
+          Endgültig löschen
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  ),
+};
+
+/** Points at the destructive row once the menu stands, so a still picture shows its highlight. */
+function PointedAt() {
+  useEffect(() => {
+    let frame = requestAnimationFrame(function point() {
+      const row = document.querySelector('[data-slot="menu-item"][data-tone="danger"]');
+      if (!row) {
+        frame = requestAnimationFrame(point);
+        return;
+      }
+      for (const type of ["pointermove", "mousemove"])
+        row.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 1, clientY: 1 }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <Menu defaultOpen modal={false}>
+      <MenuTrigger
+        render={
+          <Button>
+            Datei
+            <ChevronDownGlyph className="text-fg-muted" />
+          </Button>
+        }
+      />
+      <MenuContent>
+        <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
+        <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
+        <MenuSeparator />
+        <MenuItem tone="danger" icon={Delete02Icon}>
+          In den Papierkorb
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** The destructive row under the pointer: the danger wash in place of the grey highlight. */
+export const DestructiveHighlighted: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 250 }, clip: "viewport" } },
+  render: () => <PointedAt />,
+};
+
+/**
+ * A submenu that holds a choice names what is chosen: the `detail` stands muted before the
+ * chevron, so the answer is read without opening the submenu.
+ */
+export const SubmenuDetail: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 250 }, clip: "viewport" } },
+  render: () => (
+    <Menu defaultOpen modal={false}>
+      <MenuTrigger
+        render={
+          <Button>
+            Konto
+            <ChevronDownGlyph className="text-fg-muted" />
+          </Button>
+        }
+      />
+      <MenuContent className="min-w-60">
+        <MenuItem icon={UserIcon}>Profil</MenuItem>
+        <MenuSub>
+          <MenuSubTrigger icon={PaintBoardIcon} detail="Hell">
+            Erscheinungsbild
+          </MenuSubTrigger>
+          <MenuSubContent>
+            <MenuRadioGroup defaultValue="hell">
+              <MenuRadioItem value="system">System</MenuRadioItem>
+              <MenuRadioItem value="hell">Hell</MenuRadioItem>
+              <MenuRadioItem value="dunkel">Dunkel</MenuRadioItem>
+            </MenuRadioGroup>
+          </MenuSubContent>
+        </MenuSub>
+      </MenuContent>
+    </Menu>
+  ),
+};
+
+/**
+ * As a test: the arrow keys reach the destructive row, which carries the tone and the highlight
+ * together, and a disabled one is passed over in the danger colour's place.
+ */
+export const DestructiveKeyboard: Story = {
+  render: () => (
+    <Menu>
+      <MenuTrigger render={<Button>Datei</Button>} />
+      <MenuContent>
+        <MenuItem>Umbenennen</MenuItem>
+        <MenuSeparator />
+        <MenuItem tone="danger" icon={Delete02Icon}>
+          In den Papierkorb
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Datei" }));
+    const row = await screen.findByRole("menuitem", { name: "In den Papierkorb" });
+    await expect(row).toHaveAttribute("data-tone", "danger");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await waitFor(() => expect(row).toHaveAttribute("data-highlighted"));
+    const rest = getComputedStyle(screen.getByRole("menuitem", { name: "Umbenennen" }));
+    const danger = getComputedStyle(row);
+    await expect(danger.color).not.toBe(rest.color);
+    await expect(danger.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
 export const Keyboard: Story = {
   render: () => (
     <Menu>
@@ -265,6 +410,74 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       await expect(trigger).toHaveFocus();
+    });
+  },
+};
+
+/**
+ * Where a submenu opens, as a test: beside its row at the end of the line unless it is told a
+ * side, and then on that side. Neither word reaches the sheet's element.
+ */
+export const SubmenuSide: Story = {
+  render: () => (
+    // In the middle of the window, so there is room for a sheet on either side.
+    <div className="flex justify-center">
+      <Menu>
+        <MenuTrigger render={<Button>Ansicht</Button>} />
+        <MenuContent>
+          <MenuSub>
+            <MenuSubTrigger>Exportieren</MenuSubTrigger>
+            <MenuSubContent>
+              <MenuItem>Als PDF</MenuItem>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSub>
+            <MenuSubTrigger>Teilen</MenuSubTrigger>
+            <MenuSubContent side="left" align="end">
+              <MenuItem>Per E-Mail</MenuItem>
+            </MenuSubContent>
+          </MenuSub>
+        </MenuContent>
+      </Menu>
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const item = (name: string) => screen.getByRole("menuitem", { name });
+    /** The sheet a row stands in, and the part that places it. */
+    const sheetOf = (name: string) => {
+      const sheet = item(name).closest<HTMLElement>('[data-slot="menu-content"]');
+      return { sheet, place: sheet?.closest<HTMLElement>('[data-slot="menu-positioner"]') };
+    };
+
+    await step("left alone, it opens at the end of its row, level with it", async () => {
+      canvas.getByRole("button", { name: "Ansicht" }).focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(item("Exportieren")).toHaveFocus());
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(item("Als PDF")).toHaveFocus());
+      await expect(sheetOf("Als PDF").place).toHaveAttribute("data-side", "inline-end");
+      await expect(sheetOf("Als PDF").place).toHaveAttribute("data-align", "start");
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(item("Exportieren")).toHaveFocus());
+    });
+
+    await step("told a side and an alignment, it takes them", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      await waitFor(() => expect(item("Teilen")).toHaveFocus());
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(item("Per E-Mail")).toHaveFocus());
+      const { sheet, place } = sheetOf("Per E-Mail");
+      await expect(place).toHaveAttribute("data-side", "left");
+      await expect(place).toHaveAttribute("data-align", "end");
+      await expect(sheet).not.toHaveAttribute("side");
+      await expect(sheet).not.toHaveAttribute("align");
+    });
+
+    await step("ArrowLeft leaves it, and Escape closes the menu", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(item("Teilen")).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
   },
 };

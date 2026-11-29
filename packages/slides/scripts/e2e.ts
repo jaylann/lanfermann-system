@@ -4,7 +4,7 @@
  * refused. What is proven here is what no unit test can: that the one file runs under its own
  * policy without loading anything, that an audience's file holds no notes, that keys, a touch
  * and a second window move the deck, that a framing page can drive it, and that the PDF has
- * one page per slide.
+ * one page per slide, each slide filling its page.
  *
  *   bun run slides:e2e          (from the repository's root; builds the tool first)
  *
@@ -19,6 +19,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { inflateSync } from "node:zlib";
 
 import { type BrowserContext, chromium, type Frame, type Page } from "playwright-core";
 
@@ -53,7 +54,15 @@ const recordsOf = (value: unknown) => listOf(value).filter(isRecord);
 
 /** Runs the built command line in the folder the files are written to. */
 function slides(...args: string[]) {
-  const run = spawnSync(process.execPath, [cli, ...args], { cwd: out, encoding: "utf8" });
+  return slidesWith({}, ...args);
+}
+/** The same, with variables of the environment set for this one process. */
+function slidesWith(env: NodeJS.ProcessEnv, ...args: string[]) {
+  const run = spawnSync(process.execPath, [cli, ...args], {
+    cwd: out,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
   return { code: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 const readJson = (text: string): unknown => {
@@ -63,6 +72,49 @@ const readJson = (text: string): unknown => {
     return undefined;
   }
 };
+
+/**
+ * How wide, in points, each slide's ground is drawn on its page: the fill of a 1920 by 1080
+ * rectangle in a page's content, through the transformations around it. A slide that fills its
+ * page is 1440pt wide. Chromium can shrink every page of a print to fit a document it thinks is
+ * wider (down to 2/3): the page stays 1440 by 810pt, but the slide is drawn smaller in its top
+ * left corner, so the page boxes alone do not show it.
+ */
+function groundWidths(pdf: Buffer): number[] {
+  const text = pdf.toString("latin1");
+  const widths: number[] = [];
+  for (const stream of text.matchAll(/>>\s*stream\r?\n/g)) {
+    const start = stream.index + stream[0].length;
+    let content: string;
+    try {
+      content = inflateSync(pdf.subarray(start, text.indexOf("endstream", start))).toString(
+        "latin1",
+      );
+    } catch {
+      continue; // not deflated, so no page content Chromium writes (a picture)
+    }
+    // The horizontal scale of the transformation, through `q` (save), `Q` (restore) and `cm`.
+    let scale = 1;
+    const saved: number[] = [];
+    let operands: number[] = [];
+    let rectangle: number[] = [];
+    for (const token of content.split(/\s+/)) {
+      if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(token)) {
+        operands.push(Number(token));
+        continue;
+      }
+      if (token === "q") saved.push(scale);
+      else if (token === "Q") scale = saved.pop() ?? 1;
+      else if (token === "cm" && operands.length === 6)
+        scale *= Math.hypot(operands[0] ?? 0, operands[1] ?? 0);
+      else if ((token === "f" || token === "f*") && rectangle[2] === 1920 && rectangle[3] === 1080)
+        widths.push(Math.round(1920 * scale));
+      rectangle = token === "re" ? operands : [];
+      operands = [];
+    }
+  }
+  return widths;
+}
 
 /*
  * 1. The command line.
@@ -88,8 +140,40 @@ const readJson = (text: string): unknown => {
   const report = isRecord(json) ? json.report : undefined;
   const reported = isRecord(report) ? recordsOf(report.slides) : [];
   check(
-    "check --json: prints { ok, diagnostics, report } and nothing else",
-    isRecord(json) && json.ok === true && listOf(json.diagnostics).length === 0 && isRecord(report),
+    "check --json: prints { ok, diagnostics, report, layout } and nothing else",
+    isRecord(json) &&
+      json.ok === true &&
+      listOf(json.diagnostics).length === 0 &&
+      isRecord(report) &&
+      Object.keys(json).sort().join() === "diagnostics,layout,ok,report",
+  );
+  check(
+    "check --json: says the layout was measured",
+    isRecord(json) && json.layout === "checked",
+    isRecord(json) ? String(json.layout) : "",
+  );
+  const asked = slides("check", fixture("sample"), "--browser");
+  check(
+    "check --browser: passes where a browser is there, with the same line",
+    asked.code === 0 && asked.stdout.trim() === "check passed: 10 slides, 0 errors, 0 warnings",
+    `exit ${asked.code} ${asked.stdout.trim()}`,
+  );
+  // A browser that is not there, for these two runs: a pass says what it did not look at.
+  const nowhere = { SLIDES_BROWSER: join(out, "no-browser-here") };
+  const blind = slidesWith(nowhere, "check", fixture("sample"));
+  check(
+    "check without a browser: passes with a warning and says the layout was not checked",
+    blind.code === 0 &&
+      (blind.stdout.trim().split("\n").at(-1) ?? "").startsWith(
+        "check passed: 10 slides, 0 errors, 1 warning, layout not checked: no browser started",
+      ),
+    `exit ${blind.code} ${blind.stdout.trim()}`,
+  );
+  const blindAsked = slidesWith(nowhere, "check", fixture("sample"), "--browser");
+  check(
+    "check --browser without a browser: exits 1",
+    blindAsked.code === 1 && blindAsked.stdout.includes("check failed: 10 slides, 1 error"),
+    `exit ${blindAsked.code} ${blindAsked.stdout.trim()}`,
   );
   check(
     "check --json: the report is ok and has ten slides",
@@ -195,7 +279,10 @@ const readJson = (text: string): unknown => {
     motion.stdout.trim() === "check passed: 7 slides, 0 errors, 0 warnings",
     `${motion.stdout.trim()} ${motion.stderr.trim()}`,
   );
-  check("build motion: builds", slides("build", fixture("motion"), "--audience").code === 0);
+  check(
+    "build motion: builds, with its PDF",
+    slides("build", fixture("motion"), "--audience", "--pdf").code === 0,
+  );
   check(
     "build bad-import: is refused, exit 1",
     slides("build", fixture("bad-import"), "--audience").code === 1,
@@ -283,7 +370,24 @@ if (existsSync(audienceFile) && existsSync(presenterFile) && existsSync(pdfFile)
     boxes.join(" "),
   );
   check("pdf: holds no word of the canary", !pdf.includes(CANARY));
+  const grounds = groundWidths(await readFile(pdfFile));
+  check(
+    "pdf: every slide fills its page, 1440pt wide",
+    grounds.length === 10 && grounds.every((width) => width === 1440),
+    grounds.join(" "),
+  );
   note(`pdf ${(pdf.length / 1000).toFixed(1)} kB`);
+
+  // A scene's camera on one part of its world leaves the other parts placed past the slide's
+  // right edge. They are clipped, and the print must not make room for them: Chromium once
+  // shrank every page of such a deck to fit them (slides.css, `contain: size`).
+  const motionPdf = join(out, "slides-out", "vom-suchen-zum-auftrag.pdf");
+  const motionGrounds = existsSync(motionPdf) ? groundWidths(await readFile(motionPdf)) : [];
+  check(
+    "pdf motion: a scene with parts past the slide's edge does not shrink the pages",
+    motionGrounds.length === 7 && motionGrounds.every((width) => width === 1440),
+    motionGrounds.join(" "),
+  );
 } else {
   // Without the files there is nothing to open: say what was looked at so far, and stop.
   check("the files the walk needs were written", false);
@@ -536,11 +640,15 @@ if (existsSync(motionFile)) {
     return false;
   };
   // The block a `Step` wraps carries the step; the part inside it knows nothing of it.
-  const takeaway = '[data-slot="stage"] [data-step="2"]';
+  const takeaway = '[data-slot="stage"] [data-slides-at="2"]';
   check(
     "motion: what comes at a later step is not shown yet, and keeps its place",
     (await opacityOf(takeaway)) === "0" &&
       ((await page.locator(takeaway).boundingBox())?.height ?? 0) > 0,
+  );
+  check(
+    "motion: a data-step of the deck's own markup is no step: it is shown from the start",
+    (await opacityOf('[data-slot="stage"] [data-step="3"]')) === "1",
   );
   await page.keyboard.press("ArrowRight");
   check("motion: ArrowRight takes a step first", await hashIs(page, "#/rueckruf.1"), page.url());
@@ -551,6 +659,7 @@ if (existsSync(motionFile)) {
     await settled(() => opacityOf(takeaway), "1"),
   );
   await page.keyboard.press("ArrowRight");
+  // Two steps, not three: the deck's own `data-step={3}` on this slide is not counted.
   check("motion: after the last step comes the next slide", await shows(page, "leistungen"));
   await page.keyboard.press("ArrowLeft");
   check(

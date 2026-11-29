@@ -4,6 +4,10 @@ import { expect, fn, waitFor } from "storybook/test";
 
 import { Attachment, type AttachmentStatus } from "@/components/attachment/attachment";
 import { FILES, type StoryFile } from "@/components/attachment/story-files";
+import { Card, CardContent } from "@/components/card/card";
+import { Text } from "@/components/text/text";
+import { toast, Toaster } from "@/components/toast/toast";
+import { useToasterLift } from "@/components/toast/toaster-lift";
 
 import {
   PromptInput,
@@ -43,11 +47,15 @@ function Prompt({
   files: initialFiles = [],
   running: initialRunning = false,
   disabled,
+  surface,
+  focusHalo,
 }: {
   text?: string;
   files?: PromptFile[];
   running?: boolean;
   disabled?: boolean;
+  surface?: "field" | "dock";
+  focusHalo?: boolean;
 }) {
   const [files, setFiles] = useState(initialFiles);
   const [running, setRunning] = useState(initialRunning);
@@ -57,6 +65,8 @@ function Prompt({
       defaultValue={text}
       running={running}
       disabled={disabled}
+      surface={surface}
+      focusHalo={focusHalo}
       onSubmit={(message) => {
         sent(message);
         setFiles([]);
@@ -203,6 +213,134 @@ export const HangingOver: Story = {
   render: () => <HangingOverField />,
 };
 
+const DRAFTS = [
+  ["Angebot Küche Huber", "Entwurf, 12 Positionen"],
+  ["Mahnung Elektro Wagner", "Zweite Mahnung, freundlich"],
+  ["Flyer Herbstaktion", "Text für die Rückseite"],
+  ["Antwort an Frau Kornprobst", "Terminverschiebung"],
+  ["Stellenanzeige Geselle", "Kurzfassung für die Zeitung"],
+  ["Rechnung RE-2026-118", "Begleittext"],
+  ["Angebot Ladenbau Seidl", "Entwurf, 7 Positionen"],
+  ["Einladung Werkstattfest", "Für Kunden und Nachbarn"],
+  ["Auftragsbestätigung Lechner", "Mit Lieferterminen"],
+] as const;
+
+/**
+ * A page of drafts with the composer docked at its foot: `surface="dock"` on the prompt, and
+ * the page's own box that sticks it there. The page scrolls on under it and fades into it.
+ */
+function Docked({
+  hanging = false,
+  told = false,
+  ...prompt
+}: Parameters<typeof Prompt>[0] & { hanging?: boolean; told?: boolean }) {
+  const dock = useRef<HTMLDivElement>(null);
+  // A toast stands above the composer, never on its send key.
+  useToasterLift(dock);
+  useEffect(() => {
+    if (hanging) {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["%PDF"], "Angebot-Kornprobst.pdf", { type: "application/pdf" }));
+      dock.current
+        ?.querySelector("form")
+        ?.dispatchEvent(new DragEvent("dragenter", { bubbles: true, dataTransfer: transfer }));
+    }
+    if (!told) return;
+    toast({
+      id: "told",
+      title: "Entwurf gelöscht.",
+      description: "Mahnung Elektro Wagner",
+      timeout: 0,
+      action: { label: "Rückgängig", onClick: () => undefined },
+    });
+    return () => toast.dismiss();
+  }, [hanging, told]);
+  return (
+    <div className="relative h-dvh overflow-y-auto">
+      <ul className="mx-auto grid max-w-3xl grid-cols-2 gap-4 px-4 pt-6 sm:grid-cols-3">
+        {DRAFTS.map(([title, detail]) => (
+          <li key={title} className="flex">
+            <Card className="min-h-28 flex-1">
+              <CardContent className="flex flex-col gap-1">
+                <Text className="font-medium text-fg">{title}</Text>
+                <Text size="sm" tone="muted">
+                  {detail}
+                </Text>
+              </CardContent>
+            </Card>
+          </li>
+        ))}
+      </ul>
+      <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center bg-linear-to-t from-ground via-ground/80 to-transparent px-3 pt-10 pb-4">
+        <div ref={dock} className="pointer-events-auto w-full max-w-2xl">
+          <Prompt surface="dock" {...prompt} />
+        </div>
+      </div>
+      {told && <Toaster />}
+    </div>
+  );
+}
+
+const dockParameters = {
+  layout: "fullscreen",
+  visual: {
+    viewport: { width: 860, height: 520 },
+    clip: "viewport",
+    target: '[data-slot="prompt-input-textarea"]',
+  },
+} as const;
+
+/**
+ * `surface="dock"`: the composer as one raised surface that floats at the foot of a page, cut
+ * like an `ActionBar`. With the caret in it, the surface stays as it is: the caret says it.
+ */
+export const Dock: Story = {
+  parameters: dockParameters,
+  render: () => <Docked />,
+};
+
+/**
+ * `focusHalo`: with the caret in it, the dock takes the accent's edge and a field's halo, as a
+ * field does. The capture of states shows it under keyboard focus.
+ */
+export const DockFocusHalo: Story = {
+  parameters: dockParameters,
+  render: () => <Docked focusHalo />,
+};
+
+/** The dock with text and a file: the keys inside stay 4px from its edge, corners concentric. */
+export const DockFilled: Story = {
+  parameters: dockParameters,
+  render: () => <Docked text={TEXT} files={WITH_FILES} />,
+};
+
+/** A file hangs over the dock: it wears the halo, as the field does. */
+export const DockHangingOver: Story = {
+  parameters: dockParameters,
+  render: () => <Docked hanging />,
+};
+
+/** Nothing can be written now: the dock keeps its float, since the page still runs under it. */
+export const DockDisabled: Story = {
+  parameters: dockParameters,
+  render: () => <Docked disabled />,
+};
+
+/** A toast shows over the docked composer: it stands above it, clear of the send key. */
+export const DockWithToast: Story = {
+  parameters: dockParameters,
+  render: () => <Docked told />,
+};
+
+/** The dock on a phone: 12px off the edges, above the home indicator. */
+export const DockPhone: Story = {
+  parameters: {
+    ...dockParameters,
+    visual: { ...dockParameters.visual, viewport: { width: 390, height: 640 } },
+  },
+  render: () => <Docked text={TEXT} told />,
+};
+
 /** Nothing can be written now. */
 export const Disabled: Story = {
   render: () => <Prompt disabled />,
@@ -283,6 +421,172 @@ export const Keyboard: Story = {
       await expect(
         canvas.getByRole("button", { name: /Angebot-Kornprobst\.pdf.*entfernen/ }),
       ).toBeInTheDocument();
+    });
+  },
+};
+
+const changed = fn();
+const dropped = fn();
+
+/** A prompt whose caller listens as well: a ref and handlers of its own on the parts. */
+function Wired() {
+  const [running, setRunning] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  return (
+    <PromptInput
+      running={running}
+      onSubmit={(message) => {
+        sent(message);
+        setRunning(true);
+      }}
+      onStop={() => {
+        stopped();
+        setRunning(false);
+      }}
+      onFilesAdded={(files) => {
+        added(files.map((file) => file.name));
+      }}
+      onDrop={dropped}
+    >
+      <PromptInputTextarea ref={area} onChange={changed} placeholder={PLACEHOLDER} />
+      <PromptInputActions>
+        <PromptInputAttach id="anhang" />
+        <PromptInputSubmit />
+      </PromptInputActions>
+    </PromptInput>
+  );
+}
+
+/**
+ * What the caller puts on a part is added to what the part does itself, never in its place:
+ * the field still takes what is typed and still fades where it scrolls, a drop is still taken,
+ * the paper clip carries the caller's attributes. And stop only stops: it does not also send
+ * what was typed while the answer ran.
+ */
+export const CallerHandlers: Story = {
+  render: () => <Wired />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    for (const heard of [sent, stopped, added, changed, dropped]) heard.mockClear();
+    const field = canvas.getByRole("textbox", { name: "Nachricht an die KI" });
+
+    await step("the field takes what is typed, and the caller hears of it", async () => {
+      await userEvent.click(field);
+      await userEvent.keyboard("Was kostet es?");
+      await expect(field).toHaveValue("Was kostet es?");
+      await expect(changed).toHaveBeenCalled();
+    });
+
+    await step("with the caller's ref on it, the field still fades where it scrolls", async () => {
+      await userEvent.keyboard(`{Shift>}${"{Enter}".repeat(12)}{/Shift}`);
+      field.scrollTo({ top: field.scrollHeight });
+      await waitFor(() => expect(field.dataset.overflow).toContain("start"));
+      await userEvent.clear(field);
+    });
+
+    await step("a drop is taken, and the caller hears of it", async () => {
+      const data = new DataTransfer();
+      data.items.add(new File(["%PDF"], "Angebot-Kornprobst.pdf", { type: "application/pdf" }));
+      const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data });
+      canvasElement.querySelector("form")!.dispatchEvent(drop);
+      await expect(dropped).toHaveBeenCalledOnce();
+      await expect(added).toHaveBeenLastCalledWith(["Angebot-Kornprobst.pdf"]);
+      // Taken: the browser does not open the file instead.
+      await expect(drop.defaultPrevented).toBe(true);
+    });
+
+    await step("the paper clip carries the caller's attributes", async () => {
+      await expect(canvas.getByRole("button", { name: "Datei anhängen" })).toHaveAttribute(
+        "id",
+        "anhang",
+      );
+    });
+
+    await step("stop only stops: what was typed meanwhile is not sent", async () => {
+      await userEvent.click(field);
+      await userEvent.keyboard("Fasse das Angebot zusammen{Enter}");
+      await expect(sent).toHaveBeenCalledOnce();
+      await userEvent.keyboard("Und netto?");
+      // `onStop` ends `running` at once, so the key is a submit key again by the time a
+      // browser acts on a real click: only a click whose default is prevented cannot send.
+      let prevented: boolean | undefined;
+      canvasElement.ownerDocument.addEventListener(
+        "click",
+        (event) => {
+          prevented = event.defaultPrevented;
+        },
+        { once: true },
+      );
+      await userEvent.click(canvas.getByRole("button", { name: "Anhalten" }));
+      await expect(stopped).toHaveBeenCalledOnce();
+      await expect(prevented).toBe(true);
+      await expect(sent).toHaveBeenCalledOnce();
+      await expect(field).toHaveValue("Und netto?");
+    });
+  },
+};
+
+/** A prompt held by its page (`value`), whose sending can be made to fail. */
+function Unsent() {
+  const [text, setText] = useState("");
+  const fail = useRef(() => {});
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <PromptInput
+        value={text}
+        onValueChange={setText}
+        onSubmit={(message) => {
+          sent(message);
+          return new Promise<void>((_, reject) => {
+            fail.current = () => reject(new Error("Keine Verbindung"));
+          });
+        }}
+      >
+        <PromptInputTextarea placeholder={PLACEHOLDER} />
+        <PromptInputActions>
+          <PromptInputSubmit />
+        </PromptInputActions>
+      </PromptInput>
+      {/* What a page does without a key being typed: a suggestion that fills the field. */}
+      <button type="button" onClick={() => setText("Und was kostet die Pflege?")}>
+        Vorschlag übernehmen
+      </button>
+      <button type="button" onClick={() => fail.current()}>
+        Senden scheitert
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A prompt that could not be sent comes back into the field, unless something else stands
+ * there by then, typed or put there by the page: that is kept.
+ */
+export const NotSent: Story = {
+  render: () => <Unsent />,
+  play: async ({ canvas, userEvent, step }) => {
+    sent.mockClear();
+    const field = canvas.getByRole("textbox", { name: "Nachricht an die KI" });
+    const fail = canvas.getByRole("button", { name: "Senden scheitert" });
+
+    await step("what was sent comes back when sending fails", async () => {
+      await userEvent.click(field);
+      await userEvent.keyboard("Was kostet es?{Enter}");
+      await expect(sent).toHaveBeenCalledWith("Was kostet es?");
+      await expect(field).toHaveValue("");
+      await userEvent.click(fail);
+      await waitFor(() => expect(field).toHaveValue("Was kostet es?"));
+    });
+
+    await step("what the page has put into the field by then is kept", async () => {
+      await userEvent.click(field);
+      await userEvent.keyboard("{Enter}");
+      await expect(field).toHaveValue("");
+      await userEvent.click(canvas.getByRole("button", { name: "Vorschlag übernehmen" }));
+      await expect(field).toHaveValue("Und was kostet die Pflege?");
+      await userEvent.click(fail);
+      // The rejection has had its turn, and a render after it.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await expect(field).toHaveValue("Und was kostet die Pflege?");
     });
   },
 };

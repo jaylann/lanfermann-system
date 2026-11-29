@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { useEffect, useState } from "react";
+import { expect, fn, waitFor } from "storybook/test";
 
 import {
   BADGE,
@@ -10,6 +10,7 @@ import {
   MARK_DARK,
   PHOTO,
   STICKER,
+  THUMBNAIL,
 } from "@/components/file-tile/story-files";
 
 import { MediaPreview, type NaturalSize } from "./media-preview";
@@ -115,6 +116,59 @@ export const Others: Story = {
   ),
 };
 
+// One empty page: enough for a browser's viewer to open, and for one that has none to show
+// what stands behind the frame.
+const PDF =
+  "data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMzAwIDIwMF0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9GCg==";
+
+/**
+ * A PDF opens in the browser's own viewer. The frame has no face of its own: while the viewer
+ * loads, and in a browser that draws none inside a page, its symbol and type stand there
+ * instead of an empty box.
+ */
+export const Pdf: Story = {
+  parameters: { visual: { viewport: { width: 480, height: 420 } } },
+  render: () => (
+    <MediaPreview
+      src={PDF}
+      name="Angebot_Kowalski_Herbst.pdf"
+      type="application/pdf"
+      pdf="frame"
+      className="h-80 w-96"
+    />
+  ),
+};
+
+/**
+ * On a touch device (`auto`), or where asked for, there is no frame at all: the symbol, the
+ * type and a link that opens the file in a new tab.
+ */
+export const PdfLink: Story = {
+  parameters: {
+    visual: { viewport: { width: 390, height: 300 }, target: '[data-slot="link"]' },
+  },
+  render: () => (
+    <MediaPreview
+      src={PDF}
+      name="Angebot_Kowalski_Herbst.pdf"
+      type="application/pdf"
+      pdf="link"
+      className="h-52 w-full max-w-80"
+    />
+  ),
+};
+
+/** As a test: the link form loads no frame and offers the file in a new tab. */
+export const PdfLinkOpens: Story = {
+  render: () => <MediaPreview src={PDF} name="Angebot.pdf" type="application/pdf" pdf="link" />,
+  play: async ({ canvas }) => {
+    const link = canvas.getByRole("link", { name: /PDF öffnen/ });
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("href", PDF);
+    await expect(document.querySelector('[data-slot="media-preview-document"]')).toBeNull();
+  },
+};
+
 /**
  * A video and a piece of audio play with the browser's own controls; only their length loads
  * until they are played. (The stories carry no media, so the controls stand empty.)
@@ -147,5 +201,45 @@ export const Size: Story = {
       expect(canvas.getByTestId("size-hero.webp")).toHaveTextContent("1600 × 900 px"),
     );
     await expect(canvas.getByRole("img", { name: "hero.webp" })).toHaveAttribute("data-loaded");
+  },
+};
+
+const sized = fn();
+
+/** A preview of a picture the page already holds, as an inspector shows what a tile shows. */
+function AlreadyLoaded() {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const picture = new Image();
+    picture.src = THUMBNAIL;
+    // Kept, so the page still holds the picture when the preview asks for it.
+    void picture.decode().then(() => {
+      sized.mockClear();
+      setHeld(true);
+    });
+    return () => {
+      picture.src = "";
+    };
+  }, []);
+  return held ? (
+    <MediaPreview
+      src={THUMBNAIL}
+      name="thumbnail.webp"
+      onNaturalSize={sized}
+      className="h-52 w-72"
+    />
+  ) : null;
+}
+
+/** As a test: the size of a picture the page already holds is reported once, not twice. */
+export const SizeOnce: Story = {
+  render: () => <AlreadyLoaded />,
+  play: async ({ canvas }) => {
+    const picture = await canvas.findByRole("img", { name: "thumbnail.webp" });
+    await waitFor(() => expect(picture).toHaveAttribute("data-loaded"));
+    // The load that follows a picture that was complete at once comes in a later task.
+    await new Promise((later) => setTimeout(later, 200));
+    await expect(sized).toHaveBeenCalledTimes(1);
+    await expect(sized).toHaveBeenCalledWith({ width: 800, height: 600 });
   },
 };

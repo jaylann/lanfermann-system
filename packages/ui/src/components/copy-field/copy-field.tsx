@@ -4,8 +4,10 @@ import { type ComponentProps, useRef } from "react";
 
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import { CopyMarks, useCopy } from "@/internal/copy";
+import { useCopyKeys } from "@/internal/copy-keys";
 import { fieldFace } from "@/internal/field";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 const sizes = {
   sm: { box: "h-(--control-sm) rounded-sm pr-2 pl-(--field-pad-sm)", symbol: 14 },
@@ -46,14 +48,17 @@ export function CopyField({
   value,
   text = value,
   label,
-  copiedMessage = "In die Zwischenablage kopiert.",
-  failedMessage = "Nicht kopiert. Der Text ist markiert und kann mit ⌘C kopiert werden.",
+  copiedMessage,
+  failedMessage: failedMessageProp,
   keep = 16,
   size = "md",
   onCopied,
   className,
   ...props
 }: CopyFieldProps) {
+  const { messages } = useLocale();
+  const copyKeys = useCopyKeys();
+  const failedMessage = failedMessageProp ?? messages.copy.selectedMessage(copyKeys);
   const shown = useRef<HTMLSpanElement>(null);
   const { state, copy } = useCopy({ text, selectTarget: shown, onCopied });
   return (
@@ -78,6 +83,12 @@ export function CopyField({
         <span
           ref={shown}
           data-slot="copy-field-value"
+          // Selected after a refusal, ⌘C must take the text itself: the selection also holds
+          // the cut the field shows and the copies `MiddleTruncate` keeps out of sight.
+          onCopy={(event) => {
+            event.clipboardData.setData("text/plain", text);
+            event.preventDefault();
+          }}
           className="min-w-0 flex-1 font-mono text-sm text-fg-body"
         >
           <MiddleTruncate text={value} keep={keep} />
@@ -88,7 +99,11 @@ export function CopyField({
         </span>
       </button>
       <span role="status" className="sr-only">
-        {state === "copied" ? copiedMessage : state === "failed" ? failedMessage : ""}
+        {state === "copied"
+          ? (copiedMessage ?? messages.copy.copiedMessage)
+          : state === "failed"
+            ? failedMessage
+            : ""}
       </span>
     </span>
   );

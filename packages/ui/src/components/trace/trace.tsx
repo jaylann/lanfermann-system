@@ -16,16 +16,11 @@ import { disclosureChevron, disclosurePanel } from "@/internal/disclosure";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { RailMark, type RailStatus } from "@/internal/rail-mark";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
+import { de } from "@/locale/messages";
 
 /** Where a step stands: not begun, being worked on, finished, or failed. */
 export type TraceStatus = RailStatus;
-
-const defaultStatusLabels: Record<TraceStatus, string> = {
-  pending: "Steht aus",
-  running: "Läuft",
-  done: "Erledigt",
-  error: "Fehlgeschlagen",
-};
 
 /** What stands in front of a finished step: the system's disc, or the step's own symbol. */
 export type TraceMarks = "dots" | "symbols";
@@ -33,7 +28,7 @@ export type TraceMarks = "dots" | "symbols";
 type TraceContextValue = { labels: Record<TraceStatus, string>; marks: TraceMarks };
 
 const TraceContext = createContext<TraceContextValue>({
-  labels: defaultStatusLabels,
+  labels: de.trace.status,
   marks: "dots",
 });
 
@@ -66,9 +61,10 @@ export function Trace({ marks = "dots", statusLabels, className, ...props }: Tra
     const frame = requestAnimationFrame(() => setLive(true));
     return () => cancelAnimationFrame(frame);
   }, []);
+  const words = useLocale().messages.trace.status;
   const context = useMemo(
-    () => ({ labels: { ...defaultStatusLabels, ...statusLabels }, marks }),
-    [statusLabels, marks],
+    () => ({ labels: { ...words, ...statusLabels }, marks }),
+    [words, statusLabels, marks],
   );
   return (
     <TraceContext value={context}>
@@ -167,7 +163,7 @@ const trigger = [
   line,
   // The padding is room for the focus outline; the margin takes it back, so the mark still
   // stands on the edge of the list.
-  "group -mx-1.5 max-w-[calc(100%+0.75rem)] rounded-sm px-1.5 text-left select-none",
+  "group touch-target relative -mx-1.5 max-w-[calc(100%+0.75rem)] rounded-sm px-1.5 text-left select-none",
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
 ].join(" ");
 
@@ -176,6 +172,9 @@ function TraceDetail({ children }: { children: ReactNode }) {
   return (
     <CollapsiblePrimitive.Panel
       data-slot="trace-detail"
+      // The list says a step that joins (`aria-live` on `Trace`). What the reader opens under a
+      // step is theirs to read, and is not said as if it had joined; a `Trace` inside says its own.
+      aria-live="off"
       // As wide as the step or the summary, not as its longest line: a line that is too long
       // then shortens its title, instead of pushing the panel past the edge of the page.
       className={cn("h-(--collapsible-panel-height) self-stretch", disclosurePanel)}

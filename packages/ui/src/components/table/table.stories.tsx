@@ -1,7 +1,15 @@
 import { Copy01Icon, Delete02Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { expect } from "storybook/test";
+import {
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  type TransitionEventHandler,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { expect, waitFor } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
 import { Badge } from "@/components/badge/badge";
@@ -89,7 +97,7 @@ function RowActions({ id }: { id: string }) {
           Duplizieren
         </MenuItem>
         <MenuSeparator />
-        <MenuItem className="text-danger">
+        <MenuItem tone="danger">
           <Icon icon={Delete02Icon} />
           Löschen
         </MenuItem>
@@ -225,7 +233,7 @@ export const Rows: Story = {
 
 type SortKey = "customer" | "amount";
 
-function SortableQuotes() {
+function SortableQuotes({ links = false }: { links?: boolean }) {
   const [sort, setSort] = useState<{ key: SortKey; direction: "ascending" | "descending" }>({
     key: "amount",
     direction: "descending",
@@ -242,17 +250,29 @@ function SortableQuotes() {
         current.key === key && current.direction === "ascending" ? "descending" : "ascending",
     }));
   const directionOf = (key: SortKey) => (sort.key === key ? sort.direction : undefined);
+  // As links, each heading leads to the order it would set; the story's router is this state.
+  const sortProps = (key: SortKey) =>
+    links
+      ? {
+          href: `?sort=${key}&dir=${directionOf(key) === "ascending" ? "desc" : "asc"}`,
+          onClick: (event: MouseEvent) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            toggle(key);
+          },
+        }
+      : { onClick: () => toggle(key) };
   return (
     <Table aria-label="Angebote">
       <TableHeader>
         <TableRow>
           <TableHead sort={directionOf("customer") ?? "none"}>
-            <TableSortButton direction={directionOf("customer")} onClick={() => toggle("customer")}>
+            <TableSortButton direction={directionOf("customer")} {...sortProps("customer")}>
               Kunde
             </TableSortButton>
           </TableHead>
           <TableHead numeric sort={directionOf("amount") ?? "none"}>
-            <TableSortButton direction={directionOf("amount")} onClick={() => toggle("amount")}>
+            <TableSortButton direction={directionOf("amount")} {...sortProps("amount")}>
               Betrag
             </TableSortButton>
           </TableHead>
@@ -285,6 +305,68 @@ export const Sortable: Story = {
     },
   },
   render: () => <SortableQuotes />,
+};
+
+/**
+ * Where the order is part of the address, the headings are links of the same look: a new tab
+ * opens the list in that order, and the Back button undoes a sort.
+ */
+export const SortLinks: Story = {
+  parameters: {
+    visual: { viewport: { width: 520, height: 330 }, target: '[data-slot="table-sort-button"]' },
+  },
+  render: () => <SortableQuotes links />,
+};
+
+/** As a test: the headings are links that name where they lead, and a click still sorts. */
+export const SortLinksKeyboard: Story = {
+  render: () => <SortableQuotes links />,
+  play: async ({ canvas, userEvent }) => {
+    const customer = canvas.getByRole("link", { name: "Kunde" });
+    await expect(customer).toHaveAttribute("href", "?sort=customer&dir=asc");
+    await expect(canvas.getByRole("link", { name: "Betrag" })).toHaveAttribute(
+      "href",
+      "?sort=amount&dir=asc",
+    );
+    await userEvent.click(customer);
+    await expect(canvas.getByRole("columnheader", { name: "Kunde" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    await expect(customer).toHaveAttribute("href", "?sort=customer&dir=desc");
+  },
+};
+
+/** As a test: `render` hands the look and the arrow to a router's own link element. */
+export const SortRendered: Story = {
+  render: () => (
+    <Table aria-label="Angebote">
+      <TableHeader>
+        <TableRow>
+          <TableHead sort="ascending">
+            <TableSortButton
+              direction="ascending"
+              render={<a href="?sort=customer&dir=desc" data-router-link="" />}
+            >
+              Kunde
+            </TableSortButton>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell>Bäckerei Kornprobst</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  ),
+  play: async ({ canvas }) => {
+    const link = canvas.getByRole("link", { name: "Kunde" });
+    await expect(link).toHaveAttribute("data-router-link");
+    await expect(link).toHaveAttribute("data-slot", "table-sort-button");
+    await expect(link).not.toHaveAttribute("type");
+    await expect(link.querySelector("svg")).not.toBeNull();
+  },
 };
 
 const LINES = [
@@ -491,7 +573,13 @@ export const Stacked: Story = {
 const LIST = FILES.slice(0, 6).sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 /** A folder's files as a list whose rows come and go: one is added, one is taken away. */
-function ChangingFiles() {
+function ChangingFiles({
+  bodyRef,
+  onRowTransitionEnd,
+}: {
+  bodyRef?: Ref<HTMLTableSectionElement>;
+  onRowTransitionEnd?: TransitionEventHandler<HTMLTableRowElement>;
+}) {
   const [files, setFiles] = useState(LIST);
   return (
     <div className="flex w-full max-w-2xl flex-col gap-4">
@@ -531,9 +619,9 @@ function ChangingFiles() {
               <TableHead numeric>Größe und Stand</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody live>
+          <TableBody live ref={bodyRef}>
             {files.map((file) => (
-              <TableRow key={file.id}>
+              <TableRow key={file.id} onTransitionEnd={onRowTransitionEnd}>
                 <TableCell className="w-full max-w-0">
                   <span className="flex min-w-0 items-center gap-2 font-medium text-fg">
                     <FileKindSymbol
@@ -570,4 +658,45 @@ export const Live: Story = {
     },
   },
   render: () => <ChangingFiles />,
+};
+
+/**
+ * As a test: a caller's `ref` on a live body gets the element and the rows below still glide
+ * into the place of one that is taken away; a row's own `onTransitionEnd` is still called.
+ */
+export const LiveWithRef: Story = {
+  name: "Live, with a ref",
+  render: () => (
+    <ChangingFiles
+      bodyRef={(node) => {
+        node?.setAttribute("data-held", "");
+      }}
+      onRowTransitionEnd={(event) => {
+        event.currentTarget.dataset.ended = "";
+      }}
+    />
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = canvasElement.querySelector<HTMLElement>('[data-slot="table-body"]')!;
+    const gliding = () =>
+      [...body.children]
+        .flatMap((row) => row.getAnimations())
+        .filter((animation) => (animation as CSSTransition).transitionProperty === "translate");
+
+    await step("The caller's ref holds the body", async () => {
+      await expect(body).toHaveAttribute("data-held");
+      await waitFor(() => expect(body).toHaveAttribute("data-live"));
+    });
+
+    await step("A row is taken away: the rows below glide up into its place", async () => {
+      await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-step="remove"]')!);
+      await waitFor(() => expect(gliding().length).toBeGreaterThan(0), { timeout: 3000 });
+    });
+
+    await step("A row's own handler hears its transitions", async () => {
+      await waitFor(() => expect(body.querySelector("[data-ended]")).not.toBeNull(), {
+        timeout: 3000,
+      });
+    });
+  },
 };

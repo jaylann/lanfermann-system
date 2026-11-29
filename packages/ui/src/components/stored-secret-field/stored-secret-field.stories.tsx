@@ -1,12 +1,23 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/dialog/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 import { Form } from "@/components/form/form";
 
-import { StoredSecretField, type StoredSecretFieldProps } from "./stored-secret-field";
+import {
+  StoredSecretField,
+  StoredSecretFieldKey,
+  type StoredSecretFieldProps,
+} from "./stored-secret-field";
 
 const meta = {
   title: "Components/StoredSecretField",
@@ -69,6 +80,86 @@ export const NotSet: Story = {
   render: () => (
     <Stored ending={undefined} description="Steht im Dashboard des Dienstes unter „Webhooks“." />
   ),
+};
+
+/**
+ * A key inside the field (`trailing` with a `StoredSecretFieldKey`): it comes once something is
+ * typed, and the eye glides aside for it. For a form that wants its key inside the field; to
+ * save the field by itself, `saveLabel` puts the key beside it.
+ */
+export const TrailingKey: Story = {
+  parameters: {
+    visual: {
+      motion: [{ name: "type", click: "input", type: "lf_sig_8Hd2", frames: 8 }],
+    },
+  },
+  render: () => (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Signatur-Secret</FieldLabel>
+      <StoredSecretField
+        ending={undefined}
+        placeholder="Nicht gesetzt"
+        trailing={<StoredSecretFieldKey variant="primary">Prüfen</StoredSecretFieldKey>}
+      />
+      <FieldDescription>Steht im Dashboard des Dienstes unter „Webhooks“.</FieldDescription>
+    </Field>
+  ),
+};
+
+/**
+ * As a test: the key in the field is out of reach while the field is empty (its room is closed
+ * and inert), and within reach once something is typed.
+ */
+export const TrailingKeyAppears: Story = {
+  render: () => (
+    <StoredSecretField
+      ending={undefined}
+      aria-label="Secret"
+      trailing={<StoredSecretFieldKey>Prüfen</StoredSecretFieldKey>}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const room = () =>
+      canvas.getByText("Prüfen").closest('[data-slot="stored-secret-field-trailing"]');
+    await expect(room()).toHaveAttribute("inert");
+    await expect(room()).not.toHaveAttribute("data-shown");
+    await userEvent.type(canvas.getByLabelText("Secret"), "lf_sig_8Hd2");
+    await waitFor(() => expect(room()).toHaveAttribute("data-shown"));
+    await expect(room()).not.toHaveAttribute("inert");
+    await userEvent.clear(canvas.getByLabelText("Secret"));
+    await waitFor(() => expect(room()).toHaveAttribute("inert"));
+  },
+};
+
+/**
+ * Stored, but the server keeps no ending (a short secret, whose ending would give too much of it
+ * away): discs only, as long as a row with an ending, and assistive tech hears „Gesetzt“.
+ */
+export const WithoutEnding: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 250 } } },
+  render: () => (
+    <div className="flex w-96 max-w-full flex-col gap-5">
+      <Field>
+        <FieldLabel>API-Schlüssel</FieldLabel>
+        <StoredSecretField ending="4f2a" />
+      </Field>
+      <Field>
+        <FieldLabel>PIN des Kartenlesers</FieldLabel>
+        <StoredSecretField stored ending={undefined} />
+        <FieldDescription>Zu kurz, um ein Ende zu zeigen.</FieldDescription>
+      </Field>
+    </div>
+  ),
+};
+
+/** As a test: stored without an ending reads as set, keeps the Replace key and sends nothing. */
+export const WithoutEndingSaid: Story = {
+  render: () => <StoredSecretField stored ending={undefined} aria-label="PIN" />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole("textbox", { name: "PIN" })).toHaveValue("Gesetzt");
+    await userEvent.click(canvas.getByRole("button", { name: "Ersetzen" }));
+    await waitFor(() => expect(canvas.getByLabelText("PIN")).toHaveValue(""));
+  },
 };
 
 /** The three sizes. */
@@ -417,5 +508,112 @@ export const SaveKeyboard: Story = {
         canvasElement.querySelector('[data-slot="stored-secret-field-save"]'),
       ).not.toHaveAttribute("data-shown");
     });
+  },
+};
+
+/**
+ * As a test: in a dialog, Escape in the open field brings the stored secret back and leaves the
+ * dialog open. Only a second Escape, from the key, closes the dialog.
+ */
+export const EscapeInDialog: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Webhook bearbeiten.</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <Stored />
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    // The dialog is portalled to the body.
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole("dialog", { name: "Webhook bearbeiten." });
+
+    await step("Escape in the open field keeps the stored secret and the dialog", async () => {
+      await userEvent.click(page.getByRole("button", { name: "Ersetzen" }));
+      const entry = page.getByRole("textbox", { name: "Signatur-Secret" });
+      await waitFor(() => expect(entry).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.getByRole("button", { name: "Ersetzen" })).toHaveFocus());
+      // Still open, and not on its way out.
+      await expect(dialog).toHaveAttribute("data-open");
+      await expect(page.getByRole("textbox", { name: "Signatur-Secret" })).toHaveValue(
+        "Gesetzt, endet auf 4f2a",
+      );
+    });
+
+    await step("Escape from the key closes the dialog", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
+    });
+  },
+};
+
+/** A form with its own submit button that tells the field when its save went through. */
+function SavedByTheForm() {
+  const [ending, setEnding] = useState("4f2a");
+  const [saved, setSaved] = useState(false);
+  return (
+    <Form
+      className="w-96 max-w-full"
+      onFormSubmit={(values: { secret?: string }) => {
+        if (!values.secret) return;
+        setEnding(values.secret.slice(-4));
+        setSaved(true);
+      }}
+    >
+      <Field name="secret">
+        <FieldLabel>Signatur-Secret</FieldLabel>
+        <StoredSecretField ending={ending} saved={saved} savedHold={100} />
+      </Field>
+      <Button type="submit" variant="primary" className="self-start">
+        Speichern
+      </Button>
+    </Form>
+  );
+}
+
+/**
+ * As a test: without a Save key of its own, a save sent with Enter from the field ends with the
+ * focus on „Ersetzen“, not thrown to the page as the field it was in goes.
+ */
+export const SavedFromTheField: Story = {
+  render: () => <SavedByTheForm />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Ersetzen" }));
+    const entry = canvas.getByRole("textbox", { name: "Signatur-Secret" });
+    await waitFor(() => expect(entry).toHaveFocus());
+    await userEvent.type(entry, "whsec_8Hd2kQ93b7c1{Enter}");
+    await waitFor(() =>
+      expect(canvas.getByRole("textbox", { name: "Signatur-Secret" })).toHaveValue(
+        "Gesetzt, endet auf b7c1",
+      ),
+    );
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Ersetzen" })).toHaveFocus());
+  },
+};
+
+/**
+ * As a test: in a field that cannot be used, „Ersetzen“ cannot be pressed, so the stored secret
+ * is not swapped for an empty field nobody can type into.
+ */
+export const DisabledKeepsTheStored: Story = {
+  render: () => (
+    <Field disabled className="w-96 max-w-full">
+      <FieldLabel>Signatur-Secret</FieldLabel>
+      <StoredSecretField ending="4f2a" />
+    </Field>
+  ),
+  play: async ({ canvas }) => {
+    const key = canvas.getByRole("button", { name: "Ersetzen" });
+    await expect(key).toBeDisabled();
+    await fireEvent.click(key);
+    await expect(canvas.getByRole("textbox", { name: "Signatur-Secret" })).toHaveValue(
+      "Gesetzt, endet auf 4f2a",
+    );
   },
 };

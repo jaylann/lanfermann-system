@@ -18,13 +18,21 @@ import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { bands, extent, share, valueAxis } from "@/internal/chart/scale";
+import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 export type BarChartSeries<Row> = {
   /** The field of a row that holds this series' value. */
   key: keyof Row & string;
   label: string;
+  /**
+   * The colour this series wears wherever it stands: one of the six series colours, or `muted`
+   * for a remainder. Without it the place decides (the first is 1, the second 2), or `tone`
+   * for a single series. Name the colour of every series of a chart, or of none.
+   */
+  color?: SeriesColor;
 };
 
 export type BarChartActive<Row> = { index: number; row: Row };
@@ -41,7 +49,10 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   categoryLabel?: (row: Row) => string;
   /** Several series side by side (`grouped`) or on each other as parts of a whole (`stacked`). */
   layout?: "grouped" | "stacked";
-  /** The colour of a single series: the text colour, or Indigo for the one chart a view is about. */
+  /**
+   * The colour of a single series: the text colour, or Indigo for the one chart a view is
+   * about. A series that names its own `color` wears that instead.
+   */
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options. */
   format?: Intl.NumberFormatOptions;
@@ -57,7 +68,17 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   pending?: boolean;
   /** What stands in the plot without any data. */
   empty?: ReactNode;
+  /**
+   * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
+   * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
+   * sum of a stack in the readout (`total`) and the head of the table's first column
+   * (`category`). Each one left out is the provider's.
+   */
+  words?: Partial<BarChartWords>;
 };
+
+/** The words a `BarChart` says on its own (`words`). */
+export type BarChartWords = { chart: string; hint: string; total: string; category: string };
 
 const value = (row: unknown, key: string): number => {
   const raw = (row as Record<string, unknown>)[key];
@@ -83,23 +104,32 @@ export function BarChart<Row>({
   layout = "grouped",
   tone = "neutral",
   format,
-  locale = "de-DE",
+  locale,
   height = 240,
   readout = true,
   onActiveChange,
   drawIn = true,
   pending = false,
-  empty = "Für diesen Zeitraum gibt es noch keine Werte.",
+  empty,
+  words: wordsProp,
   className,
   style,
   ...props
 }: BarChartProps<Row>) {
+  const { messages, tag } = useLocale();
+  const words: BarChartWords = {
+    chart: messages.charts.chart,
+    hint: messages.charts.hintValues,
+    total: messages.charts.total,
+    category: messages.charts.category,
+    ...wordsProp,
+  };
   const live = useLive();
   const { grid: axisGridRef, sizer: axisSizerRef } = useAxisColumn<
     HTMLDivElement,
     HTMLDivElement
   >();
-  const numbers = chartFormat(locale, format);
+  const numbers = chartFormat(locale ?? tag, format);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [active, setActive] = useState<{
     index: number;
@@ -111,14 +141,15 @@ export function BarChart<Row>({
   const [said, setSaid] = useState("");
   const finger = useRef<number | null>(null);
 
-  const shown = series.filter((entry) => !hidden.has(entry.key));
+  // A single series has no legend to bring it back with: it shows, whatever was hidden before.
+  const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
   const stacked = layout === "stacked" && shown.length > 1;
   const colorOf = (entry: BarChartSeries<Row>) =>
-    series.length === 1
+    entry.color === undefined && series.length === 1
       ? tone === "accent"
         ? "var(--lf-series-1)"
         : "var(--lf-text)"
-      : `var(--lf-series-${Math.min(series.indexOf(entry), 5) + 1})`;
+      : seriesPaintOf(entry.color, series.indexOf(entry)).fill;
   const nameOf = (row: Row) => {
     if (categoryLabel) return categoryLabel(row);
     const raw = (row as Record<string, unknown>)[x];
@@ -137,6 +168,7 @@ export function BarChart<Row>({
   }, [data, series, hidden, stacked, height]);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
+  const axisLabel = numbers.axisFor(axis.ticks);
   const zero = up(0);
   const slots = bands(data.length, data.length > 16 ? 0.25 : 0.35);
 
@@ -160,7 +192,7 @@ export function BarChart<Row>({
         color: "transparent",
         mark: "swatch",
         value: numbers.value(shown.reduce((sum, entry) => sum + value(row, entry.key), 0)),
-        label: "Summe",
+        label: words.total,
       });
     }
     return rows;
@@ -315,18 +347,19 @@ export function BarChart<Row>({
         >
           {axis.ticks.map((tick) => (
             <span key={tick} className="col-start-1 row-start-1">
-              {numbers.axis(tick)}
+              {axisLabel(tick)}
             </span>
           ))}
         </div>
-        {data.length > 0 && <AxisLabels ticks={ticks} locale={locale} format={format} />}
+        {data.length > 0 && <AxisLabels ticks={ticks} locale={locale ?? tag} format={format} />}
 
         <div
           data-slot="bar-chart-plot"
           data-live={live || undefined}
           role="group"
-          aria-roledescription="Diagramm"
-          aria-label={`${label}. Mit den Pfeiltasten durch die Werte gehen.`}
+          aria-roledescription={words.chart}
+          // The keys are named only where there is something to walk.
+          aria-label={data.length > 0 ? `${label}. ${words.hint}` : label}
           tabIndex={data.length > 0 ? 0 : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -349,7 +382,7 @@ export function BarChart<Row>({
 
           {data.length === 0 && (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
-              {empty}
+              {empty === undefined ? messages.charts.empty : empty}
             </p>
           )}
 
@@ -506,7 +539,7 @@ export function BarChart<Row>({
             <caption>{label}</caption>
             <thead>
               <tr>
-                <th scope="col">Kategorie</th>
+                <th scope="col">{words.category}</th>
                 {series.map((entry) => (
                   <th key={entry.key} scope="col">
                     {entry.label}

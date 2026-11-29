@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
@@ -107,6 +108,30 @@ export const InAList: Story = {
   ),
 };
 
+const dollar = { style: "currency", currency: "USD" } as const;
+const costs: SegmentedBarItem[] = [
+  { name: "Claude", value: 148.2, color: 3 },
+  { name: "Supabase", value: 37.9, color: 5 },
+  { name: "CloudFront", value: 31.4, color: 1 },
+  { name: "Sonstige", value: 24.6, color: "muted" },
+];
+
+/**
+ * Parts with an identity of their own name their colour: a service wears the series colour
+ * nearest its brand wherever it stands, and the remainder is the grey, last. Tall, each share
+ * is printed in the text that reads on its fill.
+ */
+export const NamedColours: Story = {
+  name: "Named colours",
+  parameters: { visual: { viewport: { width: 620, height: 260 } } },
+  render: () => (
+    <div className="flex w-[34rem] max-w-full flex-col gap-8">
+      <SegmentedBar label="Kosten nach Dienst" size="tall" data={costs} format={dollar} />
+      <SegmentedBar label="Kosten nach Dienst" data={costs} format={dollar} legend={false} />
+    </div>
+  ),
+};
+
 const months: SegmentedBarItem[][] = [
   invoices,
   [
@@ -146,5 +171,41 @@ export const Change: Story = {
         </Button>
       </div>
     );
+  },
+};
+
+/**
+ * As a test: pointing at a part quiets the others, and leaving the bar brings them back, also
+ * where the caller listens for the pointer leaving.
+ */
+export const Pointing: Story = {
+  render: () => (
+    <SegmentedBar
+      className="w-[34rem] max-w-full"
+      label="Rechnungen nach Stand"
+      data={invoices}
+      format={euro}
+      onPointerLeave={(event) => {
+        event.currentTarget.dataset.left = "";
+      }}
+    />
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const bar = canvasElement.querySelector<HTMLElement>('[data-slot="segmented-bar"]')!;
+    const parts = () => [...bar.querySelectorAll<HTMLElement>('[role="img"] > div > div')];
+    const quiet = () => bar.querySelectorAll("[data-quiet]");
+
+    await step("Pointing at a part quiets the other two", async () => {
+      await expect(parts()).toHaveLength(3);
+      await userEvent.hover(parts()[0]!);
+      await waitFor(() => expect(quiet()).toHaveLength(2));
+      await expect(parts()[0]).not.toHaveAttribute("data-quiet");
+    });
+
+    await step("Leaving the bar brings them back, and the caller hears it", async () => {
+      await userEvent.unhover(parts()[0]!);
+      await waitFor(() => expect(quiet()).toHaveLength(0));
+      await expect(bar).toHaveAttribute("data-left");
+    });
   },
 };

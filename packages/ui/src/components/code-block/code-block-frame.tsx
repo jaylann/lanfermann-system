@@ -6,6 +6,7 @@ import { Button } from "@/components/button/button";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 import { CodeCopy } from "./code-copy";
 import { type CodeKeyOptions, CodeKeys } from "./code-keys";
@@ -31,8 +32,8 @@ type CodeBlockFrameProps = CodeKeyOptions & {
   mark?: ReactNode;
   /** A shell one-liner without a title: one row, a prompt before the command. */
   prompt: boolean;
-  /** The region's name when there is no title. */
-  label: string;
+  /** The region's name when there is no title. The table's word without it. */
+  label?: string;
   fold?: number;
   foldLabel?: string;
   className?: string;
@@ -57,12 +58,14 @@ export function CodeBlockFrame({
   icon,
   mark,
   prompt,
-  label,
+  label: labelProp,
   fold,
   foldLabel,
   className,
   ...keyOptions
 }: CodeBlockFrameProps) {
+  const { messages } = useLocale();
+  const label = labelProp ?? messages.codeBlock.label;
   const codeRef = useRef<HTMLPreElement>(null);
   const [wrapped, setWrapped] = useState(wrap);
   const copy = <CodeCopy text={copyText} codeRef={codeRef} {...keyOptions} />;
@@ -84,7 +87,11 @@ export function CodeBlockFrame({
         data-slot="code-block"
         className={cn(codeRoot, "flex-row items-center pr-1.5", className)}
       >
-        <span aria-hidden className="pl-(--code-pad-x) text-fg-muted select-none">
+        <span
+          aria-hidden
+          data-slot="code-block-prompt"
+          className="pl-(--code-pad-x) text-fg-muted select-none"
+        >
           $
         </span>
         <CodeScroll
@@ -121,7 +128,7 @@ export function CodeBlockFrame({
         <div className="absolute top-1.5 right-1.5 z-10 rounded-md bg-(--code-face)">{keys}</div>
       )}
       <CodeFold lineCount={lineCount} fold={fold} label={foldLabel}>
-        <CodeScroll label={title ?? label} codeRef={codeRef} preClassName="py-3">
+        <CodeScroll label={title || label} codeRef={codeRef} preClassName="py-3">
           {children}
         </CodeScroll>
       </CodeFold>
@@ -145,6 +152,7 @@ function CodeFold({
   label?: string;
   children: ReactNode;
 }) {
+  const { messages } = useLocale();
   const folds = fold !== undefined && lineCount > fold + 1;
   const [open, setOpen] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -202,7 +210,10 @@ function CodeFold({
           )}
         />
       </div>
-      <div className="flex justify-center border-t border-hairline px-2 py-1 font-sans">
+      <div
+        data-slot="code-block-fold"
+        className="flex justify-center border-t border-hairline px-2 py-1 font-sans"
+      >
         <Button
           variant="quiet"
           size="sm"
@@ -211,7 +222,7 @@ function CodeFold({
           onClick={() => setOpen((value) => !value)}
           className="text-fg-muted hover:text-fg"
         >
-          {label ?? `${lineCount - (fold ?? 0)} weitere Zeilen`}
+          {label ?? messages.codeBlock.fold(lineCount - (fold ?? 0))}
           <ChevronDownGlyph
             className={cn(
               "transition-[rotate] spring-seat motion-reduce:transition-none",

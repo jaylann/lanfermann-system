@@ -59,6 +59,32 @@ export function rangeOf(ids: readonly string[], from: string, to: string): strin
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 
+/**
+ * What is chosen with the run from one id to another added to it, in the order shown: a run in
+ * `browse` mode only ever adds. Ids no longer in `ids` drop out.
+ */
+export function withRun(
+  ids: readonly string[],
+  chosen: Iterable<string>,
+  from: string,
+  to: string,
+): string[] {
+  const next = new Set(chosen);
+  for (const id of rangeOf(ids, from, to)) next.add(id);
+  return ids.filter((id) => next.has(id));
+}
+
+/** Whether two lists hold the same ids in the same order. */
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index]);
+
+/**
+ * `select` (the default): a list whose rows are chosen as a file manager chooses, the choice
+ * following the focus. `browse`: a list or a gallery that is looked through, where a click opens
+ * and choosing is something one starts.
+ */
+export type SelectionMode = "select" | "browse";
+
 export type UseSelectionOptions = {
   /** Every item's id, in the order they are shown. */
   ids: readonly string[];
@@ -72,6 +98,13 @@ export type UseSelectionOptions = {
   layout?: SelectionLayout;
   /** Called by Enter and a double click on an item: open the folder, the file. */
   onOpen?: (id: string) => void;
+  /** How clicks and arrows choose; see `useSelection`. */
+  mode?: SelectionMode;
+  /**
+   * In a grid, the item above or below another (`itemAcross` by default, which goes by rows).
+   * A layout without rows, such as a masonry of columns, brings its own.
+   */
+  across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
 };
 
 /** What the box around the items takes: a grid that can hold several chosen at once. */
@@ -122,10 +155,20 @@ const OWN_CONTROLS =
  * go to the first and last, Cmd or Ctrl and A chooses all, Enter opens, and Escape lets go of
  * what is chosen (and, with nothing chosen, is left to the page: a drawer to close).
  *
+ * `mode="browse"` is for a list or a gallery that is looked through, where one click opens: a
+ * plain click opens the item (`onOpen`; a link inside the item keeps its own click), and the
+ * arrows move the focus only. Choosing begins with Cmd or Ctrl and a click, a press on the mark,
+ * or Space; while anything is chosen every click adds or takes away its item. A double click
+ * opens nothing more. Shift adds the run from where the last choice was made to the item, with a
+ * click or an arrow (with nothing chosen yet, Shift and a click adds that item, and Shift and an
+ * arrow the item left and the one reached). Escape, Cmd or Ctrl and A, and Enter work as in
+ * `select`.
+ *
  * Spread `containerProps` on the box (`FileGrid`, `Table`) and `itemProps(id)` on each item,
  * with `selected={isSelected(id)}` beside it. Keys pressed in a field inside an item (a name
  * being changed) stay the field's. Pair it with an `ActionBar` for what can be done with the
- * chosen ones.
+ * chosen ones. Ids that leave `ids` drop out of what the hook keeps itself, so an item that
+ * comes back (restored from the trash) comes back unchosen.
  */
 export function useSelection({
   ids,
@@ -134,9 +177,23 @@ export function useSelection({
   onSelectedChange,
   layout = "list",
   onOpen,
+  mode = "select",
+  across = itemAcross,
 }: UseSelectionOptions): Selection {
+  const browse = mode === "browse";
   const [own, setOwn] = useState<readonly string[]>(defaultSelected);
   const present = useMemo(() => new Set(ids), [ids]);
+  // What the hook keeps itself loses the ids that left `ids`, while rendering, so they do not
+  // come back chosen with the item. Only those that were there and left: a `defaultSelected`
+  // given before its items load still applies once they do.
+  const [shown, setShown] = useState(ids);
+  if (!sameIds(shown, ids)) {
+    setShown(ids);
+    const gone = new Set(shown.filter((id) => !present.has(id)));
+    if (controlled === undefined && own.some((id) => gone.has(id))) {
+      setOwn(own.filter((id) => !gone.has(id)));
+    }
+  }
   const raw = controlled ?? own;
   const selected = useMemo(() => new Set(raw.filter((id) => present.has(id))), [raw, present]);
   // Where Shift takes a range from, and which item had the focus last (with its place, so the
@@ -164,6 +221,14 @@ export function useSelection({
     setAnchor(id);
     change(next);
   };
+  /** Adds the run from one item to another, which becomes where the next run starts. */
+  const addRun = (from: string, to: string) => {
+    setAnchor(from);
+    change(withRun(ids, selected, from, to));
+  };
+  /** Where a run starts in `browse`: the last choice while anything is chosen and it is still here. */
+  const runStart = (): string | null =>
+    selected.size > 0 && anchor !== null && present.has(anchor) ? anchor : null;
   const focusOn = (id: string) => {
     setFocused({ id, index: ids.indexOf(id) });
     elements.current.get(id)?.focus();
@@ -181,9 +246,9 @@ export function useSelection({
     const index = ids.indexOf(id);
     switch (key) {
       case "ArrowDown":
-        return layout === "grid" ? itemAcross(boxes(), id, "down") : (ids[index + 1] ?? null);
+        return layout === "grid" ? across(boxes(), id, "down") : (ids[index + 1] ?? null);
       case "ArrowUp":
-        return layout === "grid" ? itemAcross(boxes(), id, "up") : (ids[index - 1] ?? null);
+        return layout === "grid" ? across(boxes(), id, "up") : (ids[index - 1] ?? null);
       case "ArrowRight":
         return layout === "grid" ? (ids[index + 1] ?? null) : null;
       case "ArrowLeft":
@@ -200,10 +265,14 @@ export function useSelection({
   const onKeyDown = (id: string) => (event: KeyboardEvent<HTMLElement>) => {
     // A key pressed in something inside the item (a field, a key) is that one's.
     if (event.target !== event.currentTarget) return;
+    // Alt and a key is the browser's: Alt and the left arrow goes back a page.
+    if (event.altKey) return;
     const command = event.metaKey || event.ctrlKey;
     if (event.key === " ") {
       event.preventDefault();
-      toggle(id);
+      const from = browse && event.shiftKey ? runStart() : null;
+      if (from !== null) addRun(from, id);
+      else toggle(id);
       return;
     }
     if (event.key === "Enter") {
@@ -233,6 +302,11 @@ export function useSelection({
     }
     event.preventDefault();
     focusOn(next);
+    if (browse) {
+      // The arrows only move; Shift adds the way along to what is chosen.
+      if (event.shiftKey) addRun(runStart() ?? id, next);
+      return;
+    }
     if (event.shiftKey) {
       // The range runs from where it began, which stays put while it grows or shrinks.
       const from = anchor !== null && present.has(anchor) ? anchor : id;
@@ -250,6 +324,18 @@ export function useSelection({
     const control = hit?.closest(OWN_CONTROLS);
     if (control && control !== event.currentTarget && event.currentTarget.contains(control)) return;
     const mark = hit?.closest("[data-selection-toggle]");
+    if (browse) {
+      const command = event.metaKey || event.ctrlKey;
+      if (event.shiftKey) addRun(runStart() ?? id, id);
+      else if (selected.size > 0 || command || mark) toggle(id);
+      else {
+        // A plain click with nothing chosen opens the item.
+        onOpen?.(id);
+        return;
+      }
+      focusOn(id);
+      return;
+    }
     if (event.shiftKey) {
       // From the last one chosen, or from the item with the focus where nothing was chosen.
       const from = anchor !== null && present.has(anchor) ? anchor : (active ?? id);
@@ -277,11 +363,18 @@ export function useSelection({
     onClick: onClick(id),
     onDoubleClick: (event) => {
       if (event.target instanceof Element && event.target.closest(OWN_CONTROLS)) return;
+      // In `browse` one click opens, so two are two presses (that choose, while choosing).
+      if (browse) return;
       onOpen?.(id);
     },
     // Shift and a click would also mark the text between the two; the focus is set by the click.
     onMouseDown: (event) => {
-      if (event.shiftKey) event.preventDefault();
+      if (!event.shiftKey) return;
+      // In a field inside the item (a name being changed) that is how its text is marked.
+      const control = event.target instanceof Element && event.target.closest(OWN_CONTROLS);
+      if (control && control !== event.currentTarget && event.currentTarget.contains(control))
+        return;
+      event.preventDefault();
     },
     onKeyDown: onKeyDown(id),
     onFocus: (event) => {

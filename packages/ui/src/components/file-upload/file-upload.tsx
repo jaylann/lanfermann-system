@@ -18,10 +18,12 @@ import { Button } from "@/components/button/button";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { Progress, ProgressTrack } from "@/components/progress/progress";
 import { Spinner } from "@/components/spinner/spinner";
-import { carriesFiles, useDragDepth } from "@/internal/drag-depth";
+import { carriesFiles, droppedFiles, useDragDepth } from "@/internal/drag-depth";
 import { CloseGlyph } from "@/internal/glyphs";
 import { placeProps, useLive, usePresence } from "@/internal/presence";
 import { cn } from "@/lib/cn";
+import { mergeRefs } from "@/lib/merge-refs";
+import { useLocale } from "@/locale/locale";
 
 import {
   type FileRejection,
@@ -34,8 +36,11 @@ import {
 type FileUploadContextValue = {
   /** Opens the system's file dialog. */
   open: () => void;
-  /** Takes files from a drop or a paste, sorts them by the rules and reports them. */
-  add: (files: readonly File[]) => void;
+  /**
+   * Takes files from a drop or a paste, sorts them by the rules and reports them. Folders that
+   * were dropped with them are turned away: a folder is never one of the kinds that are taken.
+   */
+  add: (files: readonly File[], folders?: readonly File[]) => void;
   disabled: boolean;
   /**
    * Whether the upload has stood for a frame. A list that is put in later (with its first
@@ -96,9 +101,10 @@ export function FileUpload({
       disabled,
       live,
       open: () => input.current?.click(),
-      add: (files) => {
-        if (disabled || files.length === 0) return;
+      add: (files, folders = []) => {
+        if (disabled || files.length + folders.length === 0) return;
         const { accepted, rejected } = sortFiles(files, { accept, maxSize, multiple });
+        for (const file of folders) rejected.push({ file, reason: "type" });
         if (accepted.length > 0) onFilesAdded(accepted);
         if (rejected.length > 0) onReject?.(rejected);
       },
@@ -160,15 +166,21 @@ export type FileUploadZoneProps = Omit<ComponentProps<"div">, "title"> & {
  * There is no dashed border. Its button opens the system's file dialog.
  */
 export function FileUploadZone({
-  title = "Dateien hierher ziehen",
-  dropTitle = "Loslassen, um sie hinzuzufügen",
+  title,
+  dropTitle,
   description,
-  buttonLabel = "Dateien auswählen",
+  buttonLabel,
   variant = "tile",
   icon = Upload04Icon,
   className,
+  onDragEnter,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onPaste,
   ...props
 }: FileUploadZoneProps) {
+  const { messages } = useLocale();
   const { open, add, disabled } = useContext(FileUploadContext);
   // Entering a child fires a leave on the zone and an enter on the child: counted, the zone
   // knows when the file has really left it.
@@ -185,20 +197,35 @@ export function FileUploadZone({
         "data-disabled:bg-disabled data-disabled:depth-flat",
         className,
       )}
-      {...handlers}
+      {...props}
+      // The caller's own handlers are heard first; they never take the place of the zone's.
+      onDragEnter={(event) => {
+        onDragEnter?.(event);
+        handlers.onDragEnter(event);
+      }}
+      onDragOver={(event) => {
+        onDragOver?.(event);
+        handlers.onDragOver(event);
+      }}
+      onDragLeave={(event) => {
+        onDragLeave?.(event);
+        handlers.onDragLeave(event);
+      }}
       onDrop={(event) => {
+        onDrop?.(event);
         if (disabled || !carriesFiles(event)) return;
         event.preventDefault();
         reset();
-        add([...event.dataTransfer.files]);
+        const { files, folders } = droppedFiles(event.dataTransfer);
+        add(files, folders);
       }}
       onPaste={(event) => {
+        onPaste?.(event);
         const files = [...event.clipboardData.files];
         if (files.length === 0) return;
         event.preventDefault();
         add(files);
       }}
-      {...props}
     >
       {variant === "tile" && (
         <span
@@ -218,7 +245,13 @@ export function FileUploadZone({
         data-slot="file-upload-title"
         className="text-control font-medium text-fg group-data-disabled/zone:text-on-disabled"
       >
-        {over ? dropTitle : title}
+        {over
+          ? dropTitle === undefined
+            ? messages.fileUpload.dropTitle
+            : dropTitle
+          : title === undefined
+            ? messages.fileUpload.title
+            : title}
       </p>
       {description !== undefined && (
         <p
@@ -229,7 +262,7 @@ export function FileUploadZone({
         </p>
       )}
       <Button size="sm" disabled={disabled} onClick={open} className="mt-3">
-        {buttonLabel}
+        {buttonLabel === undefined ? messages.fileUpload.button : buttonLabel}
       </Button>
     </div>
   );
@@ -263,7 +296,7 @@ const placeOfFile = [
  * before what it announces). Name it (`aria-label`: "Dateien") and give each `FileUploadItem` a
  * `key` that stays its own.
  */
-export function FileUploadList({ className, children, ...props }: FileUploadListProps) {
+export function FileUploadList({ className, children, ref, ...props }: FileUploadListProps) {
   const { live: uploadLive } = useContext(FileUploadContext);
   const ownLive = useLive();
   const live = ownLive || uploadLive;
@@ -274,7 +307,7 @@ export function FileUploadList({ className, children, ...props }: FileUploadList
   const empty = places.every((place) => place.leaving);
   return (
     <ul
-      ref={box}
+      ref={mergeRefs(box, ref)}
       data-slot="file-upload-list"
       data-live={live ? "" : undefined}
       data-empty={empty ? "" : undefined}
@@ -310,13 +343,6 @@ export function FileUploadList({ className, children, ...props }: FileUploadList
 /** Where a file stands: not begun, on its way, arrived, or failed. */
 export type FileUploadStatus = "waiting" | "uploading" | "done" | "error";
 
-const statusWords: Record<FileUploadStatus, string> = {
-  waiting: "Wartet",
-  uploading: "Wird hochgeladen",
-  done: "Hochgeladen",
-  error: "Fehlgeschlagen",
-};
-
 export type FileUploadItemProps = Omit<ComponentProps<"div">, "children"> & {
   /** The file's name, with its ending. */
   name: string;
@@ -342,7 +368,11 @@ export type FileUploadItemProps = Omit<ComponentProps<"div">, "children"> & {
   locale?: string;
 };
 
-/** The key of the row beside this one, the next if there is one, that can take the focus. */
+/**
+ * The key of the row beside this one, the next if there is one, that can take the focus. Where
+ * this was the last row with a key, the zone's button takes it, so the focus is never left on
+ * nothing.
+ */
 function keyBeside(key: HTMLElement) {
   const place = key.closest('[data-slot="file-upload-place"]');
   const find = (step: "nextElementSibling" | "previousElementSibling") => {
@@ -354,7 +384,13 @@ function keyBeside(key: HTMLElement) {
     }
     return null;
   };
-  return find("nextElementSibling") ?? find("previousElementSibling");
+  return (
+    find("nextElementSibling") ??
+    find("previousElementSibling") ??
+    key
+      .closest('[data-slot="file-upload"]')
+      ?.querySelector<HTMLElement>('[data-slot="file-upload-zone"] [data-slot="button"]')
+  );
 }
 
 /**
@@ -384,13 +420,14 @@ export function FileUploadItem({
   error,
   onRetry,
   onRemove,
-  retryLabel = "Noch einmal versuchen",
-  removeLabel = "entfernen",
+  retryLabel,
+  removeLabel,
   statusLabels,
-  locale = "de-DE",
+  locale,
   className,
   ...props
 }: FileUploadItemProps) {
+  const { messages, tag } = useLocale();
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const failed = status === "error";
   // What a failure said, kept while its line folds away after the file is tried again.
@@ -428,8 +465,17 @@ export function FileUploadItem({
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-baseline gap-3">
-          <span data-slot="file-upload-name" className="min-w-0 truncate text-fg">
-            <span className="sr-only">{statusLabels?.[status] ?? statusWords[status]}: </span>
+          <span
+            data-slot="file-upload-name"
+            // The list says a file once, when it joins. How it ended (arrived, failed) is a
+            // change of these words, said here, whole: „Hochgeladen: Lageplan.pdf“.
+            aria-live="polite"
+            aria-atomic
+            className="min-w-0 truncate text-fg"
+          >
+            <span className="sr-only">
+              {statusLabels?.[status] ?? messages.fileUpload.status[status]}:{" "}
+            </span>
             {name}
           </span>
           <span
@@ -437,8 +483,8 @@ export function FileUploadItem({
             className="ml-auto shrink-0 text-sm whitespace-nowrap text-fg-muted tabular-nums"
           >
             {status === "uploading" && progress !== undefined
-              ? formatFileProgress(fraction * size, size, locale)
-              : formatFileSize(size, locale)}
+              ? formatFileProgress(fraction * size, size, locale ?? tag, messages.fileUpload.of)
+              : formatFileSize(size, locale ?? tag)}
           </span>
         </div>
         {/* The bar's row is open only while the file is on its way: it unfolds when the upload
@@ -454,6 +500,8 @@ export function FileUploadItem({
           <div className="min-h-0 overflow-hidden">
             <Progress
               aria-label={name}
+              // The same words for the share on the server and in the browser.
+              locale={locale}
               // Folded away, the bar rests: full once the file is there, so it fills as it
               // folds, and empty before it begins. Only an upload without a share runs through.
               value={
@@ -494,7 +542,7 @@ export function FileUploadItem({
                     onClick={onRetry}
                     className="touch-target relative rounded-xs font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
-                    {retryLabel}
+                    {retryLabel === undefined ? messages.fileUpload.retry : retryLabel}
                   </button>
                 )}
               </div>
@@ -507,7 +555,9 @@ export function FileUploadItem({
           iconOnly
           size="sm"
           variant="quiet"
-          aria-label={`${name} ${removeLabel}`}
+          aria-label={
+            removeLabel === undefined ? messages.fileUpload.remove(name) : `${name} ${removeLabel}`
+          }
           data-slot="file-upload-remove"
           onClick={(event) => {
             // The key is about to go: hand the focus to the row beside this one.

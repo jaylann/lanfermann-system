@@ -13,15 +13,9 @@ import {
 } from "@/internal/avatar-cut";
 import { PresenceDot } from "@/internal/presence-dot";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
-import {
-  type AvatarPerson,
-  defaultPresenceLabels,
-  initialsOf,
-  listOf,
-  personLabel,
-  type Presence,
-} from "./people";
+import { type AvatarPerson, initialsOf, listOf, personLabel, type Presence } from "./people";
 
 export type AvatarGroupProps = Omit<ComponentProps<"div">, "children"> & {
   /** Everyone, in the order of importance: the first stands in front. */
@@ -59,12 +53,13 @@ export function AvatarGroup({
   size = "md",
   label,
   presenceLabels,
-  locale = "de-DE",
+  locale,
   className,
   style,
   ...props
 }: AvatarGroupProps) {
-  const words = { ...defaultPresenceLabels, ...presenceLabels };
+  const { messages, tag } = useLocale();
+  const words = { ...messages.avatar.presence, ...presenceLabels };
   const room = Math.max(1, max);
   const front = people.length > room ? people.slice(0, room - 1) : people;
   const rest = people.slice(front.length);
@@ -98,8 +93,8 @@ export function AvatarGroup({
   };
 
   const everyone = listOf(
-    people.map((person) => personLabel(person, words)),
-    locale,
+    people.map((person) => personLabel(person, words, locale ?? tag)),
+    locale ?? tag,
   );
   // Initials and the number stand in the middle of what is seen of a tile, not of the tile:
   // the part under the one in front would otherwise hide their first letter.
@@ -107,13 +102,13 @@ export function AvatarGroup({
   const tiles: { key: string; tip: ReactNode; content: ReactNode }[] = front.map(
     (person, index) => ({
       key: `${index}:${person.name}`,
-      tip: personLabel(person, words),
+      tip: personLabel(person, words, locale ?? tag),
       content: (
         <>
           <Avatar size={size} {...cut(index, person.presence !== undefined)}>
             {person.src && <AvatarImage src={person.src} />}
             <AvatarFallback className={centred(index === 0)}>
-              {person.initials ?? initialsOf(person.name)}
+              {person.initials ?? initialsOf(person.name, locale ?? tag)}
             </AvatarFallback>
           </Avatar>
           {person.presence && (
@@ -131,8 +126,8 @@ export function AvatarGroup({
     tiles.push({
       key: "rest",
       tip: listOf(
-        rest.map((person) => personLabel(person, words)),
-        locale,
+        rest.map((person) => personLabel(person, words, locale ?? tag)),
+        locale ?? tag,
       ),
       content: (
         <span
@@ -156,8 +151,9 @@ export function AvatarGroup({
 
   return (
     <div
-      role="img"
-      aria-label={label ? `${label}: ${everyone}` : everyone}
+      // With nobody in it there is nothing to name, and an image without a name is an error.
+      role={people.length > 0 ? "img" : undefined}
+      aria-label={people.length === 0 ? undefined : label ? `${label}: ${everyone}` : everyone}
       data-slot="avatar-group"
       data-size={size}
       style={

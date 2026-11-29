@@ -21,6 +21,7 @@ import { type Shape, useMorph } from "@/internal/chart/morph";
 import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, nearest, share, valueAxis } from "@/internal/chart/scale";
+import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
   inferInterval,
   pointLabel,
@@ -32,6 +33,7 @@ import {
 } from "@/internal/chart/time";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 export type TimeSeriesChartSeries<Row> = {
   /** The field of a row that holds this series' value. A missing value is a gap. */
@@ -43,6 +45,12 @@ export type TimeSeriesChartSeries<Row> = {
    * the de-emphasis grey, under the others and without an area.
    */
   kind?: "comparison";
+  /**
+   * The colour this series wears wherever it stands: one of the six series colours, or `muted`.
+   * Without it the place decides (the first is 1, the second 2), `tone` for a single series
+   * and the grey for a `comparison`. Name the colour of every series of a chart, or of none.
+   */
+  color?: SeriesColor;
 };
 
 export type TimeSeriesChartActive<Row> = { index: number; row: Row };
@@ -79,7 +87,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * The colour of a single series. `neutral`, the text colour, measures (as a `Meter` does);
    * `accent` is Indigo, for the one chart a view is about. Several series take the series
-   * colours in their fixed order.
+   * colours in their fixed order; a series that names its own `color` wears that instead.
    */
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options: `{ style: "currency", currency: "EUR" }`. */
@@ -103,7 +111,16 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   pending?: boolean;
   /** What stands in the plot without any data. */
   empty?: ReactNode;
+  /**
+   * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
+   * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`) and
+   * the head of the table's first column (`time`). Each one left out is the provider's.
+   */
+  words?: Partial<TimeSeriesChartWords>;
 };
+
+/** The words a `TimeSeriesChart` says on its own (`words`). */
+export type TimeSeriesChartWords = { chart: string; hint: string; time: string };
 
 type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
 
@@ -139,7 +156,7 @@ export function TimeSeriesChart<Row>({
   curve = "smooth",
   tone = "neutral",
   format,
-  locale = "de-DE",
+  locale,
   interval: intervalProp,
   height = 240,
   zero = true,
@@ -148,11 +165,19 @@ export function TimeSeriesChart<Row>({
   readout = true,
   onActiveChange,
   pending = false,
-  empty = "Für diesen Zeitraum gibt es noch keine Werte.",
+  empty,
+  words: wordsProp,
   className,
   style,
   ...props
 }: TimeSeriesChartProps<Row>) {
+  const { messages, tag } = useLocale();
+  const words: TimeSeriesChartWords = {
+    chart: messages.charts.chart,
+    hint: messages.charts.hintValues,
+    time: messages.charts.time,
+    ...wordsProp,
+  };
   // An id that may stand in `url(#…)`.
   const id = `chart${useId().replace(/[^\w-]/g, "")}`;
   const live = useLive();
@@ -164,7 +189,7 @@ export function TimeSeriesChart<Row>({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const [said, setSaid] = useState("");
-  const numbers = chartFormat(locale, format);
+  const numbers = chartFormat(locale ?? tag, format);
 
   const rows = useMemo(
     () =>
@@ -186,11 +211,14 @@ export function TimeSeriesChart<Row>({
   // Colours follow the series, not their place among those shown: hiding one repaints nothing.
   const main = series.filter((entry) => entry.kind !== "comparison");
   const colorOf = (entry: TimeSeriesChartSeries<Row>) => {
-    if (entry.kind === "comparison") return "var(--lf-series-muted)";
-    if (main.length === 1) return tone === "accent" ? "var(--lf-series-1)" : "var(--lf-text)";
-    return `var(--lf-series-${Math.min(main.indexOf(entry), 5) + 1})`;
+    if (entry.color === undefined) {
+      if (entry.kind === "comparison") return seriesPaint("muted").fill;
+      if (main.length === 1) return tone === "accent" ? "var(--lf-series-1)" : "var(--lf-text)";
+    }
+    return seriesPaintOf(entry.color, main.indexOf(entry)).fill;
   };
-  const shown = series.filter((entry) => !hidden.has(entry.key));
+  // A single series has no legend to bring it back with: it shows, whatever was hidden before.
+  const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
   // Comparison first, so the news is drawn over the context.
   const drawn = [...shown].sort(
     (a, b) => Number(b.kind === "comparison") - Number(a.kind === "comparison"),
@@ -207,6 +235,7 @@ export function TimeSeriesChart<Row>({
   }, [rows, series, hidden, target, zero, area, height]);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
+  const axisLabel = numbers.axisFor(axis.ticks);
   const base = 1 - Math.min(1, Math.max(0, up(0)));
 
   const shapes = useMemo<Shape[]>(
@@ -244,7 +273,9 @@ export function TimeSeriesChart<Row>({
         label: entry.label,
       }));
   const sentence = (index: number) =>
-    `${pointLabel(times[index]!, interval, { locale, withYear })}: ${readoutRows(index)
+    `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${readoutRows(
+      index,
+    )
       .map((row) => `${row.label} ${row.value}`)
       .join(", ")}`;
 
@@ -299,7 +330,8 @@ export function TimeSeriesChart<Row>({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (rows.length === 0) return;
     const last = rows.length - 1;
-    const from = scrub?.shown ? scrub.index : null;
+    // The point that still exists: rows may have gone since it was shown.
+    const from = activeIndex;
     const to =
       event.key === "ArrowRight"
         ? from === null
@@ -371,19 +403,22 @@ export function TimeSeriesChart<Row>({
         >
           {axis.ticks.map((tick) => (
             <span key={tick} className="col-start-1 row-start-1">
-              {numbers.axis(tick)}
+              {axisLabel(tick)}
             </span>
           ))}
         </div>
-        {rows.length > 0 && <AxisLabels ticks={valueTicks} locale={locale} format={format} />}
+        {rows.length > 0 && (
+          <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} />
+        )}
 
         <div
           data-slot="time-series-chart-plot"
           data-live={live || undefined}
           data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
           role="group"
-          aria-roledescription="Diagramm"
-          aria-label={`${label}. Mit den Pfeiltasten durch die Werte gehen.`}
+          aria-roledescription={words.chart}
+          // The keys are named only where there is something to walk.
+          aria-label={rows.length > 0 ? `${label}. ${words.hint}` : label}
           tabIndex={rows.length > 0 ? 0 : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -407,7 +442,7 @@ export function TimeSeriesChart<Row>({
 
           {rows.length === 0 ? (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
-              {empty}
+              {empty === undefined ? messages.charts.empty : empty}
             </p>
           ) : (
             <svg
@@ -452,7 +487,9 @@ export function TimeSeriesChart<Row>({
                     {area && entry.kind !== "comparison" && (
                       <>
                         <linearGradient
-                          id={`${id}-${entry.key}-wash`}
+                          // Without the series' key: a key with a space or a bracket would
+                          // break the `url(#…)` below, and the area would be filled black.
+                          id={`${id}-wash`}
                           gradientUnits="userSpaceOnUse"
                           x1={0}
                           x2={0}
@@ -478,7 +515,7 @@ export function TimeSeriesChart<Row>({
                           data-series={entry.key}
                           data-shape="area"
                           d={morphless(shape, "area")}
-                          style={{ fill: `url(#${`${id}-${entry.key}-wash`})` }}
+                          style={{ fill: `url(#${id}-wash)` }}
                         />
                       </>
                     )}
@@ -506,7 +543,10 @@ export function TimeSeriesChart<Row>({
           {target && rows.length > 0 && (
             <div
               aria-hidden
-              className={cn(lane, "transition-[translate] spring-settle")}
+              className={cn(
+                lane,
+                "transition-[translate] spring-settle motion-reduce:transition-none",
+              )}
               style={laneAt(undefined, up(target.value))}
             >
               <div className="absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60" />
@@ -559,10 +599,13 @@ export function TimeSeriesChart<Row>({
               {readout && (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
                   <Readout
-                    title={pointLabel(times[active.index]!, interval, { locale, withYear })}
+                    title={pointLabel(times[active.index]!, interval, {
+                      locale: locale ?? tag,
+                      withYear,
+                    })}
                     rows={readoutRows(active.index)}
                     className={cn(
-                      "absolute top-0 right-0 transition-[translate] spring-settle",
+                      "absolute top-0 right-0 transition-[translate] spring-settle motion-reduce:transition-none",
                       activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
                     )}
                   />
@@ -585,7 +628,7 @@ export function TimeSeriesChart<Row>({
                   className="absolute top-0 right-0 whitespace-nowrap tabular-nums"
                   style={labelAlong(at)}
                 >
-                  {tickLabel(tick, locale)}
+                  {tickLabel(tick, locale ?? tag)}
                 </span>
               </div>
             );
@@ -601,7 +644,7 @@ export function TimeSeriesChart<Row>({
             <caption>{label}</caption>
             <thead>
               <tr>
-                <th scope="col">Zeitpunkt</th>
+                <th scope="col">{words.time}</th>
                 {series.map((entry) => (
                   <th key={entry.key} scope="col">
                     {entry.label}
@@ -612,7 +655,9 @@ export function TimeSeriesChart<Row>({
             <tbody>
               {rows.map(({ row, time }) => (
                 <tr key={time}>
-                  <th scope="row">{pointLabel(time, interval, { locale, withYear: true })}</th>
+                  <th scope="row">
+                    {pointLabel(time, interval, { locale: locale ?? tag, withYear: true })}
+                  </th>
                   {series.map((entry) => {
                     const number = value(row, entry.key);
                     return <td key={entry.key}>{number === null ? "–" : numbers.value(number)}</td>;

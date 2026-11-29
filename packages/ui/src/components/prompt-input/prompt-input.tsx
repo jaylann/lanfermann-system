@@ -27,10 +27,17 @@ import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
-import { fieldShellGrowing, focusFieldControl } from "@/internal/field";
+import {
+  fieldShellDock,
+  fieldShellDockFocus,
+  fieldShellGrowing,
+  focusFieldControl,
+} from "@/internal/field";
 import { StopGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
+import { mergeRefs } from "@/lib/merge-refs";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useLocale } from "@/locale/locale";
 
 import { promptKey, TOUCH_ONLY } from "./keys";
 
@@ -87,6 +94,19 @@ export type PromptInputProps = Omit<
   /** The largest size a file may have, in bytes. */
   maxSize?: number;
   disabled?: boolean;
+  /**
+   * What the field is cut as. `field` (the default): a socket in the page, like every text
+   * field. `dock`: one raised surface that floats over the page it belongs to, like an
+   * `ActionBar`, for a composer docked at the foot of a list or a grid. The page places it
+   * (`sticky bottom-0`, a width); a toast is kept off it with `useToasterLift`.
+   */
+  surface?: "field" | "dock";
+  /**
+   * For a `dock`: with the caret in it, wear the accent's edge and a field's halo, as a `field`
+   * always does. Off by default: the caret alone says that the dock is typed into, and the
+   * surface stays as it is. A file hanging over the dock shows the halo either way.
+   */
+  focusHalo?: boolean;
 };
 
 /**
@@ -120,6 +140,8 @@ export function PromptInput({
   accept,
   maxSize,
   disabled = false,
+  surface = "field",
+  focusHalo = false,
   className,
   children,
   ...props
@@ -143,6 +165,15 @@ export function PromptInput({
   const textareaId = useId();
   const canSend = !disabled && (value.trim() !== "" || attachments > 0);
 
+  // The text as it stands now, for a send that fails later; null once the prompt is gone.
+  const latest = useRef<string | null>(value);
+  useLayoutEffect(() => {
+    latest.current = value;
+    return () => {
+      latest.current = null;
+    };
+  });
+
   const focusText = () => document.getElementById(textareaId)?.focus();
 
   const send = () => {
@@ -153,11 +184,7 @@ export function PromptInput({
     if (result instanceof Promise) {
       result.catch(() => {
         // Not sent: what was typed comes back, unless something new has been typed since.
-        setOwn((now) => {
-          if (now !== "") return now;
-          onValueChange?.(sent);
-          return sent;
-        });
+        if (latest.current === "") setValue(sent);
       });
     }
   };
@@ -191,11 +218,14 @@ export function PromptInput({
   };
 
   const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+  // The caller's own handlers are heard first; spread onto the form they would replace these.
+  const { onDragEnter, onDragOver, onDragLeave, onDrop, ...rest } = props;
 
   return (
     <PromptContext value={context}>
       <form
         data-slot="prompt-input"
+        data-surface={surface}
         data-running={running ? "" : undefined}
         data-dragging={dragging ? "" : undefined}
         className={cn("w-full min-w-0", className)}
@@ -206,22 +236,26 @@ export function PromptInput({
         // A file let go over the field is taken; the browser must never open it instead. A
         // count of enters and leaves, so moving over the keys inside does not flicker the halo.
         onDragEnter={(event) => {
+          onDragEnter?.(event);
           if (!hasFiles(event) || disabled) return;
           event.preventDefault();
           drags.current += 1;
           setDragging(true);
         }}
         onDragOver={(event) => {
+          onDragOver?.(event);
           if (!hasFiles(event)) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = disabled ? "none" : "copy";
         }}
         onDragLeave={(event) => {
+          onDragLeave?.(event);
           if (!hasFiles(event)) return;
           drags.current = Math.max(0, drags.current - 1);
           if (drags.current === 0) setDragging(false);
         }}
         onDrop={(event) => {
+          onDrop?.(event);
           if (!hasFiles(event)) return;
           event.preventDefault();
           drags.current = 0;
@@ -229,16 +263,19 @@ export function PromptInput({
           addFiles([...event.dataTransfer.files]);
           focusText();
         }}
-        {...props}
+        {...rest}
       >
         <Grow
           data-slot="prompt-input-field"
           // The field eases to a new height with its text held at its foot: the line being
           // typed is there from its first frame, and only the top edge moves.
           className={cn(
-            fieldShellGrowing,
+            surface === "dock" ? fieldShellDock : fieldShellGrowing,
+            surface === "dock" && focusHalo && fieldShellDockFocus,
             "flex flex-col justify-end rounded-xl [--field-pad:0.75rem] [--field-radius:var(--radius-xl)]",
-            "in-data-dragging:depth-field-focus",
+            surface === "dock"
+              ? "in-data-dragging:depth-dock-focus"
+              : "in-data-dragging:depth-field-focus",
           )}
           // A grid (its areas are in assistant.css); as a utility, so it beats Grow's own box.
           contentClassName="grid p-1"
@@ -269,13 +306,16 @@ const textLook =
  * and fades at its top where more stands above.
  */
 export function PromptInputTextarea({
-  label = "Nachricht an die KI",
+  label,
   className,
+  onChange,
   onKeyDown,
   onPaste,
   placeholder,
+  ref,
   ...props
 }: PromptInputTextareaProps) {
+  const { messages } = useLocale();
   const prompt = usePrompt("PromptInputTextarea");
   const area = useRef<HTMLTextAreaElement>(null);
   useScrollEdges(area, "y");
@@ -309,20 +349,23 @@ export function PromptInputTextarea({
   return (
     <div data-slot="prompt-input-text" className="grid min-w-0 [grid-area:text]">
       <textarea
-        ref={area}
+        ref={mergeRefs(area, ref)}
         id={prompt.textareaId}
         data-slot="prompt-input-textarea"
         data-field-control=""
         data-disabled={prompt.disabled ? "" : undefined}
         data-scroll-fade="y"
         data-fade-edges="start"
-        aria-label={label}
+        aria-label={label ?? messages.promptInput.label}
         rows={1}
         value={prompt.value}
         disabled={prompt.disabled}
         placeholder={placeholder}
         enterKeyHint={prompt.touchOnly ? "enter" : "send"}
-        onChange={(event) => prompt.setValue(event.target.value)}
+        onChange={(event) => {
+          onChange?.(event);
+          prompt.setValue(event.target.value);
+        }}
         onKeyDown={keyDown}
         onPaste={paste}
         className={cn(
@@ -369,7 +412,14 @@ export type PromptInputAttachProps = Omit<
  * The paper clip: opens the file picker. What is chosen is sorted like a drop and handed to
  * `onFilesAdded`; the same file can be chosen again.
  */
-export function PromptInputAttach({ label = "Datei anhängen", className }: PromptInputAttachProps) {
+export function PromptInputAttach({
+  label: labelProp,
+  className,
+  disabled,
+  ...props
+}: PromptInputAttachProps) {
+  const { messages } = useLocale();
+  const label = labelProp ?? messages.promptInput.attach;
   const prompt = usePrompt("PromptInputAttach");
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -378,11 +428,12 @@ export function PromptInputAttach({ label = "Datei anhängen", className }: Prom
         <TooltipTrigger
           render={
             <Button
+              {...props}
               iconOnly
               variant="quiet"
               aria-label={label}
               data-slot="prompt-input-attach"
-              disabled={prompt.disabled}
+              disabled={prompt.disabled || disabled}
               onClick={() => input.current?.click()}
               className={cn(innerKey, "text-fg-muted hover:text-fg", className)}
             >
@@ -422,13 +473,12 @@ export type PromptInputSubmitProps = {
  * up with the first word. While an answer is written it is the stop key, in the same place and
  * size: the arrow shrinks away and the square seats. Pressing it keeps the keyboard in the text.
  */
-export function PromptInputSubmit({
-  sendLabel = "Senden",
-  stopLabel = "Anhalten",
-  className,
-}: PromptInputSubmitProps) {
+export function PromptInputSubmit({ sendLabel, stopLabel, className }: PromptInputSubmitProps) {
+  const { messages } = useLocale();
   const prompt = usePrompt("PromptInputSubmit");
-  const label = prompt.running ? stopLabel : sendLabel;
+  const label = prompt.running
+    ? (stopLabel ?? messages.promptInput.stop)
+    : (sendLabel ?? messages.promptInput.send);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -441,7 +491,16 @@ export function PromptInputSubmit({
             type={prompt.running ? "button" : "submit"}
             disabled={!prompt.running && !prompt.canSend}
             focusableWhenDisabled
-            onClick={prompt.running ? prompt.stop : undefined}
+            // Stop only stops. When `onStop` ends `running` at once, the key is a submit key
+            // again by the time the browser acts on this click, and would send what is typed.
+            onClick={
+              prompt.running
+                ? (event) => {
+                    event.preventDefault();
+                    prompt.stop();
+                  }
+                : undefined
+            }
             // The press does not take the keyboard from the text, so a phone's keyboard stays.
             onMouseDown={(event) => {
               if (document.activeElement?.id === prompt.textareaId) event.preventDefault();
@@ -472,11 +531,12 @@ export type PromptInputAttachmentsProps = Omit<ComponentProps<"div">, "children"
  * last one away. Empty, the row takes no room.
  */
 export function PromptInputAttachments({
-  label = "Anhänge",
+  label,
   className,
   children,
   ...props
 }: PromptInputAttachmentsProps) {
+  const { messages } = useLocale();
   const prompt = usePrompt("PromptInputAttachments");
   const items = useMemo(
     () =>
@@ -493,7 +553,7 @@ export function PromptInputAttachments({
   return (
     <AttachmentVariantContext value="chip">
       <ChipGroup
-        aria-label={label}
+        aria-label={label ?? messages.promptInput.attachments}
         data-slot="prompt-input-attachments"
         className={cn("px-1 pt-1 pb-0.5 empty:hidden", className)}
         {...props}

@@ -9,7 +9,7 @@ import { Segment, SegmentedControl } from "@/components/segmented-control/segmen
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
-import { requestHours, revenueDays, revenueMonths, visitDays } from "./story-data";
+import { costDays, requestHours, revenueDays, revenueMonths, visitDays } from "./story-data";
 import { TimeSeriesChart } from "./time-series-chart";
 
 const meta = {
@@ -320,6 +320,87 @@ export const InACard: Story = {
   render: () => <RevenueCard />,
 };
 
+const dollar = { style: "currency", currency: "USD" } as const;
+const costs = {
+  november: costDays(0.95),
+  oktober: costDays(38, 31, new Date(2026, 9, 31), 17),
+};
+type CostMonth = keyof typeof costs;
+
+/**
+ * A month almost without costs: the axis tops out at one dollar and counts in quarters, so its
+ * lines carry the two decimals a quarter needs („0,25 $“, not „0,3 $“). Whole lines stay whole.
+ */
+export const SmallAmounts: Story = {
+  name: "Small amounts",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Kosten pro Tag"
+      variant="area"
+      data={costs.november}
+      x="tag"
+      series={[{ key: "kosten", label: "Kosten" }]}
+      format={dollar}
+    />
+  ),
+};
+
+/**
+ * Another month, another scale: the decimals of the axis leave as the amounts grow and come
+ * back with the quiet month, each label rolling to its new value while the column eases.
+ */
+export const ChangingDecimals: Story = {
+  name: "Changing decimals",
+  parameters: {
+    visual: {
+      viewport: { width: 820, height: 480 },
+      motion: [
+        { name: "decimals-leave", click: '[data-step="oktober"]' },
+        {
+          name: "decimals-return",
+          click: '[data-step="oktober"]',
+          then: { click: '[data-step="november"]', at: 5000 },
+        },
+      ],
+    },
+  },
+  render: function Render() {
+    const [month, setMonth] = useState<CostMonth>("november");
+    return (
+      <Card className="w-[46rem] max-w-full">
+        <CardBar>
+          <Heading level={2} size="label">
+            Kosten pro Tag
+          </Heading>
+          <SegmentedControl
+            aria-label="Monat"
+            value={month}
+            onValueChange={(next) => setMonth(next as CostMonth)}
+          >
+            <Segment value="oktober" data-step="oktober">
+              Oktober
+            </Segment>
+            <Segment value="november" data-step="november">
+              November
+            </Segment>
+          </SegmentedControl>
+        </CardBar>
+        <div className="px-5 pt-4 pb-5">
+          <TimeSeriesChart
+            label="Kosten pro Tag"
+            variant="area"
+            data={costs[month]}
+            x="tag"
+            series={[{ key: "kosten", label: "Kosten" }]}
+            format={dollar}
+          />
+        </div>
+      </Card>
+    );
+  },
+};
+
 /** On a phone: the axis keeps fewer marks, a finger scrubs sideways and the page still scrolls. */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 520 }, motion: [] } },
@@ -424,5 +505,145 @@ export const HiddenSeries: Story = {
         "true",
       );
     });
+  },
+};
+
+/** A field's name with a space in it: the area is still washed in the series' colour. */
+export const KeyWithASpace: Story = {
+  name: "Key with a space",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      variant="area"
+      data={revenue.map((day) => ({ tag: day.tag, "Umsatz netto": day.umsatz }))}
+      x="tag"
+      series={[{ key: "Umsatz netto", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const area = canvasElement.querySelector('path[data-shape="area"]');
+    // A reference the browser cannot read leaves the fill at its default, black.
+    await expect(getComputedStyle(area!).fill).toMatch(/^url\(/);
+  },
+};
+
+const visits = visitDays();
+const twoSources = [
+  { key: "suche", label: "Suche" },
+  { key: "direkt", label: "Direkt" },
+] as const;
+
+function SourceChoice() {
+  const [choice, setChoice] = useState("beide");
+  return (
+    <div className="flex w-[42rem] max-w-full flex-col items-start gap-4">
+      <SegmentedControl aria-label="Herkunft" value={choice} onValueChange={setChoice}>
+        <Segment value="beide">Suche und Direkt</Segment>
+        <Segment value="suche">Nur Suche</Segment>
+      </SegmentedControl>
+      <TimeSeriesChart
+        className="w-full"
+        label="Besuche nach Herkunft"
+        data={visits}
+        x="tag"
+        series={choice === "beide" ? twoSources : twoSources.slice(0, 1)}
+      />
+    </div>
+  );
+}
+
+/**
+ * A series hidden in the legend that then becomes the only one: it is drawn, since a single
+ * series has no legend to bring it back with.
+ */
+export const HiddenThenAlone: Story = {
+  name: "Hidden, then alone",
+  render: () => <SourceChoice />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const line = () => canvasElement.querySelector('path[data-series="suche"]');
+    await userEvent.click(canvas.getByRole("button", { name: "Suche" }));
+    await expect(line()).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Nur Suche" }));
+    await waitFor(() => expect(line()).not.toBeNull());
+  },
+};
+
+function Revealed() {
+  const [view, setView] = useState("zahl");
+  return (
+    <div className="flex w-[42rem] max-w-full flex-col items-start gap-4">
+      <SegmentedControl aria-label="Ansicht" value={view} onValueChange={setView}>
+        <Segment value="zahl">Zahl</Segment>
+        <Segment value="verlauf">Verlauf</Segment>
+      </SegmentedControl>
+      <div hidden={view !== "verlauf"} className="w-full">
+        <TimeSeriesChart
+          label="Umsatz pro Tag"
+          data={revenue}
+          x="tag"
+          series={[{ key: "umsatz", label: "Umsatz" }]}
+          format={euro}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A chart that is not laid out at first (a closed panel): the axis column is measured when it
+ * shows, not at a width of nothing it would then ease open from.
+ */
+export const ShownLater: Story = {
+  name: "Shown later",
+  render: () => <Revealed />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const grid = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="time-series-chart-plot"]',
+    )!.parentElement!;
+    await expect(grid.style.getPropertyValue("--axis-width")).toBe("");
+    await userEvent.click(canvas.getByRole("button", { name: "Verlauf" }));
+    await waitFor(() =>
+      expect(grid.style.getPropertyValue("--axis-width")).toMatch(/^[1-9]\d*px$/),
+    );
+  },
+};
+
+/** Without data the plot is no stop, and its name does not ask for keys that would do nothing. */
+export const EmptyKeyboard: Story = {
+  name: "Empty, keyboard",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={[]}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const plot = canvas.getByRole("group", { name: "Umsatz pro Tag" });
+    await expect(plot).not.toHaveAttribute("tabindex");
+  },
+};
+
+/** The first day of a new account: one value is a point, not an empty plot. */
+export const OnePoint: Story = {
+  name: "One point",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue.slice(-1)}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector('path[data-shape="line"]');
+    // A line of no length, which its round caps draw as a dot; a move alone would draw nothing.
+    await expect(line?.getAttribute("d")).toMatch(/^M([\d.]+),([\d.]+)L\1,\2$/);
   },
 };

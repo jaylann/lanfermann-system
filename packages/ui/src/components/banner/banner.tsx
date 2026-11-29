@@ -17,6 +17,8 @@ import { CloseGlyph } from "@/internal/glyphs";
 import { useLive } from "@/internal/presence";
 import { statusIcons, statusIconTone } from "@/internal/status-icon";
 import { cn } from "@/lib/cn";
+import { mergeRefs } from "@/lib/merge-refs";
+import { useLocale } from "@/locale/locale";
 
 export type BannerTone = "info" | "success" | "warning" | "danger";
 
@@ -42,13 +44,6 @@ const edge: Record<BannerTone, string> = {
  * under a container query.
  */
 const oneLine = "-my-[calc((var(--control-sm)-1lh)/2)]";
-
-const defaultToneLabels: Record<BannerTone, string> = {
-  info: "Hinweis",
-  success: "Erledigt",
-  warning: "Warnung",
-  danger: "Fehler",
-};
 
 export type BannerProps = Omit<ComponentProps<"div">, "title"> & {
   tone?: BannerTone;
@@ -96,12 +91,15 @@ export function Banner({
   defaultOpen = true,
   onOpenChange,
   dismissible = true,
-  closeLabel = "Hinweis schließen",
+  closeLabel,
   finalFocus,
   toneLabels,
   className,
+  onTransitionEnd,
+  ref,
   ...props
 }: BannerProps) {
+  const { messages } = useLocale();
   const [chosen, setChosen] = useState(defaultOpen);
   const shown = open ?? chosen;
   // What has been closed stays drawn until it has faded and its room has closed.
@@ -110,7 +108,7 @@ export function Banner({
   const leaving = drawn && !shown;
   const live = useLive();
   const grow = useRef<HTMLDivElement>(null);
-  const labels = { ...defaultToneLabels, ...toneLabels };
+  const labels = { ...messages.banner.tone, ...toneLabels };
 
   const close = () => {
     setChosen(false);
@@ -141,13 +139,20 @@ export function Banner({
 
   return (
     <Grow
-      ref={grow}
+      // The caller's ref as well as ours: taking its place would leave the banner without the
+      // box it hands the focus on from, and closing would drop the focus.
+      ref={mergeRefs(grow, ref)}
       // Polite, and assertive for danger: only what arrives after the page has loaded is said.
       role={tone === "danger" ? "alert" : "status"}
       data-slot="banner"
       data-tone={tone}
       data-live={live ? "" : undefined}
-      onTransitionEnd={settled}
+      // The caller's handler is called as well; it must not take the place of the one that
+      // takes the closed strip out of the page.
+      onTransitionEnd={(event) => {
+        onTransitionEnd?.(event);
+        settled(event);
+      }}
       className={className}
       {...props}
     >
@@ -211,7 +216,7 @@ export function Banner({
                   iconOnly
                   size="sm"
                   variant="quiet"
-                  aria-label={closeLabel}
+                  aria-label={closeLabel ?? messages.banner.close}
                   onClick={close}
                   className="text-fg-muted"
                 >

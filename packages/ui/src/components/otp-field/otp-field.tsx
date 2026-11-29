@@ -6,6 +6,7 @@ import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react
 import { fieldFace } from "@/internal/field";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
 
 /**
  * In separate slots, how long a slot's own halo takes to open (`snap`), after which it hops
@@ -85,13 +86,14 @@ export function OtpField({
   variant = "joined",
   fill = false,
   mask = false,
-  slotLabel = (position, total) => `Ziffer ${position} von ${total}`,
+  slotLabel,
   className,
   onValueChange,
   onFocus,
   onBlur,
   ...props
 }: OtpFieldProps) {
+  const { messages } = useLocale();
   // Page load does not animate: a code that is there when the field first shows stands still.
   const live = useLive();
 
@@ -174,7 +176,10 @@ export function OtpField({
         className,
       )}
       onValueChange={(value, details) => {
-        if (value.length - lastLength.current > 1) {
+        // A controlled value may have been changed from outside since (emptied after a wrong
+        // code): what it holds now is what the new one is measured against.
+        const before = props.value === undefined ? lastLength.current : props.value.length;
+        if (value.length - before > 1) {
           clearTimeout(bursting.current);
           setBurst(true);
           bursting.current = setTimeout(() => setBurst(false), BURST_MS);
@@ -225,7 +230,9 @@ export function OtpField({
               <OTPFieldPrimitive.Input
                 key={index}
                 // The first slot takes the field's label; the others say where they stand.
-                aria-label={index === 0 ? undefined : slotLabel(index + 1, length)}
+                aria-label={
+                  index === 0 ? undefined : (slotLabel ?? messages.otpField.slot)(index + 1, length)
+                }
                 render={(inputProps, state) => (
                   <span
                     data-slot="otp-field-slot"
@@ -254,7 +261,7 @@ export function OtpField({
                           "pointer-events-none relative text-lg font-medium text-fg tabular-nums forced-colors:hidden",
                           "group-has-[input[data-disabled]]/otp:text-on-disabled",
                           // Readable from its first frame; what springs is the seating.
-                          "transition-[scale,opacity] spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-40",
+                          "transition-[scale,opacity] spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-40 motion-reduce:in-data-live:starting:scale-100",
                           // One after the other when they arrive together.
                           "in-data-burst:delay-[calc(var(--slot)*35ms)] in-data-burst:in-data-live:starting:opacity-0",
                           mask && "size-2 rounded-full bg-current",
