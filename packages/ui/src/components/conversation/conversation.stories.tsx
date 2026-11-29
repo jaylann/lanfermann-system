@@ -337,15 +337,17 @@ export const KeepsToFoot: Story = {
      * The answer grows by a paragraph, and the view comes to rest at the foot without the key.
      * To rest, not only near: a press while the view still glides can make the browser move it.
      */
-    const followsGrowth = async () => {
+    const followsGrowth = async (where: string) => {
       const before = region.scrollHeight;
+      const top = region.scrollTop;
       await userEvent.click(grow);
       await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(before));
       await waitFor(
         () =>
-          expect(region.scrollTop + region.clientHeight).toBeGreaterThanOrEqual(
-            region.scrollHeight - 1,
-          ),
+          expect(
+            region.scrollTop + region.clientHeight,
+            `${where}: top ${top} -> ${region.scrollTop}, height ${before} -> ${region.scrollHeight}, box ${region.clientHeight}, latest ${latest.getAttribute("data-shown")}`,
+          ).toBeGreaterThanOrEqual(region.scrollHeight - 1),
         { timeout: 3000 },
       );
       await expect(latest).not.toHaveAttribute("data-shown");
@@ -358,12 +360,12 @@ export const KeepsToFoot: Story = {
       await userEvent.keyboard("{Home}");
       for (let count = 0; count < 5; count += 1) await userEvent.click(grow);
       await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(region.clientHeight + 40));
-      await followsGrowth();
+      await followsGrowth("in view");
     });
 
     await step("the key of a menu is not a fold: the view still follows", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Mehr" }));
-      await followsGrowth();
+      await followsGrowth("menu key");
     });
 
     await step("a fold that is opened keeps the reader with it", async () => {
@@ -374,7 +376,7 @@ export const KeepsToFoot: Story = {
     await step("closed again, the reader is back at the foot and the view follows", async () => {
       await userEvent.click(canvas.getByRole("button", { name: /Angebot gelesen/ }));
       await waitFor(() => expect(latest).not.toHaveAttribute("data-shown"));
-      await followsGrowth();
+      await followsGrowth("fold closed");
     });
   },
 };
