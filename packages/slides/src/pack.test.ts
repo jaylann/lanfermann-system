@@ -6,12 +6,13 @@ import { kitVersion } from "./kit";
 import {
   type DeckPackage,
   PackageError,
+  type PackageErrorCode,
   packDeck,
   parsePackage,
   serializePackage,
   slugOf,
 } from "./pack";
-import { MAX_IMAGE_BYTES } from "./source";
+import { MAX_DECK_FILES, MAX_IMAGE_BYTES } from "./source";
 import { deckWith, describeWithKit, fixture } from "./testing";
 import { version } from "./version";
 
@@ -31,6 +32,17 @@ describe("slugOf", () => {
 });
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** The code of the `PackageError` that `run` throws; fails the test when it throws none. */
+function codeOf(run: () => unknown): PackageErrorCode {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof PackageError) return error.code;
+    throw error;
+  }
+  throw new Error("no PackageError was thrown");
+}
 
 describeWithKit("packDeck and parsePackage", () => {
   it("packs the sample deck with its manifest", async () => {
@@ -102,12 +114,14 @@ describeWithKit("packDeck and parsePackage", () => {
     expect(packDeck(source, { slug: "handschlag-2026" }).manifest.slug).toBe("handschlag-2026");
     expect(() => packDeck(source, { slug: "Hand Schlag" })).toThrow(PackageError);
     expect(() => packDeck(source, { slug: "../oben" })).toThrow(PackageError);
+    expect(codeOf(() => packDeck(source, { slug: "../oben" }))).toBe("name");
   });
 
   it("refuses a deck without a title", () => {
     const source = { ...deckWith("    <Slide />"), images: {} };
     source.files["deck.tsx"] = (source.files["deck.tsx"] ?? "").replace(' title="Probe"', "");
     expect(() => packDeck(source)).toThrow("no title");
+    expect(codeOf(() => packDeck(source))).toBe("name");
   });
 });
 
@@ -133,102 +147,143 @@ describeWithKit("parsePackage, on a package that is wrong", () => {
     expect(() => parsePackage("{")).toThrow(PackageError);
     expect(() => parsePackage("{")).toThrow("not JSON");
     expect(() => parsePackage("")).toThrow("not JSON");
+    expect(codeOf(() => parsePackage("{"))).toBe("format");
   });
 
-  it.each<[string, (deck: DeckPackage) => unknown, string]>([
-    ["JSON that is a string", () => "{", "not a deck package"],
-    ["JSON that is no object", () => [1, 2], "not a deck package"],
-    ["another format", (deck) => ({ ...deck, format: "zip" }), "not a deck package"],
-    ["a later version", (deck) => ({ ...deck, version: 2 }), "version this tool does not read"],
-    ["no manifest", (deck) => ({ ...deck, manifest: undefined }), "no manifest"],
-    ["an empty title", (deck) => void (deck.manifest.title = " "), "no title"],
-    ["a slug with a slash", (deck) => void (deck.manifest.slug = "a/b"), "slug"],
-    ["a slug that steps up", (deck) => void (deck.manifest.slug = ".."), "slug"],
-    ["a language that is no tag", (deck) => void (deck.manifest.lang = "de DE"), "language tag"],
-    ["no kit version", (deck) => void (deck.manifest.kit = ""), "kit's version"],
-    ["half a slide", (deck) => void (deck.manifest.slides = 1.5), "whole number"],
-    ["no list of files", (deck) => ({ ...deck, files: {} }), "no list of files"],
+  it.each<[string, (deck: DeckPackage) => unknown, string, PackageErrorCode]>([
+    ["JSON that is a string", () => "{", "not a deck package", "format"],
+    ["JSON that is no object", () => [1, 2], "not a deck package", "format"],
+    ["another format", (deck) => ({ ...deck, format: "zip" }), "not a deck package", "format"],
+    [
+      "a later version",
+      (deck) => ({ ...deck, version: 2 }),
+      "version this tool does not read",
+      "version",
+    ],
+    ["no manifest", (deck) => ({ ...deck, manifest: undefined }), "no manifest", "manifest"],
+    ["an empty title", (deck) => void (deck.manifest.title = " "), "no title", "manifest"],
+    ["a slug with a slash", (deck) => void (deck.manifest.slug = "a/b"), "slug", "manifest"],
+    ["a slug that steps up", (deck) => void (deck.manifest.slug = ".."), "slug", "manifest"],
+    [
+      "a language that is no tag",
+      (deck) => void (deck.manifest.lang = "de DE"),
+      "language tag",
+      "manifest",
+    ],
+    ["no kit version", (deck) => void (deck.manifest.kit = ""), "kit's version", "manifest"],
+    ["half a slide", (deck) => void (deck.manifest.slides = 1.5), "whole number", "manifest"],
+    ["no list of files", (deck) => ({ ...deck, files: {} }), "no list of files", "format"],
     [
       "a file that is no object",
       (deck) => void deck.files.push("x" as never),
       "files[4] is not a file",
+      "format",
     ],
     [
       "a path that steps up",
       (deck) => void (file(deck, 2).path = "../deck.tsx"),
       "files[2] has a path",
+      "path",
     ],
     [
       "a path in the middle that steps up",
       (deck) => void (file(deck, 3).path = "parts/../../x.tsx"),
       "files[3] has a path",
+      "path",
     ],
     [
       "an absolute path",
       (deck) => void (file(deck, 2).path = "/etc/deck.tsx"),
       "files[2] has a path",
+      "path",
     ],
     [
       "a path with a drive",
       (deck) => void (file(deck, 2).path = "C:/deck.tsx"),
       "files[2] has a path",
+      "path",
     ],
     [
       "a path with a backslash",
       (deck) => void (file(deck, 3).path = "parts\\werkbank.tsx"),
       "files[3] has a path",
+      "path",
     ],
     [
       "a path with a control character",
       (deck) => void (file(deck, 3).path = "parts/a\u0000.tsx"),
       "files[3] has a path",
+      "path",
     ],
     [
       "a path named twice",
       (deck) => void (file(deck, 3).path = "deck.tsx"),
       "files[3] names a path a second time",
+      "path",
     ],
     [
       "a file of another kind",
       (deck) => void (file(deck, 3).path = "parts/skript.js"),
       "files[3] is of a kind",
+      "path",
     ],
     [
       "code as base64",
       (deck) => void (file(deck, 2).encoding = "base64"),
       "files[2] is not encoded",
+      "format",
     ],
     [
       "a picture as text",
       (deck) => void (file(deck, 0).encoding = "utf8"),
       "files[0] is not encoded",
+      "format",
     ],
     [
       "base64 that is none",
       (deck) => void (file(deck, 0).content = "nicht*base64"),
       "files[0] is not encoded",
+      "format",
     ],
-    ["a wrong size", (deck) => void (file(deck, 2).bytes += 1), "files[2] is not of the size"],
+    [
+      "a wrong size",
+      (deck) => void (file(deck, 2).bytes += 1),
+      "files[2] is not of the size",
+      "size",
+    ],
     [
       "a changed content",
       (deck) => void (file(deck, 2).content += " "),
       "files[2] is not of the size",
+      "size",
     ],
     [
       "a content of the same size and another hash",
       (deck) => void (file(deck, 2).content = file(deck, 2).content.replace("Bilder", "Bilden")),
       "files[2] does not match its hash",
+      "hash",
     ],
     [
       "a missing hash",
       (deck) => void delete (file(deck, 2) as Partial<DeckPackage["files"][number]>).sha256,
       "files[2] lacks",
+      "format",
     ],
-    ["no deck.tsx", (deck) => void deck.files.splice(2, 1), "no deck.tsx"],
-  ])("refuses %s", async (_name, change, message) => {
+    ["no deck.tsx", (deck) => void deck.files.splice(2, 1), "no deck.tsx", "format"],
+  ])("refuses %s", async (_name, change, message, code) => {
     const json = await changed(change);
     expect(() => parsePackage(json)).toThrow(PackageError);
     expect(() => parsePackage(json)).toThrow(message);
+    expect(codeOf(() => parsePackage(json))).toBe(code);
+  });
+
+  it("refuses more files than a deck may hold", async () => {
+    const json = await changed((deck) => {
+      const extra = file(deck, 2);
+      deck.files = Array.from({ length: MAX_DECK_FILES + 1 }, () => extra);
+    });
+    expect(() => parsePackage(json)).toThrow(`more than ${MAX_DECK_FILES} files`);
+    expect(codeOf(() => parsePackage(json))).toBe("size");
   });
 
   it("refuses a picture that is too heavy, although its size and hash are right", async () => {
@@ -241,6 +296,7 @@ describeWithKit("parsePackage, on a package that is wrong", () => {
       });
     });
     expect(() => parsePackage(json)).toThrow("files[0] is too heavy");
+    expect(codeOf(() => parsePackage(json))).toBe("picture");
   });
 
   it("never repeats text of the package in its message", async () => {

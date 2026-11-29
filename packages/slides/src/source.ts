@@ -134,7 +134,7 @@ export function resolveImport(
     : { kind: "unsupported" };
 }
 
-/** A folder that cannot be read as a deck. */
+/** A folder that cannot be read as a deck, or a package file (`slides unpack`) that cannot be read at all. */
 export class DeckReadError extends Error {
   override readonly name = "DeckReadError";
 }

@@ -213,7 +213,7 @@ async function unpack(file: string, dir: string, flags: { force: boolean }, io: 
   try {
     json = await readFile(resolve(io.cwd, file), "utf8");
   } catch (cause) {
-    throw new PackageError(`Cannot read the package ${JSON.stringify(file)}.`, { cause });
+    throw new DeckReadError(`Cannot read the package ${JSON.stringify(file)}.`, { cause });
   }
   const { manifest: _manifest, ...source } = parsePackage(json);
   const folder = resolve(io.cwd, dir);
