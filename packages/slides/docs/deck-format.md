@@ -310,6 +310,12 @@ or the path of a program.
 path (relative, forward slashes, no step up, named once, a kind a deck holds), every size and
 hash, the weight of the pictures, and that `deck.tsx` is there.
 
+What it refuses throws a `PackageError` whose `code` says why, stable across versions, so a
+caller can say it in its own words (the message is English, for a log or the command line):
+`format`, `version`, `manifest`, `path`, `hash`, `size` or `picture`; `packDeck` throws `name`
+for a deck without a written-out title or a slug that is none. The type `PackageErrorCode`
+lists them, and its doc comment says which check gives which.
+
 `slides pack --json` prints `{ "file", "bytes", "sha256" }` for the file it wrote: its absolute
 path, its size and the hash of its bytes (hex), which an upload can be checked against.
 
