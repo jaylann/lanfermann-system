@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/jaylann/lanfermann-system/compare/slides-v0.2.0...slides-v0.3.0) (2026-11-29)
+
+
+### Features
+
+* **slides:** asset addresses, a contained type check, a prefixed step mark ([7778123](https://github.com/jaylann/lanfermann-system/commit/77781233c4e172d8e39de437791e797402eaa4ea))
+* **slides:** give a refused package a stable code ([#141](https://github.com/jaylann/lanfermann-system/issues/141)) ([868e5bb](https://github.com/jaylann/lanfermann-system/commit/868e5bbba498409ec08a681c56a1f0aac607b20b))
+* **slides:** say when the layout was not checked, add check --browser ([841e827](https://github.com/jaylann/lanfermann-system/commit/841e8271ba0aced57e47d449b982822d83b3b7b2)), closes [#111](https://github.com/jaylann/lanfermann-system/issues/111)
+* **slides:** take picture addresses in deckHtml's assets ([d6977d6](https://github.com/jaylann/lanfermann-system/commit/d6977d60889aeff60e5cd501d0e215114a5f95fe)), closes [#117](https://github.com/jaylann/lanfermann-system/issues/117)
+
+
+### Bug Fixes
+
+* **slides:** keep the type check inside the deck and the kit's types ([399125b](https://github.com/jaylann/lanfermann-system/commit/399125bde51b5ac4d59d89415337b786a0be24fe)), closes [#109](https://github.com/jaylann/lanfermann-system/issues/109)
+* **ui:** print every slide at full size when a scene reaches past it ([#122](https://github.com/jaylann/lanfermann-system/issues/122)) ([69ec6c6](https://github.com/jaylann/lanfermann-system/commit/69ec6c60c0cc9f403615f41397677b85aafc25ec))
+
 ## [0.2.0](https://github.com/jaylann/lanfermann-system/compare/slides-v0.1.1...slides-v0.2.0) (2026-11-26)
 
 
