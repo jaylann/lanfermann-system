@@ -119,7 +119,7 @@
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "storybook": "^10.6.8",
+    "storybook": "^10.6.9",
     "tailwindcss": "^4.3.5",
     "tsdown": "^0.23.7",
     "typescript": "^6.0.3",
