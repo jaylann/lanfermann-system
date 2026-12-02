@@ -22,6 +22,7 @@ import { Icon } from "@/components/icon/icon";
 import { Link } from "@/components/link/link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/menu/menu";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/select/select";
 
 import {
   Table,
@@ -568,6 +569,117 @@ export const Text: Story = {
 export const Stacked: Story = {
   render: () => <Modes />,
   parameters: { visual: { viewport: { width: 390, height: 600 } } },
+};
+
+const ROLES = [
+  { value: "inhaber", label: "Inhaber" },
+  { value: "buero", label: "Büro" },
+  { value: "werkstatt", label: "Werkstatt" },
+];
+
+const TEAM = [
+  { name: "Anna Weber", role: "inhaber", quotes: 14, revenue: 18240 },
+  { name: "Jonas Huber", role: "buero", quotes: 9, revenue: 7310 },
+  { name: "Mira Schäfer", role: "werkstatt", quotes: 3, revenue: 1950 },
+] as const;
+
+/** Rows of data in a card, with a select and a button in their cells, as an app's admin page has. */
+function TeamInCard() {
+  return (
+    <Card className="w-full">
+      <CardBar>
+        <Heading level={2} size="label" id="team-liste">
+          Team
+        </Heading>
+      </CardBar>
+      <Table aria-labelledby="team-liste" stack>
+        <TableCaption>Umsatz aus angenommenen Angeboten seit Jahresbeginn.</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Rolle</TableHead>
+            <TableHead numeric>Angebote</TableHead>
+            <TableHead numeric>Umsatz</TableHead>
+            <TableHead>
+              <span className="sr-only">Aktion</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {TEAM.map((person) => (
+            <TableRow key={person.name}>
+              <TableCell>{person.name}</TableCell>
+              <TableCell label="Rolle">
+                <Select items={ROLES} defaultValue={person.role} modal={false}>
+                  <SelectTrigger aria-label={`Rolle von ${person.name}`} className="w-40" />
+                  <SelectContent>
+                    {ROLES.map((role) => (
+                      <SelectItem key={role.value} value={role.value}>
+                        {role.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </TableCell>
+              <TableCell label="Angebote" numeric>
+                {person.quotes}
+              </TableCell>
+              <TableCell label="Umsatz" numeric>
+                {euro.format(person.revenue)}
+              </TableCell>
+              <TableCell label="Aktion">
+                <Button size="sm">Profil ansehen</Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+/**
+ * Rows of data stacked in a card on a phone: every field stands at the card's 20px, a select or
+ * a button pushes the next field's name down instead of covering it, figures stand at the start
+ * under their names, and the caption runs the card's width.
+ */
+export const StackedInCard: Story = {
+  render: () => <TeamInCard />,
+  parameters: { visual: { viewport: { width: 390, height: 900 } } },
+};
+
+/** The same, measured: one inset, nothing overlapping, figures at the start, a full caption. */
+export const StackedInCardLayout: Story = {
+  render: () => <TeamInCard />,
+  // A phone's window (414 × 896), which the test runner sets before the story runs.
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  play: async ({ canvasElement }) => {
+    // The layout below `sm` (the test window is a phone's width); wider, it stands side by side.
+    await expect(window.innerWidth).toBeLessThan(640);
+    const row = canvasElement.querySelector('tbody [data-slot="table-row"]')!;
+    const cells = [...row.querySelectorAll<HTMLElement>('[data-slot="table-cell"]')];
+    const card = canvasElement
+      .querySelector<HTMLElement>('[data-slot="card"]')!
+      .getBoundingClientRect();
+    // One inset for every field: the card's 20px.
+    for (const cell of cells) {
+      const style = getComputedStyle(cell);
+      await expect(cell.getBoundingClientRect().left - card.left).toBe(0);
+      await expect(style.paddingLeft).toBe("20px");
+      await expect(style.paddingRight).toBe("20px");
+      await expect(style.textAlign).toBe("left");
+    }
+    // Each field ends before the next begins: the select does not stand over the next name.
+    for (const [index, cell] of cells.slice(0, -1).entries()) {
+      const control = cell.lastElementChild ?? cell;
+      await expect(control.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        cells[index + 1]!.getBoundingClientRect().top + 0.5,
+      );
+    }
+    // The caption is as wide as the table, not one word per line.
+    const caption = canvasElement.querySelector<HTMLElement>('[data-slot="table-caption"]')!;
+    await expect(caption.getBoundingClientRect().width).toBeGreaterThan(card.width - 1);
+  },
 };
 
 const LIST = FILES.slice(0, 6).sort((a, b) => a.name.localeCompare(b.name, "de"));

@@ -28,8 +28,9 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
     /**
      * Below `sm`, every row becomes a block of its own and each cell is named by its column
      * (`TableCell label`), instead of the table scrolling sideways. For tables of text with two
-     * or three columns, which a phone cannot show side by side. It stays a table to assistive
-     * tech.
+     * or three columns, which a phone cannot show side by side, and for rows of data in a card
+     * whose every column must stay reachable (an admin list with a select or a button in a
+     * cell). It stays a table to assistive tech.
      */
     stack?: boolean;
   };
@@ -150,11 +151,18 @@ function TableBox({
 /*
  * The stacked layout, below `sm`: the column names leave the screen (they stay for assistive
  * tech), rows and cells become blocks, and each cell shows its column's name above its value.
+ *
+ * Every field of a block stands at one inset: the table's edge, or in a card the card's 20px
+ * (the same the first and last cell keep side by side). A field is as tall as what it holds, so
+ * a button or a select pushes the next name down instead of standing over it, and a figure
+ * stands at the start like every other value: right-aligned, it would sit far from its name.
  */
 const stackedGroup = "in-data-stack:max-sm:block";
 const stackedRow = "in-data-stack:max-sm:block in-data-stack:max-sm:py-3";
 const stackedCell = [
   "in-data-stack:max-sm:block in-data-stack:max-sm:px-0 in-data-stack:max-sm:py-1 in-data-stack:max-sm:whitespace-normal",
+  "in-data-[slot=card]:in-data-stack:max-sm:px-5",
+  "in-data-stack:max-sm:h-auto in-data-stack:max-sm:text-left",
   // The first cell names the row, so it reads as the block's title.
   "in-data-stack:max-sm:first:font-medium in-data-stack:max-sm:first:text-fg",
   "in-data-stack:max-sm:before:block in-data-stack:max-sm:before:pb-0.5 in-data-stack:max-sm:before:text-sm in-data-stack:max-sm:before:text-fg-muted in-data-stack:max-sm:before:content-[attr(data-label)]",
@@ -169,6 +177,9 @@ export function TableCaption({ className, ...props }: ComponentProps<"caption">)
         "pt-3 text-left text-sm text-fg-muted",
         // In a card it stands under the card's own edge.
         "in-data-[slot=card]:px-5 in-data-[slot=card]:pb-3",
+        // A stacked table is laid out as blocks, where a caption would shrink to its longest
+        // word: it becomes a block of the table's width as well.
+        "in-data-stack:max-sm:block",
         className,
       )}
       {...props}
