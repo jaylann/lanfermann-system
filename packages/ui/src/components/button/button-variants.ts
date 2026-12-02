@@ -20,7 +20,12 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** The committed action of a view: the dark key. */
+        /**
+         * The committed action of a view: the dark key. In dark mode it turns into a light face
+         * with dark words, on purpose: what carries a key's weight is how far it stands from the
+         * page, and a near-black key on a near-black page would be the quietest button there.
+         * The fills of the ask and of danger turn light in the dark for the same reason.
+         */
         primary:
           "bg-key depth-raised text-on-key depth-tone-key hover:bg-key-hover hover:depth-raised-hover active:bg-key-pressed active:depth-pressed",
         /** Everything else that deserves a visible button. The default. */
@@ -30,7 +35,13 @@ export const buttonVariants = cva(
         quiet: "text-fg hover:bg-hover active:bg-hover",
         /** The ask. Indigo, at most once per view. */
         ask: "bg-accent depth-raised text-on-accent depth-tone-accent hover:bg-accent-hover hover:depth-raised-hover active:bg-accent-pressed active:depth-pressed",
-        /** Confirms something irreversible. Only where the danger is real. */
+        /**
+         * Confirms something irreversible. Only where the danger is real. A solid red with white
+         * words in light; in dark mode a lighter red with dark words, as the key turns light: on
+         * a dark page the lighter fill is the one that stands out, and white on that red would
+         * not reach 4.5:1. It is meant (Justin, 2026-12-03, after a deeper red with white words
+         * was built beside it).
+         */
         danger:
           "bg-danger-solid depth-raised text-on-danger depth-tone-danger hover:depth-raised-hover active:depth-pressed",
       },

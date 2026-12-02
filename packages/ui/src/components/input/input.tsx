@@ -42,6 +42,12 @@ export type InputProps = Omit<InputPrimitive.Props, "size"> & VariantProps<typeo
  * A placeholder is an example in italics ("z. B. Schreinerei Huber"), never a label.
  *
  * Inside an `InputGroup` the group wears the field and sets the size; the input goes bare.
+ *
+ * A value that can be read and copied but not changed (`readOnly`) keeps the field's look: say
+ * in its label or description that it is fixed ("Ihre E-Mail-Adresse, vergeben bei der
+ * Anmeldung"). A field that cannot be used now is `disabled`: no edge and no shade, muted words.
+ * Both are meant as they are (Justin, 2026-12-03, after a separate read-only look and a deeper
+ * disabled face in the dark were built beside them).
  */
 export function Input({ className, size, ...props }: InputProps) {
   const bare = useContext(FieldShellContext);
