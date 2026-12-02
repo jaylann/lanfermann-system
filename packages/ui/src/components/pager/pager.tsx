@@ -18,6 +18,10 @@ export type PagerProps = ComponentProps<"nav"> & {
  * The way on at the end of a page that is one of a sequence: the page before and the page after,
  * each named by its title. Put a `PagerLink` with `direction="previous"` and one with `"next"`;
  * at either end of the sequence leave that one out, and the other keeps its side.
+ *
+ * The two stand side by side at every width, the page before on the left and the page after on
+ * the right, so the direction is said by the place as well as by the arrow. Nothing in it
+ * depends on the window: in a narrow column a long title wraps in its half.
  */
 export function Pager({ label, className, children, ...props }: PagerProps) {
   const wordId = useId();
@@ -31,7 +35,7 @@ export function Pager({ label, className, children, ...props }: PagerProps) {
       data-slot="pager"
       aria-label={label}
       aria-labelledby={named ? undefined : wordId}
-      className={cn("grid gap-3 border-t border-hairline pt-6 sm:grid-cols-2 sm:gap-6", className)}
+      className={cn("grid grid-cols-2 gap-6 border-t border-hairline pt-6", className)}
       {...props}
     >
       {/* The table's word, hidden, as the navigation's name: an attribute cannot follow the
@@ -76,9 +80,8 @@ export function PagerLink({
       // Flat like the text it ends: only a wash under the pointer says it is one block.
       "group/pager -mx-3 flex min-w-0 flex-col gap-1 rounded-lg px-3 py-3 transition-colors duration-150 ease-out hover:bg-hover",
       "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
-      // On a phone both stand one over the other on the left edge, where the eye already is;
-      // side by side, the next one takes the right.
-      next && "sm:col-start-2 sm:items-end sm:text-right",
+      // The next one takes the right half, also when it stands alone at the start of a sequence.
+      next && "col-start-2 items-end text-right",
       className,
     ),
     children: (
@@ -87,7 +90,8 @@ export function PagerLink({
           data-slot="pager-label"
           className={cn(
             "flex items-center gap-1.5 text-sm text-fg-muted",
-            next && "sm:flex-row-reverse",
+            // The arrow points the way it leads: after the word on the right, before it on the left.
+            next && "flex-row-reverse",
           )}
         >
           <ActionArrow direction={next ? "right" : "left"} size={14} />
