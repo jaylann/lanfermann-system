@@ -1,7 +1,7 @@
 "use client";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -9,6 +9,7 @@ import { Spinner } from "@/components/spinner/spinner";
 import { CloseGlyph } from "@/internal/glyphs";
 import { statusIcons, statusIconTone, type StatusTone } from "@/internal/status-icon";
 import { cn } from "@/lib/cn";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
 /** The one stack of the app. `toast()` adds to it from anywhere, also from outside React. */
@@ -84,13 +85,15 @@ function ToneIcon({ type }: { type: string | undefined }) {
   return <Icon icon={statusIcons[tone]} size={18} className={cn("mt-0.5", statusIconTone[tone])} />;
 }
 
-function ToastList({ closeLabel }: { closeLabel: string }) {
+function ToastList({ closeLabel, placement }: { closeLabel: string; placement: ToasterPlacement }) {
   const { toasts } = ToastPrimitive.useToastManager();
   return toasts.map((item) => (
     <ToastPrimitive.Root
       key={item.id}
       toast={item}
+      swipeDirection={[...swipeAway[placement]]}
       data-slot="toast"
+      data-placement={placement}
       // The system's own voice: a toast speaks on Ink, on every ground.
       data-theme="ink"
       className="toast-stack rounded-xl bg-sheet text-fg depth-floating focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -142,6 +145,18 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
   ));
 }
 
+/** The edge of the window the stack stands at. */
+export type ToasterPlacement = "bottom" | "top";
+
+/** A toast is swiped away towards the edge it stands at, or to the right. */
+const swipeAway = {
+  bottom: ["down", "right"],
+  top: ["up", "right"],
+} as const satisfies Record<ToasterPlacement, readonly ("up" | "down" | "left" | "right")[]>;
+
+/** From this width on the stack is a column at the end; below, it runs the window's width. */
+const WIDE = "(min-width: 40rem)";
+
 export type ToasterProps = {
   /** How many toasts show at once; older ones wait behind. */
   limit?: number;
@@ -151,34 +166,69 @@ export type ToasterProps = {
   closeLabel?: string;
   /** The accessible name of the stack, the landmark F6 jumps to. */
   label?: string;
+  /**
+   * The edge the stack stands at: `bottom` (the default), at the end of the window's foot, or
+   * `top`, at the end of its head. A top stack enters from above and is swiped away upwards.
+   */
+  placement?: ToasterPlacement;
+  /**
+   * The edge on a phone (below `sm`), where the stack runs the window's width. Left out, it is
+   * `placement`. `top` keeps a phone's toasts off a form's buttons at the foot of the screen,
+   * which a toast confirming that very form would otherwise cover.
+   */
+  phonePlacement?: ToasterPlacement;
+  /**
+   * More room between the stack and its edge, as a CSS length: the height of a bar of the app's
+   * own that stands at that edge ("3rem"). The window's safe area is kept in any case.
+   */
+  offset?: string;
 };
 
 /**
  * Where toasts appear: bottom right, newest in front, older ones peeking out behind it. Hovering
  * or focusing the stack (F6 jumps to it) spreads it into a list and holds the timers. A toast can
- * be swiped away to the right or downwards.
+ * be swiped away to the right or towards its edge.
  *
- * The stack stands clear of what is docked at the window's foot: an `ActionBar` lifts it by
- * itself, and a page's own docked part (a composer) does with `useToasterLift`.
+ * At the bottom the stack stands clear of what is docked at the window's foot: an `ActionBar`
+ * lifts it by itself, and a page's own docked part (a composer) does with `useToasterLift`. On a
+ * phone, where a toast spans the screen and stands over a form's buttons, `phonePlacement="top"`
+ * moves it to the head instead.
  */
-export function Toaster({ limit = 3, timeout = 5000, closeLabel, label }: ToasterProps) {
+export function Toaster({
+  limit = 3,
+  timeout = 5000,
+  closeLabel,
+  label,
+  placement = "bottom",
+  phonePlacement = placement,
+  offset,
+}: ToasterProps) {
   const { messages } = useLocale();
+  // On the server, and until the page has hydrated, the wide window's edge: no toast is shown
+  // before then.
+  const wide = useMediaQuery(WIDE, true);
+  const edge = wide ? placement : phonePlacement;
   return (
     <ToastPrimitive.Provider toastManager={toastManager} limit={limit} timeout={timeout}>
       <ToastPrimitive.Portal>
         <ToastPrimitive.Viewport
           data-slot="toast-viewport"
+          data-placement={edge}
           aria-label={label ?? messages.toast.label}
+          style={offset ? ({ "--toaster-offset": offset } as CSSProperties) : undefined}
           className={cn(
-            // On a phone the stack keeps clear of the home indicator and the rounded corners.
-            "fixed right-[max(1rem,env(safe-area-inset-right))] bottom-(--toaster-foot) z-50 w-[calc(100vw-2rem)] [--toaster-foot:max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:w-90 sm:[--toaster-foot:max(1.5rem,env(safe-area-inset-bottom))]",
+            // On a phone the stack keeps clear of the home indicator, the notch and the rounded
+            // corners.
+            "fixed right-[max(1rem,env(safe-area-inset-right))] z-50 w-[calc(100vw-2rem)] [--toaster-edge:1rem] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:w-90 sm:[--toaster-edge:1.5rem]",
+            "[--toaster-foot:calc(max(var(--toaster-edge),env(safe-area-inset-bottom))+var(--toaster-offset,0px))] data-[placement=bottom]:bottom-(--toaster-foot)",
+            "data-[placement=top]:top-[calc(max(var(--toaster-edge),env(safe-area-inset-top))+var(--toaster-offset,0px))]",
             // Above whatever is docked at the window's foot (`useToasterLift`), 12px clear of
             // it. The stack is quicker than the bar under it: it is out of the way before the
             // bar is seen, and it waits for a leaving bar to fade before it comes back down.
-            "translate-y-[calc(-1*max(0px,var(--toaster-lift,0px)+0.75rem-var(--toaster-foot)))] transition-[translate] delay-100 spring-settle in-data-toaster-lifted:delay-0 motion-reduce:transition-none",
+            "transition-[translate] delay-100 spring-settle in-data-toaster-lifted:delay-0 data-[placement=bottom]:translate-y-[calc(-1*max(0px,var(--toaster-lift,0px)+0.75rem-var(--toaster-foot)))] motion-reduce:transition-none",
           )}
         >
-          <ToastList closeLabel={closeLabel ?? messages.toast.close} />
+          <ToastList closeLabel={closeLabel ?? messages.toast.close} placement={edge} />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>

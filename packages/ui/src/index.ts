@@ -818,6 +818,7 @@ export {
 export {
   toast,
   Toaster,
+  type ToasterPlacement,
   type ToasterProps,
   toastManager,
   type ToastOptions,

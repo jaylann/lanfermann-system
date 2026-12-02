@@ -4,7 +4,7 @@ import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 
-import { toast, Toaster } from "./toast";
+import { toast, Toaster, type ToasterProps } from "./toast";
 
 const meta = {
   title: "Components/Toast",
@@ -66,7 +66,7 @@ export const Default: Story = {
   ),
 };
 
-function Seed({ expanded }: { expanded?: boolean }) {
+function Seed({ expanded, ...placement }: { expanded?: boolean } & ToasterProps) {
   useEffect(() => {
     toast({ id: "seed-1", title: "Entwurf gespeichert.", timeout: 0 });
     toast({
@@ -94,7 +94,7 @@ function Seed({ expanded }: { expanded?: boolean }) {
   }, [expanded]);
   return (
     <div className="min-h-[420px]">
-      <Toaster />
+      <Toaster {...placement} />
     </div>
   );
 }
@@ -104,6 +104,57 @@ export const Stack: Story = { render: () => <Seed /> };
 
 /** The same stack with the focus in it: spread into a list. */
 export const Expanded: Story = { render: () => <Seed expanded /> };
+
+/** At the head of the window (`placement="top"`): the stack hangs down, older toasts below. */
+export const Top: Story = { render: () => <Seed placement="top" /> };
+
+/** The top stack spread into a list, running down. */
+export const TopExpanded: Story = { render: () => <Seed placement="top" expanded /> };
+
+/**
+ * On a phone at the head (`phonePlacement="top"`), off the buttons of the form at the foot of
+ * the screen; a wide window keeps the bottom right corner.
+ */
+export const TopOnPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 640 }, clip: "viewport" } },
+  render: () => <Seed phonePlacement="top" />,
+};
+
+/** One toast, for the two tests below. */
+function SeedOne(props: ToasterProps) {
+  useEffect(() => {
+    toast({ id: "one", title: "Profil gespeichert.", timeout: 0 });
+    return () => toast.dismiss();
+  }, []);
+  return <Toaster {...props} />;
+}
+
+/** As a test: on a phone's window `phonePlacement="top"` puts the toast at the head. */
+export const PhonePlacement: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => <SeedOne phonePlacement="top" offset="3rem" />,
+  play: async () => {
+    const shown = await screen.findByRole("dialog");
+    const stack = document.querySelector<HTMLElement>('[data-slot="toast-viewport"]')!;
+    await expect(stack).toHaveAttribute("data-placement", "top");
+    // 1rem from the head, plus the 3rem offset; its foot far from the window's.
+    await waitFor(() => expect(shown.getBoundingClientRect().top).toBeCloseTo(64, 0));
+    await expect(shown.getBoundingClientRect().bottom).toBeLessThan(window.innerHeight / 2);
+  },
+};
+
+/** As a test: the same toaster on a wide window keeps the foot. */
+export const WidePlacement: Story = {
+  render: () => <SeedOne phonePlacement="top" />,
+  play: async () => {
+    const shown = await screen.findByRole("dialog");
+    const stack = document.querySelector<HTMLElement>('[data-slot="toast-viewport"]')!;
+    await expect(stack).toHaveAttribute("data-placement", "bottom");
+    await waitFor(() =>
+      expect(window.innerHeight - shown.getBoundingClientRect().bottom).toBeCloseTo(24, 0),
+    );
+  },
+};
 
 function SeedUndo() {
   useEffect(() => {
