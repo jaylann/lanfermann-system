@@ -22,6 +22,8 @@ const avatarVariants = cva(
         md: "size-7 text-xs",
         lg: "size-9 text-sm",
         xl: "size-12 text-base",
+        /** A profile's own picture, and where it is chosen: 96px. */
+        "2xl": "size-24 text-3xl",
       },
     },
     defaultVariants: { size: "md" },

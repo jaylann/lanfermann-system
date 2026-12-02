@@ -13,21 +13,31 @@
  * avatar and is drawn in whole pixels. Server-safe; the numbers are pixels at a 16px root.
  */
 
-export type AvatarSize = "sm" | "md" | "lg" | "xl";
+export type AvatarSize = "sm" | "md" | "lg" | "xl" | "2xl";
 
-/** The avatar of each size: its diameter and the diameter of its presence dot. */
+/**
+ * The avatar of each size: its diameter and the diameter of its presence dot. `2xl` is the
+ * picture of a profile, where a person sees and changes their own.
+ */
 export const avatarGeometry: Record<AvatarSize, { size: number; dot: number }> = {
   sm: { size: 24, dot: 6 },
   md: { size: 28, dot: 8 },
   lg: { size: 36, dot: 10 },
   xl: { size: 48, dot: 12 },
+  "2xl": { size: 96, dot: 20 },
 };
 
 /**
  * How far one avatar lies over the next, in pixels: a quarter of it, so a face stays a face
  * (Justin, 2026-11-19, over a third).
  */
-export const avatarOverlap: Record<AvatarSize, number> = { sm: 6, md: 7, lg: 9, xl: 12 };
+export const avatarOverlap: Record<AvatarSize, number> = {
+  sm: 6,
+  md: 7,
+  lg: 9,
+  xl: 12,
+  "2xl": 24,
+};
 
 /**
  * The width of every cut, in pixels: between two avatars and around a presence dot. Fine enough

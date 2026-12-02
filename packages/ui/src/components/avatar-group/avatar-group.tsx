@@ -141,6 +141,7 @@ export function AvatarGroup({
             size === "md" && "size-7 text-xs",
             size === "lg" && "size-9 text-sm",
             size === "xl" && "size-12 text-base",
+            size === "2xl" && "size-24 text-3xl",
           )}
         >
           +{rest.length}

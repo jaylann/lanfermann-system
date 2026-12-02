@@ -4,6 +4,21 @@ import { avatarGeometry, avatarOverlap, type AvatarSize, cutMask, cutShapes } fr
 
 const sizes = Object.keys(avatarGeometry) as AvatarSize[];
 
+describe("avatar sizes", () => {
+  it("lays every size a quarter over the next, the profile's 96px one too", () => {
+    expect(avatarGeometry["2xl"].size).toBe(96);
+    for (const size of sizes) expect(avatarOverlap[size]).toBe(avatarGeometry[size].size / 4);
+  });
+
+  it("gives every size a presence dot that grows with it and stays under a third of it", () => {
+    const ordered = sizes.map((size) => avatarGeometry[size]).sort((a, b) => a.size - b.size);
+    for (const [index, { size, dot }] of ordered.entries()) {
+      expect(dot).toBeLessThanOrEqual(size / 3);
+      if (index > 0) expect(dot).toBeGreaterThan(ordered[index - 1]!.dot);
+    }
+  });
+});
+
 describe("cutShapes", () => {
   it("cuts the avatar in front grown by the gap, about its centre", () => {
     for (const size of sizes) {

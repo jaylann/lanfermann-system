@@ -42,8 +42,33 @@ export const Sizes: Story = {
         <AvatarImage src={PICTURE} />
         <AvatarFallback>MM</AvatarFallback>
       </Avatar>
+      <Avatar size="2xl">
+        <AvatarFallback>MM</AvatarFallback>
+      </Avatar>
+      <Avatar size="2xl">
+        <AvatarImage src={PICTURE} />
+        <AvatarFallback>MM</AvatarFallback>
+      </Avatar>
     </div>
   ),
+  parameters: { visual: { viewport: { width: 640, height: 150 } } },
+};
+
+/**
+ * The picture of a profile (`size="2xl"`, 96px), where a person sees their own and changes it,
+ * with a presence dot on its edge.
+ */
+export const Profile: Story = {
+  render: () => (
+    <div className="flex items-center gap-6">
+      <Avatar size="2xl" name="Maria Huber" />
+      <Avatar size="2xl" presence="online">
+        <AvatarImage src={PICTURE} />
+        <AvatarFallback>MH</AvatarFallback>
+      </Avatar>
+    </div>
+  ),
+  parameters: { visual: { viewport: { width: 320, height: 150 } } },
 };
 
 /**
