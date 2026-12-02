@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent } from "storybook/test";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 
@@ -24,6 +25,37 @@ export const Filled: Story = {
       "Wir sind eine Schreinerei mit acht Leuten in Rosenheim. Die alte Website ist von 2014 und auf dem Handy kaum zu lesen. Wichtig sind uns Anfragen für Küchen und Einbauschränke.",
   },
   parameters: { visual: { viewport: { width: 400, height: 220 } } },
+};
+
+/**
+ * Growing and still empty: it keeps its `rows` (here six) as the least it is, so a note to be
+ * written looks like room for one, not like a line of an input.
+ */
+export const AutoGrowRows: Story = {
+  args: {
+    autoGrow: true,
+    rows: 6,
+    placeholder: "Was auffiel, Fragen an das Team, was zu vergleichen ist.",
+  },
+  parameters: { visual: { viewport: { width: 400, height: 220 } } },
+};
+
+/** Measured: six lines high while empty, taller once the text needs more. */
+export const AutoGrowRowsLayout: Story = {
+  args: { autoGrow: true, rows: 6, "aria-label": "Notiz" },
+  play: async ({ canvasElement }) => {
+    const field = canvasElement.querySelector<HTMLTextAreaElement>('[data-slot="textarea"]')!;
+    const line = Number.parseFloat(getComputedStyle(field).lineHeight);
+    const empty = field.getBoundingClientRect().height;
+    await expect(empty).toBeGreaterThanOrEqual(6 * line);
+    await expect(empty).toBeLessThan(7 * line);
+
+    await userEvent.type(
+      field,
+      "Eins{enter}zwei{enter}drei{enter}vier{enter}fünf{enter}sechs{enter}sieben{enter}acht",
+    );
+    await expect(field.getBoundingClientRect().height).toBeGreaterThan(empty + line);
+  },
 };
 
 /** In a field it takes the label, the description and the error like an input. */
