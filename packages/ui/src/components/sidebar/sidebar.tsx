@@ -31,7 +31,7 @@ import {
   TooltipTrigger,
 } from "@/components/tooltip/tooltip";
 import { disclosureChevron, disclosurePanel } from "@/internal/disclosure";
-import { ChevronRightGlyph } from "@/internal/glyphs";
+import { ChevronRightGlyph, CloseGlyph } from "@/internal/glyphs";
 import { renderAs } from "@/internal/render-as";
 import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
@@ -95,6 +95,13 @@ export type SidebarProps = Omit<ComponentProps<"div">, "aria-label"> & {
   collapsed?: boolean;
   /** The way out of the phone's drawer, as assistive tech hears it. */
   closeLabel?: string;
+  /**
+   * The phone's drawer shows a close button in its corner, as any other drawer does. Off by
+   * default: a press beside the drawer, a swipe and Escape close it, and a way out for
+   * assistive tech is always there. Turn it on where people do not expect a press beside it to
+   * close it, or where nothing else in the header says how to get back.
+   */
+  drawerClose?: boolean;
 };
 
 /**
@@ -119,6 +126,7 @@ export function Sidebar({
   inline = false,
   collapsed = false,
   closeLabel,
+  drawerClose = false,
   className,
   children,
   ...props
@@ -208,17 +216,40 @@ export function Sidebar({
                 className={cn(
                   lengths,
                   "flex min-h-0 flex-1 flex-col text-control [--sidebar-row:calc(var(--sidebar-width)-1rem)] [--sidebar-width:18rem]",
+                  // The header gives up its end to the close button, which stands on its line:
+                  // 2.5rem more than its 0.5rem, and its rows are laid out that much narrower.
+                  drawerClose &&
+                    "[&_[data-slot=sidebar-header]]:pr-12 [&_[data-slot=sidebar-header]]:[--sidebar-row:calc(var(--sidebar-width)-3.5rem)]",
                 )}
               >
                 {children}
               </div>
             </SidebarLayoutContext>
-            {/* The scrim and a swipe close it too; this is the way out for assistive tech. It is
-                not a stop for Tab: it cannot be seen, so the focus would be nowhere to the eye,
-                and the keyboard has Escape. */}
-            <DrawerClose tabIndex={-1} className="sr-only">
-              {closeLabel ?? messages.sidebar.close}
-            </DrawerClose>
+            {drawerClose ? (
+              // On the header's line, in the middle of its 48px, last in the DOM so the focus
+              // lands on the entries first.
+              <DrawerClose
+                data-slot="sidebar-drawer-close"
+                render={
+                  <Button
+                    iconOnly
+                    size="sm"
+                    variant="quiet"
+                    aria-label={closeLabel ?? messages.sidebar.close}
+                    className="absolute top-[calc((3rem-var(--control-sm))/2)] right-3 text-fg-muted"
+                  />
+                }
+              >
+                <CloseGlyph />
+              </DrawerClose>
+            ) : (
+              // The scrim and a swipe close it too; this is the way out for assistive tech. It is
+              // not a stop for Tab: it cannot be seen, so the focus would be nowhere to the eye,
+              // and the keyboard has Escape.
+              <DrawerClose tabIndex={-1} className="sr-only">
+                {closeLabel ?? messages.sidebar.close}
+              </DrawerClose>
+            )}
           </DrawerContent>
         </Drawer>
       ) : null}

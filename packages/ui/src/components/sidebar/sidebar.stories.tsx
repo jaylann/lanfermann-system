@@ -66,6 +66,7 @@ import {
   SidebarSubItem,
   SidebarTrigger,
 } from "./sidebar";
+import { useSidebar } from "./sidebar-context";
 
 const meta = {
   title: "Components/Sidebar",
@@ -502,6 +503,56 @@ export const PhoneOpen: Story = {
       </AppShell>
     </Opened>
   ),
+};
+
+/** With `drawerClose` the drawer shows a close button in its corner, as any other drawer does. */
+export const PhoneOpenClose: Story = {
+  parameters: { visual: phone },
+  render: (args) => (
+    <Opened>
+      <AppShell>
+        <Entries {...args} drawerClose />
+        <Page />
+      </AppShell>
+    </Opened>
+  ),
+};
+
+/** What `useSidebar` reports, for the test below: a part of the app's own that follows it. */
+function DrawerState() {
+  const sidebar = useSidebar();
+  return <p data-testid="drawer-state">{sidebar?.drawerOpen ? "offen" : "zu"}</p>;
+}
+
+/**
+ * The corner's close button, as a test: it is a stop for Tab like any button, a press closes
+ * the drawer, and `useSidebar` follows the drawer open and shut.
+ */
+export const PhoneCloseButton: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: (args) => (
+    <AppShell>
+      <Entries {...args} drawerClose />
+      <Page>
+        <DrawerState />
+      </Page>
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "Seitenleiste" });
+    await expect(canvas.getByTestId("drawer-state")).toHaveTextContent("zu");
+    await userEvent.click(trigger);
+    const sheet = within(await screen.findByRole("dialog", { name: "Hauptnavigation" }));
+    await expect(canvas.getByTestId("drawer-state")).toHaveTextContent("offen");
+
+    const close = sheet.getByRole("button", { name: "Schließen" });
+    await expect(close).not.toHaveAttribute("tabindex", "-1");
+    await expect(close).toBeVisible();
+    await userEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.getByTestId("drawer-state")).toHaveTextContent("zu");
+  },
 };
 
 /**

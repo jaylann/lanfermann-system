@@ -662,6 +662,7 @@ export {
   SidebarTrigger,
   type SidebarTriggerProps,
 } from "./components/sidebar/sidebar";
+export { type SidebarState, useSidebar } from "./components/sidebar/sidebar-context";
 export {
   SiteFooter,
   SiteFooterBrand,

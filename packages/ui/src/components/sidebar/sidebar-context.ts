@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext } from "react";
+import { createContext, useContext } from "react";
 
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -24,6 +24,16 @@ export type SidebarState = {
 };
 
 export const SidebarStateContext = createContext<SidebarState | null>(null);
+
+/**
+ * Whether the sidebar of the `AppShell` around is open, and the ways to change it: for a part of
+ * the app's own that has to follow it or close it (a link that closes the phone's drawer before
+ * it leads on, a header that shows the product's name while the sidebar is away). `null`
+ * outside a shell.
+ */
+export function useSidebar(): SidebarState | null {
+  return useContext(SidebarStateContext);
+}
 
 /** From this width on the sidebar stands beside the page (Tailwind's `md`). */
 export const SIDEBAR_WIDE = "(min-width: 48rem)";
