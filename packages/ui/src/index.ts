@@ -432,6 +432,7 @@ export { Link, type LinkProps } from "./components/link/link";
 export { type LinkVariants, linkVariants } from "./components/link/link-variants";
 export { Logomark, type LogomarkProps } from "./components/logo/logomark";
 export { Wordmark, type WordmarkProps } from "./components/logo/wordmark";
+export { MediaFrame, type MediaFrameProps } from "./components/media-frame/media-frame";
 export {
   MediaPreview,
   type MediaPreviewProps,
