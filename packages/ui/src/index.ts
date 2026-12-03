@@ -310,7 +310,11 @@ export {
   type DumbbellProps,
   type DumbbellWords,
 } from "./components/dumbbell/dumbbell";
-export { EditableName, type EditableNameProps } from "./components/editable-name/editable-name";
+export {
+  EditableName,
+  type EditableNameProps,
+  type EditableNameSelect,
+} from "./components/editable-name/editable-name";
 export {
   Empty,
   EmptyActions,
