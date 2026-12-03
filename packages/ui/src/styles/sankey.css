@@ -110,6 +110,12 @@
   }
 }
 
+/* What has left the chart shrinks away and takes no pointer. */
+[data-slot="sankey-ribbon"][data-leaving],
+[data-slot="sankey-node"][data-leaving] {
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-slot="sankey-ribbon"] {
     transition-duration: 0s;

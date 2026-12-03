@@ -105,6 +105,11 @@ export const Default: Story = {
       motion: [
         { name: "node", hover: '[data-label-lane="Personal"] [data-node]' },
         { name: "flow", hover: `[data-link='["Gewinn","Rücklage"]']` },
+        {
+          name: "travel",
+          hover: '[data-label-lane="Personal"] [data-node]',
+          then: { click: `[data-link='["Umsatz","Gewinn"]']`, at: 300 },
+        },
       ],
     },
   },
@@ -238,7 +243,10 @@ export const InACard: Story = {
 /** New figures: the nodes and flows re-form to them. */
 export const Change: Story = {
   parameters: {
-    visual: { viewport: { width: 860, height: 500 }, motion: [] },
+    visual: {
+      viewport: { width: 860, height: 500 },
+      motion: [{ name: "year", click: '[data-step="year"]', clock: 640, frames: 9 }],
+    },
   },
   render: function Render() {
     const [shown, setShown] = useState<"year" | "before">("year");
@@ -259,6 +267,54 @@ export const Change: Story = {
           onClick={() => setShown(shown === "year" ? "before" : "year")}
         >
           {shown === "year" ? "2025 zeigen" : "2026 zeigen"}
+        </Button>
+      </div>
+    );
+  },
+};
+
+/** The year with licences instead of trainings, and the reserve split into two. */
+const yearWithLicences: SankeyLink[] = [
+  ...year.filter((link) => link.from !== "Schulungen" && link.from !== "Gewinn"),
+  { from: "Lizenzen", to: "Umsatz", value: 33_900 },
+  { from: "Gewinn", to: "Steuern", value: 24_500 },
+  { from: "Gewinn", to: "Rücklage", value: 78_700 },
+  { from: "Rücklage", to: "Investitionen", value: 40_000 },
+  { from: "Rücklage", to: "Puffer", value: 38_700 },
+].map((link) =>
+  link.from === "Umsatz" && link.to === "Gewinn" ? { ...link, value: 103_200 } : link,
+);
+
+/**
+ * What joins grows out of where it stands, what leaves shrinks into its nodes: a source goes,
+ * another comes, and a new column pushes the others aside.
+ */
+export const Join: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 860, height: 500 },
+      motion: [{ name: "licences", click: '[data-step="licences"]', clock: 640, frames: 9 }],
+    },
+  },
+  render: function Render() {
+    const [licences, setLicences] = useState(false);
+    return (
+      <div className="flex w-[50rem] max-w-full flex-col gap-5">
+        <Sankey
+          label="Umsatz nach Verwendung"
+          links={licences ? yearWithLicences : year}
+          format={euro}
+          height={340}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          resize
+          className="self-start"
+          data-step="licences"
+          onClick={() => setLicences(!licences)}
+        >
+          {licences ? "Ohne Lizenzen" : "Mit Lizenzen"}
         </Button>
       </div>
     );

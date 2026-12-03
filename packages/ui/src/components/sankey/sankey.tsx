@@ -15,8 +15,9 @@ import {
   useState,
 } from "react";
 
+import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, shareOptions } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { SIZE } from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -30,8 +31,12 @@ import {
   type SankeyOrder,
 } from "@/internal/chart/sankey-layout";
 import { type SeriesColor, seriesPaint } from "@/internal/chart/series-color";
+import { useLive } from "@/internal/presence";
+import { useReducedMotion } from "@/internal/reduced-motion";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
+
+import { carry, type MorphFrame, useSankeyMorph } from "./use-sankey-morph";
 
 export type SankeyNode = {
   /** What the node is called: „Umsatz“, „Gehälter“. */
@@ -142,6 +147,79 @@ type Walk = { target: Target; via: "out" | "in" };
 
 type Node = SankeyNode & { key: string };
 
+/** A node as it is drawn: where it stands, and what its label says. */
+type NodeShape = {
+  key: string;
+  name: string;
+  /** Its column's centre line, a share across; its band in px. */
+  x: number;
+  y0: number;
+  y1: number;
+  color: string;
+  lines: 0 | 1 | 2;
+  side: "left" | "right";
+  middle: boolean;
+  last: boolean;
+  /** What its label says under its name: its amount or its share. */
+  amount: number;
+  /** It has left the layout and is shrinking away. */
+  leaving?: boolean;
+};
+
+/** A flow as it is drawn. */
+type LinkShape = {
+  key: string;
+  from: string;
+  to: string;
+  y0: number;
+  y1: number;
+  width: number;
+  fill: string;
+  /** The colours of its two ends, where it blends from one into the other. */
+  stops?: [string, string];
+  /** It wears the text colour, which shows thinner. */
+  text: boolean;
+  leaving?: boolean;
+};
+
+type Shapes = { nodes: NodeShape[]; links: LinkShape[] };
+const NO_SHAPES: Shapes = { nodes: [], links: [] };
+
+/**
+ * What left between `before` and `after`, drawn as it shrinks away: a node to nothing at its
+ * middle, a flow to nothing where its ends now stand in its nodes. What was already leaving
+ * keeps leaving, unless it came back.
+ */
+function leaving(before: Shapes, ghosts: Shapes, after: Shapes): Shapes {
+  const now = new Map(after.nodes.map((node) => [node.key, node]));
+  const stays = new Set(after.links.map((link) => link.key));
+  const was = new Map([...ghosts.nodes, ...before.nodes].map((node) => [node.key, node]));
+  const nodes: NodeShape[] = [];
+  for (const node of [...before.nodes, ...ghosts.nodes]) {
+    if (now.has(node.key) || nodes.some((each) => each.key === node.key)) continue;
+    const middle = (node.y0 + node.y1) / 2;
+    nodes.push({ ...node, y0: middle, y1: middle, leaving: true });
+  }
+  const gone = new Map(nodes.map((node) => [node.key, node]));
+  const band = (key: string) => now.get(key) ?? gone.get(key);
+  const links: LinkShape[] = [];
+  for (const link of [...before.links, ...ghosts.links]) {
+    if (stays.has(link.key) || links.some((each) => each.key === link.key)) continue;
+    const from = was.get(link.from);
+    const to = was.get(link.to);
+    const fromNow = band(link.from);
+    const toNow = band(link.to);
+    links.push({
+      ...link,
+      width: 0,
+      leaving: true,
+      y0: from && fromNow ? carry(link.y0, from, fromNow) : link.y0,
+      y1: to && toNow ? carry(link.y1, to, toNow) : link.y1,
+    });
+  }
+  return { nodes, links };
+}
+
 const same = (a: Target | null | undefined, b: Target | null | undefined) =>
   (a ?? null) === (b ?? null) || (!!a && !!b && a.kind === b.kind && a.key === b.key);
 const keyOf = (target: Target) => `${target.kind}:${target.key}`;
@@ -152,6 +230,20 @@ const TWO_LINES = 34;
 const ONE_LINE = 18;
 /** How many flows a node's readout lists before it folds the rest into one row. */
 const MOST_ROWS = 6;
+/** How long the pointer may cross the ground between two marks before what it read goes (ms). */
+const GRACE = 160;
+/**
+ * Which point of the readout stands at its anchor, as shares of its own size, and how far off
+ * (px): under a mark from its top, over it from its bottom; across from its start, its end or
+ * its middle. A `translate` in percent of itself, so a readout that changes side glides there.
+ */
+const CORNER = {
+  start: [0, -4],
+  end: [1, 4],
+  centre: [0.5, 0],
+  after: [0, 0],
+  before: [1, 0],
+} as const;
 
 /**
  * Where an amount goes: revenue into costs and profit, visitors from their sources through the
@@ -293,11 +385,6 @@ export function Sankey({
   }, [focusKey, layout, linkAt]);
 
   // --- what a node or flow says -----------------------------------------------------------------
-
-  const valueText = (node: LaidNode<Node>) =>
-    values === "share"
-      ? numbers.share(layout.total > 0 ? node.value / layout.total : 0)
-      : numbers.value(node.value);
 
   const readingOf = (target: Target): { title: string; rows: ReadoutRow[]; said: string } => {
     if (target.kind === "node") {
@@ -484,12 +571,29 @@ export function Sankey({
     const link = found.getAttribute("data-link");
     return link !== null && linkAt.has(link) ? { kind: "link", key: link } : null;
   };
+  // Between two marks the pointer crosses a little ground; what it read stays read that long,
+  // so a sweep across the chart moves one readout instead of letting it go and fetching it again.
+  const letGo = useRef(0);
+  useEffect(() => () => window.clearTimeout(letGo.current), []);
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse") return;
     const target = targetOf(event.target);
-    if (!same(target, hover)) setHover(target);
+    if (target) {
+      window.clearTimeout(letGo.current);
+      letGo.current = 0;
+      if (!same(target, hover)) setHover(target);
+    } else if (hover && !letGo.current) {
+      letGo.current = window.setTimeout(() => {
+        letGo.current = 0;
+        setHover(null);
+      }, GRACE);
+    }
   };
-  const onPointerLeave = () => setHover(null);
+  const onPointerLeave = () => {
+    window.clearTimeout(letGo.current);
+    letGo.current = 0;
+    setHover(null);
+  };
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = targetOf(event.target);
     setWalk(null);
@@ -596,18 +700,110 @@ export function Sankey({
   const stateOf = (has: boolean) => (lit ? (has ? "lit" : "quiet") : undefined);
   const linesOf = (node: LaidNode<Node>) =>
     node.room >= TWO_LINES && values !== "none" ? 2 : node.room >= ONE_LINE ? 1 : 0;
-  const sideOf = (node: LaidNode<Node>) => (node.column === 0 ? "left" : "right");
-  const labelled = layout.nodes.filter((node) => linesOf(node) > 0);
 
+  // What is drawn: the nodes and flows of the layout, as numbers the motion can carry.
+  const shapes = useMemo<Shapes>(
+    () => ({
+      nodes: layout.nodes.map((node) => ({
+        key: node.key,
+        name: node.node.name,
+        x: xOf(node.column),
+        y0: node.y0,
+        y1: node.y1,
+        color: colorOf(node),
+        lines: linesOf(node),
+        side: node.column === 0 ? "left" : "right",
+        middle: node.column > 0 && node.column < last,
+        last: node.column === last,
+        amount:
+          values === "share" ? (layout.total > 0 ? node.value / layout.total : 0) : node.value,
+      })),
+      links: layout.links.map((link) => {
+        const { source, target } = endsOf(link);
+        const by = linkColor === "target" ? target : source;
+        return {
+          key: link.key,
+          from: link.from,
+          to: link.to,
+          y0: link.y0,
+          y1: link.y1,
+          width: link.width,
+          fill: colorOf(by),
+          stops:
+            linkColor === "gradient"
+              ? ([colorOf(source), colorOf(target)] as [string, string])
+              : undefined,
+          text: linkColor === "gradient" ? inText(source) && inText(target) : inText(by),
+        };
+      }),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout, tone, linkColor, values],
+  );
+
+  // What left the layout stays drawn while it shrinks away into its nodes, and goes once the
+  // motion rests. Worked out while rendering: state that follows a prop.
+  const reduced = useReducedMotion();
+  const [seen, setSeen] = useState(shapes);
+  const [ghosts, setGhosts] = useState<Shapes>(NO_SHAPES);
+  if (seen !== shapes) {
+    setSeen(shapes);
+    setGhosts(reduced ? NO_SHAPES : leaving(seen, ghosts, shapes));
+  }
+  const all = useMemo<Shapes>(
+    () => ({
+      nodes: [...shapes.nodes, ...ghosts.nodes],
+      links: [...shapes.links, ...ghosts.links],
+    }),
+    [shapes, ghosts],
+  );
+  const xAt = useMemo(() => new Map(all.nodes.map((node) => [node.key, node.x])), [all]);
+  const pathOf = (link: LinkShape) =>
+    ribbonPath({
+      x0: (xAt.get(link.from) ?? 0) * SIZE,
+      x1: (xAt.get(link.to) ?? 0) * SIZE,
+      y0: link.y0,
+      y1: link.y1,
+      width: link.width,
+    });
+  const frame = useMemo<MorphFrame>(
+    () => ({
+      nodes: all.nodes.map(({ key, x, y0, y1 }) => ({ key, x, y0, y1 })),
+      links: all.links.map(({ key, from, to, y0, y1, width }) => ({
+        key,
+        from,
+        to,
+        y0,
+        y1,
+        width,
+      })),
+    }),
+    [all],
+  );
+  useSankeyMorph(plot, frame, {
+    onSettled: () => {
+      if (ghosts.nodes.length > 0 || ghosts.links.length > 0) setGhosts(NO_SHAPES);
+    },
+  });
+  const live = useLive();
+
+  const amountText = (node: NodeShape) =>
+    values === "share" ? numbers.share(node.amount) : numbers.value(node.amount);
   /** A node's label: its name, and under it its amount where there is room. */
-  const labelBody = (node: LaidNode<Node>) => (
+  const labelBody = (node: NodeShape, rolling: boolean) => (
     <>
-      <span className="max-w-full truncate text-sm leading-[1.3] text-fg-body">
-        {node.node.name}
-      </span>
-      {linesOf(node) === 2 && (
+      <span className="max-w-full truncate text-sm leading-[1.3] text-fg-body">{node.name}</span>
+      {node.lines === 2 && (
         <span className="text-xs leading-[1.3] whitespace-nowrap text-fg-muted tabular-nums">
-          {valueText(node)}
+          {rolling ? (
+            <RollingNumber
+              value={node.amount}
+              locale={locale ?? tag}
+              format={values === "share" ? shareOptions : format}
+            />
+          ) : (
+            amountText(node)
+          )}
         </span>
       )}
     </>
@@ -615,11 +811,11 @@ export function Sankey({
   /** The labels of an outer column, every one once and unseen: its grid column is as wide. */
   const sizer = (side: "left" | "right") => (
     <div aria-hidden className="invisible grid h-0">
-      {labelled
-        .filter((node) => sideOf(node) === side && (side === "left" || node.column === last))
+      {shapes.nodes
+        .filter((node) => node.lines > 0 && (side === "left" ? node.side === "left" : node.last))
         .map((node) => (
           <div key={node.key} className="col-start-1 row-start-1 flex max-w-44 flex-col">
-            {labelBody(node)}
+            {labelBody(node, false)}
           </div>
         ))}
     </div>
@@ -653,6 +849,7 @@ export function Sankey({
             <div
               ref={plot}
               data-slot="sankey-plot"
+              data-live={live || undefined}
               role="group"
               aria-roledescription={words.chart}
               // The keys are named only where there is something to walk.
@@ -679,97 +876,87 @@ export function Sankey({
                   preserveAspectRatio="none"
                   className="absolute inset-0 size-full overflow-visible"
                 >
-                  {linkColor === "gradient" && (
+                  {all.links.some((link) => link.stops) && (
                     <defs>
-                      {layout.links.map((link) => {
-                        const { source, target } = endsOf(link);
-                        return (
-                          <linearGradient
-                            key={link.key}
-                            id={`${id}-${link.index}`}
-                            gradientUnits="userSpaceOnUse"
-                            x1={xOf(source.column) * SIZE}
-                            x2={xOf(target.column) * SIZE}
-                            y1={0}
-                            y2={0}
-                          >
-                            <stop offset={0} style={{ stopColor: colorOf(source) }} />
-                            <stop offset={1} style={{ stopColor: colorOf(target) }} />
-                          </linearGradient>
-                        );
-                      })}
+                      {all.links.map(
+                        (link, index) =>
+                          link.stops && (
+                            <linearGradient
+                              key={link.key}
+                              id={`${id}-${index}`}
+                              data-morph-link={link.key}
+                              gradientUnits="userSpaceOnUse"
+                              x1={round((xAt.get(link.from) ?? 0) * SIZE)}
+                              x2={round((xAt.get(link.to) ?? 0) * SIZE)}
+                              y1={0}
+                              y2={0}
+                            >
+                              <stop offset={0} style={{ stopColor: link.stops[0] }} />
+                              <stop offset={1} style={{ stopColor: link.stops[1] }} />
+                            </linearGradient>
+                          ),
+                      )}
                     </defs>
                   )}
-                  {layout.links.map((link) => {
-                    const { source, target } = endsOf(link);
-                    const by = linkColor === "target" ? target : source;
-                    const text =
-                      linkColor === "gradient" ? inText(source) && inText(target) : inText(by);
-                    return (
-                      <path
-                        key={link.key}
-                        data-slot="sankey-ribbon"
-                        data-link={link.key}
-                        data-ink={text ? "text" : undefined}
-                        data-state={stateOf(lit?.links.has(link.key) ?? false)}
-                        d={ribbonPath({
-                          x0: xOf(source.column) * SIZE,
-                          x1: xOf(target.column) * SIZE,
-                          y0: link.y0,
-                          y1: link.y1,
-                          width: link.width,
-                        })}
-                        style={{
-                          fill:
-                            linkColor === "gradient" ? `url(#${id}-${link.index})` : colorOf(by),
-                        }}
-                      />
-                    );
-                  })}
+                  {all.links.map((link, index) => (
+                    <path
+                      key={link.key}
+                      data-slot="sankey-ribbon"
+                      data-morph-link={link.key}
+                      data-link={link.leaving ? undefined : link.key}
+                      data-leaving={link.leaving || undefined}
+                      data-ink={link.text ? "text" : undefined}
+                      data-state={
+                        link.leaving ? undefined : stateOf(lit?.links.has(link.key) ?? false)
+                      }
+                      d={pathOf(link)}
+                      style={{ fill: link.stops ? `url(#${id}-${index})` : link.fill }}
+                    />
+                  ))}
                   {walkRing?.kind === "link" &&
                     (() => {
-                      const link = linkAt.get(walkRing.key)!;
-                      const { source, target } = endsOf(link);
+                      const link = all.links.find((each) => each.key === walkRing.key);
                       return (
-                        <path
-                          data-slot="sankey-ring"
-                          d={ribbonPath({
-                            x0: xOf(source.column) * SIZE,
-                            x1: xOf(target.column) * SIZE,
-                            y0: link.y0,
-                            y1: link.y1,
-                            width: link.width,
-                          })}
-                          fill="none"
-                          strokeWidth={2}
-                          vectorEffect="non-scaling-stroke"
-                          className="pointer-events-none stroke-accent"
-                        />
+                        link && (
+                          <path
+                            data-slot="sankey-ring"
+                            data-morph-link={link.key}
+                            d={pathOf(link)}
+                            fill="none"
+                            strokeWidth={2}
+                            vectorEffect="non-scaling-stroke"
+                            className="pointer-events-none stroke-accent"
+                          />
+                        )
                       );
                     })()}
                 </svg>
               )}
 
-              {layout.nodes.map((node) => (
+              {all.nodes.map((node) => (
                 <div
                   key={node.key}
                   aria-hidden
                   data-node-lane={node.key}
-                  data-state={stateOf(lit?.nodes.has(node.key) ?? false)}
+                  data-state={node.leaving ? undefined : stateOf(lit?.nodes.has(node.key) ?? false)}
                   className={cn(
                     lane,
                     "transition-opacity spring-settle data-[state=quiet]:opacity-35",
                   )}
                   style={
                     {
-                      ...laneAt(xOf(node.column)),
+                      ...laneAt(node.x),
                       "--y0": round(node.y0),
                       "--y1": round(node.y1),
                     } as CSSProperties
                   }
                 >
-                  <div data-node={node.key} data-slot="sankey-node">
-                    <span data-slot="sankey-bar" style={{ backgroundColor: colorOf(node) }} />
+                  <div
+                    data-node={node.leaving ? undefined : node.key}
+                    data-slot="sankey-node"
+                    data-leaving={node.leaving || undefined}
+                  >
+                    <span data-slot="sankey-bar" style={{ backgroundColor: node.color }} />
                   </div>
                   {walkRing?.kind === "node" && walkRing.key === node.key && (
                     <span data-slot="sankey-node-ring" />
@@ -777,46 +964,52 @@ export function Sankey({
                 </div>
               ))}
 
-              {labelled.map((node) => {
-                const middle = node.column > 0 && node.column < last;
-                return (
+              {all.nodes
+                .filter((node) => node.lines > 0)
+                .map((node) => (
                   <div
                     key={node.key}
                     aria-hidden
                     data-label-lane={node.key}
-                    data-state={stateOf(lit?.nodes.has(node.key) ?? false)}
+                    data-state={
+                      node.leaving ? undefined : stateOf(lit?.nodes.has(node.key) ?? false)
+                    }
+                    data-leaving={node.leaving || undefined}
                     className={cn(
                       lane,
                       "transition-opacity spring-settle data-[state=quiet]:opacity-40",
+                      // A label that joins later fades in; one that leaves fades out with its node.
+                      "data-leaving:opacity-0 data-leaving:spring-leave in-data-live:starting:opacity-0",
                     )}
                     style={
                       {
-                        ...laneAt(xOf(node.column)),
+                        ...laneAt(node.x),
                         "--y": round((node.y0 + node.y1) / 2),
                       } as CSSProperties
                     }
                   >
                     <div
-                      data-node={node.key}
+                      data-node={node.leaving ? undefined : node.key}
                       data-slot="sankey-label"
-                      data-side={sideOf(node)}
-                      data-middle={middle || undefined}
+                      data-side={node.side}
+                      data-middle={node.middle || undefined}
                       className={cn(
-                        "absolute top-0 right-0 flex cursor-default flex-col",
-                        sideOf(node) === "left" ? "items-end text-right" : "items-start",
-                        !middle && "max-w-44",
+                        "absolute top-0 right-0 flex flex-col",
+                        node.side === "left" ? "items-end text-right" : "items-start",
+                        !node.middle && "max-w-44",
                       )}
                       style={
-                        middle
-                          ? { maxWidth: `calc(${75 / last}% - var(--sankey-label-gap))` }
+                        node.middle
+                          ? {
+                              maxWidth: `calc(${75 / Math.max(1, last)}% - var(--sankey-label-gap))`,
+                            }
                           : undefined
                       }
                     >
-                      {labelBody(node)}
+                      {labelBody(node, true)}
                     </div>
                   </div>
-                );
-              })}
+                ))}
             </div>
             {sizer("right")}
           </div>
@@ -829,8 +1022,10 @@ export function Sankey({
             data-shown={shown || undefined}
             className="pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0"
           >
+            {/* It travels from mark to mark on `settle`: the marks of a Sankey stand far apart,
+                and the scrub's quick chase made the hop look hard. */}
             <div
-              className="absolute top-0 left-0 chart-follow"
+              className="absolute top-0 left-0 transition-[translate] spring-settle motion-reduce:transition-none"
               style={{ translate: `${round(reading.x)}px ${round(reading.y)}px` }}
             >
               <Readout
@@ -838,19 +1033,10 @@ export function Sankey({
                 rows={content.rows}
                 swap={keyOf(reading.target)}
                 way={reading.way}
-                className={cn(
-                  "absolute",
-                  {
-                    start: "left-0 -translate-x-1",
-                    end: "right-0 translate-x-1",
-                    centre: "left-0 -translate-x-1/2",
-                    after: "left-0",
-                    before: "right-0",
-                  }[reading.across],
-                  reading.down
-                    ? cn("top-0", reading.beside && "-translate-y-4")
-                    : cn("bottom-0", reading.beside && "translate-y-4"),
-                )}
+                className="absolute top-0 left-0 transition-[translate] spring-settle motion-reduce:transition-none"
+                style={{
+                  translate: `calc(${-CORNER[reading.across][0] * 100}% + ${CORNER[reading.across][1]}px) calc(${reading.down ? 0 : -100}% + ${reading.beside ? (reading.down ? -16 : 16) : 0}px)`,
+                }}
               />
             </div>
           </div>

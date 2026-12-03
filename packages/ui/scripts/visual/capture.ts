@@ -42,7 +42,10 @@
  *             `context` is a right click. `type` and `paste` go to whatever has the focus after
  *             the pointer step: text typed key by key, or one paste of the whole text.
  *             `then: { click, at }` clicks a second selector `at` ms into the first change, while
- *             it is still moving: the strip shows the change retargeted from where it stood
+ *             it is still moving: the strip shows the change retargeted from where it stood.
+ *             `clock: ms` is for motion a component steps by hand (`requestAnimationFrame`, not
+ *             CSS): the story opens on Playwright's clock, which is held at the trigger and run
+ *             on frame by frame over `ms`, the CSS animations scrubbed to the same time
  *   skip      true                    leave the story out
  *   grounds   ["paper"]               draw the story only in these entries of `--grounds`. For a
  *                                     story that brings its own ground (a slide), which would
@@ -86,6 +89,11 @@ type MotionSpec = {
   frames?: number;
   /** A second click `at` ms into the first change, while it still moves (a retarget). */
   then?: { click: string; at: number };
+  /**
+   * How long a motion stepped by hand (`requestAnimationFrame`) runs, in ms: the page's clock is
+   * held at the trigger and run on frame by frame, which `getAnimations()` cannot do for it.
+   */
+  clock?: number;
 };
 type VisualParams = {
   viewport?: { width: number; height: number };
@@ -542,6 +550,65 @@ async function captureStates(page: Page, visual: VisualParams, clip: Clip | unde
  * animation is held there, and what that click starts (from the values held at that moment) is
  * scrubbed on from the same clock: the labels count from the first trigger.
  */
+/**
+ * Frame strip of a motion a component steps by hand: `requestAnimationFrame` runs on Playwright's
+ * clock, which is held from just before the trigger and run on to each frame's time; the CSS
+ * animations the trigger starts are paused and scrubbed to the same time, so both kinds of
+ * motion stand where they are at that moment. The page must have been opened with the clock
+ * installed (`page.clock.install()`).
+ */
+async function captureClocked(page: Page, spec: MotionSpec, visual: VisualParams, frames: number) {
+  const length = spec.clock ?? 0;
+  // Where to point is found while the clock still runs: Playwright's own checks before a click
+  // wait for animation frames, which a held clock never brings. The pointer then goes there
+  // with plain mouse input.
+  const centre = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (!box) throw new Error(`motion "${spec.name}": nothing to point at for ${selector}`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const hover = spec.hover ? await centre(spec.hover) : null;
+  const click = spec.click ? await centre(spec.click) : null;
+  // What runs from loading (a draw-in) is over before the strip starts: only the trigger's counts.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+      if (Number.isFinite(end) && animation.playState !== "finished") animation.finish();
+    }
+  });
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 20);
+  if (hover) await page.mouse.move(hover.x, hover.y);
+  if (click) await page.mouse.click(click.x, click.y);
+
+  // Every CSS animation running now started with the trigger: held, and counted from it.
+  const scrub = (time: number) =>
+    page.evaluate((t) => {
+      for (const animation of document.getAnimations()) {
+        if (animation.playState === "finished") continue;
+        animation.pause();
+        const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+        if (!Number.isFinite(end)) continue;
+        animation.currentTime = Math.min(Math.max(0, t), Math.max(0, end - 0.5));
+      }
+    }, time);
+  await scrub(0);
+  const clip = await contentClip(page, visual);
+  const count = spec.frames ?? frames;
+  const tiles: { label: string; png: Buffer }[] = [];
+  let at = 0;
+  for (let index = 0; index < count; index++) {
+    const time = Math.round((length * index) / (count - 1));
+    if (time > at) await page.clock.runFor(time - at);
+    at = time;
+    await scrub(time);
+    tiles.push({
+      label: `${time}ms`,
+      png: await page.screenshot({ clip, fullPage: options.fullPage }),
+    });
+  }
+  return tiles;
+}
+
 async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams, frames: number) {
   if (spec.hover) await page.locator(spec.hover).first().hover();
   if (spec.press) {
@@ -735,11 +802,22 @@ for (const [engineIndex, engine] of engines.entries()) {
 
           if (pass === "motion") {
             for (const [specIndex, spec] of (visual.motion ?? []).entries()) {
-              // Every strip starts from a freshly loaded story.
-              if (specIndex > 0) {
-                await openStory(page, storyUrl(origin, story.id, variant.globals));
+              let tiles: { label: string; png: Buffer }[] | undefined;
+              if (spec.clock) {
+                // A page of its own: the clock it is opened on stays with it.
+                const clocked = await context.newPage();
+                clocked.on("pageerror", (error) => problems.push(`${current}: ${error.message}`));
+                await clocked.clock.install();
+                await openStory(clocked, storyUrl(origin, story.id, variant.globals));
+                tiles = await captureClocked(clocked, spec, visual, options.frames);
+                await clocked.close();
+              } else {
+                // Every strip starts from a freshly loaded story.
+                if (specIndex > 0) {
+                  await openStory(page, storyUrl(origin, story.id, variant.globals));
+                }
+                tiles = await captureMotion(page, spec, visual, options.frames);
               }
-              const tiles = await captureMotion(page, spec, visual, options.frames);
               if (!tiles) {
                 problems.push(
                   `${current}: motion "${spec.name}" started no CSS or WAAPI animation`,
