@@ -70,7 +70,11 @@ describe("CursorPager", () => {
 
   it("renders a router's link for both, each with its own address", () => {
     const element = renderToStaticMarkup(
-      <CursorPager render={<RouterLink href="/egal" />} firstHref="/a" nextHref="/b?cursor=c2" />,
+      <CursorPager
+        render={<RouterLink href="/ignored" />}
+        firstHref="/a"
+        nextHref="/b?cursor=c2"
+      />,
     );
     expect(hrefs(element)).toEqual(["/a", "/b?cursor=c2"]);
     expect(element.match(/data-router=""/g)).toHaveLength(2);
