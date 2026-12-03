@@ -899,6 +899,7 @@ export {
 } from "./lib/format";
 export { type Platform } from "./lib/shortcut";
 export { useMediaQuery } from "./lib/use-media-query";
+export { useNow } from "./lib/use-now";
 export {
   LocaleProvider,
   type LocaleProviderProps,

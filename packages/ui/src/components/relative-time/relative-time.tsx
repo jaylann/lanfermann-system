@@ -2,12 +2,18 @@
 
 import { type ComponentProps, useSyncExternalStore } from "react";
 
-import { readClock, subscribeClock } from "@/internal/clock";
+import { clockOf } from "@/internal/clock";
 import { dateFormatter, formatRelativeTime, type TimeValue, toTime } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 /** The zone a page is written in on the server, where the reader's is not known yet. */
 const SERVER_ZONE = "Europe/Berlin";
+
+/**
+ * The page's clock of a quarter of a minute: the words change by the minute at the finest, so
+ * none of them is ever more than a quarter of a minute late.
+ */
+const clock = clockOf(15_000);
 
 export type RelativeTimeProps = Omit<ComponentProps<"time">, "children" | "dateTime"> & {
   /** The moment: an ISO string (`2026-11-21T14:05:00Z`), a `Date` or milliseconds. */
@@ -66,12 +72,12 @@ export function RelativeTime({
   const { tag } = useLocale();
   const fixed = now === undefined ? undefined : toTime(now);
   const browser = useSyncExternalStore(still, inBrowser, onServer);
-  const clock = useSyncExternalStore(
-    fixed === undefined ? subscribeClock : still,
-    fixed === undefined ? readClock : unknown,
+  const ticking = useSyncExternalStore(
+    fixed === undefined ? clock.subscribe : still,
+    fixed === undefined ? clock.read : unknown,
     unknown,
   );
-  const moment = fixed ?? clock;
+  const moment = fixed ?? ticking;
   // The server and the first render in the browser write in one zone, so both say the same.
   const zone = browser ? timeZone : (timeZone ?? SERVER_ZONE);
   const time = toTime(value);

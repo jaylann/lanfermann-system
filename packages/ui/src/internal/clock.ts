@@ -1,65 +1,99 @@
 /**
- * One clock for every `RelativeTime` on a page, read through `useSyncExternalStore`: a page with
- * a hundred rows of „vor 5 Minuten“ keeps one timer, not a hundred.
+ * The page's clocks, read through `useSyncExternalStore`: one per period, shared by everyone who
+ * reads it. A page with a hundred rows of „vor 5 Minuten“ (`RelativeTime`) or a hundred tiles
+ * that count seconds (`useNow(1000)`) keeps one timer, not a hundred.
  *
- * It ticks every 15 seconds while someone listens, so a minute is never more than a quarter of a
- * minute late. In a tab that is hidden it stops, and it ticks at once when the tab comes back.
- * Browser only: the server has no clock to read (see `RelativeTime`).
+ * A clock ticks on the whole periods of the wall clock while someone listens: one of a second on
+ * the second, one of a minute on the minute (counted from the epoch, so in UTC), and every reader
+ * of a period turns over at the same moment. In a tab that is hidden it stops, and it ticks at
+ * once when the tab comes back. Browser only: the server has no clock to read.
  */
 
-const TICK = 15_000;
+/** The longest wait a timer keeps: `setTimeout` runs a longer one at once. */
+const LONGEST = 2_147_483_647;
 
-let now = 0;
-const listeners = new Set<() => void>();
-let timer: ReturnType<typeof setInterval> | undefined;
+/** One clock, in the shape `useSyncExternalStore` asks for. */
+export type Clock = {
+  /** Starts the clock for its first listener and stops it when the last one leaves. */
+  subscribe: (listener: () => void) => () => void;
+  /**
+   * The moment of the last tick. Between ticks every reader gets the same moment, as React asks
+   * of a snapshot; a clock that nobody listened to catches up before it is read.
+   */
+  read: () => number;
+};
 
-function tick() {
-  now = Date.now();
-  for (const listener of listeners) listener();
-}
+const clocks = new Map<number, Clock>();
 
-function start() {
-  if (timer !== undefined || document.visibilityState === "hidden") return;
-  timer = setInterval(tick, TICK);
-}
-
-function stop() {
-  clearInterval(timer);
-  timer = undefined;
-}
-
-function onVisibility() {
-  if (document.visibilityState === "hidden") {
-    stop();
-    return;
+/** The clock that ticks every `every` ms: the same one for everyone who asks for that period. */
+export function clockOf(every: number): Clock {
+  let clock = clocks.get(every);
+  if (!clock) {
+    // Also refuses NaN and Infinity, which a timer would run at once, over and over.
+    if (!(every >= 1 && every <= LONGEST)) {
+      throw new RangeError("A clock ticks every 1 to 2147483647 milliseconds.");
+    }
+    clock = createClock(every);
+    clocks.set(every, clock);
   }
-  tick();
-  start();
+  return clock;
 }
 
-export function subscribeClock(listener: () => void): () => void {
+function createClock(every: number): Clock {
+  let now = 0;
+  const listeners = new Set<() => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
   // A clock nobody listened to stands still, at 0 on a page that was rendered on the server.
   // The first listener sets it, so what React reads right after subscribing is the present and
-  // not a moment that turns every "vor 3 Std." into a date until the first tick.
-  if (listeners.size === 0 && Date.now() - now >= TICK) now = Date.now();
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    document.addEventListener("visibilitychange", onVisibility);
+  // not a moment that turns every „vor 3 Std.“ into a date until the first tick.
+  function catchUp() {
+    if (listeners.size === 0 && Date.now() - now >= every) now = Date.now();
+  }
+
+  function start() {
+    if (timer !== undefined || listeners.size === 0 || document.visibilityState === "hidden") {
+      return;
+    }
+    // To the next whole period, so a timer that ran late does not carry its delay on.
+    timer = setTimeout(tick, every - (Date.now() % every));
+  }
+
+  function stop() {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+
+  function tick() {
+    stop();
+    now = Date.now();
+    for (const listener of listeners) listener();
     start();
   }
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size > 0) return;
-    document.removeEventListener("visibilitychange", onVisibility);
-    stop();
-  };
-}
 
-/**
- * The moment of the last tick. Between ticks every reader gets the same moment, as React asks of
- * a snapshot; a clock that nobody listened to catches up before it is read.
- */
-export function readClock(): number {
-  if (listeners.size === 0 && Date.now() - now >= TICK) now = Date.now();
-  return now;
+  function onVisibility() {
+    if (document.visibilityState === "hidden") stop();
+    else tick();
+  }
+
+  return {
+    subscribe(listener) {
+      catchUp();
+      listeners.add(listener);
+      if (listeners.size === 1) {
+        document.addEventListener("visibilitychange", onVisibility);
+        start();
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        document.removeEventListener("visibilitychange", onVisibility);
+        stop();
+      };
+    },
+    read() {
+      catchUp();
+      return now;
+    },
+  };
 }
