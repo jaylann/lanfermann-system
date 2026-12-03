@@ -131,7 +131,8 @@ export const WithError: Story = { render: () => <PurgeFile defaultOpen failed />
 /**
  * The keyboard path, as a test: it opens on the way back, Escape is the cancel, Enter on the
  * action takes it, and while the action runs neither Escape nor the way back closes it. A
- * failure stands in the dialog; tried again and done, the dialog closes.
+ * failure stands in the dialog; tried again and done, the dialog closes. Either way the focus
+ * goes back to the key that opened it.
  */
 export const Keyboard: Story = {
   render: () => <PurgeFile write={held.write} />,
@@ -154,10 +155,11 @@ export const Keyboard: Story = {
       await expect(dialog()).toBeVisible();
     });
 
-    await step("Escape is the cancel", async () => {
+    await step("Escape is the cancel, and the focus goes back to the trigger", async () => {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await expect(canvas.getByRole("status")).toHaveTextContent(words.kept);
+      await waitFor(() => expect(trigger).toHaveFocus());
     });
 
     await step("Enter on the action takes it, and its key shows the wait", async () => {
@@ -187,13 +189,14 @@ export const Keyboard: Story = {
       await expect(key(words.action)).toHaveFocus();
     });
 
-    await step("Enter tries again, and once it is done the dialog closes", async () => {
+    await step("Enter tries again; done, the dialog closes and the focus is back", async () => {
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(key(words.action)).toHaveAttribute("aria-busy", "true"));
       await expect(within(dialog()).queryByRole("alert")).not.toBeInTheDocument();
       held.answer(true);
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await expect(canvas.getByRole("status")).toHaveTextContent(words.gone);
+      await waitFor(() => expect(trigger).toHaveFocus());
     });
   },
 };
