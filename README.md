@@ -254,8 +254,8 @@ import { LocaleProvider } from "@lanfermann/ui";
 
 A label or a `locale` passed to a component still wins. Server-safe parts (`Stat`, `Steps`,
 `Callout`, `Link` and the like) follow the provider too, for the words they render as text, for
-their default names (`Chip`'s remove key, the `Breadcrumbs` and `Pager` landmarks, the link of an
-`AnchorHeading`, a `FileThumbStack`) and for the figures of `Bullet` and `Funnel`. A Server
+their default names (`Chip`'s remove key, the `Breadcrumbs`, `Pager` and `CursorPager` landmarks,
+the link of an `AnchorHeading`, a `FileThumbStack`) and for the figures of `Bullet` and `Funnel`. A Server
 Component that wants a word of its own passes it as before, from `getMessages(locale)` if it likes.
 `Combobox` and `Command` compare what is typed in the provider's language, and in the machine's
 without a provider. A chart takes its own words as `words` (`<BarChart words={{ chart: "Chart" }} />`)

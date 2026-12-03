@@ -242,12 +242,15 @@ const german = {
   mediaPreview: {
     open: "PDF öffnen",
   },
+  /** Also the words of a `CursorPager`: its name, `next` and `first`. */
   pagination: {
     label: "Seiten",
     page: "Seite {page}",
     position: "Seite {page} von {pages}",
     previous: "Vorherige Seite",
     next: "Nächste Seite",
+    /** The way back to the start of a list that is paged by a token, not by number. */
+    first: "Erste Seite",
   },
   themeSwitch: {
     label: "Erscheinungsbild",
@@ -656,6 +659,7 @@ export const en: Messages = {
     position: "Page {page} of {pages}",
     previous: "Previous page",
     next: "Next page",
+    first: "First page",
   },
   themeSwitch: {
     label: "Appearance",

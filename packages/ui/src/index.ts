@@ -230,6 +230,7 @@ export {
   CtaTitle,
   type CtaTone,
 } from "./components/cta/cta";
+export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
   DateField,
   type DateFieldLabels,
