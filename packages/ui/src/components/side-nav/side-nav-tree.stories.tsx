@@ -89,7 +89,11 @@ type RailProps = {
   renaming?: string;
   /** No counts: the names alone. */
   bare?: boolean;
+  /** The folders above the open place keep their subfolders shown (`openLocked`). */
+  holdAbove?: boolean;
   onRename?: (id: string, name: string) => void;
+  /** Called when a chevron folds or unfolds a folder. */
+  onOpenChange?: (id: string, open: boolean) => void;
 };
 
 function More({ name, onRename }: { name: string; onRename: () => void }) {
@@ -127,7 +131,7 @@ type RowState = {
   setRenaming: (id: string | undefined) => void;
   names: Readonly<Record<string, string>>;
   rename: (id: string, name: string) => void;
-} & Pick<RailProps, "actions" | "bare">;
+} & Pick<RailProps, "actions" | "bare" | "holdAbove">;
 
 /** One folder: a drop target of the area around the rail, if there is one. */
 function FolderRow({ folder, state }: { folder: Folder; state: RowState }) {
@@ -149,6 +153,7 @@ function FolderRow({ folder, state }: { folder: Folder; state: RowState }) {
         state.setCurrent(folder.id);
       }}
       open={folder.sub ? state.open.includes(folder.id) : undefined}
+      openLocked={state.holdAbove === true && state.current.startsWith(`${folder.id}/`)}
       onOpenChange={(open) => state.setOpen(folder.id, open)}
       actions={
         state.actions ? (
@@ -201,7 +206,9 @@ function Rail({
   actions,
   renaming: initiallyRenaming,
   bare,
+  holdAbove,
   onRename,
+  onOpenChange,
 }: RailProps) {
   const [current, setCurrent] = useState(initial);
   const [open, setOpenIds] = useState<readonly string[]>(initiallyOpen);
@@ -211,8 +218,10 @@ function Rail({
     current,
     setCurrent,
     open,
-    setOpen: (id, next) =>
-      setOpenIds((now) => (next ? [...now, id] : now.filter((each) => each !== id))),
+    setOpen: (id, next) => {
+      setOpenIds((now) => (next ? [...now, id] : now.filter((each) => each !== id)));
+      onOpenChange?.(id, next);
+    },
     renaming,
     setRenaming,
     names,
@@ -222,6 +231,7 @@ function Rail({
     },
     actions,
     bare,
+    holdAbove,
   };
   const fixed = (id: string) => ({
     href: `#${id}`,
@@ -301,6 +311,21 @@ export const Renaming: Story = { render: () => <Rail actions renaming="kunden/ko
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 520 } } },
   render: () => <Rail actions />,
+};
+
+/**
+ * The folders above the open place stay unfolded (`openLocked`), so „2026“ stays in view: their
+ * chevrons rest, pointing down in the disabled colour, and a press on them folds nothing. Open
+ * another place and they fold back as they were left.
+ */
+export const OpenLocked: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 320, height: 620 },
+      target: '[data-slot="side-nav-tree-toggle"][aria-disabled="true"]',
+    },
+  },
+  render: () => <Rail current="bewerbung/check24/2026" open={["kunden"]} holdAbove />,
 };
 
 const LINKS = [
@@ -441,6 +466,146 @@ export const Keyboard: Story = {
       await expect(
         canvasElement.querySelectorAll('[data-slot="side-nav-tree-link"][aria-current]'),
       ).toHaveLength(1);
+    });
+  },
+};
+
+/**
+ * The lock, as a test: a locked chevron is still a stop for Tab and says that its folder is open
+ * and that it cannot be used; Enter, Space, the arrows and a press fold nothing and report
+ * nothing. A chevron without the lock still folds, and opening a place elsewhere lifts the lock.
+ */
+export const OpenLockedKeyboard: Story = {
+  args: { onOpenChange: fn() },
+  render: (args: RailProps) => (
+    <Rail current="bewerbung/check24/2026" open={["kunden"]} holdAbove {...args} />
+  ),
+  play: async ({ args, canvas, userEvent, step }) => {
+    const { onOpenChange } = args as { onOpenChange: ReturnType<typeof fn> };
+    const chevron = () => canvas.getByRole("button", { name: "Unterordner Bewerbung" });
+    const westend = () => canvas.queryByRole("link", { name: /Westend61/ });
+
+    await step("the locked chevron is a stop: open, and not to be used", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      await userEvent.tab();
+      await expect(chevron()).toHaveFocus();
+      await expect(chevron()).toHaveAttribute("aria-expanded", "true");
+      await expect(chevron()).toHaveAttribute("aria-disabled", "true");
+    });
+
+    await step("Enter, Space and the arrows on it fold nothing", async () => {
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard("[Space]");
+      await userEvent.keyboard("{ArrowLeft}{ArrowUp}{ArrowRight}{ArrowDown}");
+      await expect(chevron()).toHaveFocus();
+      await expect(chevron()).toHaveAttribute("aria-expanded", "true");
+      await expect(westend()).toBeVisible();
+      await expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    await step("a press on it folds nothing either", async () => {
+      await userEvent.click(chevron());
+      await expect(chevron()).toHaveAttribute("aria-expanded", "true");
+      await expect(westend()).toBeVisible();
+      await expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    await step("a chevron without the lock still folds its folder", async () => {
+      const kunden = canvas.getByRole("button", { name: "Unterordner Kunden" });
+      await expect(kunden).not.toHaveAttribute("aria-disabled");
+      await userEvent.click(kunden);
+      await waitFor(() => expect(kunden).toHaveAttribute("aria-expanded", "false"));
+      await expect(onOpenChange).toHaveBeenCalledWith("kunden", false);
+    });
+
+    await step("opening a place elsewhere lifts the lock, and the folder folds back", async () => {
+      await userEvent.click(canvas.getByRole("link", { name: /Privat/ }));
+      await waitFor(() => expect(chevron()).not.toHaveAttribute("aria-disabled"));
+      await waitFor(() => expect(westend()).toBeNull());
+      await expect(chevron()).toHaveAttribute("aria-expanded", "false");
+    });
+  },
+};
+
+/**
+ * The rows touch, as a test: from the top of the first row to the foot of the last, every point
+ * of the tree is some row's, so a drag that crosses it slowly never hangs over nothing. The
+ * strip under a folder and the room after its last subfolder belong to the row above them (two
+ * lists that end at once leave a strip each), and a row's own face is its own.
+ */
+export const RowsTouch: Story = {
+  render: () => (
+    <SideNavTree aria-label="Ordner" className="w-64">
+      <SideNavTreeItem
+        href="#kunden"
+        icon={Folder01Icon}
+        defaultOpen
+        sub={
+          <>
+            <SideNavTreeItem href="#kunden/huber" icon={Folder01Icon}>
+              Schreinerei Huber
+            </SideNavTreeItem>
+            <SideNavTreeItem
+              href="#kunden/kornprobst"
+              icon={Folder01Icon}
+              defaultOpen
+              sub={
+                <SideNavTreeItem href="#kunden/kornprobst/2026" icon={Folder01Icon}>
+                  2026
+                </SideNavTreeItem>
+              }
+            >
+              Bäckerei Kornprobst
+            </SideNavTreeItem>
+          </>
+        }
+      >
+        Kunden
+      </SideNavTreeItem>
+      <SideNavTreeItem href="#privat" icon={Folder01Icon}>
+        Privat
+      </SideNavTreeItem>
+    </SideNavTree>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const box = (href: string) => {
+      const link = canvasElement.querySelector(`a[href="${href}"]`);
+      if (!link) throw new Error(`No row leads to ${href}.`);
+      return link.getBoundingClientRect();
+    };
+    const first = box("#kunden");
+    const x = first.left + first.width / 2;
+    const rowAt = (y: number) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('[data-slot="side-nav-tree-link"]')
+        ?.getAttribute("href") ?? null;
+
+    await step("every point from the first row to the last is a row's", async () => {
+      const gaps: number[] = [];
+      for (let y = Math.ceil(first.top); y < Math.floor(box("#privat").bottom); y += 1) {
+        if (rowAt(y) === null) gaps.push(y);
+      }
+      await expect(gaps).toEqual([]);
+    });
+
+    await step("a row's face is its own", async () => {
+      const rows = ["#kunden", "#kunden/huber", "#kunden/kornprobst", "#kunden/kornprobst/2026"];
+      for (const href of [...rows, "#privat"]) {
+        const face = box(href);
+        await expect(rowAt(face.top + face.height / 2)).toBe(href);
+      }
+    });
+
+    await step("a strip belongs to the row above it", async () => {
+      // Under „Kunden“, before its first subfolder.
+      await expect(rowAt(first.bottom + 2)).toBe("#kunden");
+      // After „2026“: its own room, then its folder's, then the 2px before „Privat“.
+      const last = box("#kunden/kornprobst/2026").bottom;
+      await expect(rowAt(last + 2)).toBe("#kunden/kornprobst/2026");
+      await expect(rowAt(last + 6)).toBe("#kunden/kornprobst");
+      await expect(rowAt(last + 9)).toBe("#kunden");
     });
   },
 };
