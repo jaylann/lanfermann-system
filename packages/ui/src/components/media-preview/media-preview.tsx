@@ -43,8 +43,10 @@ export type MediaPreviewProps = Omit<ComponentProps<"div">, "children"> & {
   /**
    * Room above a PDF's frame. `keys`: a row of small keys (`size="sm"`, 12px from the edge)
    * stays free above the frame, for an inspector that draws its keys in the preview's top
-   * corner, where they would cover the viewer's own bar. `none` (the default): the frame fills
-   * the box. Pictures and videos are not moved: keys may stand over them.
+   * corner, where they would cover the viewer's own bar. The frame is then laid over the box
+   * and no longer gives it a height: give the preview its height (a class, or the room it
+   * fills), or it stays 160px tall. `none` (the default): the frame fills the box, at least
+   * 320px tall. Pictures and videos are not moved: keys may stand over them.
    */
   frameInset?: "none" | "keys";
 };

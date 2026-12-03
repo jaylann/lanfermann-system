@@ -333,6 +333,41 @@ export const CancelKeyboard: Story = {
   },
 };
 
+/** The box a finger can press a control in on a touch screen: at least 44px around its middle. */
+function fingerTarget(element: Element) {
+  const box = element.getBoundingClientRect();
+  const width = Math.max(box.width, 44);
+  const height = Math.max(box.height, 44);
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+}
+
+/**
+ * As a test: on a touch screen, in a tile of the small grid (8rem), the finger targets of the
+ * stop and of the mark do not meet, so a press meant for one never reaches the other.
+ */
+export const CancelOnTouch: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="w-32">
+      <Stoppable file={ARRIVING} progress={0.42} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const mark = canvasElement.querySelector('[data-slot="file-tile-mark"]');
+    const stop = canvasElement.querySelector('[data-slot="file-tile-cancel"]');
+    if (!mark || !stop) throw new Error("the tile has no mark or no stop");
+    await expect(getComputedStyle(stop, "::after").content).not.toBe("none");
+    const markTarget = fingerTarget(mark);
+    const stopTarget = fingerTarget(stop);
+    await expect(stopTarget.left).toBeGreaterThanOrEqual(markTarget.right);
+    // „Abbrechen“ is not cut at this width.
+    const words = stop.querySelector("span");
+    if (!words) throw new Error("the stop has no words");
+    await expect(words.scrollWidth - words.clientWidth).toBeLessThanOrEqual(1);
+  },
+};
+
 /**
  * As a test: on a touch screen the mark, which is the only way there to choose several, takes a
  * press on the finger's target around it, not only on its own 16px.
