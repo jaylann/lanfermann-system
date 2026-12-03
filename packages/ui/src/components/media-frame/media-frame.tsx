@@ -24,7 +24,8 @@ export type MediaFrameProps = Omit<ComponentProps<"span">, "children"> & {
   /**
    * What stands on the well where there is no picture, or where it cannot be loaded: the title
    * of what it shows, or a symbol. It fills the frame and stands in its middle, muted, unless it
-   * lays itself out (`size-full` and its own alignment). Without it the well stays empty.
+   * lays itself out (`size-full` and its own alignment). Without it the well stays empty. The
+   * frame may stand in a button or a link, so write it with `span`s, not `div`s.
    */
   fallback?: ReactNode;
 };
@@ -32,14 +33,15 @@ export type MediaFrameProps = Omit<ComponentProps<"span">, "children"> & {
 /**
  * A picture of something larger, at a fixed ratio on the well: the cover of a deck in a gallery,
  * a slide in a filmstrip, a page's preview. The picture fills the frame (`cover`) and fades in
- * on `settle` once it has loaded, at once under reduced motion; one that was already there (from
+ * on `settle` once it has loaded, on a short fade under reduced motion; one that was already there (from
  * the cache, or loaded before the page woke up) is simply shown. Where there is none, or it
  * cannot be loaded, the `fallback` takes its place, so nothing ever shows a broken image.
  *
- * Size it by its width (`w-28`, or the width of its column); the ratio gives the height. Its
- * corners are 8px; a small one in a strip takes `rounded-sm`. It is a `span`, so it may stand in
- * a button or a link. For a file's own picture, contained and never cropped, use a `FileTile`
- * or a `MediaPreview`.
+ * It takes the width of what it stands in (`w-full`), also in a flex row; a narrower one takes a
+ * width of its own (`w-28`), and the ratio gives the height. Its corners are 8px; a small one in
+ * a strip takes `rounded-sm`. As a `FileTile`'s `preview` it leaves its edge to the tile's well.
+ * It is a `span`, so it may stand in a button or a link. For a file's own picture, contained and
+ * never cropped, use a `FileTile` or a `MediaPreview`.
  */
 export function MediaFrame({
   src,
@@ -58,9 +60,10 @@ export function MediaFrame({
       data-slot="media-frame"
       style={{ aspectRatio: String(ratio), ...style }}
       className={cn(
-        "relative block overflow-hidden rounded-md bg-well",
-        // Its edge: a hairline drawn inside it, over the picture, as on a file tile's well.
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
+        "relative block w-full overflow-hidden rounded-md bg-well",
+        // Its edge: a hairline drawn inside it, over the picture, as on a file tile's well. In
+        // that well it is left to the well, which draws its own.
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline in-data-[slot=file-tile-preview]:after:hidden",
         className,
       )}
       {...props}
@@ -81,7 +84,7 @@ export function MediaFrame({
           data-instant={picture.instant ? "" : undefined}
           onLoad={picture.onLoad}
           onError={picture.onError}
-          className="absolute inset-0 size-full object-cover opacity-0 transition-opacity spring-settle data-instant:transition-none data-loaded:opacity-100 motion-reduce:transition-none"
+          className="absolute inset-0 size-full object-cover opacity-0 transition-opacity spring-settle data-instant:transition-none data-loaded:opacity-100"
         />
       ) : fallback === undefined || fallback === null ? null : (
         <span

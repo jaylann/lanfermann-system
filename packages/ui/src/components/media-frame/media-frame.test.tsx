@@ -26,10 +26,11 @@ describe("a media frame rendered on a server", () => {
         "opacity-0",
         "data-loaded:opacity-100",
         "spring-settle",
-        "motion-reduce:transition-none",
         "data-instant:transition-none",
       ]),
     );
+    // Under reduced motion `spring-settle` is a short fade, as on a file tile: no cut.
+    expect(classesOf(picture)).not.toContain("motion-reduce:transition-none");
     // The fallback waits until the picture has failed.
     expect(html).not.toContain("media-frame-fallback");
     expect(html).not.toContain("Angebot Website-Relaunch");

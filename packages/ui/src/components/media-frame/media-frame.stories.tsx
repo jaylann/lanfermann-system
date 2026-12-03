@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { expect, userEvent, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import { FileTile } from "@/components/file-tile/file-tile";
 import { HERO } from "@/components/file-tile/story-files";
 import { Icon } from "@/components/icon/icon";
 
@@ -171,7 +172,7 @@ function Loading() {
   );
 }
 
-/** The picture fades in on `settle` once it has loaded; under reduced motion it is just there. */
+/** The picture fades in on `settle` once it has loaded; under reduced motion on a short fade. */
 export const FadeIn: Story = {
   parameters: {
     visual: {
@@ -242,5 +243,73 @@ export const AlreadyThere: Story = {
     await expect(second).toHaveAttribute("data-loaded");
     await expect(second).toHaveAttribute("data-instant");
     await expect(getComputedStyle(second).opacity).toBe("1");
+  },
+};
+
+/**
+ * A deck's cover as a file tile's picture, as a gallery shows it: the frame fills the width of
+ * the well and leaves the edge to it, so there is one line around the picture, not two.
+ */
+export const InFileTile: Story = {
+  parameters: { visual: { viewport: { width: 440, height: 300 } } },
+  render: () => (
+    <div className="grid grid-cols-[repeat(2,11rem)] gap-3">
+      <FileTile
+        name="Angebot Website-Relaunch"
+        meta="12 Folien · gestern"
+        preview={<MediaFrame src={TITLE} alt="" />}
+      />
+      <FileTile
+        name="Jahresrückblick 2026"
+        meta="24 Folien · vor 3 Tagen"
+        preview={<MediaFrame src={null} alt="" fallback={<Icon icon={Presentation01Icon} />} />}
+      />
+    </div>
+  ),
+};
+
+/** Steps one frame through three addresses: a cover, one that cannot be loaded, a chart. */
+function Swapping() {
+  const [src, setSrc] = useState(TITLE);
+  return (
+    <div className="flex w-72 flex-col items-start gap-3">
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => setSrc(BROKEN)}>
+          Defekte Folie
+        </Button>
+        <Button size="sm" onClick={() => setSrc(CHART)}>
+          Diagramm
+        </Button>
+        <Button size="sm" onClick={() => setSrc(TITLE)}>
+          Titelfolie
+        </Button>
+      </div>
+      <MediaFrame src={src} alt="Folie" fallback="Nicht geladen" />
+    </div>
+  );
+}
+
+/**
+ * As a test: a new address starts over. A picture that cannot be loaded leaves the fallback,
+ * the next one takes its place again, and an address that failed is tried again.
+ */
+export const NewAddress: Story = {
+  render: () => <Swapping />,
+  play: async ({ canvas }) => {
+    const shown = () => canvas.getByRole("img", { name: "Folie" });
+    await waitFor(() => expect(shown()).toHaveAttribute("data-loaded"));
+
+    await userEvent.click(canvas.getByRole("button", { name: "Defekte Folie" }));
+    await waitFor(() => expect(canvas.getByText("Nicht geladen")).toBeVisible());
+    await expect(canvas.queryByRole("img", { name: "Folie" })).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Diagramm" }));
+    await waitFor(() => expect(shown()).toHaveAttribute("data-loaded"));
+    await expect(canvas.queryByText("Nicht geladen")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Defekte Folie" }));
+    await waitFor(() => expect(canvas.getByText("Nicht geladen")).toBeVisible());
+    await userEvent.click(canvas.getByRole("button", { name: "Titelfolie" }));
+    await waitFor(() => expect(shown()).toHaveAttribute("data-loaded"));
   },
 };

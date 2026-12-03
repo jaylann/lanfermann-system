@@ -43,6 +43,7 @@ export type AvatarProps = AvatarPrimitive.Root.Props &
     /**
      * Whether the person is there: a dot on the edge at the bottom end, cut out of the avatar
      * with a gap, so it reads on every ground. It is said in words as well (`presenceLabel`).
+     * It is placed for the circle of a person; a square (a project, a team) carries none.
      */
     presence?: Presence;
     /** The word assistive tech hears for the presence. „Online“, „Abwesend“, „Offline“. */
