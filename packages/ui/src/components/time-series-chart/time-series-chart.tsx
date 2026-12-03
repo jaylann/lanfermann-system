@@ -14,7 +14,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { type Shape, useMorph } from "@/internal/chart/morph";
@@ -92,6 +92,12 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options: `{ style: "currency", currency: "EUR" }`. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the value axis then
+   * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
+   */
+  integer?: boolean;
   locale?: string;
   /** What one point stands for. Read from the data when left out. */
   interval?: TimeInterval;
@@ -156,6 +162,7 @@ export function TimeSeriesChart<Row>({
   curve = "smooth",
   tone = "neutral",
   format,
+  integer = writesWhole(format),
   locale,
   interval: intervalProp,
   height = 240,
@@ -229,10 +236,10 @@ export function TimeSeriesChart<Row>({
     const values: (number | null)[] = [];
     for (const entry of shown) for (const { row } of rows) values.push(value(row, entry.key));
     if (target) values.push(target.value);
-    return valueAxis(extent(values), { zero: zero || area, count: height < 160 ? 3 : 4 });
+    return valueAxis(extent(values), { zero: zero || area, count: height < 160 ? 3 : 4, integer });
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, series, hidden, target, zero, area, height]);
+  }, [rows, series, hidden, target, zero, area, height, integer]);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);

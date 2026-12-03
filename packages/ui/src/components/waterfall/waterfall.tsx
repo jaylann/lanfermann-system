@@ -13,7 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { bands, extent, share, valueAxis } from "@/internal/chart/scale";
@@ -46,6 +46,12 @@ export type WaterfallProps = Omit<ComponentProps<"figure">, "children"> & {
   label: string;
   /** How amounts are written, as `Intl.NumberFormat` options. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the amounts are whole numbers (people, customers, orders): the axis then marks
+   * whole numbers only, never a line between two. On where `format` writes no decimals
+   * (`maximumFractionDigits: 0`, not a percent).
+   */
+  integer?: boolean;
   locale?: string;
   /** The height of the plot in px. */
   height?: number;
@@ -90,6 +96,7 @@ export function Waterfall({
   data,
   label,
   format,
+  integer = writesWhole(format),
   locale,
   height = 240,
   colors = "status",
@@ -136,8 +143,9 @@ export function Waterfall({
       valueAxis(extent(bars.flatMap((bar) => [bar.start, bar.end])), {
         zero: true,
         count: height < 160 ? 3 : 4,
+        integer,
       }),
-    [bars, height],
+    [bars, height, integer],
   );
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);

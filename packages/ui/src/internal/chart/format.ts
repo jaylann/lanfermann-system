@@ -83,6 +83,15 @@ export function axisOptions(
   return compact(options, digits, SAME_DIGITS_ON_EVERY_LINE ? digits : 0);
 }
 
+/**
+ * Whether a chart's values are whole numbers by the way the caller writes them: without
+ * decimals (`maximumFractionDigits: 0`), and not as a percent, whose whole percents are
+ * hundredths. The default of a chart's `integer`.
+ */
+export function writesWhole(options: Intl.NumberFormatOptions | undefined): boolean {
+  return options?.maximumFractionDigits === 0 && options.style !== "percent";
+}
+
 /** How a share of a whole is written: „38 %“. */
 export const shareOptions: Intl.NumberFormatOptions = {
   style: "percent",

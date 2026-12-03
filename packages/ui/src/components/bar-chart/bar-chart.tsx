@@ -13,7 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -56,6 +56,12 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the axis then marks
+   * whole numbers only, so a quiet minute's top of 1 reads 0 and 1, not quarters. On where
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
+   */
+  integer?: boolean;
   locale?: string;
   /** The height of the plot in px. */
   height?: number;
@@ -104,6 +110,7 @@ export function BarChart<Row>({
   layout = "grouped",
   tone = "neutral",
   format,
+  integer = writesWhole(format),
   locale,
   height = 240,
   readout = true,
@@ -163,9 +170,9 @@ export function BarChart<Row>({
         values.push(shown.reduce((sum, entry) => sum + Math.max(0, value(row, entry.key)), 0));
       else for (const entry of shown) values.push(value(row, entry.key));
     }
-    return valueAxis(extent(values), { zero: true, count: height < 160 ? 3 : 4 });
+    return valueAxis(extent(values), { zero: true, count: height < 160 ? 3 : 4, integer });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, hidden, stacked, height]);
+  }, [data, series, hidden, stacked, height, integer]);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
