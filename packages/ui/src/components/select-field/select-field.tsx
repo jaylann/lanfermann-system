@@ -71,10 +71,11 @@ export type SelectFieldProps = {
    */
   layout?: FieldLayout;
   /**
-   * On the trigger, in either layout: its width in an inline row (10rem unless given, `w-56`,
-   * or narrower, `w-24`), or a narrower trigger under a stacked label.
+   * On the control (here the trigger), in either layout: its width in an inline row (10rem
+   * unless given: `w-56`, or narrower, `w-24`), or a narrower one under a stacked label.
+   * `TextField` takes the same prop for its input, so a list of settings sizes both alike.
    */
-  triggerClassName?: string;
+  controlClassName?: string;
   /** On the field: its width in the form. Stacked, the trigger fills it. */
   className?: string;
 };
@@ -145,7 +146,7 @@ export function SelectField({
   defaultOpen,
   modal,
   layout = "stacked",
-  triggerClassName,
+  controlClassName,
   className,
 }: SelectFieldProps) {
   const inline = layout === "inline";
@@ -172,7 +173,7 @@ export function SelectField({
         <SelectTrigger
           size={size}
           placeholder={placeholder}
-          className={cn(inline ? inlineFieldControl : "w-full", triggerClassName)}
+          className={cn(inline ? inlineFieldControl : "w-full", controlClassName)}
         />
         <SelectContent>{rows(items)}</SelectContent>
       </Select>
