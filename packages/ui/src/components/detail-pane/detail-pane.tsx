@@ -159,14 +159,13 @@ export function StickyDetailPane({
           "has-[>[data-slot=detail-pane-scroll]:focus-visible]:outline-accent",
         )}
       >
-        {/* Reachable by the keyboard, as every box that scrolls: what it holds may have nothing
-            that takes the focus, and the arrow keys have to scroll it all the same. */}
+        {/* Reachable by the keyboard while it scrolls: what it holds may have nothing that takes
+            the focus, and the arrow keys have to scroll it all the same. A pane whose content
+            fits is no stop. Its name is the pane's: it gets no second one. */}
         <ScrollFade
           ref={scroller}
           data-slot="detail-pane-scroll"
-          role="group"
-          aria-label={label}
-          tabIndex={0}
+          focusable
           className="min-h-0 scroll-py-10 [scrollbar-width:thin] overscroll-contain rounded-[inherit] focus-visible:outline-hidden"
         >
           {children}

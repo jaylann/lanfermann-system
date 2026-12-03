@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { highlightLines } from "./highlight";
-import { codeFileName, copyText, lineKinds, parseLines, trimCode } from "./lines";
+import {
+  codeFileName,
+  copyText,
+  cutRuns,
+  indentColumns,
+  leadLength,
+  lineKinds,
+  parseLines,
+  trimCode,
+} from "./lines";
 
 describe("codeFileName", () => {
   it("takes the title when it is a file's name, without the folders before it", () => {
@@ -96,5 +105,74 @@ describe("highlightLines", () => {
   it("keeps empty lines and plain text", () => {
     expect(highlightLines("a\n\nb", "text")).toEqual([[{ content: "a" }], [], [{ content: "b" }]]);
     expect(trimCode("a\n")).toBe("a");
+  });
+});
+
+describe("indentColumns", () => {
+  it("counts the spaces before a line's text", () => {
+    expect(indentColumns('  src="https://analytics.lanfermann.dev/script.js"')).toBe(2);
+    expect(indentColumns("<script")).toBe(0);
+    expect(indentColumns("")).toBe(0);
+  });
+
+  it("runs a tab to its next stop, two columns apart", () => {
+    expect(indentColumns("\t\tdefer")).toBe(4);
+    expect(indentColumns(" \tdefer")).toBe(2);
+    expect(indentColumns("\t defer")).toBe(3);
+  });
+
+  it("stops at the first character that is no space or tab", () => {
+    expect(indentColumns("    a  b")).toBe(4);
+    expect(indentColumns("\u00a0text")).toBe(0);
+  });
+});
+
+describe("leadLength", () => {
+  it("is the indent and the first character after it", () => {
+    expect(leadLength('  src="https://analytics.lanfermann.dev/script.js"')).toBe(3);
+    expect(leadLength("\t\tdefer")).toBe(3);
+  });
+
+  it("keeps a character's accents with it", () => {
+    expect(leadLength("  e\u0301tat")).toBe(4);
+  });
+
+  it("is the whole of a line that is only indent, and nothing without one", () => {
+    expect(leadLength("    ")).toBe(4);
+    expect(leadLength("<script")).toBe(0);
+    expect(leadLength("")).toBe(0);
+  });
+});
+
+describe("cutRuns", () => {
+  const runs = [
+    { content: "  ", color: "a" },
+    { content: "src", color: "b" },
+    { content: '="…"', color: "c" },
+  ];
+
+  it("cuts a run in two, both halves in its colour", () => {
+    expect(cutRuns(runs, 3)).toEqual([
+      [
+        { content: "  ", color: "a" },
+        { content: "s", color: "b" },
+      ],
+      [
+        { content: "rc", color: "b" },
+        { content: '="…"', color: "c" },
+      ],
+    ]);
+  });
+
+  it("leaves the runs whole at their edges and at the ends", () => {
+    expect(cutRuns(runs, 2)).toEqual([[runs[0]], [runs[1], runs[2]]]);
+    expect(cutRuns(runs, 0)).toEqual([[], runs]);
+    expect(cutRuns(runs, 9)).toEqual([runs, []]);
+  });
+
+  it("keeps what else a run carries", () => {
+    const [before, after] = cutRuns([{ content: "  neu", fresh: true as const }], 3);
+    expect(before).toEqual([{ content: "  n", fresh: true }]);
+    expect(after).toEqual([{ content: "eu", fresh: true }]);
   });
 });

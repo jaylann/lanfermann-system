@@ -17,6 +17,12 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
   edges?: "both" | "start" | "end";
   /** How deep the fade is, as a CSS length. 40px unless set. */
   size?: string;
+  /**
+   * A stop for the keyboard while there is something to scroll, and none while the content
+   * fits: for a box that holds nothing focusable, inside a part that already names it (a
+   * pane's landmark). Leave `tabIndex` unset then.
+   */
+  focusable?: boolean;
 };
 
 /**
@@ -30,7 +36,7 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
  * border belong on a box around it, since the mask fades everything the box paints, and so does
  * a focus outline. What takes the keyboard focus inside is scrolled clear of the fade. A box
  * that holds nothing focusable must be reachable itself: give it `tabIndex={0}`, a `role` and a
- * name, as a `Table` does.
+ * name, as a `Table` does, or `focusable` where something around it carries the name.
  *
  * Where the scrolling element belongs to another part, use `useScrollEdges` on it and set
  * `data-scroll-fade` to the axis.
@@ -39,13 +45,14 @@ export function ScrollFade({
   axis = "y",
   edges = "both",
   size,
+  focusable = false,
   className,
   style,
   ref,
   ...props
 }: ScrollFadeProps) {
   const box = useRef<HTMLDivElement>(null);
-  useScrollEdges(box, axis);
+  useScrollEdges(box, axis, undefined, { focusable });
   return (
     <div
       ref={mergeRefs(box, ref)}

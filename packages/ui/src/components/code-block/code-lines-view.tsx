@@ -1,7 +1,14 @@
 import type { ComponentProps, CSSProperties } from "react";
 
 import { splitRuns } from "./line-diff";
-import { type LineKind, lineKinds, type LineSpec } from "./lines";
+import {
+  cutRuns,
+  indentColumns,
+  leadLength,
+  type LineKind,
+  lineKinds,
+  type LineSpec,
+} from "./lines";
 
 /** One coloured run of a line. `color` is a CSS value: `var(--lf-code-…)`. */
 export type CodeToken = { content: string; color?: string; italic?: boolean; bold?: boolean };
@@ -44,10 +51,29 @@ export type CodeRow = {
   fresh?: { range: [number, number]; stamp: number };
 };
 
+/** What the block around the lines tells them, beyond what its caller asks for. */
+export type CodeLinesFrameOptions = {
+  /**
+   * The lines may break: the block has `wrap`, or a wrap key that can turn it on. An indented
+   * line then holds its indent and the first character after it in one span that does not
+   * break. Left out, the markup is what it always was, so a block whose lines never break is
+   * drawn to the same pixel.
+   */
+  wrappable?: boolean;
+};
+
+/**
+ * The deepest indent, in columns, that the rest of a broken line hangs under. A deeper line hangs
+ * as one this deep and keeps no lead: what a line holds together is the least it can be narrowed
+ * to, and a deep indent held whole would make a block on a phone scroll sideways.
+ */
+const DEEPEST_HANG = 16;
+
 type CodeRowsProps = Pick<
   CodeLinesOptions,
   "lineNumbers" | "wrap" | "addedLabel" | "removedLabel"
 > &
+  CodeLinesFrameOptions &
   Omit<ComponentProps<"code">, "children"> & { rows: readonly CodeRow[] };
 
 /**
@@ -62,7 +88,7 @@ export function CodeLinesView({
   added,
   removed,
   ...options
-}: CodeLinesOptions & { lines: readonly (readonly CodeToken[])[] }) {
+}: CodeLinesOptions & CodeLinesFrameOptions & { lines: readonly (readonly CodeToken[])[] }) {
   const kinds = lineKinds(lines.length, { marked, added, removed });
   return (
     <CodeRows
@@ -84,6 +110,7 @@ export function CodeRows({
   rows,
   lineNumbers = false,
   wrap = false,
+  wrappable = wrap,
   addedLabel,
   removedLabel,
   style,
@@ -114,6 +141,32 @@ export function CodeRows({
         // An empty run would draw nothing; without it an empty line keeps its height (code.css).
         const runs = tokens.filter((token) => token.content !== "");
         const pieces = fresh ? splitRuns(runs, fresh.range) : runs;
+        const text = runs.map((run) => run.content).join("");
+        // Where the rest of the line stands if it breaks (code.css). Set whether or not the
+        // block wraps: its wrap key may turn it on.
+        const indent = indentColumns(text);
+        const hang = Math.min(indent, DEEPEST_HANG);
+        // In a block whose lines may break, the indent and the first character after it stand in
+        // one span that does not break (code.css): a word too long for a row then breaks at the
+        // row's end, not right after the indent, which left a row of nothing.
+        const held = wrappable && indent <= DEEPEST_HANG ? leadLength(text) : 0;
+        const [lead, rest] = cutRuns(pieces, held);
+        const draw = (piece: (typeof pieces)[number], at: number) => {
+          const isFresh = "fresh" in piece && piece.fresh;
+          return (
+            <span
+              key={isFresh ? `fresh-${fresh?.stamp}-${at}` : at}
+              data-slot={isFresh ? "code-block-fresh" : undefined}
+              style={{
+                color: piece.color,
+                fontStyle: piece.italic ? "italic" : undefined,
+                fontWeight: piece.bold ? 600 : undefined,
+              }}
+            >
+              {piece.content}
+            </span>
+          );
+        };
         return (
           <span
             key={key}
@@ -127,23 +180,12 @@ export function CodeRows({
             }
             aria-hidden={leaving || undefined}
           >
-            <span data-slot="code-block-line-body">
-              {pieces.map((piece, at) => {
-                const isFresh = "fresh" in piece && piece.fresh;
-                return (
-                  <span
-                    key={isFresh ? `fresh-${fresh?.stamp}-${at}` : at}
-                    data-slot={isFresh ? "code-block-fresh" : undefined}
-                    style={{
-                      color: piece.color,
-                      fontStyle: piece.italic ? "italic" : undefined,
-                      fontWeight: piece.bold ? 600 : undefined,
-                    }}
-                  >
-                    {piece.content}
-                  </span>
-                );
-              })}
+            <span
+              data-slot="code-block-line-body"
+              style={hang ? ({ "--code-indent": `${hang}ch` } as CSSProperties) : undefined}
+            >
+              {lead.length > 0 && <span data-slot="code-block-line-lead">{lead.map(draw)}</span>}
+              {rest.map(draw)}
             </span>
           </span>
         );

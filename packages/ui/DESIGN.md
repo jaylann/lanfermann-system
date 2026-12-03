@@ -230,6 +230,7 @@ story `Patterns/Specimen`.
 | Locale, plain parts       | A server-safe part with no label of its own now follows the provider for a name that was an attribute as well: the table's word stands in a hidden element inside the part and names it through `aria-labelledby` (`AnchorHeading`, `Breadcrumbs`, `Pager`, `Chip`, `FileThumbStack`), so nothing shows and nothing is copied or found with the text; a label of the caller's stays the attribute it was. A changed code line's sign takes its word from a CSS string its scroll region sets. `Bullet` and `Funnel` write their figures through a client leaf in the provider's tag. `Combobox` and `Command` sort in the provider's tag, and in the machine's without one. A chart's own words are a `words` prop (`labels` is taken in `Dumbbell`). An attachment's key is „… entfernen“ and "Remove report.pdf".                                       | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
 | Colour swatch             | A `ColorSwatch` is a socket at rest, as a `Radio` is: a flat disc of the colour lies 3px inside a socket ring and comes closer under the pointer. Chosen, it fills the ring and rises into a fitting of its own colour, lit from above, its edge and shadow mixed from the colour, on the same `seat` spring (`depth-swatch` / `depth-swatch-chosen`; the gloss fades in on a layer of its own, since a gradient cannot ease), with a tick in black or white, whichever reads on the colour. Justin, 2026-11-28, a middle way between the two cuts built side by side: the socket for every swatch (Fassung), and a raised fitting for every swatch (Erhaben), which beside a `Radio` and a `Button` read as eight more buttons. `look` is gone. A hairline inside the disc keeps white on Paper and black on a dark ground.                              | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
 | Thumbnail fit             | A `FileThumb` shows the whole picture inside its square (`contain`), so a logo keeps its edges, and a see-through one lies on the checker across the whole square, the bands beside the picture too. `fit="cover"` fills the square, for a list of photos. The tiles keep the checker behind the drawn picture only ("See-through pictures").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Justin, 2026-11-28                                     |
+| Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Not taken: the indent alone (VS Code's default) or one indent step; the hang is `--code-hang` on the block to try them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Claude, 2026-12-03; pending Justin                     |
 
 ## Colour
 
@@ -764,7 +765,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   the code as a file under the block's title and confirms like the copy, with the drawn tick;
   `wrapToggle` lets the reader break long lines and put them back, and keeps its wash while
   they break. The copy stays last, where every block has it. Without a header the keys stand
-  together in the corner.
+  together in the corner. A line that breaks goes on under its own indent (at most 16 columns)
+  and 2ch further, and never breaks right after its indent.
 - **ButtonGroup** holds actions that belong together as one fitting with several keys: an
   action and the menu of its other forms, a few steps on the same thing, a pair of arrows. The
   keys have no face of their own: the fitting's gloss shows through, a wash marks the key
@@ -785,7 +787,9 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **ScrollFade** is a box that scrolls inside itself and fades at the edge where more waits:
   an axis, the edges that may fade, the depth of the fade (40px). It is a mask, so it works on
   every ground; a face and a border belong on a box around it. What takes the keyboard focus
-  inside is scrolled clear of the fade.
+  inside is scrolled clear of the fade. With `focusable` the box is a stop for the keyboard
+  exactly while it has something to scroll, for a box with nothing focusable inside whose name
+  is already on a part around it.
 - **Shimmer** is a line of text that names work in progress. The text is muted and the light
   that passes through it is the ground's text colour, so it is a sign of life and not a glare;
   between two passes the line rests. Under reduced motion it breathes like the spinner.
@@ -1196,7 +1200,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   card that stays under the app's bar (`--app-shell-top`, which `AppShellPage` sets), 1.5rem
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
   inside the card, fades at the edge where more waits, and starts at its top again with the
-  next choice (`scrollKey`).
+  next choice (`scrollKey`). Only then is it a stop for the keyboard; it is named once, as the
+  pane.
 - **ReflowGrid** is a grid of tiles a person adds and takes away (pinned figures). A tile that
   joins waits a moment for its room, then rises and fades in; one that leaves sinks and fades
   on `leave` while the others still stand, and when the page takes it out (`onLeft`) they

@@ -1,4 +1,8 @@
-import { type CodeLinesOptions, CodeLinesView } from "./code-lines-view";
+import {
+  type CodeLinesFrameOptions,
+  type CodeLinesOptions,
+  CodeLinesView,
+} from "./code-lines-view";
 import { type CodeLanguage, highlightLines } from "./highlight";
 import { trimCode } from "./lines";
 
@@ -13,6 +17,6 @@ export function CodeLines({
   code,
   language,
   ...options
-}: CodeLinesOptions & { code: string; language: CodeLanguage }) {
+}: CodeLinesOptions & CodeLinesFrameOptions & { code: string; language: CodeLanguage }) {
   return <CodeLinesView lines={highlightLines(trimCode(code), language)} {...options} />;
 }

@@ -80,3 +80,12 @@ export const readme = `## Installation
 
 Die Bibliothek braucht Tailwind CSS ab Version 4 und React 19. Sie wird nach der Installation einmal gebaut, danach importiert eine App nur noch die Komponenten und eine Stylesheet-Datei.
 `;
+
+/** The tag that loads a site's statistics, one attribute a line, as a settings page shows it. */
+export const trackingTag = `<script
+  defer
+  src="https://analytics.lanfermann.dev/script.js"
+  data-website-id="9f3c2a71-5d4e-4b8a-a6f0-2e7d1c9b8a54"
+  data-performance="true"
+></script>
+`;

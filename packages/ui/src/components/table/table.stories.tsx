@@ -161,6 +161,130 @@ export const InCard: Story = {
   ),
 };
 
+/** Quotes in a table, as a card on an app's page holds them. */
+function QuoteTable({
+  quotes = QUOTES,
+  label,
+  labelledBy,
+}: {
+  quotes?: readonly (typeof QUOTES)[number][];
+  /** The table's name, or the id of the heading that names it. */
+  label?: string;
+  labelledBy?: string;
+}) {
+  return (
+    <Table {...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": label ?? "" })}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-full">Kunde</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead numeric>Betrag</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {quotes.map((quote) => (
+          <TableRow key={quote.id}>
+            <TableCell className="w-full max-w-0">
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate font-medium text-fg">{quote.customer}</span>
+                <span className="truncate text-sm text-fg-muted">
+                  {quote.id} · {quote.subject}
+                </span>
+              </div>
+            </TableCell>
+            <TableCell>
+              <Badge dot tone={quote.state[1]}>
+                {quote.state[0]}
+              </Badge>
+            </TableCell>
+            <TableCell numeric>{euro.format(quote.amount)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+/**
+ * The bar and the table in one wrapper that is the card's first part, as an app's list draws
+ * them together: the band of column names keeps square corners under the bar, and the card's
+ * foot still rounds the last row.
+ */
+export const InCardWrapped: Story = {
+  render: () => (
+    <Card className="w-full max-w-3xl">
+      <div>
+        <CardBar>
+          <Heading level={2} size="label" id="angebote-huelle">
+            Neueste Angebote
+          </Heading>
+          <Link href="#angebote" variant="quiet" className="text-sm text-fg-muted">
+            Alle Angebote
+          </Link>
+        </CardBar>
+        <QuoteTable labelledBy="angebote-huelle" />
+      </div>
+    </Card>
+  ),
+};
+
+/**
+ * As a test: a table takes the card's round top only where nothing in the card stands before
+ * it, straight in the card or alone in the card's first wrapper. Under a `CardBar` it keeps
+ * square corners, whether the bar stands beside its wrapper or in it.
+ */
+export const InCardCorners: Story = {
+  render: () => (
+    <div className="flex w-full max-w-3xl flex-col gap-6">
+      <Card data-case="alone">
+        <QuoteTable label="Entwürfe" quotes={QUOTES.slice(0, 1)} />
+      </Card>
+      <Card data-case="alone-in-wrapper">
+        <div>
+          <QuoteTable label="Gesendete Angebote" quotes={QUOTES.slice(1, 2)} />
+        </div>
+      </Card>
+      <Card data-case="bar-beside-wrapper">
+        <CardBar>
+          <Heading level={2} size="label" id="angebote-angenommen">
+            Angenommene Angebote
+          </Heading>
+        </CardBar>
+        <div>
+          <QuoteTable labelledBy="angebote-angenommen" quotes={QUOTES.slice(2, 3)} />
+        </div>
+      </Card>
+      <Card data-case="bar-in-wrapper">
+        <div>
+          <CardBar>
+            <Heading level={2} size="label" id="angebote-ueberfaellig">
+              Überfällige Angebote
+            </Heading>
+          </CardBar>
+          <QuoteTable labelledBy="angebote-ueberfaellig" quotes={QUOTES.slice(3, 4)} />
+        </div>
+      </Card>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const topCorner = (name: string) => {
+      const table = canvasElement.querySelector<HTMLElement>(
+        `[data-case="${name}"] [data-slot="table-container"]`,
+      );
+      if (!table) throw new Error(`the story has no table for "${name}"`);
+      return getComputedStyle(table).borderTopLeftRadius;
+    };
+    await step("first in the card, the table takes its round top", async () => {
+      await expect(topCorner("alone")).not.toBe("0px");
+      await expect(topCorner("alone-in-wrapper")).not.toBe("0px");
+    });
+    await step("under a bar it keeps square corners", async () => {
+      await expect(topCorner("bar-beside-wrapper")).toBe("0px");
+      await expect(topCorner("bar-in-wrapper")).toBe("0px");
+    });
+  },
+};
+
 /**
  * Outside a card, in a reference or the docs: text, a status, an amount and an action per row.
  * The rule opens the table, hairlines divide the rows; amounts stand right in tabular digits
