@@ -57,7 +57,8 @@ export function DetailPaneLayout({ open, className, children, ...props }: Detail
         className={cn(
           "grid items-start [--detail-pane-gap:1.5rem] [--detail-pane-width:20rem]",
           // The second column goes from nothing to the pane and its gutter. A layout property,
-          // the one place it is animated: the content beside it has to be pushed.
+          // animated as a side column's width is (motion.md): the content beside it has to be
+          // pushed.
           "grid-cols-[minmax(0,1fr)_0rem] transition-[grid-template-columns] spring-leave",
           "data-open:grid-cols-[minmax(0,1fr)_calc(var(--detail-pane-width)+var(--detail-pane-gap))] data-open:spring-settle",
           "motion-reduce:transition-none",

@@ -15,6 +15,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
   joins a `CodeBlockLive`, which opens its row with `grid-template-rows` from `0fr`). Part way,
   a row of `f fr` is only f² of its content's height while its container is f: clip on the
   container and let the content overflow the row.
+  Width is the same exception for a side column that pushes the content beside it (`Sidebar`,
+  `DetailPaneLayout`, `StickyRail`): what the column holds is laid out at its full width and
+  uncovered by the column's edge, so only the content beside it reflows.
 - What follows a finger eases on a bezier that stays within 0 and 1 (`--slider-chase`), not on
   a `linear()` spring: Safari runs only such a curve off its main thread.
 - On an iPhone, a transition that is retargeted on every touch move can stall: each move

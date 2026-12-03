@@ -351,7 +351,7 @@ export const Leaving: Story = {
  * take the blocks' places when they come. The grid of blocks says once what is on its way.
  */
 export const Loading: Story = {
-  parameters: { visual: { viewport: { width: 1040, height: 320 } } },
+  parameters: { visual: { viewport: { width: 1040, height: 440 } } },
   render: () => (
     <section aria-labelledby="pinned" className="mx-auto flex max-w-5xl flex-col gap-3">
       <Heading id="pinned" level={2} size="label">

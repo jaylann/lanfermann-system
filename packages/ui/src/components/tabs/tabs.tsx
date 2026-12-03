@@ -88,7 +88,9 @@ export function TabsList({
           // the same lines, so a row that fits is drawn the same either way.
           "-m-1 max-w-[calc(100%+0.5rem)] p-1",
           // More tabs than the window is wide: the list scrolls inside itself, never the page.
-          wrap ? "flex-wrap" : "[scrollbar-width:none] overflow-x-auto",
+          // Wrapped on a touch screen, the rows stand far enough apart that one tab's 44px
+          // target does not reach over the next row's tab.
+          wrap ? "flex-wrap pointer-coarse:gap-y-3" : "[scrollbar-width:none] overflow-x-auto",
         ],
         className,
       )}

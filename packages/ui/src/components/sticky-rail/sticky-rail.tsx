@@ -24,7 +24,10 @@ export type StickyRailProps = ComponentProps<"div"> & {
  *
  * Put it before the list in a row (`flex`), with no gap: the rail brings its gutter. It is
  * 13.5rem wide with a 1.5rem gutter after it; `--sticky-rail-width` and `--sticky-rail-gap`
- * change them. With `shown` it opens and shuts: opening, its column widens on `settle` and
+ * change them (on the rail or a parent). Set its width through them, not with a width class: a
+ * rail that opens and shuts lays what it holds out at that width, and only a rail that always
+ * stands fills a column a class makes wider or narrower. The key that opens it carries
+ * `aria-expanded` and `aria-controls` with the rail's `id`. With `shown` it opens and shuts: opening, its column widens on `settle` and
  * pushes the list narrower while what it holds fades in; shutting, it narrows on `leave` and
  * fades. Shut, it is out of reach of the keyboard and of assistive tech. Under reduced motion
  * the column changes at once and only the fade remains. Only for a wide window: on a narrow one
@@ -76,7 +79,8 @@ export function StickyRail({
         // Laid out at the rail's full width, so what it holds never reflows while the column
         // moves: the column's edge uncovers it.
         className={cn(
-          "flex min-h-0 w-[calc(var(--sticky-rail-width)+var(--sticky-rail-gap))] flex-col pe-(--sticky-rail-gap)",
+          "flex min-h-0 flex-col pe-(--sticky-rail-gap)",
+          folds ? "w-[calc(var(--sticky-rail-width)+var(--sticky-rail-gap))]" : "w-full",
           folds && "transition-opacity",
           folds && (open ? "opacity-100 spring-settle" : "opacity-0 spring-leave"),
         )}
