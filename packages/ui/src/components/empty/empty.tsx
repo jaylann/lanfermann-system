@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { Card } from "@/components/card/card";
 import { iconTile } from "@/components/icon-tile/icon-tile";
 import { cn } from "@/lib/cn";
 
@@ -33,6 +34,29 @@ export function Empty({ size = "page", className, ...props }: EmptyProps) {
       )}
       {...props}
     />
+  );
+}
+
+export type EmptyCardProps = ComponentProps<"div">;
+
+/**
+ * An empty state on a card of its own, in place of a block of an app's page that has nothing to
+ * show: a report with nothing in its range, recordings when there are none. It is the inline
+ * `Empty` on a `Card`, its lines kept clear of the card's edges, so it stands in the row of
+ * cards as that block with nothing in it. Put the block's own symbol in `EmptyMedia`, the fact
+ * in `EmptyTitle` (`level={3}` under a section's heading, 2 in place of a whole tab), what will
+ * appear in `EmptyText` and, where there is one, the first step in `EmptyActions`.
+ *
+ * Inside something that already has a frame (a panel, a dialog), use `Empty size="inline"`.
+ * `className` and the rest go to the card. Server-safe.
+ */
+export function EmptyCard({ children, ...props }: EmptyCardProps) {
+  return (
+    <Card {...props}>
+      <Empty size="inline" className="px-5">
+        {children}
+      </Empty>
+    </Card>
   );
 }
 

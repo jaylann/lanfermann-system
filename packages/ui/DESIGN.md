@@ -234,6 +234,9 @@ story `Patterns/Specimen`.
 | Thumbnail fit             | A `FileThumb` shows the whole picture inside its square (`contain`), so a logo keeps its edges, and a see-through one lies on the checker across the whole square, the bands beside the picture too. `fit="cover"` fills the square, for a list of photos. The tiles keep the checker behind the drawn picture only ("See-through pictures").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Justin, 2026-11-28                                     |
 | Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Not taken: the indent alone (VS Code's default) or one indent step; the hang is `--code-hang` on the block to try them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Claude, 2026-12-03; pending Justin                     |
 | Inline field              | `SelectField` and `TextField` take `layout="inline"`: the label at the start of one row, the control at its end at 10rem (the width of the hub's triage; narrower or wider as the caller asks), help and error under the row. A row too narrow for the label on one line beside the control puts the control under the label, at the start and at its own width, instead of squeezing the label or stretching the control across. In a card of settings the rows stand 8px apart (`Inline`, `Inline narrow` and `Inline phone` in `Components/SelectField`).                                                                                                                                                                                                                                                                                              | Claude, 2026-12-03; pending Justin                     |
+| Compact figures           | `StatGroup variant="compact"`, for a pane or a drawer where a row would stack its figures: each figure on the well (`bg-well`, 10px corners, 12px by 10px inside, 8px apart), two to a row (`--stat-columns`), the figure at 20px instead of 24. The label stays at 13.5px, as on every figure: the hub's copy had 12px, which the type scale keeps for legal lines. A `StatLabel` may carry a `mark` before its words.                                                                                                                                                                                                                                                                                                                                                                                                                                   | Claude, 2026-12-03; pending Justin                     |
+| Loading figure            | `StatValue loading` stands a `Skeleton` line about four digits wide (`4ch`) in the figure's own line, so the row keeps its height; it breathes alone, or with its `SkeletonGroup`, and shows after 200ms as a group does. The hub's copy was a fixed block of 48 by 32px.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Claude, 2026-12-03; pending Justin                     |
+| Empty on a card           | `EmptyCard` is the inline `Empty` on a `Card` of its own, its lines kept 20px clear of the card's edges, as a card's bar keeps its text (the hub's copy had 16px). It stands at the top of a card that a row stretches taller.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Claude, 2026-12-03; pending Justin                     |
 
 ## Colour
 
@@ -966,7 +969,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   the one that left.
 - **Empty** stands where a list or a page has nothing in it yet: a symbol, the fact said to the
   reader, what will appear here, and the first step. A search that found nothing is one
-  sentence that names what was looked for, without a button.
+  sentence that names what was looked for, without a button. **EmptyCard** is the inline one on
+  a card of its own, in place of a block of an app's page that has nothing to show (a report
+  with nothing in its range): the block's own symbol, the title at the outline level of its
+  place (`EmptyTitle level`), its lines kept clear of the card's edges.
 - **Skeleton** is the shape of content on its way: a line as tall as its text, a block with the
   corners of what it stands for, so nothing shifts when the content arrives. The shapes of a
   region share one light (`SkeletonGroup`). **Loaded** shows them only when the wait is longer
@@ -999,7 +1005,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   tech hears „Gestiegen“ or „Gesunken“ first. A `Meter` after the figure is usage against a
   limit.
   In a control, where a paragraph may not stand, the change is rendered as a span
-  (`render`). **StatTabsList** is figures as the tabs of what stands under them, the measures
+  (`render`). A figure on its way is `StatValue loading`: a `Skeleton` line in the figure's own
+  line, so the row keeps its height when the numbers come, and „Wird geladen“ for assistive
+  tech. `variant="compact"` is the row of a narrow pane: smaller figures, each on the well, two
+  to a row; a label may carry a `mark` before its words (the service a figure comes from).
+  **StatTabsList** is figures as the tabs of what stands under them, the measures
   of one chart: equal columns, two abreast on a phone, each a label with the mark, the figure
   and its change, and one highlight that glides across and down. As in a `TabsList` the arrow
   keys move and Enter chooses.
@@ -1017,7 +1027,10 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **DescriptionList** is the facts of one record: a real `<dl>`, the label muted in a column of
   its own, hairlines between rows, the 2px rule above (left out inside a `Card`). It goes to two
   columns by its own width, not the window's, so it stacks in a narrow card as on a phone.
-  `ParameterList` stays the parameters of an API.
+  `ParameterList` stays the parameters of an API. Facts that come as data go in `items`
+  (`DescriptionItem`: term, details, an `action`, `wide` in a grid); one without a value
+  (`null`, `undefined`, `false`, an empty text) is left out with its label, so a pane never
+  shows a label over nothing. Children follow the items.
 - **Banner** is a notice for the whole page (a trial that ends, a payment that failed,
   maintenance tonight); `Alert` stays the message inside a page's content. A strip in the
   status wash across the full width of the page or its main column, its title what is the case
@@ -1025,6 +1038,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   action and the close key share one axis, the middle of the first line; narrower than 32rem the
   action goes under the sentence. However it closes, the focus that was in it goes to the page's
   `<main>`.
+- **FirstLine** gives a page the banner's axis: it stands a status symbol or a row's keys on the
+  first line of a text that may wrap, centred there and one line of that text high (`h-lh`), so
+  a headline or a name over two lines keeps its mark beside the first. Inside a heading it takes
+  the heading's line; beside a text, `size` names that text's size.
 - **Timeline** is what happened lately on `Trace`'s rail and marks, newest first, grouped by
   day: a sentence and its `<time>`, led by what the entry is: the avatar of the person who
   acted, the symbol of a system event, the danger mark for a failure, or the plain mark. The
@@ -1264,7 +1281,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   clips only while it moves. The one place besides a fold where a layout size is animated, as
   the content has to be pushed; nothing is covered. On a narrow window the details are a
   `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
-  value, two to a row, no lines.
+  value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
+  **LabeledPart** is one part of such a pane or of a card under its label: a small heading
+  (level 3 by default) with how many the part holds at the end of its row, the part a
+  `<section>` named by that heading.
   **StickyDetailPane** is the pane beside a list longer than the window: its content on one
   card that stays under the app's bar (`--app-shell-top`, which `AppShellPage` sets), 1.5rem
   from it as the page's own gutter is, never taller than the window. What is longer scrolls

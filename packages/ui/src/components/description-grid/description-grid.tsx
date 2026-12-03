@@ -1,23 +1,45 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { type DescriptionItem, shownItems } from "@/components/description-list/description-item";
 import { cn } from "@/lib/cn";
 
-export type DescriptionGridProps = ComponentProps<"dl">;
+export type DescriptionGridProps = ComponentProps<"dl"> & {
+  /**
+   * The facts as data, in place of `DescriptionGridItem` children: each its term over its
+   * details, a `wide` one across the row. A fact without a value is left out. Children given as
+   * well follow the facts.
+   */
+  items?: readonly DescriptionItem[];
+};
 
 /**
  * The few facts of one thing in a narrow place (a pane, a drawer): each value under its label,
- * two to a row, no lines between them. A real `<dl>`, one `DescriptionGridItem` per fact. Where
- * the facts are many, or are compared down a column, use a `DescriptionList`.
+ * two to a row, no lines between them. A real `<dl>`, one `DescriptionGridItem` per fact, or the
+ * facts as data in `items`, which leaves out those without a value. Where the facts are many, or
+ * are compared down a column, use a `DescriptionList`.
  *
  * Server-safe.
  */
-export function DescriptionGrid({ className, ...props }: DescriptionGridProps) {
+export function DescriptionGrid({ items, className, children, ...props }: DescriptionGridProps) {
   return (
     <dl
       data-slot="description-grid"
       className={cn("grid grid-cols-2 gap-x-6 gap-y-4 text-control", className)}
       {...props}
-    />
+    >
+      {items === undefined
+        ? null
+        : shownItems(items).map(({ key, item }) => (
+            <DescriptionGridItem
+              key={key}
+              term={item.term}
+              className={item.wide === true ? "col-span-2" : undefined}
+            >
+              {item.details}
+            </DescriptionGridItem>
+          ))}
+      {children}
+    </dl>
   );
 }
 

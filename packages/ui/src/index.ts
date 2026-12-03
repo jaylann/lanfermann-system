@@ -246,6 +246,7 @@ export {
   type DescriptionGridItemProps,
   type DescriptionGridProps,
 } from "./components/description-grid/description-grid";
+export { type DescriptionItem } from "./components/description-list/description-item";
 export {
   DescriptionDetails,
   type DescriptionDetailsProps,
@@ -318,6 +319,8 @@ export {
 export {
   Empty,
   EmptyActions,
+  EmptyCard,
+  type EmptyCardProps,
   EmptyMedia,
   type EmptyMediaProps,
   type EmptyProps,
@@ -392,6 +395,7 @@ export {
   formatFileSize,
   sortFiles,
 } from "./components/file-upload/files";
+export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
 export { Funnel, type FunnelProps, type FunnelStep } from "./components/funnel/funnel";
 export {
@@ -428,6 +432,7 @@ export {
   type InputGroupProps,
 } from "./components/input-group/input-group";
 export { Kbd } from "./components/kbd/kbd";
+export { LabeledPart, type LabeledPartProps } from "./components/labeled-part/labeled-part";
 export { Link, type LinkProps } from "./components/link/link";
 export { type LinkVariants, linkVariants } from "./components/link/link-variants";
 export { Logomark, type LogomarkProps } from "./components/logo/logomark";
@@ -736,8 +741,10 @@ export {
   StatGroup,
   type StatGroupProps,
   StatLabel,
+  type StatLabelProps,
   type StatTrend,
   StatValue,
+  type StatValueProps,
 } from "./components/stat/stat";
 export {
   StatTab,
