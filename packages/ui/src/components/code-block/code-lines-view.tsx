@@ -51,10 +51,29 @@ export type CodeRow = {
   fresh?: { range: [number, number]; stamp: number };
 };
 
+/** What the block around the lines tells them, beyond what its caller asks for. */
+export type CodeLinesFrameOptions = {
+  /**
+   * The lines may break: the block has `wrap`, or a wrap key that can turn it on. An indented
+   * line then holds its indent and the first character after it in one span that does not
+   * break. Left out, the markup is what it always was, so a block whose lines never break is
+   * drawn to the same pixel.
+   */
+  wrappable?: boolean;
+};
+
+/**
+ * The deepest indent, in columns, that the rest of a broken line hangs under. A deeper line hangs
+ * as one this deep and keeps no lead: what a line holds together is the least it can be narrowed
+ * to, and a deep indent held whole would make a block on a phone scroll sideways.
+ */
+const DEEPEST_HANG = 16;
+
 type CodeRowsProps = Pick<
   CodeLinesOptions,
   "lineNumbers" | "wrap" | "addedLabel" | "removedLabel"
 > &
+  CodeLinesFrameOptions &
   Omit<ComponentProps<"code">, "children"> & { rows: readonly CodeRow[] };
 
 /**
@@ -69,7 +88,7 @@ export function CodeLinesView({
   added,
   removed,
   ...options
-}: CodeLinesOptions & { lines: readonly (readonly CodeToken[])[] }) {
+}: CodeLinesOptions & CodeLinesFrameOptions & { lines: readonly (readonly CodeToken[])[] }) {
   const kinds = lineKinds(lines.length, { marked, added, removed });
   return (
     <CodeRows
@@ -91,6 +110,7 @@ export function CodeRows({
   rows,
   lineNumbers = false,
   wrap = false,
+  wrappable = wrap,
   addedLabel,
   removedLabel,
   style,
@@ -125,11 +145,12 @@ export function CodeRows({
         // Where the rest of the line stands if it breaks (code.css). Set whether or not the
         // block wraps: its wrap key may turn it on.
         const indent = indentColumns(text);
-        // In a block that breaks its lines, the indent and the first character after it stand in
+        const hang = Math.min(indent, DEEPEST_HANG);
+        // In a block whose lines may break, the indent and the first character after it stand in
         // one span that does not break (code.css): a word too long for a row then breaks at the
-        // row's end, not right after the indent, which left a row of nothing. A block that does
-        // not break keeps its markup as it was, so it is drawn to the same pixel.
-        const [lead, rest] = cutRuns(pieces, wrap ? leadLength(text) : 0);
+        // row's end, not right after the indent, which left a row of nothing.
+        const held = wrappable && indent <= DEEPEST_HANG ? leadLength(text) : 0;
+        const [lead, rest] = cutRuns(pieces, held);
         const draw = (piece: (typeof pieces)[number], at: number) => {
           const isFresh = "fresh" in piece && piece.fresh;
           return (
@@ -161,7 +182,7 @@ export function CodeRows({
           >
             <span
               data-slot="code-block-line-body"
-              style={indent ? ({ "--code-indent": `${indent}ch` } as CSSProperties) : undefined}
+              style={hang ? ({ "--code-indent": `${hang}ch` } as CSSProperties) : undefined}
             >
               {lead.length > 0 && <span data-slot="code-block-line-lead">{lead.map(draw)}</span>}
               {rest.map(draw)}

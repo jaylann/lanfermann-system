@@ -102,6 +102,7 @@ export function CodeBlock({
         added={added}
         removed={removed}
         wrap={wrap}
+        wrappable={wrap || keyOptions.wrapToggle}
         addedLabel={addedLabel}
         removedLabel={removedLabel}
       />

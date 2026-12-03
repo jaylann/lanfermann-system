@@ -61,7 +61,13 @@ export function CodeTabs({
       {...keyOptions}
     >
       {items.map(({ label: name, code, language = "text", fileName: _, ...lines }) => (
-        <CodeLines key={name} code={code} language={language} {...lines} />
+        <CodeLines
+          key={name}
+          code={code}
+          language={language}
+          {...lines}
+          wrappable={lines.wrap || keyOptions.wrapToggle}
+        />
       ))}
     </CodeTabsFrame>
   );
