@@ -52,6 +52,32 @@ describe("renderAs", () => {
     expect(theirs.current).toBe(node);
   });
 
+  it("sets the props that win over the element's own, in every form", () => {
+    const Router = () => null;
+    const element = renderAs(
+      "a",
+      createElement(Router, { href: "", prefetch: false }),
+      { className: "link", children: "Weiter" },
+      { href: "/berichte?cursor=c2" },
+    );
+    expect(propsOf(element)).toMatchObject({
+      href: "/berichte?cursor=c2",
+      prefetch: false,
+      className: "link",
+    });
+
+    const called = renderAs(
+      "a",
+      (props) => createElement("span", props),
+      { href: "/vorher" },
+      { href: "/berichte" },
+    );
+    expect(propsOf(called)).toMatchObject({ href: "/berichte" });
+
+    const own = renderAs("a", undefined, { href: "/vorher" }, { href: "/berichte" });
+    expect(propsOf(own)).toMatchObject({ href: "/berichte" });
+  });
+
   describe("with an element that arrives as a lazy node", () => {
     /**
      * What React's server renderer sends to the browser for an element a Server Component made,
@@ -79,6 +105,24 @@ describe("renderAs", () => {
       expect(html).toContain('class="row"');
       expect(html).toContain('data-router=""');
       expect(html).toContain(">Kanäle</a>");
+    });
+
+    it("sets the props that win over the element's own once it has arrived", () => {
+      const lazy = lazyNode(() => createElement(Router, { href: "" }));
+      const link = renderAs(
+        "a",
+        lazy,
+        { className: "row", children: "Nächste Seite" },
+        { href: "/kanaele?cursor=c2" },
+      );
+      // What clones it on the way does not take the address back either.
+      const html = renderToStaticMarkup(
+        cloneElement(link as ReactElement<Props>, { "aria-describedby": "tipp", href: "/x" }),
+      );
+      expect(html).toContain('href="/kanaele?cursor=c2"');
+      expect(html).toContain('data-router=""');
+      expect(html).toContain('aria-describedby="tipp"');
+      expect(html).toContain(">Nächste Seite</a>");
     });
 
     it("waits for it while it is on its way, as React waits for a lazy child", async () => {

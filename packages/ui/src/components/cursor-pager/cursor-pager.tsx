@@ -1,5 +1,5 @@
 import type { useRender } from "@base-ui/react/use-render";
-import { cloneElement, type ComponentProps, isValidElement, type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { linkVariants } from "@/components/link/link-variants";
 import { renderAs } from "@/internal/render-as";
@@ -60,16 +60,21 @@ export function CursorPager({
     label !== undefined ||
     props["aria-label"] !== undefined ||
     props["aria-labelledby"] !== undefined;
+  // One `render` serves both links, so each link's address wins over the element's own.
   const link = (to: "first" | "next", href: string, words: ReactNode) =>
-    renderAs("a", routed(render, href), {
-      href,
-      rel: to === "next" ? "next" : undefined,
-      "data-slot": "cursor-pager-link",
-      "data-to": to,
-      // A text link stands alone here: on a touch screen it reaches 44px.
-      className: cn(linkVariants(), "touch-target relative"),
-      children: words,
-    });
+    renderAs(
+      "a",
+      render,
+      {
+        rel: to === "next" ? "next" : undefined,
+        "data-slot": "cursor-pager-link",
+        "data-to": to,
+        // A text link stands alone here: on a touch screen it reaches 44px.
+        className: cn(linkVariants(), "touch-target relative"),
+        children: words,
+      },
+      { href },
+    );
   return (
     <nav
       data-slot="cursor-pager"
@@ -101,17 +106,4 @@ export function CursorPager({
         : null}
     </nav>
   );
-}
-
-/**
- * The caller's router link for one address. One element serves both links, and when an element
- * is merged with a part's props its own win, so its `href` is replaced here first. A function
- * gets the address with the other props. An element still on its way as a lazy node (one a
- * Server Component handed through a client component, see `renderAs`) keeps its own `href`.
- */
-function routed(
-  render: useRender.RenderProp | undefined,
-  href: string,
-): useRender.RenderProp | undefined {
-  return isValidElement<{ href?: string }>(render) ? cloneElement(render, { href }) : render;
 }

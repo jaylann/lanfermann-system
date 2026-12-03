@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -80,5 +80,20 @@ describe("CursorPager", () => {
     );
     expect(hrefs(fn)).toEqual(["/b?cursor=c2"]);
     expect(fn).toContain('data-router=""');
+  });
+
+  it("gives each link its own address when the router's link arrives as a lazy node", () => {
+    // What React streams for an element a Server Component handed through a client component
+    // (the `lazyNode` fixture of render-as.test.ts): `_init` gives the element.
+    const lazy = {
+      $$typeof: Symbol.for("react.lazy"),
+      _payload: undefined,
+      _init: () => <RouterLink href="" />,
+    } as unknown as ReactElement;
+    const html = renderToStaticMarkup(
+      <CursorPager render={lazy} firstHref="/a" nextHref="/b?cursor=c2" />,
+    );
+    expect(hrefs(html)).toEqual(["/a", "/b?cursor=c2"]);
+    expect(html.match(/data-router=""/g)).toHaveLength(2);
   });
 });
