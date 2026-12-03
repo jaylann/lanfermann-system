@@ -1,0 +1,95 @@
+"use client";
+
+import { type ComponentProps, useState } from "react";
+
+import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
+import { useReducedMotion } from "@/internal/reduced-motion";
+import { cn } from "@/lib/cn";
+
+export type StickyRailProps = ComponentProps<"div"> & {
+  /**
+   * Whether a rail that opens and shuts is open: a key in the page's header sets it. Left out,
+   * the rail always stands and never moves.
+   */
+  shown?: boolean;
+};
+
+/**
+ * A side column beside a list longer than the window: the folders of a gallery or of a list of
+ * links. It sticks as a `StickyDetailPane` does, under the app's bar while the page scrolls
+ * (`--app-shell-top`) and on the pane's line (`--detail-pane-top`, 1.5rem), and it is never
+ * taller than the window: what it holds beyond that scrolls inside it, fades at the edge where
+ * more waits, and does not carry its scrolling on into the page. What it holds takes the focus
+ * itself (links, keys); the column is no stop of its own.
+ *
+ * Put it before the list in a row (`flex`), with no gap: the rail brings its gutter. It is
+ * 13.5rem wide with a 1.5rem gutter after it; `--sticky-rail-width` and `--sticky-rail-gap`
+ * change them. With `shown` it opens and shuts: opening, its column widens on `settle` and
+ * pushes the list narrower while what it holds fades in; shutting, it narrows on `leave` and
+ * fades. Shut, it is out of reach of the keyboard and of assistive tech. Under reduced motion
+ * the column changes at once and only the fade remains. Only for a wide window: on a narrow one
+ * the same content belongs in a `Drawer`.
+ */
+export function StickyRail({
+  shown,
+  className,
+  children,
+  onTransitionEnd,
+  ...props
+}: StickyRailProps) {
+  const folds = shown !== undefined;
+  const open = shown !== false;
+  const reduced = useReducedMotion();
+  // The column clips what it holds only while it moves and while it is shut: at rest, the focus
+  // outlines at its edges show whole.
+  const [resting, setResting] = useState(true);
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
+    // Under reduced motion the column does not move, so it is at rest at once.
+    setResting(reduced);
+  }
+  return (
+    <div
+      data-slot="sticky-rail"
+      data-shut={open ? undefined : ""}
+      inert={!open}
+      onTransitionEnd={(event) => {
+        onTransitionEnd?.(event);
+        if (event.target === event.currentTarget) setResting(true);
+      }}
+      className={cn(
+        "[--sticky-rail-gap:1.5rem] [--sticky-rail-width:13.5rem]",
+        "[--sticky-rail-stuck:calc(var(--app-shell-top,0px)+var(--detail-pane-top,1.5rem))]",
+        "sticky top-(--sticky-rail-stuck) flex max-h-[calc(100svh-var(--sticky-rail-stuck)-1.5rem)] w-[calc(var(--sticky-rail-width)+var(--sticky-rail-gap))] shrink-0 flex-col self-start",
+        // The column goes from nothing to the rail and its gutter. A layout property, as for a
+        // `DetailPaneLayout`: the list beside it has to be pushed, not covered.
+        folds &&
+          "transition-[width] spring-settle data-shut:w-0 data-shut:spring-leave motion-reduce:transition-none",
+        !(open && resting) && "overflow-x-clip",
+        className,
+      )}
+      {...props}
+    >
+      <div
+        data-slot="sticky-rail-content"
+        // Laid out at the rail's full width, so what it holds never reflows while the column
+        // moves: the column's edge uncovers it.
+        className={cn(
+          "flex min-h-0 w-[calc(var(--sticky-rail-width)+var(--sticky-rail-gap))] flex-col pe-(--sticky-rail-gap)",
+          folds && "transition-opacity",
+          folds && (open ? "opacity-100 spring-settle" : "opacity-0 spring-leave"),
+        )}
+      >
+        {/* The 4px of padding, taken back by the margin, keep the focus outlines of the rows
+            at its edges inside the scrolling box, which clips. */}
+        <ScrollFade
+          data-slot="sticky-rail-scroll"
+          className="-m-1 min-h-0 [scrollbar-width:thin] overscroll-contain p-1"
+        >
+          {children}
+        </ScrollFade>
+      </div>
+    </div>
+  );
+}

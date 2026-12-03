@@ -752,6 +752,7 @@ export {
   type StepsProps,
   type StepStatus,
 } from "./components/steps/steps";
+export { StickyRail, type StickyRailProps } from "./components/sticky-rail/sticky-rail";
 export {
   StoredSecretField,
   type StoredSecretFieldProps,
