@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { Icon } from "@/components/icon/icon";
 import { InputGroup, InputGroupAddon } from "@/components/input-group/input-group";
@@ -31,6 +31,19 @@ export type ColorFieldProps = Omit<
    * the field then says the contrast between the two and whether it is enough for text.
    */
   contrastWith?: string;
+  /**
+   * The contrast the line calls enough (4.5, what text needs). Under it the line carries the
+   * warning's symbol, over it the tick's. The kit's own words speak of text: with another floor
+   * (what a code needs to scan), word the line with `contrastLabel`.
+   */
+  minContrast?: number;
+  /**
+   * Words the line under the field, for a colour that is judged by something other than text:
+   * „Kontrast 3,1 : 1, zu schwach zum Scannen“. Given the ratio, cut (never rounded up) to one
+   * decimal, and whether it reaches `minContrast`; the symbol stays the field's. Return nothing
+   * to leave the line out, for a colour the caller refuses and explains in its `FieldError`.
+   */
+  contrastLabel?: (ratio: number, enough: boolean) => ReactNode;
 };
 
 /** Six digits, with or without the `#`: a colour that is whole while it is still being typed. */
@@ -45,6 +58,11 @@ const WHOLE = /^#?[0-9a-f]{6}$/i;
  * `#rrggbb`; that is also what `name` submits and `onValueChange` reports. Text that is no
  * colour stays in the field to be corrected, the value is empty meanwhile, and a `FieldError`
  * says what is wrong. Label it with a `FieldLabel` or an `aria-label` that says what is coloured.
+ *
+ * Against a background (`contrastWith`) the field says how well the colour reads, and only
+ * warns: it still reports a colour of too little contrast. Where such a colour cannot be taken
+ * (a code that has to scan), the caller refuses it: it keeps its last colour, flags its `Field`
+ * (`invalid`) and says why in a `FieldError`, and leaves the line out (`contrastLabel`).
  */
 export function ColorField({
   value,
@@ -52,6 +70,8 @@ export function ColorField({
   onValueChange,
   size,
   contrastWith,
+  minContrast = TEXT_CONTRAST,
+  contrastLabel,
   className,
   disabled,
   ...props
@@ -75,8 +95,19 @@ export function ColorField({
   const against = contrastWith === undefined ? undefined : parseHexColor(contrastWith);
   const ratio =
     color === undefined || against === undefined ? undefined : contrastRatio(color, against);
-  const enough = ratio !== undefined && ratio >= TEXT_CONTRAST;
+  const enough = ratio !== undefined && ratio >= minContrast;
   const status = enough ? "success" : "warning";
+  // Cut, never rounded up: 4.47 is shown as 4.4, not as the 4.5 it falls short of.
+  const shown = ratio === undefined ? undefined : floorContrast(ratio);
+  let line: ReactNode = null;
+  if (shown !== undefined && contrastLabel !== undefined) {
+    line = contrastLabel(shown, enough);
+  } else if (shown !== undefined) {
+    const words = enough ? messages.colorField.contrastEnough : messages.colorField.contrastLow;
+    line = words(
+      formatNumber(shown, { locale: tag, minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    );
+  }
 
   return (
     <div data-slot="color-field" className={cn("flex min-w-0 flex-col gap-1.5", className)}>
@@ -113,7 +144,7 @@ export function ColorField({
           data-slot="color-field-input"
         />
       </InputGroup>
-      {ratio !== undefined && (
+      {line !== null && line !== undefined && line !== false && line !== "" && (
         <p
           data-slot="color-field-contrast"
           data-enough={enough ? "" : undefined}
@@ -125,15 +156,7 @@ export function ColorField({
             size={14}
             className={cn("mt-[0.2rem]", statusIconTone[status])}
           />
-          <span>
-            {(enough ? messages.colorField.contrastEnough : messages.colorField.contrastLow)(
-              formatNumber(floorContrast(ratio), {
-                locale: tag,
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              }),
-            )}
-          </span>
+          <span>{line}</span>
         </p>
       )}
     </div>

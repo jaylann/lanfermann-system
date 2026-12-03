@@ -4,6 +4,8 @@ import { expect, waitFor } from "storybook/test";
 
 import { ColorSwatch, ColorSwatchGroup } from "@/components/color-swatch/color-swatch";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
+import { contrastRatio } from "@/lib/color";
+import { formatNumber } from "@/lib/format";
 import { LocaleProvider } from "@/locale/locale";
 
 import { ColorField } from "./color-field";
@@ -266,5 +268,135 @@ export const KeyboardEnglish: Story = {
     await expect(contrast()).toHaveTextContent("Contrast 4.5:1, enough for text");
     await userEvent.type(input, "#777777");
     await expect(contrast()).toHaveTextContent("Contrast 4.4:1, too low for text");
+  },
+};
+
+/** What a code needs against its background to scan, as the QR studio asks it. */
+const SCAN_CONTRAST = 4.5;
+
+/** A ratio as the line writes it: cut to one decimal, in German („3,1“). */
+function ratioText(ratio: number): string {
+  return formatNumber(Math.floor(ratio * 10) / 10, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+/** The caller's words for a colour that a camera has to read, not a person. */
+function scanLine(ratio: number, enough: boolean): string {
+  return enough
+    ? `Kontrast ${ratioText(ratio)} : 1, sicher zu scannen`
+    : `Kontrast ${ratioText(ratio)} : 1, zu schwach zum Scannen`;
+}
+
+/**
+ * A code's colour, worded by the caller: the line speaks of scanning, not of text. Symbol and
+ * place are the field's.
+ */
+export const ScanContrast: Story = {
+  args: {
+    defaultValue: "#0f6e6e",
+    contrastWith: "#ffffff",
+    minContrast: SCAN_CONTRAST,
+    contrastLabel: scanLine,
+    className: "w-72",
+  },
+  parameters: { visual: { viewport: { width: 360, height: 140 } } },
+};
+
+/** Under the floor the caller's words say what it means for the code; the field only warns. */
+export const ScanContrastTooLow: Story = {
+  args: {
+    defaultValue: "#4a9e9e",
+    contrastWith: "#ffffff",
+    minContrast: SCAN_CONTRAST,
+    contrastLabel: scanLine,
+    className: "w-72",
+  },
+  parameters: { visual: { viewport: { width: 360, height: 140 } } },
+};
+
+/**
+ * A colour the code cannot take: the caller refuses it. It keeps the code's last colour, flags
+ * the field and says why in its error; the contrast line stays away meanwhile, so one line
+ * shows.
+ */
+function ScanColour({ initial }: { initial: string }) {
+  const [typed, setTyped] = useState(initial);
+  const ratio = typed === "" ? undefined : contrastRatio(typed, "#ffffff");
+  const refused = ratio !== undefined && ratio < SCAN_CONTRAST;
+  const [code, setCode] = useState(refused ? "#13121c" : initial);
+  return (
+    <Field invalid={refused} className="w-80">
+      <FieldLabel>Farbe des Codes</FieldLabel>
+      <ColorField
+        value={typed}
+        onValueChange={(next) => {
+          setTyped(next);
+          const scans = next !== "" && (contrastRatio(next, "#ffffff") ?? 0) >= SCAN_CONTRAST;
+          if (scans) setCode(next);
+        }}
+        contrastWith="#ffffff"
+        minContrast={SCAN_CONTRAST}
+        contrastLabel={(value, enough) => (enough ? scanLine(value, enough) : null)}
+      />
+      {refused ? (
+        <FieldError match>
+          Zu wenig Kontrast zum Hintergrund, um sicher zu scannen: {ratioText(ratio)} : 1,
+          mindestens 4,5 : 1.
+        </FieldError>
+      ) : (
+        <FieldError />
+      )}
+      <FieldDescription>
+        Im Code: <span data-testid="code">{code}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+export const ScanRefused: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 200 } } },
+  render: () => <ScanColour initial="#4a9e9e" />,
+};
+
+/**
+ * As a test: the caller's words stand in the line while the colour scans; under the floor the
+ * line goes, the field is flagged with the caller's reason, and the code keeps its colour.
+ */
+export const KeyboardScanning: Story = {
+  render: () => <ScanColour initial="#0f6e6e" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const input = canvas.getByLabelText("Farbe des Codes");
+    const code = canvas.getByTestId("code");
+    const contrast = () => canvasElement.querySelector('[data-slot="color-field-contrast"]');
+
+    await step("a colour that scans is said in the caller's words", async () => {
+      await expect(contrast()).toHaveTextContent("Kontrast 6,0 : 1, sicher zu scannen");
+      await expect(input).not.toHaveAttribute("aria-invalid");
+      await expect(code).toHaveTextContent("#0f6e6e");
+    });
+
+    await step("under the floor the field is flagged and the code keeps its colour", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "#4a9e9e");
+      await expect(contrast()).toBeNull();
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await waitFor(() =>
+        expect(canvas.getByText(/Zu wenig Kontrast zum Hintergrund/)).toHaveTextContent(
+          "3,1 : 1, mindestens 4,5 : 1.",
+        ),
+      );
+      await expect(code).toHaveTextContent("#0f6e6e");
+    });
+
+    await step("a colour that scans takes the error away and goes into the code", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "#13121c");
+      await expect(input).not.toHaveAttribute("aria-invalid");
+      await expect(contrast()).toHaveTextContent("Kontrast 18,5 : 1, sicher zu scannen");
+      await waitFor(() => expect(canvas.queryByText(/Zu wenig Kontrast/)).not.toBeInTheDocument());
+      await expect(code).toHaveTextContent("#13121c");
+    });
   },
 };
