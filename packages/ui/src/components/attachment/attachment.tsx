@@ -322,7 +322,7 @@ function AttachmentTile({
       <Root
         {...(href ? { href } : {})}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-surface p-2 inset-ring inset-ring-hairline forced-colors:inset-ring-[CanvasText]",
+          "flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-surface p-2 inset-ring inset-ring-hairline forced-colors:border forced-colors:border-[CanvasText]",
           // Room for the key, which stands beside the link rather than inside it.
           remove ? "pr-10" : "pr-3",
           href && [
