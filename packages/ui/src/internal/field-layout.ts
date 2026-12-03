@@ -1,0 +1,28 @@
+/**
+ * How a field of a form that is one part (`SelectField`, `TextField`) sets its label beside its
+ * control.
+ *
+ * - `stacked`: the label above, the control as wide as the field. For a form that is read from
+ *   top to bottom.
+ * - `inline`: one row, the label at the start and the control at the end at a width of its own
+ *   (10rem unless the caller gives another), as in a list of settings or the few choices of a
+ *   triage. Help and error stay under the row, as wide as the field.
+ *
+ * A row too narrow for the label on one line beside the control puts the control under the
+ * label, at the start: the label is never squeezed below the width it takes on one line while
+ * the control stands beside it. No `"use client"`: class names only, for a server-safe part.
+ */
+export type FieldLayout = "stacked" | "inline";
+
+/** The row of an inline field. It wraps, so a phone puts the control under the label. */
+export const inlineFieldRow = "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5";
+
+/**
+ * The label in that row: it takes what the control leaves. `flex-auto`, not `flex-1`: its basis
+ * is the width of its text on one line, which is what decides whether the control still fits
+ * beside it. A `flex-1` label (basis 0) would be squeezed instead of letting the row wrap.
+ */
+export const inlineFieldLabel = "min-w-0 flex-auto";
+
+/** The control in that row: 10rem by default, never wider than the field. */
+export const inlineFieldControl = "w-40 max-w-full";
