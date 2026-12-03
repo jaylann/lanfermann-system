@@ -654,6 +654,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   icon stands before the label; the detail is a quieter second fact at the right edge, with
   tabular digits (a price, a unit, a code). Both are muted, and both show in the trigger as well.
   Every option has an icon, or none does. When space runs out the label gives way, not the detail.
+  A `SelectContent` left empty lists the root's `items` itself, each group under its label, and
+  an option marked `disabled` stands in the list in the disabled text colour; `value` and
+  `onValueChange` then take the options' own type.
   **SelectField** is the select of a form: label, select, hint and error as one part that a
   server page can place. The label is not a native one (it would press the trigger); a press
   on it puts the focus on the trigger. A required one that is left empty says so in the kit's
@@ -664,6 +667,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   `layout`. Its input is natively `required`, so any form refuses it empty; the kit's `Form` also
   refuses spaces alone and says so in `requiredMessage`'s words or the browser's. The browser
   fills in nothing unless `autoComplete` says what.
+- **SegmentedControl** may be filled from data as a `Select` is: `items` in place of `Segment`
+  children, each `{ value, label, disabled? }`, and `value` and `onValueChange` take the
+  entries' own type, so a page hands over its setter as it is. It came from the hub's
+  `SegmentControl` and `UrlSegmentedControl`, which wrote the segments out the same way each time.
 - **ColorField** with `contrastWith` says under it how the colour reads on that background, with
   the tick's or the warning's symbol (`minContrast`, 4.5 as text needs); it only warns. A caller
   that judges the colour by something else words the line (`contrastLabel`: „Kontrast 3,1 : 1,

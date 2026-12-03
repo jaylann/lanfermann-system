@@ -89,7 +89,7 @@ function isGroup(item: SelectOption | SelectOptionGroup): item is SelectOptionGr
 
 function option(item: SelectOption): ReactNode {
   return (
-    <SelectItem key={item.value} value={item.value}>
+    <SelectItem key={item.value} value={item.value} disabled={item.disabled}>
       {item.label}
     </SelectItem>
   );

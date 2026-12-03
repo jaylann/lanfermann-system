@@ -5,6 +5,7 @@ import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group
 import {
   createContext,
   type PointerEvent,
+  type ReactElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -81,15 +82,11 @@ function widthAt(boxes: Box[], middle: number) {
   return before.width;
 }
 
-export type SegmentedControlProps = Omit<
+/** What a `SegmentedControl` takes besides its segments and its value, in either form. */
+type SegmentedControlBaseProps = Omit<
   ToggleGroupPrimitive.Props,
   "value" | "defaultValue" | "onValueChange" | "multiple" | "ref"
 > & {
-  /** The selected segment (controlled). */
-  value?: string;
-  /** The segment selected at first (uncontrolled). */
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
   /**
    * `square` sits in the row of controls: corners of a control, the thumb inset in its trough.
    * `round` is a pill whose thumb rides on the trough's full height, each segment with its mark.
@@ -109,6 +106,47 @@ export type SegmentedControlProps = Omit<
   inertia?: boolean;
 };
 
+export type SegmentedControlProps = SegmentedControlBaseProps & {
+  /** The selected segment (controlled). */
+  value?: string;
+  /** The segment selected at first (uncontrolled). */
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  /** Segments given as data instead of children: see `SegmentedControlItemsProps`. */
+  items?: undefined;
+};
+
+/** One segment of a `SegmentedControl` given as `items`. */
+export type SegmentedControlOption<Value extends string = string> = {
+  /** What is chosen with it. */
+  value: Value;
+  /** What it says: a word, or a symbol and a word. It is drawn twice, so keep it plain. */
+  label: ReactNode;
+  /** It shows, but cannot be chosen. */
+  disabled?: boolean;
+};
+
+/**
+ * A `SegmentedControl` filled from data: one segment per entry of `items`, in order, and the
+ * value typed as the entries' values are, so a page neither writes the segments out nor narrows
+ * the value it is told back to its own type.
+ */
+export type SegmentedControlItemsProps<Value extends string = string> = Omit<
+  SegmentedControlBaseProps,
+  "children"
+> & {
+  /** The segments, in order. */
+  items: ReadonlyArray<SegmentedControlOption<Value>>;
+  /** The chosen entry's value (controlled). */
+  value?: Value;
+  /** The entry chosen at first (uncontrolled). */
+  defaultValue?: Value;
+  /** Told the value of the entry that was chosen. */
+  onValueChange?: (value: Value) => void;
+  /** The segments come from `items`. */
+  children?: never;
+};
+
 /**
  * A choice between two to five views of the same thing, always with one selected. One raised
  * thumb lives in a sunken trough and TRAVELS to the chosen segment: the mark moves, it does not
@@ -121,11 +159,21 @@ export type SegmentedControlProps = Omit<
  * animation would stretch them) and stays correct under CSS `zoom` and inside transformed
  * parents. Its weight is the slider's, decided in src/motion/inertia.ts once per move and drawn
  * by CSS: nothing renders while it moves.
+ *
+ * Give the segments as `items` (`{ value, label, disabled? }`) and it writes them out itself,
+ * with `value` and `onValueChange` typed as the entries' values are: a range, a view, a mode a
+ * page keeps as a union of strings. Write `Segment`s as children where a segment needs more.
  */
+export function SegmentedControl<Value extends string>(
+  props: SegmentedControlItemsProps<Value>,
+): ReactElement;
+/** The same control with its segments written out as `Segment` children. */
+export function SegmentedControl(props: SegmentedControlProps): ReactElement;
 export function SegmentedControl({
   value: valueProp,
   defaultValue,
   onValueChange,
+  items,
   shape = "square",
   marks = true,
   inertia = true,
@@ -137,7 +185,7 @@ export function SegmentedControl({
   onPointerCancel,
   onPointerLeave,
   ...props
-}: SegmentedControlProps) {
+}: SegmentedControlProps | SegmentedControlItemsProps): ReactElement {
   const [inner, setInner] = useState(defaultValue);
   const value = valueProp ?? inner;
   const trackRef = useRef<HTMLDivElement>(null);
@@ -170,6 +218,8 @@ export function SegmentedControl({
   } | null>(null);
 
   function choose(next: string) {
+    // From `items`, only an entry's own value is told: the type `onValueChange` was given.
+    if (items && !items.some((item) => item.value === next)) return;
     setInner(next);
     onValueChange?.(next);
   }
@@ -524,6 +574,14 @@ export function SegmentedControl({
   }
 
   const round = shape === "round";
+  // Given as `items`, the segments are written out here; the lens draws them a second time.
+  const segments = items
+    ? items.map((item) => (
+        <Segment key={item.value} value={item.value} disabled={item.disabled}>
+          {item.label}
+        </Segment>
+      ))
+    : children;
   const track = useMemo<Track>(() => ({ shape, value, lens: false, marks }), [shape, value, marks]);
   const lens = useMemo<Track>(() => ({ shape, value, lens: true, marks }), [shape, value, marks]);
   return (
@@ -605,12 +663,12 @@ export function SegmentedControl({
                   : "top-[calc(-3px-var(--thumb-fit))] gap-0.5 p-[3px]",
               )}
             >
-              <TrackContext value={lens}>{children}</TrackContext>
+              <TrackContext value={lens}>{segments}</TrackContext>
             </span>
           </span>
         </span>
       </span>
-      <TrackContext value={track}>{children}</TrackContext>
+      <TrackContext value={track}>{segments}</TrackContext>
     </ToggleGroupPrimitive>
   );
 }

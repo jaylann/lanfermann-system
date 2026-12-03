@@ -37,6 +37,8 @@ export type SelectOption<Value = string> = {
    * price, a unit, a code ("89 € / Monat", "EUR"). It shows in the list and in the trigger.
    */
   detail?: ReactNode;
+  /** It shows, but cannot be chosen. */
+  disabled?: boolean;
 };
 
 /** A labelled group of options, as Base UI's `items` accepts it. */
@@ -47,8 +49,15 @@ export type SelectOptionGroup<Value = string> = {
 
 type Options = ReadonlyArray<SelectOption<unknown>>;
 
+/** What a root's `items` can be, read without the type of its values. */
+type Items =
+  Readonly<Record<string, ReactNode>> | Options | ReadonlyArray<SelectOptionGroup<unknown>>;
+
 // Lets the trigger and the items look up an option's icon without it being passed twice.
 const OptionsContext = createContext<Options | undefined>(undefined);
+
+/** The root's `items` as given, for a list that is not written out (`SelectContent`). */
+const ItemsContext = createContext<Items | undefined>(undefined);
 
 /** Whether several options can be chosen: their rows then carry the tick, not the disc. */
 const MultipleContext = createContext(false);
@@ -71,7 +80,9 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
 > & {
   /**
    * What can be chosen: `{ value, label, icon? }` objects (or groups of them), or a
-   * `{ value: label }` record. The trigger shows the chosen option's label, and its icon.
+   * `{ value: label }` record. The trigger shows the chosen option's label, and its icon. A
+   * `SelectContent` without children lists them, and `value` and `onValueChange` take the type
+   * of their values.
    */
   items?:
     | Record<string, ReactNode>
@@ -81,8 +92,9 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
 
 /**
  * One value out of a list that is too long for radios (more than five or so). Pass `items` to the
- * root so the trigger can show the label of the chosen value. For very long lists, or when
- * people know what they are looking for, a combobox is the better tool.
+ * root so the trigger can show the label of the chosen value; a `SelectContent` left empty then
+ * lists them by itself. For very long lists, or when people know what they are looking for, a
+ * combobox is the better tool.
  */
 export function Select<Value, Multiple extends boolean | undefined = false>({
   items,
@@ -91,9 +103,11 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
   const options = useMemo(() => flattenOptions(items), [items]);
   return (
     <OptionsContext value={options}>
-      <MultipleContext value={props.multiple === true}>
-        <SelectPrimitive.Root items={items} {...props} />
-      </MultipleContext>
+      <ItemsContext value={items}>
+        <MultipleContext value={props.multiple === true}>
+          <SelectPrimitive.Root items={items} {...props} />
+        </MultipleContext>
+      </ItemsContext>
     </OptionsContext>
   );
 }
@@ -237,6 +251,10 @@ export type SelectContentProps = SelectPrimitive.Popup.Props &
 /**
  * The list, as a sheet that grows out of the trigger and is at least as wide. It opens below the
  * trigger like a menu (`alignItemWithTrigger` is off by default, unlike in Base UI).
+ *
+ * Without children it lists the root's `items` itself: a `SelectItem` per option, in order, and
+ * each group under its `SelectGroupLabel`. Write the rows out instead where a row needs more than
+ * its option says, or a `SelectSeparator`.
  */
 export function SelectContent({
   className,
@@ -245,8 +263,10 @@ export function SelectContent({
   sideOffset = 6,
   alignOffset,
   alignItemWithTrigger = false,
+  children,
   ...props
 }: SelectContentProps) {
+  const items = useContext(ItemsContext);
   const ground = useGround();
   const groundMode = useGroundMode();
   return (
@@ -275,9 +295,45 @@ export function SelectContent({
             className,
           )}
           {...props}
-        />
+        >
+          {children ?? (items === undefined ? null : listedRows(items))}
+        </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
+  );
+}
+
+function isRecord(items: Items): items is Readonly<Record<string, ReactNode>> {
+  return !Array.isArray(items);
+}
+
+/** One row of a list that is not written out. */
+function listedRow(option: SelectOption<unknown>, index: number) {
+  return (
+    <SelectItem key={index} value={option.value} disabled={option.disabled}>
+      {option.label}
+    </SelectItem>
+  );
+}
+
+/** The rows of a list that is not written out, in the order of the root's `items`. */
+function listedRows(items: Items): ReactNode {
+  if (isRecord(items)) {
+    return Object.entries(items).map(([value, label]) => (
+      <SelectItem key={value} value={value}>
+        {label}
+      </SelectItem>
+    ));
+  }
+  return items.map((item: SelectOption<unknown> | SelectOptionGroup<unknown>, index) =>
+    isGroup(item) ? (
+      <SelectGroup key={index}>
+        <SelectGroupLabel>{item.value}</SelectGroupLabel>
+        {item.items.map(listedRow)}
+      </SelectGroup>
+    ) : (
+      listedRow(item, index)
+    ),
   );
 }
 

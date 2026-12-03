@@ -594,6 +594,8 @@ export {
 export {
   Segment,
   SegmentedControl,
+  type SegmentedControlItemsProps,
+  type SegmentedControlOption,
   type SegmentedControlProps,
   type SegmentProps,
 } from "./components/segmented-control/segmented-control";

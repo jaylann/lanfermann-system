@@ -9,6 +9,7 @@ import {
   ScissorIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
@@ -19,6 +20,8 @@ import {
   SelectGroup,
   SelectGroupLabel,
   SelectItem,
+  type SelectOption,
+  type SelectOptionGroup,
   SelectSeparator,
   SelectTrigger,
 } from "./select";
@@ -324,6 +327,123 @@ export const KeyboardMultiple: Story = {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
       await expect(trigger).toHaveTextContent("Bäckerei, Metzgerei");
+    });
+  },
+};
+
+/** The windows a page shows its figures for, kept as its own type. */
+type Range = "7t" | "30t" | "90t" | "jahr";
+
+const RANGES: ReadonlyArray<SelectOption<Range>> = [
+  { value: "7t", label: "Letzte 7 Tage" },
+  { value: "30t", label: "Letzte 30 Tage" },
+  { value: "90t", label: "Letzte 90 Tage" },
+  { value: "jahr", label: "Dieses Jahr" },
+];
+
+function RangeSelect() {
+  const [range, setRange] = useState<Range>("30t");
+  return (
+    <Select
+      items={RANGES}
+      value={range}
+      onValueChange={(next) => {
+        if (next !== null) setRange(next);
+      }}
+      defaultOpen
+      modal={false}
+    >
+      <SelectTrigger aria-label="Zeitraum" className="w-56" />
+      <SelectContent />
+    </Select>
+  );
+}
+
+/**
+ * A list that is not written out: `SelectContent` without children lists the root's `items`,
+ * and `value` and `onValueChange` take the page's own type (`Range`).
+ */
+export const FromItems: Story = { render: () => <RangeSelect /> };
+
+/** What an alert can watch, by where it comes from. */
+const SIGNALS: ReadonlyArray<SelectOptionGroup> = [
+  {
+    value: "Website",
+    items: [
+      { value: "besuche", label: "Besuche" },
+      { value: "absprung", label: "Absprungrate" },
+      { value: "ladezeit", label: "Ladezeit", disabled: true },
+    ],
+  },
+  {
+    value: "Shop",
+    items: [
+      { value: "umsatz", label: "Umsatz" },
+      { value: "bestellungen", label: "Bestellungen" },
+    ],
+  },
+];
+
+/**
+ * Groups listed the same way, each under its label; an option marked `disabled` shows, but
+ * cannot be chosen.
+ */
+export const FromItemsGrouped: Story = {
+  render: () => (
+    <Select items={SIGNALS} defaultValue="umsatz" defaultOpen modal={false}>
+      <SelectTrigger aria-label="Messwert" className="w-56" />
+      <SelectContent />
+    </Select>
+  ),
+};
+
+/**
+ * As a test: an empty `SelectContent` lists the root's `items` in order, under their groups'
+ * labels; an option marked `disabled` cannot be chosen; and a choice stands in the trigger.
+ */
+export const FromItemsListed: Story = {
+  render: () => (
+    <Select items={SIGNALS} defaultValue="umsatz" modal={false}>
+      <SelectTrigger aria-label="Messwert" className="w-56" />
+      <SelectContent />
+    </Select>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const trigger = canvas.getByRole("combobox", { name: "Messwert" });
+    const list = () => screen.getByRole("listbox");
+    const option = (name: string) => within(list()).getByRole("option", { name });
+
+    await step("The list holds the items in order, under their groups' labels", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(list()).toBeVisible());
+      const names = within(list())
+        .getAllByRole("option")
+        .map((row) => row.textContent);
+      await expect(names).toEqual([
+        "Besuche",
+        "Absprungrate",
+        "Ladezeit",
+        "Umsatz",
+        "Bestellungen",
+      ]);
+      const groups = within(list()).getAllByRole("group");
+      await expect(groups).toHaveLength(2);
+      await expect(groups[0]).toHaveAccessibleName("Website");
+      await expect(groups[1]).toHaveAccessibleName("Shop");
+      await expect(option("Umsatz")).toHaveAttribute("aria-selected", "true");
+    });
+
+    await step("An option marked disabled cannot be chosen", async () => {
+      await expect(option("Ladezeit")).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(option("Ladezeit"));
+      await expect(list()).toBeVisible();
+      await expect(trigger).toHaveTextContent("Umsatz");
+    });
+
+    await step("A choice closes the list and stands in the trigger", async () => {
+      await userEvent.click(option("Bestellungen"));
+      await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+      await expect(trigger).toHaveTextContent("Bestellungen");
     });
   },
 };
