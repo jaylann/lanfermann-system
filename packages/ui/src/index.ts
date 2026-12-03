@@ -776,6 +776,7 @@ export {
   type TabsProps,
 } from "./components/tabs/tabs";
 export { Muted, type MutedProps, Text, type TextProps } from "./components/text/text";
+export { TextField, type TextFieldProps } from "./components/text-field/text-field";
 export { Textarea, type TextareaProps } from "./components/textarea/textarea";
 export {
   ThemeMenuItems,
