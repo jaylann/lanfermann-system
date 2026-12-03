@@ -143,6 +143,13 @@ export const Keyboard: Story = {
     const open = async () => {
       await userEvent.click(trigger);
       await screen.findByRole("alertdialog", { name: words.title });
+      // Past its first frame, which is drawn see-through before it fades in.
+      await waitFor(() => expect(dialog()).not.toHaveAttribute("data-starting-style"));
+    };
+    /** Open, and not on its way out. */
+    const staysOpen = async () => {
+      await expect(dialog()).toHaveAttribute("data-open");
+      await expect(dialog()).not.toHaveAttribute("data-ending-style");
     };
 
     await step("It opens with the focus on the way back", async () => {
@@ -152,7 +159,7 @@ export const Keyboard: Story = {
 
     await step("A click beside it leaves it open", async () => {
       await userEvent.click(document.body);
-      await expect(dialog()).toBeVisible();
+      await staysOpen();
     });
 
     await step("Escape is the cancel, and the focus goes back to the trigger", async () => {
@@ -174,7 +181,7 @@ export const Keyboard: Story = {
     await step("While it runs, Escape and the way back are refused", async () => {
       await userEvent.keyboard("{Escape}");
       await fireEvent.click(key("Abbrechen"));
-      await expect(dialog()).toBeVisible();
+      await staysOpen();
       await expect(key(words.action)).toHaveFocus();
       await expect(key(words.action)).toHaveAttribute("aria-busy", "true");
     });
