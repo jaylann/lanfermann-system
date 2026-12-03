@@ -443,9 +443,9 @@ const german = {
   },
   shortcut: {
     /**
-     * What stands on a key where it is a word: the keyboards that are not Apple's print them in
-     * their language (Strg and Entf on a German one). An Apple keyboard prints symbols (⌘ ⌥ ⌦),
-     * which are the same in every language.
+     * Written on the keys of a `Shortcut` (and of a menu row's `shortcut`) where a keyboard that
+     * is not Apple's prints a word: „Strg K“, „Entf“. An Apple keyboard's symbols (⌘ ⌥ ⌦) are
+     * no words and stay out of the table.
      */
     caps: {
       ctrl: "Strg",
@@ -454,7 +454,7 @@ const german = {
       esc: "Esc",
       space: "Leertaste",
     },
-    /** What a key is called when it is read out. */
+    /** What assistive tech hears for each key of a `Shortcut`: „Steuerung K“. */
     names: {
       /** ⌘, `mod` on an Apple keyboard. */
       command: "Befehlstaste",

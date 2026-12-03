@@ -88,10 +88,9 @@ describe("ShortcutList", () => {
 
   it("puts „oder“ between keys that do the same, in the provider's language", () => {
     const only = [{ items: [{ label: "Löschen", keys: ["delete", "backspace"] }] }];
-    expect(renderToStaticMarkup(<ShortcutList groups={only} />)).toMatch(/<span[^>]*>oder<\/span>/);
-    expect(renderToStaticMarkup(english(<ShortcutList groups={only} />))).toMatch(
-      /<span[^>]*>or<\/span>/,
-    );
+    const joiner = (word: string) => new RegExp(`<span data-slot="shortcut-list-or"[^>]*>${word}<`);
+    expect(renderToStaticMarkup(<ShortcutList groups={only} />)).toMatch(joiner("oder"));
+    expect(renderToStaticMarkup(english(<ShortcutList groups={only} />))).toMatch(joiner("or"));
     // A list of one shortcut has no word between keys, and no heading without a title.
     const single = renderToStaticMarkup(
       <ShortcutList groups={[{ items: [{ label: "Suchen", keys: "/" }] }]} />,

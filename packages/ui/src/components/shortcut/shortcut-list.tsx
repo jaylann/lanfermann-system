@@ -84,7 +84,11 @@ export function ShortcutList({
                 <dd data-slot="shortcut-list-keys" className="flex shrink-0 items-center gap-2">
                   {alternatives(item.keys).map((keys, alternative) => (
                     <Fragment key={`${alternative}:${keys}`}>
-                      {alternative > 0 && <span className="text-sm text-fg-muted">{or}</span>}
+                      {alternative > 0 && (
+                        <span data-slot="shortcut-list-or" className="text-sm text-fg-muted">
+                          {or}
+                        </span>
+                      )}
                       <Shortcut keys={keys} platform={platform} locale={locale} />
                     </Fragment>
                   ))}
