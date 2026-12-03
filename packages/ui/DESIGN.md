@@ -932,6 +932,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   Strg K elsewhere) and reads the same on the server and in the browser until it has looked,
   so nothing jumps on load. `useShortcut` listens for one, and keeps out of the way while
   someone types in a field.
+- **Controls that step aside** while nobody uses them, over a picture, a video or a slide that
+  is presented, follow `useActivity(ms)`: there at first and after every pointer move, press,
+  touch or key, gone `ms` later. The player's bar is one (2.5 seconds). A page that decides
+  itself what counts (a clicker's steps should not bring the bar back over the slide) turns the
+  listening off (`listen: false`) and calls `wake`.
 - **Chip** is something that was chosen and can be taken away again: an applied filter, a value
   in a field, a recipient. It is a plug, raised with an edge and without a shadow of its own;
   a state that is only read is a `Badge`. Its key is named after it ("Bezahlt entfernen") and
