@@ -153,6 +153,30 @@ export const SmallAmounts: Story = {
   ),
 };
 
+// Visitors per minute over the last half hour on a quiet site: mostly none or one.
+const halfHour = [
+  0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
+].map((besucher, index) => ({ minute: `14:${String(index + 2).padStart(2, "0")}`, besucher }));
+
+/**
+ * Counts: `integer` marks the axis in whole visitors (0, 1, 2), where it would otherwise count
+ * them in halves. A `format` without decimals asks for it too.
+ */
+export const Counts: Story = {
+  render: () => (
+    <BarChart
+      className="w-[42rem] max-w-full"
+      label="Besucher pro Minute"
+      tone="accent"
+      height={160}
+      data={halfHour}
+      x="minute"
+      series={[{ key: "besucher", label: "Besucher" }]}
+      integer
+    />
+  ),
+};
+
 const serviceDays = serviceCostDays();
 const dayOfMonth = (row: { tag: string }) => `${Number(row.tag.slice(8))}.`;
 

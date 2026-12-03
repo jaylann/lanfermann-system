@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { axisDigits, axisOptions, chartFormat } from "./format";
+import { axisDigits, axisOptions, chartFormat, writesWhole } from "./format";
 import { valueAxis } from "./scale";
 
 const euro = { style: "currency", currency: "EUR" } as const;
@@ -170,5 +170,22 @@ describe("the labels of an axis", () => {
     expect(chartFormat("de-DE", { ...euro, maximumFractionDigits: 0 }).value(1234.5)).toMatch(
       /^1\.235/,
     );
+  });
+});
+
+describe("whole numbers by their format", () => {
+  it("are what a format without decimals writes", () => {
+    expect(writesWhole({ maximumFractionDigits: 0 })).toBe(true);
+    expect(writesWhole({ ...euro, maximumFractionDigits: 0 })).toBe(true);
+  });
+
+  it("are not asked for by a format with decimals, or by none", () => {
+    expect(writesWhole(undefined)).toBe(false);
+    expect(writesWhole(euro)).toBe(false);
+    expect(writesWhole({ maximumFractionDigits: 1 })).toBe(false);
+  });
+
+  it("are not whole percents, which are hundredths", () => {
+    expect(writesWhole({ ...percent, maximumFractionDigits: 0 })).toBe(false);
   });
 });

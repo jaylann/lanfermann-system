@@ -21,14 +21,32 @@ export function extent(values: Iterable<number | null | undefined>): [number, nu
 /**
  * A round step for marking `span` with about `count` lines: 1, 2, 2.5 or 5 times a power of ten.
  * 2.5 keeps quarters (0, 250, 500, 750) where 2 would give five lines and 5 only three.
+ *
+ * With `integer` the values are counts, and a line between two whole numbers would mark what
+ * nobody can count: the step is 1 at the least, and 2.5 only where it stays whole (25, 250).
+ * Where it would not, the step goes on to 5, never down to 2, so the lines stay as few as asked.
  */
-export function niceStep(span: number, count: number): number {
+export function niceStep(
+  span: number,
+  count: number,
+  { integer = false }: { integer?: boolean } = {},
+): number {
   if (!(span > 0) || !(count > 0)) return 1;
   const raw = span / count;
+  if (integer && raw <= 1) return 1;
   const power = 10 ** Math.floor(Math.log10(raw));
   const fraction = raw / power;
+  const quarter = !integer || Number.isInteger(2.5 * power);
   const nice =
-    fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+    fraction <= 1
+      ? 1
+      : fraction <= 2
+        ? 2
+        : fraction <= 2.5 && quarter
+          ? 2.5
+          : fraction <= 5
+            ? 5
+            : 10;
   return nice * power;
 }
 
@@ -47,6 +65,11 @@ export type ValueAxisOptions = {
    * line may float, but a line of amounts that starts at zero tells the truth about their size.
    */
   zero?: boolean;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the lines then stand on
+   * whole numbers only, one apart at the least. A top of 1 is marked 0 and 1, not in quarters.
+   */
+  integer?: boolean;
 };
 
 /**
@@ -56,7 +79,7 @@ export type ValueAxisOptions = {
  */
 export function valueAxis(
   range: [number, number] | undefined,
-  { count = 4, zero = true }: ValueAxisOptions = {},
+  { count = 4, zero = true, integer = false }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -73,7 +96,7 @@ export function valueAxis(
       high += pad;
     }
   }
-  const step = niceStep(high - low, count);
+  const step = niceStep(high - low, count, { integer });
   const start = Math.floor(low / step + 1e-9) * step;
   const end = Math.ceil(high / step - 1e-9) * step;
   const ticks: number[] = [];

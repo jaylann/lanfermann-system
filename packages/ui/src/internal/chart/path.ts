@@ -42,6 +42,19 @@ export function runs(points: readonly MaybePoint[]): Point[][] {
   return result;
 }
 
+/**
+ * The places of the points no line reaches: a value with a gap or the end of the series on
+ * either side, such as the one month that has a figure. A line draws each as a line of no
+ * length, a dot only as wide as the line, so a chart marks them with a dot of their own.
+ */
+export function lonePoints(points: readonly MaybePoint[]): { index: number; point: Point }[] {
+  const lone: { index: number; point: Point }[] = [];
+  points.forEach((point, index) => {
+    if (point && !points[index - 1] && !points[index + 1]) lone.push({ index, point });
+  });
+  return lone;
+}
+
 const sign = (value: number) => (value < 0 ? -1 : value > 0 ? 1 : 0);
 
 /**

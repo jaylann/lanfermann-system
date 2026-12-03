@@ -89,6 +89,34 @@ export const InACard: Story = {
   },
 };
 
+const sentAll: FunnelStep[] = [
+  { name: "Angebot erstellt", value: 42 },
+  { name: "Angebot gesendet", value: 42 },
+  { name: "Angebot angesehen", value: 35 },
+  { name: "Angebot angenommen", value: 19 },
+];
+
+/**
+ * A step that kept everyone: every quote written was sent. „100 %“ widens the column of rates
+ * for all steps, so it still ends where the bars end, inside the card.
+ */
+export const KeptEveryone: Story = {
+  name: "Kept everyone",
+  parameters: { visual: { viewport: { width: 560, height: 400 } } },
+  render: () => (
+    <Card className="w-[30rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Vom Angebot zum Auftrag
+        </Heading>
+      </CardBar>
+      <div className="px-5 py-4">
+        <Funnel aria-label="Vom Angebot zum Auftrag" data={sentAll} />
+      </div>
+    </Card>
+  ),
+};
+
 /** On a phone, the counts keep their room and the names give way. */
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 320 }, motion: [] } },

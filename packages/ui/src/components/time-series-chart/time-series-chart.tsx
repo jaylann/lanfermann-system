@@ -14,11 +14,18 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { type Shape, useMorph } from "@/internal/chart/morph";
-import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
+import {
+  areaPath,
+  type Curve,
+  linePath,
+  lonePoints,
+  type MaybePoint,
+  SIZE,
+} from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
@@ -36,7 +43,10 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 export type TimeSeriesChartSeries<Row> = {
-  /** The field of a row that holds this series' value. A missing value is a gap. */
+  /**
+   * The field of a row that holds this series' value. A missing value is a gap; a value with a
+   * gap on either side, or the only one, is drawn as a dot, since no line reaches it.
+   */
   key: keyof Row & string;
   /** Its name, in the legend, the readout and the table. */
   label: string;
@@ -92,6 +102,12 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options: `{ style: "currency", currency: "EUR" }`. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the value axis then
+   * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
+   */
+  integer?: boolean;
   locale?: string;
   /** What one point stands for. Read from the data when left out. */
   interval?: TimeInterval;
@@ -156,6 +172,7 @@ export function TimeSeriesChart<Row>({
   curve = "smooth",
   tone = "neutral",
   format,
+  integer = writesWhole(format),
   locale,
   interval: intervalProp,
   height = 240,
@@ -229,10 +246,10 @@ export function TimeSeriesChart<Row>({
     const values: (number | null)[] = [];
     for (const entry of shown) for (const { row } of rows) values.push(value(row, entry.key));
     if (target) values.push(target.value);
-    return valueAxis(extent(values), { zero: zero || area, count: height < 160 ? 3 : 4 });
+    return valueAxis(extent(values), { zero: zero || area, count: height < 160 ? 3 : 4, integer });
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, series, hidden, target, zero, area, height]);
+  }, [rows, series, hidden, target, zero, area, height, integer]);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -253,6 +270,11 @@ export function TimeSeriesChart<Row>({
     [rows, xs, series, hidden, axis, curve],
   );
   useMorph(svg, shapes);
+  // The points no line reaches (the one month with a figure, a value between two gaps): each is
+  // drawn as a dot of its own, as a line would show it only as wide as itself.
+  const lone = drawn.flatMap((entry, order) =>
+    lonePoints(shapes[order]?.points ?? []).map(({ index, point }) => ({ entry, index, point })),
+  );
 
   const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
   const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
@@ -553,6 +575,49 @@ export function TimeSeriesChart<Row>({
               <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
                 {target.label}
               </span>
+            </div>
+          )}
+
+          {/* The pointer's flat dot with its ring of the ground, uncovered with the lines. The
+              layer stands with them, so a dot that joins later fades in rather than drawing in.
+              It lies over the target's line, as the series' lines do. */}
+          {rows.length > 0 && (
+            <div
+              aria-hidden
+              className={cn(
+                lane,
+                "transition-opacity spring-settle",
+                pending && "opacity-45",
+                drawIn && "chart-draw",
+              )}
+            >
+              {lone.map(({ entry, index, point }) => (
+                // Across, a dot stands at once where its moment is, as the line's points and the
+                // time labels do; only its height glides, as the line re-forms.
+                <div
+                  key={`${entry.key}:${times[index] ?? index}`}
+                  className={cn(
+                    lane,
+                    "transition-opacity spring-settle in-data-live:starting:opacity-0",
+                  )}
+                  style={laneAt(point.x)}
+                >
+                  <div
+                    className={cn(
+                      lane,
+                      "transition-[translate] spring-settle motion-reduce:transition-none",
+                    )}
+                    style={laneAt(undefined, 1 - point.y)}
+                  >
+                    <span
+                      data-series={entry.key}
+                      data-shape="dot"
+                      className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
+                      style={{ backgroundColor: colorOf(entry) }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 

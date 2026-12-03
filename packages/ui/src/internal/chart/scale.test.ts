@@ -64,6 +64,51 @@ describe("a value axis", () => {
   });
 });
 
+describe("a value axis of whole numbers", () => {
+  it.each<[top: number, ticks: number[]]>([
+    [0, [0, 1]],
+    [1, [0, 1]],
+    [3, [0, 1, 2, 3]],
+    [7, [0, 2, 4, 6, 8]],
+    [10, [0, 5, 10]],
+    [24, [0, 10, 20, 30]],
+  ])("marks a top of %s with %j", (top, ticks) => {
+    expect(valueAxis([0, top], { integer: true }).ticks).toEqual(ticks);
+  });
+
+  it("never steps by less than one, in fewer lines too", () => {
+    expect(valueAxis([0, 1], { integer: true, count: 3 }).ticks).toEqual([0, 1]);
+    expect(valueAxis([0, 2], { integer: true, count: 3 }).ticks).toEqual([0, 1, 2]);
+  });
+
+  it("goes on to five where two and a half would not be whole", () => {
+    expect(niceStep(10, 4, { integer: true })).toBe(5);
+    expect(niceStep(9, 4, { integer: true })).toBe(5);
+    expect(niceStep(10, 4)).toBe(2.5);
+  });
+
+  it("keeps the quarter where it is whole", () => {
+    expect(niceStep(100, 4, { integer: true })).toBe(25);
+    expect(valueAxis([0, 100], { integer: true }).ticks).toEqual([0, 25, 50, 75, 100]);
+  });
+
+  it("stands on whole numbers below zero and around a value of its own", () => {
+    for (const ticks of [
+      valueAxis([-3, 7], { integer: true }).ticks,
+      valueAxis([1, 1], { integer: true, zero: false }).ticks,
+      valueAxis([5, 5], { integer: true, zero: false }).ticks,
+      valueAxis([0.2, 1.4], { integer: true }).ticks,
+    ]) {
+      expect(ticks.every(Number.isInteger)).toBe(true);
+      expect(ticks.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("changes nothing for amounts large enough to count in whole steps anyway", () => {
+    expect(valueAxis([1200, 12_480], { integer: true })).toEqual(valueAxis([1200, 12_480]));
+  });
+});
+
 describe("shares and places", () => {
   it("puts a value on its domain", () => {
     expect(share(5, [0, 10])).toBe(0.5);

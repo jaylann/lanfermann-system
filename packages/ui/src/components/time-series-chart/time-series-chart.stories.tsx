@@ -9,7 +9,15 @@ import { Segment, SegmentedControl } from "@/components/segmented-control/segmen
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
-import { costDays, requestHours, revenueDays, revenueMonths, visitDays } from "./story-data";
+import {
+  costDays,
+  firstRevenueMonths,
+  requestHours,
+  revenueDays,
+  revenueDaysWithGaps,
+  revenueMonths,
+  visitDays,
+} from "./story-data";
 import { TimeSeriesChart } from "./time-series-chart";
 
 const meta = {
@@ -628,9 +636,27 @@ export const EmptyKeyboard: Story = {
   },
 };
 
-/** The first day of a new account: one value is a point, not an empty plot. */
+/**
+ * Two years of months in which only November has a figure: no line reaches it, so it is a dot,
+ * the pointer's flat dot with its ring of the ground, uncovered with the lines.
+ */
 export const OnePoint: Story = {
   name: "One point",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Monat"
+      data={firstRevenueMonths()}
+      x="monat"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+};
+
+/** The first day of a new account: its one value is a dot, and the keys and the pointer read it. */
+export const OnePointKeyboard: Story = {
+  name: "One point, keyboard",
   render: () => (
     <TimeSeriesChart
       className="w-[42rem] max-w-full"
@@ -641,9 +667,51 @@ export const OnePoint: Story = {
       format={euro}
     />
   ),
-  play: async ({ canvasElement }) => {
-    const line = canvasElement.querySelector('path[data-shape="line"]');
-    // A line of no length, which its round caps draw as a dot; a move alone would draw nothing.
-    await expect(line?.getAttribute("d")).toMatch(/^M([\d.]+),([\d.]+)L\1,\2$/);
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+
+    await step("The value is a dot", async () => {
+      await expect(canvasElement.querySelector('[data-shape="dot"]')).not.toBeNull();
+      const line = canvasElement.querySelector('path[data-shape="line"]');
+      // Under it, a line of no length, which its round caps draw only as wide as the line.
+      await expect(line?.getAttribute("d")).toMatch(/^M([\d.]+),([\d.]+)L\1,\2$/);
+    });
+
+    await step("The keyboard reads it and says it", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(readout()).toHaveTextContent("Fr., 20. Nov."));
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        /^Fr\., 20\. Nov\.: Umsatz .+ €$/,
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+    });
+
+    await step("The pointer reads it anywhere in the plot", async () => {
+      await userEvent.hover(plot);
+      await waitFor(() => expect(readout()).toHaveTextContent("Fr., 20. Nov."));
+    });
   },
+};
+
+/**
+ * Days the till sent nothing are gaps in the line; a day with a figure between two of them is
+ * a dot in the series' colour, since no line reaches it.
+ */
+export const PointsBetweenGaps: Story = {
+  name: "Points between gaps",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      tone="accent"
+      data={revenueDaysWithGaps()}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
 };

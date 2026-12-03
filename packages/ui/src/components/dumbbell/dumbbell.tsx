@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type KeyboardEvent, useMemo, useState } from "react";
 
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, share, valueAxis } from "@/internal/chart/scale";
@@ -30,6 +30,12 @@ export type DumbbellProps = Omit<ComponentProps<"figure">, "children"> & {
   label: string;
   /** How values are written, as `Intl.NumberFormat` options. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the values are whole numbers (people, tickets, orders): the axis then marks whole
+   * numbers only, never a line between two. On where `format` writes no decimals
+   * (`maximumFractionDigits: 0`, not a percent).
+   */
+  integer?: boolean;
   locale?: string;
   /** The largest rise first. By default the rows keep the order given. */
   sort?: boolean;
@@ -69,6 +75,7 @@ export function Dumbbell({
   labels,
   label,
   format,
+  integer = writesWhole(format),
   locale,
   sort = false,
   tone = "neutral",
@@ -102,8 +109,9 @@ export function Dumbbell({
     return list;
   }, [data, sort]);
   const axis = useMemo(
-    () => valueAxis(extent(data.flatMap((item) => [item.from, item.to])), { zero, count: 4 }),
-    [data, zero],
+    () =>
+      valueAxis(extent(data.flatMap((item) => [item.from, item.to])), { zero, count: 4, integer }),
+    [data, zero, integer],
   );
   const at = (value: number) => share(value, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
