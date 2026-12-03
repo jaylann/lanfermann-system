@@ -1,5 +1,7 @@
-import { createElement, type ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { cloneElement, createElement, type ReactElement, type ReactNode, Suspense } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderAs } from "./render-as";
 
@@ -48,5 +50,77 @@ describe("renderAs", () => {
     (propsOf(link).ref as (node: unknown) => void)(node);
     expect(ours.current).toBe(node);
     expect(theirs.current).toBe(node);
+  });
+
+  describe("with an element that arrives as a lazy node", () => {
+    /**
+     * What React's server renderer sends to the browser for an element a Server Component made,
+     * once a client prop is large: `_init(_payload)` gives the element, or throws while it is on
+     * its way. React's types call it an element.
+     */
+    const lazyNode = (init: () => unknown) =>
+      ({
+        $$typeof: Symbol.for("react.lazy"),
+        _payload: undefined,
+        _init: init,
+      }) as unknown as ReactElement;
+    const Router = (props: Props) => createElement("a", { ...props, "data-router": "" });
+    const markup = async (node: ReactNode) => {
+      const { prelude } = await prerender(createElement(Suspense, { fallback: "Lädt" }, node));
+      return new Response(prelude).text();
+    };
+
+    it("renders it with the part's props, the element's own winning", () => {
+      const lazy = lazyNode(() => createElement(Router, { href: "/app/kanaele" }));
+      const html = renderToStaticMarkup(
+        renderAs("a", lazy, { href: "/kanaele", className: "row", children: "Kanäle" }),
+      );
+      expect(html).toContain('href="/app/kanaele"');
+      expect(html).toContain('class="row"');
+      expect(html).toContain('data-router=""');
+      expect(html).toContain(">Kanäle</a>");
+    });
+
+    it("waits for it while it is on its way, as React waits for a lazy child", async () => {
+      let tries = 0;
+      let arrived = false;
+      let arrival: Promise<void> | undefined;
+      const lazy = lazyNode(() => {
+        tries += 1;
+        if (arrived) return createElement(Router, { href: "/app/kanaele" });
+        // It arrives only after the first try has found it missing.
+        arrival ??= new Promise<void>((resolve) =>
+          setTimeout(() => {
+            arrived = true;
+            resolve();
+          }, 1),
+        );
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a pending lazy node throws its chunk, which React waits on
+        throw arrival;
+      });
+      const html = await markup(renderAs("a", lazy, { className: "row", children: "Kanäle" }));
+      expect(tries).toBeGreaterThan(1);
+      expect(html).toContain('href="/app/kanaele"');
+      expect(html).toContain(">Kanäle</a>");
+      expect(html).not.toContain("Lädt");
+    });
+
+    it("takes the props of what clones it, as a Base UI trigger does", () => {
+      const lazy = lazyNode(() => createElement(Router, { href: "/app/kanaele" }));
+      const link = renderAs("a", lazy, { className: "row", children: "Kanäle" });
+      const html = renderToStaticMarkup(
+        cloneElement(link as ReactElement<Props>, { "aria-describedby": "tipp" }),
+      );
+      expect(html).toContain('aria-describedby="tipp"');
+      expect(html).toContain('class="row"');
+      expect(html).toContain('href="/app/kanaele"');
+    });
+
+    it("says so when it resolves to something that is not an element", () => {
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+      const lazy = lazyNode(() => "Kanäle");
+      expect(() => renderToStaticMarkup(renderAs("a", lazy, {}))).toThrow(/React element/);
+      quiet.mockRestore();
+    });
   });
 });
