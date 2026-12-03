@@ -1,0 +1,262 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+
+import { QuoteList } from "./search-dock-sample";
+
+const meta = {
+  title: "Components/SearchDock",
+  parameters: {
+    layout: "fullscreen",
+    visual: {
+      viewport: { width: 900, height: 640 },
+      clip: "viewport",
+      target: '[data-slot="search-dock-item"]',
+    },
+  },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+const dock = '[data-slot="search-dock"]';
+/** What Enter on the words hands the page, in the `Keyboard` story. */
+const submitted = fn();
+
+/**
+ * A list of quotes with nothing searched for: the dock waits under the page, out of sight, and
+ * F (or `/`) raises it. On a touch screen a round key stands at the foot instead.
+ */
+export const Default: Story = {
+  render: () => <QuoteList />,
+};
+
+/**
+ * Open, with words typed and a filter on: the filter is a chip in the field, the suggestions
+ * stand above it (filters nearest the field, then the searches made before, then the quotes
+ * that match), and the count says what the list shows. Type and the dock grows to its
+ * suggestions; the count rolls.
+ */
+export const Open: Story = {
+  render: () => (
+    <QuoteList defaultOpen start={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }} />
+  ),
+  parameters: {
+    visual: {
+      motion: [{ name: "grow", click: '[data-slot="search-dock-input"]', type: "ster", frames: 8 }],
+    },
+  },
+};
+
+/** A filter's name and a colon: only its choices are suggested, and Tab takes the one meant. */
+export const FilterKey: Story = {
+  render: () => <QuoteList defaultOpen start={{ text: "status:", tokens: [] }} />,
+};
+
+/** Nothing typed: the searches made before, and the quick filters under the field. */
+export const Recent: Story = {
+  render: () => <QuoteList defaultOpen />,
+};
+
+/** The list is on its way: the search symbol gives way to the arc, and the count waits. */
+export const Busy: Story = {
+  render: () => <QuoteList defaultOpen busy start={{ text: "theke", tokens: [] }} />,
+};
+
+/**
+ * Closed while something is searched for: a pill at the foot says what, and how many it found.
+ * A press opens the dock again; the cross clears the search.
+ */
+export const Pill: Story = {
+  render: () => <QuoteList start={{ text: "mimi", tokens: [{ key: "status", value: "offen" }] }} />,
+  parameters: {
+    visual: {
+      target: '[data-slot="search-dock-pill-open"]',
+      motion: [
+        { name: "reopen", click: '[data-slot="search-dock-pill-open"]', frames: 8 },
+        { name: "clear", click: '[data-slot="search-dock-pill-clear"]', frames: 6 },
+      ],
+    },
+  },
+};
+
+/** Cut from the light sheet, for a page whose list stands on a dark ground. */
+export const Light: Story = {
+  render: () => (
+    <QuoteList ground="paper" defaultOpen start={{ text: "mu", tokens: [{ key: "overdue" }] }} />
+  ),
+};
+
+/** On a phone: no F, so a round key at the foot raises the dock, above the keyboard. */
+export const Phone: Story = {
+  render: () => <QuoteList trigger="always" className="p-3" />,
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 700 },
+      target: '[data-slot="search-dock-key"]',
+      motion: [{ name: "rise", click: '[data-slot="search-dock-key"]', frames: 8 }],
+    },
+  },
+};
+
+/**
+ * Rows ticked while a search is on: the action bar rises under the pill and the two stand in
+ * one stack. Untick the rows and the pill comes back down into the bar's place.
+ */
+export const WithActionBar: Story = {
+  render: () => (
+    <QuoteList
+      selectable
+      startSelected={["2026-0379"]}
+      start={{ text: "", tokens: [{ key: "overdue" }] }}
+    />
+  ),
+  parameters: {
+    visual: {
+      target: '[data-slot="action-bar-button"]',
+      motion: [
+        { name: "apart", click: 'tbody tr:nth-child(2) [data-slot="checkbox"]', frames: 10 },
+        { name: "together", click: '[data-slot="action-bar-clear"]', frames: 10 },
+      ],
+    },
+  },
+};
+
+/**
+ * The keyboard's way through: F opens, a filter's name and Tab turn a filter on, Enter searches
+ * and leaves the pill, Backspace takes the filter back, and Escape clears and then closes.
+ */
+export const Keyboard: Story = {
+  render: () => <QuoteList onSubmit={submitted} />,
+  play: async ({ canvasElement, step }) => {
+    submitted.mockClear();
+    const canvas = within(canvasElement);
+    const heading = canvas.getAllByRole("columnheader")[0] as HTMLElement;
+    heading.tabIndex = -1;
+    heading.focus();
+    // Closed, the dock is out of reach of assistive tech: the field is found by its slot.
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+
+    await step("F opens the dock and hands it the focus, without typing the F", async () => {
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("");
+      await expect(canvasElement.querySelector(dock)).toHaveAttribute("data-open");
+    });
+
+    await step("A filter's name and a colon offer only its choices", async () => {
+      await userEvent.type(input, "status:off");
+      await waitFor(() => expect(input).toHaveAttribute("aria-expanded", "true"));
+      const listId = input.getAttribute("aria-controls");
+      await expect(listId).toBeTruthy();
+      await expect(canvasElement.querySelector(`[id="${listId}"]`)).not.toBeNull();
+      await expect(canvas.getAllByRole("option")).toHaveLength(1);
+    });
+
+    await step("Tab turns the one choice on as a chip and clears the words", async () => {
+      await userEvent.keyboard("{Tab}");
+      await waitFor(() => expect(input).toHaveValue(""));
+      await expect(canvas.getByRole("group", { name: "Aktive Filter" })).toHaveTextContent(
+        "Status Offen",
+      );
+      await expect(input).toHaveFocus();
+    });
+
+    await step("Enter on words searches, closes the dock and leaves the pill", async () => {
+      await userEvent.type(input, "mimi{Enter}");
+      await waitFor(() => expect(submitted).toHaveBeenCalledTimes(1));
+      await expect(submitted).toHaveBeenCalledWith({
+        text: "mimi",
+        tokens: [{ key: "status", value: "offen" }],
+      });
+      await waitFor(() => expect(heading).toHaveFocus());
+      const pill = canvas.getByRole("button", { name: /Suche öffnen: „mimi“, Status Offen/ });
+      // It fades in: seen once its fade has begun to show it.
+      await waitFor(() => expect(pill).toBeVisible());
+    });
+
+    await step(
+      "The pill opens it again; Backspace at the start takes the filter back",
+      async () => {
+        await userEvent.click(canvas.getByRole("button", { name: /Suche öffnen: „mimi“/ }));
+        await waitFor(() => expect(input).toHaveFocus());
+        input.setSelectionRange(0, 0);
+        await userEvent.keyboard("{Backspace}");
+        await waitFor(() =>
+          expect(canvas.queryByRole("group", { name: "Aktive Filter" })).toBeNull(),
+        );
+        await expect(input).toHaveValue("mimi");
+      },
+    );
+
+    await step("Escape clears the words, and pressed again closes the dock", async () => {
+      await userEvent.keyboard("{Escape}");
+      await expect(input).toHaveValue("");
+      await expect(canvasElement.querySelector(dock)).toHaveAttribute("data-open");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(canvasElement.querySelector(dock)).not.toHaveAttribute("data-open"),
+      );
+    });
+  },
+};
+
+/**
+ * The keys rest where a letter means something else: in a field, with a command key held, and
+ * while a word is being composed. `/` opens the dock as F does.
+ */
+export const ShortcutGuards: Story = {
+  render: () => (
+    <>
+      <label className="absolute top-2 right-6 z-50 flex items-center gap-2 text-sm">
+        Notiz
+        <input data-slot="story-note" className="rounded-sm border border-line px-2" />
+      </label>
+      <QuoteList />
+    </>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const note = canvasElement.querySelector<HTMLInputElement>('[data-slot="story-note"]');
+    const shown = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+
+    await step("F in a field is a letter of the field", async () => {
+      note?.focus();
+      await userEvent.keyboard("f");
+      await expect(note).toHaveValue("f");
+      await expect(shown()).toBe(false);
+    });
+
+    await step("Ctrl+F and a composed key leave the dock closed", async () => {
+      note?.blur();
+      await userEvent.keyboard("{Control>}f{/Control}");
+      await expect(shown()).toBe(false);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", isComposing: true }));
+      await expect(shown()).toBe(false);
+    });
+
+    await step("`/` opens it", async () => {
+      await userEvent.keyboard("/");
+      await waitFor(() => expect(canvas.getByRole("combobox")).toHaveFocus());
+      await expect(canvas.getByRole("combobox")).toHaveValue("");
+    });
+  },
+};
+
+/** A press elsewhere closes the dock and keeps the search; the focus stays where it went. */
+export const FocusOut: Story = {
+  render: () => <QuoteList defaultOpen start={{ text: "theke", tokens: [] }} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole<HTMLInputElement>("combobox");
+    await step("The field has the focus, then a press lands on the list", async () => {
+      input.focus();
+      await userEvent.click(canvas.getAllByRole("columnheader")[0] as HTMLElement);
+      await waitFor(() =>
+        expect(canvasElement.querySelector(dock)).not.toHaveAttribute("data-open"),
+      );
+      await waitFor(() =>
+        expect(canvas.getByRole("button", { name: /Suche öffnen: „theke“/ })).toBeVisible(),
+      );
+    });
+  },
+};

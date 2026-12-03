@@ -43,6 +43,31 @@ const german = {
   searchField: {
     clear: "Suche leeren",
   },
+  searchDock: {
+    /** The name of the search as a landmark. */
+    label: "Suche",
+    placeholder: "Suchen",
+    /** The round key that opens it on a touch screen. */
+    open: "Suche öffnen",
+    /** The cross in the field: what is typed goes, the filters stay. */
+    clearText: "Eingabe leeren",
+    /** The cross on the closed pill: the words and every filter go. */
+    clearAll: "Suche aufheben",
+    /** The word after the count. */
+    found: "gefunden",
+    groupFilters: "Filter",
+    groupRecent: "Zuletzt gesucht",
+    groupItems: "Treffer",
+    quickFilters: "Schnellfilter",
+    filters: "Aktive Filter",
+    /** Said with the field while filters are on: how many, and how to reach them. */
+    filtersHint: (count: number) =>
+      `${count === 1 ? "Ein Filter" : `${count} Filter`} an. Am Anfang des Felds führt die Pfeiltaste nach links zu den Filtern.`,
+    /** Words in the page language's quotation marks. */
+    quote: (text: string) => `„${text}“`,
+    /** The name of the closed pill: what is searched for, and that a press opens it. */
+    pill: (search: string) => `Suche öffnen: ${search}`,
+  },
   banner: {
     close: "Hinweis schließen",
     tone: {
@@ -474,6 +499,23 @@ export const en: Messages = {
   },
   searchField: {
     clear: "Clear search",
+  },
+  searchDock: {
+    label: "Search",
+    placeholder: "Search",
+    open: "Open search",
+    clearText: "Clear text",
+    clearAll: "Clear search",
+    found: "found",
+    groupFilters: "Filters",
+    groupRecent: "Recent searches",
+    groupItems: "Results",
+    quickFilters: "Quick filters",
+    filters: "Active filters",
+    filtersHint: (count) =>
+      `${count === 1 ? "One filter" : `${count} filters`} on. At the start of the field, the left arrow key leads to the filters.`,
+    quote: (text) => `“${text}”`,
+    pill: (search) => `Open search: ${search}`,
   },
   banner: {
     close: "Close notice",
