@@ -281,16 +281,20 @@ const OFFER: StoryEntry = {
 };
 
 /**
- * A file on its way offers to stop: „Abbrechen“ at the top right, across from the mark, clear
- * of the symbol in the middle and of the bar, at a tile's width and at the small grid's. Stopped,
- * it says so over its picture, and the key that tries again comes as the stop fades.
+ * A file on its way offers to stop: a small x at the top right, across from the mark, clear of
+ * the symbol in the middle and of the bar, at a tile's width and at the small grid's. It shows
+ * under the pointer and with the keyboard (the `states` capture hovers the first tile). Stopped,
+ * the tile says so over its picture, and the key that tries again comes as the x fades.
  */
 export const Cancel: Story = {
   parameters: {
     visual: {
       viewport: { width: 720, height: 280 },
-      target: '[data-slot="file-tile-cancel"]',
-      motion: [{ name: "cancel", click: '[data-slot="file-tile-cancel"]', frames: 8 }],
+      target: '[data-slot="file-tile"]',
+      motion: [
+        { name: "show", hover: '[data-slot="file-tile"]', frames: 6 },
+        { name: "cancel", click: '[data-slot="file-tile-cancel"]', frames: 8 },
+      ],
     },
   },
   render: () => (
@@ -304,8 +308,8 @@ export const Cancel: Story = {
 };
 
 /**
- * As a test: Tab reaches the stop, which says whose upload it stops. Pressed, it hands the focus
- * to the key that tries again, and that one hands it back.
+ * As a test: Tab reaches the x, which shows while it has the focus and says whose upload it
+ * stops. Pressed, it hands the focus to the key that tries again, and that one hands it back.
  */
 export const CancelKeyboard: Story = {
   render: () => (
@@ -320,7 +324,10 @@ export const CancelKeyboard: Story = {
       name: "Hochladen von eingang_abends.webp abbrechen",
     });
     await expect(stop).toHaveFocus();
-    await expect(stop).toHaveTextContent("Abbrechen");
+    // No words on it: the name is for assistive tech alone.
+    await expect(stop.textContent).toBe("");
+    // Seen while it has the focus, not only under the pointer.
+    await waitFor(() => expect(getComputedStyle(stop).opacity).toBe("1"));
 
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(tile).toHaveAttribute("data-status", "error"));
@@ -330,6 +337,7 @@ export const CancelKeyboard: Story = {
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
     await expect(stop).toHaveFocus();
+    await waitFor(() => expect(getComputedStyle(stop).opacity).toBe("1"));
   },
 };
 
@@ -344,8 +352,9 @@ function fingerTarget(element: Element) {
 }
 
 /**
- * As a test: on a touch screen, in a tile of the small grid (8rem), the finger targets of the
- * stop and of the mark do not meet, so a press meant for one never reaches the other.
+ * As a test: on a touch screen the small x takes a press on the finger's target around it, and
+ * in a tile of the small grid (8rem) that target and the mark's do not meet, so a press meant
+ * for one never reaches the other.
  */
 export const CancelOnTouch: Story = {
   render: () => (
@@ -357,15 +366,31 @@ export const CancelOnTouch: Story = {
     const mark = canvasElement.querySelector('[data-slot="file-tile-mark"]');
     const stop = canvasElement.querySelector('[data-slot="file-tile-cancel"]');
     if (!mark || !stop) throw new Error("the tile has no mark or no stop");
-    await expect(getComputedStyle(stop, "::after").content).not.toBe("none");
+    const target = getComputedStyle(stop, "::after");
+    await expect(target.content).not.toBe("none");
+    await expect(target.width).toBe("44px");
+    await expect(target.height).toBe("44px");
     const markTarget = fingerTarget(mark);
     const stopTarget = fingerTarget(stop);
     await expect(stopTarget.left).toBeGreaterThanOrEqual(markTarget.right);
-    // „Abbrechen“ is not cut at this width.
-    const words = stop.querySelector("span");
-    if (!words) throw new Error("the stop has no words");
-    await expect(words.scrollWidth - words.clientWidth).toBeLessThanOrEqual(1);
   },
+};
+
+/**
+ * The small x and the mark as a tile shows them under the pointer, held shown on every tile for
+ * the picture (only in this story): a plug that reads on a photo and on the well, its middle
+ * across from the mark's, at a tile's width and at the small grid's.
+ */
+export const CancelShown: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 280 } } },
+  render: () => (
+    <div className="grid grid-cols-[repeat(2,11rem)_repeat(2,8rem)] items-start gap-3 [&_[data-slot=file-tile-cancel]]:opacity-100 [&_[data-slot=file-tile-mark]]:opacity-100">
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+    </div>
+  ),
 };
 
 /**

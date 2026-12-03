@@ -10,18 +10,26 @@ const stop = () => {};
 /** The cancel key of a rendered tile, or `undefined` where it has none. */
 const cancelKeyOf = (html: string) =>
   /<button[^>]*data-slot="file-tile-cancel"[^>]*>.*?<\/button>/.exec(html)?.[0];
+/** The key's own tag, without what it holds (the glyph inside is hidden from assistive tech). */
+const tagOf = (key: string | undefined) => /<button[^>]*>/.exec(key ?? "")?.[0] ?? "";
+/** The classes on the key itself. */
+const classesOf = (key: string | undefined) => /class="([^"]*)"/.exec(tagOf(key))?.[1]?.split(" ");
+/** The words a key shows: whatever is left without its markup. */
+const wordsOf = (key: string | undefined) => key?.replace(/<[^>]*>/g, "");
 
 describe("a file tile on its way", () => {
-  it("offers to stop with `onCancel`, and names whose upload the key stops", () => {
+  it("offers to stop with `onCancel`: a small x, named for whose upload it stops", () => {
     const key = cancelKeyOf(
       renderToStaticMarkup(
         <FileTile name="eingang_abends.webp" status="uploading" progress={0.4} onCancel={stop} />,
       ),
     );
-    expect(key).toContain('aria-label="Hochladen von eingang_abends.webp abbrechen"');
-    expect(key).toContain(">Abbrechen</span></button>");
-    expect(key).not.toContain("inert");
-    expect(key).not.toContain("aria-hidden");
+    expect(tagOf(key)).toContain('aria-label="Hochladen von eingang_abends.webp abbrechen"');
+    // No words on it: the kit's x, and the name for assistive tech alone.
+    expect(key).toContain('data-slot="glyph"');
+    expect(wordsOf(key)).toBe("");
+    expect(tagOf(key)).not.toContain("inert");
+    expect(tagOf(key)).not.toContain("aria-hidden");
   });
 
   it("speaks the provider's language", () => {
@@ -32,11 +40,11 @@ describe("a file tile on its way", () => {
         </LocaleProvider>,
       ),
     );
-    expect(key).toContain('aria-label="Cancel uploading hero.webp"');
-    expect(key).toContain(">Cancel</span></button>");
+    expect(tagOf(key)).toContain('aria-label="Cancel uploading hero.webp"');
+    expect(wordsOf(key)).toBe("");
   });
 
-  it("lets the caller's words name the key", () => {
+  it("lets the caller name the key, which still shows no words", () => {
     const key = cancelKeyOf(
       renderToStaticMarkup(
         <FileTile
@@ -47,25 +55,35 @@ describe("a file tile on its way", () => {
         />,
       ),
     );
-    expect(key).toContain(">hero.webp nicht hochladen</span></button>");
-    expect(key).not.toContain("aria-label");
+    expect(tagOf(key)).toContain('aria-label="hero.webp nicht hochladen"');
+    expect(wordsOf(key)).toBe("");
   });
 
-  it("keeps long words right of the mark, cut inside the key", () => {
-    const html = renderToStaticMarkup(
-      <FileTile
-        name="hero.webp"
-        status="uploading"
-        onCancel={stop}
-        cancelLabel="hero.webp nicht hochladen"
-      />,
+  it("shows the key under the pointer, with the keyboard, and always on a touch screen", () => {
+    const classes = classesOf(
+      cancelKeyOf(
+        renderToStaticMarkup(<FileTile name="hero.webp" status="uploading" onCancel={stop} />),
+      ),
     );
-    const key = cancelKeyOf(html);
-    expect(key).toContain("max-w-[calc(100%-2.375rem-var(--check-size)/2)]");
-    expect(key).toMatch(/<span class="block truncate">hero\.webp nicht hochladen<\/span>/);
-    // Not cut on the key itself: its overflow would clip the finger target around it.
-    expect(/<button[^>]*class="([^"]*)"/.exec(key ?? "")?.[1]).not.toContain("truncate");
-    // Drawn before the mark, so the mark would take a press where their finger targets met.
+    expect(classes).toContain("opacity-0");
+    for (const shown of [
+      "group-hover/tile:opacity-100",
+      "group-focus-visible/tile:opacity-100",
+      "focus:opacity-100",
+      "pointer-coarse:opacity-100",
+    ]) {
+      expect(classes).toContain(shown);
+    }
+    // A finger still finds it, and the keyboard sees where it is.
+    expect(classes).toContain("touch-target");
+    expect(classes).toContain("focus-visible:outline-accent");
+  });
+
+  it("draws the key before the mark", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="uploading" onCancel={stop} />,
+    );
+    // So the mark would take a press where their finger targets met.
     expect(html.indexOf('data-slot="file-tile-cancel"')).toBeLessThan(
       html.indexOf('data-slot="file-tile-mark"'),
     );

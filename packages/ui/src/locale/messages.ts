@@ -114,9 +114,10 @@ const german = {
   },
   fileTile: {
     retry: "Noch einmal versuchen",
-    /** The key that stops a file on its way. */
-    cancel: "Abbrechen",
-    /** The name of that key for assistive tech, which says whose upload it stops. */
+    /**
+     * The name of the x that stops a file on its way, for assistive tech, which says whose
+     * upload it stops.
+     */
     cancelName: (name: string) => `Hochladen von ${name} abbrechen`,
     folder: "Ordner",
     status: {
@@ -539,7 +540,6 @@ export const en: Messages = {
   },
   fileTile: {
     retry: "Try again",
-    cancel: "Cancel",
     cancelName: (name) => `Cancel uploading ${name}`,
     folder: "Folder",
     status: {
