@@ -32,9 +32,10 @@ const DepthContext = createContext(1);
  * is the 4px a list of subplaces keeps after its last row (room for that row's focus outline,
  * as its `pt-1` is for the first). Each row's link reaches over its whole item (`reach`), so
  * every strip of the tree belongs to the row above it: a drag that crosses it slowly never
- * hangs over something that takes nothing.
+ * hangs over something that takes nothing. Every entry is positioned, so something other than
+ * a `SideNavTreeItem` in a list of subplaces (a hint, a key) stands over the reach above it.
  */
-const touching = "flex flex-col *:pb-0.5";
+const touching = "flex flex-col *:relative *:pb-0.5";
 
 export type SideNavTreeProps = ComponentProps<"nav"> & {
   /** The name of the tree for assistive tech ("Ordner"). */

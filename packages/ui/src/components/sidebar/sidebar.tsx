@@ -627,7 +627,8 @@ function RowContent({
           data-slot="sidebar-brand-wordmark"
           // The word and the name are one thing, said once: by the name.
           aria-hidden
-          className={cn(brandWordmark, "min-w-0 flex-1")}
+          // A word wider than the row is cut, not pushed into the chevrons.
+          className={cn(brandWordmark, "min-w-0 flex-1 overflow-hidden")}
         >
           {wordmark}
         </span>
@@ -942,7 +943,8 @@ export type SidebarButtonProps = Omit<useRender.ComponentProps<"button">, "class
     wordmark?: ReactNode;
     /**
      * With `wordmark`: the brand as a symbol, shown on the rail in the symbols' column (a
-     * `Logomark size={20}`, a project's icon).
+     * `Logomark size={20}`, a project's icon). Without it, `media` stands there, so the rail
+     * never shows an empty row.
      */
     mark?: ReactNode;
   };
@@ -988,7 +990,7 @@ export function SidebarButton({
         </RowContent>
         {brand ? (
           <span data-slot="sidebar-brand-mark" aria-hidden className={brandMark}>
-            {mark}
+            {mark ?? media}
           </span>
         ) : null}
       </>

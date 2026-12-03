@@ -166,8 +166,8 @@ function WorkspaceMenu({ open = false }: { open?: boolean }) {
           ) : (
             <SidebarButton
               menu
-              wordmark={<Wordmark variant="short" size={20} aria-hidden />}
-              mark={<Logomark size={20} aria-hidden />}
+              wordmark={<Wordmark variant="short" size={20} />}
+              mark={<Logomark size={20} />}
             />
           )
         }
