@@ -785,7 +785,9 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **ScrollFade** is a box that scrolls inside itself and fades at the edge where more waits:
   an axis, the edges that may fade, the depth of the fade (40px). It is a mask, so it works on
   every ground; a face and a border belong on a box around it. What takes the keyboard focus
-  inside is scrolled clear of the fade.
+  inside is scrolled clear of the fade. With `focusable` the box is a stop for the keyboard
+  exactly while it has something to scroll, for a box with nothing focusable inside whose name
+  is already on a part around it.
 - **Shimmer** is a line of text that names work in progress. The text is muted and the light
   that passes through it is the ground's text colour, so it is a sign of life and not a glare;
   between two passes the line rests. Under reduced motion it breathes like the spinner.
@@ -1196,7 +1198,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   card that stays under the app's bar (`--app-shell-top`, which `AppShellPage` sets), 1.5rem
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
   inside the card, fades at the edge where more waits, and starts at its top again with the
-  next choice (`scrollKey`).
+  next choice (`scrollKey`). Only then is it a stop for the keyboard; it is named once, as the
+  pane.
 - **ReflowGrid** is a grid of tiles a person adds and takes away (pinned figures). A tile that
   joins waits a moment for its room, then rises and fades in; one that leaves sinks and fades
   on `leave` while the others still stand, and when the page takes it out (`onLeft`) they

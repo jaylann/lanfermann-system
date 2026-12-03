@@ -380,3 +380,44 @@ export const StickyStays: Story = {
     });
   },
 };
+
+/**
+ * The keyboard path, as a test: a pane whose content fits is no stop and is named once, as the
+ * pane; one whose content scrolls is the next stop after the list, so the arrow keys can scroll
+ * it. Fitting again, it leaves the order once the focus has moved on.
+ */
+export const StickyKeyboard: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-116" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const pane = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane"]');
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-scroll"]');
+    const last = canvasElement.querySelector<HTMLElement>(`a[href="#${INVOICES.at(-1)?.id}"]`);
+    if (!pane || !scroller || !last) throw new Error("the story has no pane or no last row");
+
+    await step("content that fits: no stop, and the pane's name once", async () => {
+      await expect(pane).toHaveAccessibleName("Rechnung");
+      await expect(scroller).not.toHaveAttribute("tabindex");
+      await expect(scroller).not.toHaveAttribute("role");
+      await expect(scroller).not.toHaveAttribute("aria-label");
+      last.focus();
+      await userEvent.tab();
+      await expect(scroller).not.toHaveFocus();
+    });
+
+    await step("content that scrolls: the next stop after the list", async () => {
+      scroller.style.maxHeight = "6rem";
+      await waitFor(() => expect(scroller).toHaveAttribute("tabindex", "0"));
+      last.focus();
+      await userEvent.tab();
+      await expect(scroller).toHaveFocus();
+    });
+
+    await step("fitting again, it leaves the order once the focus has moved on", async () => {
+      scroller.style.maxHeight = "";
+      await userEvent.tab({ shift: true });
+      await expect(last).toHaveFocus();
+      await waitFor(() => expect(scroller).not.toHaveAttribute("tabindex"));
+    });
+  },
+};
