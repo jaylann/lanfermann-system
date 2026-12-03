@@ -1292,8 +1292,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   plus); the copy confirms with the drawn tick. **FileThumb** is a row's small picture in a list
   of files, the image or its kind's symbol; pointed at, with the keyboard on its row, while the
   row is chosen and while anything in the list is chosen, it gives its place to the selection's
-  mark, as a tile shows its own, and a press on the mark adds the row or takes it away. A
-  picture in a format that may be see-through lies on the checker (finer here), and one that
+  mark, as a tile shows its own, and a press on the mark adds the row or takes it away. In a
+  list nothing is chosen from (a trash) `selectable={false}` leaves it the picture alone, with no
+  mark. A picture in a format that may be see-through lies on the checker (finer here), and one that
   does not load gives way to the symbol. **FileThumbStack** is several chosen files as one small
   hand of pictures in the tile's cut, the first upright and the rest turned under it, with a
   number at its corner for what does not fit; a file that joins seats in (`seat`).
