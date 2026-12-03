@@ -108,6 +108,7 @@ export function ColorField({
       formatNumber(shown, { locale: tag, minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     );
   }
+  const hasLine = line !== null && line !== undefined && line !== false && line !== "";
 
   return (
     <div data-slot="color-field" className={cn("flex min-w-0 flex-col gap-1.5", className)}>
@@ -144,21 +145,26 @@ export function ColorField({
           data-slot="color-field-input"
         />
       </InputGroup>
-      {line !== null && line !== undefined && line !== false && line !== "" && (
-        <p
-          data-slot="color-field-contrast"
-          data-enough={enough ? "" : undefined}
-          aria-live="polite"
-          className="flex items-start gap-1.5 text-sm text-fg-muted"
-        >
-          <Icon
-            icon={statusIcons[status]}
-            size={14}
-            className={cn("mt-[0.2rem]", statusIconTone[status])}
-          />
-          <span>{line}</span>
-        </p>
-      )}
+      {/* Always there, so assistive tech has the region before its first line and announces
+          it, and announces it again when it comes back; only what it says changes. Empty, it
+          takes no room: the margin cancels the gap above it. */}
+      <p
+        data-slot="color-field-contrast"
+        data-enough={hasLine && enough ? "" : undefined}
+        aria-live="polite"
+        className="flex items-start gap-1.5 text-sm text-fg-muted empty:-mt-1.5"
+      >
+        {hasLine && (
+          <>
+            <Icon
+              icon={statusIcons[status]}
+              size={14}
+              className={cn("mt-[0.2rem]", statusIconTone[status])}
+            />
+            <span>{line}</span>
+          </>
+        )}
+      </p>
     </div>
   );
 }

@@ -247,7 +247,7 @@ export const Keyboard: Story = {
       await userEvent.tab();
       await expect(value).toHaveTextContent("leer");
       await expect(input).not.toHaveAttribute("aria-invalid");
-      await expect(contrast()).toBeNull();
+      await expect(contrast()).toBeEmptyDOMElement();
     });
   },
 };
@@ -380,7 +380,7 @@ export const KeyboardScanning: Story = {
     await step("under the floor the field is flagged and the code keeps its colour", async () => {
       await userEvent.clear(input);
       await userEvent.type(input, "#4a9e9e");
-      await expect(contrast()).toBeNull();
+      await expect(contrast()).toBeEmptyDOMElement();
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await waitFor(() =>
         expect(canvas.getByText(/Zu wenig Kontrast zum Hintergrund/)).toHaveTextContent(
