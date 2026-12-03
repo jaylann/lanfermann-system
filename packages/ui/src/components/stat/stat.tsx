@@ -87,9 +87,13 @@ export function Stat({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/** In a compact group's narrow tiles, words wrap rather than run out of the tile or be cut. */
+/**
+ * In a compact group's narrow tiles, words wrap rather than run out of the tile or be cut. A word
+ * longer than its tile is hyphenated where the page names its language (`lang`), and broken
+ * anywhere only where it does not.
+ */
 const compactWrap =
-  "group-data-[variant=compact]/stats:whitespace-normal group-data-[variant=compact]/stats:break-words";
+  "group-data-[variant=compact]/stats:whitespace-normal group-data-[variant=compact]/stats:break-words group-data-[variant=compact]/stats:hyphens-auto";
 
 export type StatLabelProps = ComponentProps<"p"> & {
   /**

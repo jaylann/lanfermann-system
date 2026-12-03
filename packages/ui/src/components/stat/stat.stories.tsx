@@ -275,8 +275,9 @@ export const CompactLoading: Story = {
  */
 export const CompactLongValues: Story = {
   parameters: { visual: { viewport: { width: 340, height: 340 } } },
+  // `lang` stands in for the page's own `<html lang>`, so a long word is hyphenated.
   render: () => (
-    <Card className="w-64 p-4">
+    <Card lang="de" className="w-64 p-4">
       <StatGroup variant="compact">
         <Stat>
           <StatLabel>Verfügbarkeit in 90 Tagen</StatLabel>
