@@ -5,7 +5,7 @@ import { expect, waitFor } from "storybook/test";
 import { Button } from "@/components/button/button";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
-import { ARRIVING, FILES, FOLDERS, SEE_THROUGH } from "./story-files";
+import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
 
 const meta = {
   title: "Components/FileTile",
@@ -255,6 +255,82 @@ export const Failed: Story = {
     visual: { viewport: { width: 560, height: 360 }, target: '[data-slot="file-tile-retry"]' },
   },
   render: () => <Arriving start="error" />,
+};
+
+/** An upload that can be stopped. Stopped, it says so and offers to start again. */
+function Stoppable({ file, progress }: { file: StoryEntry; progress?: number }) {
+  const [status, setStatus] = useState<FileTileStatus>("uploading");
+  const { id: _id, ...shown } = file;
+  return (
+    <FileTile
+      {...shown}
+      status={status}
+      progress={progress}
+      error="Das Hochladen wurde abgebrochen."
+      onCancel={() => setStatus("error")}
+      onRetry={() => setStatus("uploading")}
+    />
+  );
+}
+
+const OFFER: StoryEntry = {
+  id: "angebot",
+  name: "Angebot_Kowalski_Herbst.pdf",
+  type: "application/pdf",
+  meta: "Wird hochgeladen",
+};
+
+/**
+ * A file on its way offers to stop: „Abbrechen“ at the top right, across from the mark, clear
+ * of the symbol in the middle and of the bar, at a tile's width and at the small grid's. Stopped,
+ * it says so over its picture, and the key that tries again comes as the stop fades.
+ */
+export const Cancel: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 720, height: 280 },
+      target: '[data-slot="file-tile-cancel"]',
+      motion: [{ name: "cancel", click: '[data-slot="file-tile-cancel"]', frames: 8 }],
+    },
+  },
+  render: () => (
+    <div className="grid grid-cols-[repeat(2,11rem)_repeat(2,8rem)] items-start gap-3">
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+    </div>
+  ),
+};
+
+/**
+ * As a test: Tab reaches the stop, which says whose upload it stops. Pressed, it hands the focus
+ * to the key that tries again, and that one hands it back.
+ */
+export const CancelKeyboard: Story = {
+  render: () => (
+    <div className="w-44">
+      <Stoppable file={ARRIVING} progress={0.42} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const tile = canvasElement.querySelector('[data-slot="file-tile"]');
+    await userEvent.tab();
+    const stop = canvas.getByRole("button", {
+      name: "Hochladen von eingang_abends.webp abbrechen",
+    });
+    await expect(stop).toHaveFocus();
+    await expect(stop).toHaveTextContent("Abbrechen");
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "error"));
+    await expect(canvas.getByRole("button", { name: "Noch einmal versuchen" })).toHaveFocus();
+    await expect(stop).toHaveAttribute("inert");
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
+    await expect(stop).toHaveFocus();
+  },
 };
 
 /**

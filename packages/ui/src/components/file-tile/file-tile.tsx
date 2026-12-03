@@ -64,6 +64,17 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   onRetry?: () => void;
   /** The words on the key that tries again. */
   retryLabel?: ReactNode;
+  /**
+   * With it a file on its way offers to stop: a key at the top right over its picture. Stop the
+   * upload here; what the tile shows then (gone, or failed with its reason) is yours to say.
+   */
+  onCancel?: () => void;
+  /**
+   * The words on the key that stops the upload. Without them it reads „Abbrechen“ and is named
+   * „Hochladen von <Name> abbrechen“ for assistive tech, which hears several such keys in a
+   * grid; words of your own name it as they stand, so let them say what is stopped.
+   */
+  cancelLabel?: ReactNode;
   /** What each state is called for assistive tech, said before the name. */
   statusLabels?: Partial<Record<FileTileStatus, string>>;
   /**
@@ -246,10 +257,13 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
  * light; a JPEG and the symbol keep the plain well.
  *
- * A file on its way shows its own picture with a bar across its foot; once it has arrived the
- * bar is seen full for a moment and fades. A file that failed says why over its picture, with a
- * key that tries again. Nothing changes the tile's size, so the grid never moves under a change
- * of state. A folder (`variant="folder"`) is a compact tile, its symbol before its name.
+ * A file on its way shows its own picture with a bar across its foot, and with `onCancel` a key
+ * at the top right that stops it („Abbrechen“); once it has arrived the bar is seen full for a
+ * moment and fades. A file that failed says why over its picture, with a key that tries again.
+ * The two keys fade where they stand as the state changes, and a key pressed from the keyboard
+ * hands the focus to the other one when it comes. Nothing changes the tile's size, so the grid
+ * never moves under a change of state. A folder (`variant="folder"`) is a compact tile, its
+ * symbol before its name.
  *
  * Choosing, opening and the keyboard are the caller's: spread `useSelection`'s item props on it.
  * Its menu is a `ContextMenu` whose trigger renders the tile (`render={<FileTile … />}`): the
@@ -270,6 +284,8 @@ export function FileTile({
   error,
   onRetry,
   retryLabel,
+  onCancel,
+  cancelLabel,
   statusLabels,
   variant = "file",
   folderLabel,
@@ -293,7 +309,35 @@ export function FileTile({
   if (status === "error" && (said.error !== error || said.retry !== (onRetry !== undefined))) {
     setSaid({ error, retry: onRetry !== undefined });
   }
+  // Whether an upload offers to stop, kept while its key fades after the upload has ended.
+  const [cancels, setCancels] = useState(onCancel !== undefined);
+  if (status === "uploading" && cancels !== (onCancel !== undefined)) {
+    setCancels(onCancel !== undefined);
+  }
   const failed = status === "error";
+  const uploading = status === "uploading";
+
+  // A key pressed from the keyboard ends the state it belongs to: once the state has moved on,
+  // the key that comes in its place takes the focus (stopped and failed: the retry key; tried
+  // again: the cancel key), so it is not left on a key that has gone.
+  const cancelKey = useRef<HTMLButtonElement>(null);
+  const retryKey = useRef<HTMLButtonElement>(null);
+  const handOff = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const from = handOff.current;
+    if (!from) return;
+    handOff.current = null;
+    const to = uploading ? cancelKey.current : failed ? retryKey.current : null;
+    const focus = document.activeElement;
+    // Unless the focus went somewhere else meanwhile.
+    if (to && (focus === from || focus === document.body || focus === null)) {
+      to.focus();
+    }
+  }, [uploading, failed]);
+  const pressed = (key: HTMLButtonElement) => {
+    if (key === document.activeElement) handOff.current = key;
+  };
+
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const words = { ...messages.fileTile.status, ...statusLabels };
 
@@ -391,6 +435,33 @@ export function FileTile({
               </Progress>
             </div>
           )}
+          {carried && cancels && (
+            <button
+              ref={cancelKey}
+              type="button"
+              data-slot="file-tile-cancel"
+              aria-label={
+                cancelLabel === undefined ? messages.fileTile.cancelName(name) : undefined
+              }
+              aria-hidden={uploading ? undefined : true}
+              inert={!uploading}
+              onClick={(event) => {
+                pressed(event.currentTarget);
+                onCancel?.();
+              }}
+              className={cn(
+                // Across from the mark, clear of the symbol in the middle and of the bar. The
+                // retry key's words, on a plate of the surface so they read on any picture.
+                "touch-target absolute top-2 right-2 rounded-xs bg-surface px-1.5 text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] inset-ring inset-ring-hairline",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                // It comes and goes as the failure does: in on `settle`, out on `leave`.
+                "transition-opacity spring-settle",
+                uploading ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
+              )}
+            >
+              {cancelLabel === undefined ? messages.fileTile.cancel : cancelLabel}
+            </button>
+          )}
           {(said.error !== undefined || said.retry) && (
             <div
               data-slot="file-tile-error"
@@ -409,9 +480,13 @@ export function FileTile({
               </span>
               {said.retry && (
                 <button
+                  ref={retryKey}
                   type="button"
                   data-slot="file-tile-retry"
-                  onClick={onRetry}
+                  onClick={(event) => {
+                    pressed(event.currentTarget);
+                    onRetry?.();
+                  }}
                   className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {retryLabel === undefined ? messages.fileTile.retry : retryLabel}
