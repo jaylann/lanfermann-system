@@ -229,11 +229,13 @@ export const Keyboard: Story = {
       await expect(input).not.toHaveAttribute("aria-invalid");
     });
 
-    await step("Spaces alone are refused as blank", async () => {
+    await step("Spaces alone are refused as blank, in the same words", async () => {
       await userEvent.clear(input);
       await userEvent.type(input, "   ");
       await userEvent.click(submit);
-      await expect(await canvas.findByText(message)).toBeVisible();
+      // One line: the empty field's line has gone once its leaving ends.
+      await waitFor(() => expect(canvas.getAllByText(message)).toHaveLength(1));
+      await expect(canvas.getByText(message)).toBeVisible();
       await expect(input).toHaveAttribute("aria-invalid", "true");
     });
 
@@ -242,6 +244,57 @@ export const Keyboard: Story = {
       await userEvent.type(input, "Website Kornprobst");
       await expect(new FormData(form).get("name")).toBe("Website Kornprobst");
       await expect(new FormData(form).get("domain")).toBe("");
+    });
+  },
+};
+
+function AddressForm() {
+  return (
+    <Form className="w-72">
+      <TextField name="city" label="Ort" required />
+      {/* An empty message counts as none: the browser's sentence shows, not an empty line. */}
+      <TextField name="street" label="Straße" required requiredMessage="" />
+      <Button type="submit" variant="primary" className="self-start">
+        Adresse speichern
+      </Button>
+    </Form>
+  );
+}
+
+/**
+ * As a test: a required field without words of its own says it in the browser's sentence, for
+ * spaces alone too; an empty `requiredMessage` counts as none.
+ */
+export const BrowserSentence: Story = {
+  name: "Browser sentence",
+  render: () => <AddressForm />,
+  play: async ({ canvas, userEvent, step }) => {
+    const city = canvas.getByRole("textbox", { name: "Ort" });
+    const street = canvas.getByRole("textbox", { name: "Straße" });
+    const submit = canvas.getByRole("button", { name: "Adresse speichern" });
+    const errorOf = (input: HTMLElement) =>
+      input.closest('[data-slot="field"]')?.querySelector('[data-slot="field-error"]');
+
+    await step("Sent empty, both say it in the browser's sentence", async () => {
+      await userEvent.click(submit);
+      for (const input of [city, street]) {
+        await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+        await waitFor(() => expect(errorOf(input)?.textContent?.trim()).toBeTruthy());
+      }
+    });
+
+    await step("Spaces alone are refused, and the line still says why", async () => {
+      await userEvent.type(city, "   ");
+      await userEvent.click(submit);
+      await expect(city).toHaveValue("   ");
+      await expect(city).toHaveAttribute("aria-invalid", "true");
+      await waitFor(() => expect(errorOf(city)?.textContent?.trim()).toBeTruthy());
+    });
+
+    await step("A place takes the error away", async () => {
+      await userEvent.clear(city);
+      await userEvent.type(city, "Rosenheim");
+      await waitFor(() => expect(city).not.toHaveAttribute("aria-invalid"));
     });
   },
 };

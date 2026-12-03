@@ -19,10 +19,9 @@ import {
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
+import { RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
-
-import { SelectFieldError } from "./select-field-error";
 
 /** What a `SelectField` can list: what `Select` takes as `items`, with text values. */
 export type SelectFieldItems =
@@ -72,8 +71,8 @@ export type SelectFieldProps = {
    */
   layout?: FieldLayout;
   /**
-   * On the trigger: its width in an inline row (10rem unless given, `w-56`), or a narrower
-   * trigger under a stacked label.
+   * On the trigger, in either layout: its width in an inline row (10rem unless given, `w-56`,
+   * or narrower, `w-24`), or a narrower trigger under a stacked label.
    */
   triggerClassName?: string;
   /** On the field: its width in the form. Stacked, the trigger fills it. */
@@ -193,7 +192,7 @@ export function SelectField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <SelectFieldError requiredMessage={requiredMessage} />
+      <RequiredFieldError requiredMessage={requiredMessage} />
     </Field>
   );
 }

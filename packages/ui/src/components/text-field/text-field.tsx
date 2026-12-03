@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
 import { Input, type InputProps } from "@/components/input/input";
 import {
   type FieldLayout,
@@ -10,6 +10,7 @@ import {
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
+import { RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 
 export type TextFieldProps = {
@@ -27,12 +28,16 @@ export type TextFieldProps = {
   onValueChange?: InputProps["onValueChange"];
   /** An example in italics („z. B. Website Bäckerei Kornprobst“), never the label. */
   placeholder?: string;
-  /** Whether the form refuses to be sent while the field is blank: empty, or spaces only. */
+  /**
+   * Whether the form refuses to be sent while the field is blank. The input is natively
+   * `required`, so any form refuses it empty; the kit's `Form` also refuses spaces alone.
+   */
   required?: boolean;
   /**
    * What a required field left blank is told on submit, as what to do: „Bitte geben Sie einen
-   * Namen ein.“ Without it the browser's own sentence shows, in the browser's language. Text,
-   * not markup: it becomes the field's validation message.
+   * Namen ein.“ Without it (or empty) the browser's own sentence shows, in the browser's
+   * language. Text, not markup: for spaces alone it becomes the field's validation message.
+   * Shown in the kit's `Form`; a plain `<form>` refuses an empty field in the browser's bubble.
    */
   requiredMessage?: string;
   /**
@@ -64,7 +69,10 @@ export type TextFieldProps = {
    * goes under the label.
    */
   layout?: FieldLayout;
-  /** On the input: its width in an inline row (10rem unless given, `w-56`). */
+  /**
+   * On the input, in either layout: its width in an inline row (10rem unless given, `w-56`), or
+   * a narrower input under a stacked label (`w-40` for a postcode).
+   */
   inputClassName?: string;
   /** On the field: its width in the form. Stacked, the input fills it. */
   className?: string;
@@ -95,8 +103,10 @@ function browserRequiredSentence(): string {
  *
  * The text is submitted under `name`, the label and the help are announced with the input, and
  * what the server rejects arrives through the `Form`'s `errors` and shows in the error line.
- * `required` refuses a blank field on submit, spaces only included, and says so in that line:
- * in `requiredMessage`'s words, or the browser's. The browser fills in nothing unless
+ * `required` is the input's own, so any form refuses an empty field. In the kit's `Form` it also
+ * refuses spaces alone and says so in that line, in `requiredMessage`'s words or the browser's;
+ * a plain `<form>` (a server action without the kit's `Form`) has only the browser's check,
+ * which says it in its own bubble and lets spaces through. The browser fills in nothing unless
  * `autoComplete` says what.
  *
  * A client part, since the check of `required` is a function the `Field` runs; a server page
@@ -124,10 +134,8 @@ export function TextField({
   className,
 }: TextFieldProps) {
   const inline = layout === "inline";
-  // With words of its own the field checks itself: the browser's check would answer an empty
-  // field first, in its own sentence. Without them the browser checks, and the field only
-  // catches the spaces it lets through.
-  const ownCheck = required && requiredMessage !== undefined;
+  // An empty message is none: the browser's sentence shows instead of an empty line.
+  const message = requiredMessage ? requiredMessage : undefined;
   const labelAndInput = (
     <>
       <FieldLabel className={inline ? inlineFieldLabel : undefined}>{label}</FieldLabel>
@@ -141,8 +149,7 @@ export function TextField({
         autoComplete={autoComplete}
         maxLength={maxLength}
         spellCheck={spellCheck}
-        required={required && !ownCheck}
-        aria-required={ownCheck || undefined}
+        required={required}
         size={size}
         className={cn(inline && inlineFieldControl, inputClassName)}
       />
@@ -153,9 +160,11 @@ export function TextField({
       name={name}
       disabled={disabled}
       className={className}
+      // Only spaces reach this: an empty field is the browser's own `valueMissing`, which Base UI
+      // answers before it asks `validate`.
       validate={
         required
-          ? (text) => (isBlank(text) ? (requiredMessage ?? browserRequiredSentence()) : null)
+          ? (text) => (isBlank(text) ? (message ?? browserRequiredSentence()) : null)
           : undefined
       }
     >
@@ -169,7 +178,7 @@ export function TextField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <FieldError />
+      <RequiredFieldError requiredMessage={message} />
     </Field>
   );
 }

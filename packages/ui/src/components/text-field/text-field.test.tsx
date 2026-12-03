@@ -44,26 +44,19 @@ describe("a text field rendered on a server", () => {
     expect(input(html)).toContain('type="email"');
   });
 
-  it("leaves a required field to the browser's check without words of its own", () => {
+  it("is natively required, so a plain form refuses it empty too", () => {
     const html = renderToStaticMarkup(<TextField name="name" label="Name" required />);
     expect(input(html)).toMatch(/\srequired=""/);
-    expect(input(html)).not.toContain("aria-required");
   });
 
-  it("checks a required field itself with words of its own, and still says it is required", () => {
-    const html = renderToStaticMarkup(
-      <TextField
-        name="name"
-        label="Name"
-        required
-        requiredMessage="Bitte geben Sie einen Namen ein."
-      />,
-    );
-    // The browser's check would answer an empty field first, in its own sentence.
-    expect(input(html)).not.toMatch(/\srequired=""/);
-    expect(input(html)).toContain('aria-required="true"');
-    // Silent until the form is sent.
-    expect(html).not.toContain("Bitte geben Sie einen Namen ein.");
+  it("stays natively required with words of its own, which wait for the submit", () => {
+    for (const requiredMessage of ["Bitte geben Sie einen Namen ein.", ""]) {
+      const html = renderToStaticMarkup(
+        <TextField name="name" label="Name" required requiredMessage={requiredMessage} />,
+      );
+      expect(input(html)).toMatch(/\srequired=""/);
+      expect(html).not.toContain('data-slot="field-error"');
+    }
   });
 
   it("hands the keyboard, the length and the spell check to the input", () => {
