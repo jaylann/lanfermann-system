@@ -2,6 +2,11 @@
 
 import { type RefObject, useEffect } from "react";
 
+export type ScrollEdgesOptions = {
+  /** A stop for the keyboard while the box has something to scroll, and none while it fits. */
+  focusable?: boolean;
+};
+
 /**
  * Says on a box that scrolls which of its ends has more to show: `data-overflow` holds `start`,
  * `end`, both, or is absent. The stylesheet fades those edges (scroll-fade.css) once the box
@@ -13,17 +18,17 @@ import { type RefObject, useEffect } from "react";
  * mounts later than the component (a popup), pass something that changes when it does as
  * `mounted`, so the edges are watched from then on.
  *
- * With `focusable` the box is a stop for the keyboard exactly while it has something to scroll
- * (`tabindex="0"`, written like `data-overflow`), so the arrow keys can scroll a box that holds
- * nothing focusable, and one whose content fits is passed over. A box that stops scrolling while
- * it holds the focus keeps it, and leaves the order once the focus has moved on. Give that box no
- * `tabIndex` of its own.
+ * With `{ focusable: true }` the box is a stop for the keyboard exactly while it has something
+ * to scroll (`tabindex="0"`, written like `data-overflow`), so the arrow keys can scroll a box
+ * that holds nothing focusable, and one whose content fits is passed over. A box that stops
+ * scrolling while it holds the focus keeps it, and leaves the order once the focus has moved on.
+ * Give that box no `tabIndex` of its own.
  */
 export function useScrollEdges(
   ref: RefObject<HTMLElement | null>,
   axis: "x" | "y" = "x",
   mounted?: unknown,
-  focusable = false,
+  { focusable = false }: ScrollEdgesOptions = {},
 ) {
   useEffect(() => {
     const scroller = ref.current;

@@ -568,7 +568,7 @@ export {
 export { RelativeTime, type RelativeTimeProps } from "./components/relative-time/relative-time";
 export { RollingNumber, type RollingNumberProps } from "./components/rolling-number/rolling-number";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
-export { useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
+export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
 export { SearchField, type SearchFieldProps } from "./components/search-field/search-field";
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";

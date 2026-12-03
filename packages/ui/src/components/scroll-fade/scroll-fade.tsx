@@ -52,7 +52,7 @@ export function ScrollFade({
   ...props
 }: ScrollFadeProps) {
   const box = useRef<HTMLDivElement>(null);
-  useScrollEdges(box, axis, undefined, focusable);
+  useScrollEdges(box, axis, undefined, { focusable });
   return (
     <div
       ref={mergeRefs(box, ref)}
