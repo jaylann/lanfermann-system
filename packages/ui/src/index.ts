@@ -569,6 +569,11 @@ export {
   ReflowTile,
   type ReflowTileProps,
 } from "./components/reflow-grid/reflow-grid";
+export { reflowGridColumns } from "./components/reflow-grid/reflow-grid-columns";
+export {
+  ReflowGridSkeleton,
+  type ReflowGridSkeletonProps,
+} from "./components/reflow-grid/reflow-grid-skeleton";
 export { RelativeTime, type RelativeTimeProps } from "./components/relative-time/relative-time";
 export { RollingNumber, type RollingNumberProps } from "./components/rolling-number/rolling-number";
 export {

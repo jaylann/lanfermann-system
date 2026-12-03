@@ -1280,7 +1280,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   on `leave` while the others still stand, and when the page takes it out (`onLeft`) they
   glide to their new places on `settle` as the grid's height eases, so the page below follows
   instead of leaping. It is a `Grow` around the kit's own glide; what is there on load stands
-  still, and under reduced motion everything takes its place at once.
+  still, and under reduced motion everything takes its place at once. Its columns are
+  `reflowGridColumns()`, a recipe outside the client part, and **ReflowGridSkeleton** lays a
+  block per tile on them (a card's height and corners, `tileClassName`), so the tiles take the
+  blocks' places when they come and nothing moves sideways.
 - **SearchField** filters what stands below it as it is typed: the search symbol in front, at
   its end the keys that reach it while it is empty, then the key that clears it once something
   is typed. The two give way to each other where they stand, as a button's label and spinner

@@ -17,6 +17,8 @@ import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 import { springs } from "@/motion/springs";
 
+import { reflowGridColumns } from "./reflow-grid-columns";
+
 /**
  * Tells the grid's `Glide` about every render of the grid: where the tiles are drawn before
  * React writes the change into the page, and that they may glide after it. A class, because only
@@ -47,9 +49,11 @@ export type ReflowGridProps = ComponentProps<"div">;
  * everything is drawn at that moment, and a change of width (a sidebar, the window) simply
  * reflows. Under reduced motion everything takes its place at once.
  *
- * One column, two from `sm`, three from `lg`; `className` changes the columns and the gap. Every
- * child that should glide is a `ReflowTile`; anything else (a hint while the grid is empty)
- * stands still. Keep the grid in the page while it is empty, so the first tile still comes in.
+ * One column, two from `sm`, three from `lg` (`reflowGridColumns`); `className` changes the
+ * columns and the gap. Every child that should glide is a `ReflowTile`; anything else (a hint
+ * while the grid is empty) stands still. Keep the grid in the page while it is empty, so the
+ * first tile still comes in. While the tiles load, a `ReflowGridSkeleton` with the same
+ * `className` holds their places.
  */
 export function ReflowGrid({ className, children, ref, ...props }: ReflowGridProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -70,7 +74,7 @@ export function ReflowGrid({ className, children, ref, ...props }: ReflowGridPro
       // that clips while the height moves, and taken back outside, so no shadow is cut for the
       // length of a move.
       className="-my-6"
-      contentClassName={cn("grid grid-cols-1 gap-4 py-6 sm:grid-cols-2 lg:grid-cols-3", className)}
+      contentClassName={reflowGridColumns(cn("py-6", className))}
       {...props}
     >
       {children}
