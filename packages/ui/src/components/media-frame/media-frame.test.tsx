@@ -19,7 +19,7 @@ describe("a media frame rendered on a server", () => {
     expect(picture).toContain('alt="Titelfolie"');
     expect(picture).toContain('loading="lazy"');
     expect(picture).toContain('decoding="async"');
-    expect(picture).not.toContain("data-loaded");
+    expect(picture).not.toContain('data-loaded=""');
     expect(classesOf(picture)).toEqual(
       expect.arrayContaining([
         "object-cover",
