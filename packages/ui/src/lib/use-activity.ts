@@ -8,7 +8,7 @@ const EVENTS = ["pointermove", "pointerdown", "keydown"] as const;
 export type ActivityOptions = {
   /**
    * Active before anything has happened, so controls that hide are seen once when the page
-   * opens (the default). False keeps them hidden until the first move.
+   * opens (the default). False keeps them hidden until the first move or `wake`.
    */
   initial?: boolean;
   /**

@@ -24,6 +24,13 @@ import { type TimeValue, toTime } from "@/lib/format";
  * started. A `from` that changes later (a page fetched again) is not read: the clock already
  * counts the present.
  *
+ * A time of day shown from it is written in a fixed zone (`timeZone`) until the page has
+ * started, as `RelativeTime` does: the server's zone is not the reader's, and the first render
+ * has to match. `every` is a constant, not a value worked out anew on each render.
+ *
+ * The server's clock is not carried on: after the first render the reader's clock counts, so on
+ * a device whose clock is off a count from `from` is off by as much.
+ *
  * Milliseconds and not a `Date`: they go into `RelativeTime`'s `now` and `formatRelativeTime` as
  * they are, two of them are subtracted for a duration, and the same moment is the same value.
  */

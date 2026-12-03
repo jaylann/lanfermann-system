@@ -113,6 +113,32 @@ describe("the shared clock", () => {
     stopMinutes();
   });
 
+  it("reads the new period for a listener that comes back after the boundary", async () => {
+    const { clockOf } = await import("./clock");
+    const clock = clockOf(60_000);
+    vi.setSystemTime(new Date("2026-11-27T12:00:00.500Z"));
+    const stop = clock.subscribe(() => {});
+    expect(clock.read()).toBe(Date.parse("2026-11-27T12:00:00.500Z"));
+    stop();
+    // Less than a whole period later, but in the next minute.
+    vi.setSystemTime(new Date("2026-11-27T12:01:00.300Z"));
+    const again = clock.subscribe(() => {});
+    expect(clock.read()).toBe(Date.parse("2026-11-27T12:01:00.300Z"));
+    again();
+  });
+
+  it("keeps the moment for a listener that comes back within the period", async () => {
+    const { clockOf } = await import("./clock");
+    const clock = clockOf(60_000);
+    vi.setSystemTime(new Date("2026-11-27T12:00:10Z"));
+    const stop = clock.subscribe(() => {});
+    stop();
+    vi.setSystemTime(new Date("2026-11-27T12:00:40Z"));
+    const again = clock.subscribe(() => {});
+    expect(clock.read()).toBe(Date.parse("2026-11-27T12:00:10Z"));
+    again();
+  });
+
   it("clears its timer when the last listener leaves, and not before", async () => {
     const { clockOf } = await import("./clock");
     const clock = clockOf(1_000);

@@ -601,9 +601,9 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 - **The server has no clock.** A page rendered ahead of time cannot read the time, and does
   not know the reader's day or zone. What depends on today (`RelativeTime`, the presets of a
   range, the ring of a `Calendar`) is worked out in the browser, unless the page passes the
-  moment (`now`, `today`, the `from` of `useNow`). Without it, the server writes the moment
-  itself („21. Nov. 2026, 14:05“) in Berlin time, the browser's first render says the same,
-  and the words follow once it has started.
+  moment (`now`, `today`, the `from` of `useNow`). Without it, a `RelativeTime` on the server
+  writes the moment itself („21. Nov. 2026, 14:05“) in Berlin time, the browser's first render
+  says the same, and the words follow once it has started; `useNow` gives `undefined` there.
 
 ## Icons
 

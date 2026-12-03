@@ -25,7 +25,10 @@ export type Clock = {
 
 const clocks = new Map<number, Clock>();
 
-/** The clock that ticks every `every` ms: the same one for everyone who asks for that period. */
+/**
+ * The clock that ticks every `every` ms: the same one for everyone who asks for that period. A
+ * clock is kept for good once asked for, so `every` is a constant, not a value worked out anew.
+ */
 export function clockOf(every: number): Clock {
   let clock = clocks.get(every);
   if (!clock) {
@@ -46,9 +49,14 @@ function createClock(every: number): Clock {
 
   // A clock nobody listened to stands still, at 0 on a page that was rendered on the server.
   // The first listener sets it, so what React reads right after subscribing is the present and
-  // not a moment that turns every „vor 3 Std.“ into a date until the first tick.
+  // not a moment that turns every „vor 3 Std.“ into a date until the first tick. It catches up
+  // when the period changed since, not only after a whole period: the next tick waits for the
+  // next boundary, so a minute read at 12:00:00.5 and read again at 12:01:00.3 is 12:01 at once.
+  // Within one period the moment stays, so readers who come and go between ticks agree.
   function catchUp() {
-    if (listeners.size === 0 && Date.now() - now >= every) now = Date.now();
+    if (listeners.size === 0 && Math.floor(Date.now() / every) !== Math.floor(now / every)) {
+      now = Date.now();
+    }
   }
 
   function start() {
