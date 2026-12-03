@@ -55,4 +55,13 @@ describe("a segmented control filled from `items`", () => {
     );
     expect(renderToStaticMarkup(control)).toContain('data-value="7t"');
   });
+
+  it("refuses a value that is no entry's, instead of widening the type to take it", () => {
+    const typo = (
+      // @ts-expect-error: "60t" is no entry's value; `Value` is read from `items` alone.
+      <SegmentedControl aria-label="Zeitraum" items={RANGES} defaultValue="60t" />
+    );
+    // At run time it chooses nothing.
+    expect(renderToStaticMarkup(typo)).not.toContain('aria-pressed="true"');
+  });
 });

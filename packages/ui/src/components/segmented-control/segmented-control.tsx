@@ -137,10 +137,10 @@ export type SegmentedControlItemsProps<Value extends string = string> = Omit<
 > & {
   /** The segments, in order. */
   items: ReadonlyArray<SegmentedControlOption<Value>>;
-  /** The chosen entry's value (controlled). */
-  value?: Value;
+  /** The chosen entry's value (controlled). One that is no entry's value is a type error. */
+  value?: NoInfer<Value>;
   /** The entry chosen at first (uncontrolled). */
-  defaultValue?: Value;
+  defaultValue?: NoInfer<Value>;
   /** Told the value of the entry that was chosen. */
   onValueChange?: (value: Value) => void;
   /** The segments come from `items`. */
@@ -148,26 +148,37 @@ export type SegmentedControlItemsProps<Value extends string = string> = Omit<
 };
 
 /**
+ * A choice between two to five views of the same thing, always with one selected, filled from
+ * data: a segment per entry of `items` (`{ value, label, disabled? }`), in order. `value` and
+ * `onValueChange` take the type of the entries' values (a range, a view, a mode a page keeps as
+ * a union of strings), so the page hands over its own setter, and a value that is no entry's is
+ * a type error. One raised thumb travels to the chosen segment, as with `Segment` children.
+ *
+ * Name each view in a word or two („Monatlich“, „Jährlich“), or a symbol and a word, never a
+ * sentence: the labels are drawn twice. Say what is chosen in `aria-label` („Abrechnung“). For
+ * more than five choices, or choices that are not views of one thing, use a `Select`.
+ */
+export function SegmentedControl<Value extends string>(
+  props: SegmentedControlItemsProps<Value>,
+): ReactElement;
+/**
  * A choice between two to five views of the same thing, always with one selected. One raised
  * thumb lives in a sunken trough and TRAVELS to the chosen segment: the mark moves, it does not
  * fade out here and in there. What is chosen is what the thumb covers: the labels are drawn a
  * second time inside it, in the colour of the choice, so a label darkens as the thumb arrives
  * and not before. Keep the labels to plain words and icons: they are rendered twice.
  *
+ * Name each view in a word or two („Monatlich“, „Jährlich“), or a symbol and a word, never a
+ * sentence, and say what is chosen in `aria-label` („Abrechnung“). For more than five choices,
+ * or choices that are not views of one thing, use a `Select`. Write the segments out as
+ * `Segment` children where one needs more than a label; from data, give them as `items`.
+ *
  * The thumb is placed from the pressed segment's measured box and moved with CSS springs
  * (src/styles/segmented.css). That keeps its shadow and corners true (a scale-based layout
  * animation would stretch them) and stays correct under CSS `zoom` and inside transformed
  * parents. Its weight is the slider's, decided in src/motion/inertia.ts once per move and drawn
  * by CSS: nothing renders while it moves.
- *
- * Give the segments as `items` (`{ value, label, disabled? }`) and it writes them out itself,
- * with `value` and `onValueChange` typed as the entries' values are: a range, a view, a mode a
- * page keeps as a union of strings. Write `Segment`s as children where a segment needs more.
  */
-export function SegmentedControl<Value extends string>(
-  props: SegmentedControlItemsProps<Value>,
-): ReactElement;
-/** The same control with its segments written out as `Segment` children. */
 export function SegmentedControl(props: SegmentedControlProps): ReactElement;
 export function SegmentedControl({
   value: valueProp,
@@ -699,11 +710,13 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
       <span
         data-slot="segment-copy"
         data-pressed={track.value === value ? "" : undefined}
+        data-disabled={props.disabled ? "" : undefined}
         className={cn(
           "group",
           segmentText,
           segmentBox[track.shape],
-          "text-fg",
+          // A segment that cannot be chosen stays grey in the thumb as well, as it passes.
+          "text-fg data-disabled:text-on-disabled",
           typeof className === "string" && className,
         )}
       >
@@ -737,7 +750,9 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           // the chosen segment itself stays quiet, or it would show dark where a pulled thumb
           // has left it.
           "text-fg-muted transition-colors duration-150 ease-out",
-          "not-data-pressed:hover:text-fg-body not-data-pressed:active:text-fg",
+          "not-data-pressed:not-data-disabled:hover:text-fg-body not-data-pressed:not-data-disabled:active:text-fg",
+          // One that cannot be chosen: its label in the disabled colour, and no answer to a hover.
+          "data-disabled:text-on-disabled",
           // Until the thumb is placed (the page came from a server and no script ran yet), the
           // chosen segment wears it itself: a seat of the same recipe, and its own dark label.
           "group-not-data-placed/track:data-pressed:text-fg",
@@ -759,7 +774,7 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           <span
             data-slot="segment-mark"
             aria-hidden
-            className="mark group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on"
+            className="mark group-not-data-disabled:group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on"
           />
         )}
         {children}

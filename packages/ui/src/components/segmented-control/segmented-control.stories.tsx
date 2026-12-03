@@ -423,6 +423,8 @@ const RANGES: ReadonlyArray<SegmentedControlOption<Range>> = [
   { value: "7t", label: "7 Tage" },
   { value: "30t", label: "30 Tage" },
   { value: "90t", label: "90 Tage" },
+  // The figures reach back four months so far.
+  { value: "12m", label: "12 Monate", disabled: true },
 ];
 
 function RangeChoice() {
@@ -434,10 +436,11 @@ function RangeChoice() {
 
 /**
  * Filled from `items`: the control writes the segments out, and `value` and `onValueChange` take
- * the page's own type (`Range`), so the page hands its setter over as it is.
+ * the page's own type (`Range`), so the page hands its setter over as it is. The last entry is
+ * marked `disabled`: its label stands in the disabled colour and does not answer the pointer.
  */
 export const Items: Story = {
-  parameters: { visual: { target: '[data-slot="segment"]:not([data-pressed])' } },
+  parameters: { visual: { target: '[data-slot="segment"][data-disabled]' } },
   render: () => <RangeChoice />,
 };
 
@@ -450,7 +453,7 @@ export const ItemsValue: Story = {
   render: (args) => (
     <SegmentedControl
       aria-label="Zeitraum"
-      items={[...RANGES, { value: "12m", label: "12 Monate", disabled: true }]}
+      items={RANGES}
       defaultValue="30t"
       onValueChange={args.onValueChange}
     />
