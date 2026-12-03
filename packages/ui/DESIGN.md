@@ -1162,6 +1162,21 @@ Every component belongs to one of the four matters, and takes its treatment from
   away, and a double click opens nothing. Shift adds the run from the last choice and never
   takes anything away, with a click or an arrow, the one rule for every browsed page. It came
   from the hub's CDN, links and images pages (Claude, 2026-11-28; Justin to confirm).
+  Between the two, a list one works in that holds places to go (folders among files) opens
+  those on a plain click (`openOnClick`, for all items or per item, and off while a name is
+  being changed); a click with a key held or on the mark still chooses them. A click inside an
+  item's own keys, or from a menu it opened (which stands outside it), is never the list's. An
+  item's menu chooses its item as it opens, unless it is chosen already (`menuProps`; with
+  `whileChoosing` only while something else is chosen), but not on a touch screen, where the
+  bar that rises would stand behind the menu. A checkbox or a link inside an item hands its
+  Cmd or Shift press to the list (`press`), which chooses as a click on the item would. When
+  the item with the focus leaves (trashed, moved), the focus goes to the item that now stands
+  in its place, else the one before it, at once: also from the item's own menu, and while a
+  live list lets the item fade out; a focus the page put elsewhere stays there. Choosing
+  with `select` (a long press's „Auswählen“) begins a Shift run there, and a switch between the
+  two modes lets go of where a press began one; in `browse` Shift and Space adds, as Shift and
+  a click does. All from the hub's file browser, galleries and lists (Claude, 2026-12-03;
+  Justin to confirm).
 - **FileDropArea** takes files where they are let go: a card of a file browser, dropped from the
   system or pasted while the focus is inside it. While files hang over it, it takes the field's
   halo on `snap` and a plate fades in in its middle that says where they will go („In
