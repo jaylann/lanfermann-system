@@ -56,6 +56,33 @@ export const Default: Story = {
 };
 
 /**
+ * A piece longer than the column, the token of a shared link: it breaks inside itself, because
+ * the column's width is set from outside (a grid track; a flex item needs `min-w-0`). The
+ * slashes still come first.
+ */
+export const LongPiece: Story = {
+  args: { text: "https://go.lanfermann.dev/7Kq9ZxT2mWpL4vNc8YbHf3Ds" },
+  parameters: { visual: { viewport: { width: 390, height: 260 } } },
+  render: (args) => (
+    <div className="grid grid-cols-2 gap-6">
+      <Column caption="Bricht mitten im Wort">
+        <Text>
+          Der Link zur Freigabe: <Code className="break-words">{args.text}</Code>
+        </Text>
+      </Column>
+      <Column caption="Bricht nach den Schrägstrichen, das lange Stück in sich">
+        <Text>
+          Der Link zur Freigabe:{" "}
+          <Code>
+            <BreakAt {...args} />
+          </Code>
+        </Text>
+      </Column>
+    </div>
+  ),
+};
+
+/**
  * The id of a queue in a narrow column: as plain text it breaks inside a word, with `at="id"`
  * after its dots and underscores.
  */

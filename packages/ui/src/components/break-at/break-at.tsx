@@ -14,7 +14,7 @@ export type BreakAtProps = Omit<ComponentProps<"span">, "children"> & {
   /** The text: an address, an id, a path. It is read out and copied whole. */
   text: string;
   /**
-   * Where a line may break. `url`: after each slash, but not between the two of `https://`.
+   * Where a line may break as well. `url`: after each slash, but not between the two of `https://`.
    * `id`: after each dot and each underscore (`cdn.`, `purge_`, `followup`). Or a pattern of
    * your own: a line may break before what it matches, so a lookbehind (`/(?<=:)/`) puts the
    * break after a character.
@@ -45,13 +45,16 @@ export function breakPieces(text: string, at: BreakAtProps["at"]): string[] {
 }
 
 /**
- * Text without spaces that may wrap only where it reads well: an address after its slashes, an
- * id after its dots. On a phone „go.lanfermann.dev/“ and „kornprobst“ then stand on two lines,
- * not „go.lanferm“ and „ann.dev/kornprobst“. Put it inside the element that sets the type
- * (`Code`, `Text mono`); it is read out and copied as the whole text.
+ * Text without spaces, an address or an id, with places where a line may break that read well:
+ * an address after its slashes, an id after its dots. On a phone „go.lanfermann.dev/“ and
+ * „kornprobst“ then stand on two lines, not „go.lanferm“ and „ann.dev/kornprobst“. It only adds
+ * places: those the browser finds itself (after a hyphen, at a space) stay. Put it inside the
+ * element that sets the type (`Code`, `Text mono`); it is read out and copied as the whole text.
  *
- * It never hyphenates, since a hyphen in an address makes another address. A piece that is
- * longer than a whole line still breaks inside, so nothing runs out of its box sideways.
+ * It does not hyphenate, since a hyphen added to an address makes another address. A piece
+ * longer than a whole line breaks inside itself only in a box whose width is set from outside:
+ * a fixed width, or a flex or grid item with `min-w-0`. Otherwise the box grows to the longest
+ * piece, as a table cell does, and may run out sideways.
  */
 export function BreakAt({ text, at, className, ...props }: BreakAtProps) {
   return (
