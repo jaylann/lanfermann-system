@@ -1,7 +1,14 @@
 import type { ComponentProps, CSSProperties } from "react";
 
 import { splitRuns } from "./line-diff";
-import { indentColumns, type LineKind, lineKinds, type LineSpec } from "./lines";
+import {
+  cutRuns,
+  indentColumns,
+  leadLength,
+  type LineKind,
+  lineKinds,
+  type LineSpec,
+} from "./lines";
 
 /** One coloured run of a line. `color` is a CSS value: `var(--lf-code-…)`. */
 export type CodeToken = { content: string; color?: string; italic?: boolean; bold?: boolean };
@@ -114,9 +121,31 @@ export function CodeRows({
         // An empty run would draw nothing; without it an empty line keeps its height (code.css).
         const runs = tokens.filter((token) => token.content !== "");
         const pieces = fresh ? splitRuns(runs, fresh.range) : runs;
+        const text = runs.map((run) => run.content).join("");
         // Where the rest of the line stands if it breaks (code.css). Set whether or not the
         // block wraps: its wrap key may turn it on.
-        const indent = indentColumns(runs.map((run) => run.content).join(""));
+        const indent = indentColumns(text);
+        // In a block that breaks its lines, the indent and the first character after it stand in
+        // one span that does not break (code.css): a word too long for a row then breaks at the
+        // row's end, not right after the indent, which left a row of nothing. A block that does
+        // not break keeps its markup as it was, so it is drawn to the same pixel.
+        const [lead, rest] = cutRuns(pieces, wrap ? leadLength(text) : 0);
+        const draw = (piece: (typeof pieces)[number], at: number) => {
+          const isFresh = "fresh" in piece && piece.fresh;
+          return (
+            <span
+              key={isFresh ? `fresh-${fresh?.stamp}-${at}` : at}
+              data-slot={isFresh ? "code-block-fresh" : undefined}
+              style={{
+                color: piece.color,
+                fontStyle: piece.italic ? "italic" : undefined,
+                fontWeight: piece.bold ? 600 : undefined,
+              }}
+            >
+              {piece.content}
+            </span>
+          );
+        };
         return (
           <span
             key={key}
@@ -134,22 +163,8 @@ export function CodeRows({
               data-slot="code-block-line-body"
               style={indent ? ({ "--code-indent": `${indent}ch` } as CSSProperties) : undefined}
             >
-              {pieces.map((piece, at) => {
-                const isFresh = "fresh" in piece && piece.fresh;
-                return (
-                  <span
-                    key={isFresh ? `fresh-${fresh?.stamp}-${at}` : at}
-                    data-slot={isFresh ? "code-block-fresh" : undefined}
-                    style={{
-                      color: piece.color,
-                      fontStyle: piece.italic ? "italic" : undefined,
-                      fontWeight: piece.bold ? 600 : undefined,
-                    }}
-                  >
-                    {piece.content}
-                  </span>
-                );
-              })}
+              {lead.length > 0 && <span data-slot="code-block-line-lead">{lead.map(draw)}</span>}
+              {rest.map(draw)}
             </span>
           </span>
         );

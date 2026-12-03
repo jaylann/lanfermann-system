@@ -64,6 +64,39 @@ export function indentColumns(line: string): number {
   return columns;
 }
 
+/**
+ * How much of a line's start a block that breaks its lines keeps in one piece: the indent and
+ * the first character after it (with its accents). Broken anywhere in there, a line would show
+ * a row of nothing but its indent. 0 for a line without indent.
+ */
+export function leadLength(line: string): number {
+  return /^[ \t]+(?:\P{M}\p{M}*)?/u.exec(line)?.[0].length ?? 0;
+}
+
+/**
+ * The runs of a line in two: those before `at` (a character offset) and those after it. A run
+ * that `at` falls in is cut, and keeps its colour on both sides.
+ */
+export function cutRuns<Run extends { content: string }>(
+  runs: readonly Run[],
+  at: number,
+): [Run[], Run[]] {
+  const before: Run[] = [];
+  const after: Run[] = [];
+  let start = 0;
+  for (const run of runs) {
+    const end = start + run.content.length;
+    if (end <= at) before.push(run);
+    else if (start >= at) after.push(run);
+    else {
+      before.push({ ...run, content: run.content.slice(0, at - start) });
+      after.push({ ...run, content: run.content.slice(at - start) });
+    }
+    start = end;
+  }
+  return [before, after];
+}
+
 export type LineKind = "marked" | "added" | "removed" | undefined;
 
 /** What each line is. Added and removed win over marked: a change is the stronger fact. */

@@ -227,6 +227,12 @@
     padding-inline-start: 0;
     text-indent: 0;
   }
+  /* The indent and the first character after it do not part (CodeRows draws them in one span in
+     a block that breaks its lines): a word too long for a row breaks at the row's end, never
+     right after the indent, which left a row of nothing. */
+  [data-slot="code-block-line-lead"] {
+    white-space: pre;
+  }
 
   /*
    * A line is a grid of one row around its body, so a live block can open the row from nothing

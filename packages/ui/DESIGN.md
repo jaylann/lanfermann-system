@@ -765,7 +765,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   the code as a file under the block's title and confirms like the copy, with the drawn tick;
   `wrapToggle` lets the reader break long lines and put them back, and keeps its wash while
   they break. The copy stays last, where every block has it. Without a header the keys stand
-  together in the corner. A line that breaks goes on under its own indent and 2ch further.
+  together in the corner. A line that breaks goes on under its own indent and 2ch further, and
+  never breaks right after its indent.
 - **ButtonGroup** holds actions that belong together as one fitting with several keys: an
   action and the menu of its other forms, a few steps on the same thing, a pair of arrows. The
   keys have no face of their own: the fitting's gloss shows through, a wash marks the key
