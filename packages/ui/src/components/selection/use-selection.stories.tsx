@@ -42,6 +42,7 @@ import {
 
 import {
   type Selection,
+  type SelectionMenuProps,
   type SelectionMode,
   useSelection,
   type UseSelectionOptions,
@@ -147,19 +148,22 @@ export const Grid: Story = {
 
 /**
  * The folder as rows of a `Table` on a `Card`, chosen through `selection`: of `ids`, the name
- * (or what `name` makes of it), size and date, and `actions` at the end of the row.
+ * (or what `name` makes of it), size and date, and `actions` at the end of the row. `live`: a
+ * row that goes fades out (`TableBody live`).
  */
 function FolderTable({
   selection,
   ids = IDS,
   name = (entry) => <MiddleTruncate text={entry.name} />,
   actions,
+  live = false,
   onKeyDown,
 }: {
   selection: Selection;
   ids?: readonly string[];
   name?: (entry: Entry) => ReactNode;
   actions?: (entry: Entry) => ReactNode;
+  live?: boolean;
   onKeyDown?: KeyboardEventHandler<HTMLTableElement>;
 }) {
   const heading = useId();
@@ -182,7 +186,7 @@ function FolderTable({
             ) : null}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody live={live}>
           {ENTRIES.filter(({ id }) => ids.includes(id)).map((entry) => (
             <TableRow
               key={entry.id}
@@ -393,7 +397,7 @@ export const FieldInside: Story = {
  * The entries of a file's menu, one list for the right click and for the menu behind a key
  * (`ContextMenu` cannot be opened from the keyboard).
  */
-function FileMenuEntries() {
+function FileMenuEntries({ onTrash }: { onTrash?: () => void }) {
   return (
     <>
       <MenuItem icon={LinkSquare02Icon}>Öffnen</MenuItem>
@@ -401,7 +405,7 @@ function FileMenuEntries() {
       <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
       <MenuItem icon={FolderTransferIcon}>Verschieben nach…</MenuItem>
       <MenuSeparator />
-      <MenuItem tone="danger" icon={Delete02Icon}>
+      <MenuItem tone="danger" icon={Delete02Icon} onClick={onTrash}>
         In den Papierkorb
       </MenuItem>
     </>
@@ -636,34 +640,109 @@ export const OwnAcross: Story = {
   },
 };
 
-/** Which items are chosen, by id, in the order shown; read also while a menu hides the page. */
+/**
+ * Which items are chosen, by id, in the order shown; read also while a menu hides the page. An
+ * item that is fading out of a live list is no longer in it.
+ */
 const chosenOn = (root: HTMLElement) =>
-  [...root.querySelectorAll<HTMLElement>('[data-selection-item][aria-selected="true"]')].map(
-    (item) => item.dataset.selectionItem,
-  );
+  [...root.querySelectorAll<HTMLElement>('[data-selection-item][aria-selected="true"]')]
+    .filter((item) => item.closest("[data-leaving]") === null)
+    .map((item) => item.dataset.selectionItem);
 
-/** A folder whose chosen rows go to the trash with Entf or ⌫, or with the key above it. */
-function Trashing() {
+/**
+ * A folder whose chosen entries go to the trash with Entf or ⌫, or with the key above it: the
+ * rows of a table (`live`: rows that fade out as they go) or the tiles of a grid.
+ */
+function Trashing({ live = false, grid = false }: { live?: boolean; grid?: boolean }) {
   const [ids, setIds] = useState(IDS);
-  const selection = useSelection({ ids });
+  const selection = useSelection({ ids, layout: grid ? "grid" : "list" });
   const trash = () => setIds(ids.filter((id) => !selection.isSelected(id)));
+  const onKeyDown: KeyboardEventHandler<HTMLElement> = (event) => {
+    if (event.key !== "Delete" && event.key !== "Backspace") return;
+    event.preventDefault();
+    trash();
+  };
+  const tiles = (folders: boolean) =>
+    ENTRIES.filter((entry) => entry.folder === folders && ids.includes(entry.id)).map(
+      ({ id, folder, ...rest }) => (
+        <FileTile
+          key={id}
+          variant={folder ? "folder" : "file"}
+          {...rest}
+          selected={selection.isSelected(id)}
+          {...selection.itemProps(id)}
+        />
+      ),
+    );
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${grid ? "w-[44rem]" : "max-w-2xl"}`}>
       <Button className="self-start" onClick={trash}>
         <Icon icon={Delete02Icon} />
         In den Papierkorb
       </Button>
-      <FolderTable
-        selection={selection}
-        ids={ids}
-        onKeyDown={(event) => {
-          if (event.key !== "Delete" && event.key !== "Backspace") return;
-          event.preventDefault();
-          trash();
-        }}
-      />
+      {grid ? (
+        <FileGrid
+          aria-label="Dateien in blogs/building-gbar"
+          {...selection.containerProps}
+          onKeyDown={onKeyDown}
+        >
+          <FileGridSection key="ordner" label="Ordner">
+            {tiles(true)}
+          </FileGridSection>
+          <FileGridSection key="dateien" label="Dateien">
+            {tiles(false)}
+          </FileGridSection>
+        </FileGrid>
+      ) : (
+        <FolderTable selection={selection} ids={ids} live={live} onKeyDown={onKeyDown} />
+      )}
     </div>
   );
+}
+
+/**
+ * The steps of the `FocusAfterDelete` stories: `back` is the key that, with Shift, takes the
+ * item before in the layout at hand.
+ */
+function deletingSteps(back: "ArrowUp" | "ArrowLeft"): Story["play"] {
+  return async ({ canvas, canvasElement, userEvent, step }) => {
+    const item = (name: RegExp) => canvas.getByRole("row", { name });
+    // Out of the list: taken off the page, or fading out (a live list keeps it, inert).
+    const left = (name: RegExp) =>
+      waitFor(() => {
+        const gone = canvas.queryByRole("row", { name });
+        return expect(gone === null || gone.closest("[data-leaving]") !== null).toBe(true);
+      });
+    const focusOn = (name: RegExp) => waitFor(() => expect(item(name)).toHaveFocus());
+
+    await step("Entf takes the chosen item away, and the focus goes to the next", async () => {
+      await userEvent.click(item(/hero/));
+      await userEvent.keyboard("{Delete}");
+      await left(/hero/);
+      await focusOn(/thumbnail/);
+    });
+    await step("the last item hands the focus to the one before it", async () => {
+      await userEvent.keyboard("{End}");
+      await expect(item(/teaser/)).toHaveFocus();
+      await userEvent.keyboard("{Backspace}");
+      await left(/teaser/);
+      await focusOn(/Backstube/);
+    });
+    await step("of several items that go, the focus goes past all of them", async () => {
+      await userEvent.keyboard(`{Shift>}{${back}}{/Shift}`);
+      await expect(chosenOn(canvasElement)).toEqual(["preise", "ofen"]);
+      await userEvent.keyboard("{Delete}");
+      await left(/Preise/);
+      await focusOn(/Angebot/);
+    });
+    await step("a focus on a key outside the list stays on it", async () => {
+      await userEvent.click(item(/badge_neu/));
+      const trash = canvas.getByRole("button", { name: "In den Papierkorb" });
+      await userEvent.click(trash);
+      await left(/badge_neu/);
+      await expect(trash).toHaveFocus();
+    });
+  };
 }
 
 /**
@@ -673,45 +752,36 @@ function Trashing() {
  */
 export const FocusAfterDelete: Story = {
   render: () => <Trashing />,
-  play: async ({ canvas, canvasElement, userEvent, step }) => {
-    const row = (name: RegExp) => canvas.getByRole("row", { name });
-    const gone = (name: RegExp) =>
-      waitFor(() => expect(canvas.queryByRole("row", { name })).toBeNull());
+  play: deletingSteps("ArrowUp"),
+};
 
-    await step("Entf takes the chosen row away, and the focus goes to the next", async () => {
-      await userEvent.click(row(/hero/));
-      await userEvent.keyboard("{Delete}");
-      await gone(/hero/);
-      await expect(row(/thumbnail/)).toHaveFocus();
-    });
-    await step("the last row hands the focus to the one before it", async () => {
-      await userEvent.keyboard("{End}");
-      await expect(row(/teaser/)).toHaveFocus();
-      await userEvent.keyboard("{Backspace}");
-      await gone(/teaser/);
-      await expect(row(/Backstube/)).toHaveFocus();
-    });
-    await step("of several rows that go, the focus goes past all of them", async () => {
-      await userEvent.keyboard("{Shift>}{ArrowUp}{/Shift}");
-      await expect(chosenOn(canvasElement)).toEqual(["preise", "ofen"]);
-      await userEvent.keyboard("{Delete}");
-      await gone(/Preise/);
-      await expect(row(/Angebot/)).toHaveFocus();
-    });
-    await step("a focus on a key outside the list stays on it", async () => {
-      await userEvent.click(row(/badge_neu/));
-      const trash = canvas.getByRole("button", { name: "In den Papierkorb" });
-      await userEvent.click(trash);
-      await gone(/badge_neu/);
-      await expect(trash).toHaveFocus();
-    });
-  },
+/**
+ * As a test: the same in a `TableBody live`, which keeps a row that goes, inert, while it fades
+ * out; the focus does not wait for it.
+ */
+export const FocusAfterDeleteLive: Story = {
+  render: () => <Trashing live />,
+  play: deletingSteps("ArrowUp"),
+};
+
+/** As a test: the same with the tiles of a `FileGrid`, whose sections let tiles fade out too. */
+export const FocusAfterDeleteGrid: Story = {
+  render: () => <Trashing grid />,
+  play: deletingSteps("ArrowLeft"),
 };
 
 /** A row's ⋯ key. Its menu stands in a portal, outside the row. */
-function RowMenu({ name }: { name: string }) {
+function RowMenu({
+  name,
+  menu,
+  onTrash,
+}: {
+  name: string;
+  menu?: SelectionMenuProps;
+  onTrash?: () => void;
+}) {
   return (
-    <Menu>
+    <Menu {...menu}>
       <MenuTrigger
         render={
           <Button iconOnly size="sm" variant="quiet" aria-label={`Aktionen für ${name}`}>
@@ -720,7 +790,7 @@ function RowMenu({ name }: { name: string }) {
         }
       />
       <MenuContent align="end">
-        <FileMenuEntries />
+        <FileMenuEntries onTrash={onTrash} />
       </MenuContent>
     </Menu>
   );
@@ -1062,6 +1132,120 @@ export const AnchorAcrossModes: Story = {
       await userEvent.click(canvas.getByRole("button", { name: "Fertig" }));
       await shiftClick(preise);
       await expect(chosen()).toEqual(["angebot", "preise"]);
+    });
+  },
+};
+
+/**
+ * A folder whose entries go to the trash from their own menu, which takes `menuProps`: the ⋯
+ * key of a row in a live table, or the right click on a tile of a grid, whose menu stands
+ * around the tile rather than in it.
+ */
+function TrashingFromMenus({ grid = false }: { grid?: boolean }) {
+  const [ids, setIds] = useState(IDS);
+  const selection = useSelection({ ids, layout: grid ? "grid" : "list" });
+  const trash = (id: string) => setIds((shown) => shown.filter((other) => other !== id));
+  if (!grid) {
+    return (
+      <div className="max-w-2xl">
+        <FolderTable
+          selection={selection}
+          ids={ids}
+          live
+          actions={(entry) => (
+            <RowMenu
+              name={entry.name}
+              menu={selection.menuProps(entry.id)}
+              onTrash={() => trash(entry.id)}
+            />
+          )}
+        />
+      </div>
+    );
+  }
+  const tile = ({ id, folder, ...rest }: Entry) => (
+    <ContextMenu key={id} {...selection.menuProps(id)}>
+      <ContextMenuTrigger
+        render={
+          <FileTile
+            variant={folder ? "folder" : "file"}
+            {...rest}
+            selected={selection.isSelected(id)}
+            {...selection.itemProps(id)}
+          />
+        }
+      />
+      <ContextMenuContent>
+        <FileMenuEntries onTrash={() => trash(id)} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+  return (
+    <div className="w-[44rem]">
+      <FileGrid aria-label="Dateien in blogs/building-gbar" {...selection.containerProps}>
+        <FileGridSection key="ordner" label="Ordner">
+          {ENTRIES.filter((entry) => entry.folder && ids.includes(entry.id)).map(tile)}
+        </FileGridSection>
+        <FileGridSection key="dateien" label="Dateien">
+          {ENTRIES.filter((entry) => !entry.folder && ids.includes(entry.id)).map(tile)}
+        </FileGridSection>
+      </FileGrid>
+    </div>
+  );
+}
+
+/**
+ * As a test: „In den Papierkorb“ in a row's ⋯ menu takes the row away, and the focus goes from
+ * the menu to the row that now stands in its place. It stays there once the menu has closed
+ * (which gives the focus back to its key, gone by then) and the row has faded out.
+ */
+export const MenuDeleteLive: Story = {
+  render: () => <TrashingFromMenus />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    // Found before a menu opens: an open menu hides the page from assistive tech.
+    const thumbnail = canvas.getByRole("row", { name: /thumbnail/ });
+    const key = canvas.getByRole("button", { name: /Aktionen für hero/ });
+
+    await step("the menu's entry takes its row away, and the focus goes to the next", async () => {
+      await userEvent.click(key);
+      const entry = await within(document.body).findByRole("menuitem", {
+        name: "In den Papierkorb",
+      });
+      await userEvent.click(entry);
+      await waitFor(() => expect(thumbnail).toHaveFocus());
+    });
+    await step("once the menu has closed and the row has gone, it is still there", async () => {
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-selection-item="hero"]')).toBeNull(),
+      );
+      await expect(thumbnail).toHaveFocus();
+    });
+  },
+};
+
+/** As a test: the same from a tile's right-click menu, which stands around the tile. */
+export const ContextMenuDeleteGrid: Story = {
+  render: () => <TrashingFromMenus grid />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    // Found before a menu opens: an open menu hides the page from assistive tech.
+    const hero = canvas.getByRole("row", { name: /hero/ });
+    const thumbnail = canvas.getByRole("row", { name: /thumbnail/ });
+
+    await step("the menu's entry takes its tile away, and the focus goes to the next", async () => {
+      await userEvent.pointer({ keys: "[MouseRight]", target: hero });
+      const entry = await within(document.body).findByRole("menuitem", {
+        name: "In den Papierkorb",
+      });
+      await userEvent.click(entry);
+      await waitFor(() => expect(thumbnail).toHaveFocus());
+    });
+    await step("once the menu has closed and the tile has gone, it is still there", async () => {
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-selection-item="hero"]')).toBeNull(),
+      );
+      await expect(thumbnail).toHaveFocus();
     });
   },
 };

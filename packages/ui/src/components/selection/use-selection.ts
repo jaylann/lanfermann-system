@@ -149,6 +149,16 @@ export function choosesOnOpen({
   return !chosen && !touch && (!whileChoosing || anyChosen);
 }
 
+/**
+ * Whether the focus stands where no key reaches it: on the page's body, or on something taken
+ * out of the page or made inert (a live list's row while it fades out).
+ */
+const focusLost = (now: Element | null): boolean =>
+  now === null ||
+  now === now.ownerDocument.body ||
+  !now.isConnected ||
+  now.closest("[inert]") !== null;
+
 /** Whether two lists hold the same ids in the same order. */
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -171,7 +181,10 @@ export type UseSelectionOptions = {
   onSelectedChange?: (selected: string[]) => void;
   /** How the items stand, which decides what the arrow keys do. */
   layout?: SelectionLayout;
-  /** Called by Enter and a double click on an item: open the folder, the file. */
+  /**
+   * Opens an item: the folder, the file. Called by Enter, by a double click in `select` mode,
+   * and by a plain click where one opens (`browse`, `openOnClick`).
+   */
   onOpen?: (id: string) => void;
   /** How clicks and arrows choose; see `useSelection`. */
   mode?: SelectionMode;
@@ -233,7 +246,10 @@ export type SelectionMenuOptions = {
 };
 
 /** What the root of an item's `Menu` or `ContextMenu` takes (`Selection.menuProps`). */
-export type SelectionMenuProps = { onOpenChange: (open: boolean) => void };
+export type SelectionMenuProps = {
+  onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete: (open: boolean) => void;
+};
 
 export type Selection = {
   /** What is chosen. Ids no longer in `ids` drop out. */
@@ -257,9 +273,12 @@ export type Selection = {
   /**
    * For the root of an item's `Menu` (the ⋯ key) or `ContextMenu` (the right click): as the menu
    * opens on an item that is not chosen, the item is chosen alone, as a file manager does, so
-   * the menu is about what is chosen. Spread it on the root; a root with an `onOpenChange` of its
-   * own calls this one from it (`onOpenChange={(open) => { menu.onOpenChange(open); … }}`), since
-   * a handler written after the spread replaces it.
+   * the menu is about what is chosen. It also tells the hook that the menu is the item's, so
+   * when an entry takes the item away („In den Papierkorb“) the focus goes from the menu to the
+   * item's neighbour, also where the menu stands outside the item. Spread it on the root; a root
+   * with an `onOpenChange` or `onOpenChangeComplete` of its own calls this one's from it
+   * (`onOpenChange={(open) => { menu.onOpenChange(open); … }}`), since a handler written after
+   * the spread replaces it.
    */
   menuProps: (id: string, options?: SelectionMenuOptions) => SelectionMenuProps;
   containerProps: SelectionContainerProps;
@@ -274,10 +293,11 @@ export type Selection = {
  * own controls (a key, a link, a field) stays theirs, and so does one that reaches the item from
  * a menu or a dialog it opened, which stands outside it.
  *
- * With `openOnClick` a plain click (no key held, not on the mark) opens the item instead, for
- * every item or for those the function names; any other click chooses as above, and a double
- * click opens nothing more. Pick it for a list one works in where some items are places to go
- * (a folder among files). Pick `mode="browse"` where the whole list is looked through.
+ * With `openOnClick` a plain click (no key held, not even Alt, and not on the mark) opens the
+ * item instead, for every item or for those the function names; any other click chooses as
+ * above (Alt and a click as a click alone), and a double click opens nothing more. Pick it for
+ * a list one works in where some items are places to go (a folder among files). Pick
+ * `mode="browse"` where the whole list is looked through.
  *
  * The box is one stop for Tab and the arrow keys move through it, the chosen item following:
  * up and down in a list; in a grid also left and right, and up and down by the columns it
@@ -286,18 +306,21 @@ export type Selection = {
  * go to the first and last, Cmd or Ctrl and A chooses all, Enter opens, and Escape lets go of
  * what is chosen (and, with nothing chosen, is left to the page: a drawer to close). When the
  * item that has the focus leaves `ids` (moved, deleted), the focus goes to the item that now
- * stands in its place, else to the one before it, so the keys keep working; only a focus that
- * fell with the item, never one the page has put elsewhere.
+ * stands in its place, else to the one before it, so the keys keep working: also in a live list
+ * that keeps the item while it fades out, and from the item's own menu (spread `menuProps` on
+ * it). Only a focus that left with the item, never one the page has put elsewhere.
  *
  * `mode="browse"` is for a list or a gallery that is looked through, where one click opens: a
  * plain click opens the item (`onOpen`; a link inside the item keeps its own click), and the
- * arrows move the focus only. Choosing begins with Cmd or Ctrl and a click, a press on the mark,
- * or Space; while anything is chosen every click adds or takes away its item. A double click
- * opens nothing more. Shift adds the run from where the last choice was made to the item, with a
- * click, Space or an arrow (with nothing chosen yet, Shift and a click or Space adds that item,
- * and Shift and an arrow the item left and the one reached). Escape, Cmd or Ctrl and A, and
- * Enter work as in `select`. Switching `mode` lets go of where a press began the last run;
- * `select(ids)` begins one at the last id it is given, also across such a switch.
+ * arrows move the focus only. Choosing begins with Cmd, Ctrl or Alt and a click (Alt is a key
+ * held, as on a link, where it saves), a press on the mark, or Space; while anything is chosen
+ * every click adds or takes away its item. A double click opens nothing more. Shift adds the
+ * run from where the last choice was made to the item, with a click, Space or an arrow (with
+ * nothing chosen yet, Shift and a click or Space adds that item, and Shift and an arrow the
+ * item left and the one reached). Escape, Cmd or Ctrl and A, and Enter work as in `select`.
+ * Switching `mode` lets go of where a press began the last run; `select(ids)` begins one at the
+ * last id it is given, which the next switch keeps (a page that begins choosing with `select`
+ * switches `mode` with it).
  *
  * Spread `containerProps` on the box (`FileGrid`, `Table`) and `itemProps(id)` on each item,
  * with `selected={isSelected(id)}` beside it, and `menuProps(id)` on an item's menu. Keys
@@ -337,15 +360,15 @@ export function useSelection({
   }
   const raw = controlled ?? own;
   const selected = useMemo(() => new Set(raw.filter((id) => present.has(id))), [raw, present]);
-  // Where Shift takes a run from. `given` where `select` put it: a page that begins choosing with
-  // `select` ("Auswählen" in a long press's menu) switches `mode` in the same go, which must not
-  // undo it. Any other switch of `mode` lets go of it, so a run does not start from an item
-  // pressed under the other mode.
+  // Where Shift takes a run from. A switch of `mode` lets go of it, so a run does not start from
+  // an item pressed under the other mode. `given` where `select` put it: a page that begins
+  // choosing with `select` ("Auswählen" in a long press's menu) switches `mode` in the same go,
+  // so the first switch keeps it, as an anchor like any other, which the next one lets go of.
   const [anchor, setAnchorAt] = useState<{ id: string; given: boolean } | null>(null);
   const [anchorMode, setAnchorMode] = useState(mode);
   if (anchorMode !== mode) {
     setAnchorMode(mode);
-    if (anchor !== null && !anchor.given) setAnchorAt(null);
+    if (anchor !== null) setAnchorAt(anchor.given ? { id: anchor.id, given: false } : null);
   }
   const anchorId = anchor?.id ?? null;
   const setAnchor = (id: string) => setAnchorAt({ id, given: false });
@@ -355,26 +378,46 @@ export function useSelection({
   // focus fall when React takes the item away, so after that they still tell where it was.
   const focusItem = useRef<string | null>(null);
   const focusInBox = useRef(false);
+  // The item whose menu (`menuProps`) is open or closing, and the last time the focus was
+  // handed from an item that left to its neighbour, for that item's menu to make sure of once
+  // it has closed.
+  const menuOn = useRef<string | null>(null);
+  const handedOff = useRef<{ from: string; to: string } | null>(null);
 
   const active =
     focused !== null && present.has(focused)
       ? focused
       : (ids.find((id) => selected.has(id)) ?? ids[0] ?? null);
 
-  // When the item the focus was in (or, with the focus in the box, the item that held the stop)
-  // has left, the focus goes to its neighbour; only where it fell to the page's body with it.
+  // When the item that held the focus has left, the focus goes to its neighbour, if it left with
+  // the item. The item held it when the focus was in it or in a menu of its own, or, with the
+  // focus elsewhere in the box (a `ContextMenu` around the item), when it held the box's stop.
+  // The focus left with it when it fell to the page's body, or still stands where it can no
+  // longer be used: in the item, which a live list keeps (inert) while it fades out, or in its
+  // menu, which closes with it. Anywhere else the page has put it, it stays.
   const committed = useRef({ ids, active });
   useLayoutEffect(() => {
     const before = committed.current;
     committed.current = { ids, active };
-    if (before.ids === ids) return;
-    const held = focusItem.current ?? (focusInBox.current ? before.active : null);
+    if (sameIds(before.ids, ids)) return;
+    handedOff.current = null;
+    const item = focusItem.current;
+    const menu = menuOn.current !== null && !present.has(menuOn.current) ? menuOn.current : null;
+    if (menu !== null) menuOn.current = null;
+    const held = item ?? menu ?? (focusInBox.current ? before.active : null);
     if (held === null || present.has(held)) return;
-    if (focusItem.current === held) focusItem.current = null;
+    if (item === held) focusItem.current = null;
     const now = document.activeElement;
-    if (now !== null && now !== document.body) return;
+    const leaving = elements.current.get(held);
+    const fell =
+      focusLost(now) ||
+      (now !== null && leaving?.contains(now) === true) ||
+      held === item ||
+      (held === menu && (now?.closest("[role='menu']") ?? null) !== null);
+    if (!fell) return;
     focusInBox.current = false;
     const next = neighbourOf(before.ids, present, held);
+    handedOff.current = next === null ? null : { from: held, to: next };
     if (next !== null) elements.current.get(next)?.focus();
   }, [ids, active, present]);
 
@@ -575,11 +618,23 @@ export function useSelection({
     menuProps: (id, { whileChoosing = false } = {}) => ({
       onOpenChange: (open) => {
         if (!open) return;
+        menuOn.current = id;
         const touch = window.matchMedia("(pointer: coarse)").matches;
         const chosen = selected.has(id);
         if (choosesOnOpen({ chosen, anyChosen: selected.size > 0, whileChoosing, touch })) {
           select([id]);
         }
+      },
+      onOpenChangeComplete: (open) => {
+        if (open) return;
+        if (menuOn.current === id) menuOn.current = null;
+        // Where an entry of this menu took its item away, the focus went to the neighbour; the
+        // menu, closing, gives it back to its trigger, which is gone or inert by now.
+        const handed = handedOff.current;
+        if (handed?.from !== id) return;
+        handedOff.current = null;
+        const neighbour = elements.current.get(handed.to);
+        if (neighbour?.isConnected && focusLost(document.activeElement)) neighbour.focus();
       },
     }),
     containerProps: {

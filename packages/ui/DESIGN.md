@@ -1167,7 +1167,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   bar that rises would stand behind the menu. A checkbox or a link inside an item hands its
   Cmd or Shift press to the list (`press`), which chooses as a click on the item would. When
   the item with the focus leaves (trashed, moved), the focus goes to the item that now stands
-  in its place, else the one before it; a focus the page put elsewhere stays there. Choosing
+  in its place, else the one before it, at once: also from the item's own menu, and while a
+  live list lets the item fade out; a focus the page put elsewhere stays there. Choosing
   with `select` (a long press's „Auswählen“) begins a Shift run there, and a switch between the
   two modes lets go of where a press began one; in `browse` Shift and Space adds, as Shift and
   a click does. All from the hub's file browser, galleries and lists (Claude, 2026-12-03;
