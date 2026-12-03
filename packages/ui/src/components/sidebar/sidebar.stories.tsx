@@ -898,3 +898,31 @@ export const PhoneKeyboard: Story = {
     });
   },
 };
+
+/**
+ * The shortcut on a narrow window, as a test: Strg B opens the drawer, and from inside the open
+ * drawer, which is a dialog that holds the focus, the same keys close it again.
+ */
+export const PhoneShortcut: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { visual: phone },
+  render: (args) => (
+    <ShortcutProvider platform="other">
+      <AppShell>
+        <Entries {...args} />
+        <Page />
+      </AppShell>
+    </ShortcutProvider>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "Seitenleiste" });
+    await userEvent.keyboard("{Control>}b{/Control}");
+    const drawer = await screen.findByRole("dialog", { name: "Hauptnavigation" });
+    const customers = within(drawer).getByRole("link", { name: "Kunden" });
+    customers.focus();
+    await waitFor(() => expect(customers).toHaveFocus());
+    await userEvent.keyboard("{Control>}b{/Control}");
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  },
+};

@@ -1,8 +1,32 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect } from "storybook/test";
+import { useRef, useState } from "react";
+import { expect, screen, waitFor, within } from "storybook/test";
 
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/alert-dialog/alert-dialog";
+import { Button } from "@/components/button/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/dialog/dialog";
 import { Input } from "@/components/input/input";
+import type { Platform } from "@/lib/shortcut";
+import type { Locale } from "@/locale/messages";
 
 import { Shortcut, ShortcutProvider, useShortcut } from "./shortcut";
 
@@ -45,6 +69,47 @@ export const Platforms: Story = {
     <div className="flex items-start gap-10">
       <Rows platform="apple" />
       <Rows platform="other" />
+    </div>
+  ),
+};
+
+/** Keys whose words differ by language, with the words of a German and an English page. */
+const worded = [
+  { de: "Suchen", en: "Search", keys: "mod+k" },
+  { de: "Löschen", en: "Delete", keys: "delete" },
+  { de: "Wiedergabe anhalten", en: "Pause playback", keys: "space" },
+  { de: "Nächste Seite", en: "Next page", keys: "alt+right" },
+  { de: "Schließen", en: "Close", keys: "esc" },
+];
+
+function WordedRows({ platform, locale }: { platform: Platform; locale: Locale }) {
+  return (
+    <dl lang={locale} className="flex w-56 flex-col gap-2.5 text-control text-fg-body">
+      {worded.map((row) => (
+        <div key={row.keys} className="flex items-center justify-between gap-4">
+          <dt>{row[locale]}</dt>
+          <dd>
+            <Shortcut keys={row.keys} platform={platform} locale={locale} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * The words of a keyboard that is not Apple's follow the page's language (`LocaleProvider`, or
+ * `locale`): Strg and Entf on a German page, Ctrl and Del on an English one. An Apple
+ * keyboard's symbols stay; only its space bar is a word. German above, English below.
+ */
+export const Languages: Story = {
+  parameters: { visual: { viewport: { width: 560, height: 420 } } },
+  render: () => (
+    <div className="grid grid-cols-2 gap-x-10 gap-y-8">
+      <WordedRows platform="apple" locale="de" />
+      <WordedRows platform="other" locale="de" />
+      <WordedRows platform="apple" locale="en" />
+      <WordedRows platform="other" locale="en" />
     </div>
   ),
 };
@@ -120,6 +185,132 @@ export const Keyboard: Story = {
     await step("a command still answers from inside the field", async () => {
       await userEvent.keyboard("{Control>}k{/Control}");
       await expect(searches).toHaveTextContent("2");
+    });
+  },
+};
+
+/** A picture in a viewer that stands in a dialog: its arrow key is its own there (`owner`). */
+function Viewer({ onNext }: { onNext: () => void }) {
+  const stage = useRef<HTMLDivElement>(null);
+  useShortcut("right", onNext, { owner: stage });
+  return (
+    <div
+      ref={stage}
+      className="flex h-32 items-center justify-center rounded-lg bg-well text-sm text-fg-muted"
+    >
+      Werkstatt, Bild 3 von 12
+    </div>
+  );
+}
+
+function Gallery() {
+  const [folders, setFolders] = useState(0);
+  const [pictures, setPictures] = useState(0);
+  useShortcut("shift+n", () => setFolders((count) => count + 1));
+  return (
+    <div className="flex w-64 flex-col gap-3 text-control text-fg-body">
+      <p className="flex items-center justify-between">
+        Neue Ordner <Shortcut keys="shift+n" />
+        <output aria-label="Neue Ordner" className="tabular-nums">
+          {folders}
+        </output>
+      </p>
+      <p className="flex items-center justify-between">
+        Bilder weiter <Shortcut keys="right" />
+        <output aria-label="Bilder weiter" className="tabular-nums">
+          {pictures}
+        </output>
+      </p>
+      <Dialog>
+        <DialogTrigger render={<Button />}>Bild ansehen</DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Werkstatt.</DialogTitle>
+            <DialogDescription>
+              Die Pfeiltaste nach rechts zeigt das nächste Bild.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <Viewer onNext={() => setPictures((count) => count + 1)} />
+          </DialogBody>
+          <DialogFooter>
+            <AlertDialog>
+              <AlertDialogTrigger render={<Button variant="quiet" />}>
+                Bild löschen
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Bild wirklich löschen?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Das Bild verschwindet aus dem Ordner Werkstatt.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogClose render={<Button />}>Behalten</AlertDialogClose>
+                  <AlertDialogClose render={<Button variant="danger" />}>
+                    Bild löschen
+                  </AlertDialogClose>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <DialogClose render={<Button variant="primary" />}>Fertig</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * As a test: a page's key rests while a dialog over the page holds the focus, a part that
+ * stands in the dialog itself (`owner`) keeps its key there, and a question opened over that
+ * part holds its key back as well.
+ */
+export const Overlays: Story = {
+  render: () => (
+    <ShortcutProvider platform="other">
+      <Gallery />
+    </ShortcutProvider>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const folders = canvas.getByRole("status", { name: "Neue Ordner" });
+    const pictures = canvas.getByRole("status", { name: "Bilder weiter" });
+    const holdsFocus = (element: HTMLElement) =>
+      waitFor(() => expect(element.contains(document.activeElement)).toBe(true));
+
+    await step("on the page the key answers", async () => {
+      await userEvent.keyboard("{Shift>}N{/Shift}");
+      await expect(folders).toHaveTextContent("1");
+    });
+
+    await step("behind the open dialog the page's key rests", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Bild ansehen" }));
+      await holdsFocus(await screen.findByRole("dialog", { name: "Werkstatt." }));
+      await userEvent.keyboard("{Shift>}N{/Shift}");
+      await expect(folders).toHaveTextContent("1");
+    });
+
+    await step("the viewer in the dialog keeps its own key", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(pictures).toHaveTextContent("1");
+    });
+
+    await step("a question over the viewer holds its key back", async () => {
+      const dialog = screen.getByRole("dialog", { name: "Werkstatt." });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Bild löschen" }));
+      const question = await screen.findByRole("alertdialog", { name: "Bild wirklich löschen?" });
+      await holdsFocus(question);
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(pictures).toHaveTextContent("1");
+      await userEvent.click(within(question).getByRole("button", { name: "Behalten" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    });
+
+    await step("closed, the page has its key back", async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Fertig" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await userEvent.keyboard("{Shift>}N{/Shift}");
+      await expect(folders).toHaveTextContent("2");
     });
   },
 };

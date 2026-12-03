@@ -9,6 +9,10 @@ import {
   SidebarStateContext,
 } from "@/components/sidebar/sidebar-context";
 import { cn } from "@/lib/cn";
+import type { OverlayRole } from "@/lib/shortcut";
+
+/** Where the sidebar's shortcut rests while its drawer is open: every overlay but a dialog. */
+const drawerRests: readonly OverlayRole[] = ["alertdialog", "menu", "listbox"];
 
 export type AppShellProps = ComponentProps<"div"> & {
   /** Whether the sidebar is open (controlled). */
@@ -59,7 +63,11 @@ export function AppShell({
     else setDrawerOpen((shown) => !shown);
   }, [open, setOpen]);
 
-  useShortcut(sidebarShortcut || "mod+b", toggle, { enabled: sidebarShortcut !== false });
+  useShortcut(sidebarShortcut || "mod+b", toggle, {
+    enabled: sidebarShortcut !== false,
+    // The open drawer is a dialog that holds the focus: the same keys close it from there.
+    restIn: drawerOpen ? drawerRests : undefined,
+  });
 
   // A window that grows wide has the sidebar beside the page again: the drawer is not needed.
   useEffect(() => {

@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hasCommandKey, type KeyPress, matchesShortcut, shortcutKeys } from "./shortcut";
+import {
+  alternatives,
+  dependsOnPlatform,
+  hasCommandKey,
+  isOverlayTarget,
+  isTypingTarget,
+  type KeyPress,
+  matchesShortcut,
+  pressedEntry,
+  shortcutKeys,
+  shortcutRests,
+} from "./shortcut";
 
 function press(key: string, held: Partial<KeyPress> = {}): KeyPress {
   return {
@@ -46,6 +57,39 @@ describe("shortcutKeys", () => {
       "Alt",
       "Pfeil nach oben",
     ]);
+  });
+
+  // Every named key on both keyboards in both languages. The German words stand as they did
+  // before they moved into the locale table.
+  const named = "mod+ctrl+alt+shift+enter+esc+tab+space+backspace+delete+up+down+left+right+plus";
+  const capsOf = (platform: "apple" | "other", locale: "de" | "en") =>
+    shortcutKeys(named, platform, locale)
+      .map((key) => key.label)
+      .join(" ");
+  const namesOf = (platform: "apple" | "other", locale: "de" | "en") =>
+    shortcutKeys(named, platform, locale)
+      .map((key) => key.name)
+      .join(", ");
+
+  it("draws every named key in the language of the page", () => {
+    expect(capsOf("other", "de")).toBe("Strg Strg Alt ⇧ ↵ Esc ⇥ Leertaste ⌫ Entf ↑ ↓ ← → +");
+    expect(capsOf("other", "en")).toBe("Ctrl Ctrl Alt ⇧ ↵ Esc ⇥ Space ⌫ Del ↑ ↓ ← → +");
+    // An Apple keyboard prints symbols, the same in every language; the space bar is a word.
+    expect(capsOf("apple", "de")).toBe("⌘ ⌃ ⌥ ⇧ ↵ Esc ⇥ Leertaste ⌫ ⌦ ↑ ↓ ← → +");
+    expect(capsOf("apple", "en")).toBe("⌘ ⌃ ⌥ ⇧ ↵ Esc ⇥ Space ⌫ ⌦ ↑ ↓ ← → +");
+  });
+
+  it("names every named key in the language of the page", () => {
+    const germanRest =
+      "Umschalttaste, Eingabetaste, Escape, Tabulatortaste, Leertaste, Rücktaste, Entfernen, " +
+      "Pfeil nach oben, Pfeil nach unten, Pfeil nach links, Pfeil nach rechts, Plus";
+    const englishRest =
+      "Shift, Enter, Escape, Tab, Space, Backspace, Delete, " +
+      "Up arrow, Down arrow, Left arrow, Right arrow, Plus";
+    expect(namesOf("apple", "de")).toBe(`Befehlstaste, Control, Wahltaste, ${germanRest}`);
+    expect(namesOf("other", "de")).toBe(`Steuerung, Steuerung, Alt, ${germanRest}`);
+    expect(namesOf("apple", "en")).toBe(`Command, Control, Option, ${englishRest}`);
+    expect(namesOf("other", "en")).toBe(`Control, Control, Alt, ${englishRest}`);
   });
 
   it("takes a sign as it is, and the plus by its name", () => {
@@ -115,5 +159,153 @@ describe("hasCommandKey", () => {
     expect(hasCommandKey("alt+up")).toBe(true);
     expect(hasCommandKey("shift+a")).toBe(false);
     expect(hasCommandKey("/")).toBe(false);
+  });
+});
+
+describe("dependsOnPlatform", () => {
+  it("is true for the keys the two keyboards print differently, and only those", () => {
+    expect(dependsOnPlatform("mod+k")).toBe(true);
+    expect(dependsOnPlatform("ctrl+tab")).toBe(true);
+    expect(dependsOnPlatform("alt+up")).toBe(true);
+    expect(dependsOnPlatform("delete")).toBe(true);
+    expect(dependsOnPlatform("shift+n")).toBe(false);
+    expect(dependsOnPlatform("esc")).toBe(false);
+  });
+});
+
+type FakeOptions = { role?: string; parent?: FakeElement; editable?: boolean };
+
+/**
+ * A stand-in for an element, as far as the focus checks look at one: its tag, its role, its
+ * parent, whether its text is editable. The unit tests run without a DOM; the stories check the
+ * real one.
+ */
+class FakeElement extends EventTarget {
+  readonly tagName: string;
+  readonly parentElement: FakeElement | null;
+  readonly isContentEditable: boolean;
+  readonly #role: string | null;
+
+  constructor(tagName: string, { role, parent, editable = false }: FakeOptions = {}) {
+    super();
+    this.tagName = tagName.toUpperCase();
+    this.#role = role ?? null;
+    this.parentElement = parent ?? null;
+    this.isContentEditable = editable;
+  }
+
+  getAttribute(name: string): string | null {
+    return name === "role" ? this.#role : null;
+  }
+}
+
+/** A small page: a list with a field, and over it a dialog, an alert, a menu and a select. */
+function page() {
+  const body = new FakeElement("body");
+  const list = new FakeElement("div", { parent: body });
+  const dialog = new FakeElement("div", { role: "dialog", parent: body });
+  const alert = new FakeElement("div", { role: "alertdialog", parent: body });
+  const menu = new FakeElement("div", { role: "menu", parent: body });
+  const select = new FakeElement("div", { role: "listbox", parent: body });
+  return {
+    body,
+    row: new FakeElement("button", { parent: list }),
+    field: new FakeElement("input", { parent: list }),
+    note: new FakeElement("div", { parent: list, editable: true }),
+    dialogKey: new FakeElement("button", { parent: dialog }),
+    dialogField: new FakeElement("textarea", { parent: dialog }),
+    alertKey: new FakeElement("button", { parent: alert }),
+    menuRow: new FakeElement("div", { role: "menuitem", parent: menu }),
+    option: new FakeElement("div", { role: "option", parent: select }),
+  };
+}
+
+describe("the focus checks", () => {
+  beforeEach(() => {
+    vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("HTMLElement", FakeElement);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("tell a field and editable text from the rest", () => {
+    const { row, field, note, dialogField } = page();
+    expect(isTypingTarget(field)).toBe(true);
+    expect(isTypingTarget(dialogField)).toBe(true);
+    expect(isTypingTarget(note)).toBe(true);
+    expect(isTypingTarget(row)).toBe(false);
+    expect(isTypingTarget(null)).toBe(false);
+  });
+
+  it("find a press in a dialog, an alert dialog, a menu or a select's list", () => {
+    const { body, row, field, dialogKey, dialogField, alertKey, menuRow, option } = page();
+    for (const inside of [dialogKey, dialogField, alertKey, menuRow, option]) {
+      expect(isOverlayTarget(inside)).toBe(true);
+    }
+    for (const outside of [body, row, field, null]) {
+      expect(isOverlayTarget(outside)).toBe(false);
+    }
+  });
+
+  it("count only the overlays asked for, and none for an empty list", () => {
+    const { dialogKey, alertKey, menuRow, option } = page();
+    const roles = ["alertdialog", "menu"] as const;
+    expect(isOverlayTarget(dialogKey, { roles })).toBe(false);
+    expect(isOverlayTarget(option, { roles })).toBe(false);
+    expect(isOverlayTarget(alertKey, { roles })).toBe(true);
+    expect(isOverlayTarget(menuRow, { roles })).toBe(true);
+    expect(isOverlayTarget(menuRow, { roles: [] })).toBe(false);
+  });
+
+  it("let a plain key rest in a field, and every key in an overlay", () => {
+    const { row, field, dialogKey, menuRow } = page();
+    // On the page: nothing rests.
+    expect(shortcutRests(row, "shift+n")).toBe(false);
+    expect(shortcutRests(row, "mod+up")).toBe(false);
+    // In a field a plain key would be typed; a command is not.
+    expect(shortcutRests(field, "shift+n")).toBe(true);
+    expect(shortcutRests(field, "mod+up")).toBe(false);
+    // Behind a question, or in a menu's typeahead, commands rest too.
+    expect(shortcutRests(dialogKey, "shift+n")).toBe(true);
+    expect(shortcutRests(dialogKey, "mod+up")).toBe(true);
+    expect(shortcutRests(menuRow, "n")).toBe(true);
+    // Unless the overlay is not counted.
+    expect(shortcutRests(dialogKey, "mod+up", { roles: [] })).toBe(false);
+  });
+});
+
+describe("pressedEntry", () => {
+  const keymap = [
+    { keys: "shift+n", action: "folder" },
+    { keys: ["backspace", "delete"], action: "trash" },
+    { keys: "esc", action: "close", enabled: false },
+    { keys: "esc", action: "clear" },
+    { keys: "mod+up", action: "up" },
+  ];
+  const found = (key: string, held: Partial<KeyPress> = {}) =>
+    pressedEntry(press(key, held), keymap, "apple");
+
+  it("finds the entry a press is, with the shortcut of it that matched", () => {
+    expect(found("N", { shiftKey: true })).toEqual({ entry: keymap[0], keys: "shift+n" });
+    expect(found("ArrowUp", { metaKey: true })?.entry.action).toBe("up");
+  });
+
+  it("matches any of an entry's shortcuts", () => {
+    expect(found("Backspace")).toEqual({ entry: keymap[1], keys: "backspace" });
+    expect(found("Delete")).toEqual({ entry: keymap[1], keys: "delete" });
+  });
+
+  it("passes over an entry that is switched off, to the next with the same keys", () => {
+    expect(found("Escape")?.entry.action).toBe("clear");
+  });
+
+  it("finds nothing for a press that is in no entry, or in no entry on this keyboard", () => {
+    expect(found("n")).toBeUndefined();
+    expect(found("ArrowUp", { ctrlKey: true })).toBeUndefined();
+    expect(pressedEntry(press("Escape"), [], "other")).toBeUndefined();
+  });
+
+  it("takes one shortcut as a list of one", () => {
+    expect(alternatives("mod+k")).toEqual(["mod+k"]);
+    expect(alternatives(["j", "down"])).toEqual(["j", "down"]);
   });
 });
