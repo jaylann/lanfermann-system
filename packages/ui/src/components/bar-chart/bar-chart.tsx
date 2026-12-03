@@ -62,6 +62,15 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
    */
   integer?: boolean;
+  /**
+   * The distance between two lines of the value axis, where the chart's own round step does
+   * not suit: `step={2}` for orders that should read in twos, `step={0.5}` for half stars. The
+   * lines stand on its multiples, from the one at or below zero (or the lowest value) to the
+   * first one at or above the highest. It wins over `integer`. A step that is not a positive
+   * number, or one so fine that the axis would need more than 20 lines, is ignored: the chart
+   * picks its own.
+   */
+  step?: number;
   locale?: string;
   /** The height of the plot in px. */
   height?: number;
@@ -111,6 +120,7 @@ export function BarChart<Row>({
   tone = "neutral",
   format,
   integer = writesWhole(format),
+  step,
   locale,
   height = 240,
   readout = true,
@@ -170,9 +180,9 @@ export function BarChart<Row>({
         values.push(shown.reduce((sum, entry) => sum + Math.max(0, value(row, entry.key)), 0));
       else for (const entry of shown) values.push(value(row, entry.key));
     }
-    return valueAxis(extent(values), { zero: true, count: height < 160 ? 3 : 4, integer });
+    return valueAxis(extent(values), { zero: true, count: height < 160 ? 3 : 4, integer, step });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, hidden, stacked, height, integer]);
+  }, [data, series, hidden, stacked, height, integer, step]);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);

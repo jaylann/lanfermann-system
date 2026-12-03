@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bands, extent, nearest, niceStep, share, valueAxis } from "./scale";
+import { bands, extent, MAX_LINES, nearest, niceStep, share, valueAxis } from "./scale";
 
 describe("the extent of values", () => {
   it("skips gaps", () => {
@@ -106,6 +106,65 @@ describe("a value axis of whole numbers", () => {
 
   it("changes nothing for amounts large enough to count in whole steps anyway", () => {
     expect(valueAxis([1200, 12_480], { integer: true })).toEqual(valueAxis([1200, 12_480]));
+  });
+});
+
+describe("a value axis at the caller's step", () => {
+  it("stands on multiples of the step, from the floor to a top rounded up to one", () => {
+    expect(valueAxis([0, 7], { step: 2 })).toEqual({ domain: [0, 8], ticks: [0, 2, 4, 6, 8] });
+    expect(valueAxis([0, 10], { step: 2 }).ticks).toEqual([0, 2, 4, 6, 8, 10]);
+  });
+
+  it("counts in halves where the values float", () => {
+    expect(valueAxis([3.9, 4.7], { zero: false, step: 0.5 })).toEqual({
+      domain: [3.5, 5],
+      ticks: [3.5, 4, 4.5, 5],
+    });
+  });
+
+  it("reaches below zero in its steps", () => {
+    expect(valueAxis([-3, 7], { step: 2.5 }).ticks).toEqual([-5, -2.5, 0, 2.5, 5, 7.5]);
+  });
+
+  it("wins over the count and over whole numbers", () => {
+    expect(valueAxis([0, 3], { integer: true, step: 0.5 }).ticks).toEqual([
+      0, 0.5, 1, 1.5, 2, 2.5, 3,
+    ]);
+    expect(valueAxis([0, 10], { count: 3, step: 1 }).ticks).toHaveLength(11);
+  });
+
+  it("has no float noise in its lines", () => {
+    expect(valueAxis([0, 0.7], { step: 0.1 }).ticks).toEqual([
+      0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7,
+    ]);
+  });
+
+  it("gives equal values a step of room", () => {
+    expect(valueAxis([0, 0], { step: 2 }).ticks).toEqual([0, 2]);
+    expect(valueAxis([5, 5], { zero: false, step: 5 }).ticks).toEqual([0, 5, 10]);
+  });
+
+  it.each([0, -2, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "ignores a step of %s and picks its own",
+    (step) => {
+      expect(valueAxis([0, 7], { step, integer: true })).toEqual(
+        valueAxis([0, 7], { integer: true }),
+      );
+    },
+  );
+
+  it(`takes ${MAX_LINES} lines at the most, and picks its own step for more`, () => {
+    expect(valueAxis([0, MAX_LINES - 1], { step: 1 }).ticks).toHaveLength(MAX_LINES);
+    expect(valueAxis([0, MAX_LINES], { step: 1 })).toEqual(valueAxis([0, MAX_LINES]));
+    // A slip of a few decimals would otherwise draw a hundred thousand lines.
+    expect(valueAxis([0, 100], { step: 0.001 })).toEqual(valueAxis([0, 100]));
+  });
+
+  it("picks its own step where one so small overflows the count of lines", () => {
+    expect(valueAxis([0, 1e300], { step: 1e-300 })).toEqual(valueAxis([0, 1e300]));
+    expect(valueAxis([1e300, 2e300], { zero: false, step: 1e-300 })).toEqual(
+      valueAxis([1e300, 2e300], { zero: false }),
+    );
   });
 });
 

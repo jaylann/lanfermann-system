@@ -70,7 +70,26 @@ export type ValueAxisOptions = {
    * whole numbers only, one apart at the least. A top of 1 is marked 0 and 1, not in quarters.
    */
   integer?: boolean;
+  /**
+   * The distance between two lines, set by the caller instead of the round step chosen here:
+   * the lines stand on its multiples, from the one at or below the lowest value to the one at
+   * or above the highest. It wins over `count` and `integer`. A step that is not a positive
+   * number, or one so fine that the axis would need more than `MAX_LINES` lines, is ignored and
+   * the round step chosen as without it: a slip of a decimal must not draw thousands of lines.
+   */
+  step?: number;
 };
+
+/** The most lines a caller's `step` may give an axis; a finer step is taken for a mistake. */
+export const MAX_LINES = 20;
+
+/** Whether a caller's step marks `low` to `high` with no more than `MAX_LINES` lines. */
+function usableStep(step: number | undefined, low: number, high: number): step is number {
+  if (step === undefined || !Number.isFinite(step) || step <= 0) return false;
+  const intervals = Math.ceil(high / step - 1e-9) - Math.floor(low / step + 1e-9);
+  // A step so small that the quotients overflow counts Infinity or NaN lines: false as well.
+  return intervals + 1 <= MAX_LINES;
+}
 
 /**
  * The axis for a set of values: round lines that enclose them all. The top line is at or above
@@ -79,7 +98,7 @@ export type ValueAxisOptions = {
  */
 export function valueAxis(
   range: [number, number] | undefined,
-  { count = 4, zero = true, integer = false }: ValueAxisOptions = {},
+  { count = 4, zero = true, integer = false, step: wanted }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -96,7 +115,7 @@ export function valueAxis(
       high += pad;
     }
   }
-  const step = niceStep(high - low, count, { integer });
+  const step = usableStep(wanted, low, high) ? wanted : niceStep(high - low, count, { integer });
   const start = Math.floor(low / step + 1e-9) * step;
   const end = Math.ceil(high / step - 1e-9) * step;
   const ticks: number[] = [];
