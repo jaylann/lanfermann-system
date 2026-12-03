@@ -791,6 +791,7 @@ export {
   Tab,
   Tabs,
   TabsList,
+  type TabsListProps,
   TabsPanel,
   TabsPanels,
   type TabsPanelsProps,
