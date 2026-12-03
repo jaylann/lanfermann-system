@@ -273,6 +273,7 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog/dialog";
+export { DockStack, type DockStackProps } from "./components/dock-stack/dock-stack";
 export {
   DocsLayout,
   DocsLayoutAside,

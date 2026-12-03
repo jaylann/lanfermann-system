@@ -1,0 +1,53 @@
+/*
+ * How a part docked at the window's foot comes and goes: an `ActionBar`, a `SearchDock` and its
+ * pill and key. Each is always in the page, unseen while it is not wanted, so both ways are
+ * plain transitions that can be turned around half-way: selecting and deselecting quickly, or
+ * opening and closing a search, never leaves one stuck.
+ *
+ * It rises into place on `sheet`, by twice what a popup travels, and it leaves by fading, as
+ * every exit does: it is set back down only once it is no longer seen. Under reduced motion it
+ * does not travel at all (`--motion-enter-offset` is 0).
+ */
+@utility dock-motion {
+  opacity: 0;
+  translate: 0 calc(var(--motion-enter-offset) * 2);
+  visibility: hidden;
+  transition:
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+    translate 0s var(--transition-duration-spring-leave),
+    visibility 0s var(--transition-duration-spring-leave);
+
+  &[data-open] {
+    opacity: 1;
+    translate: 0 0;
+    visibility: visible;
+    transition:
+      opacity var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
+      translate var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
+      visibility 0s;
+  }
+}
+
+/*
+ * A docked part that is typed into on a phone stands above the on-screen keyboard. The keyboard
+ * is measured from the visual viewport (`useKeyboardInset` writes `--keyboard-inset`), and the
+ * part is lifted by what it covers beyond the home indicator's strip, which the part already
+ * keeps clear of.
+ *
+ * When the keyboard comes or goes the part springs after it: iOS says so only once its keyboard
+ * has arrived, and a jump would be seen. While the page is panned under a held finger the
+ * part follows each move as it is (`data-following`): a transition given a new goal on every
+ * move stalls on an iPhone (motion.md).
+ */
+@utility dock-keyboard {
+  translate: 0 calc(-1 * max(0px, var(--keyboard-inset, 0px) - env(safe-area-inset-bottom)));
+  transition: translate var(--transition-duration-spring-sheet) var(--ease-spring-sheet);
+
+  &[data-following] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

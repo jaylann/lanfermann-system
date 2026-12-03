@@ -4,11 +4,13 @@ import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
 import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 
 import { Button, type ButtonProps } from "@/components/button/button";
+import { dockStackRow, useDockStack } from "@/components/dock-stack/dock-stack";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { useToasterLift } from "@/components/toast/toaster-lift";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
+import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
@@ -35,9 +37,9 @@ export type ActionBarProps = Omit<ComponentProps<"div">, "children"> & {
    * of the list; give that box `flex flex-col`, so the bar stands at its foot when the list is
    * short. It keeps a place of its own at the end of that box: scrolled to the end, it stands
    * under the list and not on its last row. `absolute`: at the foot of its nearest positioned
-   * box.
+   * box. In a `DockStack` the stack stands there instead, and this is not read.
    */
-  position?: "fixed" | "sticky" | "absolute";
+  position?: DockPosition;
   /**
    * What it is cut from. `ink` (the default): a dark sheet, the way a toast speaks. `paper`: a
    * light one. Take the one that stands apart from the page it floats over: the dark sheet
@@ -47,13 +49,6 @@ export type ActionBarProps = Omit<ComponentProps<"div">, "children"> & {
   /** The actions: `ActionBarButton`s. */
   children: ReactNode;
 };
-
-const places = {
-  fixed: "fixed inset-x-0 bottom-0",
-  absolute: "absolute inset-x-0 bottom-0",
-  // In the flow, as the last thing in its box: the end of the page is where it comes to rest.
-  sticky: "sticky bottom-0 mt-auto",
-} as const;
 
 /**
  * What can be done with the rows that are selected in a list: it rises at the foot of the
@@ -89,9 +84,10 @@ export function ActionBar({
 }: ActionBarProps) {
   const { messages } = useLocale();
   // A toast must not cover the bar: while it is open at the window's foot, the stack of the
-  // `Toaster` stands above it.
+  // `Toaster` stands above it. In a `DockStack` the stack measures it with the parts above it.
+  const stacked = useDockStack();
   const bar = useRef<HTMLDivElement>(null);
-  useToasterLift(bar, open);
+  useToasterLift(bar, open && !stacked);
 
   // While it leaves it still says how many there were, not "0". And each time it arrives it
   // brings a count of its own (`key`): a number that is not seen yet has nothing to roll from.
@@ -118,14 +114,13 @@ export function ActionBar({
       data-slot="action-bar-place"
       // Across the foot, but only the bar itself takes the pointer: the page beside it stays
       // in reach. Above the home indicator on a phone, and 8px off the edges like the site bar.
-      className={cn(
-        "pointer-events-none z-40 flex justify-center px-2 pb-[max(1rem,env(safe-area-inset-bottom))]",
-        places[position],
-      )}
+      // In a stack, the stack is that place and this is one row of it.
+      className={stacked ? dockStackRow : cn(dockPlace, dockPlaces[position])}
     >
       <ToolbarPrimitive.Root
         ref={mergeRefs(bar, ref)}
         data-slot="action-bar"
+        data-dock-face=""
         data-theme={ground}
         data-open={open ? "" : undefined}
         aria-label={label ?? messages.actionBar.label}
@@ -144,7 +139,7 @@ export function ActionBar({
           if (event.key === "Escape") clear(event.currentTarget);
         }}
         className={cn(
-          "pointer-events-auto action-bar-motion flex max-w-full items-center gap-1 rounded-xl bg-raised depth-dock py-1.5 pr-1.5 pl-3.5 text-control text-fg",
+          "pointer-events-auto dock-motion flex max-w-full items-center gap-1 rounded-xl bg-raised depth-dock py-1.5 pr-1.5 pl-3.5 text-control text-fg",
           className,
         )}
         {...props}
