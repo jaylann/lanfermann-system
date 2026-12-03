@@ -544,7 +544,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   from the empty trough; on a phone it scrolls sideways from its newest week.
 - `Funnel` is a flow and what it loses: a row per step with its count and the share kept from
   the step before; its bar is its share of the first step, and the faint bar behind it the
-  step before, so the loss is the gap between the two.
+  step before, so the loss is the gap between the two. The rates share one column, as wide as
+  the widest („100 %“), so the counts line up and every bar ends where the rates end.
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
