@@ -164,14 +164,16 @@ export const InCard: Story = {
 /** Quotes in a table, as a card on an app's page holds them. */
 function QuoteTable({
   quotes = QUOTES,
-  ...props
+  label,
+  labelledBy,
 }: {
   quotes?: readonly (typeof QUOTES)[number][];
-  "aria-label"?: string;
-  "aria-labelledby"?: string;
+  /** The table's name, or the id of the heading that names it. */
+  label?: string;
+  labelledBy?: string;
 }) {
   return (
-    <Table {...props}>
+    <Table {...(labelledBy ? { "aria-labelledby": labelledBy } : { "aria-label": label ?? "" })}>
       <TableHeader>
         <TableRow>
           <TableHead className="w-full">Kunde</TableHead>
@@ -220,7 +222,7 @@ export const InCardWrapped: Story = {
             Alle Angebote
           </Link>
         </CardBar>
-        <QuoteTable aria-labelledby="angebote-huelle" />
+        <QuoteTable labelledBy="angebote-huelle" />
       </div>
     </Card>
   ),
@@ -235,11 +237,11 @@ export const InCardCorners: Story = {
   render: () => (
     <div className="flex w-full max-w-3xl flex-col gap-6">
       <Card data-case="alone">
-        <QuoteTable aria-label="Entwürfe" quotes={QUOTES.slice(0, 1)} />
+        <QuoteTable label="Entwürfe" quotes={QUOTES.slice(0, 1)} />
       </Card>
       <Card data-case="alone-in-wrapper">
         <div>
-          <QuoteTable aria-label="Gesendete Angebote" quotes={QUOTES.slice(1, 2)} />
+          <QuoteTable label="Gesendete Angebote" quotes={QUOTES.slice(1, 2)} />
         </div>
       </Card>
       <Card data-case="bar-beside-wrapper">
@@ -249,7 +251,7 @@ export const InCardCorners: Story = {
           </Heading>
         </CardBar>
         <div>
-          <QuoteTable aria-labelledby="angebote-angenommen" quotes={QUOTES.slice(2, 3)} />
+          <QuoteTable labelledBy="angebote-angenommen" quotes={QUOTES.slice(2, 3)} />
         </div>
       </Card>
       <Card data-case="bar-in-wrapper">
@@ -259,7 +261,7 @@ export const InCardCorners: Story = {
               Überfällige Angebote
             </Heading>
           </CardBar>
-          <QuoteTable aria-labelledby="angebote-ueberfaellig" quotes={QUOTES.slice(3, 4)} />
+          <QuoteTable labelledBy="angebote-ueberfaellig" quotes={QUOTES.slice(3, 4)} />
         </div>
       </Card>
     </div>
