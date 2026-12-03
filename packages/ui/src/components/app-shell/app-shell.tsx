@@ -99,7 +99,7 @@ export function AppShellPage({ className, ...props }: ComponentProps<"div">) {
       data-slot="app-shell-page"
       className={cn(
         "flex min-w-0 flex-1 flex-col",
-        '[--app-shell-top:0px] has-[>[data-slot="app-shell-bar"]]:[--app-shell-top:var(--app-shell-bar,3rem)]',
+        "[--app-shell-top:0px] has-[>[data-slot=app-shell-bar]]:[--app-shell-top:var(--app-shell-bar,3rem)]",
         className,
       )}
       {...props}
