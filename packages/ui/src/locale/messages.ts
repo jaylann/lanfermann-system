@@ -78,6 +78,14 @@ const german = {
     /** What a funnel's rate is measured against, said after it. */
     ratePrevious: "vom Schritt davor",
     rateFirst: "vom ersten Schritt",
+    /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
+    hintFlows: "Mit den Pfeiltasten dem Fluss folgen, mit der Eingabetaste festhalten.",
+    from: "Von",
+    to: "Nach",
+    flow: "Menge",
+    others: (count: number) => `${count} weitere`,
+    pinned: "Festgehalten",
+    released: "Losgelassen",
   },
   sources: {
     title: "Quellen",
@@ -497,6 +505,13 @@ export const en: Messages = {
     row: "Row",
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
+    hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
+    from: "From",
+    to: "To",
+    flow: "Amount",
+    others: (count) => `${count} more`,
+    pinned: "Pinned",
+    released: "Released",
   },
   sources: {
     title: "Sources",

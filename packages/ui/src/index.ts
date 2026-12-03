@@ -571,6 +571,14 @@ export {
 } from "./components/reflow-grid/reflow-grid";
 export { RelativeTime, type RelativeTimeProps } from "./components/relative-time/relative-time";
 export { RollingNumber, type RollingNumberProps } from "./components/rolling-number/rolling-number";
+export {
+  Sankey,
+  type SankeyActive,
+  type SankeyLink,
+  type SankeyNode,
+  type SankeyProps,
+  type SankeyWords,
+} from "./components/sankey/sankey";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
