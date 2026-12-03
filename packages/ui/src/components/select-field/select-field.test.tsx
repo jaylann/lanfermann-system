@@ -9,6 +9,10 @@ const STATES = { building: "In Arbeit", live: "Live", paused: "Pausiert" };
 
 /** The hidden input a native form reads the choice from. */
 const input = (html: string) => /<input[^>]*name="status"[^>]*>/.exec(html)?.[0] ?? "";
+/** The trigger's opening tag. */
+const trigger = (html: string) => /<[^>]*data-slot="select-trigger"[^>]*>/.exec(html)?.[0] ?? "";
+/** The classes of a tag, one by one (`w-full` is not `max-w-full`). */
+const classesOf = (tag: string) => (/class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ");
 
 describe("a select field rendered on a server", () => {
   it("is a file a server page may import: no client directive, no hook", () => {
@@ -80,5 +84,49 @@ describe("a select field rendered on a server", () => {
     expect(
       renderToStaticMarkup(<SelectField name="status" label="Status" items={STATES} />),
     ).not.toContain('data-slot="field-description"');
+  });
+
+  it("stacks label and trigger, the trigger as wide as the field", () => {
+    const html = renderToStaticMarkup(<SelectField name="status" label="Status" items={STATES} />);
+    expect(html).not.toContain('data-slot="select-field-row"');
+    expect(classesOf(trigger(html))).toContain("w-full");
+  });
+
+  it("sets label and trigger on one row when inline, the help under it", () => {
+    const html = renderToStaticMarkup(
+      <SelectField
+        name="status"
+        label="Status"
+        items={STATES}
+        layout="inline"
+        description="Für die Übersicht."
+      />,
+    );
+    const row = html.indexOf('data-slot="select-field-row"');
+    expect(row).toBeGreaterThan(-1);
+    expect(html.indexOf('data-slot="field-label"')).toBeGreaterThan(row);
+    expect(html.indexOf('data-slot="select-trigger"')).toBeGreaterThan(row);
+    expect(html.indexOf('data-slot="field-description"')).toBeGreaterThan(
+      html.indexOf('data-slot="select-trigger"'),
+    );
+    expect(classesOf(trigger(html))).toContain("w-40");
+    expect(classesOf(trigger(html))).not.toContain("w-full");
+  });
+
+  it("gives the trigger the width the caller asks for", () => {
+    const html = renderToStaticMarkup(
+      <SelectField
+        name="status"
+        label="Status"
+        items={STATES}
+        layout="inline"
+        triggerClassName="w-24"
+      />,
+    );
+    expect(classesOf(trigger(html))).toContain("w-24");
+    expect(classesOf(trigger(html))).not.toContain("w-40");
+    // Narrower than a trigger's own 10rem floor.
+    expect(classesOf(trigger(html))).toContain("min-w-0");
+    expect(classesOf(trigger(html))).not.toContain("min-w-40");
   });
 });

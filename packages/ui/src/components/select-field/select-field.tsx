@@ -13,9 +13,15 @@ import {
   SelectTrigger,
   type SelectTriggerProps,
 } from "@/components/select/select";
+import {
+  type FieldLayout,
+  inlineFieldControl,
+  inlineFieldLabel,
+  inlineFieldRow,
+} from "@/internal/field-layout";
+import { RequiredFieldError } from "@/internal/required-field-error";
+import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
-
-import { SelectFieldError } from "./select-field-error";
 
 /** What a `SelectField` can list: what `Select` takes as `items`, with text values. */
 export type SelectFieldItems =
@@ -57,7 +63,19 @@ export type SelectFieldProps = {
   defaultOpen?: boolean;
   /** Whether the page behind the open list is locked (the default), as `Select`'s `modal`. */
   modal?: boolean;
-  /** On the field: its width in the form. The trigger fills it. */
+  /**
+   * `stacked` (the default): the label above, the trigger as wide as the field. `inline`: the
+   * label and the trigger on one row, the trigger at the end at a width of its own, for a list
+   * of settings or the few choices of a triage; help and error stay under the row. Where the
+   * row is too narrow for both (a phone, a long label), the trigger goes under the label.
+   */
+  layout?: FieldLayout;
+  /**
+   * On the trigger, in either layout: its width in an inline row (10rem unless given, `w-56`,
+   * or narrower, `w-24`), or a narrower trigger under a stacked label.
+   */
+  triggerClassName?: string;
+  /** On the field: its width in the form. Stacked, the trigger fills it. */
   className?: string;
 };
 
@@ -103,7 +121,8 @@ function rows(items: SelectFieldItems): ReactNode {
  * field, one line of help and the error under it. The choice is submitted under `name`, the
  * label and the help are announced with the trigger, and a click on the label puts the focus
  * there. Use it wherever a form asks for one of a few known values (a state, a kind, a plan);
- * for a select that stands alone in a toolbar, compose `Select` yourself.
+ * for a select that stands alone in a toolbar, compose `Select` yourself. A list of settings,
+ * where each choice is a short row with its label at the start, takes `layout="inline"`.
  *
  * It has no hooks of its own, so a server page can place it: everything it takes is plain data
  * (leave `onValueChange` to a client form). What the server rejects arrives through the
@@ -125,15 +144,20 @@ export function SelectField({
   size,
   defaultOpen,
   modal,
+  layout = "stacked",
+  triggerClassName,
   className,
 }: SelectFieldProps) {
-  return (
-    // The name and `disabled` belong to the field: the select reads both from it, and so do the
-    // label (its disabled look) and the form (its errors). `required` is the control's own.
-    <Field name={name} disabled={disabled} className={className}>
+  const inline = layout === "inline";
+  const labelAndSelect = (
+    <>
       {/* Not a native label: one would press the trigger with every click and pass it its
           hover. As a plain element a click puts the focus on the trigger and leaves it closed. */}
-      <FieldLabel nativeLabel={false} render={<div />}>
+      <FieldLabel
+        nativeLabel={false}
+        render={<div />}
+        className={inline ? inlineFieldLabel : undefined}
+      >
         {label}
       </FieldLabel>
       <Select
@@ -145,13 +169,30 @@ export function SelectField({
         defaultOpen={defaultOpen}
         modal={modal}
       >
-        <SelectTrigger size={size} placeholder={placeholder} className="w-full" />
+        <SelectTrigger
+          size={size}
+          placeholder={placeholder}
+          className={cn(inline ? inlineFieldControl : "w-full", triggerClassName)}
+        />
         <SelectContent>{rows(items)}</SelectContent>
       </Select>
+    </>
+  );
+  return (
+    // The name and `disabled` belong to the field: the select reads both from it, and so do the
+    // label (its disabled look) and the form (its errors). `required` is the control's own.
+    <Field name={name} disabled={disabled} className={className}>
+      {inline ? (
+        <div data-slot="select-field-row" className={inlineFieldRow}>
+          {labelAndSelect}
+        </div>
+      ) : (
+        labelAndSelect
+      )}
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <SelectFieldError requiredMessage={requiredMessage} />
+      <RequiredFieldError requiredMessage={requiredMessage} />
     </Field>
   );
 }

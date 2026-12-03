@@ -310,7 +310,11 @@ export {
   type DumbbellProps,
   type DumbbellWords,
 } from "./components/dumbbell/dumbbell";
-export { EditableName, type EditableNameProps } from "./components/editable-name/editable-name";
+export {
+  EditableName,
+  type EditableNameProps,
+  type EditableNameSelect,
+} from "./components/editable-name/editable-name";
 export {
   Empty,
   EmptyActions,
@@ -779,6 +783,7 @@ export {
   type TabsProps,
 } from "./components/tabs/tabs";
 export { Muted, type MutedProps, Text, type TextProps } from "./components/text/text";
+export { TextField, type TextFieldProps } from "./components/text-field/text-field";
 export { Textarea, type TextareaProps } from "./components/textarea/textarea";
 export {
   ThemeMenuItems,
@@ -870,6 +875,7 @@ export {
 } from "./components/waterfall/waterfall";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
+export { type FieldLayout } from "./internal/field-layout";
 export { cn, mergeClassName } from "./lib/cn";
 export {
   type ColorTone,

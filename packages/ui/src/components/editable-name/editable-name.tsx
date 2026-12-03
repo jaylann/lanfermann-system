@@ -31,25 +31,71 @@ export function flattenLines(text: string): string {
   return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ");
 }
 
+/** The spaces that hold two words together: a no-break, a narrow no-break and a figure space. */
+const NO_BREAK = /[\u00a0\u202f\u2007]/;
+
+/**
+ * A title as it is stored: every run of spaces (and a tab) becomes one space. A run that holds a
+ * no-break space becomes that space, since it holds a number to its unit („68 %“, also when a
+ * space was typed beside it); a single space of another kind stays as it is. For a name that
+ * wraps; a file name keeps its spaces as typed.
+ */
+export function collapseSpaces(text: string): string {
+  return text.replace(/\s+/g, (run) => {
+    const held = NO_BREAK.exec(run);
+    if (held) return held[0];
+    return run.length === 1 && run !== "\t" ? run : " ";
+  });
+}
+
 /**
  * The name a rename is asked for when `typed` is taken, or `undefined` where nothing changes:
  * the name as it was, and an empty one unless the value may be empty (`allowEmpty`), which is
- * then asked for as `""`.
+ * then asked for as `""`. With `collapse` (a name that wraps) runs of spaces become one, and a
+ * value stored with runs of its own counts as unchanged when only those runs differ: opening a
+ * title and leaving it renames nothing.
  */
-export function nameToTake(typed: string, value: string, allowEmpty: boolean): string | undefined {
-  const next = flattenLines(typed).trim();
+export function nameToTake(
+  typed: string,
+  value: string,
+  allowEmpty: boolean,
+  collapse = false,
+): string | undefined {
+  const flat = flattenLines(typed);
+  const next = (collapse ? collapseSpaces(flat) : flat).trim();
   if (next === value) return undefined;
+  if (collapse && next === collapseSpaces(flattenLines(value)).trim()) return undefined;
   if (next === "" && !allowEmpty) return undefined;
   return next;
 }
 
-/** Puts the caret into `field`, with the base name of what it holds selected. */
-function selectBaseName(field: HTMLElement): void {
+/**
+ * How much of a name is selected as changing begins: all of it, or its base name, so that what
+ * is typed keeps a file's extension.
+ */
+export type EditableNameSelect = "all" | "base";
+
+/** Where the selection of `name` ends as changing begins; it always starts at 0. */
+export function selectionEnd(name: string, select: EditableNameSelect): number {
+  switch (select) {
+    case "all":
+      return name.length;
+    case "base":
+      return baseNameEnd(name);
+    default: {
+      const never: never = select;
+      return never;
+    }
+  }
+}
+
+/** Puts the caret into `field`, with what it holds selected up to `select`'s end. */
+function selectName(field: HTMLElement, select: EditableNameSelect): void {
   const range = document.createRange();
   const text = field.firstChild;
   if (text) {
     range.setStart(text, 0);
-    range.setEnd(text, baseNameEnd(text.textContent ?? ""));
+    range.setEnd(text, selectionEnd(text.textContent ?? "", select));
   } else {
     range.selectNodeContents(field);
   }
@@ -100,9 +146,17 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
   /**
    * The name wraps over as many lines as it takes and is changed as it stands: the text itself
    * becomes editable and keeps its lines, its size and its place. Still one line of text: Enter
-   * takes it, and a pasted line break becomes a space. For a title; a file name stays one line.
+   * takes it, and a pasted line break becomes a space. Taken, every run of spaces becomes one
+   * (a no-break space in it stays, as the one). It opens with all of it selected. For a title;
+   * a file name stays one line, with its spaces as typed.
    */
   multiline?: boolean;
+  /**
+   * What is selected as changing begins. `base`, the default for one line: the name without
+   * its extension, so a file keeps it („hero“ of „hero.webp“). `all`, the default with
+   * `multiline`: the whole value, for a title, where „Vortrag v1.2“ has no extension.
+   */
+  select?: EditableNameSelect;
 };
 
 /**
@@ -118,7 +172,9 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
  * A value that may be missing (a link's title) takes `allowEmpty` and a `placeholder`: clearing
  * the field stores nothing, and „Titel hinzufügen“ then stands in the name's place, muted, as the
  * key that begins the change. A title that wraps takes `multiline`: nothing moves as changing
- * begins, the lines only gain a caret.
+ * begins, the lines only gain a caret, and all of it is selected, since a title has no extension
+ * („Vortrag v1.2“); its runs of spaces are made one as it is taken. A name of one line that is
+ * no file asks for all of it with `select="all"`.
  *
  * Changing begins where the page says (F2, a menu's „Umbenennen“, a folder just made): set
  * `editing`. Keys pressed in the field stay the field's, also inside a `useSelection` item, and
@@ -133,6 +189,7 @@ export function EditableName({
   placeholder,
   allowEmpty = false,
   multiline = false,
+  select = multiline ? "all" : "base",
   className,
   ...props
 }: EditableNameProps) {
@@ -180,10 +237,10 @@ export function EditableName({
     if (document.activeElement !== target) before.current = document.activeElement;
     if (input) {
       input.focus();
-      input.setSelectionRange(0, baseNameEnd(input.value));
+      input.setSelectionRange(0, selectionEnd(input.value, select));
     } else if (text) {
       text.focus();
-      selectBaseName(text);
+      selectName(text, select);
     }
     return () => {
       // The field has gone with the focus still in it (Enter, Escape), which leaves the focus
@@ -193,13 +250,13 @@ export function EditableName({
       if (document.activeElement !== document.body) return;
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [editing]);
+  }, [editing, select]);
 
   const commit = async () => {
     // One answer at a time: a second Enter while the first name is still being checked would
     // send it twice.
     if (saving.current) return;
-    const next = nameToTake(draft, value, allowEmpty);
+    const next = nameToTake(draft, value, allowEmpty, multiline);
     if (next === undefined) {
       onEditingChange(false);
       return;

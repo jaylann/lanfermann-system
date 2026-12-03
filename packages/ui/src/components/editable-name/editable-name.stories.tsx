@@ -296,6 +296,72 @@ export const Keyboard: Story = {
   },
 };
 
+const titled = fn();
+
+/**
+ * As a test: a title opens with all of it selected, since „Vortrag v1.2“ has no extension to
+ * keep. Left as it was, it is not renamed, though it was stored with two spaces; changed, it is
+ * taken with its runs of spaces made one.
+ */
+export const WrappedSelectsAll: Story = {
+  render: () => <Titling initial="Vortrag  v1.2" multiline onRename={titled} />,
+  play: async ({ canvas, userEvent, step }) => {
+    titled.mockClear();
+    const begin = async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Titel ändern" }));
+      await waitFor(() => expect(canvas.getByRole("textbox", { name: "Titel" })).toHaveFocus());
+    };
+    await step("changing begins with the whole title selected", async () => {
+      await begin();
+      await expect(window.getSelection()?.toString()).toBe("Vortrag  v1.2");
+    });
+    await step("taken as it was, it asks for nothing", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+      await expect(titled).not.toHaveBeenCalled();
+    });
+    await step("runs of spaces are taken as one", async () => {
+      await begin();
+      typeText("Vortrag   im  Herbst");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(titled).toHaveBeenCalledWith("Vortrag im Herbst"));
+      await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+    });
+  },
+};
+
+/** A name of one line that is no file: it asks for all of it to be selected (`select="all"`). */
+function Presentation() {
+  const [name, setName] = useState("Vortrag v1.2");
+  const [editing, setEditing] = useState(true);
+  return (
+    <div className="flex w-64 text-control font-medium text-fg">
+      <EditableName
+        value={name}
+        editing={editing}
+        onEditingChange={setEditing}
+        label="Name der Präsentation"
+        select="all"
+        onRename={(next) => {
+          setName(next);
+          return undefined;
+        }}
+      />
+    </div>
+  );
+}
+
+/** As a test: one line with `select="all"` selects the whole name, the part after a dot too. */
+export const SelectAll: Story = {
+  render: () => <Presentation />,
+  play: async ({ canvas }) => {
+    const field = canvas.getByRole("textbox", { name: "Name der Präsentation" });
+    await waitFor(() => expect(field).toHaveFocus());
+    if (!(field instanceof HTMLInputElement)) throw new Error("the field is no input");
+    await expect([field.selectionStart, field.selectionEnd]).toEqual([0, 12]);
+  },
+};
+
 const asked = fn();
 
 /** A name that is checked elsewhere: the answer comes a moment later. */
