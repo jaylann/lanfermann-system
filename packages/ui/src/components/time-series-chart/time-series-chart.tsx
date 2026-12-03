@@ -562,38 +562,6 @@ export function TimeSeriesChart<Row>({
             </svg>
           )}
 
-          {/* The pointer's flat dot with its ring of the ground, uncovered with the lines. The
-              layer stands with them, so a dot that joins later fades in rather than drawing in. */}
-          {rows.length > 0 && (
-            <div
-              aria-hidden
-              className={cn(
-                lane,
-                "transition-opacity spring-settle",
-                pending && "opacity-45",
-                drawIn && "chart-draw",
-              )}
-            >
-              {lone.map(({ entry, index, point }) => (
-                <div
-                  key={`${entry.key}:${times[index] ?? index}`}
-                  className={cn(
-                    lane,
-                    "transition-[translate,opacity] spring-settle motion-reduce:transition-[opacity] in-data-live:starting:opacity-0",
-                  )}
-                  style={laneAt(point.x, 1 - point.y)}
-                >
-                  <span
-                    data-series={entry.key}
-                    data-shape="dot"
-                    className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
-                    style={{ backgroundColor: colorOf(entry) }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
           {target && rows.length > 0 && (
             <div
               aria-hidden
@@ -607,6 +575,49 @@ export function TimeSeriesChart<Row>({
               <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
                 {target.label}
               </span>
+            </div>
+          )}
+
+          {/* The pointer's flat dot with its ring of the ground, uncovered with the lines. The
+              layer stands with them, so a dot that joins later fades in rather than drawing in.
+              It lies over the target's line, as the series' lines do. */}
+          {rows.length > 0 && (
+            <div
+              aria-hidden
+              className={cn(
+                lane,
+                "transition-opacity spring-settle",
+                pending && "opacity-45",
+                drawIn && "chart-draw",
+              )}
+            >
+              {lone.map(({ entry, index, point }) => (
+                // Across, a dot stands at once where its moment is, as the line's points and the
+                // time labels do; only its height glides, as the line re-forms.
+                <div
+                  key={`${entry.key}:${times[index] ?? index}`}
+                  className={cn(
+                    lane,
+                    "transition-opacity spring-settle in-data-live:starting:opacity-0",
+                  )}
+                  style={laneAt(point.x)}
+                >
+                  <div
+                    className={cn(
+                      lane,
+                      "transition-[translate] spring-settle motion-reduce:transition-none",
+                    )}
+                    style={laneAt(undefined, 1 - point.y)}
+                  >
+                    <span
+                      data-series={entry.key}
+                      data-shape="dot"
+                      className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
+                      style={{ backgroundColor: colorOf(entry) }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
