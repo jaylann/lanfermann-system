@@ -11,10 +11,9 @@ import { mergeClassName } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 const avatarVariants = cva(
-  // Round: a person is not a part of the machine (Justin, 2026-11-19; before, a rounded square).
   // `avatar` is the text colour on a light ground and a lifted grey on a dark one, where a white
   // tile would outshine the headings beside it.
-  "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar font-semibold text-on-avatar select-none forced-colors:outline",
+  "relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-avatar font-semibold text-on-avatar select-none forced-colors:outline",
   {
     variants: {
       size: {
@@ -23,13 +22,24 @@ const avatarVariants = cva(
         lg: "size-9 text-sm",
         xl: "size-12 text-base",
       },
+      // Round: a person is not a part of the machine (Justin, 2026-11-19; before, a rounded
+      // square).
+      shape: { circle: "rounded-full", square: "" },
     },
-    defaultVariants: { size: "md" },
+    // A square rounds like an app icon: its corner about a fifth of its side at every size, the
+    // steps of the radius scale the avatar had when it was square (5, 6, 8 and 10px).
+    compoundVariants: [
+      { shape: "square", size: "sm", className: "rounded-xs" },
+      { shape: "square", size: "md", className: "rounded-sm" },
+      { shape: "square", size: "lg", className: "rounded-md" },
+      { shape: "square", size: "xl", className: "rounded-lg" },
+    ],
+    defaultVariants: { size: "md", shape: "circle" },
   },
 );
 
 export type AvatarProps = AvatarPrimitive.Root.Props &
-  VariantProps<typeof avatarVariants> & {
+  Omit<VariantProps<typeof avatarVariants>, "shape"> & {
     /**
      * Whether the person is there: a dot on the edge at the bottom end, cut out of the avatar
      * with a gap, so it reads on every ground. It is said in words as well (`presenceLabel`).
@@ -44,19 +54,35 @@ export type AvatarProps = AvatarPrimitive.Root.Props &
      * avatar; an avatar that stands alone takes an `aria-label`.
      */
     name?: string;
+    /**
+     * The address of a picture, on a host the page does not run as well: it is asked for without
+     * a referrer, so that host does not learn which page shows it. The initials of `name` stand
+     * until it has loaded, where it cannot be loaded, and without it (`null`, empty). Used when
+     * the avatar has no children.
+     */
+    src?: string | null;
+    /**
+     * `circle` (the default) for a person. `square` for something with a face of its own, a
+     * project or an app: rounded like an app icon, its corner growing with the size. An
+     * `AvatarGroup` is people only and stays round, as its cut follows the circle in front.
+     */
+    shape?: "circle" | "square";
   };
 
 /**
- * A person or a business, as a circle. Put an `AvatarImage` and an `AvatarFallback` with one or
- * two initials inside; the initials show until the picture has loaded, or if there is none.
- * Several people at once are an `AvatarGroup`.
+ * A person or a business, as a circle; a project or an app as a rounded square
+ * (`shape="square"`). Give it a `name` and, where there is one, a picture (`src`); or put an
+ * `AvatarImage` and an `AvatarFallback` with one or two initials inside. The initials show until
+ * the picture has loaded, or if there is none. Several people at once are an `AvatarGroup`.
  */
 export function Avatar({
   className,
   size,
+  shape,
   presence,
   presenceLabel,
   name,
+  src,
   children,
   style,
   ...props
@@ -75,11 +101,15 @@ export function Avatar({
               ? (state) => ({ ...vars, ...style(state) })
               : { ...vars, ...style }
         }
-        className={mergeClassName(avatarVariants({ size }), className)}
+        className={mergeClassName(avatarVariants({ size, shape }), className)}
         {...props}
       >
-        {children ??
-          (name === undefined ? null : <AvatarFallback>{initialsOf(name)}</AvatarFallback>)}
+        {children ?? (
+          <>
+            {src ? <AvatarImage src={src} referrerPolicy="no-referrer" /> : null}
+            {name === undefined ? null : <AvatarFallback>{initialsOf(name)}</AvatarFallback>}
+          </>
+        )}
       </AvatarPrimitive.Root>
     );
   };
