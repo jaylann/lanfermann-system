@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { areaPath, linePath, type MaybePoint, resample, runs, SIZE } from "./path";
+import { areaPath, linePath, lonePoints, type MaybePoint, resample, runs, SIZE } from "./path";
 
 /** Every number of a path, in order. */
 const numbers = (path: string) => (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
@@ -72,6 +72,26 @@ describe("a line through a series", () => {
     expect(linePath(series([0.2, null, 0.5, null, 0.6]), "linear")).toBe(
       "M0,200L0,200M500,500L500,500M1000,600L1000,600",
     );
+  });
+});
+
+describe("the points no line reaches", () => {
+  const places = (points: readonly MaybePoint[]) => lonePoints(points).map(({ index }) => index);
+
+  it("are the only value of a series, with where it stands", () => {
+    expect(lonePoints([{ x: 0.5, y: 0.4 }])).toEqual([{ index: 0, point: { x: 0.5, y: 0.4 } }]);
+    expect(places(series([null, null, 0.4, null]))).toEqual([2]);
+  });
+
+  it("are the values with a gap on either side, at the ends too", () => {
+    expect(places(series([0.2, null, 0.5, null, 0.6, 0.7]))).toEqual([0, 2]);
+    expect(places(series([0.2, 0.3, null, 0.6]))).toEqual([3]);
+  });
+
+  it("are none where every value has a neighbour, or there are no values", () => {
+    expect(places(series([0.2, 0.3, null, 0.5, 0.6]))).toEqual([]);
+    expect(places(series([null, null]))).toEqual([]);
+    expect(places([])).toEqual([]);
   });
 });
 

@@ -160,3 +160,30 @@ export function requestHours(seed = 5): RequestHour[] {
     };
   });
 }
+
+export type FirstRevenueMonth = { monat: string; umsatz: number | null };
+
+/**
+ * Two years of months in which only the last one has a figure: the shop took its first
+ * payment in November, so every month before it is a gap.
+ */
+export function firstRevenueMonths(): FirstRevenueMonth[] {
+  return Array.from({ length: 24 }, (_, index) => ({
+    monat: iso(new Date(2024, 11 + index, 1)),
+    umsatz: index === 23 ? 4_860 : null,
+  }));
+}
+
+export type GappedRevenueDay = { tag: string; umsatz: number | null };
+
+/**
+ * Revenue per day with the days the till sent nothing left out, so that three days stand
+ * alone between gaps: the first, the tenth and the 23rd of the thirty.
+ */
+export function revenueDaysWithGaps(): GappedRevenueDay[] {
+  const missing = new Set([1, 8, 10, 20, 21, 23]);
+  return revenueDays().map((day, index) => ({
+    tag: day.tag,
+    umsatz: missing.has(index) ? null : day.umsatz,
+  }));
+}

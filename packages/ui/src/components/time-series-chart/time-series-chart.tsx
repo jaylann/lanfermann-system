@@ -18,7 +18,14 @@ import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { type Shape, useMorph } from "@/internal/chart/morph";
-import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
+import {
+  areaPath,
+  type Curve,
+  linePath,
+  lonePoints,
+  type MaybePoint,
+  SIZE,
+} from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
@@ -36,7 +43,10 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 export type TimeSeriesChartSeries<Row> = {
-  /** The field of a row that holds this series' value. A missing value is a gap. */
+  /**
+   * The field of a row that holds this series' value. A missing value is a gap; a value with a
+   * gap on either side, or the only one, is drawn as a dot, since no line reaches it.
+   */
   key: keyof Row & string;
   /** Its name, in the legend, the readout and the table. */
   label: string;
@@ -260,6 +270,11 @@ export function TimeSeriesChart<Row>({
     [rows, xs, series, hidden, axis, curve],
   );
   useMorph(svg, shapes);
+  // The points no line reaches (the one month with a figure, a value between two gaps): each is
+  // drawn as a dot of its own, as a line would show it only as wide as itself.
+  const lone = drawn.flatMap((entry, order) =>
+    lonePoints(shapes[order]?.points ?? []).map(({ index, point }) => ({ entry, index, point })),
+  );
 
   const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
   const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
@@ -545,6 +560,38 @@ export function TimeSeriesChart<Row>({
                 );
               })}
             </svg>
+          )}
+
+          {/* The pointer's flat dot with its ring of the ground, uncovered with the lines. The
+              layer stands with them, so a dot that joins later fades in rather than drawing in. */}
+          {rows.length > 0 && (
+            <div
+              aria-hidden
+              className={cn(
+                lane,
+                "transition-opacity spring-settle",
+                pending && "opacity-45",
+                drawIn && "chart-draw",
+              )}
+            >
+              {lone.map(({ entry, index, point }) => (
+                <div
+                  key={`${entry.key}:${times[index] ?? index}`}
+                  className={cn(
+                    lane,
+                    "transition-[translate,opacity] spring-settle motion-reduce:transition-[opacity] in-data-live:starting:opacity-0",
+                  )}
+                  style={laneAt(point.x, 1 - point.y)}
+                >
+                  <span
+                    data-series={entry.key}
+                    data-shape="dot"
+                    className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
+                    style={{ backgroundColor: colorOf(entry) }}
+                  />
+                </div>
+              ))}
+            </div>
           )}
 
           {target && rows.length > 0 && (
