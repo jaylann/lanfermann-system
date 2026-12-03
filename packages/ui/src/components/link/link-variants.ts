@@ -6,7 +6,8 @@ import { cva, type VariantProps } from "class-variance-authority";
  *
  *   <NextLink href="/angebote" className={linkVariants()}>Alle Angebote</NextLink>
  *
- * A link is underlined as well as coloured: colour alone never says "this is a link".
+ * A link in text is underlined as well as coloured: colour alone never says "this is a link".
+ * The one exception is a row's name (`row`), where the list around it says it.
  */
 export const linkVariants = cva(
   [
@@ -24,6 +25,15 @@ export const linkVariants = cva(
          * line, a legal line) where Indigo would shout. It darkens to the text colour on hover.
          */
         quiet: "text-inherit hover:text-fg",
+        /**
+         * A row's name in a list or a table, the link that opens the row (a customer, a deck, a
+         * slug): in the text colour, and underlined only under the pointer or the keyboard, so a
+         * column of links stays calm. The underline fades in as a breadcrumb's does. It keeps to
+         * one line, as wide as its words, and is cut with an ellipsis where its cell ends: in a
+         * table, give that cell `w-full max-w-0`. The row's own type (`font-medium`,
+         * `font-mono`) comes as a class.
+         */
+        row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current",
       },
     },
     defaultVariants: { variant: "accent" },

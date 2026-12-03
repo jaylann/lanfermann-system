@@ -20,7 +20,8 @@ export type LinkProps = ComponentProps<"a"> &
 /**
  * A text link: a plain `<a>`, Indigo and underlined. Word it as where it leads ("Alle Angebote
  * ansehen"), never "hier" or "mehr". For a link that should look like a button, style an `<a>`
- * with `buttonVariants()`; for a router's link component, use `linkVariants()`.
+ * with `buttonVariants()`; for a router's link component, use `linkVariants()`. A row's name in
+ * a list is `variant="row"`: it is worded by the row itself (the customer, the deck).
  *
  * `external` is for a link that leaves the site. Name the place it leads to ("Repository auf
  * GitHub"); the arrow says that it leaves, the words say where to.
