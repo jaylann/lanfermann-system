@@ -8,7 +8,7 @@ import { Switch } from "@/components/switch/switch";
 import { CodeBlock } from "./code-block";
 import { CodeBlockLive, type CodeBlockLiveProps, type CodePiece } from "./code-block-live";
 import { copyText } from "./lines";
-import { globalsBefore, passRenderer, readme, sendQuote } from "./samples";
+import { globalsBefore, passRenderer, readme, sendQuote, trackingTag } from "./samples";
 
 const meta = {
   title: "Components/CodeBlock",
@@ -86,6 +86,22 @@ export const LongLines: Story = {
 export const Wrapped: Story = {
   args: { code: readme, language: "md", title: "README.md", wrap: true },
   parameters: { visual: { viewport: { width: 760, height: 260 } } },
+};
+
+/**
+ * Broken lines on a phone: the rest of a line stands under its own indent and 2ch further, as
+ * an editor wraps it, so the rest of an attribute does not read as a line of its own.
+ */
+export const WrappedIndented: Story = {
+  args: {
+    code: trackingTag,
+    language: "html",
+    title: undefined,
+    label: "Tracking-Code mit Web Vitals",
+    marked: 5,
+    wrap: true,
+  },
+  parameters: { visual: { viewport: { width: 390, height: 300 } } },
 };
 
 /** Without a file name there is no header; the copy button floats in the corner. */

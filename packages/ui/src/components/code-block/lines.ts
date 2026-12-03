@@ -47,6 +47,23 @@ export function copyText(code: string, removed?: LineSpec) {
   return drop.size === 0 ? lines.join("\n") : lines.filter((_, i) => !drop.has(i + 1)).join("\n");
 }
 
+/** Columns a tab runs to the next stop of: the `tab-size` of code.css. */
+const TAB_SIZE = 2;
+
+/**
+ * How many columns the whitespace at the start of a line takes, as the block draws it: a space
+ * is one, a tab runs to its next stop. The rest of a line that breaks stands under it (code.css).
+ */
+export function indentColumns(line: string): number {
+  let columns = 0;
+  for (const character of line) {
+    if (character === " ") columns += 1;
+    else if (character === "\t") columns += TAB_SIZE - (columns % TAB_SIZE);
+    else break;
+  }
+  return columns;
+}
+
 export type LineKind = "marked" | "added" | "removed" | undefined;
 
 /** What each line is. Added and removed win over marked: a change is the stronger fact. */

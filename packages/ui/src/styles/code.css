@@ -179,6 +179,8 @@
  *   --code-gutter    the room before the code: line numbers and the sign of a change
  *   --code-digits    the width of the widest line number
  *   --code-sign-at   where the sign of a change stands, from the inset
+ *   --code-indent    on a line: the width of its leading whitespace (CodeRows)
+ *   --code-hang      how much further than its indent a broken line goes on (2ch unless set)
  */
 @layer components {
   /* As wide as the longest line or the block, whichever is wider: a wash runs the full width. */
@@ -202,6 +204,28 @@
     width: max-content;
     white-space: pre;
     overflow-wrap: normal;
+  }
+  /*
+   * A line that breaks goes on under its own indent and 2ch further, as an editor wraps it, so
+   * its rest does not read as a line of its own. The first row is drawn back by as much as the
+   * rest is pushed in: a line that fits stands where it stood.
+   */
+  [data-slot="code-block-code"][data-wrap]
+    > [data-slot="code-block-line"]
+    > [data-slot="code-block-line-body"],
+  [data-wrap="on"]
+    [data-slot="code-block-code"]
+    > [data-slot="code-block-line"]
+    > [data-slot="code-block-line-body"] {
+    padding-inline-start: calc(var(--code-indent, 0ch) + var(--code-hang, 2ch));
+    text-indent: calc(-1 * (var(--code-indent, 0ch) + var(--code-hang, 2ch)));
+  }
+  [data-wrap="off"]
+    [data-slot="code-block-code"]
+    > [data-slot="code-block-line"]
+    > [data-slot="code-block-line-body"] {
+    padding-inline-start: 0;
+    text-indent: 0;
   }
 
   /*

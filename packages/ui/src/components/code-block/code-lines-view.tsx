@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties } from "react";
 
 import { splitRuns } from "./line-diff";
-import { type LineKind, lineKinds, type LineSpec } from "./lines";
+import { indentColumns, type LineKind, lineKinds, type LineSpec } from "./lines";
 
 /** One coloured run of a line. `color` is a CSS value: `var(--lf-code-…)`. */
 export type CodeToken = { content: string; color?: string; italic?: boolean; bold?: boolean };
@@ -114,6 +114,9 @@ export function CodeRows({
         // An empty run would draw nothing; without it an empty line keeps its height (code.css).
         const runs = tokens.filter((token) => token.content !== "");
         const pieces = fresh ? splitRuns(runs, fresh.range) : runs;
+        // Where the rest of the line stands if it breaks (code.css). Set whether or not the
+        // block wraps: its wrap key may turn it on.
+        const indent = indentColumns(runs.map((run) => run.content).join(""));
         return (
           <span
             key={key}
@@ -127,7 +130,10 @@ export function CodeRows({
             }
             aria-hidden={leaving || undefined}
           >
-            <span data-slot="code-block-line-body">
+            <span
+              data-slot="code-block-line-body"
+              style={indent ? ({ "--code-indent": `${indent}ch` } as CSSProperties) : undefined}
+            >
               {pieces.map((piece, at) => {
                 const isFresh = "fresh" in piece && piece.fresh;
                 return (
