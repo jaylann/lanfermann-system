@@ -31,7 +31,7 @@ describe("a text field rendered on a server", () => {
     );
     expect(input(html)).toContain('name="name"');
     expect(input(html)).toContain('value="Website Kornprobst"');
-    expect(input(html)).toContain('autocomplete="off"');
+    expect(input(html)).toContain('autoComplete="off"');
     expect(input(html)).not.toContain("required");
     expect(html).toContain("Name des Projekts");
   });
@@ -40,7 +40,7 @@ describe("a text field rendered on a server", () => {
     const html = renderToStaticMarkup(
       <TextField name="email" label="E-Mail" type="email" autoComplete="email" />,
     );
-    expect(input(html)).toContain('autocomplete="email"');
+    expect(input(html)).toContain('autoComplete="email"');
     expect(input(html)).toContain('type="email"');
   });
 
@@ -63,9 +63,9 @@ describe("a text field rendered on a server", () => {
     const html = renderToStaticMarkup(
       <TextField name="domain" label="Domain" inputMode="url" maxLength={60} spellCheck={false} />,
     );
-    expect(input(html)).toContain('inputmode="url"');
-    expect(input(html)).toContain('maxlength="60"');
-    expect(input(html)).toContain('spellcheck="false"');
+    expect(input(html)).toContain('inputMode="url"');
+    expect(input(html)).toContain('maxLength="60"');
+    expect(input(html)).toContain('spellCheck="false"');
   });
 
   it("hands `disabled` to the label and the input", () => {
