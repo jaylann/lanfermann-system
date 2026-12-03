@@ -189,10 +189,13 @@ export const Keyboard: Story = {
   },
 };
 
-/** A picture in a viewer that stands in a dialog: its arrow key is its own there (`owner`). */
+/**
+ * A picture in a viewer that stands in a dialog: its key is its own there (`owner`). A letter,
+ * not the arrow: Base UI keeps the arrow keys inside a dialog, so no shortcut hears them there.
+ */
 function Viewer({ onNext }: { onNext: () => void }) {
   const stage = useRef<HTMLDivElement>(null);
-  useShortcut("right", onNext, { owner: stage });
+  useShortcut("n", onNext, { owner: stage });
   return (
     <div
       ref={stage}
@@ -216,7 +219,7 @@ function Gallery() {
         </output>
       </p>
       <p className="flex items-center justify-between">
-        Bilder weiter <Shortcut keys="right" />
+        Bilder weiter <Shortcut keys="n" />
         <output aria-label="Bilder weiter" className="tabular-nums">
           {pictures}
         </output>
@@ -226,9 +229,7 @@ function Gallery() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Werkstatt.</DialogTitle>
-            <DialogDescription>
-              Die Pfeiltaste nach rechts zeigt das nächste Bild.
-            </DialogDescription>
+            <DialogDescription>Die Taste N zeigt das nächste Bild.</DialogDescription>
           </DialogHeader>
           <DialogBody>
             <Viewer onNext={() => setPictures((count) => count + 1)} />
@@ -291,7 +292,7 @@ export const Overlays: Story = {
     });
 
     await step("the viewer in the dialog keeps its own key", async () => {
-      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("n");
       await expect(pictures).toHaveTextContent("1");
     });
 
@@ -300,7 +301,7 @@ export const Overlays: Story = {
       await userEvent.click(within(dialog).getByRole("button", { name: "Bild löschen" }));
       const question = await screen.findByRole("alertdialog", { name: "Bild wirklich löschen?" });
       await holdsFocus(question);
-      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("n");
       await expect(pictures).toHaveTextContent("1");
       await userEvent.click(within(question).getByRole("button", { name: "Behalten" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

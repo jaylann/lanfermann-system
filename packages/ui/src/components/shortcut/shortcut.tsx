@@ -125,9 +125,11 @@ export type UseShortcutOptions = {
    */
   restIn?: readonly OverlayRole[];
   /**
-   * An element of the part that listens, for a part that stands in an overlay itself (a viewer
-   * in a drawer, a search field in a dialog). The overlay around it is its own: there the
-   * shortcut answers, while a menu or a question opened over it still holds it back.
+   * An element of the part that listens, for a part that stands in an overlay itself (the
+   * sidebar in a phone's drawer, a search field in a dialog). The overlay around it is its own:
+   * there the shortcut answers, while a menu or a question opened over it still holds it back.
+   * Arrow keys, Home and End never get out of a dialog or drawer (Base UI keeps them for the
+   * parts inside), so a part in there that answers to them takes them in its own `onKeyDown`.
    */
   owner?: RefObject<Element | null>;
 };
