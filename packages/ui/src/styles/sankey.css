@@ -1,0 +1,123 @@
+/*
+ * Sankey (`src/components/sankey/sankey.tsx`): the bars of the nodes, the bands of the flows and
+ * how strongly a band shows. Geometry comes in as plain numbers of px on custom properties
+ * (`--y0`, `--y1` on a node's lane, `--y` on a label's, `--sankey-h` the plot's height), made
+ * lengths here; a change of data rewrites the numbers and lays nothing out.
+ */
+
+[data-slot="sankey"] {
+  /* The width of a node's bar, the round of its ends, and the room between a bar and its label. */
+  --sankey-node: 8px;
+  --sankey-radius: 2px;
+  --sankey-label-gap: calc(var(--sankey-node) / 2 + 8px);
+
+  /*
+   * How strongly a flow shows: at rest, lit (it or one of its ends is pointed at) and quiet
+   * (something else is). A flow in the text colour, in a chart without named colours, is
+   * thinner than one in a series colour, which is lighter to begin with.
+   */
+  --sankey-rest: 0.34;
+  --sankey-lit: 0.6;
+  --sankey-quiet: 0.1;
+  --sankey-rest-text: 0.13;
+  --sankey-lit-text: 0.26;
+  --sankey-quiet-text: 0.05;
+
+  /* What a label over the flows stands on: the ground, or a card's face. */
+  --sankey-halo: var(--lf-ground);
+}
+
+[data-slot="card"] [data-slot="sankey"] {
+  --sankey-halo: var(--lf-surface);
+}
+
+/* A node: a band wider than its bar that takes the pointer, cut to the node's height. */
+[data-slot="sankey-node"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: calc(var(--sankey-node) + 12px);
+  translate: 50% 0;
+  pointer-events: auto;
+  cursor: pointer;
+  clip-path: inset(calc(var(--y0) * 1px) 0 calc((var(--sankey-h) - var(--y1)) * 1px) 0);
+}
+
+[data-slot="sankey-bar"] {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: var(--sankey-node);
+  translate: -50% 0;
+  clip-path: inset(
+    calc(var(--y0) * 1px) 0 calc((var(--sankey-h) - var(--y1)) * 1px) 0 round var(--sankey-radius)
+  );
+}
+
+/* The keyboard's ring around the node it is on: 2px of Indigo, 2px off the bar. */
+[data-slot="sankey-node-ring"] {
+  position: absolute;
+  right: 0;
+  top: calc(var(--y0) * 1px - 4px);
+  height: calc((var(--y1) - var(--y0)) * 1px + 8px);
+  width: calc(var(--sankey-node) + 8px);
+  translate: 50% 0;
+  border-radius: calc(var(--sankey-radius) + 4px);
+  outline: 2px solid var(--lf-accent);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+
+[data-slot="sankey-ribbon"] {
+  cursor: pointer;
+  fill-opacity: var(--sankey-rest);
+  transition: fill-opacity var(--transition-duration-spring-settle) var(--ease-spring-settle);
+
+  &[data-state="lit"] {
+    fill-opacity: var(--sankey-lit);
+  }
+  &[data-state="quiet"] {
+    fill-opacity: var(--sankey-quiet);
+  }
+  &[data-ink="text"] {
+    fill-opacity: var(--sankey-rest-text);
+  }
+  &[data-ink="text"][data-state="lit"] {
+    fill-opacity: var(--sankey-lit-text);
+  }
+  &[data-ink="text"][data-state="quiet"] {
+    fill-opacity: var(--sankey-quiet-text);
+  }
+}
+
+/*
+ * A label hangs beside its node, centred on it: before the bar in the first column, after it in
+ * every other. One over the flows (a middle column) stands on a halo of what is behind the chart.
+ */
+[data-slot="sankey-label"] {
+  pointer-events: auto;
+  cursor: pointer;
+  &[data-side="left"] {
+    translate: calc(-1 * var(--sankey-label-gap)) calc(var(--y) * 1px - 50%);
+  }
+  &[data-side="right"] {
+    translate: calc(100% + var(--sankey-label-gap)) calc(var(--y) * 1px - 50%);
+  }
+  &[data-middle] {
+    paint-order: stroke fill;
+    -webkit-text-stroke: 5px var(--sankey-halo);
+  }
+}
+
+/* What has left the chart shrinks away and takes no pointer. */
+[data-slot="sankey-ribbon"][data-leaving],
+[data-slot="sankey-node"][data-leaving] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sankey-ribbon"] {
+    transition-duration: 0s;
+  }
+}

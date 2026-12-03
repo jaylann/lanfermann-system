@@ -67,12 +67,15 @@ export function Readout({
   swap,
   way = 1,
   className,
+  style,
 }: Content & {
   /** What is being read; a new value swaps the content. */
   swap?: string | number;
   /** The way the reader went to it: 1 to the right or later, −1 to the left or earlier. */
   way?: 1 | -1;
   className?: string;
+  /** For the place, where the chart moves it by `translate`. */
+  style?: CSSProperties;
 }) {
   // What stood when the last swap happened: it is what leaves at the next one.
   const [shown, setShown] = useState({ swap, title, rows, step: 0, way });
@@ -112,7 +115,7 @@ export function Readout({
   }, []);
 
   return (
-    <div className={className}>
+    <div className={className} style={style}>
       <div
         ref={sheet}
         data-slot="chart-readout"
