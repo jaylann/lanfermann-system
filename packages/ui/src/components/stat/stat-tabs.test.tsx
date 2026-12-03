@@ -8,9 +8,9 @@ import { StatTab, StatTabsList, type StatTabsListProps } from "./stat-tabs";
 /** The classes of the list's element, wherever its attributes stand in the tag. */
 function listClasses(layout?: StatTabsListProps["layout"]) {
   const html = renderToStaticMarkup(
-    <Tabs defaultValue="klicks">
+    <Tabs defaultValue="besuche">
       <StatTabsList aria-label="Kennzahl" layout={layout}>
-        <StatTab value="klicks" label="Klicks">
+        <StatTab value="besuche" label="Besuche">
           1.284
         </StatTab>
         <StatTab value="impressionen" label="Impressionen">
