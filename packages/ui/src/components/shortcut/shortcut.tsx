@@ -134,8 +134,8 @@ export type UseShortcutOptions = {
 
 /**
  * Calls `onPress` when the shortcut is pressed anywhere in the window, written like the `keys`
- * of a `Shortcut`. The browser's own action for those keys is stopped. A press that is held
- * down counts once.
+ * of a `Shortcut`. The browser's own action for those keys is stopped, also while they are
+ * held down; a press that is held down counts once.
  *
  * It keeps out of the way where the focus is somewhere else. A shortcut without ⌘, Strg or Alt
  * (`/`, `shift+n`) does not answer while the reader types into a field. No shortcut answers
@@ -159,10 +159,12 @@ export function useShortcut(
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
+      if (event.defaultPrevented) return;
       if (!matchesShortcut(event, keys, platform) || rests(event)) return;
+      // A held key repeats: the browser's action stays stopped (no scrolling, no find), and the
+      // shortcut counts the press once.
       event.preventDefault();
-      pressed(event);
+      if (!event.repeat) pressed(event);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -200,15 +202,15 @@ export function useShortcuts(
     if (shortcutRests(event.target, pressed.keys, { roles: restIn, owner: owner?.current })) {
       return;
     }
+    // As in `useShortcut`: a held key keeps the browser's action stopped and counts once.
     event.preventDefault();
-    pressed.entry.onPress(event);
+    if (!event.repeat) pressed.entry.onPress(event);
   });
 
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return;
-      press(event);
+      if (!event.defaultPrevented) press(event);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

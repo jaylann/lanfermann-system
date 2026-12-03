@@ -28,7 +28,7 @@ import { Input } from "@/components/input/input";
 import type { Platform } from "@/lib/shortcut";
 import type { Locale } from "@/locale/messages";
 
-import { Shortcut, ShortcutProvider, useShortcut } from "./shortcut";
+import { Shortcut, ShortcutProvider, useShortcut, useShortcuts } from "./shortcut";
 
 const meta = {
   title: "Components/Shortcut",
@@ -312,5 +312,67 @@ export const Overlays: Story = {
       await userEvent.keyboard("{Shift>}N{/Shift}");
       await expect(folders).toHaveTextContent("2");
     });
+  },
+};
+
+function Reader() {
+  const [lines, setLines] = useState(0);
+  const [pages, setPages] = useState(0);
+  useShortcut("down", () => setLines((count) => count + 1));
+  useShortcuts([{ keys: "space", onPress: () => setPages((count) => count + 1) }]);
+  return (
+    <div className="flex w-64 flex-col gap-3 text-control text-fg-body">
+      <p className="flex items-center justify-between">
+        Zeile weiter <Shortcut keys="down" />
+        <output aria-label="Zeile weiter" className="tabular-nums">
+          {lines}
+        </output>
+      </p>
+      <p className="flex items-center justify-between">
+        Seite weiter <Shortcut keys="space" />
+        <output aria-label="Seite weiter" className="tabular-nums">
+          {pages}
+        </output>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * As a test: a key that is held down answers once, and its repeats keep the browser's own
+ * action stopped (the arrow and the space bar would scroll the page), for `useShortcut` and
+ * `useShortcuts` alike.
+ */
+export const HeldKey: Story = {
+  render: () => (
+    <ShortcutProvider platform="other">
+      <Reader />
+    </ShortcutProvider>
+  ),
+  play: async ({ canvas, step }) => {
+    // `dispatchEvent` answers false when a listener stopped the browser's action.
+    const press = (key: string, repeat: boolean) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true }),
+      );
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    for (const { key, name } of [
+      { key: "ArrowDown", name: "Zeile weiter" },
+      { key: " ", name: "Seite weiter" },
+    ]) {
+      await step(`${name}: held down, it answers once and stops every repeat`, async () => {
+        const count = canvas.getByRole("status", { name });
+        await expect(press(key, false)).toBe(false);
+        await waitFor(() => expect(count).toHaveTextContent("1"));
+        await expect([press(key, true), press(key, true), press(key, true)]).toEqual([
+          false,
+          false,
+          false,
+        ]);
+        await frame();
+        await expect(count).toHaveTextContent("1");
+      });
+    }
   },
 };
