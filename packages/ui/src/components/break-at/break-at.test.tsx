@@ -44,6 +44,13 @@ describe("breakPieces", () => {
     expect(pieces.join("")).toBe("kunden/kornprobst/angebote");
   });
 
+  it("never splits the two halves of an emoji", () => {
+    // Without the `u` flag, `.` and the empty pattern match between the halves of a pair.
+    expect(breakPieces("a📅b", /(?<=.)/)).toEqual(["a", "📅", "b"]);
+    expect(breakPieces("Termin📅", /(?:)/)).toEqual(["T", "e", "r", "m", "i", "n", "📅"]);
+    expect(breakPieces("📅📅", /(?:)/)).toEqual(["📅", "📅"]);
+  });
+
   it("finds every place with a global or sticky pattern, and leaves its lastIndex alone", () => {
     const dots = /(?<=\.)/gy;
     dots.lastIndex = 4;

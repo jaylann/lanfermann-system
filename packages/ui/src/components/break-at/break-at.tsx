@@ -25,7 +25,9 @@ export type BreakAtProps = Omit<ComponentProps<"span">, "children"> & {
 /**
  * `text` in the pieces between which a line may break: before each place `at` matches, never at
  * the very start or end. Put together, the pieces are `text` again, whatever the pattern
- * matches: one that is not zero-width moves a break, it never loses a character.
+ * matches: one that is not zero-width moves a break, it never loses a character. Nor does it
+ * split a character outside the Basic Multilingual Plane (an emoji), which a pattern without the
+ * `u` flag can match in the middle of.
  */
 export function breakPieces(text: string, at: BreakAtProps["at"]): string[] {
   if (text === "") return [];
@@ -36,12 +38,18 @@ export function breakPieces(text: string, at: BreakAtProps["at"]): string[] {
   const pieces: string[] = [];
   let from = 0;
   for (const { index } of text.matchAll(every)) {
-    if (index <= from || index >= text.length) continue;
+    if (index <= from || index >= text.length || inPair(text, index)) continue;
     pieces.push(text.slice(from, index));
     from = index;
   }
   pieces.push(text.slice(from));
   return pieces;
+}
+
+/** Whether `index` falls between the two halves (a surrogate pair) of one character. */
+function inPair(text: string, index: number): boolean {
+  const before = text.charCodeAt(index - 1);
+  return before >= 0xd800 && before <= 0xdbff;
 }
 
 /**
