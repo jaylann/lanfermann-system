@@ -31,19 +31,29 @@ export function flattenLines(text: string): string {
   return text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ");
 }
 
+/** The spaces that hold two words together: a no-break, a narrow no-break and a figure space. */
+const NO_BREAK = /[\u00a0\u202f\u2007]/;
+
 /**
- * A title as it is stored: every run of spaces (and a tab) becomes one space. A single no-break
- * space stays, since it holds a number to its unit („68 %“). For a name that wraps; a file
- * name keeps its spaces as typed.
+ * A title as it is stored: every run of spaces (and a tab) becomes one space. A run that holds a
+ * no-break space becomes that space, since it holds a number to its unit („68 %“, also when a
+ * space was typed beside it); a single space of another kind stays as it is. For a name that
+ * wraps; a file name keeps its spaces as typed.
  */
 export function collapseSpaces(text: string): string {
-  return text.replace(/\s+/g, (run) => (run.length === 1 && run !== "\t" ? run : " "));
+  return text.replace(/\s+/g, (run) => {
+    const held = NO_BREAK.exec(run);
+    if (held) return held[0];
+    return run.length === 1 && run !== "\t" ? run : " ";
+  });
 }
 
 /**
  * The name a rename is asked for when `typed` is taken, or `undefined` where nothing changes:
  * the name as it was, and an empty one unless the value may be empty (`allowEmpty`), which is
- * then asked for as `""`. With `collapse` (a name that wraps) runs of spaces become one.
+ * then asked for as `""`. With `collapse` (a name that wraps) runs of spaces become one, and a
+ * value stored with runs of its own counts as unchanged when only those runs differ: opening a
+ * title and leaving it renames nothing.
  */
 export function nameToTake(
   typed: string,
@@ -54,6 +64,7 @@ export function nameToTake(
   const flat = flattenLines(typed);
   const next = (collapse ? collapseSpaces(flat) : flat).trim();
   if (next === value) return undefined;
+  if (collapse && next === collapseSpaces(flattenLines(value)).trim()) return undefined;
   if (next === "" && !allowEmpty) return undefined;
   return next;
 }
@@ -136,8 +147,8 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
    * The name wraps over as many lines as it takes and is changed as it stands: the text itself
    * becomes editable and keeps its lines, its size and its place. Still one line of text: Enter
    * takes it, and a pasted line break becomes a space. Taken, every run of spaces becomes one
-   * (a single no-break space stays). It opens with all of it selected. For a title; a file name
-   * stays one line, with its spaces as typed.
+   * (a no-break space in it stays, as the one). It opens with all of it selected. For a title;
+   * a file name stays one line, with its spaces as typed.
    */
   multiline?: boolean;
   /**

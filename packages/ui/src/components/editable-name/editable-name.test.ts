@@ -99,7 +99,13 @@ describe("selectionEnd", () => {
 describe("collapseSpaces", () => {
   it("makes one space of every run of spaces", () => {
     expect(collapseSpaces("Herbstfest   der  Schreinerei")).toBe("Herbstfest der Schreinerei");
-    expect(collapseSpaces("eins \u00a0zwei")).toBe("eins zwei");
+    expect(collapseSpaces("eins \u2009 zwei")).toBe("eins zwei");
+  });
+
+  it("keeps the no-break space of a run, which holds a number to its unit", () => {
+    expect(collapseSpaces("Umsatz 68 \u202f%")).toBe("Umsatz 68\u202f%");
+    expect(collapseSpaces("1.900\u00a0 € im Monat")).toBe("1.900\u00a0€ im Monat");
+    expect(collapseSpaces("Seite  \u2007 7")).toBe("Seite\u20077");
   });
 
   it("makes a space of a tab", () => {
@@ -109,6 +115,7 @@ describe("collapseSpaces", () => {
   it("keeps a single space and a single no-break space as they are", () => {
     expect(collapseSpaces("Umsatz 68\u202f%")).toBe("Umsatz 68\u202f%");
     expect(collapseSpaces("1.900\u00a0€ im Monat")).toBe("1.900\u00a0€ im Monat");
+    expect(collapseSpaces("Herbst\u2009fest")).toBe("Herbst\u2009fest");
     expect(collapseSpaces("")).toBe("");
   });
 });
@@ -131,6 +138,19 @@ describe("nameToTake for a name that wraps", () => {
     expect(
       nameToTake("Herbstfest  der Schreinerei", "Herbstfest der Schreinerei", false, true),
     ).toBeUndefined();
+  });
+
+  it("is nothing for a title stored with runs of spaces, opened and left as it was", () => {
+    const stored = "Herbstfest  der   Schreinerei";
+    expect(nameToTake(stored, stored, false, true)).toBeUndefined();
+    expect(nameToTake(` ${stored} `, stored, true, true)).toBeUndefined();
+    expect(nameToTake("Umsatz 68 \u202f%", "Umsatz 68 \u202f%", false, true)).toBeUndefined();
+  });
+
+  it("still takes a title whose words changed, its spaces collapsed", () => {
+    expect(nameToTake("Herbstfest  im Hof", "Herbstfest  der Schreinerei", false, true)).toBe(
+      "Herbstfest im Hof",
+    );
   });
 
   it("keeps the old title over a field of spaces unless the value may be empty", () => {

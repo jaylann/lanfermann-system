@@ -300,18 +300,28 @@ const titled = fn();
 
 /**
  * As a test: a title opens with all of it selected, since „Vortrag v1.2“ has no extension to
- * keep, and is taken with its runs of spaces made one.
+ * keep. Left as it was, it is not renamed, though it was stored with two spaces; changed, it is
+ * taken with its runs of spaces made one.
  */
 export const WrappedSelectsAll: Story = {
-  render: () => <Titling initial="Vortrag v1.2" multiline onRename={titled} />,
+  render: () => <Titling initial="Vortrag  v1.2" multiline onRename={titled} />,
   play: async ({ canvas, userEvent, step }) => {
     titled.mockClear();
-    await step("changing begins with the whole title selected", async () => {
+    const begin = async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Titel ändern" }));
       await waitFor(() => expect(canvas.getByRole("textbox", { name: "Titel" })).toHaveFocus());
-      await expect(window.getSelection()?.toString()).toBe("Vortrag v1.2");
+    };
+    await step("changing begins with the whole title selected", async () => {
+      await begin();
+      await expect(window.getSelection()?.toString()).toBe("Vortrag  v1.2");
+    });
+    await step("taken as it was, it asks for nothing", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+      await expect(titled).not.toHaveBeenCalled();
     });
     await step("runs of spaces are taken as one", async () => {
+      await begin();
       typeText("Vortrag   im  Herbst");
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(titled).toHaveBeenCalledWith("Vortrag im Herbst"));
