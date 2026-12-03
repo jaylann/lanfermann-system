@@ -193,7 +193,15 @@ export function searchQuotes(value: SearchDockValue): Quote[] {
 
 export type QuoteListProps = Pick<
   SearchDockProps,
-  "look" | "ground" | "busy" | "trigger" | "defaultOpen" | "onSubmit" | "onItemPick" | "shortcut"
+  | "look"
+  | "ground"
+  | "busy"
+  | "trigger"
+  | "defaultOpen"
+  | "onSubmit"
+  | "onItemPick"
+  | "shortcut"
+  | "aria-label"
 > & {
   /** The search the list opens with. */
   start?: SearchDockValue;
@@ -272,7 +280,7 @@ export function QuoteList({
     <div className={cn("relative h-dvh overflow-hidden bg-ground p-6", className)}>
       {caption}
       <Card>
-        <Table aria-label="Angebote">
+        <Table aria-label={dock["aria-label"] ? `Angebote (${dock["aria-label"]})` : "Angebote"}>
           <TableHeader>
             <TableRow>
               {selectable && (

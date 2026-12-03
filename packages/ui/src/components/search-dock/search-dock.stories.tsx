@@ -33,18 +33,12 @@ export const Default: Story = {
 /**
  * Open, with words typed and a filter on: the filter is a chip in the field, the suggestions
  * stand above it (filters nearest the field, then the searches made before, then the quotes
- * that match), and the count says what the list shows. Type and the dock grows to its
- * suggestions; the count rolls.
+ * that match), and the count says what the list shows.
  */
 export const Open: Story = {
   render: () => (
     <QuoteList defaultOpen start={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }} />
   ),
-  parameters: {
-    visual: {
-      motion: [{ name: "grow", click: '[data-slot="search-dock-input"]', type: "ster", frames: 8 }],
-    },
-  },
 };
 
 /** A filter's name and a colon: only its choices are suggested, and Tab takes the one meant. */
@@ -52,9 +46,17 @@ export const FilterKey: Story = {
   render: () => <QuoteList defaultOpen start={{ text: "status:", tokens: [] }} />,
 };
 
-/** Nothing typed: the searches made before, and the quick filters under the field. */
+/**
+ * Nothing typed: the searches made before, and the quick filters under the field. Type and the
+ * dock grows upward to its suggestions with the field held where it is; the count arrives.
+ */
 export const Recent: Story = {
   render: () => <QuoteList defaultOpen />,
+  parameters: {
+    visual: {
+      motion: [{ name: "grow", click: '[data-slot="search-dock-input"]', type: "mu", frames: 8 }],
+    },
+  },
 };
 
 /** The list is on its way: the search symbol gives way to the arc, and the count waits. */
@@ -99,8 +101,8 @@ export const Phone: Story = {
 };
 
 /**
- * Rows ticked while a search is on: the action bar rises under the pill and the two stand in
- * one stack. Untick the rows and the pill comes back down into the bar's place.
+ * A row ticked while a search is on: the action bar stands under the pill, the two in one
+ * stack (`DockStack`). Take the selection back and the pill comes down into the bar's place.
  */
 export const WithActionBar: Story = {
   render: () => (
@@ -113,9 +115,19 @@ export const WithActionBar: Story = {
   parameters: {
     visual: {
       target: '[data-slot="action-bar-button"]',
+      motion: [{ name: "together", click: '[data-slot="action-bar-clear"]', frames: 10 }],
+    },
+  },
+};
+
+/** Tick a row while a search is on: the bar rises into the foot and the pill moves up for it. */
+export const StackRising: Story = {
+  render: () => <QuoteList selectable start={{ text: "", tokens: [{ key: "overdue" }] }} />,
+  parameters: {
+    visual: {
+      target: 'tbody tr:nth-child(2) [data-slot="checkbox"]',
       motion: [
         { name: "apart", click: 'tbody tr:nth-child(2) [data-slot="checkbox"]', frames: 10 },
-        { name: "together", click: '[data-slot="action-bar-clear"]', frames: 10 },
       ],
     },
   },

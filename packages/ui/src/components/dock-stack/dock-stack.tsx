@@ -14,8 +14,8 @@ import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
-/** The room between two parts of the stack, in px: `gap-2`. */
-const GAP = 8;
+/** The room between two parts of the stack, in px: `gap-3`, as a toast stands off a dock. */
+const GAP = 12;
 
 const DockStackContext = createContext(false);
 
@@ -100,7 +100,7 @@ export function DockStack({
       className={cn(
         dockPlace,
         dockPlaces[position],
-        "group/dock-stack flex-col items-center gap-2",
+        "group/dock-stack flex-col items-center gap-3",
         className,
       )}
       {...props}

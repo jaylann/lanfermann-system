@@ -401,9 +401,11 @@ export function SearchDock({
   // On a phone, above the keyboard while the field is typed into.
   useKeyboardInset(cell, open && position !== "absolute");
 
+  // Laid out while the dock is closed as well, unseen: it rises as one piece at its full height,
+  // and only what changes while it is open grows it.
   const groups = useMemo(
-    () => (open ? suggest({ value, filters, recent, items, m }) : []),
-    [open, value, filters, recent, items, m],
+    () => suggest({ value, filters, recent, items, m }),
+    [value, filters, recent, items, m],
   );
   // The DOM's order is the arrows' order: the group nearest the field is the last.
   const shownGroups = useMemo(() => {
@@ -414,6 +416,8 @@ export function SearchDock({
     return [...groups].sort((a, b) => rank(a) - rank(b));
   }, [groups, order]);
   const listed = shownGroups.length > 0;
+  // What assistive tech hears: a list only while the dock is open.
+  const expanded = open && listed;
   const typed = parseTyped(value.text, filters, m);
   const matchText = typed ? typed.partial : value.text;
 
@@ -570,7 +574,7 @@ export function SearchDock({
       // Up to a third of the window's height, and never under the keyboard.
       className="max-h-[min(20rem,calc(100dvh-14rem-var(--keyboard-inset,0px)))] scroll-py-1 overscroll-contain"
     >
-      <div ref={listBox} data-slot="search-dock-list-box" className="relative p-1">
+      <div ref={listBox} data-slot="search-dock-list-box" className="relative isolate p-1">
         {highlight === "travel" && (
           <div
             ref={mark}
@@ -752,7 +756,12 @@ export function SearchDock({
             if (!document.hasFocus()) return;
             close("focus-out", false);
           }}
-          className={cn("pointer-events-auto dock-motion relative w-full", className)}
+          // A ground paints its box (`data-theme`); this one is only the frame of the rounded
+          // surfaces inside, so it stays clear.
+          className={cn(
+            "pointer-events-auto dock-motion relative w-full bg-transparent",
+            className,
+          )}
           {...props}
         >
           <AutocompletePrimitive.Root
@@ -788,7 +797,9 @@ export function SearchDock({
             )}
             <Grow
               data-slot="search-dock-grow"
-              className="rounded-xl bg-raised depth-dock text-control text-fg"
+              // It grows upward with the field held at its foot: what joins above is uncovered
+              // from the top while the line being typed stays where the eye is.
+              className="flex flex-col justify-end rounded-xl bg-raised depth-dock text-control text-fg"
             >
               {suggestionsLook === "attached" && (
                 <div data-slot="search-dock-suggestions" hidden={!listed}>
@@ -877,8 +888,8 @@ export function SearchDock({
                         : (placeholder ?? messages.searchDock.placeholder)
                     }
                     aria-label={placeholder ?? label ?? words.label}
-                    aria-expanded={listed}
-                    aria-controls={listed ? listId : undefined}
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? listId : undefined}
                     aria-description={
                       value.tokens.length > 0 ? words.filtersHint(value.tokens.length) : undefined
                     }
