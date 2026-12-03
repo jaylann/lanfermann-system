@@ -27,22 +27,22 @@ export type DescriptionItem = {
    */
   wide?: boolean;
   /**
-   * What tells the fact apart from the others, as React's key. Without one its place in `items`
-   * does; give one where facts come and go above an action that keeps a state (a `CopyButton`
+   * The fact's key among the others, as React's lists name it. Without one its place in `items`
+   * is; give one where facts come and go above an action that keeps a state (a `CopyButton`
    * that has just copied).
    */
-  id?: string;
+  key?: string | number;
 };
 
 /** The facts of `items` that have a value, each with its key. Server-safe. */
 export function shownItems(
   items: readonly DescriptionItem[],
 ): { key: string; item: DescriptionItem }[] {
-  // The key of a fact without an id is its place in the whole list, not among those shown, so a
-  // fact that empties keeps the others' keys. The prefixes keep an id from meeting a place.
+  // The key of a fact without one is its place in the whole list, not among those shown, so a
+  // fact that empties keeps the others' keys. The prefixes keep a given key from meeting a place.
   return items.flatMap((item, index) =>
     drawn(item.details)
-      ? [{ key: item.id === undefined ? `at:${index}` : `id:${item.id}`, item }]
+      ? [{ key: item.key === undefined ? `at:${index}` : `key:${String(item.key)}`, item }]
       : [],
   );
 }

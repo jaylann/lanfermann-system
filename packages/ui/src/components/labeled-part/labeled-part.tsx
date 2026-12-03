@@ -36,11 +36,11 @@ export function LabeledPart({
   level = 3,
   className,
   children,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   ...props
 }: LabeledPartProps) {
   const headingId = useId();
-  // Named by the caller (an attribute of its own): the heading does not name it as well.
-  const named = props["aria-label"] !== undefined || props["aria-labelledby"] !== undefined;
   const heading = (
     <Heading id={headingId} level={level} size="label" data-slot="labeled-part-title">
       {title}
@@ -49,9 +49,12 @@ export function LabeledPart({
   return (
     <section
       data-slot="labeled-part"
-      aria-labelledby={named ? undefined : headingId}
       className={cn("flex flex-col gap-3", className)}
       {...props}
+      // After the spread, so no other prop can drop the name: the heading names the part unless
+      // the caller names it with a label or a reference of its own.
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy ?? (ariaLabel === undefined ? headingId : undefined)}
     >
       {drawn(count) ? (
         <div data-slot="labeled-part-bar" className="flex items-baseline justify-between gap-3">

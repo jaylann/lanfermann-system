@@ -220,6 +220,32 @@ export const Loading: Story = {
   ),
 };
 
+/** The figures of a check in a pane, as a health page shows them. */
+function CheckFigures({ loading = false }: { loading?: boolean }) {
+  return (
+    <StatGroup variant="compact">
+      <Stat>
+        <StatLabel>Verfügbarkeit</StatLabel>
+        <StatValue loading={loading}>99,98&nbsp;%</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel mark={<Icon icon={Location01Icon} size={14} label="Frankfurt" />}>
+          Antwortzeit
+        </StatLabel>
+        <StatValue loading={loading}>184&nbsp;ms</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Ausfälle</StatLabel>
+        <StatValue loading={loading}>1</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Zertifikat gültig</StatLabel>
+        <StatValue loading={loading}>62&nbsp;Tage</StatValue>
+      </Stat>
+    </StatGroup>
+  );
+}
+
 /**
  * `variant="compact"` in a pane about 320px wide, where a row would stack its figures: smaller,
  * each on the well, two to a row. The mark before a label says where its figure comes from.
@@ -228,24 +254,41 @@ export const Compact: Story = {
   parameters: { visual: { viewport: { width: 400, height: 240 } } },
   render: () => (
     <Card className="w-80 p-4">
+      <CheckFigures />
+    </Card>
+  ),
+};
+
+/** The same pane while its figures are on their way: each tile keeps its height. */
+export const CompactLoading: Story = {
+  parameters: { visual: { viewport: { width: 400, height: 240 } } },
+  render: () => (
+    <Card className="w-80 p-4">
+      <CheckFigures loading />
+    </Card>
+  ),
+};
+
+/**
+ * In a narrower pane, a long label and a value in words wrap inside their tiles; a figure that
+ * needs the whole row takes `className="col-span-2"`.
+ */
+export const CompactLongValues: Story = {
+  parameters: { visual: { viewport: { width: 340, height: 340 } } },
+  render: () => (
+    <Card className="w-64 p-4">
       <StatGroup variant="compact">
         <Stat>
-          <StatLabel>Verfügbarkeit</StatLabel>
-          <StatValue>99,98 %</StatValue>
+          <StatLabel>Verfügbarkeit in 90 Tagen</StatLabel>
+          <StatValue>99,98&nbsp;%</StatValue>
         </Stat>
         <Stat>
-          <StatLabel mark={<Icon icon={Location01Icon} size={14} label="Frankfurt" />}>
-            Antwortzeit
-          </StatLabel>
-          <StatValue>184 ms</StatValue>
+          <StatLabel>Antwortzeit</StatLabel>
+          <StatValue>keine Messwerte</StatValue>
         </Stat>
-        <Stat>
-          <StatLabel>Ausfälle</StatLabel>
-          <StatValue>1</StatValue>
-        </Stat>
-        <Stat>
-          <StatLabel>Zertifikat gültig</StatLabel>
-          <StatValue>62 Tage</StatValue>
+        <Stat className="col-span-2">
+          <StatLabel>Letzte Prüfung</StatLabel>
+          <StatValue>heute um 14:32 aus Frankfurt</StatValue>
         </Stat>
       </StatGroup>
     </Card>

@@ -2,6 +2,7 @@ import type { useRender } from "@base-ui/react/use-render";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import type { ComponentProps, ReactNode } from "react";
 
+import { FirstLine } from "@/components/first-line/first-line";
 import { Icon } from "@/components/icon/icon";
 import { Skeleton } from "@/components/skeleton/skeleton";
 import { drawn } from "@/internal/drawn";
@@ -18,7 +19,8 @@ export type StatGroupProps = ComponentProps<"div"> & {
    *
    * `compact` is for a narrow place, a pane or a drawer, where a row would stack its figures one
    * under the other: smaller figures, each on the well, two to a row. Set `--stat-columns` for
-   * another number (`className="[--stat-columns:3]"`).
+   * another number (`className="[--stat-columns:3]"`). There a label or a value too long for its
+   * tile wraps; a figure that needs the whole row takes `className="col-span-2"`.
    */
   variant?: "ruled" | "cards" | "compact";
 };
@@ -85,6 +87,10 @@ export function Stat({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
+/** In a compact group's narrow tiles, words wrap rather than run out of the tile or be cut. */
+const compactWrap =
+  "group-data-[variant=compact]/stats:whitespace-normal group-data-[variant=compact]/stats:break-words";
+
 export type StatLabelProps = ComponentProps<"p"> & {
   /**
    * Before the words: the mark of where the figure comes from (a service's symbol, a series'
@@ -93,7 +99,10 @@ export type StatLabelProps = ComponentProps<"p"> & {
   mark?: ReactNode;
 };
 
-/** What the figure is, in a few words: „Umsatz im November“. It stays on one line. */
+/**
+ * What the figure is, in a few words: „Umsatz im November“. It stays on one line, cut short where
+ * the column is narrower; in a compact group, whose tiles are narrow, it wraps instead.
+ */
 export function StatLabel({ mark, className, children, ...props }: StatLabelProps) {
   const marked = drawn(mark);
   return (
@@ -101,17 +110,17 @@ export function StatLabel({ mark, className, children, ...props }: StatLabelProp
       data-slot="stat-label"
       className={cn(
         "truncate text-sm text-fg-muted",
-        marked && "flex items-center gap-1.5",
+        compactWrap,
+        marked && "flex items-start gap-1.5",
         className,
       )}
       {...props}
     >
       {marked ? (
         <>
-          <span data-slot="stat-label-mark" className="flex shrink-0 items-center">
-            {mark}
-          </span>
-          <span className="min-w-0 truncate">{children}</span>
+          {/* On the first line of a label that wraps. */}
+          <FirstLine data-slot="stat-label-mark">{mark}</FirstLine>
+          <span className={cn("min-w-0 truncate", compactWrap)}>{children}</span>
         </>
       ) : (
         children
@@ -130,14 +139,18 @@ export type StatValueProps = ComponentProps<"p"> & {
    * While the figure is on its way: a placeholder about four digits wide in the figure's own
    * line, so the row is as tall while it waits as when the figure has come. It breathes as a
    * `Skeleton` does (with its group, inside a `SkeletonGroup`), shows only after a fifth of a
-   * second, and assistive tech hears „Wird geladen“. The children are not drawn meanwhile.
+   * second, and assistive tech hears „Wird geladen“, unless a `SkeletonGroup` around it already
+   * says what is being waited for. The children are not drawn meanwhile.
    */
   loading?: boolean;
 };
 
 /**
  * The figure, large and in tabular digits. Plain text, or a `RollingNumber`. It never breaks: a
- * figure split over two lines reads as two. Until it is known, `loading`.
+ * figure split over two lines reads as two. Only in a compact group's narrow tiles does a long
+ * one (words such as „keine Messwerte“) wrap, rather than run out of its tile; keep a number
+ * with its unit there by a no-break space (`184&nbsp;ms`), as `Intl` writes it. Until it is
+ * known, `loading`.
  */
 export function StatValue({
   total,
@@ -153,6 +166,7 @@ export function StatValue({
       className={cn(
         "text-xl font-medium whitespace-nowrap text-fg tabular-nums",
         "group-data-[variant=compact]/stats:text-lg",
+        compactWrap,
         className,
       )}
       {...props}
@@ -169,7 +183,12 @@ export function StatValue({
           >
             <Skeleton className="animate-breathe in-data-[slot=skeleton-shapes]:animate-none" />
           </span>
-          <span className="sr-only">
+          {/* Not inside a `SkeletonGroup`: the group says once what is being waited for, not
+              each of its figures again. */}
+          <span
+            data-slot="stat-value-loading"
+            className="sr-only in-data-[slot=skeleton-group]:hidden"
+          >
             <Localized ns="stat" name="loading" />
           </span>
         </>

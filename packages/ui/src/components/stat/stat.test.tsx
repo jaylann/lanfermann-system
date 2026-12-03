@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { SkeletonGroup } from "@/components/skeleton/skeleton";
 import { LocaleProvider } from "@/locale/locale";
 
 import { StatLabel, StatValue } from "./stat";
@@ -12,6 +13,18 @@ describe("a figure that is still on its way", () => {
     expect(html).toContain('data-slot="stat-value-placeholder"');
     expect(html).toContain('data-slot="skeleton"');
     expect(html).toContain(">Wird geladen<");
+  });
+
+  it("leaves saying it to a skeleton group around it", () => {
+    const html = renderToStaticMarkup(
+      <SkeletonGroup label="Die Messwerte werden geladen.">
+        <StatValue loading />
+      </SkeletonGroup>,
+    );
+    // The group's sentence is read once; each figure's own word is hidden inside one.
+    expect(html).toMatch(
+      /data-slot="stat-value-loading" class="[^"]*in-data-\[slot=skeleton-group\]:hidden/,
+    );
   });
 
   it("says it in the reader's language", () => {
@@ -51,7 +64,7 @@ describe("the mark before a figure's label", () => {
   });
 
   it("keeps no room for a mark that draws nothing", () => {
-    for (const mark of [undefined, null, false]) {
+    for (const mark of [undefined, null, false, []]) {
       const html = renderToStaticMarkup(<StatLabel mark={mark}>Verfügbarkeit</StatLabel>);
       expect(html).not.toContain("stat-label-mark");
       expect(html).toContain(">Verfügbarkeit</p>");

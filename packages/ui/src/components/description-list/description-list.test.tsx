@@ -26,6 +26,7 @@ describe("a description list from items", () => {
       { term: "Fehlt", details: undefined },
       { term: "Aus", details: false },
       { term: "Ohne Text", details: "" },
+      { term: "Keine Anhänge", details: [] },
       { term: "Mahnungen", details: 0 },
     ]);
     expect(terms(html)).toEqual(["Mahnungen"]);

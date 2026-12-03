@@ -45,7 +45,9 @@ export type EmptyCardProps = ComponentProps<"div">;
  * `Empty` on a `Card`, its lines kept clear of the card's edges, so it stands in the row of
  * cards as that block with nothing in it. Put the block's own symbol in `EmptyMedia`, the fact
  * in `EmptyTitle` (`level={3}` under a section's heading, 2 in place of a whole tab), what will
- * appear in `EmptyText` and, where there is one, the first step in `EmptyActions`.
+ * appear in `EmptyText` and, where there is one, the first step in `EmptyActions`. With a step
+ * its measure widens from 24rem to 36rem, so two keys or a line of code stand in one row rather
+ * than wrap into a column; give the card the room.
  *
  * Inside something that already has a frame (a panel, a dialog), use `Empty size="inline"`.
  * `className` and the rest go to the card. Server-safe.
@@ -53,7 +55,7 @@ export type EmptyCardProps = ComponentProps<"div">;
 export function EmptyCard({ children, ...props }: EmptyCardProps) {
   return (
     <Card {...props}>
-      <Empty size="inline" className="px-5">
+      <Empty size="inline" className="px-5 has-data-[slot=empty-actions]:max-w-xl">
         {children}
       </Empty>
     </Card>

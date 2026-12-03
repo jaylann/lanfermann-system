@@ -93,11 +93,14 @@ export const CardReport: Story = {
   ),
 };
 
-/** `EmptyCard` with the first step as its action. */
+/**
+ * `EmptyCard` with the first step as its action, and a quieter second way beside it: with
+ * actions its measure widens, so the two keys stand in one row.
+ */
 export const CardFirstStep: Story = {
-  parameters: { visual: { viewport: { width: 560, height: 320 } } },
+  parameters: { visual: { viewport: { width: 680, height: 320 } } },
   render: () => (
-    <EmptyCard className="mx-auto max-w-md">
+    <EmptyCard className="mx-auto max-w-xl">
       <EmptyMedia>
         <Icon icon={Invoice01Icon} size={18} />
       </EmptyMedia>
@@ -105,6 +108,7 @@ export const CardFirstStep: Story = {
       <EmptyText>Jede Rechnung, die Sie schreiben, erscheint in dieser Liste.</EmptyText>
       <EmptyActions>
         <Button variant="primary">Erste Rechnung schreiben</Button>
+        <Button variant="secondary">Rechnungen importieren</Button>
       </EmptyActions>
     </EmptyCard>
   ),
