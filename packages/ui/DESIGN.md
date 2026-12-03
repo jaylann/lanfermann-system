@@ -1120,7 +1120,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   rest), and so does sending a prompt. Only the top fades while it follows, or the foot's fade
   would come and go with every piece of an answer. While it follows, the browser's scroll
   anchoring is off, or a line further up changing its size would move the view as if the
-  reader had.
+  reader had. A scroll leaves the foot only when it goes up: one down (the reader's, or the
+  browser's as it brings a focused key clear of the fade) keeps it following, and the glide goes
+  on from there.
 - **PromptInput** is the field a prompt is written in: one socket holding the files, the text
   and the keys, so its halo goes around all of it. The send key is the committed key; with
   nothing to send it lies flat and stands up with the first word. While an answer is written it

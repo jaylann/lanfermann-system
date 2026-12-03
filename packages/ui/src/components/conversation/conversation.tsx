@@ -155,12 +155,15 @@ export function ConversationContent({
     let lastFrame = 0;
     /** Where the view was last put by this code, so the scroll it causes is not the reader's. */
     let written = Number.NaN;
+    /** Where the view stood when it was last put or scrolled: whether a scroll went up or down. */
+    let seen = 0;
     /** A finger is on the screen: nothing is written under it. */
     let touching = false;
 
     const write = (top: number) => {
       box.scrollTop = top;
       written = box.scrollTop;
+      seen = written;
     };
     const stop = () => {
       cancelAnimationFrame(frame);
@@ -218,24 +221,34 @@ export function ConversationContent({
     write(footOf(box));
 
     const onScroll = () => {
+      const top = box.scrollTop;
+      const before = seen;
+      seen = top;
       // The scroll this code caused.
-      if (Math.abs(box.scrollTop - written) < 1) return;
+      if (Math.abs(top - written) < 1) return;
       written = Number.NaN;
-      if (aboveFoot(box) <= AT_FOOT) {
-        // Back at the foot, by the reader's own hand: keep to it again.
-        if (!following) {
-          keep(true);
-          setAway(false);
+      if (following) {
+        // A scroll up and away from the foot (a wheel, a finger, the scroll bar, a link to an
+        // entry further up) leaves the reader where they went.
+        if (top < before && aboveFoot(box) > AT_FOOT) {
+          keep(false);
+          stop();
+          setAway(true);
+          return;
         }
+        // Any other scroll does not leave: the reader scrolled down while the view glides, or
+        // the browser brought a key that took the focus clear of the fade. How far the view
+        // stands above the foot cannot tell: a scroll is reported at the next frame, and what
+        // joined before then has already moved the foot. The glide goes on from where the view
+        // now is.
+        if (moving) moving = { ...moving, value: top };
         return;
       }
-      // Anything else that moved the view (a wheel, a finger, the scroll bar, a link to an
-      // entry further up) leaves the reader where they went.
-      if (following) {
-        keep(false);
-        stop();
-      }
-      setAway(true);
+      // Back at the foot, by the reader's own hand: keep to it again.
+      if (aboveFoot(box) <= AT_FOOT) {
+        keep(true);
+        setAway(false);
+      } else setAway(true);
     };
     // Where everything is in view there is no further up: a wheel or a key that asks for it
     // moves nothing, and the view still follows once an answer outgrows the box.

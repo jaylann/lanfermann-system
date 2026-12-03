@@ -1,6 +1,7 @@
 import { RefreshIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -325,7 +326,8 @@ function Growing() {
  * The view leaves the foot only when the reader goes somewhere: not for a wheel or a key that
  * asks for further up where everything is in view, and not for the key of a menu, which opens
  * nothing in the page. A fold that is opened keeps the reader with it; closed again, they are
- * back at the foot, and the view follows again.
+ * back at the foot, and the view follows again. A key that the browser scrolls into view as it
+ * takes the focus moves the view down, which is not the reader leaving either.
  */
 export const KeepsToFoot: Story = {
   render: () => <Growing />,
@@ -333,15 +335,8 @@ export const KeepsToFoot: Story = {
     const region = canvas.getByRole("region", { name: "Unterhaltung" });
     const latest = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-latest"]')!;
     const grow = canvas.getByRole("button", { name: "Antwort wächst" });
-    /**
-     * The answer grows by a paragraph, and the view comes to rest at the foot without the key.
-     * To rest, not only near: a press while the view still glides can make the browser move it.
-     */
-    const followsGrowth = async (where: string) => {
-      const before = region.scrollHeight;
-      const top = region.scrollTop;
-      await userEvent.click(grow);
-      await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(before));
+    /** The view comes back to within a pixel of the foot, without the key. */
+    const restsAtFoot = async (where: string, top: number, before: number) => {
       await waitFor(
         () =>
           expect(
@@ -351,6 +346,14 @@ export const KeepsToFoot: Story = {
         { timeout: 3000 },
       );
       await expect(latest).not.toHaveAttribute("data-shown");
+    };
+    /** The answer grows by a paragraph, and the view follows it to the foot. */
+    const followsGrowth = async (where: string) => {
+      const before = region.scrollHeight;
+      const top = region.scrollTop;
+      await userEvent.click(grow);
+      await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(before));
+      await restsAtFoot(where, top, before);
     };
 
     await step("with everything in view, a wheel or Home does not leave the foot", async () => {
@@ -378,6 +381,34 @@ export const KeepsToFoot: Story = {
       await waitFor(() => expect(latest).not.toHaveAttribute("data-shown"));
       await followsGrowth("fold closed");
     });
+
+    await step("a key scrolled into view as the answer grows: the view still follows", async () => {
+      const menu = canvas.getByRole("button", { name: "Mehr" });
+      const before = region.scrollHeight;
+      // In one task, with no frame between: a paragraph joins and pushes the key of the menu
+      // below the view; the key takes the focus, as a press gives it, and the browser scrolls
+      // it clear of the fade, down to the foot; a second paragraph joins before that scroll is
+      // reported, so the view then stands a paragraph above the foot.
+      flushSync(() => grow.click());
+      const top = region.scrollTop;
+      menu.focus();
+      const brought = region.scrollTop;
+      flushSync(() => grow.click());
+      await expect(brought, "the browser scrolled the key into view").toBeGreaterThan(top);
+      await restsAtFoot("key into view", top, before);
+    });
+
+    await step(
+      "a scroll up with no wheel and no key (a finger, the bar) still leaves",
+      async () => {
+        const top = region.scrollTop;
+        region.scrollTop = top - 8;
+        // The foot moves before that scroll is reported, as in the step before, but upwards.
+        flushSync(() => grow.click());
+        await waitFor(() => expect(latest).toHaveAttribute("data-shown"));
+        await expect(region.scrollTop).toBeLessThan(top);
+      },
+    );
   },
 };
 
