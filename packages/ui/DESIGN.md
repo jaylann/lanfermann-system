@@ -655,9 +655,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   icon stands before the label; the detail is a quieter second fact at the right edge, with
   tabular digits (a price, a unit, a code). Both are muted, and both show in the trigger as well.
   Every option has an icon, or none does. When space runs out the label gives way, not the detail.
-  A `SelectContent` left empty lists the root's `items` itself, each group under its label, and
-  an option marked `disabled` stands in the list in the disabled text colour; `value` and
-  `onValueChange` then take the options' own type.
+  A `SelectContent` left empty lists the root's `items` itself, each group under its label (a
+  group whose label is left empty lists its options without one, above the others), and an
+  option marked `disabled` stands in the list in the disabled text colour. `value` and
+  `onValueChange` take the type of the `items` values, with `null` for nothing chosen in a
+  select of one value.
   **SelectField** is the select of a form: label, select, hint and error as one part that a
   server page can place. The label is not a native one (it would press the trigger); a press
   on it puts the focus on the trigger. A required one that is left empty says so in the kit's

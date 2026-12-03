@@ -2,7 +2,7 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { cva, type VariantProps } from "class-variance-authority";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, Fragment, type ReactNode, useContext, useMemo } from "react";
 
 import { useButtonGroup } from "@/components/button-group/button-group-context";
 import {
@@ -43,6 +43,10 @@ export type SelectOption<Value = string> = {
 
 /** A labelled group of options, as Base UI's `items` accepts it. */
 export type SelectOptionGroup<Value = string> = {
+  /**
+   * The group's label. Left empty (`""` or `null`), its options stand without one: options that
+   * stand on their own before the labelled groups („Alle Ereignisse“ above the kinds).
+   */
   value: ReactNode;
   items: ReadonlyArray<SelectOption<Value>>;
 };
@@ -81,8 +85,8 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
   /**
    * What can be chosen: `{ value, label, icon? }` objects (or groups of them), or a
    * `{ value: label }` record. The trigger shows the chosen option's label, and its icon. A
-   * `SelectContent` without children lists them, and `value` and `onValueChange` take the type
-   * of their values.
+   * `SelectContent` without children lists them. `value` and `onValueChange` take the type of
+   * the options' values, with `null` for nothing chosen where one value is chosen.
    */
   items?:
     | Record<string, ReactNode>
@@ -307,12 +311,26 @@ function isRecord(items: Items): items is Readonly<Record<string, ReactNode>> {
   return !Array.isArray(items);
 }
 
-/** One row of a list that is not written out. */
+/** One row of a list that is not written out; its icon, detail and `disabled` come from `items`. */
 function listedRow(option: SelectOption<unknown>, index: number) {
   return (
-    <SelectItem key={index} value={option.value} disabled={option.disabled}>
+    <SelectItem key={index} value={option.value}>
       {option.label}
     </SelectItem>
+  );
+}
+
+/** A group of a list that is not written out: under its label, or on its own when that is empty. */
+function listedGroup(group: SelectOptionGroup<unknown>, index: number) {
+  const rows = group.items.map(listedRow);
+  if (group.value === "" || group.value === null || group.value === undefined) {
+    return <Fragment key={index}>{rows}</Fragment>;
+  }
+  return (
+    <SelectGroup key={index}>
+      <SelectGroupLabel>{group.value}</SelectGroupLabel>
+      {rows}
+    </SelectGroup>
   );
 }
 
@@ -326,14 +344,7 @@ function listedRows(items: Items): ReactNode {
     ));
   }
   return items.map((item: SelectOption<unknown> | SelectOptionGroup<unknown>, index) =>
-    isGroup(item) ? (
-      <SelectGroup key={index}>
-        <SelectGroupLabel>{item.value}</SelectGroupLabel>
-        {item.items.map(listedRow)}
-      </SelectGroup>
-    ) : (
-      listedRow(item, index)
-    ),
+    isGroup(item) ? listedGroup(item, index) : listedRow(item, index),
   );
 }
 
@@ -342,6 +353,8 @@ export type SelectItemProps = SelectPrimitive.Item.Props & {
   icon?: IconSvgElement;
   /** Set at the right edge, muted. Defaults to the detail of the matching option in `items`. */
   detail?: ReactNode;
+  /** It shows, but cannot be chosen. Defaults to `disabled` of the matching option in `items`. */
+  disabled?: boolean;
 };
 
 /**
@@ -350,7 +363,14 @@ export type SelectItemProps = SelectPrimitive.Item.Props & {
  * muted. The chosen one carries the disc at the right end (the tick where several can be chosen);
  * where the options have a detail, it stands on the tint instead (`listTint`).
  */
-export function SelectItem({ className, children, icon, detail, ...props }: SelectItemProps) {
+export function SelectItem({
+  className,
+  children,
+  icon,
+  detail,
+  disabled,
+  ...props
+}: SelectItemProps) {
   const options = useContext(OptionsContext);
   const multiple = useContext(MultipleContext);
   const option = options?.find((candidate) => Object.is(candidate.value, props.value));
@@ -360,6 +380,7 @@ export function SelectItem({ className, children, icon, detail, ...props }: Sele
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
+      disabled={disabled ?? option?.disabled}
       className={mergeClassName(["group", listItem, tinted && listTint], className)}
       {...props}
     >

@@ -365,33 +365,39 @@ function RangeSelect() {
  */
 export const FromItems: Story = { render: () => <RangeSelect /> };
 
-/** What an alert can watch, by where it comes from. */
-const SIGNALS: ReadonlyArray<SelectOptionGroup> = [
+/**
+ * What a list of events shows, by where they come from. The first group has no label: „Alle
+ * Ereignisse“ stands on its own above the kinds it chooses among.
+ */
+const EVENTS: ReadonlyArray<SelectOptionGroup> = [
+  { value: "", items: [{ value: "alle", label: "Alle Ereignisse" }] },
   {
     value: "Website",
     items: [
       { value: "besuche", label: "Besuche" },
-      { value: "absprung", label: "Absprungrate" },
-      { value: "ladezeit", label: "Ladezeit", disabled: true },
+      { value: "absprung", label: "Absprünge" },
+      // Measured only once the page carries the script.
+      { value: "ladezeit", label: "Langsame Seiten", disabled: true },
     ],
   },
   {
     value: "Shop",
     items: [
-      { value: "umsatz", label: "Umsatz" },
       { value: "bestellungen", label: "Bestellungen" },
+      { value: "erstattungen", label: "Erstattungen" },
     ],
   },
 ];
 
 /**
- * Groups listed the same way, each under its label; an option marked `disabled` shows, but
- * cannot be chosen.
+ * Groups listed the same way, each under its label; a group whose label is left empty lists its
+ * options on their own, above the others. An option marked `disabled` shows, but cannot be
+ * chosen.
  */
 export const FromItemsGrouped: Story = {
   render: () => (
-    <Select items={SIGNALS} defaultValue="umsatz" defaultOpen modal={false}>
-      <SelectTrigger aria-label="Messwert" className="w-56" />
+    <Select items={EVENTS} defaultValue="bestellungen" defaultOpen modal={false}>
+      <SelectTrigger aria-label="Ereignisse" className="w-56" />
       <SelectContent />
     </Select>
   ),
@@ -399,17 +405,18 @@ export const FromItemsGrouped: Story = {
 
 /**
  * As a test: an empty `SelectContent` lists the root's `items` in order, under their groups'
- * labels; an option marked `disabled` cannot be chosen; and a choice stands in the trigger.
+ * labels and without one where it is left empty; an option marked `disabled` cannot be chosen;
+ * and a choice stands in the trigger.
  */
 export const FromItemsListed: Story = {
   render: () => (
-    <Select items={SIGNALS} defaultValue="umsatz" modal={false}>
-      <SelectTrigger aria-label="Messwert" className="w-56" />
+    <Select items={EVENTS} defaultValue="alle" modal={false}>
+      <SelectTrigger aria-label="Ereignisse" className="w-56" />
       <SelectContent />
     </Select>
   ),
   play: async ({ canvas, userEvent, step }) => {
-    const trigger = canvas.getByRole("combobox", { name: "Messwert" });
+    const trigger = canvas.getByRole("combobox", { name: "Ereignisse" });
     const list = () => screen.getByRole("listbox");
     const option = (name: string) => within(list()).getByRole("option", { name });
 
@@ -420,24 +427,30 @@ export const FromItemsListed: Story = {
         .getAllByRole("option")
         .map((row) => row.textContent);
       await expect(names).toEqual([
+        "Alle Ereignisse",
         "Besuche",
-        "Absprungrate",
-        "Ladezeit",
-        "Umsatz",
+        "Absprünge",
+        "Langsame Seiten",
         "Bestellungen",
+        "Erstattungen",
       ]);
       const groups = within(list()).getAllByRole("group");
       await expect(groups).toHaveLength(2);
       await expect(groups[0]).toHaveAccessibleName("Website");
       await expect(groups[1]).toHaveAccessibleName("Shop");
-      await expect(option("Umsatz")).toHaveAttribute("aria-selected", "true");
+      await expect(option("Alle Ereignisse")).toHaveAttribute("aria-selected", "true");
+    });
+
+    await step("The group left without a label has no label line and no group", async () => {
+      await expect(list().querySelectorAll('[data-slot="select-group-label"]')).toHaveLength(2);
+      await expect(option("Alle Ereignisse").closest('[role="group"]')).toBeNull();
     });
 
     await step("An option marked disabled cannot be chosen", async () => {
-      await expect(option("Ladezeit")).toHaveAttribute("aria-disabled", "true");
-      await userEvent.click(option("Ladezeit"));
+      await expect(option("Langsame Seiten")).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(option("Langsame Seiten"));
       await expect(list()).toBeVisible();
-      await expect(trigger).toHaveTextContent("Umsatz");
+      await expect(trigger).toHaveTextContent("Alle Ereignisse");
     });
 
     await step("A choice closes the list and stands in the trigger", async () => {
