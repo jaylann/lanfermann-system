@@ -32,8 +32,15 @@ export const linkVariants = cva(
          * one line, as wide as its words, and is cut with an ellipsis where its cell ends: in a
          * table, give that cell `w-full max-w-0`. The row's own type (`font-medium`,
          * `font-mono`) comes as a class.
+         *
+         * For a link inside the app. The cut clips everything in the link, so the arrow of an
+         * `external` link is cut away with a long name.
+         *
+         * On a touch screen it reaches 12px further up and down for the finger, 44px around a
+         * line of small text: padding inside the cut (a `touch-target` would be cut away), and
+         * a negative margin of the same size keeps the line and the row as high as before.
          */
-        row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current",
+        row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current pointer-coarse:-my-3 pointer-coarse:py-3",
       },
     },
     defaultVariants: { variant: "accent" },
