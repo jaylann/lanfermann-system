@@ -1,14 +1,16 @@
 import {
+  CheckmarkSquare02Icon,
   Copy01Icon,
   Delete02Icon,
   Download04Icon,
   FolderTransferIcon,
   LinkSquare02Icon,
+  MoreHorizontalIcon,
   PencilEdit02Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, fn, waitFor } from "storybook/test";
+import { type KeyboardEventHandler, type ReactNode, useId, useState } from "react";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { ActionBar, ActionBarButton } from "@/components/action-bar/action-bar";
 import { kindOf } from "@/components/attachment/kinds";
@@ -26,7 +28,8 @@ import { FileTile } from "@/components/file-tile/file-tile";
 import { FILES, FOLDERS } from "@/components/file-tile/story-files";
 import { Heading } from "@/components/heading/heading";
 import { Icon } from "@/components/icon/icon";
-import { MenuItem, MenuSeparator } from "@/components/menu/menu";
+import { Link } from "@/components/link/link";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/menu/menu";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import {
   Table,
@@ -37,7 +40,12 @@ import {
   TableRow,
 } from "@/components/table/table";
 
-import { type SelectionMode, useSelection, type UseSelectionOptions } from "./use-selection";
+import {
+  type Selection,
+  type SelectionMode,
+  useSelection,
+  type UseSelectionOptions,
+} from "./use-selection";
 
 const meta = {
   title: "Components/Selection",
@@ -55,6 +63,7 @@ const ENTRIES = [
   ...FILES.map((file) => ({ ...file, folder: false })),
 ];
 const IDS = ENTRIES.map(({ id }) => id);
+type Entry = (typeof ENTRIES)[number];
 
 function Actions({ count, onClear }: { count: number; onClear: () => void }) {
   return (
@@ -80,12 +89,14 @@ function Files({
   initial = [],
   onOpen,
   mode,
+  openOnClick,
   across,
   className = "",
 }: {
   initial?: string[];
   onOpen?: (id: string) => void;
   mode?: SelectionMode;
+  openOnClick?: UseSelectionOptions["openOnClick"];
   across?: UseSelectionOptions["across"];
   className?: string;
 }) {
@@ -95,9 +106,10 @@ function Files({
     layout: "grid",
     onOpen,
     mode,
+    openOnClick,
     across,
   });
-  const tile = (entry: (typeof ENTRIES)[number]) => {
+  const tile = (entry: Entry) => {
     const { id, folder, ...rest } = entry;
     return (
       <FileTile
@@ -133,47 +145,76 @@ export const Grid: Story = {
   render: () => <Files initial={["hero", "badge", "angebot"]} />,
 };
 
+/**
+ * The folder as rows of a `Table` on a `Card`, chosen through `selection`: of `ids`, the name
+ * (or what `name` makes of it), size and date, and `actions` at the end of the row.
+ */
+function FolderTable({
+  selection,
+  ids = IDS,
+  name = (entry) => <MiddleTruncate text={entry.name} />,
+  actions,
+  onKeyDown,
+}: {
+  selection: Selection;
+  ids?: readonly string[];
+  name?: (entry: Entry) => ReactNode;
+  actions?: (entry: Entry) => ReactNode;
+  onKeyDown?: KeyboardEventHandler<HTMLTableElement>;
+}) {
+  const heading = useId();
+  return (
+    <Card>
+      <CardBar>
+        <Heading level={2} size="label" id={heading}>
+          blogs/building-gbar
+        </Heading>
+      </CardBar>
+      <Table aria-labelledby={heading} {...selection.containerProps} onKeyDown={onKeyDown}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Name</TableHead>
+            <TableHead numeric>Größe und Stand</TableHead>
+            {actions ? (
+              <TableHead>
+                <span className="sr-only">Aktionen</span>
+              </TableHead>
+            ) : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ENTRIES.filter(({ id }) => ids.includes(id)).map((entry) => (
+            <TableRow
+              key={entry.id}
+              selected={selection.isSelected(entry.id)}
+              {...selection.itemProps(entry.id)}
+            >
+              <TableCell className="w-full max-w-0">
+                <span className="flex min-w-0 items-center gap-2 font-medium text-fg">
+                  <FileKindSymbol
+                    kind={entry.folder ? "folder" : kindOf(entry)}
+                    size={14}
+                    className="shrink-0 text-fg-muted"
+                  />
+                  {name(entry)}
+                </span>
+              </TableCell>
+              <TableCell numeric>{entry.meta}</TableCell>
+              {actions ? <TableCell>{actions(entry)}</TableCell> : null}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
 /** The same in a list: the rows of a `Table` stand on the tint when chosen. */
 function List({ initial = [] }: { initial?: string[] }) {
   const selection = useSelection({ ids: IDS, defaultSelected: initial });
   return (
     <div className="relative min-h-[36rem] max-w-2xl pb-24">
-      <Card>
-        <CardBar>
-          <Heading level={2} size="label" id="auswahl-liste">
-            blogs/building-gbar
-          </Heading>
-        </CardBar>
-        <Table aria-labelledby="auswahl-liste" {...selection.containerProps}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-full">Name</TableHead>
-              <TableHead numeric>Größe und Stand</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ENTRIES.map((entry) => (
-              <TableRow
-                key={entry.id}
-                selected={selection.isSelected(entry.id)}
-                {...selection.itemProps(entry.id)}
-              >
-                <TableCell className="w-full max-w-0">
-                  <span className="flex min-w-0 items-center gap-2 font-medium text-fg">
-                    <FileKindSymbol
-                      kind={entry.folder ? "folder" : kindOf(entry)}
-                      size={14}
-                      className="shrink-0 text-fg-muted"
-                    />
-                    <MiddleTruncate text={entry.name} />
-                  </span>
-                </TableCell>
-                <TableCell numeric>{entry.meta}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+      <FolderTable selection={selection} />
       <Actions count={selection.selected.size} onClear={selection.clear} />
     </div>
   );
@@ -367,20 +408,24 @@ function FileMenuEntries() {
   );
 }
 
-/** Tiles whose own menu opens on a right click or a long press, choosing the tile it is about. */
-function FilesWithMenus() {
-  const selection = useSelection({ ids: IDS, layout: "grid" });
-  const tile = (entry: (typeof ENTRIES)[number]) => {
+/**
+ * Tiles whose own menu opens on a right click or a long press, choosing the tile it is about
+ * (`menuProps`), in `browse` only while something else is chosen (`whileChoosing`).
+ */
+function FilesWithMenus({
+  mode,
+  whileChoosing,
+}: {
+  mode?: SelectionMode;
+  whileChoosing?: boolean;
+}) {
+  const selection = useSelection({ ids: IDS, layout: "grid", mode });
+  const tile = (entry: Entry) => {
     const { id, folder, ...rest } = entry;
     return (
-      <ContextMenu
-        key={id}
-        // A right click on a tile that is not chosen chooses it, as a file manager does, so
-        // the menu is about what is chosen.
-        onOpenChange={(open) => {
-          if (open && !selection.isSelected(id)) selection.select([id]);
-        }}
-      >
+      // A right click on a tile that is not chosen chooses it, as a file manager does, so the
+      // menu is about what is chosen.
+      <ContextMenu key={id} {...selection.menuProps(id, { whileChoosing })}>
         <ContextMenuTrigger
           render={
             <FileTile
@@ -588,5 +633,435 @@ export const OwnAcross: Story = {
     await expect(canvas.getByRole("row", { name: /Preise/ })).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
     await expect(canvas.getByRole("row", { name: /hero/ })).toHaveFocus();
+  },
+};
+
+/** Which items are chosen, by id, in the order shown; read also while a menu hides the page. */
+const chosenOn = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('[data-selection-item][aria-selected="true"]')].map(
+    (item) => item.dataset.selectionItem,
+  );
+
+/** A folder whose chosen rows go to the trash with Entf or ⌫, or with the key above it. */
+function Trashing() {
+  const [ids, setIds] = useState(IDS);
+  const selection = useSelection({ ids });
+  const trash = () => setIds(ids.filter((id) => !selection.isSelected(id)));
+  return (
+    <div className="flex max-w-2xl flex-col gap-4">
+      <Button className="self-start" onClick={trash}>
+        <Icon icon={Delete02Icon} />
+        In den Papierkorb
+      </Button>
+      <FolderTable
+        selection={selection}
+        ids={ids}
+        onKeyDown={(event) => {
+          if (event.key !== "Delete" && event.key !== "Backspace") return;
+          event.preventDefault();
+          trash();
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * As a test: when the row with the focus goes (to the trash with Entf), the focus goes to the
+ * row that now stands in its place, or at the end to the one before it, so the keys keep
+ * working. A focus the page has put elsewhere stays there.
+ */
+export const FocusAfterDelete: Story = {
+  render: () => <Trashing />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const row = (name: RegExp) => canvas.getByRole("row", { name });
+    const gone = (name: RegExp) =>
+      waitFor(() => expect(canvas.queryByRole("row", { name })).toBeNull());
+
+    await step("Entf takes the chosen row away, and the focus goes to the next", async () => {
+      await userEvent.click(row(/hero/));
+      await userEvent.keyboard("{Delete}");
+      await gone(/hero/);
+      await expect(row(/thumbnail/)).toHaveFocus();
+    });
+    await step("the last row hands the focus to the one before it", async () => {
+      await userEvent.keyboard("{End}");
+      await expect(row(/teaser/)).toHaveFocus();
+      await userEvent.keyboard("{Backspace}");
+      await gone(/teaser/);
+      await expect(row(/Backstube/)).toHaveFocus();
+    });
+    await step("of several rows that go, the focus goes past all of them", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowUp}{/Shift}");
+      await expect(chosenOn(canvasElement)).toEqual(["preise", "ofen"]);
+      await userEvent.keyboard("{Delete}");
+      await gone(/Preise/);
+      await expect(row(/Angebot/)).toHaveFocus();
+    });
+    await step("a focus on a key outside the list stays on it", async () => {
+      await userEvent.click(row(/badge_neu/));
+      const trash = canvas.getByRole("button", { name: "In den Papierkorb" });
+      await userEvent.click(trash);
+      await gone(/badge_neu/);
+      await expect(trash).toHaveFocus();
+    });
+  },
+};
+
+/** A row's ⋯ key. Its menu stands in a portal, outside the row. */
+function RowMenu({ name }: { name: string }) {
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <Button iconOnly size="sm" variant="quiet" aria-label={`Aktionen für ${name}`}>
+            <Icon icon={MoreHorizontalIcon} size={14} />
+          </Button>
+        }
+      />
+      <MenuContent align="end">
+        <FileMenuEntries />
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** Rows with a ⋯ key each; a plain click on a row opens it in `browse`. */
+function RowsWithMenus({ mode }: { mode?: SelectionMode }) {
+  const selection = useSelection({ ids: IDS, mode, onOpen: opened });
+  return (
+    <div className="max-w-2xl">
+      <FolderTable selection={selection} actions={(entry) => <RowMenu name={entry.name} />} />
+    </div>
+  );
+}
+
+/**
+ * As a test: a row's ⋯ key keeps its press, and so does its menu, whose clicks React hands up
+ * through the row although the menu stands outside it. Neither chooses the row.
+ */
+export const MenuInRow: Story = {
+  render: () => <RowsWithMenus />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const page = within(document.body);
+    await step("a click chooses a row", async () => {
+      await userEvent.click(canvas.getByRole("row", { name: /hero/ }));
+      await expect(chosenOn(canvasElement)).toEqual(["hero"]);
+    });
+    await step("another row's ⋯ key opens its menu and chooses nothing", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: /Aktionen für Angebot/ }));
+      await page.findByRole("menu");
+      await expect(chosenOn(canvasElement)).toEqual(["hero"]);
+    });
+    await step("an entry of the menu leaves what is chosen as it was", async () => {
+      await userEvent.click(page.getByRole("menuitem", { name: "Umbenennen" }));
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+      await expect(chosenOn(canvasElement)).toEqual(["hero"]);
+    });
+  },
+};
+
+/** As a test: the same in `mode="browse"`, where a plain click on a row opens it. */
+export const MenuInRowBrowse: Story = {
+  render: () => <RowsWithMenus mode="browse" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    opened.mockClear();
+    const page = within(document.body);
+    await step("a row's ⋯ key opens its menu and nothing else", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: /Aktionen für Angebot/ }));
+      await page.findByRole("menu");
+      await expect(opened).not.toHaveBeenCalled();
+    });
+    await step("an entry of the menu neither opens the row nor chooses it", async () => {
+      await userEvent.click(page.getByRole("menuitem", { name: "Adresse kopieren" }));
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+      await expect(opened).not.toHaveBeenCalled();
+      await expect(chosenOn(canvasElement)).toEqual([]);
+    });
+    await step("a plain click on the row still opens it", async () => {
+      await userEvent.click(canvas.getByRole("row", { name: /Angebot/ }));
+      await expect(opened).toHaveBeenCalledWith("angebot");
+    });
+  },
+};
+
+const FOLDER_IDS = new Set(FOLDERS.map(({ id }) => id));
+
+/**
+ * As a test: `openOnClick` for the folders of a folder that is worked in. A plain click on a
+ * folder opens it; on a file it chooses, and so does any click with a key held or on a mark.
+ */
+export const OpenOnClick: Story = {
+  render: () => (
+    <Files onOpen={opened} openOnClick={(id) => FOLDER_IDS.has(id)} className="w-[44rem]" />
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    opened.mockClear();
+    const tile = (name: RegExp) => canvas.getByRole("row", { name });
+    const chosen = () => chosenIn(canvas);
+
+    await step("a plain click on a folder opens it and chooses nothing", async () => {
+      await userEvent.click(tile(/archiv/));
+      await expect(opened).toHaveBeenCalledWith("archiv");
+      await expect(chosen()).toEqual([]);
+    });
+    opened.mockClear();
+    await step("a plain click on a file chooses it alone", async () => {
+      await userEvent.click(tile(/hero/));
+      await expect(chosen()).toEqual(["hero"]);
+      await expect(opened).not.toHaveBeenCalled();
+    });
+    await step("Cmd and a click on a folder adds it and opens nothing", async () => {
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(tile(/badges/));
+      await userEvent.keyboard("{/Meta}");
+      await expect(chosen()).toEqual(["badges", "hero"]);
+      await expect(opened).not.toHaveBeenCalled();
+    });
+    await step("a press on a folder's mark adds it as well", async () => {
+      const mark = tile(/entwürfe/).querySelector("[data-selection-toggle]");
+      if (!(mark instanceof HTMLElement)) throw new Error("the folder has no mark");
+      await userEvent.click(mark);
+      await expect(chosen()).toEqual(["badges", "entwuerfe", "hero"]);
+      await expect(opened).not.toHaveBeenCalled();
+    });
+    await step("a double click on a file still opens it", async () => {
+      await userEvent.dblClick(tile(/teaser/));
+      await expect(opened).toHaveBeenCalledWith("teaser");
+      await expect(chosen()).toEqual(["teaser"]);
+    });
+  },
+};
+
+/**
+ * As a test: in a gallery whose plain click opens, a tile's menu chooses its tile only while
+ * something else is chosen (`whileChoosing`), and leaves a choice that holds the tile as it is.
+ */
+export const MenuWhileChoosing: Story = {
+  render: () => <FilesWithMenus mode="browse" whileChoosing />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    // Found before a menu opens: an open menu hides the page from assistive tech.
+    const hero = canvas.getByRole("row", { name: /hero/ });
+    const thumbnail = canvas.getByRole("row", { name: /thumbnail/ });
+    const badge = canvas.getByRole("row", { name: /badge_neu/ });
+    const chosen = () => chosenOn(canvasElement);
+    const openMenu = async (target: HTMLElement) => {
+      await userEvent.pointer({ keys: "[MouseRight]", target });
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeInTheDocument());
+    };
+    const closeMenu = async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    };
+    const commandClick = async (target: HTMLElement) => {
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(target);
+      await userEvent.keyboard("{/Meta}");
+    };
+
+    await step("with nothing chosen, a tile's menu chooses nothing", async () => {
+      await openMenu(thumbnail);
+      await expect(chosen()).toEqual([]);
+      await closeMenu();
+    });
+    await step("while choosing, it chooses its tile alone", async () => {
+      await commandClick(hero);
+      await expect(chosen()).toEqual(["hero"]);
+      await openMenu(thumbnail);
+      await expect(chosen()).toEqual(["thumbnail"]);
+      await closeMenu();
+    });
+    await step("on a tile that is chosen, it keeps the choice", async () => {
+      await commandClick(badge);
+      await openMenu(badge);
+      await expect(chosen()).toEqual(["thumbnail", "badge"]);
+      await closeMenu();
+    });
+  },
+};
+
+/**
+ * A list that is looked through, whose names are links, as on a page of links: a plain click on
+ * a name follows it, and with Cmd or Shift the name hands its press to the list (`press`).
+ */
+function LinkedRows() {
+  const selection = useSelection({ ids: IDS, mode: "browse", onOpen: opened });
+  return (
+    <div className="max-w-2xl">
+      <FolderTable
+        selection={selection}
+        name={(entry) => (
+          <Link
+            href={`#${entry.id}`}
+            variant="quiet"
+            className="min-w-0 truncate"
+            onClick={(event) => {
+              if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+              event.preventDefault();
+              selection.press(entry.id, { range: event.shiftKey, toggle: true });
+            }}
+          >
+            {entry.name}
+          </Link>
+        )}
+      />
+    </div>
+  );
+}
+
+/**
+ * As a test: a press handed to the list from a link inside a row chooses as a click on the row
+ * with the same key does, and takes the focus to the row.
+ */
+export const PressFromLink: Story = {
+  render: () => <LinkedRows />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    opened.mockClear();
+    const link = (name: string) => canvas.getByRole("link", { name });
+    const row = (name: RegExp) => canvas.getByRole("row", { name });
+    const address = window.location.href;
+
+    await step("Cmd and a click on a name chooses its row and follows nothing", async () => {
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(link("hero.webp"));
+      await userEvent.keyboard("{/Meta}");
+      await expect(chosenOn(canvasElement)).toEqual(["hero"]);
+      await expect(row(/hero/)).toHaveFocus();
+      await expect(window.location.href).toBe(address);
+    });
+    await step("Shift and a click on a name adds the run from there", async () => {
+      await userEvent.keyboard("{Shift>}");
+      await userEvent.click(link("badge_neu.webp"));
+      await userEvent.keyboard("{/Shift}");
+      await expect(chosenOn(canvasElement)).toEqual(["hero", "thumbnail", "badge"]);
+      await expect(row(/badge_neu/)).toHaveFocus();
+    });
+    await step("Cmd and a click on a name takes its row away again", async () => {
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(link("thumbnail.webp"));
+      await userEvent.keyboard("{/Meta}");
+      await expect(chosenOn(canvasElement)).toEqual(["hero", "badge"]);
+      await expect(opened).not.toHaveBeenCalled();
+    });
+  },
+};
+
+/** As a test: in `browse`, Shift and Space adds, as Shift and a click does; it never takes away. */
+export const BrowseShiftSpace: Story = {
+  render: () => <Files mode="browse" onOpen={opened} className="w-[44rem]" />,
+  play: async ({ canvas, userEvent, step }) => {
+    const chosen = () => chosenIn(canvas);
+
+    await step("after Ctrl and A, with no run begun, Shift and Space keeps the tile", async () => {
+      canvas.getByRole("row", { name: /building-gbar\.svg/ }).focus();
+      await userEvent.keyboard("{Control>}a{/Control}");
+      await userEvent.keyboard("{Shift>} {/Shift}");
+      await expect(chosen()).toHaveLength(IDS.length);
+    });
+    await step("with nothing chosen, Shift and Space adds the tile", async () => {
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Shift>} {/Shift}");
+      await expect(chosen()).toEqual(["logo"]);
+    });
+  },
+};
+
+/**
+ * A folder chosen in as a file manager does, until „Auswählen“ in a tile's menu (a long press
+ * on a phone) begins choosing several there: then a tap adds or takes away (`mode="browse"`),
+ * until „Fertig“.
+ */
+function ChoosingSeveral() {
+  const [choosing, setChoosing] = useState(false);
+  const selection = useSelection({
+    ids: IDS,
+    layout: "grid",
+    mode: choosing ? "browse" : "select",
+  });
+  const tile = (entry: Entry) => {
+    const { id, folder, ...rest } = entry;
+    return (
+      <ContextMenu key={id}>
+        <ContextMenuTrigger
+          render={
+            <FileTile
+              variant={folder ? "folder" : "file"}
+              {...rest}
+              selected={selection.isSelected(id)}
+              {...selection.itemProps(id)}
+            />
+          }
+        />
+        <ContextMenuContent>
+          <MenuItem
+            icon={CheckmarkSquare02Icon}
+            onClick={() => {
+              setChoosing(true);
+              selection.select([id]);
+            }}
+          >
+            Auswählen
+          </MenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+    );
+  };
+  return (
+    <div className="flex w-[44rem] flex-col gap-4">
+      <Button className="self-start" disabled={!choosing} onClick={() => setChoosing(false)}>
+        Fertig
+      </Button>
+      <FileGrid aria-label="Dateien in blogs/building-gbar" {...selection.containerProps}>
+        <FileGridSection key="ordner" label="Ordner">
+          {ENTRIES.filter(({ folder }) => folder).map(tile)}
+        </FileGridSection>
+        <FileGridSection key="dateien" label="Dateien">
+          {ENTRIES.filter(({ folder }) => !folder).map(tile)}
+        </FileGridSection>
+      </FileGrid>
+    </div>
+  );
+}
+
+/**
+ * As a test: `select` begins a run where it chooses, also as the page switches `mode` with it,
+ * and a switch of `mode` lets go of where a press began one.
+ */
+export const AnchorAcrossModes: Story = {
+  render: () => <ChoosingSeveral />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    // Found before a menu opens: an open menu hides the page from assistive tech.
+    const tile = (name: RegExp) => canvas.getByRole("row", { name });
+    const hero = tile(/hero/);
+    const logo = tile(/building-gbar\.svg/);
+    const angebot = tile(/Angebot/);
+    const preise = tile(/Preise/);
+    const chosen = () => chosenOn(canvasElement);
+    const shiftClick = async (target: HTMLElement) => {
+      await userEvent.keyboard("{Shift>}");
+      await userEvent.click(target);
+      await userEvent.keyboard("{/Shift}");
+    };
+
+    await step("a click chooses a tile, where a run with Shift would begin", async () => {
+      await userEvent.click(hero);
+      await expect(chosen()).toEqual(["hero"]);
+    });
+    await step("„Auswählen“ in another tile's menu begins choosing there", async () => {
+      await userEvent.pointer({ keys: "[MouseRight]", target: logo });
+      const entry = await within(document.body).findByRole("menuitem", { name: "Auswählen" });
+      await userEvent.click(entry);
+      await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+      await expect(chosen()).toEqual(["logo"]);
+    });
+    await step("Shift and a tap adds the run from there, not from the click before", async () => {
+      await shiftClick(angebot);
+      await expect(chosen()).toEqual(["logo", "angebot"]);
+    });
+    await step("after „Fertig“, Shift and a click runs from the tile pressed last", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Fertig" }));
+      await shiftClick(preise);
+      await expect(chosen()).toEqual(["angebot", "preise"]);
+    });
   },
 };

@@ -610,7 +610,10 @@ export {
   type SelectionContainerProps,
   type SelectionItemProps,
   type SelectionLayout,
+  type SelectionMenuOptions,
+  type SelectionMenuProps,
   type SelectionMode,
+  type SelectionPress,
   useSelection,
   type UseSelectionOptions,
 } from "./components/selection/use-selection";
