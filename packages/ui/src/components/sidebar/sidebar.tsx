@@ -37,7 +37,7 @@ import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { SidebarStateContext, useWideWindow } from "./sidebar-context";
+import { SidebarDrawerContext, SidebarStateContext, useWideWindow } from "./sidebar-context";
 
 /** What the parts need to know of the sidebar they stand in. */
 type SidebarLayout = {
@@ -125,6 +125,7 @@ export function Sidebar({
 }: SidebarProps) {
   const { messages } = useLocale();
   const shell = useContext(SidebarStateContext);
+  const drawerSheet = useContext(SidebarDrawerContext);
   // Inline, the shell around it is not its own: it stands as a sidebar without one does.
   const state = inline ? null : shell;
   const box = useRef<HTMLDivElement>(null);
@@ -197,6 +198,7 @@ export function Sidebar({
       {state ? (
         <Drawer side="left" open={state.drawerOpen} onOpenChange={state.setDrawerOpen}>
           <DrawerContent
+            ref={drawerSheet}
             hideClose
             className="w-[calc(18rem+var(--bleed))] rounded-r-xl py-0 pr-0 pl-(--bleed)"
           >

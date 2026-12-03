@@ -197,6 +197,42 @@ class FakeElement extends EventTarget {
   getAttribute(name: string): string | null {
     return name === "role" ? this.#role : null;
   }
+
+  /** Whether `other` is this element or stands inside it. */
+  contains(other: unknown): boolean {
+    for (let node = other instanceof FakeElement ? other : null; node; node = node.parentElement) {
+      if (node === this) return true;
+    }
+    return false;
+  }
+}
+
+/** A fake as the element it stands for: `Element` is the fake's class while the tests run. */
+function asElement(fake: FakeElement): Element {
+  if (fake instanceof Element) return fake;
+  throw new Error("Element is not stubbed with FakeElement.");
+}
+
+/**
+ * A viewer in a drawer over the page: its stage is the owner of its keys. A menu opened inside
+ * the drawer's element, and a question in a dialog of its own, stand over it.
+ */
+function viewerPage() {
+  const body = new FakeElement("body");
+  const drawer = new FakeElement("div", { role: "dialog", parent: body });
+  const stage = new FakeElement("div", { parent: drawer });
+  const drawerMenu = new FakeElement("div", { role: "menu", parent: drawer });
+  const question = new FakeElement("div", { role: "alertdialog", parent: body });
+  const other = new FakeElement("div", { role: "dialog", parent: body });
+  return {
+    stage,
+    onStage: new FakeElement("img", { parent: stage }),
+    drawerKey: new FakeElement("button", { parent: drawer }),
+    drawerField: new FakeElement("input", { parent: drawer }),
+    menuRow: new FakeElement("div", { role: "menuitem", parent: drawerMenu }),
+    questionKey: new FakeElement("button", { parent: question }),
+    otherKey: new FakeElement("button", { parent: other }),
+  };
 }
 
 /** A small page: a list with a field, and over it a dialog, an alert, a menu and a select. */
@@ -270,6 +306,35 @@ describe("the focus checks", () => {
     expect(shortcutRests(menuRow, "n")).toBe(true);
     // Unless the overlay is not counted.
     expect(shortcutRests(dialogKey, "mod+up", { roles: [] })).toBe(false);
+  });
+
+  it("leave the owner's own overlay out: a press inside it answers", () => {
+    const { stage, onStage, drawerKey } = viewerPage();
+    const owner = asElement(stage);
+    expect(isOverlayTarget(onStage, { owner })).toBe(false);
+    expect(isOverlayTarget(drawerKey, { owner })).toBe(false);
+    expect(shortcutRests(onStage, "right", { owner })).toBe(false);
+    expect(shortcutRests(drawerKey, "mod+b", { owner })).toBe(false);
+    // Without an owner the drawer is an overlay like any other.
+    expect(isOverlayTarget(drawerKey)).toBe(true);
+    expect(isOverlayTarget(drawerKey, { owner: null })).toBe(true);
+  });
+
+  it("still count every other overlay, also one inside the owner's", () => {
+    const { stage, menuRow, questionKey, otherKey } = viewerPage();
+    const owner = asElement(stage);
+    expect(isOverlayTarget(otherKey, { owner })).toBe(true);
+    expect(isOverlayTarget(questionKey, { owner })).toBe(true);
+    // The innermost overlay decides: a menu inside the drawer takes its keys.
+    expect(isOverlayTarget(menuRow, { owner })).toBe(true);
+    expect(shortcutRests(otherKey, "mod+b", { owner })).toBe(true);
+  });
+
+  it("keep the field rule inside the owner's overlay", () => {
+    const { stage, drawerField } = viewerPage();
+    const owner = asElement(stage);
+    expect(shortcutRests(drawerField, "right", { owner })).toBe(true);
+    expect(shortcutRests(drawerField, "mod+b", { owner })).toBe(false);
   });
 });
 
