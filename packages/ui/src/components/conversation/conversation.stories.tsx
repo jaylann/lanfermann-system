@@ -335,10 +335,7 @@ export const KeepsToFoot: Story = {
     const region = canvas.getByRole("region", { name: "Unterhaltung" });
     const latest = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-latest"]')!;
     const grow = canvas.getByRole("button", { name: "Antwort wächst" });
-    /**
-     * The view comes to rest at the foot without the key. To rest, not only near: a press while
-     * the view still glides can make the browser move it.
-     */
+    /** The view comes back to within a pixel of the foot, without the key. */
     const restsAtFoot = async (where: string, top: number, before: number) => {
       await waitFor(
         () =>
@@ -400,6 +397,18 @@ export const KeepsToFoot: Story = {
       await expect(brought, "the browser scrolled the key into view").toBeGreaterThan(top);
       await restsAtFoot("key into view", top, before);
     });
+
+    await step(
+      "a scroll up with no wheel and no key (a finger, the bar) still leaves",
+      async () => {
+        const top = region.scrollTop;
+        region.scrollTop = top - 8;
+        // The foot moves before that scroll is reported, as in the step before, but upwards.
+        flushSync(() => grow.click());
+        await waitFor(() => expect(latest).toHaveAttribute("data-shown"));
+        await expect(region.scrollTop).toBeLessThan(top);
+      },
+    );
   },
 };
 
