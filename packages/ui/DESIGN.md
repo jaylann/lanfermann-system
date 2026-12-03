@@ -1252,13 +1252,7 @@ Every component belongs to one of the four matters, and takes its treatment from
   browser's own controls and only its length loaded, a PDF in the browser's viewer (its symbol
   and type behind the frame, which has no face, so a browser without a viewer shows them and no
   empty box; on a touch device a link that opens it in a new tab instead of a frame), and for
-  anything else the kind's symbol, large, with its type. **MediaFrame** is a picture of
-  something larger at a fixed ratio on the well (16:9 unless `ratio` says otherwise): a deck's
-  cover in a gallery, a slide in a filmstrip. The picture fills it, cropped where it must be,
-  and fades in on `settle` once loaded; one that was already there is simply shown. Without a
-  picture, or where it cannot be loaded, its `fallback` (a title, a symbol) stands on the well,
-  so nothing shows a broken image. It is a `span`, so it may stand in a button or a link.
-  **EditableName** changes a name where
+  anything else the kind's symbol, large, with its type. **EditableName** changes a name where
   it stands (a tile, a row, an inspector): a seamless field in the name's place, in the name's
   own type, with no edge or halo of its own (what holds it shows it is worked on: a chosen
   tile's ring), only the base name selected (a title all of it, `select`). Enter takes it,
@@ -1269,6 +1263,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   made editable, so no word moves as changing begins; a line break cannot get into it, and runs
   of spaces are made one as it is taken, a no-break space among them kept (a file name keeps its
   spaces as typed); a title left as it was is not renamed.
+- **MediaFrame** is a picture of something larger at a fixed ratio on the well (16:9 unless
+  `ratio` says otherwise): a deck's cover in a gallery, a slide in a filmstrip. The picture
+  fills it, cropped where it must be, and fades in on `settle` once loaded; one that was
+  already there is simply shown. Without a picture, or where it cannot be loaded, its
+  `fallback` (a title, a symbol) stands on the well, so nothing shows a broken image. It is a
+  `span`, so it may stand in a button or a link.
 - **DetailPane** opens beside content when something in it is chosen (a file, a row): its
   column widens on `settle` and pushes the content narrower, the pane sliding in with the edge
   and fading in; closing, it narrows on `leave` and fades, still showing what it showed. It
