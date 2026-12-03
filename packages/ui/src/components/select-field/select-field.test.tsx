@@ -120,10 +120,13 @@ describe("a select field rendered on a server", () => {
         label="Status"
         items={STATES}
         layout="inline"
-        triggerClassName="w-56"
+        triggerClassName="w-24"
       />,
     );
-    expect(classesOf(trigger(html))).toContain("w-56");
+    expect(classesOf(trigger(html))).toContain("w-24");
     expect(classesOf(trigger(html))).not.toContain("w-40");
+    // Narrower than a trigger's own 10rem floor.
+    expect(classesOf(trigger(html))).toContain("min-w-0");
+    expect(classesOf(trigger(html))).not.toContain("min-w-40");
   });
 });

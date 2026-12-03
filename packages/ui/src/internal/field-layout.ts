@@ -24,5 +24,10 @@ export const inlineFieldRow = "flex flex-wrap items-center justify-between gap-x
  */
 export const inlineFieldLabel = "min-w-0 flex-auto";
 
-/** The control in that row: 10rem by default, never wider than the field. */
-export const inlineFieldControl = "w-40 max-w-full";
+/**
+ * The control in that row: 10rem by default, never wider than the field. `min-w-0` lifts the
+ * floor a control may bring (a select's trigger is at least 10rem), so a caller's narrower width
+ * holds and a long value is cut inside the control instead of pushing the row wider than its
+ * field.
+ */
+export const inlineFieldControl = "w-40 min-w-0 max-w-full";

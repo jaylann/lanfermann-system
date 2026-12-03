@@ -872,6 +872,7 @@ export {
 } from "./components/waterfall/waterfall";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
+export { type FieldLayout } from "./internal/field-layout";
 export { cn, mergeClassName } from "./lib/cn";
 export {
   type ColorTone,
