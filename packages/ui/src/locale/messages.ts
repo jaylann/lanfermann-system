@@ -68,6 +68,7 @@ const german = {
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
+    hintCells: "Mit den Pfeiltasten durch die Felder gehen.",
     /** The column heads of the tables behind the charts, and the rows of their readouts. */
     total: "Summe",
     running: "Stand",
@@ -86,6 +87,9 @@ const german = {
     others: (count: number) => `${count} weitere`,
     pinned: "Festgehalten",
     released: "Losgelassen",
+    /** A heat grid: before the cell with the most, and a cell that cannot be counted yet. */
+    most: "Am meisten",
+    notYet: "Noch offen",
   },
   sources: {
     title: "Quellen",
@@ -549,6 +553,7 @@ export const en: Messages = {
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",
+    hintCells: "Use the arrow keys to move through the cells.",
     total: "Total",
     running: "Running total",
     time: "Time",
@@ -564,6 +569,8 @@ export const en: Messages = {
     others: (count) => `${count} more`,
     pinned: "Pinned",
     released: "Released",
+    most: "Peak",
+    notYet: "Not yet",
   },
   sources: {
     title: "Sources",

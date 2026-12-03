@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { firstDayOfWeek, weekByHour } from "./week";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** A week whose every cell says where it stands: weekday (0 Monday) times 100 plus the hour. */
+const placed = Array.from({ length: 7 }, (_, weekday) =>
+  Array.from({ length: 24 }, (_, hour) => weekday * 100 + hour),
+);
+
+describe("the first day of the week", () => {
+  it("is Monday in German and Sunday in American English", () => {
+    expect(firstDayOfWeek("de")).toBe(1);
+    expect(firstDayOfWeek("de-DE")).toBe(1);
+    expect(firstDayOfWeek("en-US")).toBe(7);
+  });
+
+  it("is Monday for a tag that cannot be read", () => {
+    expect(firstDayOfWeek("not a tag!")).toBe(1);
+  });
+
+  it("is Monday where the engine knows no week", () => {
+    // A `Locale` without `getWeekInfo` or `weekInfo`, as Firefox has.
+    class BareLocale {
+      constructor(readonly tag: string) {}
+    }
+    vi.stubGlobal("Intl", { Locale: BareLocale });
+    expect(firstDayOfWeek("en-US")).toBe(1);
+  });
+});
+
+describe("a week by hour", () => {
+  it("has seven rows from Monday in German, and 24 hours", () => {
+    const { rows, columns } = weekByHour(placed, { locale: "de-DE" });
+    expect(rows.map((row) => row.label)).toEqual(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+    expect(rows[0]?.name).toBe("Montag");
+    expect(rows[6]?.name).toBe("Sonntag");
+    expect(rows[0]?.values).toHaveLength(24);
+    expect(rows[1]?.values[14]).toBe(114);
+    expect(columns).toHaveLength(24);
+    expect(columns[14]?.name).toBe("14 Uhr");
+  });
+
+  it("names every third hour, without the word after it, and says every hour in full", () => {
+    const { columns } = weekByHour(placed, { locale: "de-DE" });
+    expect(columns.map((column) => column.label)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => (hour % 3 === 0 ? String(hour) : "")),
+    );
+    expect(columns.every((column) => column.name)).toBe(true);
+    expect(new Set(columns.map((column) => column.key)).size).toBe(24);
+  });
+
+  it("turns the rows to the first day asked for, keeping each day's values", () => {
+    const { rows, columns } = weekByHour(placed, {
+      locale: "en-US",
+      firstDay: 7,
+      labelEvery: 6,
+    });
+    expect(rows.map((row) => row.label)).toEqual(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+    expect(rows[0]?.values[0]).toBe(600);
+    expect(rows[1]?.values[0]).toBe(0);
+    expect(columns.map((column) => column.label).filter(Boolean)).toEqual([
+      "12 AM",
+      "6 AM",
+      "12 PM",
+      "6 PM",
+    ]);
+  });
+
+  it("starts on the locale's day when none is asked for", () => {
+    expect(weekByHour(placed, { locale: "en-US" }).rows[0]?.label).toBe("Sun");
+    expect(weekByHour(placed).rows[0]?.label).toBe("Mo");
+  });
+
+  it("leaves a day or an hour it was not given as not yet counted", () => {
+    const { rows } = weekByHour([[1, 2]], { locale: "de-DE" });
+    expect(rows[0]?.values.slice(0, 3)).toEqual([1, 2, null]);
+    expect(rows[1]?.values.every((value) => value === null)).toBe(true);
+  });
+});
