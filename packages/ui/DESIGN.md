@@ -1303,7 +1303,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   hand of pictures in the tile's cut, the first upright and the rest turned under it, with a
   number at its corner for what does not fit; a file that joins seats in (`seat`).
   **BreadcrumbEllipsis** folds the middle of a long trail into „…“, a key that opens a `Menu` of
-  the folded places as links; a link of the trail that takes a drop wears the field's halo.
+  the folded places as links; a link of the trail that takes a drop wears the field's halo. A
+  folded place can take an `onClick`, so a page opens it in its own transition as it opens the
+  written-out ones, and a place chosen there closes the menu.
 - **Loading files**: `FileTileSkeleton` is a tile's shapes without its face, from the measures
   the tile itself is built from (`file-tile-shape.ts`); `FileGridSkeleton` lays them in the
   grid's own columns and shows whole rows at any width (the rows that are not shown have no
