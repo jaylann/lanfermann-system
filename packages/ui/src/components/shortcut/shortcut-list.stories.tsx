@@ -203,13 +203,17 @@ export const Keyboard: Story = {
     </ShortcutProvider>
   ),
   play: async ({ canvas, userEvent, step }) => {
-    const count = (name: string) => canvas.getByRole("status", { name });
+    // The counters are the test's readout, found while the page is open to assistive tech. The
+    // modal sheet hides the page from it, rightly: behind the sheet nothing happens to announce.
+    const folders = canvas.getByRole("status", { name: "Neue Ordner" });
+    const climbs = canvas.getByRole("status", { name: "Ordner höher" });
+    const cleared = canvas.getByRole("status", { name: "Auswahl aufgehoben" });
 
     await step("the keys answer on the page", async () => {
       await userEvent.keyboard("{Shift>}N{/Shift}");
-      await expect(count("Neue Ordner")).toHaveTextContent("1");
+      await expect(folders).toHaveTextContent("1");
       await userEvent.keyboard("{Control>}{ArrowUp}{/Control}");
-      await expect(count("Ordner höher")).toHaveTextContent("1");
+      await expect(climbs).toHaveTextContent("1");
     });
 
     await step("? opens the sheet, which lists the same keys", async () => {
@@ -222,20 +226,22 @@ export const Keyboard: Story = {
 
     await step("behind the sheet the page's keys rest, commands too", async () => {
       await userEvent.keyboard("{Shift>}N{/Shift}");
+      // Ctrl+ArrowUp would stay in the sheet anyway: Base UI keeps arrow keys inside a
+      // dialog. That a command rests in a dialog is checked in `shortcut.test.ts`.
       await userEvent.keyboard("{Control>}{ArrowUp}{/Control}");
-      await expect(count("Neue Ordner")).toHaveTextContent("1");
-      await expect(count("Ordner höher")).toHaveTextContent("1");
+      await expect(folders).toHaveTextContent("1");
+      await expect(climbs).toHaveTextContent("1");
     });
 
     await step("Escape closes the sheet and leaves the choice alone", async () => {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      await expect(count("Auswahl aufgehoben")).toHaveTextContent("0");
+      await expect(cleared).toHaveTextContent("0");
     });
 
     await step("on the page Escape lets go of the choice", async () => {
       await userEvent.keyboard("{Escape}");
-      await expect(count("Auswahl aufgehoben")).toHaveTextContent("1");
+      await expect(cleared).toHaveTextContent("1");
     });
   },
 };
