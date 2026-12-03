@@ -127,29 +127,6 @@ export function useNow(now: () => number, interval: number): number {
   return time;
 }
 
-/**
- * Whether someone is at the controls: true from a pointer move, a press or a key until `delay` ms
- * have passed without one. True at first, so the controls are seen once.
- */
-export function useActivity(delay: number): boolean {
-  const [active, setActive] = useState(true);
-  useEffect(() => {
-    let timer = window.setTimeout(() => setActive(false), delay);
-    const wake = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setActive(false), delay);
-      setActive(true);
-    };
-    const events = ["pointermove", "pointerdown", "keydown"] as const;
-    for (const name of events) window.addEventListener(name, wake);
-    return () => {
-      window.clearTimeout(timer);
-      for (const name of events) window.removeEventListener(name, wake);
-    };
-  }, [delay]);
-  return active;
-}
-
 function subscribeToFullscreen(onChange: () => void): () => void {
   document.addEventListener("fullscreenchange", onChange);
   return () => document.removeEventListener("fullscreenchange", onChange);

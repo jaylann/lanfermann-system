@@ -609,6 +609,11 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
   `formatRelativeTime`): „gerade eben“, „vor 5 Minuten“, hours within the day, then the days
   of the calendar („gestern“ is yesterday, not 24 hours ago), and from a week on the date, as a
   `Timeline` writes it. It keeps up on one clock for the whole page and changes without motion.
+- **A time that counts on** (`useNow(every, from)`), a counter („läuft seit 12 s“) or a clock,
+  reads the page's clock of its period. That clock turns over on whole periods (a second on the
+  second, a minute on the minute), stands still in a hidden tab, and is shared by everyone who
+  reads it, `RelativeTime` included. `from` is the server's moment: the server and the
+  browser's first render draw it, then the reader's clock counts.
 - **A date written out** (`formatDate`) has its day, the short month and the year: „30. Nov.
   2026“, „Nov 30, 2026“ in English, „30. Nov. 2026, 14:05“ with `withTime`. A date without a
   time (`"2026-11-30"`) is a day of the calendar and stays that day in every time zone; a
@@ -617,9 +622,9 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 - **The server has no clock.** A page rendered ahead of time cannot read the time, and does
   not know the reader's day or zone. What depends on today (`RelativeTime`, the presets of a
   range, the ring of a `Calendar`) is worked out in the browser, unless the page passes the
-  moment (`now`, `today`). Without it, the server writes the moment itself („21. Nov. 2026,
-  14:05“) in Berlin time, the browser's first render says the same, and the words follow once
-  it has started.
+  moment (`now`, `today`, the `from` of `useNow`). Without it, a `RelativeTime` on the server
+  writes the moment itself („21. Nov. 2026, 14:05“) in Berlin time, the browser's first render
+  says the same, and the words follow once it has started; `useNow` gives `undefined` there.
 
 ## Icons
 
@@ -948,6 +953,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   Strg K elsewhere) and reads the same on the server and in the browser until it has looked,
   so nothing jumps on load. `useShortcut` listens for one, and keeps out of the way while
   someone types in a field.
+- **Controls that step aside** while nobody uses them, over a picture, a video or a slide that
+  is presented, follow `useActivity(ms)`: there at first and after every pointer move, press,
+  touch or key, gone `ms` later. The player's bar is one (2.5 seconds). A page that decides
+  itself what counts (a clicker's steps should not bring the bar back over the slide) turns the
+  listening off (`listen: false`) and calls `wake`.
 - **Chip** is something that was chosen and can be taken away again: an applied filter, a value
   in a field, a recipient. It is a plug, raised with an edge and without a shadow of its own;
   a state that is only read is a `Badge`. Its key is named after it ("Bezahlt entfernen") and

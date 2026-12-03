@@ -906,7 +906,9 @@ export {
   toTime,
 } from "./lib/format";
 export { type Platform } from "./lib/shortcut";
+export { type ActivityOptions, useActivity } from "./lib/use-activity";
 export { useMediaQuery } from "./lib/use-media-query";
+export { useNow } from "./lib/use-now";
 export {
   LocaleProvider,
   type LocaleProviderProps,
