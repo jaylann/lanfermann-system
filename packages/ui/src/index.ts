@@ -625,6 +625,7 @@ export {
   type SankeyProps,
   type SankeyWords,
 } from "./components/sankey/sankey";
+export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
