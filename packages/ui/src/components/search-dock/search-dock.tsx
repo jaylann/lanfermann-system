@@ -177,7 +177,8 @@ const DEFAULT_KEYS = ["f", "/"] as const;
 
 /**
  * The roles of what holds the focus over a page: a page's single key rests while one is open.
- * `useShortcut` learns this itself in kit#172; until then the dock asks.
+ * The dock keeps its own listener rather than `useShortcuts`, which rests in fewer of them (no
+ * menubar, no tree) and does not yet stand aside while an input method is composing.
  */
 const OVERLAYS =
   '[role="dialog"],[role="alertdialog"],[role="menu"],[role="menubar"],[role="listbox"],[role="tree"]';
