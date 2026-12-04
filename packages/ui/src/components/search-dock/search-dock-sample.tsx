@@ -120,6 +120,9 @@ export const sampleQuotes: readonly Quote[] = [
 
 const statusWords = { offen: "Offen", angenommen: "Angenommen", abgelehnt: "Abgelehnt" } as const;
 
+/** The columns a phone leaves out: the list keeps who and where it stands, what the dock filters. */
+const wide = "max-sm:hidden";
+
 export const sampleFilters: readonly SearchDockFilter[] = [
   {
     key: "status",
@@ -291,9 +294,11 @@ export function QuoteList({
                 </TableHead>
               )}
               <TableHead>Kunde</TableHead>
-              <TableHead>Auftrag</TableHead>
+              <TableHead className={wide}>Auftrag</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead numeric>Betrag</TableHead>
+              <TableHead className={wide} numeric>
+                Betrag
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -318,7 +323,7 @@ export function QuoteList({
                   </TableCell>
                 )}
                 <TableCell className="font-medium text-fg">{quote.customer}</TableCell>
-                <TableCell>{quote.job}</TableCell>
+                <TableCell className={wide}>{quote.job}</TableCell>
                 <TableCell>
                   <Badge
                     dot
@@ -333,7 +338,9 @@ export function QuoteList({
                     {statusWords[quote.status]}
                   </Badge>
                 </TableCell>
-                <TableCell numeric>{euro.format(quote.amount)}</TableCell>
+                <TableCell className={wide} numeric>
+                  {euro.format(quote.amount)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
