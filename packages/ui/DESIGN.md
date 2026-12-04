@@ -440,7 +440,11 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   before React writes the change and played after it), so nothing is laid out while they move,
   and a glide that is still running is taken up from where it stands. What React only moves (a
   new sort) glides and does not fade in again. Under reduced motion they stand in their new
-  places at once; the fades stay. The box's own height changes at once.
+  places at once; the fades stay. The box's own height changes at once. A row carries the line
+  under it: a table draws its lines where the rows are laid out, so a moved row's text slid
+  through lines that stood still (#170). In a live body each row's cells draw the line at
+  its foot instead, and it glides and fades with the row, one pixel higher than a plain table's
+  (Claude, 2026-12-03; pending Justin: the other way is every table drawing its lines so).
 - **A figure rolls.** A `RollingNumber` moves each digit as a column of the ten digits, and every
   column rolls the way the number moves: 9 goes forward into 0 like an odometer, and a change
   that arrives mid-roll is a new goal for the same transition. The column's position is a
