@@ -15,6 +15,7 @@ import { defineConfig } from "vitest/config";
  *   VISUAL_BROWSER  chromium (default, Playwright's build) | chrome (the system's) | webkit | firefox
  *   SB_GROUND       the ground to render on (default paper), so contrast is checked on Ink too
  *   SB_MODE         light (default) or dark, so contrast is checked in dark mode
+ *   SB_LOCALE       de (default) or en, so the English names of the parts are checked too
  */
 const engine = process.env.VISUAL_BROWSER ?? "chromium";
 const browser = engine === "chrome" ? "chromium" : (engine as "chromium" | "firefox" | "webkit");
@@ -41,6 +42,7 @@ export default defineConfig({
             initialGlobals: {
               ground: process.env.SB_GROUND ?? "paper",
               mode: process.env.SB_MODE ?? "light",
+              locale: process.env.SB_LOCALE ?? "de",
             },
           }),
         ],

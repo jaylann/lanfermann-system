@@ -34,6 +34,12 @@ Then Read the PNGs it lists (`.visual/sheets/*.png`, or one shot under `.visual/
 - A real phone: `bun run storybook:phone` serves `storybook-static` on the local network, with a
   plain list of stories at `/stories` and, with `--report`, the phone's errors in the terminal.
   The dev server is too slow for a phone. Anything that follows a finger is judged there.
+- Forced colours and less motion: `--forced-colors` draws as Windows' contrast themes do (what
+  is told apart by a fill alone is gone; a state needs an edge, a glyph or a system colour), and
+  `motion --reduced-motion` takes the strips as someone who asked for less motion sees them.
+- English: `--set locale=en` puts every story under an English `LocaleProvider`, as the
+  toolbar's language switch does (`SB_LOCALE=en` for `test:stories`). A story's own copy stays
+  German; what changes is every word a part says by itself.
 - Regression: `bun run visual:check` draws every story in the pinned container and compares it
   with `visual-baseline/`; `bun run visual:baseline` accepts a meant change. Both need Docker.
 - `scripts/visual/compare.ts --baseline <dir> --current <dir>` diffs any two capture folders.

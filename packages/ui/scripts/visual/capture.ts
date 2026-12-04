@@ -28,6 +28,10 @@
  *   --no-sheets          write the single shots only, no contact sheets
  *   --stable             retake each shot until two in a row are identical (for baselines)
  *   --include-skipped    also take stories tagged `visual-skip` (the Lab boards)
+ *   --forced-colors      draw with forced colours on (Windows' contrast themes): what is told
+ *                        apart by a fill alone goes, and every edge is the system's colour
+ *   --reduced-motion     take the motion strips as someone who asked for less motion sees them
+ *                        (stills are always settled, so they do not change)
  *
  * Engines: VISUAL_BROWSER=chromium|chrome|webkit|firefox, or a comma list of them. With several,
  * every story is drawn by each engine in turn and the sheet gets one column per engine and ground.
@@ -158,6 +162,8 @@ function parseArgs(argv: string[]) {
     sheets: true,
     stable: false,
     includeSkipped: false,
+    forcedColors: false,
+    reducedMotion: false,
   };
   const args = [...argv];
   const next = (flag: string) => {
@@ -203,6 +209,8 @@ function parseArgs(argv: string[]) {
     else if (arg === "--no-sheets") options.sheets = false;
     else if (arg === "--stable") options.stable = true;
     else if (arg === "--include-skipped") options.includeSkipped = true;
+    else if (arg === "--forced-colors") options.forcedColors = true;
+    else if (arg === "--reduced-motion") options.reducedMotion = true;
     else if (arg !== "--") throw new Error(`unknown argument: ${arg}`);
   }
   if (options.device) {
@@ -291,7 +299,8 @@ function contextOptions(engine: Engine, pass: Pass): BrowserContextOptions {
     viewport: options.viewport ?? DEFAULT_VIEWPORT,
     deviceScaleFactor: options.scale,
     // Stills show the settled state; motion strips need the real durations and scrub them.
-    reducedMotion: pass === "motion" ? "no-preference" : "reduce",
+    reducedMotion: pass === "motion" && !options.reducedMotion ? "no-preference" : "reduce",
+    forcedColors: options.forcedColors ? "active" : "none",
     // Pinned, so number and date formatting do not depend on the machine that takes the shot.
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
