@@ -37,6 +37,8 @@ const EASE = "var(--transition-duration-spring-glide) var(--ease-spring-glide)";
 const SHAPE = ["translate", "width", "height", "border-radius"]
   .map((p) => `${p} ${EASE}`)
   .join(", ");
+/** The floats only move and fade: the compositor does it, and their blur is drawn once. */
+const FLOAT = ["translate", "scale", "opacity"].map((p) => `${p} ${EASE}`).join(", ");
 
 function draw(shell: HTMLElement, box: MorphBox, animate: boolean) {
   shell.style.transition = animate ? SHAPE : "none";
@@ -47,12 +49,50 @@ function draw(shell: HTMLElement, box: MorphBox, animate: boolean) {
 }
 
 /**
+ * A float drawn at the size of `base` and scaled so that it covers `at`: its blur is that of
+ * `base` exactly where it stands at `base`, and only scaled on the way.
+ */
+function drawFloat(
+  float: HTMLElement,
+  base: MorphBox,
+  at: MorphBox,
+  opacity: number,
+  animate: boolean,
+) {
+  float.style.transition = animate ? FLOAT : "none";
+  float.style.width = `${base.w}px`;
+  float.style.height = `${base.h}px`;
+  float.style.borderRadius = `${base.r}px`;
+  float.style.translate = `${at.x}px ${at.y}px`;
+  float.style.scale = `${at.w / base.w} ${at.h / base.h}`;
+  float.style.opacity = String(opacity);
+}
+
+/** Where the shell stands this frame, mid-way through a morph. */
+function shellNow(shell: HTMLElement): MorphBox {
+  const style = getComputedStyle(shell);
+  const [x = 0, y = 0] = style.translate.split(" ").map((part) => Number.parseFloat(part) || 0);
+  return {
+    x,
+    y,
+    w: Number.parseFloat(style.width) || 0,
+    h: Number.parseFloat(style.height) || 0,
+    r: Number.parseFloat(style.borderTopLeftRadius) || 0,
+  };
+}
+
+/**
  * The dock and its closed form (the pill, or the round key on a touch screen) are one shape
  * that changes: on opening and closing, a shell with the dock's cut (`shellRef`) takes the
  * place of whichever surface was there and eases to the other's outline, and the dock's content
  * is cut to that shape while it comes or goes, so nothing stands outside it. Mid-way it turns
  * around from where it is. The surfaces carry `data-morph-surface` (`dock`, `pill`, `key`); the
  * cell says `data-morph` while the shell stands in for them (dock.css).
+ *
+ * The shell is drawn anew on every frame, so it carries only the near part of the cut
+ * (`depth-dock-shape`). The long float, whose blur is costly to draw, stands on two layers
+ * under it (`data-float="from"` and `"to"`), each drawn once at one end's size and only moved
+ * and scaled: the first fades as the second comes, so the float is exact at both ends.
  *
  * `closed` is the face the dock becomes, or comes from: what shows while it is closed, or `null`
  * where none shows (no key on a desktop, nothing searched): then it simply fades, as it does under
@@ -105,17 +145,22 @@ export function useDockMorph(
     const dockBox = boxOf(dock, cell);
     const otherBox = boxOf(other, cell);
     if (!dockBox || !otherBox) return settle(cell);
-    const from = open ? otherBox : dockBox;
+    // Turning mid-way, it sets off from where the shell stands now.
+    const from = turning ? shellNow(shell) : open ? otherBox : dockBox;
     const to = open ? dockBox : otherBox;
+    const floatFrom = cell.querySelector<HTMLElement>('[data-float="from"]');
+    const floatTo = cell.querySelector<HTMLElement>('[data-float="to"]');
 
-    if (!turning) {
-      draw(shell, from, false);
-      dock.style.setProperty("--grow-also", "clip-path 0s");
-      dock.style.clipPath = insetTo(dockBox, from);
-      // Laid out at the start, so the transitions run from there.
-      void shell.offsetWidth;
-    }
+    draw(shell, from, false);
+    if (floatFrom) drawFloat(floatFrom, from, from, 1, false);
+    if (floatTo) drawFloat(floatTo, to, from, 0, false);
+    dock.style.setProperty("--grow-also", "clip-path 0s");
+    dock.style.clipPath = insetTo(dockBox, from);
+    // Laid out at the start, so the transitions run from there.
+    void shell.offsetWidth;
     draw(shell, to, true);
+    if (floatFrom) drawFloat(floatFrom, from, to, 0, true);
+    if (floatTo) drawFloat(floatTo, to, to, 1, true);
     dock.style.setProperty("--grow-also", `clip-path ${EASE}`);
     dock.style.clipPath = insetTo(dockBox, to);
     // No change of shape at all (a pill as wide as the dock): nothing would say it has arrived.

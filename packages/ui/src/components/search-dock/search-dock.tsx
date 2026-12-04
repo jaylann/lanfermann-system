@@ -646,13 +646,24 @@ export function SearchDock({
           stacked ? "bottom-0" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
-        {/* The one shape the dock and its closed form share while one becomes the other. */}
+        {/* The one shape the dock and its closed form share while one becomes the other: its
+            long float on two layers that only move and fade, its face drawn anew each frame. */}
+        {(["from", "to"] as const).map((end) => (
+          <div
+            key={end}
+            aria-hidden
+            data-slot="search-dock-float"
+            data-float={end}
+            data-theme={ground}
+            className="pointer-events-none absolute top-0 left-0 origin-top-left bg-transparent depth-dock-float"
+          />
+        ))}
         <div
           ref={shell}
           aria-hidden
           data-slot="search-dock-shell"
           data-theme={ground}
-          className="pointer-events-none absolute top-0 left-0 bg-raised depth-dock"
+          className="pointer-events-none absolute top-0 left-0 bg-raised depth-dock-shape"
         />
         {trigger !== "none" && (
           <button

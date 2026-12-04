@@ -59,12 +59,12 @@
  * waits until the shape has nearly become its own before it fades in; what leaves fades at once,
  * cut to the shape as it goes.
  */
-[data-slot="search-dock-shell"] {
+:is([data-slot="search-dock-shell"], [data-slot="search-dock-float"]) {
   visibility: hidden;
 }
 
 [data-slot="search-dock-cell"][data-morph] {
-  & > [data-slot="search-dock-shell"] {
+  & > :is([data-slot="search-dock-shell"], [data-slot="search-dock-float"]) {
     visibility: visible;
   }
 
