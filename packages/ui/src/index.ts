@@ -237,6 +237,81 @@ export {
 } from "./components/cta/cta";
 export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
+  DatabaseView,
+  type DatabaseViewProps,
+  useDatabaseView,
+} from "./components/database-view/database-view";
+export {
+  DatabaseViewBoard,
+  type DatabaseViewBoardProps,
+} from "./components/database-view/database-view-board";
+export {
+  DatabaseViewContent,
+  type DatabaseViewContentProps,
+} from "./components/database-view/database-view-content";
+export {
+  type DatabaseViewLook,
+  type DatabaseViewState,
+} from "./components/database-view/database-view-context";
+export {
+  DatabaseViewDetails,
+  type DatabaseViewDetailsProps,
+} from "./components/database-view/database-view-details";
+export {
+  DatabaseViewList,
+  type DatabaseViewListProps,
+} from "./components/database-view/database-view-list";
+export {
+  DatabaseViewSelectionBar,
+  type DatabaseViewSelectionBarProps,
+} from "./components/database-view/database-view-selection-bar";
+export {
+  DatabaseViewFilter,
+  DatabaseViewNew,
+  type DatabaseViewNewProps,
+  DatabaseViewOptions,
+  DatabaseViewSearch,
+  type DatabaseViewSearchProps,
+  DatabaseViewSort,
+  DatabaseViewSwitch,
+  type DatabaseViewSwitchProps,
+  DatabaseViewToolbar,
+  type DatabaseViewToolbarProps,
+  DatabaseViewToolbarSpacer,
+} from "./components/database-view/database-view-toolbar";
+export {
+  DatabaseViewValue,
+  type DatabaseViewValueProps,
+} from "./components/database-view/database-view-value";
+export {
+  applyChange as applyDatabaseChange,
+  reflects as reflectsDatabaseChange,
+} from "./components/database-view/model";
+export {
+  type DatabaseChange,
+  type DatabaseCheckboxProperty,
+  type DatabaseChoiceProperty,
+  type DatabaseDateProperty,
+  type DatabaseFilter,
+  type DatabaseGroup,
+  type DatabaseItem,
+  type DatabaseNumberProperty,
+  type DatabaseOption,
+  type DatabaseOptionColor,
+  databaseOptionColors,
+  type DatabaseOptionPhase,
+  type DatabasePerson,
+  type DatabasePersonProperty,
+  type DatabasePlace,
+  type DatabaseProperty,
+  type DatabasePropertyType,
+  type DatabaseSort,
+  type DatabaseTextProperty,
+  type DatabaseValue,
+  type DatabaseViewConfig,
+  type DatabaseViewType,
+} from "./components/database-view/types";
+export {
   DateField,
   type DateFieldLabels,
   type DateFieldProps,

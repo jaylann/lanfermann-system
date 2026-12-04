@@ -1,0 +1,621 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useLayoutEffect, useRef, useState } from "react";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
+
+import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+
+import { DatabaseView } from "./database-view";
+import { DatabaseViewContent } from "./database-view-content";
+import type { DatabaseViewLook } from "./database-view-context";
+import { DatabaseViewDetails } from "./database-view-details";
+import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
+import {
+  DatabaseViewFilter,
+  DatabaseViewNew,
+  DatabaseViewOptions,
+  DatabaseViewSearch,
+  DatabaseViewSort,
+  DatabaseViewSwitch,
+  DatabaseViewToolbar,
+  DatabaseViewToolbarSpacer,
+} from "./database-view-toolbar";
+import { ITEMS, PROPERTIES, VIEWS } from "./story-data";
+import type { DatabaseChange, DatabaseItem, DatabaseViewConfig } from "./types";
+
+const meta = {
+  title: "Components/DatabaseView",
+  parameters: {
+    layout: "padded",
+    visual: { viewport: { width: 1290, height: 860 } },
+  },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+type DemoProps = {
+  label?: string;
+  view?: string;
+  views?: DatabaseViewConfig[];
+  items?: DatabaseItem[];
+  loading?: boolean;
+  details?: string | null;
+  look?: Partial<DatabaseViewLook>;
+  onChange?: (change: DatabaseChange) => void;
+  onOpen?: (id: string) => void;
+  boardClassName?: string;
+  /** The page's server refuses every change, after a moment. */
+  refuse?: boolean;
+};
+
+/** The records kept by the page, as an app keeps them: it sets what the view hands it. */
+function Demo({
+  label = "Aufträge",
+  view = "board",
+  views = VIEWS,
+  items: initial = ITEMS,
+  loading,
+  details: initialDetails = null,
+  look,
+  onChange,
+  onOpen,
+  boardClassName,
+  refuse = false,
+}: DemoProps) {
+  const [items, setItems] = useState(initial);
+  const [details, setDetails] = useState<string | null>(initialDetails);
+  const content = <DatabaseViewContent boardClassName={boardClassName} />;
+  return (
+    <DatabaseView
+      aria-label={label}
+      properties={PROPERTIES}
+      items={items}
+      onItemsChange={(next, change) => {
+        onChange?.(change);
+        if (refuse) {
+          return new Promise((_, reject) => setTimeout(() => reject(new Error("offline")), 150));
+        }
+        setItems(next);
+      }}
+      views={views}
+      defaultView={view}
+      loading={loading}
+      look={look}
+      onOpen={(id) => {
+        setDetails(id);
+        onOpen?.(id);
+      }}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewFilter />
+        <DatabaseViewSort />
+        <DatabaseViewOptions />
+        <DatabaseViewSearch />
+        <DatabaseViewNew />
+      </DatabaseViewToolbar>
+      {initialDetails !== null ? (
+        <DetailPaneLayout open={details !== null}>
+          {content}
+          <StickyDetailPane label="Auftrag">
+            {details !== null && <DatabaseViewDetails id={details} />}
+          </StickyDetailPane>
+        </DetailPaneLayout>
+      ) : (
+        content
+      )}
+      <DatabaseViewSelectionBar />
+    </DatabaseView>
+  );
+}
+
+/**
+ * The jobs of a joinery as a board: a column for each state, from the first enquiry to the
+ * finished job. Drag a card to another column or place; a click chooses it, Cmd and Shift add.
+ */
+export const Board: Story = {
+  render: () => <Demo />,
+};
+
+/** The same records as a list, grouped by their state, the properties lined up at the end. */
+export const List: Story = {
+  render: () => <Demo view="liste" />,
+};
+
+/** A list that is not grouped: one run of rows in the records' own order. */
+export const Ungrouped: Story = {
+  render: () => (
+    <Demo
+      view="alle"
+      views={[
+        { id: "alle", label: "Alle", type: "list", shown: ["status", "wer", "termin", "betrag"] },
+      ]}
+    />
+  ),
+};
+
+/** A record opened beside the view: every property, the empty ones too, changed in place. */
+export const Details: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+};
+
+/** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */
+export const Filtered: Story = {
+  render: () => (
+    <Demo
+      view="liste"
+      views={[
+        {
+          ...VIEWS[1]!,
+          filters: [{ property: "status", values: ["arbeit", "abnahme"] }],
+          sort: { property: "termin", direction: "asc" },
+        },
+      ]}
+    />
+  ),
+};
+
+/** No records yet: what will stand here, and the first step. */
+export const Empty: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo view="liste" items={[]} />,
+};
+
+/** The records on their way: the board's shapes breathe. */
+export const Loading: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo loading />,
+};
+
+/** On a phone: one column at a time, snapping; a long press lifts a card. */
+export const Narrow: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo />,
+};
+
+/** A board with a height of its own: it scrolls inside, and the columns' heads stay in sight. */
+export const Tall: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 640 } } },
+  render: () => <Demo boardClassName="h-[30rem]" />,
+};
+
+/** A finger or a hand on a card, as the stills show it: lifted over the second column. */
+export const Held: Story = {
+  render: function Render() {
+    const box = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+      const root = box.current;
+      if (!root) return;
+      const card = root.querySelector<HTMLElement>('[data-board-place="a3"]');
+      const column = root.querySelector<HTMLElement>(
+        '[data-board-column="angebot"] [data-board-list]',
+      );
+      if (!card || !column) return;
+      const from = card.getBoundingClientRect();
+      const to = column.getBoundingClientRect();
+      const start = { clientX: from.left + 40, clientY: from.top + 20 };
+      const options = {
+        pointerId: 7,
+        pointerType: "mouse",
+        button: 0,
+        buttons: 1,
+        isPrimary: true,
+        bubbles: true,
+      };
+      card.dispatchEvent(new PointerEvent("pointerdown", { ...options, ...start }));
+      for (let step = 1; step <= 6; step += 1) {
+        window.dispatchEvent(
+          new PointerEvent("pointermove", {
+            ...options,
+            clientX: start.clientX + ((to.left + 60 - start.clientX) * step) / 6,
+            clientY: start.clientY + ((to.top + 90 - start.clientY) * step) / 6,
+          }),
+        );
+      }
+    }, []);
+    return (
+      <div ref={box}>
+        <Demo />
+      </div>
+    );
+  },
+};
+
+const pointer = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, isPrimary: true };
+
+const changes = fn();
+const opened = fn();
+
+/**
+ * The keyboard's way through the board: one stop for Tab, the arrows across the cards and the
+ * columns, Shift for a run, F2 to rename, Enter to open, Alt and the arrows to move a card.
+ */
+export const Keyboard: Story = {
+  render: () => <Demo onChange={changes} onOpen={opened} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    opened.mockClear();
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+    await step("the board is one stop for Tab, on its first card", async () => {
+      const first = canvasElement.querySelector<HTMLElement>("[data-board-place]")!;
+      first.focus();
+      await expect(first).toHaveFocus();
+      await expect(canvas.getByRole("grid", { name: "Aufträge" })).toHaveAttribute(
+        "aria-multiselectable",
+        "true",
+      );
+    });
+    await step("the arrows go down a column and across to the next", async () => {
+      card("a3").focus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(card("a8")).toHaveFocus();
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-board-column="angebot"] :focus')).not.toBeNull(),
+      );
+    });
+    await step("Enter opens the card", async () => {
+      card("a2").focus();
+      await userEvent.keyboard("{Enter}");
+      await expect(opened).toHaveBeenCalledWith("a2");
+    });
+    await step("Alt and the right arrow move the card into the next column", async () => {
+      card("a2").focus();
+      await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+      await waitFor(() => expect(changes).toHaveBeenCalled());
+      const change = changes.mock.calls.at(-1)?.[0] as DatabaseChange;
+      await expect(change.type).toBe("move");
+      if (change.type === "move") {
+        await expect(change.ids).toEqual(["a2"]);
+        await expect(change.group?.value).toBe("arbeit");
+        await expect(change.via).toBe("keyboard");
+      }
+      await waitFor(() =>
+        expect(
+          canvasElement.querySelector('[data-board-column="arbeit"] [data-board-place="a2"]'),
+        ).not.toBeNull(),
+      );
+      await waitFor(() => expect(card("a2")).toHaveFocus());
+      await waitFor(() =>
+        expect(
+          canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+        ).toHaveTextContent("In Arbeit"),
+      );
+    });
+    await step("F2 renames in place", async () => {
+      card("a2").focus();
+      await userEvent.keyboard("{F2}");
+      const field = await within(card("a2")).findByRole("textbox");
+      // A title that wraps is typed into as the browser inserts text (`userEvent` cannot).
+      document.execCommand("insertText", false, "Tresen für das Café");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(field).not.toBeInTheDocument());
+      await expect(card("a2")).toHaveTextContent("Tresen für das Café");
+    });
+  },
+};
+
+/** A card dragged by the mouse into another column, between two cards there. */
+export const Dragged: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, step }) => {
+    changes.mockClear();
+    const card = () => canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]')!;
+    const from = card().getBoundingClientRect();
+    const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+    await step("a press that does not travel is a click, and lifts nothing", async () => {
+      await fireEvent.pointerDown(card(), start);
+      await fireEvent.pointerMove(card(), { ...start, clientX: start.clientX + 2 });
+      await expect(canvasElement.querySelector("[data-carried]")).toBeNull();
+      await fireEvent.pointerUp(card(), start);
+    });
+    await step("past a few pixels the card lifts into a copy over the page", async () => {
+      await fireEvent.pointerDown(card(), start);
+      await fireEvent.pointerMove(card(), { ...start, clientX: start.clientX + 12 });
+      await waitFor(() =>
+        expect(document.querySelector('[data-slot="database-view-carry"]')).not.toBeNull(),
+      );
+      await expect(card()).toHaveAttribute("data-carried");
+    });
+    await step("over the next column the cards there make room", async () => {
+      const target = canvasElement
+        .querySelector<HTMLElement>('[data-board-place="a7"]')!
+        .getBoundingClientRect();
+      for (let move = 1; move <= 6; move += 1) {
+        await fireEvent.pointerMove(card(), {
+          ...pointer,
+          clientX: start.clientX + ((target.left + 30 - start.clientX) * move) / 6,
+          clientY: start.clientY + ((target.top + 8 - start.clientY) * move) / 6,
+        });
+      }
+      const below = canvasElement.querySelector<HTMLElement>('[data-board-place="a7"]')!;
+      await waitFor(() =>
+        expect(Number(below.style.getPropertyValue("--room"))).toBeGreaterThan(0),
+      );
+    });
+    await step("let go, the card is put there as one change", async () => {
+      const target = canvasElement
+        .querySelector<HTMLElement>('[data-board-place="a7"]')!
+        .getBoundingClientRect();
+      await fireEvent.pointerUp(card(), {
+        ...pointer,
+        clientX: target.left + 30,
+        clientY: target.top + 8,
+        buttons: 0,
+      });
+      await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+      const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+      await expect(change.type).toBe("move");
+      if (change.type === "move") {
+        await expect(change.ids).toEqual(["a3"]);
+        await expect(change.group?.value).toBe("angebot");
+        await expect(change.place.before).toBe("a7");
+        await expect(change.via).toBe("pointer");
+      }
+      await waitFor(
+        () => expect(document.querySelector('[data-slot="database-view-carry"]')).toBeNull(),
+        {
+          timeout: 2500,
+        },
+      );
+      await expect(
+        canvasElement.querySelector('[data-board-column="angebot"] [data-board-place="a3"]'),
+      ).not.toBeNull();
+    });
+  },
+};
+
+/** Escape while a card is carried sends it home and changes nothing. */
+export const Cancelled: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a1"]')!;
+    const from = card.getBoundingClientRect();
+    const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+    await fireEvent.pointerDown(card, start);
+    await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 200 });
+    await waitFor(() => expect(card).toHaveAttribute("data-carried"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    await fireEvent.pointerUp(card, { ...start, buttons: 0 });
+    await expect(changes).not.toHaveBeenCalled();
+  },
+};
+
+/** „Neu“ under a column writes a card in place; Enter makes it and opens the next one. */
+export const QuickAdd: Story = {
+  render: () => <Demo view="liste" onChange={changes} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    changes.mockClear();
+    const group = canvas.getByRole("rowgroup", { name: "Anfrage" });
+    await userEvent.click(within(group).getByRole("button", { name: "Neu" }));
+    await userEvent.keyboard("Regal für die Werkstatt{Enter}");
+    await userEvent.keyboard("Hobelbank reparieren{Enter}");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(2));
+    const titles = changes.mock.calls.map(([change]) =>
+      (change as DatabaseChange).type === "create"
+        ? (change as Extract<DatabaseChange, { type: "create" }>).item.title
+        : "",
+    );
+    await expect(titles).toEqual(["Regal für die Werkstatt", "Hobelbank reparieren"]);
+    const made = changes.mock.calls[0]?.[0] as Extract<DatabaseChange, { type: "create" }>;
+    await expect(made.item.values.status).toBe("anfrage");
+    await waitFor(() => expect(within(group).getByText("Hobelbank reparieren")).toBeVisible());
+    await expect(canvasElement.querySelector('[data-slot="database-view-draft"]')).toBeNull();
+  },
+};
+
+/** A value changed where it stands: the state of a row from its chip. */
+export const Editing: Story = {
+  render: () => <Demo view="liste" onChange={changes} />,
+  play: async ({ canvas, userEvent }) => {
+    changes.mockClear();
+    const row = canvas.getByRole("row", { name: "Haustür einpassen" });
+    await userEvent.hover(row);
+    await userEvent.click(within(row).getByRole("button", { name: "Termin: 5. Dez. 2026" }));
+    const today = await within(document.body).findByRole("button", { name: "In einer Woche" });
+    await userEvent.click(today);
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type).toBe("update");
+  },
+};
+
+/** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
+async function dragCard(root: HTMLElement, id: string, over: string) {
+  const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+  const from = card.getBoundingClientRect();
+  const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+  await fireEvent.pointerDown(card, start);
+  const target = root
+    .querySelector<HTMLElement>(`[data-board-place="${over}"]`)!
+    .getBoundingClientRect();
+  const end = { ...pointer, clientX: target.left + 30, clientY: target.top + 8 };
+  for (let move = 1; move <= 6; move += 1) {
+    await fireEvent.pointerMove(card, {
+      ...pointer,
+      clientX: start.clientX + ((end.clientX - start.clientX) * move) / 6,
+      clientY: start.clientY + ((end.clientY - start.clientY) * move) / 6,
+    });
+  }
+  await fireEvent.pointerUp(card, { ...end, buttons: 0 });
+}
+
+/** A save the page's server refuses: the card goes back to its column, and that is said. */
+export const Refused: Story = {
+  render: () => <Demo refuse onChange={changes} />,
+  play: async ({ canvasElement }) => {
+    changes.mockClear();
+    await dragCard(canvasElement, "a3", "a7");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-board-column="angebot"] [data-board-place="a3"]'),
+      ).not.toBeNull(),
+    );
+    await waitFor(
+      () =>
+        expect(
+          canvasElement.querySelector('[data-board-column="anfrage"] [data-board-place="a3"]'),
+        ).not.toBeNull(),
+      { timeout: 2500 },
+    );
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+      ).toHaveTextContent("nicht gespeichert"),
+    );
+  },
+};
+
+/** The menu's way to another column, for a hand that does not drag: the card goes to its top. */
+export const MenuMove: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a6"]')!;
+    // The keys' way: the card's ⋯ key, then „Verschieben nach“ and its column.
+    within(card).getByRole("button", { name: "Weitere Aktionen" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const body = within(document.body);
+    const move = await body.findByRole("menuitem", { name: "Verschieben nach" });
+    await waitFor(() => expect(move).toBeVisible());
+    move.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const done = await body.findByRole("menuitemradio", { name: "Abgeschlossen" });
+    done.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.via).toBe("menu");
+    await waitFor(() =>
+      expect(
+        canvasElement
+          .querySelector('[data-board-column="fertig"] [data-board-place]')
+          ?.getAttribute("data-board-place"),
+      ).toBe("a6"),
+    );
+  },
+};
+
+/** Two chosen cards are carried together and put down in the order they stood. */
+export const Stack: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+    await userEvent.click(card("a11"));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(card("a8"));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(card("a8")).toHaveAttribute("data-selected"));
+    await dragCard(canvasElement, "a11", "a13");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
+    await expect(change.type === "move" && change.group?.value).toBe("abnahme");
+  },
+};
+
+/** Two forms of one look, one above the other, each named by its letter and its word. */
+function Pair({
+  a,
+  b,
+  view,
+  views = VIEWS,
+}: {
+  a: [string, Partial<DatabaseViewLook>];
+  b: [string, Partial<DatabaseViewLook>];
+  view: string;
+  views?: DatabaseViewConfig[];
+}) {
+  return (
+    <div className="flex flex-col gap-8">
+      {[a, b].map(([name, look], index) => (
+        <section key={name} className="flex flex-col gap-3">
+          <p className="text-sm font-medium text-fg-muted">
+            {index === 0 ? "A" : "B"} · {name}
+          </p>
+          <Demo
+            label={`Aufträge ${index === 0 ? "A" : "B"}`}
+            view={view}
+            views={views}
+            look={look}
+          />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Three columns of the board, so two boards fit one above the other. */
+const threeColumns: DatabaseViewConfig[] = [
+  { ...VIEWS[0]!, hiddenGroups: ["abnahme", "fertig"] },
+  VIEWS[1]!,
+];
+
+/** A pick: how an option's chip is drawn. A: a quiet pill with a dot, as a `Badge`. B: the hue's wash. */
+export const LookChips: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair view="liste" a={["Punkt", { chips: "dot" }]} b={["Fläche", { chips: "wash" }]} />
+  ),
+};
+
+/** A pick: a board's columns. A: a quiet well. B: a well tinted by its option's hue, as Notion. */
+export const LookColumns: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair
+      view="board"
+      views={threeColumns}
+      a={["Ruhig", { columns: "plain" }]}
+      b={["Getönt", { columns: "tinted", chips: "wash" }]}
+    />
+  ),
+};
+
+/** A pick: a card. A: bevelled, a part that is handled (Fase). B: a flat panel with a hairline. */
+export const LookCards: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair
+      view="board"
+      views={threeColumns}
+      a={["Fase", { cards: "bevel" }]}
+      b={["Flach", { cards: "flat" }]}
+    />
+  ),
+};
+
+/** A pick: a list's rows. A: on their own, as Notion. B: divided by hairlines, as a `Table`. */
+export const LookRows: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair view="liste" a={["Frei", { rows: "plain" }]} b={["Linien", { rows: "lines" }]} />
+  ),
+};
+
+type FeelArgs = Pick<DatabaseViewLook, "tilt" | "slot" | "landing">;
+
+/**
+ * The picks that are felt, not seen: drag a card and switch them in the controls. Whether a
+ * carried card leans with its speed (`tilt`), what marks where it will land (`slot`: a sunken
+ * socket, only the gap, a line), and how it seats when let go (`landing`: a little bounce, or
+ * none). Judged on the phone as well.
+ */
+export const Feel: StoryObj<FeelArgs> = {
+  tags: ["visual-skip"],
+  args: { tilt: true, slot: "socket", landing: "seat" },
+  argTypes: {
+    tilt: { control: "boolean" },
+    slot: { control: "inline-radio", options: ["socket", "gap", "line"] },
+    landing: { control: "inline-radio", options: ["seat", "settle"] },
+  },
+  render: (args) => <Demo look={args} />,
+};

@@ -21,6 +21,7 @@
 @import "./styles/code.css";
 @import "./styles/chart.css";
 @import "./styles/chart-cells.css";
+@import "./styles/options.css";
 @import "./styles/sankey.css";
 @import "./styles/copy.css";
 @import "./styles/type.css";
@@ -43,6 +44,7 @@
 @import "./styles/slider.css";
 @import "./styles/steps.css";
 @import "./styles/segmented.css";
+@import "./styles/board.css";
 @import "./styles/button-group.css";
 @import "./styles/scroll-fade.css";
 @import "./styles/consent.css";

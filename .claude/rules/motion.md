@@ -46,7 +46,16 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
   never render React per frame.
 - Inertia on a dragged part: `src/motion/inertia.ts` decides the stretch once per move, CSS
   draws it and brings it back on `spring-rebound`.
+- A part carried freely (a board's card, `database-view/board/use-board-drag.tsx`) is a copy in
+  a layer on `body`, written per move as `--carry-x/y` with no transition; the original keeps
+  its place unseen. Its lean (`tiltFor`) and its landing with the release speed are stepped by
+  hand (`stepSpring`), since their goals move. What makes room for it moves by `--room` on
+  `glide`, retargeted only when the place it would land in changes. Pointer events, never HTML
+  drag and drop (a picture the browser draws) and never Motion's `Reorder` (one list, and scale
+  projection). A finger lifts it after a long press; a `touchmove` listener registered before
+  any touch blocks the page's scroll only while a card is held.
 - Reduced motion: scale and travel go to zero through `--motion-enter-scale`,
-  `--motion-enter-offset` and `--motion-press-scale` (`motion.css`); opacity may still change.
+  `--motion-enter-offset`, `--motion-press-scale` and `--motion-lift-scale` (`motion.css`);
+  opacity may still change.
 - Every animated component declares its transitions in `parameters.visual.motion`, and the frame
   strip is looked at: the midpoint must look intentional, and nothing may leave its container.

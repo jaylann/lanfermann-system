@@ -118,7 +118,12 @@ function mixOklab(hue: string, base: string, share: number): string {
   return fromOklab([at(0), at(1), at(2)]);
 }
 
-const css = read("./grounds.css") + read("./status.css") + read("./code.css") + read("./chart.css");
+const css =
+  read("./grounds.css") +
+  read("./status.css") +
+  read("./code.css") +
+  read("./chart.css") +
+  read("./options.css");
 
 /** Every colour a highlighted span can take (code.css), and every face and wash it stands on. */
 const codeRoles = [
@@ -138,6 +143,19 @@ const byScope = new Map(
   SCOPES.map((scope) => [label(scope), tokensFor(scope.ground, scope.mode, css)]),
 );
 const depthCss = read("./depth.css");
+
+const OPTION_HUES = [
+  "default",
+  "gray",
+  "brown",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "red",
+] as const;
 
 /** [foreground, background, minimum ratio] */
 const TEXT = 4.5;
@@ -218,6 +236,19 @@ const pairs: [string, string, number][] = [
   ]),
   // A part that names `muted` (a remainder) prints its share on the de-emphasis grey.
   ["on-series-muted", "series-muted", TEXT],
+  // Option colours (a `DatabaseView`): the dot before an option's word stands out from the
+  // ground and the card (`default` is the quiet grey of no colour and is left out), and the
+  // words stand on the option's wash.
+  ...OPTION_HUES.flatMap((hue): [string, string, number][] => [
+    ...(hue === "default"
+      ? []
+      : ([
+          [`option-${hue}`, "ground", MARK],
+          [`option-${hue}`, "surface", MARK],
+        ] as [string, string, number][])),
+    ["text", `option-${hue}-soft`, TEXT],
+    ["text-body", `option-${hue}-soft`, TEXT],
+  ]),
 ];
 
 describe("ground tokens", () => {

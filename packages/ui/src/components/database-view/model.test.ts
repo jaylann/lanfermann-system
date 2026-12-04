@@ -1,0 +1,428 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  applyChange,
+  groupKey,
+  matchesFilters,
+  matchesQuery,
+  NO_VALUE,
+  placeAt,
+  reflects,
+  sectionsOf,
+  shownProperties,
+  sortItems,
+  stepTarget,
+  valuesForNew,
+  visibleItems,
+  withGroupValue,
+} from "./model";
+import type { DatabaseChange, DatabaseItem, DatabaseProperty } from "./types";
+
+const status: DatabaseProperty = {
+  id: "status",
+  label: "Status",
+  type: "status",
+  options: [
+    { id: "anfrage", label: "Anfrage", phase: "todo" },
+    { id: "arbeit", label: "In Arbeit", phase: "doing" },
+    { id: "fertig", label: "Abgeschlossen", phase: "done" },
+  ],
+};
+const people: DatabaseProperty = {
+  id: "wer",
+  label: "Zuständig",
+  type: "person",
+  multiple: true,
+  people: [
+    { id: "maria", name: "Maria Huber" },
+    { id: "jonas", name: "Jonas Weiß" },
+  ],
+};
+const due: DatabaseProperty = { id: "fällig", label: "Fällig", type: "date" };
+const sum: DatabaseProperty = { id: "betrag", label: "Betrag", type: "number", format: "money" };
+const done: DatabaseProperty = { id: "bezahlt", label: "Bezahlt", type: "checkbox" };
+const note: DatabaseProperty = { id: "notiz", label: "Notiz", type: "text" };
+const properties = [status, people, due, sum, done, note];
+
+const item = (id: string, title: string, values: DatabaseItem["values"] = {}): DatabaseItem => ({
+  id,
+  title,
+  values,
+});
+
+const items: DatabaseItem[] = [
+  item("a", "Esstisch abschleifen", { status: "arbeit", wer: ["maria"], betrag: 480 }),
+  item("b", "Küchenfronten lackieren", { status: "anfrage", fällig: "2026-12-10" }),
+  item("c", "Treppe ölen", { status: "arbeit", wer: ["jonas", "maria"], notiz: "Größe prüfen" }),
+  item("d", "Schrank aufbauen", { status: null, betrag: 120, bezahlt: true }),
+  item("e", "Fenster einpassen", { status: "fertig", fällig: "2026-12-01" }),
+];
+const ids = (list: readonly DatabaseItem[]) => list.map((entry) => entry.id);
+
+describe("search", () => {
+  it("finds every word anywhere, ignoring case and accents", () => {
+    expect(matchesQuery(items[0]!, properties, "esstisch")).toBe(true);
+    expect(matchesQuery(items[2]!, properties, "grosse treppe")).toBe(true);
+    expect(matchesQuery(items[2]!, properties, "maria")).toBe(true);
+    expect(matchesQuery(items[0]!, properties, "in arbeit")).toBe(true);
+    expect(matchesQuery(items[1]!, properties, "treppe")).toBe(false);
+    expect(matchesQuery(items[1]!, properties, "  ")).toBe(true);
+  });
+});
+
+describe("filters", () => {
+  it("passes a record holding any of the values, and the empty ones for null", () => {
+    const filter = [{ property: "status", values: ["arbeit", null] }];
+    expect(
+      items.filter((entry) => matchesFilters(entry, properties, filter)).map((e) => e.id),
+    ).toEqual(["a", "c", "d"]);
+  });
+
+  it("reads several people and a checkbox", () => {
+    expect(matchesFilters(items[2]!, properties, [{ property: "wer", values: ["jonas"] }])).toBe(
+      true,
+    );
+    expect(matchesFilters(items[0]!, properties, [{ property: "wer", values: ["jonas"] }])).toBe(
+      false,
+    );
+    expect(matchesFilters(items[3]!, properties, [{ property: "bezahlt", values: [true] }])).toBe(
+      true,
+    );
+    expect(matchesFilters(items[0]!, properties, [{ property: "bezahlt", values: [false] }])).toBe(
+      true,
+    );
+  });
+
+  it("lets an empty filter through", () => {
+    expect(matchesFilters(items[0]!, properties, [{ property: "status", values: [] }])).toBe(true);
+  });
+});
+
+describe("sorting", () => {
+  it("keeps the given order without a sort", () => {
+    expect(ids(sortItems(items, properties, null))).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("orders options by their place and puts the empty ones last either way", () => {
+    expect(ids(sortItems(items, properties, { property: "status", direction: "asc" }))).toEqual([
+      "b",
+      "a",
+      "c",
+      "e",
+      "d",
+    ]);
+    expect(ids(sortItems(items, properties, { property: "status", direction: "desc" }))).toEqual([
+      "e",
+      "a",
+      "c",
+      "b",
+      "d",
+    ]);
+  });
+
+  it("orders titles the German way, numbers and dates by value", () => {
+    expect(ids(sortItems(items, properties, { property: "title", direction: "asc" }))).toEqual([
+      "a",
+      "e",
+      "b",
+      "d",
+      "c",
+    ]);
+    expect(ids(sortItems(items, properties, { property: "betrag", direction: "desc" }))).toEqual([
+      "a",
+      "d",
+      "b",
+      "c",
+      "e",
+    ]);
+    expect(ids(sortItems(items, properties, { property: "fällig", direction: "asc" }))).toEqual([
+      "e",
+      "b",
+      "a",
+      "c",
+      "d",
+    ]);
+  });
+});
+
+describe("what a view shows", () => {
+  it("filters, searches and sorts, but keeps what was just made", () => {
+    const view = { filters: [{ property: "status", values: ["arbeit"] }], sort: null };
+    expect(ids(visibleItems(items, properties, view))).toEqual(["a", "c"]);
+    expect(ids(visibleItems(items, properties, view, "treppe"))).toEqual(["c"]);
+    expect(ids(visibleItems(items, properties, view, "treppe", new Set(["b"])))).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+
+  it("shows every property but the grouping one unless told", () => {
+    expect(shownProperties(properties, { groupBy: "status" }).map((p) => p.id)).toEqual([
+      "wer",
+      "fällig",
+      "betrag",
+      "bezahlt",
+      "notiz",
+    ]);
+    expect(
+      shownProperties(properties, { shown: ["fällig", "nichts", "wer"] }).map((p) => p.id),
+    ).toEqual(["fällig", "wer"]);
+  });
+});
+
+describe("groups", () => {
+  it("gives one run when the view is not grouped", () => {
+    const { sections } = sectionsOf(items, properties, {});
+    expect(sections).toHaveLength(1);
+    expect(sections[0]!.group).toBeNull();
+  });
+
+  it("puts each record into its option's group, the empty group first while it holds any", () => {
+    const { sections } = sectionsOf(items, properties, { groupBy: "status" }, { keepEmpty: true });
+    expect(sections.map((section) => [section.key, ids(section.items)])).toEqual([
+      [NO_VALUE, ["d"]],
+      ["anfrage", ["b"]],
+      ["arbeit", ["a", "c"]],
+      ["fertig", ["e"]],
+    ]);
+  });
+
+  it("leaves empty groups out of a list but keeps a board's columns", () => {
+    const few = items.filter((entry) => entry.values.status === "arbeit");
+    expect(sectionsOf(few, properties, { groupBy: "status" }).sections.map((s) => s.key)).toEqual([
+      "arbeit",
+    ]);
+    expect(
+      sectionsOf(few, properties, { groupBy: "status" }, { keepEmpty: true }).sections.map(
+        (s) => s.key,
+      ),
+    ).toEqual(["anfrage", "arbeit", "fertig"]);
+  });
+
+  it("puts a record with two people into both groups and hides groups apart", () => {
+    const { sections, hidden } = sectionsOf(
+      items,
+      properties,
+      { groupBy: "wer", hiddenGroups: [groupKey("jonas")] },
+      { keepEmpty: true },
+    );
+    expect(sections.map((section) => [section.key, ids(section.items)])).toEqual([
+      [NO_VALUE, ["b", "d", "e"]],
+      ["maria", ["a", "c"]],
+    ]);
+    expect(hidden.map((section) => [section.key, ids(section.items)])).toEqual([["jonas", ["c"]]]);
+  });
+});
+
+describe("group values", () => {
+  it("replaces one value", () => {
+    expect(withGroupValue(items[0]!, status, "arbeit", "fertig").values.status).toBe("fertig");
+    expect(withGroupValue(items[0]!, status, "arbeit", null).values.status).toBeNull();
+  });
+
+  it("gives up the value a record came from for the new one, in its place", () => {
+    expect(withGroupValue(items[2]!, people, "jonas", "maria").values.wer).toEqual(["maria"]);
+    expect(withGroupValue(items[2]!, people, "maria", null).values.wer).toEqual(["jonas"]);
+    expect(withGroupValue(items[1]!, people, null, "jonas").values.wer).toEqual(["jonas"]);
+    const three = {
+      ...people,
+      people: [...(people.type === "person" ? people.people : []), { id: "eva", name: "Eva Roth" }],
+    };
+    expect(withGroupValue(items[2]!, three, "jonas", "eva").values.wer).toEqual(["eva", "maria"]);
+  });
+
+  it("starts a new record in its group and in a filter that names one value", () => {
+    expect(
+      valuesForNew(
+        properties,
+        { filters: [{ property: "bezahlt", values: [true] }] },
+        {
+          property: "status",
+          value: "arbeit",
+        },
+      ),
+    ).toEqual({ bezahlt: true, status: "arbeit" });
+    expect(
+      valuesForNew(properties, { filters: [{ property: "wer", values: ["maria"] }] }, null),
+    ).toEqual({ wer: ["maria"] });
+    expect(
+      valuesForNew(
+        properties,
+        { filters: [{ property: "status", values: ["arbeit", "fertig"] }] },
+        null,
+      ),
+    ).toEqual({});
+  });
+});
+
+describe("moving with the keys", () => {
+  const runs = [
+    { key: "anfrage", ids: ["b"] },
+    { key: "arbeit", ids: ["a", "c"] },
+    { key: "fertig", ids: ["e"] },
+  ];
+
+  it("steps within a group, and in a list into the next group at its edge", () => {
+    expect(stepTarget(runs, { section: "arbeit", id: "a" }, "down", "vertical")).toEqual({
+      section: "arbeit",
+      index: 1,
+    });
+    expect(stepTarget(runs, { section: "arbeit", id: "c" }, "down", "vertical")).toEqual({
+      section: "fertig",
+      index: 0,
+    });
+    expect(stepTarget(runs, { section: "arbeit", id: "a" }, "up", "vertical")).toEqual({
+      section: "anfrage",
+      index: 1,
+    });
+    expect(stepTarget(runs, { section: "anfrage", id: "b" }, "up", "vertical")).toBeNull();
+  });
+
+  it("on a board stays in the column up and down, and goes across at the same height", () => {
+    expect(stepTarget(runs, { section: "arbeit", id: "c" }, "down", "horizontal")).toBeNull();
+    expect(stepTarget(runs, { section: "arbeit", id: "c" }, "right", "horizontal")).toEqual({
+      section: "fertig",
+      index: 1,
+    });
+    expect(stepTarget(runs, { section: "arbeit", id: "a" }, "left", "horizontal")).toEqual({
+      section: "anfrage",
+      index: 0,
+    });
+    expect(stepTarget(runs, { section: "fertig", id: "e" }, "right", "horizontal")).toBeNull();
+  });
+
+  it("goes to the top and the bottom of its group", () => {
+    expect(stepTarget(runs, { section: "arbeit", id: "c" }, "top", "horizontal")).toEqual({
+      section: "arbeit",
+      index: 0,
+    });
+    expect(stepTarget(runs, { section: "arbeit", id: "c" }, "bottom", "horizontal")).toBeNull();
+  });
+});
+
+describe("places", () => {
+  it("names the neighbours of a place", () => {
+    expect(placeAt(["a", "b", "c"], 0)).toEqual({ after: null, before: "a", index: 0 });
+    expect(placeAt(["a", "b", "c"], 2)).toEqual({ after: "b", before: "c", index: 2 });
+    expect(placeAt(["a", "b", "c"], 9)).toEqual({ after: "c", before: null, index: 3 });
+    expect(placeAt([], 0)).toEqual({ after: null, before: null, index: 0 });
+  });
+});
+
+describe("changes", () => {
+  it("adds a record after its neighbour, before it, or at the end", () => {
+    const fresh = item("f", "Tür kürzen");
+    const after = applyChange(
+      items,
+      { type: "create", item: fresh, place: placeAt(["a", "c"], 1) },
+      properties,
+    );
+    expect(ids(after)).toEqual(["a", "f", "b", "c", "d", "e"]);
+    const before = applyChange(
+      items,
+      { type: "create", item: fresh, place: { after: null, before: "c", index: 0 } },
+      properties,
+    );
+    expect(ids(before)).toEqual(["a", "b", "f", "c", "d", "e"]);
+    const end = applyChange(
+      items,
+      { type: "create", item: fresh, place: placeAt([], 0) },
+      properties,
+    );
+    expect(ids(end).at(-1)).toBe("f");
+  });
+
+  it("updates several records at once and deletes", () => {
+    const updated = applyChange(
+      items,
+      { type: "update", ids: ["a", "b"], patch: { values: { status: "fertig" } } },
+      properties,
+    );
+    expect(updated.filter((entry) => entry.values.status === "fertig").map((e) => e.id)).toEqual([
+      "a",
+      "b",
+      "e",
+    ]);
+    expect(updated[0]!.values.betrag).toBe(480);
+    const renamed = applyChange(
+      items,
+      { type: "update", ids: ["c"], patch: { title: "Treppe wachsen" } },
+      properties,
+    );
+    expect(renamed[2]!.title).toBe("Treppe wachsen");
+    expect(ids(applyChange(items, { type: "delete", ids: ["b", "d"] }, properties))).toEqual([
+      "a",
+      "c",
+      "e",
+    ]);
+  });
+
+  it("moves a block into another group between its neighbours", () => {
+    const move: DatabaseChange = {
+      type: "move",
+      ids: ["c", "a"],
+      from: [
+        { id: "c", group: { property: "status", value: "arbeit" } },
+        { id: "a", group: { property: "status", value: "arbeit" } },
+      ],
+      group: { property: "status", value: "anfrage" },
+      place: placeAt(["b"], 1),
+      via: "pointer",
+    };
+    const next = applyChange(items, move, properties);
+    expect(ids(next)).toEqual(["b", "c", "a", "d", "e"]);
+    expect(next.filter((entry) => entry.values.status === "anfrage").map((e) => e.id)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+    expect(reflects(next, move, properties)).toBe(true);
+    expect(reflects(items, move, properties)).toBe(false);
+  });
+
+  it("keeps a moved record where it stood when it has no neighbours", () => {
+    const move: DatabaseChange = {
+      type: "move",
+      ids: ["c"],
+      group: { property: "status", value: null },
+      place: placeAt([], 0),
+      via: "menu",
+    };
+    const next = applyChange(items, move, properties);
+    expect(ids(next)).toEqual(ids(items));
+    expect(next[2]!.values.status).toBeNull();
+  });
+
+  it("reorders within one run", () => {
+    const move: DatabaseChange = {
+      type: "move",
+      ids: ["e"],
+      place: placeAt(["a", "b", "c", "d"], 1),
+      via: "keyboard",
+    };
+    const next = applyChange(items, move, properties);
+    expect(ids(next)).toEqual(["a", "e", "b", "c", "d"]);
+    expect(reflects(next, move, properties)).toBe(true);
+    expect(reflects(items, move, properties)).toBe(false);
+  });
+
+  it("tells whether the records show a change", () => {
+    const update: DatabaseChange = {
+      type: "update",
+      ids: ["c"],
+      patch: { values: { wer: ["maria"] } },
+    };
+    expect(reflects(items, update, properties)).toBe(false);
+    expect(reflects(applyChange(items, update, properties), update, properties)).toBe(true);
+    const create: DatabaseChange = {
+      type: "create",
+      item: item("f", "Neu"),
+      place: placeAt([], 0),
+    };
+    expect(reflects(items, create, properties)).toBe(false);
+    expect(reflects(applyChange(items, create, properties), create, properties)).toBe(true);
+    const remove: DatabaseChange = { type: "delete", ids: ["a"] };
+    expect(reflects(items, remove, properties)).toBe(false);
+    expect(reflects(applyChange(items, remove, properties), remove, properties)).toBe(true);
+  });
+});
