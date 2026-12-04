@@ -121,3 +121,66 @@
     transition-duration: 0s;
   }
 }
+
+/*
+ * Forced colours (a contrast theme). A bar is a filled box, which the browser paints in the
+ * system's ground; a flow is SVG, which keeps the colour it was written in, chosen for another
+ * ground. In the chart's one hue both become the system's text colour, the flow as its thin
+ * wash. A node that names a colour keeps it, and so do the flows that wear it: no system colour
+ * tells six apart. What keeps its colour, and every flow, takes a 1px edge of the text colour,
+ * so its shape reads on any Canvas; a bar shows that edge on its two sides, as its ends are
+ * cut. What is lit wears the system's highlight, what is quiet its grey.
+ */
+@media (forced-colors: active) {
+  /* The colour is an inline style: only an important rule takes its place. */
+  [data-slot="sankey-bar"]:not([data-named]) {
+    background-color: CanvasText !important;
+  }
+  [data-state="lit"] > [data-slot="sankey-node"] > [data-slot="sankey-bar"]:not([data-named]) {
+    background-color: Highlight !important;
+  }
+  [data-slot="sankey-bar"][data-named] {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  [data-state="lit"] > [data-slot="sankey-node"] > [data-slot="sankey-bar"][data-named] {
+    outline-color: Highlight;
+  }
+
+  [data-slot="sankey-ribbon"] {
+    stroke: CanvasText;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+
+    &:not([data-named]) {
+      fill: CanvasText !important;
+    }
+    &[data-state="lit"] {
+      stroke: Highlight;
+      stroke-width: 2px;
+    }
+    &[data-state="quiet"] {
+      stroke: GrayText;
+    }
+  }
+
+  /* The rings of the keyboard, around a node and along a flow. */
+  [data-slot="sankey-node-ring"] {
+    outline-color: Highlight;
+  }
+  [data-slot="sankey-ring"] {
+    stroke: Highlight;
+  }
+
+  /*
+   * A halo is a stroke around the letters, which the browser paints in the text colour: the
+   * label would be a blot. Over the flows it stands on a plate of the system's ground instead,
+   * 2px wider than its words.
+   */
+  [data-slot="sankey-label"][data-middle] {
+    -webkit-text-stroke-width: 0;
+    background-color: Canvas;
+    outline: 2px solid Canvas;
+  }
+}

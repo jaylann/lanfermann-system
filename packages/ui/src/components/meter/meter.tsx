@@ -104,6 +104,10 @@ export function MeterTrack({ className, ...props }: MeterPrimitive.Track.Props) 
           troughFill,
           "bg-fg transition-[translate,background-color] spring-glide",
           "group-data-[tone=accent]/meter:bg-accent group-data-[tone=danger]/meter:bg-danger-solid group-data-[tone=success]/meter:bg-success-solid group-data-[tone=warning]/meter:bg-warning-solid",
+          // A tone's colour is more specific than the fill's own class, and would be painted
+          // as the system's ground: in forced colours every tone is its highlight, and the
+          // label or the value says what the amount means.
+          "forced-colors:group-data-[tone]/meter:bg-[Highlight]",
         ].join(" ")}
       />
     </MeterPrimitive.Track>

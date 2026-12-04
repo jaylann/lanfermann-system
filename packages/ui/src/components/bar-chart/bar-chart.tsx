@@ -13,6 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
+import { forcedBand, forcedInk, forcedInkOf } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
@@ -168,6 +169,8 @@ export function BarChart<Row>({
         ? "var(--lf-series-1)"
         : "var(--lf-text)"
       : seriesPaintOf(entry.color, series.indexOf(entry)).fill;
+  // In forced colours one series is the text colour; several keep theirs, each with an edge.
+  const ink = forcedInkOf(series.length > 1);
   const nameOf = (row: Row) => {
     if (categoryLabel) return categoryLabel(row);
     const raw = (row as Record<string, unknown>)[x];
@@ -209,6 +212,7 @@ export function BarChart<Row>({
       mark: "swatch",
       value: numbers.value(value(row, entry.key)),
       label: entry.label,
+      forced: ink,
     }));
     if (stacked) {
       rows.push({
@@ -295,6 +299,7 @@ export function BarChart<Row>({
     color: colorOf(entry),
     mark: "swatch",
     hidden: hidden.has(entry.key),
+    forced: ink,
   }));
   const toggle = (key: string) =>
     setHidden((old) => {
@@ -329,6 +334,7 @@ export function BarChart<Row>({
           drawIn && !negative && "chart-rise",
           // Parts of a stack are divided by a gap of the ground, not an outline.
           gap && "shadow-[0_-2px_0_0_var(--chart-gap)]",
+          forcedInk[ink],
         )}
         style={
           {
@@ -349,6 +355,8 @@ export function BarChart<Row>({
       aria-busy={pending || undefined}
       className={cn(
         "flex min-w-0 flex-col gap-4 [--chart-gap:var(--lf-ground)] in-data-[slot=card]:[--chart-gap:var(--lf-surface)]",
+        // In forced colours the gap between two parts of a stack is the system's ground.
+        "forced-colors:[--chart-gap:Canvas]",
         className,
       )}
       style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
@@ -416,7 +424,10 @@ export function BarChart<Row>({
               key={current.entry}
               aria-hidden
               data-shown={current.shown || undefined}
-              className="absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0"
+              className={cn(
+                "absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0",
+                forcedBand,
+              )}
               style={{
                 left: `${(current.index / data.length) * 100}%`,
                 width: `${100 / data.length}%`,

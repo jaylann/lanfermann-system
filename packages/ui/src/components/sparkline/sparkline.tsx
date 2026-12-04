@@ -1,5 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import {
+  forcedFill,
+  type ForcedInk,
+  forcedInk,
+  forcedStroke,
+} from "@/internal/chart/forced-colors";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
 import { extent, share } from "@/internal/chart/scale";
@@ -49,6 +55,10 @@ const colors = {
  *
  * Plain markup and server-safe: the line is drawn in a stretched square as a chart's is, so it
  * takes any width without measuring.
+ *
+ * In forced colours it is the system's text colour, whatever colour it names: it is the one
+ * line in its place, and SVG would keep a colour chosen for another ground. A `muted` one is
+ * the system's grey.
  */
 export function Sparkline({
   data,
@@ -87,6 +97,7 @@ export function Sparkline({
   const last = lastIndex === -1 ? null : points[lastIndex]!;
   const base = 1 - Math.min(1, Math.max(0, share(Math.max(domain[0], 0), domain)));
   const color = named === undefined ? colors[tone] : seriesPaint(named).fill;
+  const ink: ForcedInk = (named ?? tone) === "muted" ? "quiet" : "text";
 
   const box = (children: ReactNode, mask?: string) => (
     <svg
@@ -113,7 +124,11 @@ export function Sparkline({
       <span className={cn("absolute inset-0", drawIn && "chart-draw")}>
         {variant === "area" &&
           box(
-            <path d={areaPath(points, base, curve)} style={{ fill: color }} />,
+            <path
+              d={areaPath(points, base, curve)}
+              className={forcedFill[ink]}
+              style={{ fill: color }}
+            />,
             // The wash fades towards the foot: a mask, so no gradient needs an id.
             "linear-gradient(to bottom, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0))",
           )}
@@ -125,6 +140,7 @@ export function Sparkline({
             strokeLinejoin="round"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
+            className={forcedStroke[ink]}
             style={{ stroke: color }}
           />,
         )}
@@ -132,7 +148,10 @@ export function Sparkline({
       {end && last && (
         <span aria-hidden className={lane} style={laneAt(last.x, 1 - last.y)}>
           <span
-            className="absolute right-0 bottom-0 size-1.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
+            className={cn(
+              "absolute right-0 bottom-0 size-1.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
+              forcedInk[ink],
+            )}
             style={{ backgroundColor: color }}
           />
         </span>

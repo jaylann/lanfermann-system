@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 
 import { heatStepColor, heatSteps, type HeatTone } from "@/components/heatmap/heat-scale";
+import { forcedInk } from "@/internal/chart/forced-colors";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -21,6 +22,10 @@ export type HeatLegendProps = Omit<ComponentProps<"div">, "children"> & {
  *
  * Hidden from assistive tech, which reads the figure's values in words: give the figure a table
  * or a list of them.
+ *
+ * In forced colours the steps keep their colours, each with an edge in the system's text
+ * colour, so nothing is an empty square. A figure of one's own does the same for its marks:
+ * `forced-color-adjust: none`, and an edge.
  */
 export function HeatLegend({ labels, tone = "accent", className, ...props }: HeatLegendProps) {
   const { messages } = useLocale();
@@ -36,7 +41,7 @@ export function HeatLegend({ labels, tone = "accent", className, ...props }: Hea
         <span
           key={step}
           data-slot="heat-legend-step"
-          className="size-3 rounded-[3px]"
+          className={cn("size-3 rounded-[3px]", forcedInk.kept)}
           style={{ backgroundColor: heatStepColor(step, tone) }}
         />
       ))}

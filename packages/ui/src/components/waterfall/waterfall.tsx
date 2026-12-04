@@ -13,6 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
+import { forcedBand, forcedInk, forcedRule } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -184,6 +185,7 @@ export function Waterfall({
           mark: "swatch",
           value: numbers.value(bar.end),
           label: words.total,
+          forced: "text",
         },
       ];
     }
@@ -194,6 +196,7 @@ export function Waterfall({
         mark: "swatch",
         value: signed(bar.change),
         label: words.change,
+        forced: "text",
       },
       {
         key: "running",
@@ -334,7 +337,10 @@ export function Waterfall({
               key={current.entry}
               aria-hidden
               data-shown={current.shown || undefined}
-              className="absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0"
+              className={cn(
+                "absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0",
+                forcedBand,
+              )}
               style={{
                 left: `${(current.index / bars.length) * 100}%`,
                 width: `${100 / bars.length}%`,
@@ -366,6 +372,7 @@ export function Waterfall({
                   className={cn(
                     "absolute bottom-0 h-px bg-line/70",
                     joinsBelow(index) ? "translate-y-full" : "translate-y-0",
+                    forcedRule,
                   )}
                   style={{
                     left: `calc(${pct(centre(index))} + ${side(index)})`,
@@ -413,9 +420,14 @@ export function Waterfall({
                   style={{ left: `${slot.start * 100}%`, width: `${slot.width * 100}%` }}
                 >
                   {/* The whole plot's height in the column's colour, cut down to the step by
-                      `clip-path`: a change moves the cut, nothing is laid out again. */}
+                      `clip-path`: a change moves the cut, nothing is laid out again. In forced
+                      colours every column is the text colour: where it floats and the sign
+                      under it say gain or loss, and the cut would clip an edge. */}
                   <span
-                    className="relative block h-full max-w-6 min-w-0 flex-1 transition-[clip-path] spring-glide motion-reduce:transition-none"
+                    className={cn(
+                      "relative block h-full max-w-6 min-w-0 flex-1 transition-[clip-path] spring-glide motion-reduce:transition-none",
+                      forcedInk.text,
+                    )}
                     style={{
                       backgroundColor: colorOf(bar),
                       clipPath: cut,

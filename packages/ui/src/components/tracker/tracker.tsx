@@ -68,6 +68,16 @@ const fills: Record<TrackerStatus, string> = {
   none: "bg-fg/10",
 };
 
+/*
+ * In forced colours a cell keeps its status colour between two rules of the system's text
+ * colour, above and below: the strip then reads as a band on any Canvas, and a cell without
+ * data as a gap in it. Not an edge all round, as other marks that keep their colour take: a
+ * strip of ninety days leaves a cell 3px on a phone, and the edge would be all of it. The cell
+ * being read wears the system's highlight.
+ */
+const forcedCell =
+  "forced-colors:forced-color-adjust-none forced-colors:border-y forced-colors:border-[CanvasText] forced-colors:data-current:border-[Highlight]";
+
 const iconTone = {
   success: "success",
   warning: "warning",
@@ -241,6 +251,7 @@ export function Tracker({
               "h-full min-w-0 flex-1 transition-opacity spring-snap",
               dense ? "rounded-[1.5px]" : count <= 30 ? "rounded-[3px]" : "rounded-[2px]",
               fills[item.status],
+              forcedCell,
               // While one cell is read, the others step back.
               "group-data-[active]/tracker:not-data-[current]:opacity-45",
               drawIn && "chart-cell-in",

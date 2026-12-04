@@ -2,6 +2,8 @@
 
 import { cn } from "@/lib/cn";
 
+import { forcedEmpty, type ForcedInk, forcedInk, forcedLineInk } from "./forced-colors";
+
 export type LegendItem = {
   key: string;
   label: string;
@@ -10,6 +12,11 @@ export type LegendItem = {
   /** A line for a line, a swatch for what is filled (a bar, an area alone). */
   mark: "line" | "swatch";
   hidden?: boolean;
+  /**
+   * What the mark becomes in forced colours, as the chart's own marks of this series do. A
+   * legend names several series, so it keeps its colour (`kept`) unless the chart says more.
+   */
+  forced?: ForcedInk;
 };
 
 /**
@@ -18,7 +25,9 @@ export type LegendItem = {
  * each name is a key that hides its series and shows it again; the colour stays with the series,
  * and the last series shown cannot be hidden.
  *
- * Text stays in the text colours; the colour stands beside it.
+ * Text stays in the text colours; the colour stands beside it. In forced colours a mark is
+ * inked as its series is in the chart (`forced`), and a hidden swatch is an empty square; the
+ * line of a hidden series is not drawn.
  */
 export function ChartLegend({
   items,
@@ -36,6 +45,9 @@ export function ChartLegend({
       className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 text-sm", className)}
     >
       {items.map((item) => {
+        const forced = item.hidden
+          ? item.mark === "swatch" && forcedEmpty
+          : (item.mark === "line" ? forcedLineInk : forcedInk)[item.forced ?? "kept"];
         const mark = (
           <span
             aria-hidden
@@ -43,6 +55,7 @@ export function ChartLegend({
               "shrink-0 transition-[background-color,box-shadow] spring-settle",
               item.mark === "line" ? "h-0.5 w-3 rounded-full" : "size-2.5 rounded-[3px]",
               item.hidden && "bg-transparent! inset-ring inset-ring-line",
+              forced,
             )}
             style={{ backgroundColor: item.color }}
           />

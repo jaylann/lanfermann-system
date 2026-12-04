@@ -4,15 +4,32 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 
 import { cn } from "@/lib/cn";
 
+import { forcedEmpty, type ForcedInk, forcedInk, forcedLineInk } from "./forced-colors";
+
 export type ReadoutRow = {
   key: string;
-  /** The series colour, as a CSS value; it resolves inside the readout, so on Ink. */
+  /**
+   * The series colour, as a CSS value; it resolves inside the readout, so on Ink. `transparent`
+   * for a row that is no series (a sum, a remainder): its mark only keeps the column.
+   */
   color: string;
   /** A short line for a line, a swatch for what is filled, an empty square for nothing. */
   mark: "line" | "swatch" | "empty";
   value: string;
   label: string;
+  /**
+   * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
+   * colour and an edge (`kept`) unless the chart says more; a `transparent` one stays unseen.
+   */
+  forced?: ForcedInk;
 };
+
+/** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */
+function forcedMark(row: ReadoutRow): string | undefined {
+  if (row.mark === "empty") return forcedEmpty;
+  if (row.color === "transparent") return undefined;
+  return (row.mark === "line" ? forcedLineInk : forcedInk)[row.forced ?? "kept"];
+}
 
 type Content = { title: string; rows: readonly ReadoutRow[] };
 
@@ -26,13 +43,14 @@ function Body({ title, rows }: Content) {
           <li key={row.key} className="col-span-3 grid grid-cols-subgrid items-center">
             <span
               aria-hidden
-              className={
+              className={cn(
                 row.mark === "line"
                   ? "h-0.5 w-3 rounded-full"
                   : row.mark === "empty"
                     ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
-                    : "size-2.5 rounded-[3px]"
-              }
+                    : "size-2.5 rounded-[3px]",
+                forcedMark(row),
+              )}
               style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
             />
             <span className="text-right font-medium whitespace-nowrap tabular-nums">
