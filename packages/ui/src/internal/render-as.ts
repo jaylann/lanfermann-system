@@ -28,25 +28,32 @@ type AnyProps = Record<string, unknown> & { ref?: Ref<unknown> };
  * An element a Server Component made may arrive in the browser as a lazy node instead (React
  * streams a large prop in parts). It is rendered through `Resolved`, which waits for it as React
  * waits for a lazy child.
+ *
+ * `wins` are props the part decides alone and the element must not override: they are set over
+ * the merged props, in every form. One `render` that serves two links of a `CursorPager` takes
+ * each link's address this way. Plain values only; a ref or a handler here replaces the
+ * element's instead of joining it.
  */
 export function renderAs(
   tag: ElementType,
   render: useRender.RenderProp | undefined,
   props: AnyProps,
+  wins?: AnyProps,
 ): ReactElement {
-  if (render === undefined) return createElement(tag, props);
-  if (typeof render === "function") return render(props as HTMLAttributes<unknown>, {});
-  if (isLazy(render)) return createElement(Resolved, { ...props, render });
-  return renderElement(render, props);
+  const all = wins ? { ...props, ...wins } : props;
+  if (render === undefined) return createElement(tag, all);
+  if (typeof render === "function") return render(all as HTMLAttributes<unknown>, {});
+  if (isLazy(render)) return createElement(Resolved, { ...props, render, winning: wins });
+  return renderElement(render, props, wins);
 }
 
-/** The caller's element with the part's props merged in. */
-function renderElement(element: ReactElement, props: AnyProps): ReactElement {
+/** The caller's element with the part's props merged in, and then `wins` over both. */
+function renderElement(element: ReactElement, props: AnyProps, wins?: AnyProps): ReactElement {
   const own = element.props as AnyProps;
   const merged = mergeProps<ElementType>(props, own) as AnyProps;
   // Both ask for the element: a case only a client component can make, and there both get it.
   if (props.ref && own.ref) merged.ref = mergeRefs(props.ref, own.ref);
-  return cloneElement(element, merged);
+  return cloneElement(element, wins ? { ...merged, ...wins } : merged);
 }
 
 const lazyType = Symbol.for("react.lazy");
@@ -73,9 +80,14 @@ function isLazy(node: unknown): node is LazyNode {
  * A part whose `render` element is still a lazy node: it takes the element when React renders
  * it, and is that element with the part's props. A plain component without hooks, so it is
  * server-safe as `renderAs` is. What clones it (a Base UI trigger, through its own `render`)
- * hands its props here, and they are merged in like the part's.
+ * hands its props here, and they are merged in like the part's; `winning` (the `wins` of
+ * `renderAs`) still goes over all of them.
  */
-function Resolved({ render, ...props }: AnyProps & { render: LazyNode }): ReactElement {
+function Resolved({
+  render,
+  winning,
+  ...props
+}: AnyProps & { render: LazyNode; winning?: AnyProps }): ReactElement {
   let node: unknown = render;
   // Throws the pending chunk while it is on its way, for the nearest `Suspense` to wait on, as
   // React does with a lazy child. A lazy node may resolve to another one.
@@ -83,5 +95,5 @@ function Resolved({ render, ...props }: AnyProps & { render: LazyNode }): ReactE
   if (!isValidElement(node)) {
     throw new Error("A part's `render` must be a React element or a function.");
   }
-  return renderElement(node, props);
+  return renderElement(node, props, winning);
 }

@@ -69,6 +69,7 @@ export {
   Breadcrumbs,
   type BreadcrumbsProps,
 } from "./components/breadcrumbs/breadcrumbs";
+export { BreakAt, type BreakAtProps } from "./components/break-at/break-at";
 export { Bullet, type BulletItem, type BulletProps } from "./components/bullet/bullet";
 export { Button, type ButtonProps } from "./components/button/button";
 export { type ButtonVariants, buttonVariants } from "./components/button/button-variants";
@@ -229,6 +230,7 @@ export {
   CtaTitle,
   type CtaTone,
 } from "./components/cta/cta";
+export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
   DateField,
   type DateFieldLabels,
