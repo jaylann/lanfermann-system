@@ -41,7 +41,7 @@ describe("a segmented control filled from `items`", () => {
 
   it("makes an entry marked `disabled` a disabled segment", () => {
     const segments = segmentsOf(render());
-    expect(segments.map((tag) => tag.includes("data-disabled"))).toEqual([false, false, true]);
+    expect(segments.map((tag) => tag.includes('data-disabled=""'))).toEqual([false, false, true]);
   });
 
   it("tells the chosen value as the entries' own type", () => {
