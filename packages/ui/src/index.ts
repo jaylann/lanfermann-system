@@ -635,13 +635,21 @@ export { Separator, type SeparatorProps } from "./components/separator/separator
 export { Shimmer, type ShimmerProps } from "./components/shimmer/shimmer";
 export {
   Shortcut,
+  type ShortcutBinding,
   type ShortcutProps,
   ShortcutProvider,
   type ShortcutProviderProps,
   usePlatform,
   useShortcut,
   type UseShortcutOptions,
+  useShortcuts,
 } from "./components/shortcut/shortcut";
+export {
+  ShortcutList,
+  type ShortcutListGroup,
+  type ShortcutListItem,
+  type ShortcutListProps,
+} from "./components/shortcut/shortcut-list";
 export {
   SideNav,
   SideNavGroup,
@@ -907,7 +915,13 @@ export {
   type TimeValue,
   toTime,
 } from "./lib/format";
-export { type Platform } from "./lib/shortcut";
+export {
+  isOverlayTarget,
+  isTypingTarget,
+  type OverlayRole,
+  type OverlayTargetOptions,
+  type Platform,
+} from "./lib/shortcut";
 export { type ActivityOptions, useActivity } from "./lib/use-activity";
 export { useMediaQuery } from "./lib/use-media-query";
 export { useNow } from "./lib/use-now";

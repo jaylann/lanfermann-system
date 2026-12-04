@@ -84,7 +84,8 @@ export function SearchField({
       field.current?.select();
     },
     // A disabled field cannot take the focus: its keys stay the browser's (⌘F finds on the page).
-    { enabled: shortcut !== undefined && !focused && !off },
+    // In a dialog the field stands in, the keys still reach it (`owner`).
+    { enabled: shortcut !== undefined && !focused && !off, owner: field },
   );
   return (
     <InputGroup data-slot="search-field" size={size} className={className}>

@@ -444,6 +444,48 @@ const german = {
       none: "Keine Daten",
     },
   },
+  shortcut: {
+    /**
+     * Written on the keys of a `Shortcut` (and of a menu row's `shortcut`) where a keyboard that
+     * is not Apple's prints a word: „Strg K“, „Entf“. An Apple keyboard's symbols (⌘ ⌥ ⌦) are
+     * no words and stay out of the table.
+     */
+    caps: {
+      ctrl: "Strg",
+      alt: "Alt",
+      delete: "Entf",
+      esc: "Esc",
+      space: "Leertaste",
+    },
+    /** What assistive tech hears for each key of a `Shortcut`: „Steuerung K“. */
+    names: {
+      /** ⌘, `mod` on an Apple keyboard. */
+      command: "Befehlstaste",
+      /** ⌃, `ctrl` on an Apple keyboard. */
+      control: "Control",
+      /** ⌥, `alt` on an Apple keyboard. */
+      option: "Wahltaste",
+      /** Strg, `mod` and `ctrl` on every other keyboard. */
+      ctrl: "Steuerung",
+      alt: "Alt",
+      shift: "Umschalttaste",
+      enter: "Eingabetaste",
+      esc: "Escape",
+      tab: "Tabulatortaste",
+      space: "Leertaste",
+      backspace: "Rücktaste",
+      delete: "Entfernen",
+      up: "Pfeil nach oben",
+      down: "Pfeil nach unten",
+      left: "Pfeil nach links",
+      right: "Pfeil nach rechts",
+      plus: "Plus",
+    },
+  },
+  shortcutList: {
+    /** Between two shortcuts that do the same: „J oder ↓“. */
+    or: "oder",
+  },
 };
 
 /** The shape of a table: what every language has to say. */
@@ -814,6 +856,37 @@ export const en: Messages = {
       danger: "Down",
       none: "No data",
     },
+  },
+  shortcut: {
+    caps: {
+      ctrl: "Ctrl",
+      alt: "Alt",
+      delete: "Del",
+      esc: "Esc",
+      space: "Space",
+    },
+    names: {
+      command: "Command",
+      control: "Control",
+      option: "Option",
+      ctrl: "Control",
+      alt: "Alt",
+      shift: "Shift",
+      enter: "Enter",
+      esc: "Escape",
+      tab: "Tab",
+      space: "Space",
+      backspace: "Backspace",
+      delete: "Delete",
+      up: "Up arrow",
+      down: "Down arrow",
+      left: "Left arrow",
+      right: "Right arrow",
+      plus: "Plus",
+    },
+  },
+  shortcutList: {
+    or: "or",
   },
 };
 
