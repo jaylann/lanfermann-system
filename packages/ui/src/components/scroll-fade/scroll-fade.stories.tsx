@@ -265,6 +265,8 @@ export const RingAtTheEdge: Story = {
     // An engine that does not know `scrollbar-color` draws its own bar: nothing to check there.
     const coloured = CSS.supports("scrollbar-color", "auto");
     const bar = () => getComputedStyle(box).getPropertyValue("scrollbar-color");
+    // The rail may still count as scrolling from being laid out: read the bar at rest after.
+    await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
     const resting = bar();
 
     await step("The first folder takes the focus, its outline whole", async () => {

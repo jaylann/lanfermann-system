@@ -89,4 +89,10 @@
       }
     }
   }
+  /* `scrollbar-color` is inherited: a box that scrolls inside a quiet one (a textarea that has
+     grown to its cap in a pane) keeps its own bar. No specificity, so a quiet box inside still
+     wins. */
+  :where([data-scroll-bar="quiet"] > *) {
+    scrollbar-color: auto;
+  }
 }
