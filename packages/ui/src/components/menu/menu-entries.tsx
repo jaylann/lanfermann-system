@@ -25,7 +25,8 @@ interface MenuEntryBase<Id extends string> {
   group?: string | number;
   /**
    * Only on a touch screen, which has no Cmd and Shift click: "Auswählen", to choose several.
-   * A rule whose group on either side holds only such rows is left out with them.
+   * Where a pointer hides such rows, a rule beside them goes too, so none stands first, last or
+   * twice.
    */
   touchOnly?: boolean;
   /**
@@ -180,7 +181,7 @@ function EntryRow<Id extends string>({
         <span
           id={reasonId}
           data-slot="menu-entries-reason"
-          className="max-w-64 text-sm text-fg-muted"
+          className="max-w-64 text-sm text-pretty text-fg-muted"
         >
           {reason}
         </span>
