@@ -279,18 +279,10 @@ export function SidebarBrand({
     ),
     children: (
       <>
-        <span data-slot="sidebar-brand-wordmark" className={cn("flex", leaves)}>
+        <span data-slot="sidebar-brand-wordmark" className={brandWordmark}>
           {wordmark}
         </span>
-        <span
-          data-slot="sidebar-brand-mark"
-          // In the symbols' column: as wide as a symbol, the mark centred in it.
-          className={cn(
-            "pointer-events-none absolute left-(--sidebar-pad) flex w-4 justify-center",
-            "opacity-0 transition-opacity spring-leave",
-            "in-data-rail:opacity-100 in-data-rail:delay-75 in-data-rail:spring-settle",
-          )}
-        >
+        <span data-slot="sidebar-brand-mark" className={brandMark}>
           {mark}
         </span>
       </>
@@ -360,6 +352,23 @@ export function SidebarContent({ className, children, ...props }: ComponentProps
 
 /** Text that leaves when the sidebar collapses to its rail, and comes back with it. */
 const leaves = "transition-opacity spring-settle in-data-rail:opacity-0 in-data-rail:spring-leave";
+
+/**
+ * The brand's word, which leaves on the rail as the entries' names do (`SidebarBrand`, and a
+ * `SidebarButton` with a `wordmark`).
+ */
+const brandWordmark = cn("flex", leaves);
+
+/**
+ * The brand's symbol, which comes in on the rail as the word leaves: a plain crossfade. It
+ * stands in the symbols' column, as wide as a symbol with the mark centred in it, placed on the
+ * row (which is positioned and centres it).
+ */
+const brandMark = cn(
+  "pointer-events-none absolute left-(--sidebar-pad) flex w-4 justify-center",
+  "opacity-0 transition-opacity spring-leave",
+  "in-data-rail:opacity-100 in-data-rail:delay-75 in-data-rail:spring-settle",
+);
 
 const groupTitle = [
   "relative flex h-7 w-full shrink-0 items-center overflow-hidden rounded-md text-left text-sm text-fg-muted",
@@ -605,11 +614,27 @@ function RowContent({
   iconMotion = "none",
   media,
   detail,
+  wordmark,
   children,
-}: RowParts & { children?: ReactNode }) {
+}: RowParts & {
+  /** A brand's word in place of the symbol and the name, which is then read but not shown. */
+  wordmark?: ReactNode;
+  children?: ReactNode;
+}) {
+  const brand = wordmark !== undefined;
   return (
-    <span className={cn(rowStrip, media !== undefined && rowStripMedia)}>
-      {media !== undefined ? (
+    <span className={cn(rowStrip, !brand && media !== undefined && rowStripMedia)}>
+      {brand ? (
+        <span
+          data-slot="sidebar-brand-wordmark"
+          // The word and the name are one thing, said once: by the name.
+          aria-hidden
+          // A word wider than the row is cut, not pushed into the chevrons.
+          className={cn(brandWordmark, "min-w-0 flex-1 overflow-hidden")}
+        >
+          {wordmark}
+        </span>
+      ) : media !== undefined ? (
         <span
           data-slot="sidebar-media"
           className="flex size-6 shrink-0 items-center justify-center transition-[scale] spring-seat group-active/row:spring-snap motion-safe:group-active/row:scale-92"
@@ -619,7 +644,7 @@ function RowContent({
       ) : icon ? (
         <Icon icon={icon} size={16} className={cn(rowSymbol, symbolMotion[iconMotion])} />
       ) : null}
-      <span data-slot="sidebar-label" className={rowLabel}>
+      <span data-slot="sidebar-label" className={brand ? "sr-only" : rowLabel}>
         {children}
       </span>
       {detail !== undefined && (
@@ -908,13 +933,30 @@ export type SidebarButtonProps = Omit<useRender.ComponentProps<"button">, "class
      * pointer, and stay parted while the menu is open. Takes the place of `detail`.
      */
     menu?: boolean;
+    /**
+     * The brand as a word: the row becomes the brand's, as a `SidebarBrand` is, for a
+     * workspace that is switched with a menu (Lanfermann's own, or a project's). The word
+     * stands where the symbol and the name stood, from where the entries' symbols start, and
+     * on the rail it gives its place to `mark`, the same crossfade. `children` stay the row's
+     * name: the word and the mark are not read, so assistive tech hears the name once (an
+     * `aria-label` may say more, „Arbeitsbereich: Lanfermann“), and the rail's tooltip shows
+     * it. `icon` and `media` are not shown then.
+     */
+    wordmark?: ReactNode;
+    /**
+     * With `wordmark`: the brand as a symbol, shown on the rail in the symbols' column (a
+     * `Logomark size={20}`, a project's icon). Without it, `media` stands there, so the rail
+     * never shows an empty row.
+     */
+    mark?: ReactNode;
   };
 
 /**
  * A row that is pressed instead of leading somewhere, for the header and the footer: the
  * workspace or the person, as the trigger of a `Menu`
  * (`<MenuTrigger render={<SidebarButton menu media={…}>…</SidebarButton>} />`). Not for the
- * list of places: those are `SidebarItem`s.
+ * list of places: those are `SidebarItem`s. With `wordmark` and `mark` it is the brand's row
+ * of a workspace switcher, where a `SidebarBrand` would only lead home.
  */
 export function SidebarButton({
   icon,
@@ -922,26 +964,38 @@ export function SidebarButton({
   media,
   detail,
   menu = false,
+  wordmark,
+  mark,
   render,
   className,
   children,
   ...props
 }: SidebarButtonProps) {
   const { rail } = useContext(SidebarLayoutContext);
+  const brand = wordmark !== undefined && wordmark !== null && wordmark !== false;
   const button = renderAs("button", render, {
     type: "button",
     ...props,
     "data-slot": "sidebar-button",
+    "data-brand": brand ? "" : undefined,
     className: cn(row, className),
     children: (
-      <RowContent
-        icon={icon}
-        iconMotion={iconMotion}
-        media={media}
-        detail={menu ? <UnfoldGlyph /> : detail}
-      >
-        {children}
-      </RowContent>
+      <>
+        <RowContent
+          icon={icon}
+          iconMotion={iconMotion}
+          media={media}
+          detail={menu ? <UnfoldGlyph /> : detail}
+          wordmark={brand ? wordmark : undefined}
+        >
+          {children}
+        </RowContent>
+        {brand ? (
+          <span data-slot="sidebar-brand-mark" aria-hidden className={brandMark}>
+            {mark ?? media}
+          </span>
+        ) : null}
+      </>
     ),
   });
   // On the rail only the symbol or the avatar is left, so the row names itself beside it, as an
