@@ -6,8 +6,12 @@ import {
   leanToward,
   type Motion,
   pillGive,
+  releaseVelocity,
   restingMotion,
+  restingMotion2,
+  tiltFor,
   trackMotion,
+  trackMotion2,
   travelStretch,
   withinRoom,
 } from "./inertia";
@@ -178,5 +182,34 @@ describe("leaning", () => {
     // With 3px of room it leans 3px, not the 5px it would.
     const cramped = leanShape(500, 100, 3);
     expect(cramped.shift + (cramped.stretch - 1) * 100).toBeCloseTo(3);
+  });
+});
+
+describe("a part carried in two directions", () => {
+  it("learns its speed from its moves, smoothed", () => {
+    let motion = restingMotion2(0, 0, 0);
+    for (let time = 8; time <= 80; time += 8) motion = trackMotion2(motion, time * 0.5, 0, time);
+    // 0.5px a ms is 500px/s; after ten moves the smoothing has nearly caught up.
+    expect(motion.vx).toBeGreaterThan(400);
+    expect(motion.vx).toBeLessThanOrEqual(500);
+    expect(motion.vy).toBe(0);
+  });
+
+  it("starts from rest after a pause", () => {
+    const moving = { x: 0, y: 0, time: 0, vx: 900, vy: 0 };
+    expect(trackMotion2(moving, 10, 0, 500).vx).toBeCloseTo(20);
+  });
+
+  it("leans with its speed across, up to a limit, and not when slow", () => {
+    expect(tiltFor(500)).toBeCloseTo(2.25);
+    expect(tiltFor(-500)).toBeCloseTo(-2.25);
+    expect(tiltFor(5000)).toBe(5);
+    expect(tiltFor(10)).toBe(0);
+  });
+
+  it("is thrown with the speed it was let go at, but not when it had stopped", () => {
+    const moving = { x: 0, y: 0, time: 1000, vx: 3000, vy: -200 };
+    expect(releaseVelocity(moving, 1010)).toEqual({ vx: 1200, vy: -200 });
+    expect(releaseVelocity(moving, 1500)).toEqual({ vx: 0, vy: 0 });
   });
 });

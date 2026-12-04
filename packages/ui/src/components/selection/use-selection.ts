@@ -52,6 +52,38 @@ export function itemAcross(
   return best?.id ?? null;
 }
 
+/**
+ * The item beside another in a layout of columns (a board), by where they stand: in the nearest
+ * column past its own, the item whose middle is closest to its middle in height (the first of
+ * two as close). `null` where there is no column that way. A `useSelection` that is given it as
+ * `beside` moves left and right by columns instead of through the order of the ids.
+ */
+export function itemBeside(
+  boxes: readonly ItemBox[],
+  from: string,
+  direction: "left" | "right",
+): string | null {
+  const start = boxes.find((box) => box.id === from);
+  if (!start) return null;
+  const beyond = boxes.filter((box) =>
+    direction === "right" ? box.left >= start.right - 1 : box.right <= start.left + 1,
+  );
+  if (beyond.length === 0) return null;
+  const edge =
+    direction === "right"
+      ? Math.min(...beyond.map((box) => box.left))
+      : Math.max(...beyond.map((box) => box.left));
+  const middle = (box: ItemBox) => (box.top + box.bottom) / 2;
+  let best: ItemBox | null = null;
+  for (const box of beyond) {
+    if (Math.abs(box.left - edge) > SAME_ROW) continue;
+    if (!best || Math.abs(middle(box) - middle(start)) < Math.abs(middle(best) - middle(start))) {
+      best = box;
+    }
+  }
+  return best?.id ?? null;
+}
+
 /** The ids from one to another, both included, in the order they are shown. */
 export function rangeOf(ids: readonly string[], from: string, to: string): string[] {
   const a = ids.indexOf(from);
@@ -201,6 +233,12 @@ export type UseSelectionOptions = {
    * A layout without rows, such as a masonry of columns, brings its own.
    */
   across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
+  /**
+   * In a grid, the item left or right of another; the previous and the next id by default. A
+   * layout of columns (a board, whose ids run down one column after another) passes
+   * `itemBeside`, and an `across` that stays in the column.
+   */
+  beside?: (boxes: readonly ItemBox[], from: string, direction: "left" | "right") => string | null;
 };
 
 /**
@@ -339,6 +377,7 @@ export function useSelection({
   mode = "select",
   openOnClick = mode === "browse",
   across = itemAcross,
+  beside,
 }: UseSelectionOptions): Selection {
   const browse = mode === "browse";
   const [own, setOwn] = useState<readonly string[]>(defaultSelected);
@@ -492,9 +531,11 @@ export function useSelection({
       case "ArrowUp":
         return layout === "grid" ? across(boxes(), id, "up") : (ids[index - 1] ?? null);
       case "ArrowRight":
-        return layout === "grid" ? (ids[index + 1] ?? null) : null;
+        if (layout !== "grid") return null;
+        return beside ? beside(boxes(), id, "right") : (ids[index + 1] ?? null);
       case "ArrowLeft":
-        return layout === "grid" ? (ids[index - 1] ?? null) : null;
+        if (layout !== "grid") return null;
+        return beside ? beside(boxes(), id, "left") : (ids[index - 1] ?? null);
       case "Home":
         return ids[0] ?? null;
       case "End":

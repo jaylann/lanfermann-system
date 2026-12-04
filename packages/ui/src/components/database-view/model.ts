@@ -1,0 +1,561 @@
+/**
+ * What a `DatabaseView` does with its records, without React: which are shown and in what order,
+ * how they fall into groups, and how a change is written into them. Pure, so every rule is tested
+ * on its own (`model.test.ts`).
+ */
+import type {
+  DatabaseChange,
+  DatabaseFilter,
+  DatabaseGroup,
+  DatabaseItem,
+  DatabaseOption,
+  DatabasePerson,
+  DatabasePlace,
+  DatabaseProperty,
+  DatabaseSort,
+  DatabaseValue,
+  DatabaseViewConfig,
+} from "./types";
+
+/** The key of the group of records whose property is empty („Ohne Status“). */
+export const NO_VALUE = "__none__";
+
+/** A group's key: the value it stands for, or `NO_VALUE`. */
+export function groupKey(value: string | null): string {
+  return value ?? NO_VALUE;
+}
+
+export function propertyById(
+  properties: readonly DatabaseProperty[],
+  id: string | null | undefined,
+): DatabaseProperty | undefined {
+  return id == null ? undefined : properties.find((property) => property.id === id);
+}
+
+export function optionById(
+  property: DatabaseProperty | undefined,
+  id: string | null | undefined,
+): DatabaseOption | undefined {
+  if (!property || id == null || !("options" in property)) return undefined;
+  return property.options.find((option) => option.id === id);
+}
+
+export function personById(
+  property: DatabaseProperty | undefined,
+  id: string | null | undefined,
+): DatabasePerson | undefined {
+  if (!property || id == null || property.type !== "person") return undefined;
+  return property.people.find((person) => person.id === id);
+}
+
+/** The ids a choice or person value holds: none, one or several. */
+export function valuesOf(value: DatabaseValue | undefined): string[] {
+  if (typeof value === "string") return value === "" ? [] : [value];
+  if (Array.isArray(value)) return value.filter((id): id is string => typeof id === "string");
+  return [];
+}
+
+/** Whether a value says nothing. `false` is a value: a checkbox that is not ticked. */
+export function isEmpty(value: DatabaseValue | undefined): boolean {
+  if (value === null || value === undefined || value === "") return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value === "number" && Number.isNaN(value);
+}
+
+/** Whether a property holds several values at once. */
+export function holdsSeveral(property: DatabaseProperty): boolean {
+  return property.type === "multiSelect" || (property.type === "person" && !!property.multiple);
+}
+
+/** Whether a view can be grouped by a property: its values are options or people. */
+export function canGroupBy(property: DatabaseProperty | undefined): boolean {
+  return (
+    property?.type === "status" ||
+    property?.type === "select" ||
+    property?.type === "multiSelect" ||
+    property?.type === "person"
+  );
+}
+
+/** The properties a view shows on its rows or cards, in order. */
+export function shownProperties(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+): DatabaseProperty[] {
+  if (view.shown) {
+    return view.shown.flatMap((id) => {
+      const property = propertyById(properties, id);
+      return property ? [property] : [];
+    });
+  }
+  return properties.filter((property) => property.id !== view.groupBy);
+}
+
+/** Lower case, without accents: „Größe“ is found by „grosse“ as by „größe“. */
+function folded(text: string): string {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").toLowerCase();
+}
+
+/** The words a record can be found by: its title, its texts, the names of its options and people. */
+function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
+  const words = [item.title];
+  for (const property of properties) {
+    const value = item.values[property.id];
+    switch (property.type) {
+      case "text":
+      case "url":
+        if (typeof value === "string") words.push(value);
+        break;
+      case "status":
+      case "select":
+      case "multiSelect":
+        for (const id of valuesOf(value)) words.push(optionById(property, id)?.label ?? "");
+        break;
+      case "person":
+        for (const id of valuesOf(value)) words.push(personById(property, id)?.name ?? "");
+        break;
+      default:
+        break;
+    }
+  }
+  return folded(words.join("\n"));
+}
+
+/** Whether a record is found by what was typed into the search: every word of it, anywhere. */
+export function matchesQuery(
+  item: DatabaseItem,
+  properties: readonly DatabaseProperty[],
+  query: string,
+): boolean {
+  const terms = folded(query).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const words = wordsOf(item, properties);
+  return terms.every((term) => words.includes(term));
+}
+
+/** Whether a record passes every filter: its property holds one of the filter's values. */
+export function matchesFilters(
+  item: DatabaseItem,
+  properties: readonly DatabaseProperty[],
+  filters: readonly DatabaseFilter[],
+): boolean {
+  return filters.every((filter) => {
+    if (filter.values.length === 0) return true;
+    const property = propertyById(properties, filter.property);
+    if (!property) return true;
+    const value = item.values[property.id];
+    if (property.type === "checkbox") return filter.values.includes(value === true);
+    if (isEmpty(value)) return filter.values.includes(null);
+    const held = valuesOf(value);
+    return filter.values.some((wanted) => typeof wanted === "string" && held.includes(wanted));
+  });
+}
+
+const collators = new Map<string, Intl.Collator>();
+function collator(locale: string): Intl.Collator {
+  let found = collators.get(locale);
+  if (!found) {
+    found = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+    collators.set(locale, found);
+  }
+  return found;
+}
+
+/** What a record is sorted by: a number or a string, `undefined` when it is empty. */
+function sortKey(
+  item: DatabaseItem,
+  property: DatabaseProperty | "title",
+): number | string | undefined {
+  if (property === "title") return item.title === "" ? undefined : item.title;
+  const value = item.values[property.id];
+  switch (property.type) {
+    case "status":
+    case "select":
+    case "multiSelect": {
+      const first = valuesOf(value)[0];
+      const index = property.options.findIndex((option) => option.id === first);
+      return index === -1 ? undefined : index;
+    }
+    case "person": {
+      const first = valuesOf(value)[0];
+      return personById(property, first)?.name;
+    }
+    case "checkbox":
+      return value === true ? 1 : 0;
+    case "number":
+      return typeof value === "number" && !Number.isNaN(value) ? value : undefined;
+    case "date":
+    case "text":
+    case "url":
+      return typeof value === "string" && value !== "" ? value : undefined;
+    default: {
+      const never: never = property;
+      return never;
+    }
+  }
+}
+
+/**
+ * The records in a view's order: by its sort (stable, the empty ones last whichever way), or as
+ * they are given where it has none.
+ */
+export function sortItems(
+  items: readonly DatabaseItem[],
+  properties: readonly DatabaseProperty[],
+  sort: DatabaseSort | null | undefined,
+  locale = "de",
+): DatabaseItem[] {
+  if (!sort) return [...items];
+  const property = sort.property === "title" ? "title" : propertyById(properties, sort.property);
+  if (!property) return [...items];
+  const order = sort.direction === "desc" ? -1 : 1;
+  const compare = collator(locale);
+  const keyed = items.map((item, index) => ({ item, index, key: sortKey(item, property) }));
+  keyed.sort((a, b) => {
+    if (a.key === undefined || b.key === undefined) {
+      if (a.key === b.key) return a.index - b.index;
+      return a.key === undefined ? 1 : -1;
+    }
+    const by =
+      typeof a.key === "number" && typeof b.key === "number"
+        ? a.key - b.key
+        : compare.compare(String(a.key), String(b.key));
+    return by === 0 ? a.index - b.index : by * order;
+  });
+  return keyed.map(({ item }) => item);
+}
+
+/**
+ * The records a view shows, in its order: those that pass its filters and the search. `kept`
+ * names records that stay whatever the filters say: one just made in a filtered view does not
+ * vanish under the hand that made it.
+ */
+export function visibleItems(
+  items: readonly DatabaseItem[],
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "filters" | "sort">,
+  query = "",
+  kept: ReadonlySet<string> = new Set(),
+  locale = "de",
+): DatabaseItem[] {
+  const filters = view.filters ?? [];
+  const passing = items.filter(
+    (item) =>
+      kept.has(item.id) ||
+      (matchesFilters(item, properties, filters) && matchesQuery(item, properties, query)),
+  );
+  return sortItems(passing, properties, view.sort, locale);
+}
+
+/** A group of a view as it is shown: its records, and what it stands for. */
+export type DatabaseSection = {
+  key: string;
+  /** `null` for a view that is not grouped: one run of every record. */
+  group: DatabaseGroup | null;
+  option?: DatabaseOption;
+  person?: DatabasePerson;
+  items: DatabaseItem[];
+};
+
+/** The groups a property makes, in order: the empty one first, then each option or person. */
+export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "items">[] {
+  const none = { key: NO_VALUE, group: { property: property.id, value: null } };
+  if ("options" in property) {
+    return [
+      none,
+      ...property.options.map((option) => ({
+        key: groupKey(option.id),
+        group: { property: property.id, value: option.id },
+        option,
+      })),
+    ];
+  }
+  if (property.type === "person") {
+    return [
+      none,
+      ...property.people.map((person) => ({
+        key: groupKey(person.id),
+        group: { property: property.id, value: person.id },
+        person,
+      })),
+    ];
+  }
+  return [];
+}
+
+/**
+ * The groups of a view, each with its records in the view's order. A record that holds several
+ * values stands in each of their groups. The group of empty records shows only while it holds
+ * any; `keepEmpty` keeps the other empty groups (a board's columns), else they are left out (a
+ * list). Hidden groups are left out and given apart, for the menu that shows them again.
+ */
+export function sectionsOf(
+  visible: readonly DatabaseItem[],
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+  { keepEmpty = false }: { keepEmpty?: boolean } = {},
+): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
+  const property = propertyById(properties, view.groupBy);
+  if (!property || !canGroupBy(property)) {
+    return { sections: [{ key: "all", group: null, items: [...visible] }], hidden: [] };
+  }
+  const all = groupsOf(property).map((section) => ({ ...section, items: [] as DatabaseItem[] }));
+  const byKey = new Map(all.map((section) => [section.key, section]));
+  for (const item of visible) {
+    const held = valuesOf(item.values[property.id]);
+    const keys = held.length === 0 ? [NO_VALUE] : held.map(groupKey);
+    for (const key of new Set(keys)) byKey.get(key)?.items.push(item);
+  }
+  const hiddenKeys = new Set(view.hiddenGroups ?? []);
+  const shown = all.filter(
+    (section) => section.items.length > 0 || (keepEmpty && section.key !== NO_VALUE),
+  );
+  return {
+    sections: shown.filter((section) => !hiddenKeys.has(section.key)),
+    hidden: all.filter((section) => hiddenKeys.has(section.key)),
+  };
+}
+
+/**
+ * A record with a group's value written into it. One value is replaced; of several, the one it
+ * came `from` (if any) gives way to the new one, and the empty group (`null`) takes `from` away,
+ * or all of them where it came from no group.
+ */
+export function withGroupValue(
+  item: DatabaseItem,
+  property: DatabaseProperty,
+  from: string | null | undefined,
+  to: string | null,
+): DatabaseItem {
+  let value: DatabaseValue;
+  if (holdsSeveral(property)) {
+    const held = valuesOf(item.values[property.id]);
+    if (to === null) {
+      value = from == null ? [] : held.filter((id) => id !== from);
+    } else {
+      // The new value takes the old one's place, so a card keeps the order of its people.
+      const at = from == null ? -1 : held.indexOf(from);
+      const next = held.filter((id) => id !== to && id !== from);
+      next.splice(at === -1 ? next.length : Math.min(at, next.length), 0, to);
+      value = next;
+    }
+  } else {
+    value = to;
+  }
+  return { ...item, values: { ...item.values, [property.id]: value } };
+}
+
+/**
+ * The values a new record in a view starts with: its group's, and the one value of each filter
+ * that names exactly one, so the record shows where it was made.
+ */
+export function valuesForNew(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "filters">,
+  group: DatabaseGroup | null,
+  defaults: Readonly<Record<string, DatabaseValue>> = {},
+): Record<string, DatabaseValue> {
+  let item: DatabaseItem = { id: "", title: "", values: { ...defaults } };
+  for (const filter of view.filters ?? []) {
+    const property = propertyById(properties, filter.property);
+    if (!property || filter.values.length !== 1) continue;
+    const [wanted] = filter.values;
+    if (property.type === "checkbox" && typeof wanted === "boolean") {
+      item = { ...item, values: { ...item.values, [property.id]: wanted } };
+    } else if (typeof wanted === "string" && canGroupBy(property)) {
+      item = withGroupValue(item, property, undefined, wanted);
+    }
+  }
+  if (group) {
+    const property = propertyById(properties, group.property);
+    if (property) item = withGroupValue(item, property, undefined, group.value);
+  }
+  return { ...item.values };
+}
+
+/** The neighbours of a place in a run of ids that does not hold what is moved there. */
+export function placeAt(ids: readonly string[], index: number): DatabasePlace {
+  const at = Math.max(0, Math.min(index, ids.length));
+  return { after: ids[at - 1] ?? null, before: ids[at] ?? null, index: at };
+}
+
+/** A step of a record moved with Alt and an arrow (or Home and End). */
+export type KeyStep = "up" | "down" | "left" | "right" | "top" | "bottom";
+
+/**
+ * Where a record moved with the keys lands: its group and its place among the others there,
+ * counted without it. In a list (`vertical`) the groups follow each other, so a step past a
+ * group's edge goes into the next one; on a board (`horizontal`) up and down stay in the column
+ * and left and right go to the next column, at the same height where it can. `null` at the edge.
+ */
+export function stepTarget(
+  sections: readonly { key: string; ids: readonly string[] }[],
+  from: { section: string; id: string },
+  step: KeyStep,
+  layout: "vertical" | "horizontal",
+): { section: string; index: number } | null {
+  const at = sections.findIndex((section) => section.key === from.section);
+  const here = sections[at];
+  if (!here) return null;
+  const position = here.ids.indexOf(from.id);
+  if (position === -1) return null;
+  const others = here.ids.length - 1;
+  switch (step) {
+    case "top":
+      return position === 0 ? null : { section: here.key, index: 0 };
+    case "bottom":
+      return position === others ? null : { section: here.key, index: others };
+    case "up": {
+      if (position > 0) return { section: here.key, index: position - 1 };
+      const previous = layout === "vertical" ? sections[at - 1] : undefined;
+      return previous ? { section: previous.key, index: previous.ids.length } : null;
+    }
+    case "down": {
+      if (position < others) return { section: here.key, index: position + 1 };
+      const next = layout === "vertical" ? sections[at + 1] : undefined;
+      return next ? { section: next.key, index: 0 } : null;
+    }
+    case "left":
+    case "right": {
+      if (layout === "vertical") return null;
+      const beside = sections[at + (step === "left" ? -1 : 1)];
+      return beside ? { section: beside.key, index: Math.min(position, beside.ids.length) } : null;
+    }
+    default: {
+      const never: never = step;
+      return never;
+    }
+  }
+}
+
+/** Where in the full array a block lands: after `after`, else before `before`, else at `fallback`. */
+function landing(rest: readonly DatabaseItem[], place: DatabasePlace, fallback: number): number {
+  if (place.after !== null) {
+    const at = rest.findIndex((item) => item.id === place.after);
+    if (at !== -1) return at + 1;
+  }
+  if (place.before !== null) {
+    const at = rest.findIndex((item) => item.id === place.before);
+    if (at !== -1) return at;
+  }
+  return Math.max(0, Math.min(fallback, rest.length));
+}
+
+function sameValue(a: DatabaseValue | undefined, b: DatabaseValue | undefined): boolean {
+  if (isEmpty(a) && isEmpty(b)) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const x = valuesOf(a);
+    const y = valuesOf(b);
+    return x.length === y.length && x.every((id, index) => id === y[index]);
+  }
+  return a === b;
+}
+
+/** The records with a change written into them: what the page is asked to keep. */
+export function applyChange(
+  items: readonly DatabaseItem[],
+  change: DatabaseChange,
+  properties: readonly DatabaseProperty[],
+): DatabaseItem[] {
+  switch (change.type) {
+    case "create": {
+      const rest = items.filter((item) => item.id !== change.item.id);
+      const at = landing(rest, change.place, rest.length);
+      return [...rest.slice(0, at), change.item, ...rest.slice(at)];
+    }
+    case "update": {
+      const ids = new Set(change.ids);
+      return items.map((item) =>
+        ids.has(item.id)
+          ? {
+              ...item,
+              title: change.patch.title ?? item.title,
+              values: change.patch.values
+                ? { ...item.values, ...change.patch.values }
+                : item.values,
+            }
+          : item,
+      );
+    }
+    case "delete": {
+      const ids = new Set(change.ids);
+      return items.filter((item) => !ids.has(item.id));
+    }
+    case "move": {
+      const ids = new Set(change.ids);
+      const property = change.group ? propertyById(properties, change.group.property) : undefined;
+      const from = new Map(change.from?.map(({ id, group }) => [id, group.value]));
+      const first = items.findIndex((item) => ids.has(item.id));
+      const moved = change.ids.flatMap((id) => {
+        const item = items.find((candidate) => candidate.id === id);
+        if (!item) return [];
+        if (!property || !change.group) return [item];
+        return [withGroupValue(item, property, from.get(id), change.group.value)];
+      });
+      const rest = items.filter((item) => !ids.has(item.id));
+      const before =
+        first === -1
+          ? rest.length
+          : items.slice(0, first).filter((item) => !ids.has(item.id)).length;
+      const at = landing(rest, change.place, before);
+      return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+    }
+    default: {
+      const never: never = change;
+      return never;
+    }
+  }
+}
+
+/**
+ * Whether the records already show a change: the page has written it in. A view keeps a change
+ * it made on top of the records until they show it, so it never flickers back while the page
+ * saves; it is asked of the records, not of their identity, so the page loading them again with
+ * the old state does not count.
+ */
+export function reflects(
+  items: readonly DatabaseItem[],
+  change: DatabaseChange,
+  properties: readonly DatabaseProperty[],
+): boolean {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  switch (change.type) {
+    case "create":
+      return byId.has(change.item.id);
+    case "delete":
+      return change.ids.every((id) => !byId.has(id));
+    case "update":
+      return change.ids.every((id) => {
+        const item = byId.get(id);
+        if (!item) return true;
+        if (change.patch.title !== undefined && item.title !== change.patch.title) return false;
+        return Object.entries(change.patch.values ?? {}).every(([key, value]) =>
+          sameValue(item.values[key], value),
+        );
+      });
+    case "move": {
+      if (!change.ids.every((id) => byId.has(id))) return false;
+      const property = change.group ? propertyById(properties, change.group.property) : undefined;
+      const inGroup = (item: DatabaseItem) => {
+        if (!property || !change.group) return true;
+        const held = valuesOf(item.values[property.id]);
+        return change.group.value === null ? held.length === 0 : held.includes(change.group.value);
+      };
+      if (!change.ids.every((id) => inGroup(byId.get(id)!))) return false;
+      const { after, before } = change.place;
+      if (after === null && before === null) return true;
+      const run = items.filter(inGroup).map((item) => item.id);
+      const start = run.indexOf(change.ids[0] ?? "");
+      if (start === -1) return false;
+      const block = run.slice(start, start + change.ids.length);
+      if (block.some((id, index) => id !== change.ids[index])) return false;
+      if (after !== null && run[start - 1] !== after) return false;
+      if (before !== null && run[start + change.ids.length] !== before) return false;
+      return true;
+    }
+    default: {
+      const never: never = change;
+      return never;
+    }
+  }
+}
