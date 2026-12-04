@@ -158,6 +158,60 @@ What the app provides, and what it gets:
 - **Density:** controls are compact by default; `data-density="comfortable"` on `<html>` or on a
   subtree gives the larger set.
 
+### What is in it
+
+Everything below comes from `@lanfermann/ui`. The components stand by the matter each is made
+of, as `packages/ui/DESIGN.md` sorts them under "What exists"; every one has its entry there and
+its stories in the workshop. A compound part is named by its root: `Menu` stands for
+`MenuTrigger`, `MenuContent`, `MenuItem` and the rest.
+
+- **Panel**, ground and content: `Text`, `Muted`, `Heading`, `Link`, `BreakAt`, `Separator`,
+  `Badge`, `Alert`, `Avatar`, `AvatarGroup`, `Icon`, `IconTile`, `Spinner`, `Field`, `Fieldset`,
+  `Form`, `Table`, `Ground`, `Wordmark`, `Logomark`, `Code`, `CodeBlock`, `CodeBlockLive`,
+  `CodeTabs`, `Container`, `Section`, `Seam`, `SiteFooter`, `Prose`, `AnchorHeading`, `Callout`,
+  `Quote`, `Figure`, `Breadcrumbs`, `BreadcrumbEllipsis`, `SideNav`, `SideNavTree`,
+  `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`, `Sidebar`,
+  `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`, `Skeleton`,
+  `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `RollingNumber`,
+  `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`, `DetailPane`,
+  `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`, `ReflowGridSkeleton`,
+  `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`, `Shimmer`, `Grow`,
+  `Trace`, `TraceSummary`, `Message`, `Conversation`, `Sources`, `Attachment`, `FileGrid`,
+  `FileKindSymbol`, `FileThumb`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`,
+  `EditableName`, `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
+- **Charts**, panels as well: `TimeSeriesChart`, `BarChart`, `BarList`, `Sparkline`,
+  `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `Bullet`,
+  `Waterfall`, `Dumbbell`, `Sankey`.
+- **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
+  `SegmentedControl`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`, `SelectField`, `Kbd`,
+  `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`, `CheckboxCard`,
+  `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`, `DockStack`.
+- **Socket**, anything that takes a value: `Input`, `TextField`, `InputGroup`, `SearchField`,
+  `Textarea`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,
+  `SecretField`, `StoredSecretField`, `CopyField`, `ColorField`, `ColorSwatch`, `PromptInput`,
+  `Checkbox`, `CheckboxGroup`, `Radio`, `Switch`, `Slider`, `Progress`, `Meter`, `FileUpload`.
+- **Sheet**, anything temporary: `Menu`, `MenuEntries`, `ContextMenu`, `Popover`, `HoverCard`,
+  `Tooltip`, `Dialog`, `AlertDialog`, `ChoiceDialog`, `ConfirmDialog`, `Drawer`, `Command`,
+  `NavigationMenu`, `SiteHeader`, `Toaster`, the consent banner (`ConsentProvider`,
+  `ConsentGate`, `ConsentEmbed`, `ConsentSettingsTrigger`); `Card`, `EmptyCard` and `CtaMessage`
+  are sheets that rest.
+- **Around the app:** `ThemeScript`, `LocaleProvider`, `TooltipProvider`, `ShortcutProvider`.
+- **Hooks:** `useTheme`, `useThemeNames`, `useLocale`, `useGround`, `useGroundMode`,
+  `useMediaQuery`, `useNow`, `useActivity`, `usePlatform`, `useShortcut`, `useShortcuts`,
+  `useSelection`, `useDropTarget`, `useItemDrag`, `useScrollEdges`, `useToasterLift`,
+  `useConsent`, `useConversation`, `useDatabaseView`.
+- **Functions:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`, `containerVariants`,
+  `reflowGridColumns`, `toast`, `formatNumber`, `formatMoney`, `formatPercent`, `formatDate`,
+  `formatRelativeTime`, `formatFileSize`, `getMessages`, `parseConsent`, `weekByHour`, the heat
+  scale (`heatStepOf`, `heatStepColor` and the rest), `readClipboard`, `writeClipboard`,
+  `contrastRatio`, `springs`.
+
+The package has four entries: `@lanfermann/ui`, and for decks `@lanfermann/ui/slides`,
+`@lanfermann/ui/slides/catalog` (every slide part with its doc comment, its props and an
+example, as data) and `@lanfermann/ui/slides/player`. Beside them stand the stylesheets
+(`styles.css`, `slides.css`, `slides/player.css`), the prebuilt player (`slides/player/*`) and
+the logo files (`brand/*`, which are not under the MIT license: `TRADEMARK.md`).
+
 ### Slides
 
 The parts of a deck are a second entry, so an app that shows none does not load them. Import the
@@ -259,15 +313,15 @@ import { LocaleProvider } from "@lanfermann/ui";
 A label or a `locale` passed to a component still wins. Server-safe parts (`Stat`, `Steps`,
 `Callout`, `Link` and the like) follow the provider too, for the words they render as text, for
 their default names (`Chip`'s remove key, the `Breadcrumbs`, `Pager` and `CursorPager` landmarks,
-the link of an `AnchorHeading`, a `FileThumbStack`) and for the figures of `Bullet` and `Funnel`. A Server
-Component that wants a word of its own passes it as before, from `getMessages(locale)` if it likes.
-`Shortcut` (and with it a `MenuItem`'s `shortcut` and a `ShortcutList`) writes the keys of a
-keyboard that is not Apple's in the provider's language, Strg and Entf or Ctrl and Del, and names
-every key in it for assistive tech; ⌘ and the other symbols of an Apple keyboard stay as they are.
-It takes a `locale` of its own as well.
-`Combobox` and `Command` compare what is typed in the provider's language, and in the machine's
-without a provider. A chart takes its own words as `words` (`<BarChart words={{ chart: "Chart" }} />`)
-where one chart is worded without a provider. The typed date fields read and write the format of
+the link of an `AnchorHeading`, a `FileThumbStack`) and for the figures of `Bullet` and `Funnel`.
+A Server Component that wants a word of its own passes it as before, from `getMessages(locale)`
+if it likes. `Shortcut` (and with it a `MenuItem`'s `shortcut` and a `ShortcutList`) writes the
+keys of a keyboard that is not Apple's in the provider's language, Strg and Entf or Ctrl and Del,
+and names every key in it for assistive tech; ⌘ and the other symbols of an Apple keyboard stay
+as they are. It takes a `locale` of its own as well. `Combobox` and `Command` compare what is
+typed in the provider's language, and in the machine's without a provider. A chart takes its own
+words as `words` (`<BarChart words={{ chart: "Chart" }} />`) where one chart is worded without a
+provider, and a `SearchDock` does the same. The typed date fields read and write the format of
 the language: 30.11.2026 in German, 11/30/2026 (month first, also 11/30, 11-30-2026 and "11/14 to
 11/30") in English, where a date with dots is not read. A time is on the field's own clock in
 both (`hourCycle`, 24 hours by default), and what is submitted stays the ISO value. `DateField`,
@@ -398,7 +452,9 @@ In this repository the tool runs from its source folder after `bun run build`
    UI parts.
 3. `<name>.stories.tsx` beside it, and an export in `packages/ui/src/index.ts`. A slide part
    lives in `packages/ui/src/slides/<name>/` instead and is exported from `src/slides/index.ts`
-   (`.claude/rules/slides.md`).
+   (`.claude/rules/slides.md`). Give a component its entry in `packages/ui/DESIGN.md` under "What
+   exists", its place in the table of matters there, and its name under
+   [What is in it](#what-is-in-it) above.
 4. Give it a `Keyboard` story with a `play` function for its keyboard path.
 5. Look at it: `bun run build-storybook`, then the capture script, on all four grounds, in the
    three engines and at phone width. Then `bun run test:stories` and `bun run visual:check`.
