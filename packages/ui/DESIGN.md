@@ -1079,13 +1079,17 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **SaveBar** is the bar at the foot of a form or a pane while what is typed differs from what is
   stored: „Ungespeicherte Änderungen“, Discard and Save. It is `sticky` at the foot of the box that
   scrolls and there only while `dirty`: its place opens on `settle` while it rises and fades in as
-  the `ActionBar` does (`action-bar-motion`), and it fades out before its place folds. Hidden it is
-  inert and takes no room. Save is the form's submit key (or the one named by `form`, or calls
-  `onSave`), so Enter in a field and a Server Action keep their path; `pending` spins Save and
-  refuses Discard, and both keep the focus. The message is said once, politely, from a status
-  outside the bar, and when the bar leaves with the focus on one of its keys the focus goes back to
-  the field it came from. It is cut as the `ActionBar`'s dock, as wide as the form and 12px above
-  the foot; `variant="band"` is a flat strip under a hairline (pending Justin, see Decisions).
+  the `ActionBar` does (`action-bar-motion`), and it fades out before its place folds. The place
+  clips only while it is shut or moving, so at rest the dock's shadow is whole. Hidden it is inert
+  and takes no room (a gap of the box around it stays). Save is the form's submit key (or the one
+  named by `form`, or calls `onSave`), so Enter in a field and a Server Action keep their path;
+  while the bar is hidden, Enter in a field submits nothing. `pending` spins Save and refuses
+  Discard, and both keep the focus. The message is said once, politely, from a status outside the
+  bar, and when the bar leaves with the focus on one of its keys the focus goes back to what had it
+  before, or to the form's first field. In a box that fades at its edges (a `StickyDetailPane`) the
+  foot does not fade while the bar shows. It is cut as the `ActionBar`'s dock, as wide as the form
+  and 12px above the foot (above the home indicator at the window's foot); `variant="band"` is a
+  flat strip under a hairline (pending Justin, see Decisions).
 - **Stat** is a figure: what it is (small, muted), the figure (24px, tabular digits, never
   broken over two lines) and how it changed. Several stand in a **StatGroup**: one row with
   hairlines only between the figures (the grid clips the ones before the first of each line),

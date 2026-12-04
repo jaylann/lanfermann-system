@@ -2,11 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 
-import { Card, CardBar } from "@/components/card/card";
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
 import { Form } from "@/components/form/form";
 import { Heading } from "@/components/heading/heading";
 import { Switch } from "@/components/switch/switch";
 import { TextField } from "@/components/text-field/text-field";
+import { Timeline, TimelineItem } from "@/components/timeline/timeline";
 import { cn } from "@/lib/cn";
 
 import { SaveBar, type SaveBarProps } from "./save-bar";
@@ -51,39 +53,26 @@ const FIELDS: readonly (keyof Profile)[] = ["name", "email", "phone", "street", 
 
 const same = (a: Profile, b: Profile) => FIELDS.every((key) => a[key] === b[key]);
 
-type ProfileCardProps = {
+type Saving = {
   /** The form as it stands when the story opens. */
   start?: Profile;
   /** Saving has begun and does not end: the bar as it stands while the server is asked. */
   saving?: boolean;
-  /** All the fields, more than the card has room for: they scroll under the bar. */
-  long?: boolean;
-  variant?: SaveBarProps["variant"];
-  description?: ReactNode;
+  /** Told that the form was submitted. */
+  onSubmit?: () => void;
   /** Told what was saved, once the stand-in server has taken it. */
   onSaved?: (profile: Profile) => void;
-  className?: string;
 };
 
-/**
- * The profile of a business on one card, changed in place. The page keeps what is stored and
- * what is typed; the bar shows while they differ, and Save submits the form.
- */
-function ProfileCard({
-  start = STORED,
-  saving = false,
-  long = false,
-  variant,
-  description,
-  onSaved,
-  className,
-}: ProfileCardProps) {
+/** What the page keeps: what is stored and what is typed. The bar shows while they differ. */
+function useProfile({ start = STORED, saving = false, onSubmit, onSaved }: Saving) {
   const [stored, setStored] = useState(STORED);
   const [draft, setDraft] = useState(start);
   const [pending, setPending] = useState(saving);
   const set = (key: keyof Profile) => (value: string | boolean) =>
     setDraft((now) => ({ ...now, [key]: value }));
   const save = () => {
+    onSubmit?.();
     setPending(true);
     // Stands in for the server.
     setTimeout(() => {
@@ -92,7 +81,89 @@ function ProfileCard({
       onSaved?.(draft);
     }, 600);
   };
+  return {
+    draft,
+    set,
+    save,
+    pending,
+    dirty: !same(draft, stored),
+    discard: () => setDraft(stored),
+  };
+}
 
+/** The fields of the profile; `long` adds the address, more than a short card has room for. */
+function ProfileFields({
+  draft,
+  set,
+  long,
+}: {
+  draft: Profile;
+  set: (key: keyof Profile) => (value: string | boolean) => void;
+  long: boolean;
+}) {
+  return (
+    <>
+      <TextField
+        name="name"
+        label="Name des Betriebs"
+        value={draft.name}
+        onValueChange={set("name")}
+      />
+      <TextField
+        name="email"
+        type="email"
+        label="E-Mail für Anfragen"
+        value={draft.email}
+        onValueChange={set("email")}
+      />
+      {long && (
+        <>
+          <TextField
+            name="phone"
+            type="tel"
+            label="Telefon"
+            value={draft.phone}
+            onValueChange={set("phone")}
+          />
+          <TextField
+            name="street"
+            label="Straße und Hausnummer"
+            value={draft.street}
+            onValueChange={set("street")}
+          />
+          <TextField
+            name="town"
+            label="Postleitzahl und Ort"
+            value={draft.town}
+            onValueChange={set("town")}
+          />
+        </>
+      )}
+      <label className="flex items-center gap-2.5 text-control text-fg-body">
+        <Switch checked={draft.notify} onCheckedChange={set("notify")} />
+        Neue Anfragen per E-Mail melden
+      </label>
+    </>
+  );
+}
+
+type ProfileCardProps = Saving & {
+  /** All the fields, more than the card has room for: they scroll under the bar. */
+  long?: boolean;
+  variant?: SaveBarProps["variant"];
+  description?: ReactNode;
+  className?: string;
+};
+
+/** The profile of a business on one card, changed in place; Save submits the form. */
+function ProfileCard({
+  long = false,
+  variant,
+  description,
+  className,
+  ...saving
+}: ProfileCardProps) {
+  const profile = useProfile(saving);
   return (
     <Card className={cn("w-[30rem] max-w-full", className)}>
       <CardBar>
@@ -103,51 +174,12 @@ function ProfileCard({
       {/* The box that scrolls when the card is short; the bar stands at its foot. */}
       <div className={cn("overflow-y-auto rounded-b-xl", long && "max-h-80")}>
         {/* Not named: two forms of the same name in one story would be two landmarks alike. */}
-        <Form onFormSubmit={save} className="px-5 pt-5 pb-1">
-          <TextField
-            name="name"
-            label="Name des Betriebs"
-            value={draft.name}
-            onValueChange={set("name")}
-          />
-          <TextField
-            name="email"
-            type="email"
-            label="E-Mail für Anfragen"
-            value={draft.email}
-            onValueChange={set("email")}
-          />
-          {long && (
-            <>
-              <TextField
-                name="phone"
-                type="tel"
-                label="Telefon"
-                value={draft.phone}
-                onValueChange={set("phone")}
-              />
-              <TextField
-                name="street"
-                label="Straße und Hausnummer"
-                value={draft.street}
-                onValueChange={set("street")}
-              />
-              <TextField
-                name="town"
-                label="Postleitzahl und Ort"
-                value={draft.town}
-                onValueChange={set("town")}
-              />
-            </>
-          )}
-          <label className="flex items-center gap-2.5 text-control text-fg-body">
-            <Switch checked={draft.notify} onCheckedChange={set("notify")} />
-            Neue Anfragen per E-Mail melden
-          </label>
+        <Form onFormSubmit={profile.save} className="px-5 pt-5 pb-1">
+          <ProfileFields draft={profile.draft} set={profile.set} long={long} />
           <SaveBar
-            dirty={!same(draft, stored)}
-            pending={pending}
-            onDiscard={() => setDraft(stored)}
+            dirty={profile.dirty}
+            pending={profile.pending}
+            onDiscard={profile.discard}
             variant={variant}
             description={description}
             className={variant === "band" ? "-mx-5 px-5" : undefined}
@@ -155,6 +187,68 @@ function ProfileCard({
         </Form>
       </div>
     </Card>
+  );
+}
+
+/** The list beside the pane. */
+const BUSINESSES: readonly string[] = [
+  "Bäckerei Kornprobst",
+  "Schreinerei Mustermann",
+  "Friseursalon Haarscharf",
+  "Elektro Wagner",
+];
+
+/**
+ * The profile in a `StickyDetailPane` beside the list of businesses, with what happened lately
+ * under the form, as a rule in the hub has its history under its settings.
+ */
+function ProfilePane() {
+  const profile = useProfile({ start: changed });
+  return (
+    <DetailPaneLayout open className="[--detail-pane-width:24rem]">
+      <Card>
+        <ul aria-label="Betriebe" className="flex flex-col divide-y divide-hairline">
+          {BUSINESSES.map((name, index) => (
+            <li
+              key={name}
+              aria-current={index === 0 ? "true" : undefined}
+              className={cn(
+                "px-5 py-3 text-control",
+                index === 0 ? "font-medium text-fg" : "text-fg-body",
+              )}
+            >
+              {name}
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <StickyDetailPane label="Profil des Betriebs">
+        <CardContent className="flex flex-col gap-6">
+          <Heading level={2} size="sub">
+            Bäckerei Kornprobst
+          </Heading>
+          <Form onFormSubmit={profile.save}>
+            <ProfileFields draft={profile.draft} set={profile.set} long />
+            <SaveBar dirty={profile.dirty} pending={profile.pending} onDiscard={profile.discard} />
+          </Form>
+          <div className="flex flex-col gap-3">
+            <Heading level={3} size="label">
+              Verlauf
+            </Heading>
+            <Timeline>
+              <TimelineItem time="Heute, 9:12">
+                Anfrage von Familie Berger beantwortet.
+              </TimelineItem>
+              <TimelineItem time="2. Dez.">
+                <strong>Maria Huber</strong> hat die Öffnungszeiten geändert.
+              </TimelineItem>
+              <TimelineItem time="28. Nov.">Telefonnummer geändert.</TimelineItem>
+              <TimelineItem time="14. Nov.">Profil angelegt.</TimelineItem>
+            </Timeline>
+          </div>
+        </CardContent>
+      </StickyDetailPane>
+    </DetailPaneLayout>
   );
 }
 
@@ -232,7 +326,22 @@ export const BandPhone: Story = {
   ),
 };
 
-/** What the test below hears from the stand-in server. */
+/**
+ * The hub's own case: in a `StickyDetailPane`, with the history under the form. The bar stands
+ * at the foot of the pane's scrolling card while the form goes on below it, and the card's
+ * foot does not fade while the bar shows there. Scrolled past the form, the bar stays at the
+ * form's end and the history passes on.
+ */
+export const InStickyDetailPane: Story = {
+  parameters: {
+    layout: "padded",
+    visual: { viewport: { width: 760, height: 520 }, clip: "viewport" },
+  },
+  render: () => <ProfilePane />,
+};
+
+/** What the tests below hear from the stand-in server. */
+const submitted = fn();
 const saved = fn();
 
 /**
@@ -242,8 +351,9 @@ const saved = fn();
  * leaves and the focus goes back to the field it came from. Discard puts the form back.
  */
 export const Keyboard: Story = {
-  render: () => <ProfileCard onSaved={saved} />,
+  render: () => <ProfileCard onSubmit={submitted} onSaved={saved} />,
   play: async ({ canvas, userEvent, step }) => {
+    submitted.mockClear();
     saved.mockClear();
     const email = canvas.getByLabelText("E-Mail für Anfragen");
     const notify = canvas.getByRole("switch", { name: "Neue Anfragen per E-Mail melden" });
@@ -254,6 +364,13 @@ export const Keyboard: Story = {
       notify.focus();
       await userEvent.tab();
       await expect(bar()?.contains(document.activeElement)).toBe(false);
+    });
+
+    await step("while nothing has changed, Enter in a field submits nothing", async () => {
+      email.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect(submitted).not.toHaveBeenCalled();
+      await expect(bar()).toHaveAttribute("inert");
     });
 
     await step("a change brings the bar, says so, and leaves the focus in the field", async () => {
@@ -278,6 +395,7 @@ export const Keyboard: Story = {
 
     await step("Enter on Save submits the form, and Discard waits meanwhile", async () => {
       await userEvent.keyboard("{Enter}");
+      await expect(submitted).toHaveBeenCalledTimes(1);
       await waitFor(() =>
         expect(canvas.getByRole("button", { name: "Speichern" })).toHaveAttribute(
           "aria-busy",

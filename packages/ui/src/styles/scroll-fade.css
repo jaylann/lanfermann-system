@@ -55,4 +55,9 @@
   [data-scroll-fade][data-overflow~="end"]:not([data-fade-edges="start"]) {
     --scroll-fade-end: var(--scroll-fade-size, 2.5rem);
   }
+  /* While a `SaveBar` shows at the foot of a box that scrolls, that foot is the bar, which
+     must not fade: the end goes without its fade until the bar leaves. */
+  [data-scroll-fade="y"]:has([data-slot="save-bar"][data-open]) {
+    --scroll-fade-end: 0px;
+  }
 }
