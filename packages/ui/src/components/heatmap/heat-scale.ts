@@ -24,9 +24,10 @@ export const heatSteps: readonly HeatStep[] = [0, 1, 2, 3, 4];
 /**
  * How much of the hue each step mixes into the placeholder, in OKLab, so the steps rise evenly.
  * The placeholder is the trough on a light ground and a shade above the page on a dark one, so
- * an empty cell reads as "nothing", never as a hole.
+ * an empty cell reads as "nothing", never as a hole. Exported for the contrast test of the text
+ * on each step (`--lf-on-heat-*`, `tokens.test.ts`); not part of the library's API.
  */
-const STEP_MIX = [0, 28, 52, 76, 100] as const;
+export const STEP_MIX = [0, 28, 52, 76, 100] as const;
 
 const HUES: Record<HeatTone, string> = {
   accent: "var(--lf-series-1)",
@@ -50,6 +51,16 @@ export function heatMix(step: HeatStep, hue: string): string {
  */
 export function heatStepColor(step: HeatStep, tone: HeatTone = "accent"): string {
   return heatMix(step, HUES[tone]);
+}
+
+/**
+ * The colour of text written on a step (a value in its cell), as a CSS colour from the ground's
+ * tokens: whichever reads at 4.5:1 on that step of that tone, on the ground the element stands
+ * on (`--lf-on-heat-*`). On nothing it is the text colour.
+ */
+export function heatStepTextColor(step: HeatStep, tone: HeatTone = "accent"): string {
+  if (step === 0) return "var(--lf-text)";
+  return tone === "accent" ? `var(--lf-on-heat-${step})` : `var(--lf-on-heat-neutral-${step})`;
 }
 
 /**

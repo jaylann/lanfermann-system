@@ -12,12 +12,41 @@ const isIsoWeekday = (value: unknown): value is IsoWeekday =>
   typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 7;
 
 /**
+ * The regions whose week does not start on Monday, by CLDR's week data: Sunday in the
+ * Americas, much of Asia and southern Africa, Saturday in much of the Middle East. For an
+ * engine without week info, so it agrees with one that has it on the common locales.
+ */
+const SUNDAY_FIRST = new Set(
+  (
+    "AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT " +
+    "MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW"
+  ).split(" "),
+);
+const SATURDAY_FIRST = new Set("AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY".split(" "));
+
+/** The first day by the locale's region (`en` is the United States), Monday where unknown. */
+function firstDayOfRegion(tag: Intl.Locale): IsoWeekday {
+  let region: string | undefined;
+  try {
+    region = tag.maximize().region;
+  } catch {
+    // An engine that cannot add the likely region knows none: the ISO week.
+    return 1;
+  }
+  if (region === undefined) return 1;
+  if (SUNDAY_FIRST.has(region)) return 7;
+  return SATURDAY_FIRST.has(region) ? 6 : 1;
+}
+
+/**
  * The day a week starts on in `locale`: Monday in German, Sunday in American English. Read from
  * `Intl.Locale`'s week info where the engine has it (`getWeekInfo()`, or `weekInfo` in older
- * engines); Monday, the ISO week, where it has not (Firefox) or the tag cannot be read.
+ * engines). Where it has not (Firefox), from the locale's region (`US` for `en`): Sunday or
+ * Saturday where CLDR says so, else Monday, the ISO week. Monday too for a tag that cannot be
+ * read.
  *
- * A server and a browser that differ in this (an engine with week info on one side only) may
- * draw an English week differently: pass `firstDay` to `weekByHour` where that matters.
+ * The regions' table covers the common locales, so a server and a browser agree on them; for
+ * a rarer one where they may not, pass `firstDay` to `weekByHour`.
  */
 export function firstDayOfWeek(locale: string): IsoWeekday {
   let tag: Intl.Locale;
@@ -30,9 +59,9 @@ export function firstDayOfWeek(locale: string): IsoWeekday {
   const getter: unknown = Reflect.get(tag, "getWeekInfo");
   const info: unknown =
     typeof getter === "function" ? Reflect.apply(getter, tag, []) : Reflect.get(tag, "weekInfo");
-  if (typeof info !== "object" || info === null) return 1;
-  const first: unknown = Reflect.get(info, "firstDay");
-  return isIsoWeekday(first) ? first : 1;
+  const first: unknown =
+    typeof info === "object" && info !== null ? Reflect.get(info, "firstDay") : undefined;
+  return isIsoWeekday(first) ? first : firstDayOfRegion(tag);
 }
 
 export type WeekByHourOptions = {

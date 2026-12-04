@@ -17,7 +17,7 @@ import {
   heatStepBounds,
   heatStepColor,
   heatStepOf,
-  type HeatTone,
+  heatStepTextColor,
 } from "@/components/heatmap/heat-scale";
 import { useAmount } from "@/internal/chart/amount";
 import { cn } from "@/lib/cn";
@@ -105,7 +105,8 @@ export type HeatGridProps = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * Whether each cell writes its value where it has room for it (the default). The grid hides
    * every value at once when the cells are too narrow for the longest of them, so no cell is
-   * left blank beside one that shows. Off for a grid of many small cells, a week by hour.
+   * left blank beside one that shows; a value longer than eight characters is never written.
+   * Off for a grid of many small cells, a week by hour.
    */
   cellValues?: boolean;
   /**
@@ -120,16 +121,11 @@ export type HeatGridProps = Omit<ComponentProps<"figure">, "children"> & {
   words?: Partial<HeatGridWords>;
 };
 
-/** The text colour on the two strongest steps, where the body text loses its contrast. */
-const ON_HUE: Record<HeatTone, string> = {
-  accent: "var(--lf-on-series-1)",
-  neutral: "var(--lf-ground)",
-};
-
 /**
  * The cell width from which values are written, by the length of the longest one in
  * characters (a digit is 1ch): its own length and room at the sides. Written out, so Tailwind
- * finds every class; a value longer than the last is rare and gets the last.
+ * finds every class. A grid whose longest value is longer than the last writes none: it would
+ * be cut at both ends.
  */
 const ROOM = [
   "@min-[2.5ch]:visible",
@@ -153,8 +149,9 @@ type Place = { row: number; column: number };
  * The line above reads the cell under the pointer or the keyboard, and names the cell with the
  * most while nothing is read (or says `summary`). A cell that cannot be counted yet is blank
  * with a dashed edge, apart from nought. Keyboard: the grid is one stop, the arrows move by row
- * and column, Home and End to the ends of the row, and each cell is said aloud; a hidden table
- * carries every value.
+ * and column, Home and End go to the ends of the row, Ctrl+Home and Ctrl+End to the first and
+ * the last cell, Escape leaves the cell; each cell is said aloud, and a hidden table carries
+ * every value.
  *
  * Word the rows and columns short where they stand and in full in `name`: the full names are
  * what the readout and assistive tech say.
@@ -225,19 +222,21 @@ export function HeatGrid({
   const sentence = ({ row, column }: Place) =>
     `${rowName(row)}, ${columnName(column)}: ${valueSaid(valueAt(row, column))}`;
 
-  // What a cell writes: nothing for nought (the trough says it) or a cell not counted yet.
-  const cellText = (value: number | null) =>
-    cellValues && value !== null && value !== 0 ? written.value(value) : null;
+  // What a cell would write: nothing for nought (the trough says it) or a cell not counted yet.
+  const textOf = (value: number | null) =>
+    value !== null && value !== 0 ? written.value(value) : null;
   let longest = 0;
   if (cellValues) {
     for (let row = 0; row < rows.length; row++) {
       for (let column = 0; column < columns.length; column++) {
-        const text = cellText(valueAt(row, column));
+        const text = textOf(valueAt(row, column));
         if (text !== null) longest = Math.max(longest, [...text].length);
       }
     }
   }
-  const room = ROOM[Math.min(ROOM.length - 1, Math.max(0, longest - 1))];
+  // The class that shows a value from the width the longest needs; none past the table.
+  const room = longest > 0 ? ROOM[longest - 1] : undefined;
+  const cellText = (value: number | null) => (room ? textOf(value) : null);
 
   // A cell read by a touch stays read until the next touch elsewhere.
   useEffect(() => {
@@ -332,7 +331,7 @@ export function HeatGrid({
       <p
         aria-hidden
         data-slot="heat-grid-readout"
-        className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 text-sm"
+        className="flex min-h-5 min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
       >
         {read ? (
           <>
@@ -347,14 +346,15 @@ export function HeatGrid({
                   : { backgroundColor: heatStepColor(heatStepOf(readValue, bounds), tone) }
               }
             />
-            <span className="text-fg">
+            {/* One line on any width: the place gives way, the value stays. */}
+            <span className="min-w-0 truncate text-fg">
               {active ? "" : `${words.most}: `}
               {rowName(read.row)}, {columnName(read.column)}
             </span>
-            <span className="text-fg-muted tabular-nums">· {valueSaid(readValue)}</span>
+            <span className="shrink-0 text-fg-muted tabular-nums">· {valueSaid(readValue)}</span>
           </>
         ) : (
-          <span className="text-fg-muted">{summary}</span>
+          <span className="min-w-0 truncate text-fg-muted">{summary}</span>
         )}
       </p>
 
@@ -377,9 +377,15 @@ export function HeatGrid({
           "grid min-w-0 gap-[3px]",
           "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
         )}
-        style={{ gridTemplateColumns: `auto repeat(${columns.length}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns:
+            columns.length > 0 ? `auto repeat(${columns.length}, minmax(0, 1fr))` : "auto",
+        }}
       >
-        <span aria-hidden className="self-end pr-2 pb-1 text-xs whitespace-nowrap text-fg-muted">
+        <span
+          aria-hidden
+          className="max-w-32 self-end truncate pr-2 pb-1 text-xs text-fg-muted sm:max-w-48"
+        >
           {rowsLabel}
         </span>
         {columns.map((column) => (
@@ -396,10 +402,13 @@ export function HeatGrid({
           <Fragment key={row.key}>
             <span
               aria-hidden
-              className="flex items-baseline justify-between gap-3 self-center pr-2 text-xs whitespace-nowrap text-fg-muted"
+              className="flex max-w-32 items-baseline justify-between gap-3 self-center pr-2 text-xs whitespace-nowrap text-fg-muted sm:max-w-48"
             >
-              <span>{row.label}</span>
-              {row.detail !== undefined && <span className="tabular-nums">{row.detail}</span>}
+              {/* A long name is cut here; the readout and the table say it in full. */}
+              <span className="min-w-0 truncate">{row.label}</span>
+              {row.detail !== undefined && (
+                <span className="shrink-0 tabular-nums">{row.detail}</span>
+              )}
             </span>
             {columns.map((column, columnIndex) => {
               const value = valueAt(rowIndex, columnIndex);
@@ -424,7 +433,7 @@ export function HeatGrid({
                   style={
                     {
                       backgroundColor: value === null ? undefined : heatStepColor(step, tone),
-                      color: step >= 3 ? ON_HUE[tone] : undefined,
+                      color: step > 0 ? heatStepTextColor(step, tone) : undefined,
                       "--chart-cell-at":
                         columns.length > 1 ? columnIndex / (columns.length - 1) : 0,
                     } as CSSProperties

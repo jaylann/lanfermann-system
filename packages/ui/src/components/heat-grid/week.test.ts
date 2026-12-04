@@ -22,12 +22,32 @@ describe("the first day of the week", () => {
     expect(firstDayOfWeek("not a tag!")).toBe(1);
   });
 
-  it("is Monday where the engine knows no week", () => {
-    // A `Locale` without `getWeekInfo` or `weekInfo`, as Firefox has.
+  it("falls back to the locale's region where the engine knows no week", () => {
+    // A `Locale` without `getWeekInfo` or `weekInfo`, as Firefox has; its likely region is
+    // what the tag names, or the United States for a bare `en`.
     class BareLocale {
       constructor(readonly tag: string) {}
+      maximize() {
+        const [, region] = this.tag.split("-");
+        return { region: region ?? (this.tag === "en" ? "US" : undefined) };
+      }
     }
     vi.stubGlobal("Intl", { Locale: BareLocale });
+    expect(firstDayOfWeek("en-US")).toBe(7);
+    expect(firstDayOfWeek("en")).toBe(7);
+    expect(firstDayOfWeek("pt-BR")).toBe(7);
+    expect(firstDayOfWeek("ja-JP")).toBe(7);
+    expect(firstDayOfWeek("ar-EG")).toBe(6);
+    expect(firstDayOfWeek("de-DE")).toBe(1);
+    expect(firstDayOfWeek("en-GB")).toBe(1);
+    expect(firstDayOfWeek("de")).toBe(1);
+  });
+
+  it("is Monday where neither the week nor the region can be known", () => {
+    class BlankLocale {
+      constructor(readonly tag: string) {}
+    }
+    vi.stubGlobal("Intl", { Locale: BlankLocale });
     expect(firstDayOfWeek("en-US")).toBe(1);
   });
 });

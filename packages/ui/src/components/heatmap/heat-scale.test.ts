@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { heatMix, heatStepBounds, heatStepColor, heatStepOf, heatSteps } from "./heat-scale";
+import {
+  heatMix,
+  heatStepBounds,
+  heatStepColor,
+  heatStepOf,
+  heatSteps,
+  heatStepTextColor,
+} from "./heat-scale";
 
 describe("the steps of a count", () => {
   it("keeps zero a step of its own", () => {
@@ -65,5 +72,13 @@ describe("the colour of a step", () => {
     expect(heatMix(3, "var(--heat)")).toBe(
       "color-mix(in oklab, var(--heat) 76%, var(--lf-placeholder))",
     );
+  });
+});
+
+describe("the text on a step", () => {
+  it("is the ground's token for that step and tone, and the text colour on nothing", () => {
+    expect(heatStepTextColor(0)).toBe("var(--lf-text)");
+    expect(heatStepTextColor(3)).toBe("var(--lf-on-heat-3)");
+    expect(heatStepTextColor(2, "neutral")).toBe("var(--lf-on-heat-neutral-2)");
   });
 });

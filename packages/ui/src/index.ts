@@ -431,6 +431,7 @@ export {
   heatStepColor,
   heatStepOf,
   heatSteps,
+  heatStepTextColor,
   type HeatTone,
 } from "./components/heatmap/heat-scale";
 export {

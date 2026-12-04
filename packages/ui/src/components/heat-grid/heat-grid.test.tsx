@@ -101,9 +101,43 @@ describe("a heat grid's cells", () => {
     expect(quiet).not.toContain(":visible");
   });
 
+  it("writes no values when the longest is too long for any cell", () => {
+    const money = [{ key: "a", label: "Nov.", values: [12345.67, 8] }];
+    const html = text(
+      renderToString(
+        <HeatGrid
+          label="Umsatz"
+          rows={money}
+          columns={columns}
+          format={{ style: "currency", currency: "EUR" }}
+        />,
+      ),
+    );
+    // „12.345,67 €“ is eleven characters, past the widest room: cut at both ends, so none.
+    expect(html).not.toContain(":visible");
+    expect(html).not.toContain(">8,00 €</span>");
+    expect(html).toContain("<td>12.345,67 €</td>");
+  });
+
+  it("writes on each step in the ground's text colour for that step", () => {
+    const html = renderToString(
+      <HeatGrid label="Besucher" rows={rows} columns={columns} tone="neutral" />,
+    );
+    // The largest of three values is the third step: each quarter boundary is one of them.
+    expect(html).toContain("color:var(--lf-on-heat-neutral-3)");
+    expect(html).not.toContain("--lf-on-series-1");
+  });
+
   it("is an empty grid without rows, and no tab stop", () => {
     const html = renderToString(<HeatGrid label="Besucher" rows={[]} columns={columns} />);
     expect(html).not.toContain("data-row");
+    expect(html).not.toContain("tabindex");
+  });
+
+  it("lays out only the rows' names without columns", () => {
+    const html = renderToString(<HeatGrid label="Besucher" rows={rows} columns={[]} />);
+    expect(html).toContain("grid-template-columns:auto");
+    expect(html).not.toContain("repeat(0");
     expect(html).not.toContain("tabindex");
   });
 });

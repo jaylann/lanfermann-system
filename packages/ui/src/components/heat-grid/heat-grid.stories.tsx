@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { LocaleProvider } from "@/locale/locale";
+
 import { HeatGrid } from "./heat-grid";
 import { cohortColumns, cohortRows, weekVisitors } from "./story-data";
 import { weekByHour } from "./week";
@@ -40,6 +42,28 @@ export const Week: Story = {
   ),
 };
 
+/**
+ * In American English the week starts on Sunday, read from the locale; the hours name their
+ * half of the day.
+ */
+export const WeekSundayFirst: Story = {
+  render: () => {
+    const english = weekByHour(weekVisitors(), { locale: "en-US" });
+    return (
+      <LocaleProvider locale="en">
+        <HeatGrid
+          className="w-[50rem] max-w-full"
+          label="Visitors by weekday and hour, last four weeks"
+          rows={english.rows}
+          columns={english.columns}
+          unit={{ one: "visitor", other: "visitors" }}
+          cellValues={false}
+        />
+      </LocaleProvider>
+    );
+  },
+};
+
 /** The arrows move by hour (left and right) and weekday (up and down); each cell is said. */
 export const Keyboard: Story = {
   render: () => (
@@ -71,13 +95,25 @@ export const Keyboard: Story = {
       await expect(line()).toHaveTextContent(/^Montag, 0 Uhr· \d+ Besucher$/);
     });
 
-    await step("Right goes an hour on, down a weekday, End to the row's last hour", async () => {
-      await userEvent.keyboard("{ArrowRight}");
-      await waitFor(() => expect(said()).toHaveTextContent(/^Montag, 1 Uhr:/));
-      await userEvent.keyboard("{ArrowDown}");
-      await waitFor(() => expect(said()).toHaveTextContent(/^Dienstag, 1 Uhr:/));
-      await userEvent.keyboard("{End}");
-      await waitFor(() => expect(said()).toHaveTextContent(/^Dienstag, 23 Uhr:/));
+    await step(
+      "Right goes an hour on, down a weekday, End and Home to the row's ends",
+      async () => {
+        await userEvent.keyboard("{ArrowRight}");
+        await waitFor(() => expect(said()).toHaveTextContent(/^Montag, 1 Uhr:/));
+        await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(said()).toHaveTextContent(/^Dienstag, 1 Uhr:/));
+        await userEvent.keyboard("{End}");
+        await waitFor(() => expect(said()).toHaveTextContent(/^Dienstag, 23 Uhr:/));
+        await userEvent.keyboard("{Home}");
+        await waitFor(() => expect(said()).toHaveTextContent(/^Dienstag, 0 Uhr:/));
+      },
+    );
+
+    await step("Ctrl+End goes to the last cell, Ctrl+Home to the first", async () => {
+      await userEvent.keyboard("{Control>}{End}{/Control}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Sonntag, 23 Uhr:/));
+      await userEvent.keyboard("{Control>}{Home}{/Control}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Montag, 0 Uhr:/));
     });
 
     await step("Escape leaves, and the line names the busiest hour again", async () => {
