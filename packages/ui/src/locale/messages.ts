@@ -240,6 +240,12 @@ const german = {
     /** The word after the count. */
     count: "ausgewählt",
   },
+  saveBar: {
+    /** What the bar says while the form differs from what is stored. */
+    message: "Ungespeicherte Änderungen",
+    discard: "Verwerfen",
+    save: "Speichern",
+  },
   command: {
     label: "Befehle",
     choose: "Auswählen",
@@ -698,6 +704,11 @@ export const en: Messages = {
     clear: "Clear selection",
     label: "Selection",
     count: "selected",
+  },
+  saveBar: {
+    message: "Unsaved changes",
+    discard: "Discard",
+    save: "Save",
   },
   command: {
     label: "Commands",
