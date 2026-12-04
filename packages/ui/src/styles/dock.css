@@ -51,3 +51,39 @@
     transition: none;
   }
 }
+
+/*
+ * The morph of a `SearchDock` (search-dock-morph.ts). While the cell says `data-morph`, the shell
+ * carries the one surface that changes shape, and the faces show only what they hold: their own
+ * face, edge and shadow step aside, and they do not rise (the shell is what moves). What arrives
+ * waits until the shape has nearly become its own before it fades in; what leaves fades at once,
+ * cut to the shape as it goes.
+ */
+[data-slot="search-dock-shell"] {
+  visibility: hidden;
+}
+
+[data-slot="search-dock-cell"][data-morph] {
+  & > [data-slot="search-dock-shell"] {
+    visibility: visible;
+  }
+
+  & [data-morph-surface] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  & > [data-dock-face] {
+    translate: none;
+  }
+
+  /* What arrives: its words come in once what left has gone, as the shape nears its own. */
+  & > [data-dock-face][data-open] {
+    transition-delay: calc(var(--transition-duration-spring-glide) * 0.25), 0s, 0s;
+  }
+
+  /* What leaves: gone within the first quarter, so the two never stand over each other. */
+  & > [data-dock-face]:not([data-open]) {
+    transition-duration: calc(var(--transition-duration-spring-leave) * 0.4), 0s, 0s;
+  }
+}

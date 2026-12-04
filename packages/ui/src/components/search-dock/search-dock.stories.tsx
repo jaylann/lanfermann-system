@@ -32,13 +32,33 @@ export const Default: Story = {
 
 /**
  * Open, with words typed and a filter on: the filter is a chip in the field, the suggestions
- * stand above it (filters nearest the field, then the searches made before, then the quotes
- * that match), and the count says what the list shows.
+ * stand on a sheet above it (the quotes that match nearest the field, then the searches made
+ * before, then the filters), and the count says what the list shows. Leave the field and the
+ * dock becomes the pill that says what is searched for, as one shape.
  */
 export const Open: Story = {
   render: () => (
     <QuoteList defaultOpen start={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }} />
   ),
+};
+
+/** The suggestions in the dock itself, which grows upward from its field (`attached`). */
+export const Attached: Story = {
+  render: () => (
+    <QuoteList
+      suggestions="attached"
+      defaultOpen
+      start={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }}
+    />
+  ),
+};
+
+/** One wash that glides from row to row (`highlight="travel"`): point at the rows. */
+export const Travelling: Story = {
+  render: () => <QuoteList highlight="travel" defaultOpen start={{ text: "rei", tokens: [] }} />,
+  parameters: {
+    visual: { target: '[data-slot="search-dock-item"][data-kind="item"]' },
+  },
 };
 
 /** A filter's name and a colon: only its choices are suggested, and Tab takes the one meant. */
@@ -81,10 +101,10 @@ export const Pill: Story = {
   },
 };
 
-/** Cut from the light sheet, for a page whose list stands on a dark ground. */
-export const Light: Story = {
+/** Cut from the dark sheet the system speaks on (`ground="ink"`). In dark mode it is the same. */
+export const Ink: Story = {
   render: () => (
-    <QuoteList ground="paper" defaultOpen start={{ text: "mu", tokens: [{ key: "overdue" }] }} />
+    <QuoteList ground="ink" defaultOpen start={{ text: "mu", tokens: [{ key: "overdue" }] }} />
   ),
 };
 

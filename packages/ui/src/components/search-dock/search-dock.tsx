@@ -35,8 +35,10 @@ import { placeInRow, placeProps, useLive, usePresence } from "@/internal/presenc
 import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
 import { isTypingTarget, matchesShortcut } from "@/lib/shortcut";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale, useProvidedTag } from "@/locale/locale";
 
+import { useDockMorph } from "./search-dock-morph";
 import {
   apply,
   completion,
@@ -103,20 +105,8 @@ export type SearchDockWords = {
  * chosen; until then the defaults stand.
  */
 export type SearchDockLook = {
-  /** `attached`: the suggestions grow the dock upward. `detached`: a sheet of their own above. */
-  suggestions?: "attached" | "detached";
-  /** `wash`: the highlighted row is washed at once. `travel`: one wash glides between rows. */
-  highlight?: "wash" | "travel";
-  /** The closed pill: `round`, or `cut` with the dock's corner. */
-  pill?: "round" | "cut";
   /** The phone's key: in the `centre` of the foot, or at its right `corner`. */
   key?: "centre" | "corner";
-  /** Enter on the words: the dock `close`s and leaves the list in view, or it `stay`s open. */
-  enter?: "close" | "stay";
-  /** Which group stands nearest the field: the filters, or what was found. */
-  order?: "filters-near" | "items-near";
-  /** The chips in the field: raised `plug`s, or `flat`. */
-  chips?: "plug" | "flat";
 };
 
 export type SearchDockProps = Omit<
@@ -164,10 +154,20 @@ export type SearchDockProps = Omit<
   /** Where it stands, as an `ActionBar` does. In a `DockStack` the stack decides. */
   position?: DockPosition;
   /**
-   * What it is cut from: `ink` (the default), the dark sheet the system speaks on, or `paper`.
-   * In dark mode both are a sheet of the page.
+   * What it is cut from: `paper` (the default), a light sheet over a light page, or `ink`, the
+   * dark sheet the system speaks on. In dark mode both are a sheet of the page.
    */
   ground?: "ink" | "paper";
+  /**
+   * Where the suggestions stand: `detached` (the default), on a sheet of their own above the
+   * dock, or `attached`, in the dock itself, which then grows upward from its field.
+   */
+  suggestions?: "detached" | "attached";
+  /**
+   * How the highlighted suggestion is marked: `wash` (the default), at once, as in every list
+   * of the kit, or `travel`, one wash that glides from row to row.
+   */
+  highlight?: "wash" | "travel";
   /** An example of what can be typed. */
   placeholder?: string;
   /** The language letters are compared in. The page's by default. */
@@ -268,7 +268,9 @@ export function SearchDock({
   shortcut = DEFAULT_KEYS,
   trigger = "coarse",
   position = "fixed",
-  ground = "ink",
+  ground = "paper",
+  suggestions: suggestionsLook = "detached",
+  highlight = "wash",
   placeholder,
   locale: localeProp,
   words: wordsProp,
@@ -299,15 +301,7 @@ export function SearchDock({
     pill: messages.searchDock.pill,
     ...wordsProp,
   };
-  const {
-    suggestions: suggestionsLook = "attached",
-    highlight = "wash",
-    pill: pillLook = "round",
-    key: keyLook = "centre",
-    enter = "close",
-    order = "filters-near",
-    chips: chipLook = "plug",
-  } = look;
+  const { key: keyLook = "centre" } = look;
 
   // Base UI's own matcher, set to compare letters by their base: "gart" finds "Gärtnerei".
   const filter = AutocompletePrimitive.useFilter({ locale, usage: "sort", sensitivity: "base" });
@@ -335,6 +329,7 @@ export function SearchDock({
   const searching = isSearching(value);
   const place = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const chipsRow = useRef<HTMLDivElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
@@ -400,6 +395,11 @@ export function SearchDock({
   });
   // On a phone, above the keyboard while the field is typed into.
   useKeyboardInset(cell, open && position !== "absolute");
+  // The dock becomes the pill it leaves behind (or the key it came from), as one shape. Without
+  // either in sight (a desktop with nothing searched) it fades.
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const keyShown = trigger === "always" || (trigger === "coarse" && coarse);
+  useDockMorph(cell, shell, open, isSearching(value) ? "pill" : keyShown ? "key" : null);
 
   // Laid out while the dock is closed as well, unseen: it rises as one piece at its full height,
   // and only what changes while it is open grows it.
@@ -407,14 +407,13 @@ export function SearchDock({
     () => suggest({ value, filters, recent, items, m }),
     [value, filters, recent, items, m],
   );
-  // The DOM's order is the arrows' order: the group nearest the field is the last.
+  // The DOM's order is the arrows' order: the group nearest the field is the last. What was
+  // found stands there, where the eye is and where ↑ goes first; the filters stand furthest up
+  // (Justin, 2026-12-04).
   const shownGroups = useMemo(() => {
-    const rank = (group: SuggestionGroup) =>
-      order === "filters-near"
-        ? { items: 0, recent: 1, filters: 2 }[group.value]
-        : { filters: 0, recent: 1, items: 2 }[group.value];
-    return [...groups].sort((a, b) => rank(a) - rank(b));
-  }, [groups, order]);
+    const rank = { filters: 0, recent: 1, items: 2 } as const;
+    return [...groups].sort((a, b) => rank[a.value] - rank[b.value]);
+  }, [groups]);
   const listed = shownGroups.length > 0;
   // What assistive tech hears: a list only while the dock is open.
   const expanded = open && listed;
@@ -442,7 +441,7 @@ export function SearchDock({
 
   const submit = () => {
     onSubmit?.(value);
-    if (enter === "close") close("submit", true);
+    close("submit", true);
   };
 
   const focusChip = (index: number) => {
@@ -647,38 +646,49 @@ export function SearchDock({
           stacked ? "bottom-0" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
+        {/* The one shape the dock and its closed form share while one becomes the other. */}
+        <div
+          ref={shell}
+          aria-hidden
+          data-slot="search-dock-shell"
+          data-theme={ground}
+          className="pointer-events-none absolute top-0 left-0 bg-raised depth-dock"
+        />
         {trigger !== "none" && (
           <button
             type="button"
             data-slot="search-dock-key"
             data-dock-face=""
+            data-morph-surface="key"
             data-theme={ground}
             data-open={showKey ? "" : undefined}
             inert={!showKey}
             aria-label={words.open}
             onClick={() => openDock("trigger")}
             className={cn(
-              "pointer-events-auto dock-motion relative size-11 items-center justify-center rounded-full bg-raised depth-dock text-fg",
-              "transition-[opacity,translate,scale] active:scale-(--motion-press-scale) active:spring-snap",
+              "group/key pointer-events-auto dock-motion relative size-11 items-center justify-center rounded-full bg-raised depth-dock text-fg",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               trigger === "coarse" ? "hidden pointer-coarse:flex" : "flex",
               keyLook === "corner" ? "justify-self-end" : "justify-self-center",
             )}
           >
-            <Icon icon={Search01Icon} size={18} />
+            {/* The symbol dips under the press; the key itself keeps its shape for the morph. */}
+            <Icon
+              icon={Search01Icon}
+              size={18}
+              className="transition-[scale] spring-seat group-active/key:scale-90 group-active/key:spring-snap motion-reduce:scale-100"
+            />
           </button>
         )}
 
         <div
           data-slot="search-dock-pill"
           data-dock-face=""
+          data-morph-surface="pill"
           data-theme={ground}
           data-open={showPill ? "" : undefined}
           inert={!showPill}
-          className={cn(
-            "pointer-events-auto dock-motion flex h-9 max-w-full items-center justify-self-center bg-raised depth-dock text-sm text-fg",
-            pillLook === "round" ? "rounded-full" : "rounded-xl",
-          )}
+          className="pointer-events-auto dock-motion relative flex h-9 max-w-full items-center justify-self-center rounded-full bg-raised depth-dock text-sm text-fg"
         >
           <button
             type="button"
@@ -687,7 +697,7 @@ export function SearchDock({
             onClick={() => openDock("pill")}
             className={cn(
               "group/pill flex h-full min-w-0 items-center gap-2 pr-1.5 pl-3.5 font-medium",
-              pillLook === "round" ? "rounded-l-full" : "rounded-l-xl",
+              "rounded-l-full",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
             )}
           >
@@ -729,7 +739,7 @@ export function SearchDock({
             }}
             className={cn(
               "touch-target relative mr-1.5 flex size-6 shrink-0 items-center justify-center text-fg-muted",
-              pillLook === "round" ? "rounded-full" : "rounded-md",
+              "rounded-full",
               "transition-colors spring-seat hover:bg-hover hover:text-fg hover:spring-snap",
               "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
             )}
@@ -780,6 +790,10 @@ export function SearchDock({
             onItemHighlighted={(suggestion: Suggestion | undefined) => {
               highlighted.current = suggestion;
             }}
+            // A wash that travels needs a row to leave from: the pointer crossing a group's
+            // label or the gap between rows would otherwise clear the highlight, and the wash
+            // would vanish and reappear instead of gliding.
+            keepHighlight={highlight === "travel"}
           >
             {suggestionsLook === "detached" && (
               <div
@@ -797,6 +811,7 @@ export function SearchDock({
             )}
             <Grow
               data-slot="search-dock-grow"
+              data-morph-surface="dock"
               // It grows upward with the field held at its foot: what joins above is uncovered
               // from the top while the line being typed stays where the eye is.
               className="flex flex-col justify-end rounded-xl bg-raised depth-dock text-control text-fg"
@@ -857,7 +872,7 @@ export function SearchDock({
                         <span className="flex min-w-0 *:shrink-0">
                           <Chip
                             data-slot="search-dock-chip"
-                            variant={chipLook}
+                            variant="plug"
                             onRemove={() => removeChip(token, chipPlace.key)}
                             className={cn(
                               "max-w-56",

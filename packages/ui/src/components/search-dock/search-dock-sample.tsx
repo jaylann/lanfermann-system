@@ -195,6 +195,8 @@ export type QuoteListProps = Pick<
   SearchDockProps,
   | "look"
   | "ground"
+  | "suggestions"
+  | "highlight"
   | "busy"
   | "trigger"
   | "defaultOpen"
