@@ -193,7 +193,7 @@ export function searchQuotes(value: SearchDockValue): Quote[] {
 
 export type QuoteListProps = Pick<
   SearchDockProps,
-  | "look"
+  | "triggerAlign"
   | "ground"
   | "suggestions"
   | "highlight"

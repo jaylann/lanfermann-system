@@ -100,15 +100,6 @@ export type SearchDockWords = {
   pill: (search: string) => string;
 };
 
-/**
- * The looks still to be picked, shown side by side on the lab board. Each goes once Justin has
- * chosen; until then the defaults stand.
- */
-export type SearchDockLook = {
-  /** The phone's key: in the `centre` of the foot, or at its right `corner`. */
-  key?: "centre" | "corner";
-};
-
 export type SearchDockProps = Omit<
   ComponentProps<"div">,
   "children" | "onSubmit" | "defaultValue" | "onChange"
@@ -151,6 +142,11 @@ export type SearchDockProps = Omit<
    * has no F, `always`, or `none`.
    */
   trigger?: "coarse" | "always" | "none";
+  /**
+   * Where that key stands at the foot: in its `center` (the default), where the dock rises and
+   * grows out of it, or at its `end`, in reach of a right thumb.
+   */
+  triggerAlign?: "center" | "end";
   /** Where it stands, as an `ActionBar` does. In a `DockStack` the stack decides. */
   position?: DockPosition;
   /**
@@ -173,8 +169,6 @@ export type SearchDockProps = Omit<
   /** The language letters are compared in. The page's by default. */
   locale?: string;
   words?: Partial<SearchDockWords>;
-  /** The looks still to be picked (lab board). */
-  look?: SearchDockLook;
   "aria-label"?: string;
 };
 
@@ -267,6 +261,7 @@ export function SearchDock({
   busy = false,
   shortcut = DEFAULT_KEYS,
   trigger = "coarse",
+  triggerAlign = "center",
   position = "fixed",
   ground = "paper",
   suggestions: suggestionsLook = "detached",
@@ -274,7 +269,6 @@ export function SearchDock({
   placeholder,
   locale: localeProp,
   words: wordsProp,
-  look = {},
   "aria-label": label,
   className,
   ref,
@@ -301,7 +295,6 @@ export function SearchDock({
     pill: messages.searchDock.pill,
     ...wordsProp,
   };
-  const { key: keyLook = "centre" } = look;
 
   // Base UI's own matcher, set to compare letters by their base: "gart" finds "Gärtnerei".
   const filter = AutocompletePrimitive.useFilter({ locale, usage: "sort", sensitivity: "base" });
@@ -635,7 +628,7 @@ export function SearchDock({
         // quick filters) floats over the page and moves nothing.
         "h-[calc(var(--search-dock-field)+2px+max(1rem,env(safe-area-inset-bottom)))] [--search-dock-field:var(--control-lg)]",
         stacked &&
-          "h-[calc(var(--search-dock-field)+2px)] transition-[translate] spring-glide group-has-[[data-slot=action-bar]:not([data-open])]/dock-stack:translate-y-(--dock-stack-bar) motion-reduce:transition-none",
+          "relative h-[calc(var(--search-dock-field)+2px)] transition-[translate] spring-glide group-has-[[data-slot=action-bar]:not([data-open])]/dock-stack:translate-y-(--dock-stack-bar) motion-reduce:transition-none",
       )}
     >
       <div
@@ -680,7 +673,7 @@ export function SearchDock({
               "group/key pointer-events-auto dock-motion relative size-11 items-center justify-center rounded-full bg-raised depth-dock text-fg",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               trigger === "coarse" ? "hidden pointer-coarse:flex" : "flex",
-              keyLook === "corner" ? "justify-self-end" : "justify-self-center",
+              triggerAlign === "end" ? "justify-self-end" : "justify-self-center",
             )}
           >
             {/* The symbol dips under the press; the key itself keeps its shape for the morph. */}

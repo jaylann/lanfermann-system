@@ -120,6 +120,18 @@ export const Phone: Story = {
   },
 };
 
+/** The key at the end of the foot, in reach of a right thumb (`triggerAlign="end"`). */
+export const PhoneCorner: Story = {
+  render: () => <QuoteList trigger="always" triggerAlign="end" className="p-3" />,
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 700 },
+      target: '[data-slot="search-dock-key"]',
+      motion: [{ name: "rise", click: '[data-slot="search-dock-key"]', frames: 8 }],
+    },
+  },
+};
+
 /**
  * A row ticked while a search is on: the action bar stands under the pill, the two in one
  * stack (`DockStack`). Take the selection back and the pill comes down into the bar's place.
@@ -150,6 +162,40 @@ export const StackRising: Story = {
         { name: "apart", click: 'tbody tr:nth-child(2) [data-slot="checkbox"]', frames: 10 },
       ],
     },
+  },
+};
+
+/**
+ * The stack keeps its parts apart: with the bar there the pill stands above it and never on
+ * it, and when the bar leaves the pill comes down into its place.
+ */
+export const StackApart: Story = {
+  render: () => (
+    <QuoteList
+      selectable
+      startSelected={["2026-0379"]}
+      start={{ text: "", tokens: [{ key: "overdue" }] }}
+    />
+  ),
+  play: async ({ canvasElement, step }) => {
+    const pill = () =>
+      canvasElement
+        .querySelector<HTMLElement>('[data-slot="search-dock-pill"]')!
+        .getBoundingClientRect();
+    const bar = () =>
+      canvasElement.querySelector<HTMLElement>('[data-slot="action-bar"]')!.getBoundingClientRect();
+    await step("With the bar there, the pill stands 12px above it", async () => {
+      await waitFor(() => expect(Math.round(bar().top - pill().bottom)).toBe(12));
+    });
+    await step("Without the bar, the pill comes down to where the bar stood", async () => {
+      const barBottom = bar().bottom;
+      await userEvent.click(
+        canvasElement.querySelector<HTMLElement>('[data-slot="action-bar-clear"]')!,
+      );
+      await waitFor(() => expect(Math.abs(pill().bottom - barBottom)).toBeLessThan(1), {
+        timeout: 2000,
+      });
+    });
   },
 };
 
