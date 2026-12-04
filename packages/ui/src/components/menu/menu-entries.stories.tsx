@@ -234,6 +234,7 @@ export const Keyboard: Story = {
 
 /** What the row around the menu below hears. */
 const rowOpened = fn();
+const rowKeyed = fn();
 
 const ROW_ENTRIES: MenuEntry<"link" | "archivieren">[] = [
   { id: "link", label: "Link kopieren", icon: Link01Icon },
@@ -249,6 +250,9 @@ export const InsideARow: Story = {
     <div
       onClick={() => {
         rowOpened();
+      }}
+      onKeyDown={() => {
+        rowKeyed();
       }}
       className="flex items-center justify-between gap-4 rounded-lg border border-line p-3"
     >
@@ -271,5 +275,14 @@ export const InsideARow: Story = {
     await expect(chosen).toHaveBeenCalledOnce();
     await expect(chosen).toHaveBeenCalledWith("archivieren");
     await expect(rowOpened).not.toHaveBeenCalled();
+
+    // Keys in the sheet stay there too: Enter on a row does not reach the row behind it.
+    await userEvent.click(canvas.getByRole("button", { name: "Weitere Aktionen" }));
+    await screen.findByRole("menuitem", { name: "Archivieren" });
+    rowKeyed.mockClear();
+    chosen.mockClear();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect(chosen).toHaveBeenCalledOnce();
+    await expect(rowKeyed).not.toHaveBeenCalled();
   },
 };

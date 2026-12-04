@@ -43,7 +43,7 @@ interface MenuEntryBase<Id extends string> {
 }
 
 /** A row that acts: chosen, it closes the menu and calls `onSelect` with its `id`. */
-export interface MenuItemEntry<Id extends string> extends MenuEntryBase<Id> {
+export interface MenuItemEntry<Id extends string = string> extends MenuEntryBase<Id> {
   kind?: "item";
   /**
    * The keys that do the same from the page, written like the `keys` of a `Shortcut`
@@ -61,7 +61,7 @@ export interface MenuItemEntry<Id extends string> extends MenuEntryBase<Id> {
  * A row that opens a menu of its own, beside it: a setting with a few answers ("Projekt",
  * "Sortieren nach"). It never calls `onSelect`; its rows answer for themselves.
  */
-export interface MenuSubmenuEntry<Id extends string> extends MenuEntryBase<Id> {
+export interface MenuSubmenuEntry<Id extends string = string> extends MenuEntryBase<Id> {
   kind: "submenu";
   /**
    * What it is set to now ("Vertrieb" beside "Projekt"), muted at the row's end, so the answer
@@ -71,8 +71,9 @@ export interface MenuSubmenuEntry<Id extends string> extends MenuEntryBase<Id> {
   value?: string;
   /**
    * The submenu's rows: `MenuItem`s, or a `MenuRadioGroup` of `MenuRadioItem`s for one answer
-   * out of several. Called while the submenu is open; keep the state its rows set in a
-   * component of your own.
+   * out of several. Called while the submenu is open, so keep the state its rows set above
+   * `MenuEntries`, the same state that feeds `value`: what lives inside the submenu is gone
+   * when it closes.
    */
   render: () => ReactNode;
 }
@@ -80,7 +81,7 @@ export interface MenuSubmenuEntry<Id extends string> extends MenuEntryBase<Id> {
 /** One row of a menu as `MenuEntries` draws it. */
 export type MenuEntry<Id extends string = string> = MenuItemEntry<Id> | MenuSubmenuEntry<Id>;
 
-export interface MenuEntriesProps<Id extends string> {
+export interface MenuEntriesProps<Id extends string = string> {
   /**
    * The rows, in order. Build one list per thing and hand it to both of its menus, the `⋯` key's
    * `Menu` and its `ContextMenu`, so the two always offer the same.
@@ -161,13 +162,16 @@ function EntryRow<Id extends string>({
 }) {
   const labelId = useId();
   const reasonId = useId();
-  const reason = entry.refused === undefined || entry.refused === "" ? undefined : entry.refused;
+  // An empty reason (a missing translation) still refuses: only the line under the words is
+  // left out.
+  const refused = entry.refused !== undefined;
+  const reason = entry.refused === "" ? undefined : entry.refused;
   // A refused row is named by its words alone and described by its reason, which stands inside
   // it; typeahead, too, goes by the words (`label`).
   const shared = {
     icon: entry.icon,
     label: entry.label,
-    disabled: entry.disabled === true || reason !== undefined,
+    disabled: entry.disabled === true || refused,
     className: entry.touchOnly === true ? touchOnlyClass : undefined,
     "aria-labelledby": reason === undefined ? undefined : labelId,
     "aria-describedby": reason === undefined ? undefined : reasonId,
@@ -227,14 +231,18 @@ function keepInSheet(event: SyntheticEvent): void {
  * on a click, a tile that is chosen by one and opened by a double click. React hands an event
  * from a portal on to the parts the portal stands in, not to the page around the sheet, so a
  * click on one of its rows would also choose or open the row behind it, and a right click in
- * it would open that row's own menu. These handlers keep clicks, double clicks and right
- * clicks in the sheet.
- *
- * Keys need nothing: `useShortcut` and `useShortcuts` already rest while a menu holds the
- * focus.
+ * it would open that row's own menu. These handlers keep clicks, double clicks, right clicks
+ * and keys in the sheet, so Enter on a row does not also open the row behind it (the menu's
+ * own Escape still closes it).
  */
 export const menuSheetProps: {
   onClick: (event: SyntheticEvent) => void;
   onDoubleClick: (event: SyntheticEvent) => void;
   onContextMenu: (event: SyntheticEvent) => void;
-} = { onClick: keepInSheet, onDoubleClick: keepInSheet, onContextMenu: keepInSheet };
+  onKeyDown: (event: SyntheticEvent) => void;
+} = {
+  onClick: keepInSheet,
+  onDoubleClick: keepInSheet,
+  onContextMenu: keepInSheet,
+  onKeyDown: keepInSheet,
+};
