@@ -69,3 +69,50 @@ describe("the value axis of a chart of counts", () => {
     expect(counted).toEqual(["0", "5", "10"]);
   });
 });
+
+describe("the value axis at the caller's step", () => {
+  const orders = (
+    [
+      ["Mo", 6],
+      ["Di", 9],
+      ["Mi", 4],
+      ["Do", 10],
+      ["Fr", 8],
+      ["Sa", 3],
+      ["So", 1],
+    ] as const
+  ).map(([tag, bestellungen]) => ({ tag, bestellungen }));
+  const ordered = [{ key: "bestellungen", label: "Bestellungen" }] as const;
+  const bars = (step?: number) => (
+    <BarChart data={orders} x="tag" series={ordered} label="Bestellungen" integer step={step} />
+  );
+
+  it("marks a bar chart in the caller's step instead of its own", () => {
+    expect(axisLabels(bars())).toEqual(["0", "5", "10"]);
+    expect(axisLabels(bars(2))).toEqual(["0", "2", "4", "6", "8", "10"]);
+  });
+
+  it("marks a line over time in halves", () => {
+    const ratings = [4.1, 4.3, 3.9, 4.7].map((bewertung, index) => ({
+      woche: `2026-11-${String(2 + index * 7).padStart(2, "0")}`,
+      bewertung,
+    }));
+    const counted = axisLabels(
+      <TimeSeriesChart
+        data={ratings}
+        x="woche"
+        series={[{ key: "bewertung", label: "Bewertung" }]}
+        label="Bewertung pro Woche"
+        zero={false}
+        step={0.5}
+      />,
+    );
+    expect(counted).toEqual(["3,5", "4", "4,5", "5"]);
+  });
+
+  it("picks its own step for one that is not positive or too fine", () => {
+    for (const step of [0, -2, Number.NaN, 0.01]) {
+      expect(axisLabels(bars(step))).toEqual(["0", "5", "10"]);
+    }
+  });
+});
