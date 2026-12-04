@@ -77,8 +77,9 @@ type WithTone = {
 // The usual highlight lies over the wash as a flat layer: on Indigo, where danger is white and
 // its wash is close to the sheet, the row is then marked at least as clearly as any other.
 const dangerRow = [
-  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:data-highlighted:bg-danger-soft",
-  "data-[tone=danger]:data-highlighted:bg-linear-to-b data-[tone=danger]:data-highlighted:from-hover data-[tone=danger]:data-highlighted:to-hover",
+  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
+  // A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
+  "data-[tone=danger]:not-data-disabled:data-highlighted:bg-linear-to-b data-[tone=danger]:not-data-disabled:data-highlighted:from-hover data-[tone=danger]:not-data-disabled:data-highlighted:to-hover",
   "forced-colors:data-[tone=danger]:data-highlighted:bg-none",
 ].join(" ");
 
