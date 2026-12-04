@@ -116,12 +116,14 @@ export function weekByHour(
     const short = hourName
       .formatToParts(time)
       .filter((part) => part.type === "hour" || part.type === "dayPeriod")
-      .map((part) => part.value)
+      // „3“, not „03“: a column's label is a mark on a scale, not a time on a clock.
+      .map((part) => (part.type === "hour" ? part.value.replace(/^0(?=\d)/, "") : part.value))
       .join(" ");
     return {
       key: `hour-${hour}`,
       label: hour % every === 0 ? short : "",
-      name: hourName.format(time),
+      // „3 Uhr“, as it is said, not „03 Uhr“.
+      name: hourName.format(time).replace(/^0(?=\d)/, ""),
     };
   });
 

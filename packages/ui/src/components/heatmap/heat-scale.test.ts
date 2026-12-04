@@ -43,9 +43,15 @@ describe("the steps of a count", () => {
 
   it("leaves out what is no number, and reads shares as well as counts", () => {
     expect(heatStepBounds([null, undefined, Number.NaN, Infinity, 0])).toEqual([0, 0, 0]);
-    const bounds = heatStepBounds([0.05, 0.1, 0.2, 0.4]);
-    expect(heatStepOf(0.05, bounds)).toBe(1);
-    expect(heatStepOf(0.4, bounds)).toBe(4);
+    // Shares step as the counts they are shares of: the scale has no unit.
+    const shares = [0.05, 0.1, 0.2, 0.4];
+    const counts = [5, 10, 20, 40];
+    const shareBounds = heatStepBounds(shares);
+    const countBounds = heatStepBounds(counts);
+    expect(shares.map((share) => heatStepOf(share, shareBounds))).toEqual(
+      counts.map((count) => heatStepOf(count, countBounds)),
+    );
+    expect(heatStepOf(0.05, shareBounds)).toBe(1);
   });
 });
 
