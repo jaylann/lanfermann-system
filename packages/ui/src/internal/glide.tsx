@@ -102,10 +102,16 @@ export class Glide {
       part.style.translate = "none";
     }
     const moves = new Map(movesBetween(before, this.where(parts)).map((move) => [move.key, move]));
+    // What was seen is in the window's pixels; a translate is in the box's own, which a CSS
+    // `zoom` around it enlarges. Divided by the zoom, a part is put back where it was seen.
+    const box = this.box.current;
+    const drawn =
+      box && box.offsetWidth > 0 ? box.getBoundingClientRect().width / box.offsetWidth : 1;
+    const zoom = drawn > 0 ? drawn : 1;
     // Put each part back where it was seen, at once.
     for (const part of parts) {
       const move = moves.get(part.dataset.glide ?? "");
-      if (move) part.style.translate = `${move.x}px ${move.y}px`;
+      if (move) part.style.translate = `${move.x / zoom}px ${move.y / zoom}px`;
     }
     // The page has to stand there for a frame's style, or there is nothing to glide from.
     void this.box.current?.offsetWidth;
