@@ -44,6 +44,8 @@ type DemoProps = {
   onChange?: (change: DatabaseChange) => void;
   onOpen?: (id: string) => void;
   boardClassName?: string;
+  /** The page's server refuses every change, after a moment. */
+  refuse?: boolean;
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -58,6 +60,7 @@ function Demo({
   onChange,
   onOpen,
   boardClassName,
+  refuse = false,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
@@ -68,8 +71,11 @@ function Demo({
       properties={PROPERTIES}
       items={items}
       onItemsChange={(next, change) => {
-        setItems(next);
         onChange?.(change);
+        if (refuse) {
+          return new Promise((_, reject) => setTimeout(() => reject(new Error("offline")), 150));
+        }
+        setItems(next);
       }}
       views={views}
       defaultView={view}
@@ -417,4 +423,199 @@ export const Editing: Story = {
     const change = changes.mock.calls[0]?.[0] as DatabaseChange;
     await expect(change.type).toBe("update");
   },
+};
+
+/** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
+async function dragCard(root: HTMLElement, id: string, over: string) {
+  const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+  const from = card.getBoundingClientRect();
+  const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+  await fireEvent.pointerDown(card, start);
+  const target = root
+    .querySelector<HTMLElement>(`[data-board-place="${over}"]`)!
+    .getBoundingClientRect();
+  const end = { ...pointer, clientX: target.left + 30, clientY: target.top + 8 };
+  for (let move = 1; move <= 6; move += 1) {
+    await fireEvent.pointerMove(card, {
+      ...pointer,
+      clientX: start.clientX + ((end.clientX - start.clientX) * move) / 6,
+      clientY: start.clientY + ((end.clientY - start.clientY) * move) / 6,
+    });
+  }
+  await fireEvent.pointerUp(card, { ...end, buttons: 0 });
+}
+
+/** A save the page's server refuses: the card goes back to its column, and that is said. */
+export const Refused: Story = {
+  render: () => <Demo refuse onChange={changes} />,
+  play: async ({ canvasElement }) => {
+    changes.mockClear();
+    await dragCard(canvasElement, "a3", "a7");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-board-column="angebot"] [data-board-place="a3"]'),
+      ).not.toBeNull(),
+    );
+    await waitFor(
+      () =>
+        expect(
+          canvasElement.querySelector('[data-board-column="anfrage"] [data-board-place="a3"]'),
+        ).not.toBeNull(),
+      { timeout: 2500 },
+    );
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+      ).toHaveTextContent("nicht gespeichert"),
+    );
+  },
+};
+
+/** The menu's way to another column, for a hand that does not drag: the card goes to its top. */
+export const MenuMove: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a6"]')!;
+    // The keys' way: the card's ⋯ key, then „Verschieben nach“ and its column.
+    within(card).getByRole("button", { name: "Weitere Aktionen" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const body = within(document.body);
+    const move = await body.findByRole("menuitem", { name: "Verschieben nach" });
+    await waitFor(() => expect(move).toBeVisible());
+    move.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const done = await body.findByRole("menuitemradio", { name: "Abgeschlossen" });
+    done.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.via).toBe("menu");
+    await waitFor(() =>
+      expect(
+        canvasElement
+          .querySelector('[data-board-column="fertig"] [data-board-place]')
+          ?.getAttribute("data-board-place"),
+      ).toBe("a6"),
+    );
+  },
+};
+
+/** Two chosen cards are carried together and put down in the order they stood. */
+export const Stack: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+    await userEvent.click(card("a11"));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(card("a8"));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(card("a8")).toHaveAttribute("data-selected"));
+    await dragCard(canvasElement, "a11", "a13");
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
+    await expect(change.type === "move" && change.group?.value).toBe("abnahme");
+  },
+};
+
+/** Two forms of one look, one above the other, each named by its letter and its word. */
+function Pair({
+  a,
+  b,
+  view,
+  views = VIEWS,
+}: {
+  a: [string, Partial<DatabaseViewLook>];
+  b: [string, Partial<DatabaseViewLook>];
+  view: string;
+  views?: DatabaseViewConfig[];
+}) {
+  return (
+    <div className="flex flex-col gap-8">
+      {[a, b].map(([name, look], index) => (
+        <section key={name} className="flex flex-col gap-3">
+          <p className="text-sm font-medium text-fg-muted">
+            {index === 0 ? "A" : "B"} · {name}
+          </p>
+          <Demo
+            label={`Aufträge ${index === 0 ? "A" : "B"}`}
+            view={view}
+            views={views}
+            look={look}
+          />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Three columns of the board, so two boards fit one above the other. */
+const threeColumns: DatabaseViewConfig[] = [
+  { ...VIEWS[0]!, hiddenGroups: ["abnahme", "fertig"] },
+  VIEWS[1]!,
+];
+
+/** A pick: how an option's chip is drawn. A: a quiet pill with a dot, as a `Badge`. B: the hue's wash. */
+export const LookChips: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair view="liste" a={["Punkt", { chips: "dot" }]} b={["Fläche", { chips: "wash" }]} />
+  ),
+};
+
+/** A pick: a board's columns. A: a quiet well. B: a well tinted by its option's hue, as Notion. */
+export const LookColumns: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair
+      view="board"
+      views={threeColumns}
+      a={["Ruhig", { columns: "plain" }]}
+      b={["Getönt", { columns: "tinted", chips: "wash" }]}
+    />
+  ),
+};
+
+/** A pick: a card. A: bevelled, a part that is handled (Fase). B: a flat panel with a hairline. */
+export const LookCards: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair
+      view="board"
+      views={threeColumns}
+      a={["Fase", { cards: "bevel" }]}
+      b={["Flach", { cards: "flat" }]}
+    />
+  ),
+};
+
+/** A pick: a list's rows. A: on their own, as Notion. B: divided by hairlines, as a `Table`. */
+export const LookRows: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => (
+    <Pair view="liste" a={["Frei", { rows: "plain" }]} b={["Linien", { rows: "lines" }]} />
+  ),
+};
+
+type FeelArgs = Pick<DatabaseViewLook, "tilt" | "slot" | "landing">;
+
+/**
+ * The picks that are felt, not seen: drag a card and switch them in the controls. Whether a
+ * carried card leans with its speed (`tilt`), what marks where it will land (`slot`: a sunken
+ * socket, only the gap, a line), and how it seats when let go (`landing`: a little bounce, or
+ * none). Judged on the phone as well.
+ */
+export const Feel: StoryObj<FeelArgs> = {
+  tags: ["visual-skip"],
+  args: { tilt: true, slot: "socket", landing: "seat" },
+  argTypes: {
+    tilt: { control: "boolean" },
+    slot: { control: "inline-radio", options: ["socket", "gap", "line"] },
+    landing: { control: "inline-radio", options: ["seat", "settle"] },
+  },
+  render: (args) => <Demo look={args} />,
 };

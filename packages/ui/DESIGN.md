@@ -264,6 +264,7 @@ story `Patterns/Specimen`.
 | App frame preview         | `AppFramePreview` (hub#959 asks for a preview of an app frame; not `AppShellPreview`, as it draws no `AppShell`) is the app drawn 800px wide and scaled to its width, at 16:10: the sidebar 30% (open) or 6% (rail) on the same ground behind a hairline, as the kit's `Sidebar` stands (the hub's `Thumbnail` had a `surface-quiet` one), rows of a 16px block and a name bar, the current on the tint; beside it a title bar and a card with a hairline edge, no shadow, one accent bar and two in `line`. 8px corners, its ground's `line` edge. Brand and mark are drawn at the real header's size and shrink with the rest; a bar and a block stand in without them. Pending Justin: at 320px a 20px wordmark comes out about 8px tall, so a project's wordmark is judged in the real-size sidebar the hub's `SidebarPreview` draws, not here.       | Claude, 2026-12-03; pending Justin                     |
 | Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Justin kept it after seeing the three side by side. Not taken: the indent alone (VS Code's default) or one indent step; the hang stays `--code-hang` on the block.                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Justin, 2026-12-03                                     |
 | Inline field              | `SelectField` and `TextField` take `layout="inline"`: the label at the start of one row, the control at its end at 10rem (the width of the hub's triage), narrower or wider through `controlClassName`, the one prop both take for it; help and error under the row. A row too narrow for the label on one line beside the control puts the control under the label, at the start and at its own width, instead of squeezing the label or stretching the control across. In a card of settings the rows stand 8px apart (`Inline`, `Inline narrow` and `Inline phone` in `Components/SelectField`).                                                                                                                                                                                                                                                       | Justin, 2026-12-03                                     |
+| Records                   | A `DatabaseView` is Notion's list and board in the kit's matter: rows on their own as a panel, cards on the bevel as handled parts, a status in the ring-to-disc mark, option colours as a dot by default (`Look chips` in `Components/DatabaseView`). A carried card is a copy over the page that leans with its speed and lands with it; the place it will land in is a sunken socket. Still open, each built as a switch: chip dot or wash, column plain or tinted, card bevel or flat, lean or none, socket or gap or line, rows plain or with hairlines, landing on `seat` or `settle` (`Look …` and `Feel`).                                                                                                                                                                                                                                        | Claude, 2026-12-04; pending Justin                     |
 
 ## Colour
 
@@ -471,6 +472,23 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   and a glide that is still running is taken up from where it stands. What React only moves (a
   new sort) glides and does not fade in again. Under reduced motion they stand in their new
   places at once; the fades stay. The box's own height changes at once.
+- **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
+  card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
+  its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and
+  would clip a card moved in place, its shadow and its lean. The copy is written on every move
+  with no transition, the hand being the curve; it rises to `--motion-lift-scale` on `seat` and
+  the long shadow of a sheet fades in under it on `settle` (only what moves casts a shadow). It
+  leans with its speed across (`tiltFor`, at most 5°, around the point it is held at), stepped
+  by hand on `rebound` towards a goal that moves, so a hand that moves again mid-swing never
+  makes it snap. The cards below make room by a transform on `glide`, only when the place it
+  would land in changes, and a sunken socket travels with them to that place; a column that
+  grows past the others pushes the wells' floor down on `glide`, the one height that eases. Near
+  an edge the board and the page scroll by themselves, gently at first. Let go, the change is
+  written at once, everything glides on from where it is seen, and the copy flies into the
+  card's new place on `seat` with the speed it was let go at. Escape, a lost pointer or a
+  hidden page send it home the same way. Chosen cards travel as a stack with their count. A
+  finger that holds a card and lets go without moving gets the card's menu. Under reduced
+  motion nothing leans, rises or flies: the copy goes and the card stands in its place.
 - **A figure rolls.** A `RollingNumber` moves each digit as a column of the ten digits, and every
   column rolls the way the number moves: 9 goes forward into 0 like an odometer, and a change
   that arrives mid-roll is a new goal for the same transition. The column's position is a
@@ -1491,6 +1509,27 @@ Every component belongs to one of the four matters, and takes its treatment from
   and a line or two of the text. The entry a reference led to stands on the tint. A number
   without its source is said in the console and stands without a link: a model may name a
   source it never gave, and the answer must stay readable.
+- **DatabaseView** shows one set of records as Notion shows a database, as a list or a board,
+  one switch (`SegmentedControl`) between them. The toolbar beside it searches (title, texts,
+  the names of options and people), filters by the values of an option, a person or a tick, sorts
+  by a property (or the records' own order, which dragging changes), groups, and picks the shown
+  properties; filters and a sort stand under it as chips that take them away. The list is a
+  panel: rows on their own under their group's chip and count (the group folds by its height), the
+  title at the start and each shown property lined up with the same one in every other row
+  (subgrid), fewer of them as the list narrows. A board's column is a well with its option's chip
+  and count at its head and „Neu“ at its foot; its cards are handled, so they stand on the bevel
+  (Fase), title first, then each value they hold. A status shows where it stands in the system's
+  own mark, ring to disc: open, under way (the heavier ring), done. Option colours are a set of
+  their own (`options.css`, Notion's names): a dot, or a soft wash under the word, never the
+  word's colour. Records are chosen as files are (`useSelection`; on a board left and right go by
+  columns), the chosen ones on the accent edge with the bar of what is chosen at the foot; Enter,
+  a double click or „Öffnen“ under the pointer opens one (`DatabaseViewDetails` beside the view,
+  every value changed in place, the empty ones reading what a press does). F2 renames in place, a
+  value's chip opens what changes it, „Neu“ writes a record where it will stand and Enter starts
+  the next. Alt and the arrows move a record, also into the next group or column, and its menu
+  moves it to the top of another. Every change shows at once and is handed to the page with its
+  neighbours, for a server's rank; it stays laid over the page's records until they show it, and
+  one the page refuses goes back and is said so.
 
 Whole screens built from these are the `Patterns` stories (sign in, settings, quotes, specimen,
 site, docs, app, dashboard, billing, team, onboarding, API keys, assistant): judge a change to a
