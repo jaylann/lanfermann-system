@@ -161,6 +161,7 @@ export {
   type CommandSection,
   CommandTrigger,
 } from "./components/command/command";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog/confirm-dialog";
 export {
   ConsentGate,
   type ConsentGateProps,
@@ -601,6 +602,8 @@ export {
 export {
   Segment,
   SegmentedControl,
+  type SegmentedControlItemsProps,
+  type SegmentedControlOption,
   type SegmentedControlProps,
   type SegmentProps,
 } from "./components/segmented-control/segmented-control";

@@ -5,6 +5,7 @@ import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group
 import {
   createContext,
   type PointerEvent,
+  type ReactElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -81,15 +82,11 @@ function widthAt(boxes: Box[], middle: number) {
   return before.width;
 }
 
-export type SegmentedControlProps = Omit<
+/** What a `SegmentedControl` takes besides its segments and its value, in either form. */
+type SegmentedControlBaseProps = Omit<
   ToggleGroupPrimitive.Props,
   "value" | "defaultValue" | "onValueChange" | "multiple" | "ref"
 > & {
-  /** The selected segment (controlled). */
-  value?: string;
-  /** The segment selected at first (uncontrolled). */
-  defaultValue?: string;
-  onValueChange?: (value: string) => void;
   /**
    * `square` sits in the row of controls: corners of a control, the thumb inset in its trough.
    * `round` is a pill whose thumb rides on the trough's full height, each segment with its mark.
@@ -109,6 +106,61 @@ export type SegmentedControlProps = Omit<
   inertia?: boolean;
 };
 
+export type SegmentedControlProps = SegmentedControlBaseProps & {
+  /** The selected segment (controlled). */
+  value?: string;
+  /** The segment selected at first (uncontrolled). */
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  /** Segments given as data instead of children: see `SegmentedControlItemsProps`. */
+  items?: undefined;
+};
+
+/** One segment of a `SegmentedControl` given as `items`. */
+export type SegmentedControlOption<Value extends string = string> = {
+  /** What is chosen with it. */
+  value: Value;
+  /** What it says: a word, or a symbol and a word. It is drawn twice, so keep it plain. */
+  label: ReactNode;
+  /** It shows, but cannot be chosen. */
+  disabled?: boolean;
+};
+
+/**
+ * A `SegmentedControl` filled from data: one segment per entry of `items`, in order, and the
+ * value typed as the entries' values are, so a page neither writes the segments out nor narrows
+ * the value it is told back to its own type.
+ */
+export type SegmentedControlItemsProps<Value extends string = string> = Omit<
+  SegmentedControlBaseProps,
+  "children"
+> & {
+  /** The segments, in order. */
+  items: ReadonlyArray<SegmentedControlOption<Value>>;
+  /** The chosen entry's value (controlled). One that is no entry's value is a type error. */
+  value?: NoInfer<Value>;
+  /** The entry chosen at first (uncontrolled). */
+  defaultValue?: NoInfer<Value>;
+  /** Told the value of the entry that was chosen. */
+  onValueChange?: (value: Value) => void;
+  /** The segments come from `items`. */
+  children?: never;
+};
+
+/**
+ * A choice between two to five views of the same thing, always with one selected, filled from
+ * data: a segment per entry of `items` (`{ value, label, disabled? }`), in order. `value` and
+ * `onValueChange` take the type of the entries' values (a range, a view, a mode a page keeps as
+ * a union of strings), so the page hands over its own setter, and a value that is no entry's is
+ * a type error. One raised thumb travels to the chosen segment, as with `Segment` children.
+ *
+ * Name each view in a word or two („Monatlich“, „Jährlich“), or a symbol and a word, never a
+ * sentence: the labels are drawn twice. Say what is chosen in `aria-label` („Abrechnung“). For
+ * more than five choices, or choices that are not views of one thing, use a `Select`.
+ */
+export function SegmentedControl<Value extends string>(
+  props: SegmentedControlItemsProps<Value>,
+): ReactElement;
 /**
  * A choice between two to five views of the same thing, always with one selected. One raised
  * thumb lives in a sunken trough and TRAVELS to the chosen segment: the mark moves, it does not
@@ -116,16 +168,23 @@ export type SegmentedControlProps = Omit<
  * second time inside it, in the colour of the choice, so a label darkens as the thumb arrives
  * and not before. Keep the labels to plain words and icons: they are rendered twice.
  *
+ * Name each view in a word or two („Monatlich“, „Jährlich“), or a symbol and a word, never a
+ * sentence, and say what is chosen in `aria-label` („Abrechnung“). For more than five choices,
+ * or choices that are not views of one thing, use a `Select`. Write the segments out as
+ * `Segment` children where one needs more than a label; from data, give them as `items`.
+ *
  * The thumb is placed from the pressed segment's measured box and moved with CSS springs
  * (src/styles/segmented.css). That keeps its shadow and corners true (a scale-based layout
  * animation would stretch them) and stays correct under CSS `zoom` and inside transformed
  * parents. Its weight is the slider's, decided in src/motion/inertia.ts once per move and drawn
  * by CSS: nothing renders while it moves.
  */
+export function SegmentedControl(props: SegmentedControlProps): ReactElement;
 export function SegmentedControl({
   value: valueProp,
   defaultValue,
   onValueChange,
+  items,
   shape = "square",
   marks = true,
   inertia = true,
@@ -137,7 +196,7 @@ export function SegmentedControl({
   onPointerCancel,
   onPointerLeave,
   ...props
-}: SegmentedControlProps) {
+}: SegmentedControlProps | SegmentedControlItemsProps): ReactElement {
   const [inner, setInner] = useState(defaultValue);
   const value = valueProp ?? inner;
   const trackRef = useRef<HTMLDivElement>(null);
@@ -170,6 +229,8 @@ export function SegmentedControl({
   } | null>(null);
 
   function choose(next: string) {
+    // From `items`, only an entry's own value is told: the type `onValueChange` was given.
+    if (items && !items.some((item) => item.value === next)) return;
     setInner(next);
     onValueChange?.(next);
   }
@@ -524,6 +585,14 @@ export function SegmentedControl({
   }
 
   const round = shape === "round";
+  // Given as `items`, the segments are written out here; the lens draws them a second time.
+  const segments = items
+    ? items.map((item) => (
+        <Segment key={item.value} value={item.value} disabled={item.disabled}>
+          {item.label}
+        </Segment>
+      ))
+    : children;
   const track = useMemo<Track>(() => ({ shape, value, lens: false, marks }), [shape, value, marks]);
   const lens = useMemo<Track>(() => ({ shape, value, lens: true, marks }), [shape, value, marks]);
   return (
@@ -605,12 +674,12 @@ export function SegmentedControl({
                   : "top-[calc(-3px-var(--thumb-fit))] gap-0.5 p-[3px]",
               )}
             >
-              <TrackContext value={lens}>{children}</TrackContext>
+              <TrackContext value={lens}>{segments}</TrackContext>
             </span>
           </span>
         </span>
       </span>
-      <TrackContext value={track}>{children}</TrackContext>
+      <TrackContext value={track}>{segments}</TrackContext>
     </ToggleGroupPrimitive>
   );
 }
@@ -641,11 +710,13 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
       <span
         data-slot="segment-copy"
         data-pressed={track.value === value ? "" : undefined}
+        data-disabled={props.disabled ? "" : undefined}
         className={cn(
           "group",
           segmentText,
           segmentBox[track.shape],
-          "text-fg",
+          // A segment that cannot be chosen stays grey in the thumb as well, as it passes.
+          "text-fg data-disabled:text-on-disabled",
           typeof className === "string" && className,
         )}
       >
@@ -679,7 +750,9 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           // the chosen segment itself stays quiet, or it would show dark where a pulled thumb
           // has left it.
           "text-fg-muted transition-colors duration-150 ease-out",
-          "not-data-pressed:hover:text-fg-body not-data-pressed:active:text-fg",
+          "not-data-pressed:not-data-disabled:hover:text-fg-body not-data-pressed:not-data-disabled:active:text-fg",
+          // One that cannot be chosen: its label in the disabled colour, and no answer to a hover.
+          "data-disabled:text-on-disabled",
           // Until the thumb is placed (the page came from a server and no script ran yet), the
           // chosen segment wears it itself: a seat of the same recipe, and its own dark label.
           "group-not-data-placed/track:data-pressed:text-fg",
@@ -701,7 +774,7 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           <span
             data-slot="segment-mark"
             aria-hidden
-            className="mark group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on"
+            className="mark group-not-data-disabled:group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on"
           />
         )}
         {children}

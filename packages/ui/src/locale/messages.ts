@@ -231,6 +231,9 @@ const german = {
   choiceDialog: {
     cancel: "Abbrechen",
   },
+  confirmDialog: {
+    cancel: "Abbrechen",
+  },
   actionBar: {
     clear: "Auswahl aufheben",
     label: "Auswahl",
@@ -686,6 +689,9 @@ export const en: Messages = {
     close: "Close",
   },
   choiceDialog: {
+    cancel: "Cancel",
+  },
+  confirmDialog: {
     cancel: "Cancel",
   },
   actionBar: {
