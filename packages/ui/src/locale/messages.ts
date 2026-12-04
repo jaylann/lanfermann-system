@@ -346,6 +346,20 @@ const german = {
     next: "Nächste Seite",
     previous: "Vorherige Seite",
   },
+  playerControls: {
+    /** The first key, by what a press does: it plays, or it pauses. */
+    play: "Abspielen",
+    pause: "Anhalten",
+    restart: "Von vorn",
+    /** The name of the speeds. */
+    speed: "Tempo",
+    /** The key that skips the stretches where nothing happens. */
+    skip: "Leerlauf überspringen",
+    /** The name of the scrubber. */
+    position: "Stelle der Wiedergabe",
+    /** What the scrubber says it stands at: „0:42 von 3:10“. */
+    at: (now: string, total: string) => `${now} von ${total}`,
+  },
   parameterList: {
     required: "erforderlich",
     optional: "optional",
@@ -789,6 +803,15 @@ export const en: Messages = {
     label: "More pages",
     next: "Next page",
     previous: "Previous page",
+  },
+  playerControls: {
+    play: "Play",
+    pause: "Pause",
+    restart: "Start over",
+    speed: "Speed",
+    skip: "Skip idle time",
+    position: "Playback position",
+    at: (now, total) => `${now} of ${total}`,
   },
   parameterList: {
     required: "required",

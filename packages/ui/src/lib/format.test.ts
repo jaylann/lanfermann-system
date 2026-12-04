@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatClock,
   formatDate,
   formatMoney,
   formatNumber,
@@ -174,5 +175,33 @@ describe("relative time", () => {
     expect(toTime("2026-11")).toBe(at(2026, 11, 1));
     expect(toTime("2026")).toBe(at(2026, 1, 1));
     expect(formatRelativeTime("kein Datum", { now })).toBe("");
+  });
+});
+
+describe("formatClock", () => {
+  it("writes minutes and seconds under an hour", () => {
+    expect(formatClock(0)).toBe("0:00");
+    expect(formatClock(42_000)).toBe("0:42");
+    expect(formatClock(59_000)).toBe("0:59");
+    expect(formatClock(60_000)).toBe("1:00");
+    expect(formatClock(12 * 60_000 + 5000)).toBe("12:05");
+    expect(formatClock(3_599_000)).toBe("59:59");
+  });
+
+  it("counts whole seconds down", () => {
+    expect(formatClock(59_999)).toBe("0:59");
+    expect(formatClock(999)).toBe("0:00");
+  });
+
+  it("puts the hours in front from an hour on", () => {
+    expect(formatClock(3_600_000)).toBe("1:00:00");
+    expect(formatClock(3_723_000)).toBe("1:02:03");
+    expect(formatClock(36_000_000)).toBe("10:00:00");
+  });
+
+  it("reads a negative span and what is no number as the start", () => {
+    expect(formatClock(-5000)).toBe("0:00");
+    expect(formatClock(Number.NaN)).toBe("0:00");
+    expect(formatClock(Number.POSITIVE_INFINITY)).toBe("0:00");
   });
 });
