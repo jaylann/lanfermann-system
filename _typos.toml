@@ -51,6 +51,8 @@ tage = "tage"
 adresse = "adresse"
 # The command palette's copy.
 suche = "suche"
+# The search dock's name for its row of chips („Aktive Filter“).
+aktive = "aktive"
 # The multi-select's hint for assistive tech ("Am Anfang des Felds …").
 felds = "felds"
 # The words for kinds of file under an attachment's name.

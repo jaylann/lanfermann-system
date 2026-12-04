@@ -238,7 +238,7 @@ describe("apply and completion", () => {
   it("leaves Tab alone where more than one would fit, or nothing is typed", () => {
     expect(completion(undefined, { text: "ordner:", tokens: [] }, filters, m)).toBeNull();
     expect(completion(undefined, empty, filters, m)).toBeNull();
-    expect(completion(undefined, { text: "zwei worte", tokens: [] }, filters, m)).toBeNull();
+    expect(completion(undefined, { text: "zwei teile", tokens: [] }, filters, m)).toBeNull();
   });
 });
 
