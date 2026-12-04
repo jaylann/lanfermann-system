@@ -1,6 +1,6 @@
 /**
- * The maths of charts made of cells: a calendar of days laid out by week (`Heatmap`), and the
- * steps a count is sorted into.
+ * The maths of charts made of cells: a calendar of days laid out by week (`Heatmap`). The steps
+ * a count is sorted into are the heat scale (`components/heatmap/heat-scale.ts`).
  *
  * Days are counted on the calendar in local time, never by dividing milliseconds: a day with a
  * change to summer time is 23 hours long and must still be one day. Weeks start on Monday, as
@@ -92,34 +92,6 @@ export function calendar(start: number, end: number): Calendar {
   // The month the calendar opens in, if it shows for less than two weeks before the next.
   if (months.length > 1 && months[1]!.column - months[0]!.column < 2) months.shift();
   return { days, columns, months };
-}
-
-/**
- * Where the steps of a count lie: the quartiles of the values above zero. Zero is a step of its
- * own (nothing happened), so the first step always means "something". Quartiles rather than
- * equal parts of the largest value, so one busy day does not leave every other day in the
- * lowest step.
- */
-export function stepBounds(values: Iterable<number | null | undefined>): [number, number, number] {
-  const above = [...values]
-    .filter((value): value is number => value != null && Number.isFinite(value) && value > 0)
-    .sort((a, b) => a - b);
-  if (above.length === 0) return [0, 0, 0];
-  const at = (share: number) =>
-    above[Math.min(above.length - 1, Math.floor(share * above.length))]!;
-  return [at(0.25), at(0.5), at(0.75)];
-}
-
-/** The step of a value, from 0 (nothing) to 4 (the busiest quarter). */
-export function stepOf(
-  value: number | null | undefined,
-  bounds: [number, number, number],
-): 0 | 1 | 2 | 3 | 4 {
-  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
-  if (value <= bounds[0]) return 1;
-  if (value <= bounds[1]) return 2;
-  if (value <= bounds[2]) return 3;
-  return 4;
 }
 
 /** A local day as `"2026-11-14"`, to look a day up by. */

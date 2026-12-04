@@ -412,6 +412,30 @@ export {
 export { Grow, type GrowProps } from "./components/grow/grow";
 export { Heading, type HeadingProps } from "./components/heading/heading";
 export {
+  HeatGrid,
+  type HeatGridColumn,
+  type HeatGridProps,
+  type HeatGridRow,
+  type HeatGridWords,
+} from "./components/heat-grid/heat-grid";
+export {
+  firstDayOfWeek,
+  type IsoWeekday,
+  weekByHour,
+  type WeekByHourOptions,
+} from "./components/heat-grid/week";
+export { HeatLegend, type HeatLegendProps } from "./components/heatmap/heat-legend";
+export {
+  type HeatBounds,
+  type HeatStep,
+  heatStepBounds,
+  heatStepColor,
+  heatStepOf,
+  heatSteps,
+  heatStepTextColor,
+  type HeatTone,
+} from "./components/heatmap/heat-scale";
+export {
   Heatmap,
   type HeatmapDay,
   type HeatmapProps,
