@@ -264,10 +264,14 @@ export const RingAtTheEdge: Story = {
     const first = canvas.getByRole("link", { name: /Hochzeit Kornprobst/ });
     // An engine that does not know `scrollbar-color` draws its own bar: nothing to check there.
     const coloured = CSS.supports("scrollbar-color", "auto");
-    const bar = () => getComputedStyle(box).getPropertyValue("scrollbar-color");
-    // The rail may still count as scrolling from being laid out: read the bar at rest after.
+    // The thumb is drawn when the first of the two colours is not see-through.
+    const drawn = () =>
+      !getComputedStyle(box).getPropertyValue("scrollbar-color").startsWith("rgba(0, 0, 0, 0)");
+    // A test browser's pointer may rest over the story; then the bar is drawn for that reason,
+    // and its rest cannot be seen.
+    const atRest = () => coloured && !box.matches(":hover");
     await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
-    const resting = bar();
+    if (atRest()) await expect(drawn()).toBe(false);
 
     await step("The first folder takes the focus, its outline whole", async () => {
       await userEvent.tab();
@@ -278,7 +282,7 @@ export const RingAtTheEdge: Story = {
       const left = box.getBoundingClientRect().left + box.clientLeft;
       await expect(row.left - reach).toBeCloseTo(left, 0);
       await expect(row.right + reach).toBeLessThanOrEqual(left + box.clientWidth + 0.5);
-      if (coloured) await expect(bar()).not.toBe(resting);
+      if (coloured) await expect(drawn()).toBe(true);
     });
 
     await step("The box does not scroll sideways", async () => {
@@ -291,12 +295,12 @@ export const RingAtTheEdge: Story = {
     await step("Scrolled down, the bar is drawn for a moment and then stands back", async () => {
       first.blur();
       await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
-      if (coloured) await expect(bar()).toBe(resting);
+      if (atRest()) await expect(drawn()).toBe(false);
       box.scrollBy({ top: 80 });
       await waitFor(() => expect(box).toHaveAttribute("data-scrolling"));
-      if (coloured) await expect(bar()).not.toBe(resting);
+      if (coloured) await expect(drawn()).toBe(true);
       await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
-      if (coloured) await expect(bar()).toBe(resting);
+      if (atRest()) await expect(drawn()).toBe(false);
     });
   },
 };
