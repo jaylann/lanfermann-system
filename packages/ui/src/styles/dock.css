@@ -1,0 +1,91 @@
+/*
+ * How a part docked at the window's foot comes and goes: an `ActionBar`, a `SearchDock` and its
+ * pill and key. Each is always in the page, unseen while it is not wanted, so both ways are
+ * plain transitions that can be turned around half-way: selecting and deselecting quickly, or
+ * opening and closing a search, never leaves one stuck.
+ *
+ * It rises into place on `sheet`, by twice what a popup travels, and it leaves by fading, as
+ * every exit does: it is set back down only once it is no longer seen. Under reduced motion it
+ * does not travel at all (`--motion-enter-offset` is 0).
+ *
+ * A `SaveBar` comes and goes the same way, keyed on its own `data-open`.
+ */
+@utility dock-motion {
+  opacity: 0;
+  translate: 0 calc(var(--motion-enter-offset) * 2);
+  visibility: hidden;
+  transition:
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+    translate 0s var(--transition-duration-spring-leave),
+    visibility 0s var(--transition-duration-spring-leave);
+
+  &[data-open] {
+    opacity: 1;
+    translate: 0 0;
+    visibility: visible;
+    transition:
+      opacity var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
+      translate var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
+      visibility 0s;
+  }
+}
+
+/*
+ * A docked part that is typed into on a phone stands above the on-screen keyboard. The keyboard
+ * is measured from the visual viewport (`useKeyboardInset` writes `--keyboard-inset`), and the
+ * part is lifted by what it covers beyond the home indicator's strip, which the part already
+ * keeps clear of.
+ *
+ * When the keyboard comes or goes the part springs after it: iOS says so only once its keyboard
+ * has arrived, and a jump would be seen. While the page is panned under a held finger the
+ * part follows each move as it is (`data-following`): a transition given a new goal on every
+ * move stalls on an iPhone (motion.md).
+ */
+@utility dock-keyboard {
+  translate: 0 calc(-1 * max(0px, var(--keyboard-inset, 0px) - env(safe-area-inset-bottom)));
+  transition: translate var(--transition-duration-spring-sheet) var(--ease-spring-sheet);
+
+  &[data-following] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/*
+ * The morph of a `SearchDock` (search-dock-morph.ts). While the cell says `data-morph`, the shell
+ * carries the one surface that changes shape, and the faces show only what they hold: their own
+ * face, edge and shadow step aside, and they do not rise (the shell is what moves). What arrives
+ * waits until the shape has nearly become its own before it fades in; what leaves fades at once,
+ * cut to the shape as it goes.
+ */
+:is([data-slot="search-dock-shell"], [data-slot="search-dock-float"]) {
+  visibility: hidden;
+}
+
+[data-slot="search-dock-cell"][data-morph] {
+  & > :is([data-slot="search-dock-shell"], [data-slot="search-dock-float"]) {
+    visibility: visible;
+  }
+
+  & [data-morph-surface] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  & > [data-dock-face] {
+    translate: none;
+  }
+
+  /* What arrives: its words come in once what left has gone, as the shape nears its own. */
+  & > [data-dock-face][data-open] {
+    transition-delay: calc(var(--transition-duration-spring-glide) * 0.25), 0s, 0s;
+  }
+
+  /* What leaves: gone within the first quarter, so the two never stand over each other. */
+  & > [data-dock-face]:not([data-open]) {
+    transition-duration: calc(var(--transition-duration-spring-leave) * 0.4), 0s, 0s;
+  }
+}

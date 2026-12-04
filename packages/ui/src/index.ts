@@ -356,6 +356,7 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog/dialog";
+export { DockStack, type DockStackProps } from "./components/dock-stack/dock-stack";
 export {
   DocsLayout,
   DocsLayoutAside,
@@ -708,6 +709,19 @@ export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
+export {
+  SearchDock,
+  type SearchDockChangeReason,
+  type SearchDockFilter,
+  type SearchDockFilterOption,
+  type SearchDockItem,
+  type SearchDockOpenReason,
+  type SearchDockProps,
+  type SearchDockRecent,
+  type SearchDockToken,
+  type SearchDockValue,
+  type SearchDockWords,
+} from "./components/search-dock/search-dock";
 export { SearchField, type SearchFieldProps } from "./components/search-field/search-field";
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";
 export { Section, type SectionProps } from "./components/section/section";

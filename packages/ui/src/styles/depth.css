@@ -551,6 +551,15 @@
     0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger),
     0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
     0 28px 60px -20px var(--depth-sheet-far);
+  /* The dock in two parts, for a dock that changes its shape (a `SearchDock` becoming its
+     pill): the near part (edge and contact) on the shape, which is drawn anew as it changes,
+     and the long float on a layer of its own that is only scaled, so its blur is drawn once.
+     Together they are `--shadow-dock`. */
+  --shadow-dock-near:
+    0 0 0 1px var(--depth-surface-edge), 0 0 0 0 transparent,
+    0 1px 2px 0 var(--depth-surface-contact);
+  --shadow-dock-far:
+    0 12px 28px -10px var(--depth-sheet-mid), 0 28px 60px -20px var(--depth-sheet-far);
 
   /* Sheets. */
   --shadow-floating:
@@ -745,6 +754,23 @@
   @media (forced-colors: active) {
     outline: 1px solid ButtonBorder;
     outline-offset: -1px;
+  }
+}
+/* The dock's face, edge, light and lip without its float: the shape of a dock on its way to
+   another shape. Over `depth-dock-float` it is `depth-dock`. */
+@utility depth-dock-shape {
+  @apply shadow-dock-near inset-shadow-raised;
+  background-image: var(--d-face, var(--depth-surface-face));
+  @media (forced-colors: active) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+}
+/* The dock's long float alone, on a layer that is scaled to the shape above it. */
+@utility depth-dock-float {
+  @apply shadow-dock-far;
+  @media (forced-colors: active) {
+    box-shadow: none;
   }
 }
 /* Worn over `depth-card`: it changes the edge and leaves the shadow to the card's state. */

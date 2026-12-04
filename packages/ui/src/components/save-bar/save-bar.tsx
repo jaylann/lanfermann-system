@@ -55,9 +55,8 @@ export type SaveBarProps = Omit<ComponentProps<"div">, "children"> & {
 };
 
 const saveBarVariants = cva(
-  // `action-bar-motion`: it comes and goes as the `ActionBar` does, rising and fading in, fading
-  // out.
-  "pointer-events-auto action-bar-motion flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-fg",
+  // `dock-motion`: it comes and goes as the `ActionBar` does, rising and fading in, fading out.
+  "pointer-events-auto dock-motion flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-fg",
   {
     variants: {
       variant: {
