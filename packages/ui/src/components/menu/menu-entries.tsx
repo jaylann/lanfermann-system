@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, type SyntheticEvent, useId } from "react";
+import { Fragment, type ReactNode, type SyntheticEvent } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
 
@@ -37,7 +37,7 @@ interface MenuEntryBase<Id extends string> {
   /**
    * Cannot be chosen now, and why, in one sentence under the words: what to do first
    * ("Nimm zuerst die Veröffentlichung zurück."), not that it fails. The row is disabled, the
-   * arrow keys still reach it, and the reason is read with it as its description.
+   * arrow keys still reach it, and it is read as it stands: its words, then the reason.
    */
   refused?: string;
 }
@@ -160,30 +160,25 @@ function EntryRow<Id extends string>({
   entry: MenuEntry<Id>;
   onSelect: (id: Id) => void;
 }) {
-  const labelId = useId();
-  const reasonId = useId();
   // An empty reason (a missing translation) still refuses: only the line under the words is
   // left out.
   const refused = entry.refused !== undefined;
   const reason = entry.refused === "" ? undefined : entry.refused;
-  // A refused row is named by its words alone and described by its reason, which stands inside
-  // it; typeahead, too, goes by the words (`label`).
+  // A refused row is named by its words and its reason, both as they stand in it, so what is
+  // heard is what is seen; typeahead goes by the words alone (`label`).
   const shared = {
     icon: entry.icon,
     label: entry.label,
     disabled: entry.disabled === true || refused,
     className: entry.touchOnly === true ? touchOnlyClass : undefined,
-    "aria-labelledby": reason === undefined ? undefined : labelId,
-    "aria-describedby": reason === undefined ? undefined : reasonId,
   };
   const words =
     reason === undefined ? (
       entry.label
     ) : (
       <span data-slot="menu-entries-label" className="flex min-w-0 flex-col">
-        <span id={labelId}>{entry.label}</span>
+        <span>{entry.label}</span>
         <span
-          id={reasonId}
           data-slot="menu-entries-reason"
           className="max-w-64 text-sm text-pretty text-fg-muted"
         >

@@ -178,17 +178,18 @@ export const Keyboard: Story = {
     await step("ArrowUp wraps to the refused row: reached, disabled, with its reason", async () => {
       if (!pointer) await userEvent.keyboard("{ArrowUp}");
       await userEvent.keyboard("{ArrowUp}");
-      const refused = item("Löschen");
+      const refused = item(/^Löschen/);
       await waitFor(() => expect(refused).toHaveFocus());
       await expect(refused).toHaveAttribute("aria-disabled", "true");
-      await expect(refused).toHaveAccessibleDescription(REFUSAL);
+      // Heard as it is seen: its words, then why.
+      await expect(refused).toHaveAccessibleName(/^Löschen\s*Nimm zuerst/);
     });
 
     await step("Enter on the refused row chooses nothing and leaves the menu open", async () => {
       await userEvent.keyboard("{Enter}");
       await expect(chosen).not.toHaveBeenCalled();
       await expect(screen.getAllByRole("menu")).toHaveLength(1);
-      await expect(item("Löschen")).toHaveFocus();
+      await expect(item(/^Löschen/)).toHaveFocus();
     });
 
     await step("ArrowDown wraps back and walks every row to the submenu", async () => {
