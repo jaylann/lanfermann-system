@@ -28,6 +28,10 @@ export {
 } from "./components/alert-dialog/alert-dialog";
 export { AnchorHeading, type AnchorHeadingProps } from "./components/anchor-heading/anchor-heading";
 export {
+  AppFramePreview,
+  type AppFramePreviewProps,
+} from "./components/app-frame-preview/app-frame-preview";
+export {
   AppShell,
   AppShellBar,
   AppShellMain,
