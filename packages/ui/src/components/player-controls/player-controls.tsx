@@ -91,7 +91,9 @@ export type PlayerControlsProps = Omit<
  * take a row of their own above the keys; where it is wide, the key that skips shows its words.
  * The order for Tab is the wide bar's in both: play, start over, the scrubber, the speeds, skip.
  * Narrow, the scrubber is drawn first and reached third, on purpose: the keys keep one order,
- * and the wide bar, where most use it, reads as it is reached.
+ * and the wide bar, where most use it, reads as it is reached. It lays itself out by its own
+ * width, so give it one (a block, a grid cell, `w-full` in a parent that is not sized by its
+ * content): in a box that shrinks to fit, it has none and folds up.
  *
  * Every control is a stop for Tab. On the scrubber the arrows seek by `seekStep` and Home and
  * End go to the ends; Space presses the keys as usual. A press on the trough jumps there; a key

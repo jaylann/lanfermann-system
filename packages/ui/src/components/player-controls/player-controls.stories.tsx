@@ -152,7 +152,9 @@ export const Playing: Story = {
  */
 export const Narrow: Story = {
   parameters: { visual: { viewport: { width: 390, height: 150 } } },
-  render: () => <Player start={3_723_000} duration={4_200_000} speed={4} className="w-full" />,
+  render: () => (
+    <Player start={3_723_000} duration={4_200_000} speed={4} className="w-[22rem] max-w-full" />
+  ),
 };
 
 /**
