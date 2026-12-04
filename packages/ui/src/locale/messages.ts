@@ -353,6 +353,8 @@ const german = {
     up: "Gestiegen",
     down: "Gesunken",
     flat: "Unverändert",
+    /** What a figure that is still on its way says to assistive tech. */
+    loading: "Wird geladen",
   },
   steps: {
     /** Where a step stands, for assistive tech. */
@@ -791,6 +793,7 @@ export const en: Messages = {
     up: "Up",
     down: "Down",
     flat: "Unchanged",
+    loading: "Loading",
   },
   steps: {
     done: "Done",
