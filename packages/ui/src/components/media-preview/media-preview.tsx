@@ -34,6 +34,31 @@ export type MediaPreviewProps = Omit<ComponentProps<"div">, "children"> & {
   pdf?: "auto" | "frame" | "link";
   /** The words of the link that opens a PDF: „PDF öffnen“. */
   openLabel?: string;
+  /**
+   * Where the link that opens a PDF leads, where that is not `src`: the file's own address,
+   * while the preview loads one that changes with every version (`?v=…`) so it never shows an
+   * old one from the cache. `src` without it.
+   */
+  href?: string;
+  /**
+   * Room above a PDF's frame. `keys`: a row of small keys (`size="sm"`, 12px from the edge)
+   * stays free above the frame, for an inspector that draws its keys in the preview's top
+   * corner, where they would cover the viewer's own bar. The frame is then laid over the box
+   * and no longer gives it a height: give the preview its height (a class, or the room it
+   * fills), or it stays 160px tall. `none` (the default): the frame fills the box, at least
+   * 320px tall. Pictures and videos are not moved: keys may stand over them.
+   */
+  frameInset?: "none" | "keys";
+};
+
+/**
+ * The room `frameInset="keys"` leaves above a PDF's frame: a small key's height with 12px above
+ * and below it, so it follows the density. The frame is given its height rather than both its
+ * edges: a frame is a replaced element, which a top and a bottom do not stretch.
+ */
+const belowKeys = {
+  frame: "absolute inset-x-0 bottom-0 h-[calc(100%-var(--control-sm)-1.5rem)] w-full",
+  symbol: "top-[calc(var(--control-sm)+1.5rem)]",
 };
 
 /**
@@ -107,7 +132,9 @@ function Picture({
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
  * light; a JPEG keeps the plain well.
  *
- * Give it its height (a class, or the room of the inspector); it fills it.
+ * Give it its height (a class, or the room of the inspector); it fills it. An inspector that
+ * draws keys in the preview's top corner keeps them off a PDF's viewer with `frameInset="keys"`,
+ * and one that previews a versioned address opens the plain one with `href`.
  */
 export function MediaPreview({
   src,
@@ -117,6 +144,8 @@ export function MediaPreview({
   onNaturalSize,
   pdf = "auto",
   openLabel,
+  href,
+  frameInset = "none",
   className,
   ...props
 }: MediaPreviewProps) {
@@ -186,6 +215,8 @@ export function MediaPreview({
             className={cn(
               "flex flex-col items-center gap-2 p-6",
               framed && "absolute inset-0 justify-center",
+              // In the middle of the frame it stands behind.
+              framed && frameInset === "keys" && belowKeys.symbol,
             )}
           >
             <FileKindSymbol kind="pdf" size={48} className="text-fg-muted" />
@@ -193,7 +224,7 @@ export function MediaPreview({
               {typeWord({ name, type }, messages.attachment.kinds)}
             </span>
             {!framed && (
-              <Link external href={src} className="mt-1 text-control">
+              <Link external href={href ?? src} className="mt-1 text-control">
                 {openLabel ?? messages.mediaPreview.open}
               </Link>
             )}
@@ -204,7 +235,10 @@ export function MediaPreview({
               title={name}
               loading="lazy"
               data-slot="media-preview-document"
-              className="relative size-full min-h-80 border-0"
+              className={cn(
+                "border-0",
+                frameInset === "keys" ? belowKeys.frame : "relative size-full min-h-80",
+              )}
             />
           )}
         </>
