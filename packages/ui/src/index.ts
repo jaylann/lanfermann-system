@@ -458,6 +458,14 @@ export {
   MenuTrigger,
 } from "./components/menu/menu";
 export {
+  MenuEntries,
+  type MenuEntriesProps,
+  type MenuEntry,
+  type MenuItemEntry,
+  menuSheetProps,
+  type MenuSubmenuEntry,
+} from "./components/menu/menu-entries";
+export {
   Message,
   MessageAction,
   type MessageActionProps,
