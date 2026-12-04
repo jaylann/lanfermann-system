@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
 
 import { Avatar, AvatarFallback, AvatarImage } from "./avatar";
 
@@ -58,4 +59,106 @@ export const FromName: Story = {
       <Avatar name="Anna-Lena von der Heide" />
     </div>
   ),
+};
+
+// A project's icon, drawn inline: a loaf on the bakery's indigo.
+const PROJECT_ICON =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#5f50d0"/><path d="M11 31c0-9 6-15 13-15s13 6 13 15v3H11z" fill="#f2c27b"/><path d="M18 23l2 6M24 21v8M30 23l-2 6" stroke="#b8864f" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
+  );
+
+const sizes = ["sm", "md", "lg", "xl"] as const;
+
+/**
+ * A person is round, a project square, rounded like an app icon (`shape="square"`). Each from a
+ * `name` and a `src`: the picture where there is one, the initials where there is none.
+ */
+export const Shapes: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 150 } } },
+  render: () => (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        {sizes.map((size) => (
+          <Avatar key={size} size={size} name="Maria Huber" src={PICTURE} />
+        ))}
+        {sizes.map((size) => (
+          <Avatar key={size} size={size} name="Jonas Klein" />
+        ))}
+      </div>
+      <div className="flex items-center gap-4">
+        {sizes.map((size) => (
+          <Avatar key={size} size={size} shape="square" name="Backstube Huber" src={PROJECT_ICON} />
+        ))}
+        {sizes.map((size) => (
+          <Avatar key={size} size={size} shape="square" name="Website Kowalski" />
+        ))}
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * Pending Justin: the square's corner grows with its size (5, 6, 8 and 10px, about a fifth of
+ * the side, as an app icon's does), above; or one corner of 8px at every size, as the hub draws
+ * its project icons, below.
+ */
+export const SquareCorners: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 190 } } },
+  render: () => (
+    <div className="flex flex-col gap-4">
+      {[
+        { label: "Mitwachsende Ecke: 5, 6, 8 und 10 px", className: undefined },
+        { label: "Feste Ecke: 8 px", className: "rounded-md" },
+      ].map((row) => (
+        <div key={row.label} className="flex flex-col gap-2">
+          <p className="text-sm text-fg-muted">{row.label}</p>
+          <div className="flex items-center gap-4">
+            {sizes.map((size) => (
+              <Avatar
+                key={size}
+                size={size}
+                shape="square"
+                name="Backstube Huber"
+                src={PROJECT_ICON}
+                className={row.className}
+              />
+            ))}
+            {sizes.map((size) => (
+              <Avatar
+                key={size}
+                size={size}
+                shape="square"
+                name="Website Kowalski"
+                className={row.className}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test: a picture from `src` is asked for without a referrer and takes the initials'
+ * place once it has loaded; one that cannot be loaded, and none at all, leave the initials.
+ */
+export const PictureFromSource: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Avatar name="Maria Huber" src={PICTURE} />
+      <Avatar name="Jonas Klein" src="data:image/png;base64,AAAA" shape="square" />
+      <Avatar name="Lena Fischer" src={null} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() => expect(canvas.queryByText("MH")).toBeNull());
+    const pictures = canvasElement.querySelectorAll('[data-slot="avatar-image"]');
+    await expect(pictures).toHaveLength(1);
+    await expect(pictures[0]).toHaveAttribute("src", PICTURE);
+    await expect(pictures[0]).toHaveAttribute("referrerpolicy", "no-referrer");
+    await expect(canvas.getByText("JK")).toBeVisible();
+    await expect(canvas.getByText("LF")).toBeVisible();
+  },
 };
