@@ -16,12 +16,12 @@ import {
 } from "react";
 
 import { Icon } from "@/components/icon/icon";
+import { useActivity } from "@/lib/use-activity";
 import { actionOfIntent, intentOfClick } from "@/slides/player/actions";
 import { DeckSlide } from "@/slides/player/deck-slide";
 import { useEmbed } from "@/slides/player/embed";
 import {
   type PlayerStart,
-  useActivity,
   useFullscreen,
   useHash,
   useKeys,
@@ -91,7 +91,7 @@ export function AudienceView({
   const [state, dispatch] = usePlayerState(stepCounts, start);
   const ids = useMemo(() => entries.map((entry) => entry.id), [entries]);
   const { available, active: filled, toggle } = useFullscreen();
-  const shown = useActivity(IDLE);
+  const [shown] = useActivity(IDLE);
   const root = useRef<HTMLDivElement>(null);
   const remote = useRef<((intent: RemoteIntent) => void) | null>(null);
   useReady(root);

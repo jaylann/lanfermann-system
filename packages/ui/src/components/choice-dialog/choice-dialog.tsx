@@ -46,7 +46,7 @@ export type ChoiceDialogProps = {
  * changes nothing.
  *
  * Word the title as the question and each answer as what it does, never "Ja" and "Nein". For a
- * plain yes or no, compose an `AlertDialog` with two answers instead.
+ * plain yes or no before an action, ask with a `ConfirmDialog` instead.
  */
 export function ChoiceDialog({
   open,

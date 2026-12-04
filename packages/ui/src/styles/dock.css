@@ -7,6 +7,8 @@
  * It rises into place on `sheet`, by twice what a popup travels, and it leaves by fading, as
  * every exit does: it is set back down only once it is no longer seen. Under reduced motion it
  * does not travel at all (`--motion-enter-offset` is 0).
+ *
+ * A `SaveBar` comes and goes the same way, keyed on its own `data-open`.
  */
 @utility dock-motion {
   opacity: 0;

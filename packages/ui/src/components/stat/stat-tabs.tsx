@@ -5,7 +5,15 @@ import type { ReactNode } from "react";
 
 import { mergeClassName } from "@/lib/cn";
 
-export type StatTabsListProps = TabsPrimitive.List.Props;
+export type StatTabsListProps = TabsPrimitive.List.Props & {
+  /**
+   * What the figures lay themselves out by. `window` (the default): two abreast on a phone, one
+   * row from a window of 40rem. `container`: by the box around the list marked `@container`
+   * (the card's content), one row from 32rem: for a card that a pane beside it can narrow while
+   * the window stays wide. Without such a box they always stand two abreast.
+   */
+  layout?: "window" | "container";
+};
 
 /**
  * Figures as the tabs of what stands under them: the measures of one chart (clicks,
@@ -17,8 +25,16 @@ export type StatTabsListProps = TabsPrimitive.List.Props;
  * figures share the width in equal columns; on a phone they stand two abreast and the highlight
  * travels down as well as across. Name the row („Kennzahl“). For figures that choose nothing, a
  * `StatGroup` is the part.
+ *
+ * In a card whose width is not the window's (a pane beside it narrows it), mark the card's
+ * content `@container` and set `layout="container"`: the figures then go by the card.
  */
-export function StatTabsList({ className, children, ...props }: StatTabsListProps) {
+export function StatTabsList({
+  layout = "window",
+  className,
+  children,
+  ...props
+}: StatTabsListProps) {
   return (
     <TabsPrimitive.List
       data-slot="stat-tabs-list"
@@ -26,7 +42,11 @@ export function StatTabsList({ className, children, ...props }: StatTabsListProp
         [
           // `isolate` lets the highlight sit behind the tabs without leaving the list.
           "relative isolate grid grid-cols-2 gap-1",
-          "sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none",
+          layout === "window"
+            ? "sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
+            : // The nearest `@container`, not the list itself: a list that measured itself
+              // could no longer take its figures' width beside something else.
+              "@lg:auto-cols-fr @lg:grid-flow-col @lg:grid-cols-none",
         ],
         className,
       )}

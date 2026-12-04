@@ -187,3 +187,26 @@ export function revenueDaysWithGaps(): GappedRevenueDay[] {
     umsatz: missing.has(index) ? null : day.umsatz,
   }));
 }
+
+/**
+ * Revenue per day over the 31 days to the end of November, with the till offline on the 14th
+ * and the 16th: the 15th stands alone between the two gaps, in the middle of the chart, where a
+ * pointer put on the centre of the plot reaches it.
+ */
+export function revenueDaysWithAnOutage(): GappedRevenueDay[] {
+  return revenueDays(31, new Date(2026, 10, 30)).map((day, index) => ({
+    tag: day.tag,
+    umsatz: index === 14 || index === 16 ? null : day.umsatz,
+  }));
+}
+
+export type RatingWeek = { woche: string; bewertung: number };
+
+/** The average rating of a workshop per week, in stars from one to five, over twelve weeks. */
+export function ratingWeeks(): RatingWeek[] {
+  const ratings = [4.1, 4.3, 3.9, 4.4, 4.2, 4.6, 4.5, 4.0, 4.4, 4.7, 4.5, 4.6];
+  return ratings.map((bewertung, index) => ({
+    woche: iso(new Date(2026, 8, 7 + index * 7)),
+    bewertung,
+  }));
+}

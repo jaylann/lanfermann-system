@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
-import { Segment, SegmentedControl } from "./segmented-control";
+import { Segment, SegmentedControl, type SegmentedControlOption } from "./segmented-control";
 
 const meta = {
   title: "Components/SegmentedControl",
@@ -412,5 +413,71 @@ export const PulledRefused: Story = {
     await expect(args.onValueChange).toHaveBeenLastCalledWith("anmeldung");
     await expect(segment("Profil")).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(places(canvasElement).thumb).toBe(places(canvasElement).segment));
+  },
+};
+
+/** The windows a page shows its figures for, kept as its own type. */
+type Range = "7t" | "30t" | "90t" | "12m";
+
+const RANGES: ReadonlyArray<SegmentedControlOption<Range>> = [
+  { value: "7t", label: "7 Tage" },
+  { value: "30t", label: "30 Tage" },
+  { value: "90t", label: "90 Tage" },
+  // The figures reach back four months so far.
+  { value: "12m", label: "12 Monate", disabled: true },
+];
+
+function RangeChoice() {
+  const [range, setRange] = useState<Range>("30t");
+  return (
+    <SegmentedControl aria-label="Zeitraum" items={RANGES} value={range} onValueChange={setRange} />
+  );
+}
+
+/**
+ * Filled from `items`: the control writes the segments out, and `value` and `onValueChange` take
+ * the page's own type (`Range`), so the page hands its setter over as it is. The last entry is
+ * marked `disabled`: its label stands in the disabled colour and does not answer the pointer.
+ */
+export const Items: Story = {
+  parameters: { visual: { target: '[data-slot="segment"][data-disabled]' } },
+  render: () => <RangeChoice />,
+};
+
+/**
+ * As a test: every entry of `items` is a segment, in order; one marked `disabled` cannot be
+ * chosen; and a choice is told as the entry's value.
+ */
+export const ItemsValue: Story = {
+  args: { onValueChange: fn() },
+  render: (args) => (
+    <SegmentedControl
+      aria-label="Zeitraum"
+      items={RANGES}
+      defaultValue="30t"
+      onValueChange={args.onValueChange}
+    />
+  ),
+  play: async ({ args, canvas, userEvent, step }) => {
+    const segment = (name: string) => canvas.getByRole("button", { name });
+
+    await step("Every entry is a segment, in order", async () => {
+      const names = canvas.getAllByRole("button").map((button) => button.textContent);
+      await expect(names).toEqual(["7 Tage", "30 Tage", "90 Tage", "12 Monate"]);
+      await expect(segment("30 Tage")).toHaveAttribute("aria-pressed", "true");
+      await expect(segment("12 Monate")).toHaveAttribute("data-disabled");
+    });
+
+    await step("A choice is told as the entry's value", async () => {
+      await userEvent.click(segment("90 Tage"));
+      await expect(segment("90 Tage")).toHaveAttribute("aria-pressed", "true");
+      await expect(args.onValueChange).toHaveBeenLastCalledWith("90t");
+    });
+
+    await step("The entry marked disabled cannot be chosen", async () => {
+      await userEvent.click(segment("12 Monate"));
+      await expect(segment("90 Tage")).toHaveAttribute("aria-pressed", "true");
+      await expect(args.onValueChange).toHaveBeenCalledTimes(1);
+    });
   },
 };

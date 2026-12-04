@@ -27,7 +27,7 @@ import {
   SIZE,
 } from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
-import { extent, nearest, share, valueAxis } from "@/internal/chart/scale";
+import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
   inferInterval,
@@ -45,7 +45,7 @@ import { useLocale } from "@/locale/locale";
 export type TimeSeriesChartSeries<Row> = {
   /**
    * The field of a row that holds this series' value. A missing value is a gap; a value with a
-   * gap on either side, or the only one, is drawn as a dot, since no line reaches it.
+   * gap on either side, or the only one, is drawn as a small disc, since no line reaches it.
    */
   key: keyof Row & string;
   /** Its name, in the legend, the readout and the table. */
@@ -105,9 +105,19 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the value axis then
    * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
+   * over it.
    */
   integer?: boolean;
+  /**
+   * The distance between two lines of the value axis, where the chart's own round step does
+   * not suit: `step={2}` for orders that should read in twos, `step={0.5}` for half stars. The
+   * lines stand on its multiples, from the one at or below zero (or the lowest value) to the
+   * first one at or above the highest, in the values' own unit (for shares, `step={0.1}` is
+   * lines at 10 %). It wins over `integer`. A step that is not a positive number, or one so
+   * fine that its lines would stand closer than 24px, is ignored: the chart picks its own.
+   */
+  step?: number;
   locale?: string;
   /** What one point stands for. Read from the data when left out. */
   interval?: TimeInterval;
@@ -139,6 +149,10 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
 export type TimeSeriesChartWords = { chart: string; hint: string; time: string };
 
 type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
+
+/** How the pointer's layers (the crosshair, its dots and the readout) come and go. */
+const pointerFade =
+  "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
 
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown>)[key];
@@ -173,6 +187,8 @@ export function TimeSeriesChart<Row>({
   tone = "neutral",
   format,
   integer = writesWhole(format),
+  // Not `step`: that is the width of one point's stretch, for the band below.
+  step: lineStep,
   locale,
   interval: intervalProp,
   height = 240,
@@ -246,10 +262,16 @@ export function TimeSeriesChart<Row>({
     const values: (number | null)[] = [];
     for (const entry of shown) for (const { row } of rows) values.push(value(row, entry.key));
     if (target) values.push(target.value);
-    return valueAxis(extent(values), { zero: zero || area, count: height < 160 ? 3 : 4, integer });
+    return valueAxis(extent(values), {
+      zero: zero || area,
+      count: height < 160 ? 3 : 4,
+      integer,
+      step: lineStep,
+      maxLines: linesFor(height),
+    });
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, series, hidden, target, zero, area, height, integer]);
+  }, [rows, series, hidden, target, zero, area, height, integer, lineStep]);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -271,10 +293,12 @@ export function TimeSeriesChart<Row>({
   );
   useMorph(svg, shapes);
   // The points no line reaches (the one month with a figure, a value between two gaps): each is
-  // drawn as a dot of its own, as a line would show it only as wide as itself.
+  // drawn as a disc of its own, as a line would show it only as wide as itself.
   const lone = drawn.flatMap((entry, order) =>
     lonePoints(shapes[order]?.points ?? []).map(({ index, point }) => ({ entry, index, point })),
   );
+  const isLone = (entry: TimeSeriesChartSeries<Row>, index: number) =>
+    lone.some((dot) => dot.entry === entry && dot.index === index);
 
   const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
   const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
@@ -578,58 +602,14 @@ export function TimeSeriesChart<Row>({
             </div>
           )}
 
-          {/* The pointer's flat dot with its ring of the ground, uncovered with the lines. The
-              layer stands with them, so a dot that joins later fades in rather than drawing in.
-              It lies over the target's line, as the series' lines do. */}
-          {rows.length > 0 && (
-            <div
-              aria-hidden
-              className={cn(
-                lane,
-                "transition-opacity spring-settle",
-                pending && "opacity-45",
-                drawIn && "chart-draw",
-              )}
-            >
-              {lone.map(({ entry, index, point }) => (
-                // Across, a dot stands at once where its moment is, as the line's points and the
-                // time labels do; only its height glides, as the line re-forms.
-                <div
-                  key={`${entry.key}:${times[index] ?? index}`}
-                  className={cn(
-                    lane,
-                    "transition-opacity spring-settle in-data-live:starting:opacity-0",
-                  )}
-                  style={laneAt(point.x)}
-                >
-                  <div
-                    className={cn(
-                      lane,
-                      "transition-[translate] spring-settle motion-reduce:transition-none",
-                    )}
-                    style={laneAt(undefined, 1 - point.y)}
-                  >
-                    <span
-                      data-series={entry.key}
-                      data-shape="dot"
-                      className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
-                      style={{ backgroundColor: colorOf(entry) }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
+          {/* The crosshair, under the discs of the values no line reaches: one it reaches grows
+              into the pointer's dot, which no line may cross. */}
           {active && (
             <div
-              key={active.entry}
+              key={`crosshair-${active.entry}`}
               aria-hidden
               data-shown={active.shown || undefined}
-              className={cn(
-                lane,
-                "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0",
-              )}
+              className={cn(lane, pointerFade)}
             >
               {crosshair === "band" ? (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
@@ -643,9 +623,84 @@ export function TimeSeriesChart<Row>({
                   <div className="absolute inset-y-0 right-0 w-px translate-x-1/2 bg-line" />
                 </div>
               )}
+            </div>
+          )}
+
+          {/* The values no line reaches: a small disc of the series' colour, uncovered with the
+              lines, that grows into the pointer's dot where the pointer stands on it (Justin,
+              2026-12-03). The layer stands with the lines, so a disc that joins later fades in
+              rather than drawing in. It lies over the target's line, as the series' lines do. */}
+          {rows.length > 0 && (
+            <div
+              aria-hidden
+              className={cn(
+                lane,
+                "transition-opacity spring-settle",
+                pending && "opacity-45",
+                drawIn && "chart-draw",
+              )}
+            >
+              {lone.map(({ entry, index, point }) => {
+                const reached = activeIndex === index;
+                return (
+                  // Across, a disc stands at once where its moment is, as the line's points and
+                  // the time labels do; only its height glides, as the line re-forms.
+                  <div
+                    key={`${entry.key}:${times[index] ?? index}`}
+                    className={cn(
+                      lane,
+                      "transition-opacity spring-settle in-data-live:starting:opacity-0",
+                    )}
+                    style={laneAt(point.x)}
+                  >
+                    <div
+                      className={cn(
+                        lane,
+                        "transition-[translate] spring-settle motion-reduce:transition-none",
+                      )}
+                      style={laneAt(undefined, 1 - point.y)}
+                    >
+                      {/* The pointer's dot, scaled to 6px at rest with its ring faded out. It
+                          grows on the spring the pointer's layer fades in on, and shrinks on
+                          the one it fades out on; under reduced motion it changes size at once. */}
+                      <span
+                        data-series={entry.key}
+                        data-shape="dot"
+                        data-active={reached || undefined}
+                        className={cn(
+                          "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 transition-[scale] motion-reduce:transition-none",
+                          reached ? "scale-100 spring-snap" : "scale-60 spring-leave",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "absolute inset-0 rounded-full ring-2 ring-ground transition-opacity in-data-[slot=card]:ring-surface",
+                            reached ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
+                          )}
+                        />
+                        <span
+                          className="absolute inset-0 rounded-full"
+                          style={{ backgroundColor: colorOf(entry) }}
+                        />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {active && (
+            <div
+              key={`point-${active.entry}`}
+              aria-hidden
+              data-shown={active.shown || undefined}
+              className={cn(lane, pointerFade)}
+            >
               {shown.map((entry) => {
                 const number = value(rows[active.index]!.row, entry.key);
-                if (number === null) return null;
+                // A value no line reaches is its own disc, grown into this dot.
+                if (number === null || isLone(entry, active.index)) return null;
                 return (
                   <div
                     key={entry.key}

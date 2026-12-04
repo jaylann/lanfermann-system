@@ -213,27 +213,57 @@ story `Patterns/Specimen`.
 | Sticky pane               | A `StickyDetailPane` stands 1.5rem under the app's bar, the page's own gutter, so a pane at the top of a page does not move before it sticks (the hub's copy stood 1rem under it).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | default, to be looked at (2026-11-28)                  |
 | Tree rows                 | In a `SideNavTree` the count gives way to the row's `⋯` under the pointer and with the keyboard in the row; on a touch screen both show. The tint of the open place does not glide.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | default, to be looked at (2026-11-28)                  |
 | Axis decimals             | Each label of a value axis shows only the decimals it needs („0,5 $“ beside „0,25 $“), not all the same count („0,50 $“). The padded form is one constant in `internal/chart/format.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Justin, 2026-11-28                                     |
-| Axis of counts            | A chart of whole numbers (`integer`, on where `format` writes no decimals and is no percent) marks its value axis in whole numbers only: one apart at the least, so a quiet minute's top of 1 reads 0 and 1, not quarters. A quarter step stays only where it is whole (25, 250); where it would not be, the step goes on to 5 rather than down to 2, so an axis keeps to three to five lines (a top of 10 reads 0, 5, 10, not six lines).                                                                                                                                                                                                                                                                                                                                                                                                                | Claude, 2026-12-03; pending Justin                     |
-| Chart lone point          | A value no line reaches (the one month with a figure, a value between two gaps) is the pointer's flat dot with its 2px ring of the ground, in the series' colour, uncovered by the draw-in with the lines. Without it the line drew such a value only as wide as itself, or not at all. The other candidate: a smaller disc of the series colour without a ring, a mark of its own beside the pointer's.                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Claude, 2026-12-03; pending Justin                     |
+| Axis of counts            | A chart of whole numbers (`integer`, on where `format` writes no decimals and is no percent) marks its value axis in whole numbers only: one apart at the least, so a quiet minute's top of 1 reads 0 and 1, not quarters. A quarter step stays only where it is whole (25, 250); where it would not be, the step goes on to 5 rather than down to 2 (a top of 10 reads 0, 5, 10). Both stay: a caller sets the step itself with `step` on a `BarChart` or a `TimeSeriesChart` (`step={0.5}`, `step={2}`), its lines on multiples of it from the axis' floor to a top rounded up to one. A step not above zero, or one with lines under 24px apart, is ignored.                                                                                                                                                                                           | Justin, 2026-12-03                                     |
+| Chart lone point          | A value no line reaches (the one month with a figure, a value between two gaps) is a small disc of the series' colour, 6px across and without a ring, uncovered by the draw-in with the lines. Where the pointer stands on it (pointer, finger or keys) it grows into the pointer's flat dot with its 2px ring of the ground: scaled from 0.6 on `snap` as its ring fades in, and back on `leave`; under reduced motion it changes size at once. Without it the line drew such a value only as wide as itself, or not at all. Chosen over the pointer's dot at rest.                                                                                                                                                                                                                                                                                      | Justin, 2026-12-03                                     |
 | Path in a command         | A `Command` entry's `prefix` gives way first in a narrow row, cut at its end with an ellipsis as text usually is („Bewerbungen / Che… Zweitgespräch“). Chosen over a prefix that keeps its end and fades out at its start, which was built and dropped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Justin, 2026-11-28                                     |
+| Waiting in a question     | While a `ConfirmDialog`'s action runs, its danger key shows the spinner and the way back is off: flat, in the disabled text colour, still focusable, in its place. Escape and the way back are refused until the action ends, so nothing is left half done. Not taken: a way back that looks pressable and does nothing, and one that leaves while the action runs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Claude, 2026-12-03; pending Justin                     |
+| Disabled segment          | A segment of a `SegmentedControl` that cannot be chosen keeps its place and its box; only its label changes, to `text-on-disabled`, on the trough and in the thumb as it passes over. Neither the label nor a round segment's mark answers the pointer or a press. The trough and the thumb stay as they are. Not taken: a segment that fades (the kit's disabled parts do not use opacity), and one that is left out.                                                                                                                                                                                                                                                                                                                                                                                                                                    | Claude, 2026-12-03; pending Justin                     |
 | New default words         | „Unterordner“ names a `SideNavTree`'s chevron, „Bitte wählen“ is a `SelectField`'s placeholder, and the picture under a drag still says „3 Dateien“ unless a page gives its own word.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Justin, 2026-11-28                                     |
 | Destructive rows          | A menu row that destroys something has `tone="danger"`: its words and symbol in the danger colour, and the danger wash as its highlight under the pointer and from the keyboard. It stands last, under a line. A disabled one is grey like any other. `Menu` and `ContextMenu` share the row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
+| Keys in menus             | A menu row that does what keys on the page do shows them at its end (`shortcut`): the caps of a `Shortcut`, 24px after the words, muted and darkening with the highlight as the symbol does, flat and grey on a disabled row, in their own colour in a danger row, and left out on a touch screen. Only rows that act carry them (`MenuItem`, `MenuLinkItem`): a checkbox or radio row keeps its mark at the end, where keys would make a third column. Not taken: bare symbols without caps as in macOS menus, and caps in the danger colour.                                                                                                                                                                                                                                                                                                            | Claude, 2026-12-03; pending Justin                     |
+| Shortcut sheet            | A `ShortcutList` lists a page's keys in groups: the group's name as a small muted label (a menu's group label), then a row per action, its words at the left and its keys at the right, hairlines between the rows and no 2px rule. Keys that do the same stand side by side with „oder“ between them. The page puts the list into a `Dialog` of its own. Not taken: the hub's 16px semibold group headings.                                                                                                                                                                                                                                                                                                                                                                                                                                              | Claude, 2026-12-03; pending Justin                     |
+| Keys behind overlays      | `useShortcut` and `useShortcuts` rest while a dialog, an alert dialog, a menu or the list of a select holds the focus, commands too: the key for the folder above must not leave it behind a question; before, they rested in a field only. A part that stands in a dialog itself names an element as `owner` and keeps its keys there; `restIn` chooses the overlays. The palette's shortcut still answers everywhere, and the sidebar's closes its drawer from inside it. Not taken: command keys that answer behind an overlay.                                                                                                                                                                                                                                                                                                                        | Claude, 2026-12-03; pending Justin                     |
+| Shortcut words            | On an English page the keys of a keyboard that is not Apple's read Ctrl, Alt, Del, Esc and Space, and are read out as Control, Shift, Enter, Backspace, Up arrow and so on; the German names stand as before. „oder“ (or) joins keys that do the same in a `ShortcutList`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Claude, 2026-12-03; pending Justin                     |
 | Links that leave          | `Link external` opens a new tab without a referrer and carries an arrow that points out after its last word. The arrow is whole at rest (it is a fact about the link, not an invitation) and moves a pixel on its way out when pointed at; a word joiner keeps it on the last word's line and the underline ends with the words. The first draft, `ActionArrow`'s chevron that grows a shaft, read as a stray corner beside small text.                                                                                                                                                                                                                                                                                                                                                                                                                   | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
 | Overlay edges             | The body of a `Dialog` or `Drawer` is one more box that scrolls inside itself, so it fades as they do, but shorter: 1.5rem at the edge where more waits, nothing at rest (Justin, 2026-11-28, picked from 40, 32 and 24px; every other fade keeps 40px). `fade={false}` is for a body that must never be masked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
+| Row link                  | A row's name as a link (`linkVariants({ variant: "row" })`, `Link variant="row"`) is in the text colour and underlined only under the pointer or the keyboard; the underline fades in as a breadcrumb's does. It keeps to one line, as wide as its words, and is cut with an ellipsis where its cell ends. Every other link stays underlined. Taken from the hub's `RowLink` (hub#963). On a touch screen 12px of padding above and below, inside the cut and taken back by a negative margin, make it a 44px target.                                                                                                                                                                                                                                                                                                                                     | Claude, 2026-12-03; pending Justin                     |
+| Where text breaks         | `BreakAt` adds places to wrap: after an address's slashes, after an id's dots and underscores (the hub's queue ids have both); the places the browser finds itself, such as after a hyphen, stay. It does not hyphenate. A piece longer than a whole line breaks inside itself where its box has a width set from outside (a fixed width, or `min-w-0` on a flex or grid item); elsewhere the box grows to it.                                                                                                                                                                                                                                                                                                                                                                                                                                            | Claude, 2026-12-03; pending Justin                     |
+| Cursor pager              | `CursorPager`, for a list paged by a token: „Erste Seite“ and „Nächste Seite“ as two Indigo text links in the small size, at the end of the line under the list, the way back first. A link that leads nowhere is left out, and with neither nothing is drawn. Text links, not keys like the arrows of a `Pagination`: without numbers there is no row to hold steady. Taken from the hub's copy (hub#964).                                                                                                                                                                                                                                                                                                                                                                                                                                               | Claude, 2026-12-03; pending Justin                     |
 | Light scope               | A region may fix its own mode: `<Ground mode="light">` stays light on a dark page (and `mode="dark"` dark on a light one), for showing both modes at once. It is the one exception to "dark mode turns every ground"; every light token block answers to it, and a popup opened inside carries it. One level only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
 | Loading files             | A file tile that is still loading lies on the tile's face without its shadow (`face="flat"`), its shapes where the picture, the name and the facts will stand: nothing can be handled yet, and only what moves casts a shadow (Justin, 2026-11-28, chosen over the bare shapes, which stay as `face="none"`). A folder loads in whole rows of the grid's own columns. A loading table is a shape only: no region, no name, no stop for Tab.                                                                                                                                                                                                                                                                                                                                                                                                               | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
+| Compact figures           | `StatGroup variant="compact"`, for a pane or a drawer where a row would stack its figures: each figure on the well (`bg-well`, 10px corners, 12px by 10px inside, 8px apart), two to a row (`--stat-columns`), the figure at 20px instead of 24. The label stays at 13.5px, as on every figure: the hub's copy had 12px, which the type scale keeps for legal lines. In these narrow tiles a long label or a value in words wraps instead of being cut or running out; a figure that needs the whole row takes `col-span-2`. A `StatLabel` may carry a `mark` on its first line.                                                                                                                                                                                                                                                                          | Claude, 2026-12-03; pending Justin                     |
+| Loading figure            | `StatValue loading` stands a `Skeleton` line about four digits wide (`4ch`) in the figure's own line, so the row keeps its height; it breathes alone, or with its `SkeletonGroup`, and shows after 200ms as a group does. Inside a group only the group's sentence is read, not „Wird geladen“ per figure. The hub's copy was a fixed block of 48 by 32px.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Claude, 2026-12-03; pending Justin                     |
+| Empty on a card           | `EmptyCard` is the inline `Empty` on a `Card` of its own, its lines kept 20px clear of the card's edges, as a card's bar keeps its text (the hub's copy had 16px). With a first step its measure widens from 24rem to 36rem, as the hub's did, so two keys stand in one row. It stands at the top of a card that a row stretches taller.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Claude, 2026-12-03; pending Justin                     |
 | Several files chosen      | `FileThumbStack` is a hand of up to four pictures in the tile's cut: the first upright on top, each one under it turned 5 degrees further (`fan`). A row (the hub's first form) and a pile stay as `look`; the fan is the default (Justin, 2026-11-28). A file that joins seats in; the rest is a number at the corner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
 | Sidebar brand             | `SidebarBrand` starts where the entries' symbols start. On the rail the word leaves as the entries' names do and the `Logomark` stands in the symbols' column, a plain crossfade (Justin, 2026-11-28; the symbol seating into place was built beside it and dropped). The two are never seen together, and they are named once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
+| Sticky rail               | A `StickyRail` that opens and shuts does so by its column's width, widening on `settle` and narrowing on `leave` while what it holds fades, laid out at its full width and uncovered by the column's edge, as the hub's rail did. Width, not a transform, for the reason a `DetailPaneLayout` gives: the list beside it has to widen into its place. Not taken: a rail that slides over the list, which would cover rows. 13.5rem wide with a 1.5rem gutter, as the docs' side column; it sticks on the line of a `StickyDetailPane`.                                                                                                                                                                                                                                                                                                                     | Claude, 2026-12-03; pending Justin                     |
+| Stat tabs in a card       | A `StatTabsList` keeps going by the window unless asked: `layout="container"` lays it out by the nearest `@container` (the card's content), one row from `@lg` (32rem, about what a 40rem window leaves a card), two abreast below. Opt-in, not the default: a list in a box without a container would always stand two abreast, and every page would have to mark one. Not taken: the list as its own container, which could no longer take its figures' width beside something else (the hub's trend card).                                                                                                                                                                                                                                                                                                                                             | Claude, 2026-12-03; pending Justin                     |
+| Wrapped tab rows          | A `TabsList` can wrap where a page asks for it (`overflow="wrap"`): further rows, every tab in sight, the highlight moving by `translate` down as well as across, for a narrow column whose few tabs must all be seen (the hub's review inspector wraps its four by hand). Scrolling stays the default, as Long tab rows decided (Justin chose it over a second line, 2026-11-16); if that choice holds for every place, the prop goes again. Both side by side: `Components/Tabs`, `Overflow`.                                                                                                                                                                                                                                                                                                                                                           | Claude, 2026-12-03; pending Justin                     |
 | Unknown ending            | A stored secret whose ending the server does not keep shows twelve discs, as long as eight discs and four characters, so a list of secrets ends on one line. Assistive tech hears „Gesetzt“ alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
 | PDF preview               | A PDF's symbol and type stand behind its frame, which has no face: a browser that draws no viewer leaves the symbol instead of an empty box. On a touch device there is no frame at all but a link that opens the file in a new tab.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Claude, 2026-11-27; Justin confirmed 2026-11-28        |
+| Cancel key on a tile      | A `FileTile` on its way offers to stop (`onCancel`) with a small x at the top right over its picture, across from the mark, its middle on the mark's middle, and no word: the remove key of an `Attachment`'s picture (a 24px plug with `CloseGlyph`), which reads on any picture. It shows on `snap` under the pointer, with the keyboard on the tile and whenever it has the focus itself, and on a touch screen all the while the file is on its way (`pointer-coarse`, as the keys of a `SideNavTree` row). It comes and goes with the upload (in on `settle`, out on `leave`), and a key pressed while it has the focus hands it to the one that comes in its place. Its name for assistive tech is „Hochladen von hero.webp abbrechen“. Not taken: „Abbrechen“ in words there, at the bar's end, in the line of facts or in the middle.             | Justin, 2026-12-03                                     |
+| PDF under keys            | `MediaPreview` with `frameInset="keys"` begins a PDF's frame below a row of small keys in its top corner: a small key's height with 12px above and below it, so it follows the density (50px in the compact one), the well in the strip above, the symbol in the middle of the frame. The hub's own preview left 56px. Pictures and videos keep the whole box; keys stand over them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Justin, 2026-12-03                                     |
 | Accordion in a card       | Straight in a `Card` the card holds it as it holds a `Table`: the lines run to the card's edges and stay, the text stands on the card's 20px, and a wash is the whole row between its lines (square, clipped by the card's corners), not the 2px-inset rounded one, which would stop short of the edge its lines reach. The card's edge, the line under a `CardBar` and the line over a `CardFooter` open and close the block; no second line. The focus ring stands inside the row. A list row (`media`, `description`, `trailing` on `AccordionTrigger`, as props because the row's shape is fixed) is 12px above and below a 40px plate; its answer starts under the title, and its state moves under the description in a row narrower than 24rem. In a `CardContent` it is the block it is on a page.                                                | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
+| Refused menu rows         | A menu row that cannot be chosen now, where people would wonder why (`refused` in `MenuEntries`), says why under its words in `text-sm`, muted: the words go grey as on any disabled row, the reason stays readable. The arrow keys still reach the row, and it is read as it is seen, words then reason. The reason widens the sheet up to 16rem and wraps after that; the symbol and the keys stay in the middle of the row's height. Not taken: a reason that wraps at the width the other rows give the sheet (three short lines in a narrow menu), one line however long, and a tooltip, which a touch screen never shows.                                                                                                                                                                                                                           | Claude, 2026-12-04; pending Justin                     |
 | A name that wraps         | A title of several lines (`EditableName multiline`) is changed as it stands: the text itself becomes editable as plain text, so its lines, size and place are the same at rest and open (the pictures are identical to the pixel in Chromium and WebKit), and it only gains a caret. A field sized by a mirror was built beside it and came close (the same lines; two device pixels at the text's left edge differed in Chromium at 2x, none in WebKit); it was dropped because it is two boxes that have to agree, where this is one text. A value that may be missing reads what a press does in its place, muted („Titel hinzufügen“), and that placeholder is the key that begins the change; the same words stay in the field while it is empty.                                                                                                    | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
+| Square avatar             | `Avatar` takes `shape="square"` for a project or an app (the hub's project icons): rounded like an app icon, its corner growing with its size on the steps the avatar had when it was square (5, 6, 8 and 10px from small to extra large, about a fifth of the side). Not taken: one corner of 8px at every size, as the hub draws its project icons (at 24px a third of the side, nearly a disc). Both stand side by side in the story `SquareCorners`. An `AvatarGroup` stays round: its cut follows the circle in front.                                                                                                                                                                                                                                                                                                                               | Claude, 2026-12-03; pending Justin                     |
+| Media frame               | `MediaFrame` is a picture at a fixed ratio on the well, with the edge of a file tile's well (a hairline inside it, over the picture) and corners of 8px; a small one in a strip takes 6 (`rounded-sm`), as the hub's filmstrip does. The picture fades in on `settle` (a short fade under reduced motion, as on a `FileTile` and a `MediaPreview`) and not when it was already there. As a file tile's picture it leaves its edge to the well. The fallback stands in the middle, muted, unless it lays itself out (a deck's title at the foot, as the gallery sets it).                                                                                                                                                                                                                                                                                  | Claude, 2026-12-03; pending Justin                     |
 | Dates in English          | Under `en` the date fields read and write American dates, month first: 11/30/2026, typed also as 11/30, 11-30-2026 or 113026, a range with a dash, a hyphen or "to". A date with dots is not read there: it is day first almost everywhere, and the field never guesses which number is the day; its message names the format instead, with an example from the same formatter the reader uses. A time stays on the field's own clock (`hourCycle`, 24 hours by default), the week starts on Monday in both languages, and a day's name for assistive tech says "November 18", not "18th", so it holds the number that is seen. This replaces the sentence of the Locale row that the fields read German formats in both languages.                                                                                                                       | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
+| Heat grid                 | `HeatGrid` is a part of its own, not a form of `Heatmap`, whose columns are weeks of days. Its readout is a line above the grid (the hub's), one line on any width, not `Heatmap`'s readout on Ink over the cell, so the busiest cell can stand there at rest; the scale stands under the grid at the right, as `Heatmap`'s (not at the end of the readout's line, as the hub has it). Cells are 28px high, 3px apart, 3px round; a cell not counted yet is blank with a 1px dashed `line` edge; nought writes no value; a long row name is cut at 8rem (12rem from `sm`).                                                                                                                                                                                                                                                                                | Claude, 2026-12-03; pending Justin                     |
+| Heat grid values          | A value is written in its cell when every cell has room for the longest value: a container query on each cell, its width from that value's length in characters plus room; a grid whose longest value is over eight characters writes none. Not a threshold the caller sets (it would have to guess the width of a percent in each language), and not hiding per cell where its own value does not fit, which leaves a ragged grid where a blank cell reads as a value of its own. `cellValues={false}` writes none (the week by hour).                                                                                                                                                                                                                                                                                                                   | Claude, 2026-12-03; pending Justin                     |
+| Heat grid steps           | `HeatGrid` steps by `Heatmap`'s quartiles of the values above nought, not by the hub's five tones against the grid's most (`levelOf`). Against the most, a step says how close a cell is to the peak, but one strong cell (day 1 of a cohort) pales the rest into the first step; quartiles give each step a quarter of the cells, so the pattern always shows, and the strongest step means the busiest quarter, not near the most.                                                                                                                                                                                                                                                                                                                                                                                                                      | Claude, 2026-12-03; pending Justin                     |
+| Text on heat steps        | A value in a heat cell takes a colour per step, tone and ground (`--lf-on-heat-1` to `-4`, `--lf-on-heat-neutral-1` to `-4` in `chart.css`, each checked at 4.5:1 against the step mixed in OKLab), not one switch at step 3: ink on the light steps, white or the light text on the dark ones. Where neither reaches 4.5:1 it is black (the neutral middle step on Ink and in dark mode, the accent's third step on dark Paper, Tint and Ink, 4.8:1), so every step writes its value and `STEP_MIX` keeps `Heatmap`'s look. `heatStepTextColor` gives the same colours to a figure of one's own.                                                                                                                                                                                                                                                         | Claude, 2026-12-03; pending Justin                     |
 | Locale, plain parts       | A server-safe part with no label of its own now follows the provider for a name that was an attribute as well: the table's word stands in a hidden element inside the part and names it through `aria-labelledby` (`AnchorHeading`, `Breadcrumbs`, `Pager`, `Chip`, `FileThumbStack`), so nothing shows and nothing is copied or found with the text; a label of the caller's stays the attribute it was. A changed code line's sign takes its word from a CSS string its scroll region sets. `Bullet` and `Funnel` write their figures through a client leaf in the provider's tag. `Combobox` and `Command` sort in the provider's tag, and in the machine's without one. A chart's own words are a `words` prop (`labels` is taken in `Dumbbell`). An attachment's key is „… entfernen“ and "Remove report.pdf".                                       | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
+| Locked tree row           | A `SideNavTreeItem` with `openLocked` (a folder above the open place) keeps its places shown. Its chevron points down in `on-disabled`, neither leans nor darkens under the pointer, and stays a stop for Tab with `aria-disabled`, as a `Pagination`'s ends do; a press or a key on it folds nothing. Not taken: hiding the chevron (the row would read as a leaf with places under it), or a live chevron that is ignored (the hub's stopgap, which looks as if it works).                                                                                                                                                                                                                                                                                                                                                                              | Claude, 2026-12-03; pending Justin                     |
+| Brand switcher row        | A `SidebarButton` with `wordmark` and `mark` is the brand's row of a workspace switcher. The word starts where the entries' symbols start, as `SidebarBrand`'s does (the hub had set it over a 24px media slot); the row keeps its wash and its chevrons (the word and the mark do not dip under a press, as a symbol does), and on the rail the mark comes in in the symbols' column, the same crossfade. Its `children` are its name, read once and shown in the rail's tooltip. Not taken: a `render` on `SidebarBrand` that takes a menu's trigger, where a link's look would have to learn a row's.                                                                                                                                                                                                                                                  | Claude, 2026-12-03; pending Justin                     |
+| Tree row reach            | A row of a `SideNavTree` takes the strips around it: the 2px under it, and with its places shown the 4px before its first and after its last, so a drag that crosses the tree slowly always hangs over a row that takes it. The same strips answer the pointer as the row does: they light it, show its `⋯` and a click there opens it, so crossing the end of an open subtree slowly lights the folder above for a moment. Not taken: the reach only while something is dragged (the page would mark the drag on the tree itself).                                                                                                                                                                                                                                                                                                                       | Claude, 2026-12-03; pending Justin                     |
 | Colour swatch             | A `ColorSwatch` is a socket at rest, as a `Radio` is: a flat disc of the colour lies 3px inside a socket ring and comes closer under the pointer. Chosen, it fills the ring and rises into a fitting of its own colour, lit from above, its edge and shadow mixed from the colour, on the same `seat` spring (`depth-swatch` / `depth-swatch-chosen`; the gloss fades in on a layer of its own, since a gradient cannot ease), with a tick in black or white, whichever reads on the colour. Justin, 2026-11-28, a middle way between the two cuts built side by side: the socket for every swatch (Fassung), and a raised fitting for every swatch (Erhaben), which beside a `Radio` and a `Button` read as eight more buttons. `look` is gone. A hairline inside the disc keeps white on Paper and black on a dark ground.                              | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
+| Save bar cut              | A `SaveBar` is cut like the `ActionBar`: a key that floats (`depth-dock`), 12px above the foot of the box that scrolls, as wide as the form and on the pane's own ground. The words stand at the start, Discard (quiet) and Save (primary) at the end, and on a phone the keys wrap under the words. `variant="band"` is the hub's flat strip across the foot under a hairline, on the card's surface. Not taken: the dock on Ink, as the `ActionBar` speaks.                                                                                                                                                                                                                                                                                                                                                                                             | Claude, 2026-12-03; pending Justin                     |
+| Save bar strings          | The German defaults of a `SaveBar`: „Ungespeicherte Änderungen“, „Verwerfen“ and „Speichern“ (English: Unsaved changes, Discard, Save), as the hub's alerts say them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Claude, 2026-12-03; pending Justin                     |
 | Thumbnail fit             | A `FileThumb` shows the whole picture inside its square (`contain`), so a logo keeps its edges, and a see-through one lies on the checker across the whole square, the bands beside the picture too. `fit="cover"` fills the square, for a list of photos. The tiles keep the checker behind the drawn picture only ("See-through pictures").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Justin, 2026-11-28                                     |
-| Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Not taken: the indent alone (VS Code's default) or one indent step; the hang is `--code-hang` on the block to try them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Claude, 2026-12-03; pending Justin                     |
-| Inline field              | `SelectField` and `TextField` take `layout="inline"`: the label at the start of one row, the control at its end at 10rem (the width of the hub's triage; narrower or wider as the caller asks), help and error under the row. A row too narrow for the label on one line beside the control puts the control under the label, at the start and at its own width, instead of squeezing the label or stretching the control across. In a card of settings the rows stand 8px apart (`Inline`, `Inline narrow` and `Inline phone` in `Components/SelectField`).                                                                                                                                                                                                                                                                                              | Claude, 2026-12-03; pending Justin                     |
+| App frame preview         | `AppFramePreview` (hub#959 asks for a preview of an app frame; not `AppShellPreview`, as it draws no `AppShell`) is the app drawn 800px wide and scaled to its width, at 16:10: the sidebar 30% (open) or 6% (rail) on the same ground behind a hairline, as the kit's `Sidebar` stands (the hub's `Thumbnail` had a `surface-quiet` one), rows of a 16px block and a name bar, the current on the tint; beside it a title bar and a card with a hairline edge, no shadow, one accent bar and two in `line`. 8px corners, its ground's `line` edge. Brand and mark are drawn at the real header's size and shrink with the rest; a bar and a block stand in without them. Pending Justin: at 320px a 20px wordmark comes out about 8px tall, so a project's wordmark is judged in the real-size sidebar the hub's `SidebarPreview` draws, not here.       | Claude, 2026-12-03; pending Justin                     |
+| Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Justin kept it after seeing the three side by side. Not taken: the indent alone (VS Code's default) or one indent step; the hang stays `--code-hang` on the block.                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Justin, 2026-12-03                                     |
+| Inline field              | `SelectField` and `TextField` take `layout="inline"`: the label at the start of one row, the control at its end at 10rem (the width of the hub's triage), narrower or wider through `controlClassName`, the one prop both take for it; help and error under the row. A row too narrow for the label on one line beside the control puts the control under the label, at the start and at its own width, instead of squeezing the label or stretching the control across. In a card of settings the rows stand 8px apart (`Inline`, `Inline narrow` and `Inline phone` in `Components/SelectField`).                                                                                                                                                                                                                                                       | Justin, 2026-12-03                                     |
 | Search dock               | A `SearchDock` is cut from the light sheet by default (`ground="paper"`; Ink stays available, and in dark mode both are the page's dark sheet), and its suggestions stand on a sheet of their own above it („Abgesetzt“), the dock's field and quick filters below. `suggestions="attached"` keeps the other candidate („Eins“): the suggestions in the dock, which grows upward from its field.                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Justin, 2026-12-04                                     |
 | Search highlight          | The highlighted suggestion is washed at once, as in every list of the kit; `highlight="travel"` keeps one wash that glides from row to row and holds its row while the pointer crosses a gap. He saw no difference until the pointer no longer cleared it between rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Justin, 2026-12-04                                     |
 | Search chips and pill     | Filters in the field are plugs, as a `Chip` on its own (chosen over flat). The closed dock is a round pill (chosen over the dock's 12px corner).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Justin, 2026-12-04                                     |
@@ -502,7 +532,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   means "not final"), no vertical grid, no axis line but a zero below the axis. Lines are 2px
   with round joins; labels `text-xs`, muted, tabular digits; text never wears a series colour,
   the colour stands beside it as a short line or a swatch. A value no line reaches (alone, or
-  between two gaps) is a dot, the pointer's, in its series' colour.
+  between two gaps) is a small disc in its series' colour, which grows into the pointer's dot
+  where the pointer stands on it.
 - **A place is a share.** The marks are drawn in a square of 1000 units that the SVG stretches
   over the plot (`preserveAspectRatio="none"`, strokes `non-scaling-stroke`, so a line stays 2px
   at any width; the monotone curve survives the stretch). Labels, dots, the crosshair and the
@@ -533,6 +564,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   the labels.
   Counts are marked in whole numbers only (`integer`, on where `format` writes no decimals):
   no line between two visitors, so a top of 1 is 0 and 1, and a top of 10 is 0, 5 and 10.
+  Where that does not suit, a `BarChart` or a `TimeSeriesChart` takes the caller's `step`
+  (`step={0.5}`, `step={2}`); one not above zero, or one whose lines would stand closer than
+  24px, is ignored.
 - **Motion is a state change.** New data re-forms the lines on `settle` (stepped by hand, as a
   path's `d` does not transition in Safari); bars are fills pushed by `translate`; rows that
   change rank glide (FLIP). A chart draws itself in once where it first shows.
@@ -557,6 +591,17 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   one arrives from the side the reader goes to, a moment after the old one has begun to leave,
   and the sheet eases to its new size. `Heatmap` is a year of days in weeks, a one-hue ramp
   from the empty trough; on a phone it scrolls sideways from its newest week.
+- `HeatGrid` is the heat scale over rows and columns the caller names: a week by weekday and
+  hour (`weekByHour`, from the locale's first day of the week), retention as a row per day of
+  first visits with its visitors in front and a column per day after. The line above reads
+  the cell under the pointer or the keyboard and names the cell with the most while nothing
+  is read; a cell that cannot be counted yet is blank with a dashed edge, apart from nought,
+  the trough. A value is written in its cell where every cell has room for the longest one
+  (a container query on each cell, its width from that value's length in characters), so
+  values show in all cells or in none and the page measures nothing. Its steps are
+  `Heatmap`'s quartiles. The scale itself is exported (`heatStepBounds`, `heatStepOf`,
+  `heatStepColor`, `heatStepTextColor`, `HeatLegend`) for a figure of one's own, a map of
+  countries, that should read the same.
 - `Funnel` is a flow and what it loses: a row per step with its count and the share kept from
   the step before; its bar is its share of the first step, and the faint bar behind it the
   step before, so the loss is the gap between the two. The rates share one column, as wide as
@@ -621,6 +666,11 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
   `formatRelativeTime`): „gerade eben“, „vor 5 Minuten“, hours within the day, then the days
   of the calendar („gestern“ is yesterday, not 24 hours ago), and from a week on the date, as a
   `Timeline` writes it. It keeps up on one clock for the whole page and changes without motion.
+- **A time that counts on** (`useNow(every, from)`), a counter („läuft seit 12 s“) or a clock,
+  reads the page's clock of its period. That clock turns over on whole periods (a second on the
+  second, a minute on the minute), stands still in a hidden tab, and is shared by everyone who
+  reads it, `RelativeTime` included. `from` is the server's moment: the server and the
+  browser's first render draw it, then the reader's clock counts.
 - **A date written out** (`formatDate`) has its day, the short month and the year: „30. Nov.
   2026“, „Nov 30, 2026“ in English, „30. Nov. 2026, 14:05“ with `withTime`. A date without a
   time (`"2026-11-30"`) is a day of the calendar and stays that day in every time zone; a
@@ -629,9 +679,9 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 - **The server has no clock.** A page rendered ahead of time cannot read the time, and does
   not know the reader's day or zone. What depends on today (`RelativeTime`, the presets of a
   range, the ring of a `Calendar`) is worked out in the browser, unless the page passes the
-  moment (`now`, `today`). Without it, the server writes the moment itself („21. Nov. 2026,
-  14:05“) in Berlin time, the browser's first render says the same, and the words follow once
-  it has started.
+  moment (`now`, `today`, the `from` of `useNow`). Without it, a `RelativeTime` on the server
+  writes the moment itself („21. Nov. 2026, 14:05“) in Berlin time, the browser's first render
+  says the same, and the words follow once it has started; `useNow` gives `undefined` there.
 
 ## Icons
 
@@ -660,6 +710,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   icon stands before the label; the detail is a quieter second fact at the right edge, with
   tabular digits (a price, a unit, a code). Both are muted, and both show in the trigger as well.
   Every option has an icon, or none does. When space runs out the label gives way, not the detail.
+  A `SelectContent` left empty lists the root's `items` itself, each group under its label (a
+  group whose label is left empty lists its options without one, above the others), and an
+  option marked `disabled` stands in the list in the disabled text colour. `value` and
+  `onValueChange` take the type of the `items` values, with `null` for nothing chosen in a
+  select of one value.
   **SelectField** is the select of a form: label, select, hint and error as one part that a
   server page can place. The label is not a native one (it would press the trigger); a press
   on it puts the focus on the trigger. A required one that is left empty says so in the kit's
@@ -670,6 +725,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   `layout`. Its input is natively `required`, so any form refuses it empty; the kit's `Form` also
   refuses spaces alone and says so in `requiredMessage`'s words or the browser's. The browser
   fills in nothing unless `autoComplete` says what.
+- **SegmentedControl** may be filled from data as a `Select` is: `items` in place of `Segment`
+  children, each `{ value, label, disabled? }`, and `value` and `onValueChange` take the
+  entries' own type, so a page hands over its setter as it is. It came from the hub's
+  `SegmentControl` and `UrlSegmentedControl`, which wrote the segments out the same way each time.
+  A segment that cannot be chosen has its label in the disabled text colour, on the trough and
+  in the thumb as it passes, and does not lighten under the pointer.
 - **ColorField** with `contrastWith` says under it how the colour reads on that background, with
   the tick's or the warning's symbol (`minContrast`, 4.5 as text needs); it only warns. A caller
   that judges the colour by something else words the line (`contrastLabel`: „Kontrast 3,1 : 1,
@@ -694,6 +755,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   one under the other at full width, the usual one first as the primary key, the other as a
   secondary key, the way back last as a quiet one, and it opens on the way back. It came from
   the hub's question before a file with short links goes (Claude, 2026-11-28; Justin to confirm).
+  A `ConfirmDialog` asks before one action that cannot be taken back: the way back and the
+  action side by side, the action last as a danger key, and it opens on the way back. While the
+  action runs, its key shows the spinner at its own width, the way back is off but keeps its
+  place and its focus, and Escape is refused; why the action failed stands between the text and
+  the keys, as an `Alert`, until it is tried again. It came from the hub, where four pages asked
+  the same question (Claude, 2026-12-03; pending Justin).
 - **Toasts** stack bottom right, newest in front. One enters from below, leaves by fading where it
   is, and one that was swiped away keeps going. Its key and its cross stand in the middle of its
   height; the tone's icon stays with the title. Its key answers it: pressed, the toast leaves
@@ -715,12 +782,28 @@ Every component belongs to one of the four matters, and takes its treatment from
   never moves; the third key turns into „Auswahl speichern“ where it stands. Answering in the
   settings flips the switches one after another before the card leaves, so the reader sees what
   was stored. The way back is a link among the legal links of every footer.
-- **Avatar** is a circle in the text colour: a person is not a part of the machine.
+- **Avatar** is a circle in the text colour: a person is not a part of the machine. A project
+  or an app is a rounded square (`shape="square"`), its corner growing with its size as an app
+  icon's does. Its picture may come from a host the page does not run (`src`): it is asked for
+  without a referrer, and the initials of `name` stand until it has loaded or where it fails.
 - **Fields with something beside the text** (`InputGroup`, `NumberField`, `Combobox`, the date
   and time fields) are one socket: the wrapper wears the field and the input inside goes bare.
   A press anywhere on it lands in the input.
 - **Link** keeps link semantics and an underline; `quiet` takes the colour around it. A link is
-  never drawn as a button: style an `<a>` with `buttonVariants()` for that.
+  never drawn as a button: style an `<a>` with `buttonVariants()` for that. `row` is a row's name
+  in a list or a table, the link that opens the row: in the text colour, underlined only under
+  the pointer or the keyboard (the underline fades in as a breadcrumb's does), one line as wide
+  as its words, cut with an ellipsis where its cell ends (Claude, 2026-12-03; pending Justin).
+  On a touch screen it reaches 12px further up and down, as padding inside the cut, which a
+  negative margin takes back from the layout. It is for links inside the app: the arrow of an
+  `external` link would be cut away with a long name.
+- **BreakAt** gives text without spaces places to wrap that read well: an address after its
+  slashes (`at="url"`, not between the two of `https://`), an id after its dots and underscores
+  (`"id"`), or where a pattern of the caller's matches. On a phone „go.lanfermann.dev/“ then stands
+  over „kornprobst“, not „go.lanferm“ over „ann.dev/kornprobst“. It only adds places (after a
+  hyphen a line may still break) and does not hyphenate. A piece longer than a whole line breaks
+  inside itself only in a box whose width is set from outside (a fixed width, or a flex or grid
+  item with `min-w-0`); otherwise the box grows to it, as a table cell does.
 - **Table** is a real table, hairlines between rows, no stripes. In an app it stands straight in
   a `Card` under a `CardBar` that names it (its heading, and „Alle Angebote“ at the end): the
   card's edge holds it, the column names stand on the well, the outer cells keep the card's
@@ -861,6 +944,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   (`variant="segmented"`; `withLabels` writes the names out for a settings page). It is the
   control only: `useTheme` keeps the choice (storage and a cookie) and turns the page, and
   `ThemeScript` in the `<head>` sets the mode before the first paint.
+- **TabsList** wider than its place scrolls sideways inside itself (Long tab rows); the arrow
+  keys bring the tab they reach into view. With `overflow="wrap"` it breaks onto further rows
+  instead, every tab in sight, and the highlight travels down as well as across. A row that
+  fits is drawn the same either way.
 - **CodeTabs** is one block with several versions of the same code (bun, npm, pnpm). The tabs
   sit in its header with their marks, the highlight glides, and blocks with the same `group`
   keep the reader's choice in step and remember it.
@@ -921,7 +1008,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   under the pointer, with the keyboard in the row and while its menu is open; on a touch screen
   it always shows and the counts keep one column. The open place stands on the tint, without
   gliding. While it is renamed the row is a field (`EditableName`); a row that takes a drop
-  wears the tint and the field's halo while something hangs over it.
+  wears the tint and the field's halo while something hangs over it. The rows touch: the room
+  between two rows, and the strips above and below a row's places, are the row's above them,
+  whose link reaches over its whole item, so a drag that crosses the tree never hangs over a
+  strip that takes nothing. A folder above the open place keeps its places shown
+  (`openLocked`); its chevron rests, pointing down in the disabled colour.
 - **ReferenceEntry** is one entry of a reference (a function, a command, a tool): its name in
   code as an anchored heading, its title in words, its kind as badges, then the description and
   a **ParameterList**: name, type and whether it is required on the left, what it means on the
@@ -936,8 +1027,20 @@ Every component belongs to one of the four matters, and takes its treatment from
   open, a `SidebarTrigger` or ⌘B changes it, and a product that keeps the state in a cookie has
   the server draw the right width, so nothing moves on load. Subpages fold under their page,
   a `SidebarMenu` opens more places beside the sidebar, and the workspace and the person above
-  and below are rows that open a `Menu` (`SidebarButton`). On a narrow window the same content
-  is a drawer from the left that can be swiped back.
+  and below are rows that open a `Menu` (`SidebarButton`). A workspace whose row is a brand
+  (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where the symbol
+  and the name stood and gives its place to the mark on the rail, the crossfade of
+  `SidebarBrand`, while the row keeps its look, its chevrons and its tooltip. On a narrow window
+  the same content is a drawer from the left that can be swiped back.
+- **AppFramePreview** is a picture of an app on a ground: a sidebar, open or on its rail, with
+  the brand in its header, and beside it a page's title and a card, all of it bars and blocks in
+  the ground's own colours, 16:10 at the width it is given. It shows a choice instead of
+  describing it: the thumbnails of an appearance setting (`ground` and `mode`, fixed on the
+  preview itself, so light and dark stand side by side), a project's brand in the sidebar it
+  will stand in (`brand` and `mark`, drawn at the real header's size and shrunk with the rest).
+  It holds nothing that can be pressed, so it is not a `Sidebar` made small; with `label` it is
+  an image of that name, without one it is hidden from assistive tech. Plain markup of `span`s,
+  server-safe, so it may stand in a `RadioCard`.
 - **PageHeader** opens a page of an app, under the `AppShellBar` that holds the way there: the
   title as the page's `<h1>` (24px; 36px on a page without the shell), one muted line 4px
   under it, and the page's actions at the right, standing on the line of the last words. A
@@ -960,6 +1063,19 @@ Every component belongs to one of the four matters, and takes its treatment from
   Strg K elsewhere) and reads the same on the server and in the browser until it has looked,
   so nothing jumps on load. `useShortcut` listens for one, and keeps out of the way while
   someone types in a field.
+- **Controls that step aside** while nobody uses them, over a picture, a video or a slide that
+  is presented, follow `useActivity(ms)`: there at first and after every pointer move, press,
+  touch or key, gone `ms` later. The player's bar is one (2.5 seconds). A page that decides
+  itself what counts (a clicker's steps should not bring the bar back over the slide) turns the
+  listening off (`listen: false`) and calls `wake`.
+  Strg K elsewhere, Ctrl K on an English page) and reads the same on the server and in the
+  browser until it has looked, so nothing jumps on load. `useShortcut` listens for one and
+  `useShortcuts` for a whole keymap. Both keep out of the way where the focus is elsewhere: a
+  plain key while someone types in a field, every key while a dialog, a menu or the list of a
+  select holds the focus (a part that stands in a dialog itself names itself as `owner`). A
+  menu row shows the keys that do the same at its end (`shortcut`), and a **ShortcutList**
+  lists a page's keys by group, for the sheet a `?` opens in a dialog of the page's own: a row
+  per action with its keys, hairlines between the rows, the group's name as a small label.
 - **Chip** is something that was chosen and can be taken away again: an applied filter, a value
   in a field, a recipient. It is a plug, raised with an edge and without a shadow of its own;
   a state that is only read is a `Badge`. Its key is named after it ("Bezahlt entfernen") and
@@ -968,7 +1084,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   the one that left.
 - **Empty** stands where a list or a page has nothing in it yet: a symbol, the fact said to the
   reader, what will appear here, and the first step. A search that found nothing is one
-  sentence that names what was looked for, without a button.
+  sentence that names what was looked for, without a button. **EmptyCard** is the inline one on
+  a card of its own, in place of a block of an app's page that has nothing to show (a report
+  with nothing in its range): the block's own symbol, the title at the outline level of its
+  place (`EmptyTitle level`), its lines kept clear of the card's edges, its measure wider when
+  it has a first step, so the keys stand in one row.
 - **Skeleton** is the shape of content on its way: a line as tall as its text, a block with the
   corners of what it stands for, so nothing shifts when the content arrives. The shapes of a
   region share one light (`SkeletonGroup`). **Loaded** shows them only when the wait is longer
@@ -982,6 +1102,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   numbers still jump (`onStep`, `canStep`): an arrow stays active on the first or last page while
   steps are left there. `numbers="wide"` keeps only the arrows below 40rem, for a place that says
   the position in a line of its own (Claude, 2026-11-28; Justin to confirm).
+- **CursorPager** is the way through a list that a provider pages by a token rather than by
+  number (Notion, a queue of reports): „Erste Seite“ while a later page shows and „Nächste Seite“
+  while there is one, as two text links at the end of the line under the list, the way back first.
+  One that leads nowhere is left out, and with neither it draws nothing. It cannot say where a
+  page stands, which a `Pagination` does. The words are the table's, or the list's own („Ältere
+  Berichte“) (Claude, 2026-12-03; pending Justin).
 - **ActionBar** is what can be done with the rows that are ticked in a list. It rises at the
   foot with the first row and leaves with the last, counts them with digits that roll, and
   never takes the focus as it appears. It is one stop for Tab, the arrows move inside it, and
@@ -1010,6 +1136,20 @@ Every component belongs to one of the four matters, and takes its treatment from
   `SearchDock` over an `ActionBar`. They stand 12px apart; when the bar rises the search moves
   up out of its way, and when it leaves the search comes back down into its place (`glide`).
   The toasts stand above the whole stack.
+- **SaveBar** is the bar at the foot of a form or a pane while what is typed differs from what is
+  stored: „Ungespeicherte Änderungen“, Discard and Save. It is `sticky` at the foot of the box that
+  scrolls and there only while `dirty`: its place opens on `settle` while it rises and fades in as
+  the `ActionBar` does (`dock-motion`), and it fades out before its place folds. The place
+  clips only while it is shut or moving, so at rest the dock's shadow is whole. Hidden it is inert
+  and takes no room (a gap of the box around it stays). Save is the form's submit key (or the one
+  named by `form`, or calls `onSave`), so Enter in a field and a Server Action keep their path;
+  while the bar is hidden, Enter in a field submits nothing. `pending` spins Save and refuses
+  Discard, and both keep the focus. The message is said once, politely, from a status outside the
+  bar, and when the bar leaves with the focus on one of its keys the focus goes back to what had it
+  before, or to the form's first field. In a box that fades at its edges (a `StickyDetailPane`) the
+  foot does not fade while the bar shows. It is cut as the `ActionBar`'s dock, as wide as the form
+  and 12px above the foot (above the home indicator at the window's foot); `variant="band"` is a
+  flat strip under a hairline (pending Justin, see Decisions).
 - **Stat** is a figure: what it is (small, muted), the figure (24px, tabular digits, never
   broken over two lines) and how it changed. Several stand in a **StatGroup**: one row with
   hairlines only between the figures (the grid clips the ones before the first of each line),
@@ -1019,10 +1159,17 @@ Every component belongs to one of the four matters, and takes its treatment from
   tech hears „Gestiegen“ or „Gesunken“ first. A `Meter` after the figure is usage against a
   limit.
   In a control, where a paragraph may not stand, the change is rendered as a span
-  (`render`). **StatTabsList** is figures as the tabs of what stands under them, the measures
+  (`render`). A figure on its way is `StatValue loading`: a `Skeleton` line in the figure's own
+  line, so the row keeps its height when the numbers come, and „Wird geladen“ for assistive
+  tech (inside a `SkeletonGroup`, only the group speaks). `variant="compact"` is the row of a
+  narrow pane: smaller figures, each on the well, two to a row, a long label or value wrapping
+  in its tile; a label may carry a `mark` before its words (the service a figure comes from).
+  **StatTabsList** is figures as the tabs of what stands under them, the measures
   of one chart: equal columns, two abreast on a phone, each a label with the mark, the figure
   and its change, and one highlight that glides across and down. As in a `TabsList` the arrow
-  keys move and Enter chooses.
+  keys move and Enter chooses. It goes by the window; with `layout="container"` it goes by the
+  card's content marked `@container` instead (one row from 32rem), for a card that a pane
+  beside it narrows while the window stays wide.
 - **AvatarGroup** is several people as one stack, the first in front. The gap between two is
   cut out of the one underneath (an SVG mask made for the avatar's own box), never a ring in
   the ground's colour, so the stack is right on any ground, a washed row or a picture; the cut
@@ -1037,7 +1184,10 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **DescriptionList** is the facts of one record: a real `<dl>`, the label muted in a column of
   its own, hairlines between rows, the 2px rule above (left out inside a `Card`). It goes to two
   columns by its own width, not the window's, so it stacks in a narrow card as on a phone.
-  `ParameterList` stays the parameters of an API.
+  `ParameterList` stays the parameters of an API. Facts that come as data go in `items`
+  (`DescriptionItem`: term, details, an `action`, `wide` in a grid, a `key`); one without a
+  value (`null`, `undefined`, `false`, an empty text, a list of nothing) is left out with its
+  label, so a pane never shows a label over nothing. Children follow the items.
 - **Banner** is a notice for the whole page (a trial that ends, a payment that failed,
   maintenance tonight); `Alert` stays the message inside a page's content. A strip in the
   status wash across the full width of the page or its main column, its title what is the case
@@ -1045,6 +1195,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   action and the close key share one axis, the middle of the first line; narrower than 32rem the
   action goes under the sentence. However it closes, the focus that was in it goes to the page's
   `<main>`.
+- **FirstLine** gives a page the banner's axis: it stands a status symbol or a row's keys on the
+  first line of a text that may wrap, centred there and one line of that text high (`h-lh`), so
+  a headline or a name over two lines keeps its mark beside the first. Inside a heading it takes
+  the heading's line; beside a text, `size` names that text's size.
 - **Timeline** is what happened lately on `Trace`'s rail and marks, newest first, grouped by
   day: a sentence and its `<time>`, led by what the entry is: the avatar of the person who
   acted, the symbol of a system event, the danger mark for a failure, or the plain mark. The
@@ -1134,6 +1288,16 @@ Every component belongs to one of the four matters, and takes its treatment from
   opens where the pointer is and only fades in, fast: it opens often and under the hand, so it
   neither grows nor travels. The keyboard cannot open it and nobody can see that it is there,
   so everything in it also hangs from a key of the row ("Weitere Aktionen").
+- **MenuEntries** draws a menu's rows from one list of entries, the same list for a thing's
+  `⋯` key and its `ContextMenu`: a rule wherever the group changes, the keys at a row's end
+  (`shortcut`), the danger tone, rows only a touch screen shows (`touchOnly`, which takes the
+  rules beside them along), a submenu (`kind: "submenu"`) that shows its current answer on its
+  row and builds its rows with `render`, and a refused row (`refused`) that says why under its
+  words. `onSelect` hears the row's `id`. A sheet that opens inside something that answers a
+  click (a table row, a tile) takes `menuSheetProps`: React hands a portal's events on to the
+  parts it stands in, so a click, a double click or a right click in the sheet would otherwise
+  also reach the thing behind it. It came from the hub's menus of files, links, images and
+  decks (kit#151, hub#803).
 - **Toggle** is a key that stays down: raised, it rests in the pressed recipe without the
   press scale; quiet, it keeps the wash and its symbol stays dark. A **ToggleGroup** is one
   fitting like a `ButtonGroup`, and every key that is on keeps the inner shade of a press. It
@@ -1213,8 +1377,13 @@ Every component belongs to one of the four matters, and takes its treatment from
   checkbox's plug and tick at the top left over the picture (on a folder in its symbol's
   place), closes; the mark shows under the pointer and on every tile while any is chosen. On
   its way a file shows its own picture with a bar across its foot, seen full for a moment once
-  it has arrived; a failure says why over the picture, with „Noch einmal versuchen“. Nothing
-  changes a tile's size. A folder that would take what hangs over it wears the field's halo.
+  it has arrived; a failure says why over the picture, with „Noch einmal versuchen“. With
+  `onCancel` a file on its way offers a small x at the top right over its picture, across
+  from the mark (an `Attachment` picture's remove key, with no word), which shows under the
+  pointer, with the keyboard and on a touch screen; the two keys fade where they stand as the
+  state changes, and one pressed while it has the focus (from the keyboard, or with a click in
+  Chrome and Firefox) hands the focus to the other when it comes. Nothing changes a tile's
+  size. A folder that would take what hangs over it wears the field's halo.
   For assistive tech the grid is a grid whose rows are the tiles. A tile's menu is a
   `ContextMenu` whose trigger renders the tile; while it is open the tile shows its mark, as
   under the pointer, and a row of a table stays washed.
@@ -1248,7 +1417,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   with `select` (a long press's „Auswählen“) begins a Shift run there, and a switch between the
   two modes lets go of where a press began one; in `browse` Shift and Space adds, as Shift and
   a click does. All from the hub's file browser, galleries and lists (Claude, 2026-12-03;
-  Justin to confirm).
+  Justin tried it by hand and kept it as built, 2026-12-03). The item that takes the focus after
+  a delete is not chosen, as in Finder: on purpose, so a second Entf does not remove it unseen.
 - **FileDropArea** takes files where they are let go: a card of a file browser, dropped from the
   system or pasted while the focus is inside it. While files hang over it, it takes the field's
   halo on `snap` and a plate fades in in its middle that says where they will go („In
@@ -1266,7 +1436,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   quiet `checker`, behind the picture only, as on a file tile), a video or audio with the
   browser's own controls and only its length loaded, a PDF in the browser's viewer (its symbol
   and type behind the frame, which has no face, so a browser without a viewer shows them and no
-  empty box; on a touch device a link that opens it in a new tab instead of a frame), and for
+  empty box; on a touch device a link that opens it in a new tab instead of a frame; the link
+  opens `href` where the preview loads a versioned address, and `frameInset="keys"` starts the
+  frame below an inspector's keys in the top corner, so they do not cover its bar), and for
   anything else the kind's symbol, large, with its type. **EditableName** changes a name where
   it stands (a tile, a row, an inspector): a seamless field in the name's place, in the name's
   own type, with no edge or halo of its own (what holds it shows it is worked on: a chosen
@@ -1278,25 +1450,40 @@ Every component belongs to one of the four matters, and takes its treatment from
   made editable, so no word moves as changing begins; a line break cannot get into it, and runs
   of spaces are made one as it is taken, a no-break space among them kept (a file name keeps its
   spaces as typed); a title left as it was is not renamed.
+- **MediaFrame** is a picture of something larger at a fixed ratio on the well (16:9 unless
+  `ratio` says otherwise): a deck's cover in a gallery, a slide in a filmstrip. The picture
+  fills it, cropped where it must be, and fades in on `settle` once loaded; one that was
+  already there is simply shown. Without a picture, or where it cannot be loaded, its
+  `fallback` (a title, a symbol) stands on the well, so nothing shows a broken image. It is a
+  `span`, so it may stand in a button or a link.
 - **DetailPane** opens beside content when something in it is chosen (a file, a row): its
   column widens on `settle` and pushes the content narrower, the pane sliding in with the edge
   and fading in; closing, it narrows on `leave` and fades, still showing what it showed. It
   clips only while it moves. The one place besides a fold where a layout size is animated, as
   the content has to be pushed; nothing is covered. On a narrow window the details are a
   `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
-  value, two to a row, no lines.
+  value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
+  **LabeledPart** is one part of such a pane or of a card under its label: a small heading
+  (level 3 by default) with how many the part holds at the end of its row, the part a
+  `<section>` named by that heading.
   **StickyDetailPane** is the pane beside a list longer than the window: its content on one
   card that stays under the app's bar (`--app-shell-top`, which `AppShellPage` sets), 1.5rem
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
   inside the card, fades at the edge where more waits, and starts at its top again with the
   next choice (`scrollKey`). Only then is it a stop for the keyboard; it is named once, as the
-  pane.
+  pane. **StickyRail** is a side column before such a list (a gallery's folders): it sticks on
+  the pane's line and scrolls inside itself in the same way, and brings its own gutter. With
+  `shown` it opens and shuts as a pane does, its width on `settle` and `leave` pushing the list,
+  what it holds fading; shut, it is inert.
 - **ReflowGrid** is a grid of tiles a person adds and takes away (pinned figures). A tile that
   joins waits a moment for its room, then rises and fades in; one that leaves sinks and fades
   on `leave` while the others still stand, and when the page takes it out (`onLeft`) they
   glide to their new places on `settle` as the grid's height eases, so the page below follows
   instead of leaping. It is a `Grow` around the kit's own glide; what is there on load stands
-  still, and under reduced motion everything takes its place at once.
+  still, and under reduced motion everything takes its place at once. Its columns are
+  `reflowGridColumns()`, a recipe outside the client part, and **ReflowGridSkeleton** lays a
+  block per tile on them (a card's height and corners, `tileClassName`), so the tiles take the
+  blocks' places when they come and nothing moves sideways.
 - **SearchField** filters what stands below it as it is typed: the search symbol in front, at
   its end the keys that reach it while it is empty, then the key that clears it once something
   is typed. The two give way to each other where they stand, as a button's label and spinner
@@ -1308,13 +1495,16 @@ Every component belongs to one of the four matters, and takes its treatment from
   plus); the copy confirms with the drawn tick. **FileThumb** is a row's small picture in a list
   of files, the image or its kind's symbol; pointed at, with the keyboard on its row, while the
   row is chosen and while anything in the list is chosen, it gives its place to the selection's
-  mark, as a tile shows its own, and a press on the mark adds the row or takes it away. A
+  mark, as a tile shows its own, and a press on the mark adds the row or takes it away. In a
+  list nothing is chosen from (a trash), `selectable={false}` leaves out the mark. A
   picture in a format that may be see-through lies on the checker (finer here), and one that
   does not load gives way to the symbol. **FileThumbStack** is several chosen files as one small
   hand of pictures in the tile's cut, the first upright and the rest turned under it, with a
   number at its corner for what does not fit; a file that joins seats in (`seat`).
   **BreadcrumbEllipsis** folds the middle of a long trail into „…“, a key that opens a `Menu` of
-  the folded places as links; a link of the trail that takes a drop wears the field's halo.
+  the folded places as links; a link of the trail that takes a drop wears the field's halo. A
+  folded place can take an `onClick`, so a page opens it in its own transition as it opens the
+  written-out ones, and a place chosen there closes the menu.
 - **Loading files**: `FileTileSkeleton` is a tile's shapes without its face, from the measures
   the tile itself is built from (`file-tile-shape.ts`); `FileGridSkeleton` lays them in the
   grid's own columns and shows whole rows at any width (the rows that are not shown have no

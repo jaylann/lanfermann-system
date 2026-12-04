@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { Shortcut } from "@/components/shortcut/shortcut";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { ListMark } from "@/internal/list-mark";
 import { listGroupLabel, listItem, listSeparator, listSheet, popupMotion } from "@/internal/popup";
@@ -76,10 +77,33 @@ type WithTone = {
 // The usual highlight lies over the wash as a flat layer: on Indigo, where danger is white and
 // its wash is close to the sheet, the row is then marked at least as clearly as any other.
 const dangerRow = [
-  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:data-highlighted:bg-danger-soft",
-  "data-[tone=danger]:data-highlighted:bg-linear-to-b data-[tone=danger]:data-highlighted:from-hover data-[tone=danger]:data-highlighted:to-hover",
+  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
+  // A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
+  "data-[tone=danger]:not-data-disabled:data-highlighted:bg-linear-to-b data-[tone=danger]:not-data-disabled:data-highlighted:from-hover data-[tone=danger]:not-data-disabled:data-highlighted:to-hover",
   "forced-colors:data-[tone=danger]:data-highlighted:bg-none",
 ].join(" ");
+
+type WithShortcut = {
+  /**
+   * The keys that do the same from the page, written like the `keys` of a `Shortcut`
+   * (`shift+n`, `mod+backspace`). They stand at the row's end in the reader's keyboard and are
+   * left out on a touch screen. Only drawn: the page binds them itself, with `useShortcut` or
+   * `useShortcuts`, so a row shows only keys that answer.
+   */
+  shortcut?: string;
+};
+
+// The keys at the row's end: muted caps that darken with the highlight as the symbol does, and
+// lie flat and grey on a disabled row, as a disabled field's keys do. They keep their colour in
+// a danger row: the words and the symbol already say it. A touch screen has no keys to press.
+const rowShortcut = [
+  "ml-auto pl-6 pointer-coarse:hidden group-data-highlighted:[&_kbd]:text-fg",
+  "group-data-disabled:[&_kbd]:bg-transparent group-data-disabled:[&_kbd]:depth-flat group-data-disabled:[&_kbd]:text-on-disabled",
+].join(" ");
+
+function RowShortcut({ shortcut }: WithShortcut) {
+  return shortcut === undefined ? null : <Shortcut keys={shortcut} className={rowShortcut} />;
+}
 
 function RowIcon({ icon }: WithIcon) {
   return icon ? (
@@ -91,13 +115,15 @@ function RowIcon({ icon }: WithIcon) {
   ) : null;
 }
 
+/** An action. A row that does what keys on the page do shows them at its end (`shortcut`). */
 export function MenuItem({
   className,
   icon,
   tone,
+  shortcut,
   children,
   ...props
-}: MenuPrimitive.Item.Props & WithIcon & WithTone) {
+}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithShortcut) {
   return (
     <MenuPrimitive.Item
       data-slot="menu-item"
@@ -107,6 +133,7 @@ export function MenuItem({
     >
       <RowIcon icon={icon} />
       {children}
+      <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.Item>
   );
 }
@@ -116,9 +143,10 @@ export function MenuLinkItem({
   className,
   icon,
   tone,
+  shortcut,
   children,
   ...props
-}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone) {
+}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut) {
   return (
     <MenuPrimitive.LinkItem
       data-slot="menu-item"
@@ -128,6 +156,7 @@ export function MenuLinkItem({
     >
       <RowIcon icon={icon} />
       {children}
+      <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.LinkItem>
   );
 }

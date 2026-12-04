@@ -104,17 +104,22 @@ const MEASURES: Measure[] = [
 function Search({
   initial = "klicks",
   disabled,
+  layout,
+  className = "mx-auto max-w-3xl",
 }: {
   initial?: Measure["id"];
   disabled?: Measure["id"];
+  /** How the figures lay themselves out; with `container`, the card's content is the container. */
+  layout?: "window" | "container";
+  className?: string;
 }) {
   const [shown, setShown] = useState<Measure["id"]>(initial);
   const measure = MEASURES.find(({ id }) => id === shown) ?? MEASURES[0]!;
   return (
-    <Card className="mx-auto max-w-3xl">
-      <CardContent>
+    <Card className={className}>
+      <CardContent className={layout === "container" ? "@container" : undefined}>
         <Tabs value={shown} onValueChange={(next) => setShown(next as Measure["id"])}>
-          <StatTabsList aria-label="Kennzahl">
+          <StatTabsList aria-label="Kennzahl" layout={layout}>
             {MEASURES.map((each) => (
               <StatTab
                 key={each.id}
@@ -184,6 +189,57 @@ export const Phone: Story = {
     },
   },
   render: () => <Search />,
+};
+
+/**
+ * In a card narrower than the window, as beside a pane: with `layout="container"` the figures go
+ * by the card's own width and stand two abreast in a wide window, so no label is cut short.
+ */
+export const InNarrowCard: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 1100, height: 600 },
+      motion: [{ name: "down", click: '[data-slot="stat-tab"]:nth-of-type(4)', frames: 8 }],
+    },
+  },
+  render: () => <Search layout="container" className="mx-auto max-w-md" />,
+};
+
+/** The four figures' rows: how many distinct tops their tabs have. */
+function rowsOf(list: HTMLElement) {
+  const tabs = list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]');
+  return new Set([...tabs].map((tab) => Math.round(tab.getBoundingClientRect().top))).size;
+}
+
+/**
+ * As a test: with `layout="container"` the figures go by the card, whatever the window: two
+ * abreast in a card of 24rem, one row in a card of 44rem.
+ */
+export const ByTheCard: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <div data-card="narrow" className="w-[24rem]">
+        <Search layout="container" className="w-full" />
+      </div>
+      <div data-card="wide" className="w-[44rem]">
+        <Search layout="container" className="w-full" />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const list = (card: string) =>
+      canvasElement.querySelector<HTMLElement>(
+        `[data-card="${card}"] [data-slot="stat-tabs-list"]`,
+      )!;
+
+    await step("in the narrow card, two rows of two", async () => {
+      await expect(rowsOf(list("narrow"))).toBe(2);
+    });
+
+    await step("in the wide card, one row", async () => {
+      await expect(rowsOf(list("wide"))).toBe(1);
+    });
+  },
 };
 
 /**

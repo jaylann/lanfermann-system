@@ -33,6 +33,8 @@ import {
 import { Avatar, AvatarFallback } from "@/components/avatar/avatar";
 import { BreadcrumbItem, BreadcrumbPage, Breadcrumbs } from "@/components/breadcrumbs/breadcrumbs";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { Logomark } from "@/components/logo/logomark";
+import { Wordmark } from "@/components/logo/wordmark";
 import {
   Menu,
   MenuContent,
@@ -134,7 +136,67 @@ type EntriesProps = Partial<SidebarProps> & {
   moreOpen?: boolean;
   /** The product's mark in the header, in place of the workspace's menu. */
   brand?: boolean;
+  /** The workspace's menu with the brand as its trigger (`wordmark` and `mark`). */
+  brandMenu?: boolean;
+  /** With `brandMenu`: the menu is open at first, so it shows in a still picture. */
+  brandMenuOpen?: boolean;
 };
+
+/**
+ * The workspace switcher of a hub: Lanfermann's brand while everything is shown, a project's
+ * avatar and name once one is chosen.
+ */
+function WorkspaceMenu({ open = false }: { open?: boolean }) {
+  const [workspace, setWorkspace] = useState("");
+  const project = businesses.find((entry) => entry.value === workspace);
+  return (
+    <Menu defaultOpen={open} modal={!open}>
+      <MenuTrigger
+        render={
+          project ? (
+            <SidebarButton
+              menu
+              media={
+                <Avatar size="sm">
+                  <AvatarFallback>{project.initials}</AvatarFallback>
+                </Avatar>
+              }
+              className="font-medium text-fg"
+            />
+          ) : (
+            <SidebarButton
+              menu
+              wordmark={<Wordmark variant="short" size={20} />}
+              mark={<Logomark size={20} />}
+            />
+          )
+        }
+      >
+        {project?.name ?? "Lanfermann"}
+      </MenuTrigger>
+      <MenuContent side="bottom" align="start" className="min-w-60">
+        <MenuRadioGroup value={workspace} onValueChange={(value: string) => setWorkspace(value)}>
+          <MenuRadioItem value="" closeOnClick>
+            <span className="flex items-center gap-2">
+              <Logomark size={16} aria-hidden />
+              Lanfermann
+              <span className="text-fg-muted">Alle Projekte</span>
+            </span>
+          </MenuRadioItem>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>Projekte</MenuGroupLabel>
+            {businesses.map((entry) => (
+              <MenuRadioItem key={entry.value} value={entry.value} closeOnClick>
+                {entry.name}
+              </MenuRadioItem>
+            ))}
+          </MenuGroup>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
 
 /**
  * The sidebar of a workshop's office: a few places, and where one is kept in state. The story
@@ -146,6 +208,8 @@ function Entries({
   folds = false,
   moreOpen = false,
   brand = false,
+  brandMenu = false,
+  brandMenuOpen = false,
   ...props
 }: EntriesProps) {
   const [at, setAt] = useState<{ page: Page | "mehr"; sub?: string }>({
@@ -187,7 +251,9 @@ function Entries({
   return (
     <Sidebar aria-label="Hauptnavigation" {...props}>
       <SidebarHeader>
-        {brand ? (
+        {brandMenu ? (
+          <WorkspaceMenu open={brandMenuOpen} />
+        ) : brand ? (
           <SidebarBrand href="#uebersicht" />
         ) : (
           <>
@@ -598,6 +664,88 @@ export const BrandAndRailNames: Story = {
 };
 
 /**
+ * The brand as the workspace's switcher, a menu's trigger: the row of a `SidebarButton` with
+ * Lanfermann's word (`wordmark`) and its chevrons. Collapse the sidebar and the word gives its
+ * place to the symbol (`mark`), as a `SidebarBrand`'s does. Choose a project and the row shows
+ * its avatar and name instead.
+ */
+export const BrandMenu: Story = {
+  parameters: {
+    visual: {
+      ...shell,
+      target: '[data-slot="sidebar-button"][data-brand]',
+      motion: [{ name: "collapse", click: '[data-slot="sidebar-trigger"]', frames: 10 }],
+    },
+  },
+  render: (args) => (
+    <AppShell>
+      <Entries {...args} brandMenu />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** The switcher, open: Lanfermann for everything, or one of the projects. */
+export const BrandMenuOpen: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell>
+      <Entries {...args} brandMenu brandMenuOpen />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** On the rail: the brand's symbol in the symbols' column, and the row names itself beside it. */
+export const BrandMenuRail: Story = {
+  parameters: {
+    visual: {
+      ...shell,
+      target: '[data-slot="sidebar-button"][data-brand]',
+      motion: [
+        { name: "expand", click: '[data-slot="sidebar-trigger"]', frames: 10 },
+        { name: "name", hover: '[data-slot="sidebar-button"][data-brand]', frames: 6 },
+      ],
+    },
+  },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} brandMenu />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/**
+ * As a test: the switcher is one button with one name whatever the sidebar shows, and its word
+ * and mark say nothing. On the rail it names itself in a tooltip, which gives way while its menu
+ * is open.
+ */
+export const BrandMenuNames: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} brandMenu />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const brand = canvas.getByRole("button", { name: "Lanfermann" });
+    await expect(brand).toHaveAttribute("aria-haspopup", "menu");
+    await expect(canvas.queryAllByRole("img", { name: /Lanfermann/ })).toHaveLength(0);
+    const named = () => document.querySelector('[data-slot="tooltip-content"]');
+    await userEvent.tab();
+    brand.focus();
+    await waitFor(() => expect(named()).toHaveTextContent("Lanfermann"), { timeout: 3000 });
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("menu")).toBeVisible());
+    await waitFor(() => expect(named()).toBeNull());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  },
+};
+
+/**
  * A sidebar that is shown rather than used: on a design page, beside the app's own. `inline`
  * leaves the shell around it alone, so collapsing the real sidebar does not collapse the
  * specimen, and it is as tall as its place. `collapsed` shows the rail of the same specimen.
@@ -896,5 +1044,33 @@ export const PhoneKeyboard: Story = {
       await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
+  },
+};
+
+/**
+ * The shortcut on a narrow window, as a test: Strg B opens the drawer, and from inside the open
+ * drawer, which is a dialog that holds the focus, the same keys close it again.
+ */
+export const PhoneShortcut: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { visual: phone },
+  render: (args) => (
+    <ShortcutProvider platform="other">
+      <AppShell>
+        <Entries {...args} />
+        <Page />
+      </AppShell>
+    </ShortcutProvider>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "Seitenleiste" });
+    await userEvent.keyboard("{Control>}b{/Control}");
+    const drawer = await screen.findByRole("dialog", { name: "Hauptnavigation" });
+    const customers = within(drawer).getByRole("link", { name: "Kunden" });
+    customers.focus();
+    await waitFor(() => expect(customers).toHaveFocus());
+    await userEvent.keyboard("{Control>}b{/Control}");
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   },
 };

@@ -3,7 +3,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
 import { Card } from "@/components/card/card";
-import { FILES, SEE_THROUGH } from "@/components/file-tile/story-files";
+import { FILES, HERO, MARK, SEE_THROUGH } from "@/components/file-tile/story-files";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import { useSelection } from "@/components/selection/use-selection";
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
@@ -116,6 +116,99 @@ export const SeeThrough: Story = {
                 </span>
               </TableCell>
               <TableCell numeric>{entry.meta}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  ),
+};
+
+/** What a trash holds: each deletion with the folder it was in, when, and how large. */
+const DELETED: {
+  id: string;
+  name: string;
+  type?: string;
+  src?: string;
+  folder?: boolean;
+  from: string;
+  deleted: string;
+  size: string;
+}[] = [
+  {
+    id: "hero",
+    name: "hero.webp",
+    type: "image/webp",
+    src: HERO,
+    from: "blogs/building-gbar",
+    deleted: "gestern",
+    size: "184 KB",
+  },
+  {
+    id: "angebot",
+    name: "Angebot_Kowalski_Herbst.pdf",
+    type: "application/pdf",
+    from: "angebote",
+    deleted: "vor 3 Tagen",
+    size: "2,4 MB",
+  },
+  {
+    id: "entwuerfe",
+    name: "entwürfe",
+    folder: true,
+    from: "blogs",
+    deleted: "26.11.",
+    size: "1,2 MB",
+  },
+  {
+    id: "zeichen",
+    name: "gbar-zeichen.svg",
+    type: "image/svg+xml",
+    src: MARK,
+    from: "marke",
+    deleted: "20.11.",
+    size: "2 KB",
+  },
+];
+
+/**
+ * A list nothing is chosen from, as a trash: `selectable={false}` leaves each row its picture,
+ * with no mark that would turn up under the pointer and do nothing.
+ */
+export const NotSelectable: Story = {
+  parameters: { visual: { viewport: { width: 640, height: 340 } } },
+  render: () => (
+    <Card className="max-w-xl">
+      <Table aria-label="Papierkorb">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Name</TableHead>
+            <TableHead>Gelöscht</TableHead>
+            <TableHead numeric>Größe</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {DELETED.map((entry) => (
+            <TableRow key={entry.id}>
+              <TableCell className="w-full max-w-0">
+                <span className="flex min-w-0 items-center gap-3">
+                  <FileThumb
+                    selectable={false}
+                    kind={entry.folder ? "folder" : kindOf(entry)}
+                    src={entry.src}
+                    name={entry.name}
+                    type={entry.type}
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-fg">
+                      <MiddleTruncate text={entry.name} />
+                    </span>
+                    <span className="block truncate text-sm text-fg-muted">aus {entry.from}</span>
+                  </span>
+                </span>
+              </TableCell>
+              <TableCell nowrap>{entry.deleted}</TableCell>
+              <TableCell numeric>{entry.size}</TableCell>
             </TableRow>
           ))}
         </TableBody>

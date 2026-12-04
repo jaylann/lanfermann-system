@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useRef } from "react";
-import { expect, waitFor } from "storybook/test";
+import { type MouseEvent, useEffect, useRef } from "react";
+import { expect, fn, screen, waitFor } from "storybook/test";
 
 import { FileDropArea, useDropTarget } from "@/components/file-drop-area/file-drop-area";
 import { hangFilesOver } from "@/components/file-drop-area/story-browser";
@@ -26,14 +26,34 @@ const FOLDED = [
   { label: "herbst", href: "#blogs/2026/herbst" },
 ];
 
-function Trail({ open = false }: { open?: boolean }) {
+type TrailProps = {
+  /** The menu is open at first, so it shows in a still picture. */
+  open?: boolean;
+  /**
+   * The page opens a place itself, as a file browser does in its transition: a plain click on a
+   * folded place goes here instead of to the link.
+   */
+  onOpen?: (href: string) => void;
+};
+
+function Trail({ open = false, onOpen }: TrailProps) {
+  const items = onOpen
+    ? FOLDED.map((place) => ({
+        ...place,
+        onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onOpen(place.href);
+        },
+      }))
+    : FOLDED;
   return (
     <Breadcrumbs label="Ordner">
       <BreadcrumbItem>
         <BreadcrumbLink href="#">Dateien</BreadcrumbLink>
       </BreadcrumbItem>
       <BreadcrumbItem>
-        <BreadcrumbEllipsis items={FOLDED} defaultOpen={open} modal={false} />
+        <BreadcrumbEllipsis items={items} defaultOpen={open} modal={false} />
       </BreadcrumbItem>
       <BreadcrumbItem>
         <BreadcrumbLink href="#blogs/2026/herbst/building-gbar">building-gbar</BreadcrumbLink>
@@ -112,5 +132,24 @@ export const Keyboard: Story = {
       await expect(entries.map((entry) => entry.textContent)).toEqual(["blogs", "2026", "herbst"]);
       await expect(entries[1]).toHaveAttribute("href", "#blogs/2026");
     });
+  },
+};
+
+/**
+ * As a test: a folded place can take `onClick`, so the page opens it in its own transition, as it
+ * opens the written-out places, and the link is not followed. Choosing it closes the menu.
+ */
+export const OpensInThePage: Story = {
+  args: { onOpen: fn() },
+  render: (args: TrailProps) => <Trail onOpen={args.onOpen} />,
+  play: async ({ args, canvas, userEvent }) => {
+    const { onOpen } = args as { onOpen: ReturnType<typeof fn> };
+    const before = window.location.hash;
+    await userEvent.click(canvas.getByRole("button", { name: "Weitere Orte" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "2026" }));
+    await expect(onOpen).toHaveBeenCalledWith("#blogs/2026");
+    await expect(onOpen).toHaveBeenCalledTimes(1);
+    await expect(window.location.hash).toBe(before);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   },
 };

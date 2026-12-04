@@ -1,10 +1,19 @@
 "use client";
 
-import { type ComponentProps, useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useShortcut } from "@/components/shortcut/shortcut";
 import {
   SIDEBAR_WIDE,
+  SidebarDrawerContext,
   type SidebarState,
   SidebarStateContext,
 } from "@/components/sidebar/sidebar-context";
@@ -45,6 +54,7 @@ export function AppShell({
   const [kept, setKept] = useState(defaultSidebarOpen);
   const open = sidebarOpen ?? kept;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = useRef<HTMLDivElement | null>(null);
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -59,7 +69,12 @@ export function AppShell({
     else setDrawerOpen((shown) => !shown);
   }, [open, setOpen]);
 
-  useShortcut(sidebarShortcut || "mod+b", toggle, { enabled: sidebarShortcut !== false });
+  useShortcut(sidebarShortcut || "mod+b", toggle, {
+    enabled: sidebarShortcut !== false,
+    // The open drawer is a dialog that holds the focus, and the shell's own: the same keys close
+    // it from there. Any other dialog or menu still holds them back.
+    owner: drawer,
+  });
 
   // A window that grows wide has the sidebar beside the page again: the drawer is not needed.
   useEffect(() => {
@@ -78,12 +93,14 @@ export function AppShell({
 
   return (
     <SidebarStateContext value={state}>
-      <div
-        data-slot="app-shell"
-        data-sidebar={open ? "expanded" : "collapsed"}
-        className={cn("flex min-h-dvh", className)}
-        {...props}
-      />
+      <SidebarDrawerContext value={drawer}>
+        <div
+          data-slot="app-shell"
+          data-sidebar={open ? "expanded" : "collapsed"}
+          className={cn("flex min-h-dvh", className)}
+          {...props}
+        />
+      </SidebarDrawerContext>
     </SidebarStateContext>
   );
 }

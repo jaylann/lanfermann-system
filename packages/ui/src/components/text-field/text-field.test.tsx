@@ -106,7 +106,7 @@ describe("a text field rendered on a server", () => {
 
   it("gives an inline input the width the caller asks for", () => {
     const html = renderToStaticMarkup(
-      <TextField name="slug" label="Kürzel" layout="inline" inputClassName="w-24" />,
+      <TextField name="slug" label="Kürzel" layout="inline" controlClassName="w-24" />,
     );
     expect(classesOf(input(html))).toContain("w-24");
     expect(classesOf(input(html))).not.toContain("w-40");

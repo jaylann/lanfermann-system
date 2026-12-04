@@ -1,7 +1,10 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 
+import { drawn } from "@/internal/drawn";
 import { ruleTop } from "@/internal/rule";
 import { cn } from "@/lib/cn";
+
+import { type DescriptionItem, shownItems } from "./description-item";
 
 export type DescriptionListProps = ComponentProps<"dl"> & {
   /**
@@ -9,6 +12,12 @@ export type DescriptionListProps = ComponentProps<"dl"> & {
    * opens it, leave it out.
    */
   rule?: boolean;
+  /**
+   * The facts as data, in place of `DescriptionTerm` and `DescriptionDetails` children: each a
+   * row of its term and its details, with its `action` at the end. A fact without a value is
+   * left out. Children given as well follow the facts.
+   */
+  items?: readonly DescriptionItem[];
 };
 
 /**
@@ -21,9 +30,18 @@ export type DescriptionListProps = ComponentProps<"dl"> & {
  * give those details `tabular-nums`. The column of labels is 12rem; set `--dl-term` to change
  * it. For the parameters of an API in the docs, use `ParameterList`.
  *
+ * Facts that arrive as data (some of them empty) go in `items`, which leaves out those without a
+ * value.
+ *
  * Server-safe.
  */
-export function DescriptionList({ rule = true, className, ...props }: DescriptionListProps) {
+export function DescriptionList({
+  rule = true,
+  items,
+  className,
+  children,
+  ...props
+}: DescriptionListProps) {
   return (
     // The list goes to two columns by its own width, not the window's: in a narrow card it
     // stacks, in a wide column of a page it does not.
@@ -38,7 +56,19 @@ export function DescriptionList({ rule = true, className, ...props }: Descriptio
           className,
         )}
         {...props}
-      />
+      >
+        {items === undefined
+          ? null
+          : shownItems(items).map(({ key, item }) => (
+              <Fragment key={key}>
+                <DescriptionTerm>{item.term}</DescriptionTerm>
+                <DescriptionDetails action={drawn(item.action) ? item.action : undefined}>
+                  {item.details}
+                </DescriptionDetails>
+              </Fragment>
+            ))}
+        {children}
+      </dl>
     </div>
   );
 }
