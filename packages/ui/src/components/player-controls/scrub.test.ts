@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arrowWay, clampTime, lengthOf, seekByArrow } from "./scrub";
+import { clampTime, isArrow, lengthOf, scrubStep, seekBy } from "./scrub";
 
 describe("lengthOf", () => {
   it("keeps a length, and makes none of what cannot be played", () => {
@@ -29,47 +29,57 @@ describe("clampTime", () => {
   });
 });
 
-describe("arrowWay", () => {
-  it("moves on with right and up, back with left and down", () => {
-    expect(arrowWay("ArrowRight")).toBe(1);
-    expect(arrowWay("ArrowUp")).toBe(1);
-    expect(arrowWay("ArrowLeft")).toBe(-1);
-    expect(arrowWay("ArrowDown")).toBe(-1);
-  });
-
-  it("turns left and right round in a right-to-left page, not up and down", () => {
-    expect(arrowWay("ArrowRight", true)).toBe(-1);
-    expect(arrowWay("ArrowLeft", true)).toBe(1);
-    expect(arrowWay("ArrowUp", true)).toBe(1);
-    expect(arrowWay("ArrowDown", true)).toBe(-1);
-  });
-
-  it("leaves every other key alone", () => {
+describe("isArrow", () => {
+  it("knows the four arrows and nothing else", () => {
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+      expect(isArrow(key)).toBe(true);
+    }
     for (const key of ["Home", "End", "PageUp", "PageDown", " ", "k", ""]) {
-      expect(arrowWay(key)).toBe(0);
+      expect(isArrow(key)).toBe(false);
     }
   });
 });
 
-describe("seekByArrow", () => {
-  it("seeks by the step, on and back", () => {
-    expect(seekByArrow("ArrowRight", 42_000, 190_000, 5000)).toBe(47_000);
-    expect(seekByArrow("ArrowLeft", 42_000, 190_000, 5000)).toBe(37_000);
+describe("seekBy", () => {
+  it("seeks by the step the way the move goes, however far that was", () => {
+    expect(seekBy(42_000, 1, 5000, 190_000)).toBe(47_000);
+    expect(seekBy(42_000, 100, 5000, 190_000)).toBe(47_000);
+    expect(seekBy(42_000, -1, 5000, 190_000)).toBe(37_000);
+    expect(seekBy(42_000, -0.4, 5000, 190_000)).toBe(37_000);
+  });
+
+  it("stays put without a way", () => {
+    expect(seekBy(42_000, 0, 5000, 190_000)).toBe(42_000);
   });
 
   it("stops at the start and at the end", () => {
-    expect(seekByArrow("ArrowLeft", 3000, 190_000, 5000)).toBe(0);
-    expect(seekByArrow("ArrowRight", 188_000, 190_000, 5000)).toBe(190_000);
-    expect(seekByArrow("ArrowRight", 190_000, 190_000, 5000)).toBe(190_000);
+    expect(seekBy(3000, -1, 5000, 190_000)).toBe(0);
+    expect(seekBy(188_000, 1, 5000, 190_000)).toBe(190_000);
+    expect(seekBy(190_000, 1, 5000, 190_000)).toBe(190_000);
   });
 
   it("starts from a time kept within the span", () => {
-    expect(seekByArrow("ArrowLeft", 250_000, 190_000, 5000)).toBe(185_000);
-    expect(seekByArrow("ArrowRight", Number.NaN, 190_000, 5000)).toBe(5000);
+    expect(seekBy(250_000, -1, 5000, 190_000)).toBe(185_000);
+    expect(seekBy(Number.NaN, 1, 5000, 190_000)).toBe(5000);
+  });
+});
+
+describe("scrubStep", () => {
+  it("is a thousandth of the span in whole milliseconds", () => {
+    expect(scrubStep(3000)).toBe(3);
+    expect(scrubStep(12_345)).toBe(12);
+    expect(scrubStep(50_000)).toBe(50);
   });
 
-  it("is null for a key that is not an arrow", () => {
-    expect(seekByArrow("Home", 42_000, 190_000, 5000)).toBeNull();
-    expect(seekByArrow("End", 42_000, 190_000, 5000)).toBeNull();
+  it("is a tenth of a second at the most, from 100 seconds on", () => {
+    expect(scrubStep(100_000)).toBe(100);
+    expect(scrubStep(190_000)).toBe(100);
+    expect(scrubStep(4_200_000)).toBe(100);
+  });
+
+  it("is a millisecond at the least, also with no length", () => {
+    expect(scrubStep(400)).toBe(1);
+    expect(scrubStep(0)).toBe(1);
+    expect(scrubStep(Number.NaN)).toBe(1);
   });
 });

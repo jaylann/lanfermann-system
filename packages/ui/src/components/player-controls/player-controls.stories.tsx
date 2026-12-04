@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
-import { expect, fn } from "storybook/test";
+import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
 import { PlayerControls, type PlayerControlsProps } from "./player-controls";
 
@@ -109,15 +109,16 @@ function Player({
 
 /**
  * Paused part way through a recording of 3:10. Wide, it is one row: the keys, the time, the
- * scrubber, the speeds and the key that skips idle time with its words. Pressed on the trough,
- * the thumb glides there; the speed's thumb travels like every segmented control's.
+ * scrubber, the speeds and the key that skips idle time with its words. A key on the scrubber
+ * glides the thumb to where it seeks (a press on the trough jumps there, as a player's does);
+ * the speed's thumb travels like every segmented control's.
  */
 export const Default: Story = {
   parameters: {
     visual: {
       target: '[data-slot="player-controls-play"]',
       motion: [
-        { name: "seek", click: '[data-slot="slider-trough"]', frames: 8 },
+        { name: "seek", focus: '[data-slot="slider-thumb"] input', key: "End", frames: 8 },
         { name: "speed", click: '[data-slot="segment"][data-value="4"]', frames: 8 },
         { name: "play", click: '[data-slot="player-controls-play"]', frames: 6 },
       ],
@@ -165,6 +166,69 @@ export const Live: Story = {
   render: () => <Player start={0} duration={95_000} live className="w-[45rem] max-w-full" />,
 };
 
+/** Where a pointer presses: the middle of `element`, with the left button of a mouse. */
+function pressOn(element: Element) {
+  const box = element.getBoundingClientRect();
+  return {
+    pointerId: 1,
+    pointerType: "mouse",
+    button: 0,
+    buttons: 1,
+    isPrimary: true,
+    clientX: box.left + box.width / 2,
+    clientY: box.top + box.height / 2,
+  };
+}
+
+/** What the player of the press test below hears from the bar. */
+const pressHeard = { onSeek: fn(), onSeeking: fn() };
+
+/**
+ * Held while it plays, as a test: a press on the thumb keeps it where it was, though the player
+ * goes on underneath, and nothing is sought. Let go without a move, it is where the player is.
+ */
+export const Held: Story = {
+  render: () => (
+    <Player
+      start={42_000}
+      duration={190_000}
+      playing
+      live
+      heard={pressHeard}
+      className="w-[45rem] max-w-full"
+    />
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    for (const spy of Object.values(pressHeard)) spy.mockClear();
+    const scrubber = canvas.getByRole("slider", { name: "Stelle der Wiedergabe" });
+    const thumb = canvasElement.querySelector('[data-slot="slider-thumb"]');
+    const control = canvasElement.querySelector('[data-slot="slider-control"]');
+    if (!thumb || !control) throw new Error("The scrubber has no thumb or no control.");
+    const value = () => Number(scrubber.getAttribute("aria-valuenow"));
+
+    await step("Pressed, the thumb stays put while the player goes on", async () => {
+      await waitFor(() => expect(value()).toBeGreaterThan(42_000));
+      const press = pressOn(thumb);
+      await fireEvent.pointerDown(thumb, press);
+      const pressed = value();
+      await new Promise((done) => setTimeout(done, 500));
+      await expect(value()).toBe(pressed);
+      await expect(canvas.getByRole("button", { name: "Anhalten" })).toBeVisible();
+    });
+
+    await step("Let go, it is where the player has got to", async () => {
+      const pressed = value();
+      const release = { ...pressOn(thumb), buttons: 0 };
+      await fireEvent.pointerUp(control, release);
+      // What the browser does after the release: the control loses the pointer it held.
+      await fireEvent.lostPointerCapture(control, release);
+      await waitFor(() => expect(value()).toBeGreaterThan(pressed));
+      await expect(pressHeard.onSeek).not.toHaveBeenCalled();
+      await expect(pressHeard.onSeeking).not.toHaveBeenCalled();
+    });
+  },
+};
+
 /** What the player of the test below hears from the bar. */
 const heard = {
   onPlay: fn(),
@@ -177,8 +241,9 @@ const heard = {
 
 /**
  * The keyboard path, as a test: every control is a stop for Tab, in the order they stand.
- * Space presses the keys; on the scrubber the arrows seek five seconds and Home and End go to
- * the ends, and the scrubber says where it stands in words. Nothing is reported as held.
+ * Space presses the keys; on the scrubber the arrows seek five seconds, Shift with an arrow and
+ * the Page keys thirty, Home and End go to the ends, and the scrubber says where it stands in
+ * words. Nothing is reported as held.
  */
 export const Keyboard: Story = {
   render: () => (
@@ -211,6 +276,15 @@ export const Keyboard: Story = {
       await expect(heard.onSeek).toHaveBeenLastCalledWith(47_000);
       await expect(scrubber).toHaveAttribute("aria-valuetext", "0:47 von 3:10");
       await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+      await expect(heard.onSeek).toHaveBeenLastCalledWith(37_000);
+      await expect(scrubber).toHaveAttribute("aria-valuetext", "0:37 von 3:10");
+    });
+
+    await step("Shift with an arrow and the Page keys seek six times as far", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+      await expect(heard.onSeek).toHaveBeenLastCalledWith(67_000);
+      await expect(scrubber).toHaveAttribute("aria-valuetext", "1:07 von 3:10");
+      await userEvent.keyboard("{PageDown}");
       await expect(heard.onSeek).toHaveBeenLastCalledWith(37_000);
       await expect(scrubber).toHaveAttribute("aria-valuetext", "0:37 von 3:10");
     });

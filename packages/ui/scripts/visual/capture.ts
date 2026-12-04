@@ -38,9 +38,11 @@
  *   viewport  { width, height }       the iframe size (default 720 by 480)
  *   clip      "content" | "viewport"  crop to the rendered content (default) or keep the viewport
  *   target    CSS selector            the control used for `states` (default: first control)
- *   motion    [{ name, click | hover | press | context: selector, type?, paste?, frames?, then? }]
- *             `context` is a right click. `type` and `paste` go to whatever has the focus after
- *             the pointer step: text typed key by key, or one paste of the whole text.
+ *   motion    [{ name, click | hover | press | context | focus: selector, type?, key?, paste?,
+ *             frames?, then? }]
+ *             `context` is a right click; `focus` gives a control the focus without a pointer.
+ *             `type`, `key` and `paste` go to whatever has the focus after that step: text typed
+ *             key by key, one named key pressed (`End`, `PageUp`), or one paste of the whole text.
  *             `then: { click, at }` clicks a second selector `at` ms into the first change, while
  *             it is still moving: the strip shows the change retargeted from where it stood.
  *             `clock: ms` is for motion a component steps by hand (`requestAnimationFrame`, not
@@ -82,8 +84,12 @@ type MotionSpec = {
   press?: string;
   /** A right click, for a context menu. */
   context?: string;
+  /** Focused without a pointer, for a change made by a key (`key`). */
+  focus?: string;
   /** Typed key by key into what has the focus after the pointer step. */
   type?: string;
+  /** One named key (`End`, `PageUp`) pressed on what has the focus after the pointer step. */
+  key?: string;
   /** Pasted in one go into what has the focus after the pointer step. */
   paste?: string;
   frames?: number;
@@ -617,7 +623,9 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
   }
   if (spec.click) await page.locator(spec.click).first().click();
   if (spec.context) await page.locator(spec.context).first().click({ button: "right" });
+  if (spec.focus) await page.locator(spec.focus).first().focus();
   if (spec.type) await page.keyboard.type(spec.type);
+  if (spec.key) await page.keyboard.press(spec.key);
   if (spec.paste) {
     await page.evaluate((text) => {
       const data = new DataTransfer();

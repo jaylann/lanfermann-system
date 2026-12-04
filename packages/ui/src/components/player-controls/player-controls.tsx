@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { formatClock, formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
-import { clampTime, lengthOf, seekByArrow } from "./scrub";
+import { clampTime, isArrow, lengthOf, scrubStep, seekBy } from "./scrub";
 
 /** The speeds offered unless `speeds` says otherwise. */
 const defaultSpeeds: readonly number[] = [1, 2, 4, 8];
@@ -89,10 +89,14 @@ export type PlayerControlsProps = Omit<
  * It keeps no state but the drag: every change goes to the player by its callback, and comes
  * back as a prop. Where it is narrow (under 42rem of its own width) the time and the scrubber
  * take a row of their own above the keys; where it is wide, the key that skips shows its words.
+ * The order for Tab is the wide bar's in both: play, start over, the scrubber, the speeds, skip.
+ * Narrow, the scrubber is drawn first and reached third, on purpose: the keys keep one order,
+ * and the wide bar, where most use it, reads as it is reached.
  *
  * Every control is a stop for Tab. On the scrubber the arrows seek by `seekStep` and Home and
- * End go to the ends; Space presses the keys as usual. It binds no keys of the page: a player
- * that wants Space or K to play anywhere binds them itself.
+ * End go to the ends; Space presses the keys as usual. A press on the trough jumps there; a key
+ * glides while it is paused. It binds no keys of the page: a player that wants Space or K to
+ * play anywhere binds them itself.
  *
  * Name the keys by what a press does („Abspielen“, „Anhalten“); the words are the language's
  * unless `words` gives them.
@@ -175,11 +179,24 @@ export function PlayerControls({
             value={at}
             min={0}
             max={Math.max(end, 1)}
-            step={100}
+            step={scrubStep(end)}
             largeStep={seekStep * 6}
+            // What a hand pulls has weight; what the player carries on has none.
+            inertia={!playing || held !== null}
             onValueChange={(value, details) => {
-              // A key seeks at once (`onValueCommitted`); only a drag or a press is held.
-              if (details.reason === "keyboard") return;
+              if (details.reason === "keyboard") {
+                // An arrow seeks by `seekStep`, not by the slider's own small step: that step is
+                // called off, and the slider still keeps the key from the page and shows the
+                // focus ring. Every other key (Home, End, the Page keys, an arrow with Shift)
+                // seeks when the slider commits it.
+                const key = details.event instanceof KeyboardEvent ? details.event : null;
+                if (key && !key.shiftKey && isArrow(key.key)) {
+                  details.cancel();
+                  const target = seekBy(at, value - at, seekStep, end);
+                  if (target !== at) onSeek(target);
+                }
+                return;
+              }
               const ms = clampTime(value, end);
               setHeld(ms);
               onSeeking?.(ms);
@@ -192,27 +209,26 @@ export function PlayerControls({
               "min-w-0 flex-1",
               // Held, or carried on by the player, the thumb and the fill stand where the value
               // is at every move, with no transition: on an iPhone a transition retargeted at
-              // every move stalls and then lurches (.claude/rules/motion.md). Paused, a key or
-              // a press on the trough still glides.
+              // every move stalls and then lurches (.claude/rules/motion.md). A press on the
+              // trough holds the thumb as well, so it jumps there, as a player's does; paused,
+              // a key glides.
               "[&[data-dragging]_.slider-travels]:transition-none",
               playing && "[&_.slider-travels]:transition-none",
             )}
           >
-            <SliderControl>
+            <SliderControl
+              // A press holds the thumb where it is, also before it moves: the slider reports
+              // nothing for a press that lands on the thumb, and the player would carry it off
+              // under the finger. The control holds the pointer until it is let go (after the
+              // commit) or the press is called off; either way it loses it then.
+              onPointerDown={(event) => {
+                if (event.button === 0) setHeld(at);
+              }}
+              onLostPointerCapture={() => setHeld(null)}
+            >
               <SliderThumb
                 aria-label={words.position}
                 getAriaValueText={(_, value) => words.at(formatClock(value), total)}
-                onKeyDown={(event) => {
-                  if (event.shiftKey) return;
-                  const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-                  const target = seekByArrow(event.key, at, end, seekStep, rtl);
-                  if (target === null) return;
-                  // The slider would step by a tenth of a second; an arrow seeks by `seekStep`.
-                  // Kept from the page as well, as the slider keeps its own arrows.
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (target !== at) onSeek(target);
-                }}
               />
             </SliderControl>
           </Slider>

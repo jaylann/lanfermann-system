@@ -17,34 +17,26 @@ export function clampTime(ms: number, duration: number): number {
   return Math.min(Math.max(0, ms), lengthOf(duration));
 }
 
-/** Which way an arrow key moves a horizontal scrubber: 1 on, -1 back, 0 for any other key. */
-export function arrowWay(key: string, rtl = false): -1 | 0 | 1 {
-  switch (key) {
-    case "ArrowUp":
-      return 1;
-    case "ArrowDown":
-      return -1;
-    case "ArrowRight":
-      return rtl ? -1 : 1;
-    case "ArrowLeft":
-      return rtl ? 1 : -1;
-    default:
-      return 0;
-  }
+const arrows = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+/** The key is an arrow: on a scrubber it seeks by a step of its own, not by the slider's. */
+export function isArrow(key: string): boolean {
+  return arrows.has(key);
 }
 
 /**
- * Where an arrow key takes the scrubber from `time`: `by` milliseconds on or back, kept within
- * the span. `null` for a key that is not an arrow, which the slider handles itself.
+ * Where a seek by `by` milliseconds takes the scrubber from `time`: on when `way` is above zero,
+ * back when it is below, kept within the span. `way` is any number with the sign of the move,
+ * such as how far the slider would have stepped, which knows the page's direction already.
  */
-export function seekByArrow(
-  key: string,
-  time: number,
-  duration: number,
-  by: number,
-  rtl = false,
-): number | null {
-  const way = arrowWay(key, rtl);
-  if (way === 0) return null;
-  return clampTime(clampTime(time, duration) + way * by, duration);
+export function seekBy(time: number, way: number, by: number, duration: number): number {
+  return clampTime(clampTime(time, duration) + Math.sign(way) * by, duration);
+}
+
+/**
+ * The slider's step for a span: a thousandth of it in whole milliseconds, between 1 and 100. A
+ * fixed tenth of a second would leave a recording of three seconds thirty places to stop at.
+ */
+export function scrubStep(duration: number): number {
+  return Math.min(100, Math.max(1, Math.round(lengthOf(duration) / 1000)));
 }
