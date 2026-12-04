@@ -27,7 +27,7 @@ import {
   SIZE,
 } from "@/internal/chart/path";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
-import { extent, nearest, share, valueAxis } from "@/internal/chart/scale";
+import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
   inferInterval,
@@ -105,16 +105,17 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the value axis then
    * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent).
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
+   * over it.
    */
   integer?: boolean;
   /**
    * The distance between two lines of the value axis, where the chart's own round step does
    * not suit: `step={2}` for orders that should read in twos, `step={0.5}` for half stars. The
    * lines stand on its multiples, from the one at or below zero (or the lowest value) to the
-   * first one at or above the highest. It wins over `integer`. A step that is not a positive
-   * number, or one so fine that the axis would need more than 20 lines, is ignored: the chart
-   * picks its own.
+   * first one at or above the highest, in the values' own unit (for shares, `step={0.1}` is
+   * lines at 10 %). It wins over `integer`. A step that is not a positive number, or one so
+   * fine that its lines would stand closer than 24px, is ignored: the chart picks its own.
    */
   step?: number;
   locale?: string;
@@ -266,6 +267,7 @@ export function TimeSeriesChart<Row>({
       count: height < 160 ? 3 : 4,
       integer,
       step: lineStep,
+      maxLines: linesFor(height),
     });
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -74,21 +74,42 @@ export type ValueAxisOptions = {
    * The distance between two lines, set by the caller instead of the round step chosen here:
    * the lines stand on its multiples, from the one at or below the lowest value to the one at
    * or above the highest. It wins over `count` and `integer`. A step that is not a positive
-   * number, or one so fine that the axis would need more than `MAX_LINES` lines, is ignored and
+   * number, or one so fine that the axis would need more than `maxLines` lines, is ignored and
    * the round step chosen as without it: a slip of a decimal must not draw thousands of lines.
    */
   step?: number;
+  /** The most lines a caller's `step` may give: the plot's height over `LINE_ROOM`. */
+  maxLines?: number;
 };
 
 /** The most lines a caller's `step` may give an axis; a finer step is taken for a mistake. */
 export const MAX_LINES = 20;
 
-/** Whether a caller's step marks `low` to `high` with no more than `MAX_LINES` lines. */
-function usableStep(step: number | undefined, low: number, high: number): step is number {
-  if (step === undefined || !Number.isFinite(step) || step <= 0) return false;
+/** The least room between two lines of a value axis, in px: a label's line and a gap. */
+export const LINE_ROOM = 24;
+
+/** The most lines a plot of `height` px holds with `LINE_ROOM` between them. */
+export function linesFor(height: number): number {
+  return Math.min(MAX_LINES, Math.max(2, Math.floor(height / LINE_ROOM) + 1));
+}
+
+/** Whether `step` is a positive number at all. */
+function positive(step: number | undefined): step is number {
+  return step !== undefined && Number.isFinite(step) && step > 0;
+}
+
+/** Whether a caller's step marks `low` to `high` with one to `most` intervals. */
+function usableStep(
+  step: number | undefined,
+  low: number,
+  high: number,
+  most: number,
+): step is number {
+  if (!positive(step)) return false;
   const intervals = Math.ceil(high / step - 1e-9) - Math.floor(low / step + 1e-9);
-  // A step so small that the quotients overflow counts Infinity or NaN lines: false as well.
-  return intervals + 1 <= MAX_LINES;
+  // A step so small that the quotients overflow counts Infinity or NaN lines: false as well;
+  // one so large that the top rounds to the floor counts none.
+  return intervals >= 1 && intervals + 1 <= most;
 }
 
 /**
@@ -98,7 +119,13 @@ function usableStep(step: number | undefined, low: number, high: number): step i
  */
 export function valueAxis(
   range: [number, number] | undefined,
-  { count = 4, zero = true, integer = false, step: wanted }: ValueAxisOptions = {},
+  {
+    count = 4,
+    zero = true,
+    integer = false,
+    step: wanted,
+    maxLines = MAX_LINES,
+  }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -106,16 +133,19 @@ export function valueAxis(
     high = Math.max(0, high);
   }
   if (low === high) {
-    // One value, or all the same: give it room. Zero alone stands at the bottom of 0 to 1.
-    const pad = low === 0 ? 1 : Math.abs(low) * 0.5;
-    if (zero && low >= 0) high = low + (low === 0 ? 1 : pad);
+    // One value, or all the same: give it room, a caller's step of it where there is one. Zero
+    // alone stands at the bottom of 0 to 1.
+    const pad = positive(wanted) ? wanted : low === 0 ? 1 : Math.abs(low) * 0.5;
+    if (zero && low >= 0) high = low + pad;
     else if (zero && high <= 0) low = high - pad;
     else {
       low -= pad;
       high += pad;
     }
   }
-  const step = usableStep(wanted, low, high) ? wanted : niceStep(high - low, count, { integer });
+  const step = usableStep(wanted, low, high, maxLines)
+    ? wanted
+    : niceStep(high - low, count, { integer });
   const start = Math.floor(low / step + 1e-9) * step;
   const end = Math.ceil(high / step - 1e-9) * step;
   const ticks: number[] = [];

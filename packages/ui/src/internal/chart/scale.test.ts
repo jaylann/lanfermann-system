@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bands, extent, MAX_LINES, nearest, niceStep, share, valueAxis } from "./scale";
+import { bands, extent, linesFor, MAX_LINES, nearest, niceStep, share, valueAxis } from "./scale";
 
 describe("the extent of values", () => {
   it("skips gaps", () => {
@@ -158,6 +158,24 @@ describe("a value axis at the caller's step", () => {
     expect(valueAxis([0, MAX_LINES], { step: 1 })).toEqual(valueAxis([0, MAX_LINES]));
     // A slip of a few decimals would otherwise draw a hundred thousand lines.
     expect(valueAxis([0, 100], { step: 0.001 })).toEqual(valueAxis([0, 100]));
+  });
+
+  it("pads equal values by the caller's step, so a fair step is kept", () => {
+    expect(valueAxis([1000, 1000], { zero: false, step: 10 }).ticks).toEqual([990, 1000, 1010]);
+  });
+
+  it("picks its own step where one is so large that the top falls to the floor", () => {
+    expect(valueAxis([0, 7], { step: 1e10 })).toEqual(valueAxis([0, 7]));
+    expect(valueAxis([0, 7], { step: 10 }).ticks).toEqual([0, 10]);
+  });
+
+  it("holds a caller's step to the lines a plot's height has room for", () => {
+    expect(linesFor(240)).toBe(11);
+    expect(linesFor(120)).toBe(6);
+    expect(linesFor(40)).toBe(2);
+    expect(linesFor(2000)).toBe(MAX_LINES);
+    expect(valueAxis([0, 12], { step: 1, maxLines: linesFor(120) })).toEqual(valueAxis([0, 12]));
+    expect(valueAxis([0, 4], { step: 1, maxLines: linesFor(120) }).ticks).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("picks its own step where one so small overflows the count of lines", () => {
