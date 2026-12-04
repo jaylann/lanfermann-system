@@ -57,9 +57,9 @@ const KEY_STEPS: Record<string, KeyStep> = {
 
 /**
  * Below these widths of the list a row shows fewer properties, so its title keeps room: the
- * first two stay down to 42rem, the first down to 28rem, none on a narrow phone.
+ * first two stay down to 42rem, the first down to 18rem (a phone keeps one), none below.
  */
-const narrowHides = ["@max-md/list:hidden", "@max-md/list:hidden", "@max-2xl/list:hidden"];
+const narrowHides = ["@max-2xs/list:hidden", "@max-md/list:hidden", "@max-2xl/list:hidden"];
 const hideAt = (index: number) => narrowHides[Math.min(index, narrowHides.length - 1)] ?? "";
 
 /** Every part of the list lines up on the list's own columns: the title, each property, the key. */
@@ -569,7 +569,8 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
                 onClick={() => open(item.id)}
                 className={cn(
                   "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
-                  "opacity-0 transition-opacity spring-snap group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden",
+                  // Under the pointer only, and out of the way until then: the title keeps the room.
+                  "hidden group-hover/row:inline-flex pointer-coarse:hidden!",
                   "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                 )}
               >

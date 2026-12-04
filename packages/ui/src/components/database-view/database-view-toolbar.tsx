@@ -199,7 +199,7 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
       placeholder={words.searchPlaceholder}
       shortcut={shortcut}
       count={query.trim() ? words.found(visible.length) : undefined}
-      className={cn("w-44", className)}
+      className={cn("w-44 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1", className)}
     />
   );
 }
@@ -269,7 +269,7 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
     <Menu>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={FilterHorizontalIcon} size={16} />
-        {words.filter}
+        <span className="max-sm:sr-only">{words.filter}</span>
         <Count value={active} />
       </MenuTrigger>
       <MenuContent align="end">
@@ -324,7 +324,7 @@ export function DatabaseViewSort({ className }: { className?: string }) {
     <Menu>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SortingIcon} size={16} />
-        {words.sort}
+        <span className="max-sm:sr-only">{words.sort}</span>
       </MenuTrigger>
       <MenuContent align="end">
         <MenuRadioGroup
@@ -385,7 +385,7 @@ export function DatabaseViewOptions({ className }: { className?: string }) {
     <Menu>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SlidersHorizontalIcon} size={16} />
-        {words.options}
+        <span className="max-sm:sr-only">{words.options}</span>
       </MenuTrigger>
       <MenuContent align="end">
         <MenuGroup>
