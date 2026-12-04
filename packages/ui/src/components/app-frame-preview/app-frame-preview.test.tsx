@@ -57,6 +57,22 @@ describe("an app frame preview", () => {
     expect(rail).not.toContain("Wortmarke");
   });
 
+  it("draws the stand-ins for a brand or mark that renders nothing", () => {
+    const open = renderToStaticMarkup(<AppFramePreview />);
+    const rail = renderToStaticMarkup(<AppFramePreview sidebar="rail" />);
+    // As `brand={project.wordmark && <img />}` hands them over; the header was left blank.
+    for (const nothing of [null, undefined, false, true, ""]) {
+      expect(renderToStaticMarkup(<AppFramePreview brand={nothing} />)).toBe(open);
+      expect(renderToStaticMarkup(<AppFramePreview sidebar="rail" mark={nothing} />)).toBe(rail);
+    }
+  });
+
+  it("puts the sidebar, where a caller's brand stands, out of reach", () => {
+    const html = renderToStaticMarkup(<AppFramePreview brand={<a href="/">Start</a>} />);
+    const sidebar = /<span[^>]*data-slot="app-frame-preview-sidebar"[^>]*>/.exec(html)?.[0];
+    expect(sidebar).toContain('inert=""');
+  });
+
   it("holds only spans, so it may stand in a label or a button", () => {
     const html = renderToStaticMarkup(<AppFramePreview sidebar="rail" />);
     expect(html.match(/<(\w+)/g)?.every((tag) => tag === "<span")).toBe(true);

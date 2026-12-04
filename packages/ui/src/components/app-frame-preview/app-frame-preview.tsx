@@ -3,13 +3,17 @@ import type { ComponentProps, ReactNode } from "react";
 import type { GroundMode, GroundName } from "@/components/ground/ground";
 import { cn } from "@/lib/cn";
 
-export type AppFramePreviewProps = Omit<ComponentProps<"span">, "children"> & {
+export type AppFramePreviewProps = Omit<
+  ComponentProps<"span">,
+  "children" | "aria-label" | "aria-labelledby" | "aria-hidden" | "role"
+> & {
   /** The ground the app is shown on. Paper when left out. */
   ground?: GroundName;
   /**
    * The mode it is shown in, whatever the page's: `light` stays light on a dark page, `dark` is
    * dark on a light one, so the two can stand side by side (an appearance choice). Left out, it
-   * follows the page, as the app itself would.
+   * follows the page, as the app itself would. One level only, as with `Ground`: a `dark` preview
+   * inside a light scope on a dark page (`<Ground mode="light">`) comes out light.
    */
   mode?: GroundMode;
   /** The sidebar open, with its names (the default), or collapsed to its rail of symbols. */
@@ -17,18 +21,20 @@ export type AppFramePreviewProps = Omit<ComponentProps<"span">, "children"> & {
   /**
    * The brand in the open sidebar's header, as the real header draws it: a `Wordmark` at 20, or
    * a project's icon beside its name. It is drawn at the sidebar's real size and shrunk with the
-   * rest of the picture. A bar stands in its place when left out.
+   * rest of the picture. A bar stands in its place when it draws nothing (left out, `null`,
+   * `false`).
    */
   brand?: ReactNode;
   /**
    * The brand on the rail, where the word does not fit: a `Logomark` at 20, a project's icon.
-   * Drawn at real size and shrunk as `brand` is. A small block stands in when left out.
+   * Drawn at real size and shrunk as `brand` is. A small block stands in when it draws nothing.
    */
   mark?: ReactNode;
   /**
    * What the picture shows, for assistive tech: „Die Seitenleiste auf Tinte, dunkel“. With it the
    * preview is an image of that name (`role="img"`); without it, it is hidden from assistive
-   * tech, for where the words beside it already say what it shows (the name of a choice).
+   * tech, for where the words beside it already say what it shows (the name of a choice). The
+   * only way to name it: `aria-label`, `role` and `aria-hidden` are not taken.
    */
   label?: string;
 };
@@ -55,11 +61,19 @@ const entries = [
 ];
 
 /**
+ * Whether a brand or a mark draws something. `null`, `undefined`, `true`, `false` and `""` render
+ * nothing (`brand={project.icon && <Icon />}`), so the stand-in takes their place.
+ */
+function draws(node: ReactNode): boolean {
+  return node !== null && node !== undefined && typeof node !== "boolean" && node !== "";
+}
+
+/**
  * What stands in the sidebar's header: the caller's brand (open) or mark (rail), drawn in the
  * real header's box and shrunk from its start, or a placeholder of the same weight.
  */
 function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; mark: ReactNode }) {
-  if (open && brand === undefined) {
+  if (open && !draws(brand)) {
     return <span className={cn(bar, "ms-[1cqw] h-[1.75cqw] w-[13cqw] bg-fg")} />;
   }
   if (open) {
@@ -75,7 +89,7 @@ function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; m
       </span>
     );
   }
-  if (mark === undefined) {
+  if (!draws(mark)) {
     return (
       <span className="flex w-[4cqw] justify-center">
         <span className="block size-[2.5cqw] rounded-[0.5cqw] bg-fg" />
@@ -102,8 +116,10 @@ function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; m
  * setting (one per ground and mode), a brand seen in the sidebar it will stand in.
  *
  * It holds nothing that can be pressed or focused, and is not the kit's `Sidebar` made small:
- * give `brand` and `mark` drawings, not links. It is a picture only, so `label` names it or it is
- * hidden; the words of a choice that shows it stand beside it.
+ * give `brand` and `mark` drawings, not links. Its sidebar, where they stand, is `inert`, so even
+ * a link there is neither focused nor pressed; a press on the picture still reaches what holds
+ * it (a `RadioCard`). It is a picture only, so `label` names it or it is hidden; the words of a
+ * choice that shows it stand beside it.
  *
  * It takes the width of what it stands in (`w-full`) and is 16:10, everything inside in
  * proportion to its width; give it a width where it stands in a row that sizes by content. Made
@@ -122,6 +138,8 @@ export function AppFramePreview({
   const open = sidebar === "open";
   return (
     <span
+      // The caller's attributes first: its ground, mode and name are the preview's own.
+      {...props}
       data-slot="app-frame-preview"
       data-theme={ground}
       data-mode={mode}
@@ -133,10 +151,11 @@ export function AppFramePreview({
         "@container flex aspect-[16/10] w-full overflow-hidden rounded-md border border-line bg-ground text-fg",
         className,
       )}
-      {...props}
     >
       <span
         data-slot="app-frame-preview-sidebar"
+        // A caller's brand or mark can never be reached, whatever it is.
+        inert
         className={cn(
           "flex shrink-0 flex-col overflow-hidden border-r border-hairline bg-ground px-[1cqw]",
           open ? "w-[30cqw]" : "w-[6cqw]",

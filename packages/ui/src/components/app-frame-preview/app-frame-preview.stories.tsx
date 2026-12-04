@@ -54,11 +54,12 @@ const GROUNDS: { ground: GroundName; name: string }[] = [
 /**
  * Every ground in light and dark side by side, as an appearance setting shows a choice that
  * follows the system. Each preview fixes its mode, so the page's mode changes only the space
- * between them; each is named (`label`) as one would be that stands alone.
+ * between them; on a dark page the light ones are light scopes, which only that capture shows.
+ * Each is named (`label`) as one would be that stands alone.
  */
 export const Grounds: Story = {
   parameters: {
-    visual: { viewport: { width: 840, height: 360 }, grounds: ["paper"] },
+    visual: { viewport: { width: 840, height: 360 } },
   },
   render: () => (
     <div className="grid grid-cols-2 gap-x-8 gap-y-6">
