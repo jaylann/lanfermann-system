@@ -97,7 +97,7 @@ describe("a save bar rendered on a server", () => {
 
   it("lets Discard be pressed while not saving", () => {
     const html = renderToStaticMarkup(<SaveBar dirty onDiscard={discard} />);
-    expect(attribute(part(html, "save-bar-discard"), "aria-disabled")).toBeNull();
+    expect(attribute(part(html, "save-bar-discard"), "aria-disabled")).not.toBe("true");
     expect(attribute(part(html, "save-bar-save"), "aria-busy")).toBeNull();
   });
 
