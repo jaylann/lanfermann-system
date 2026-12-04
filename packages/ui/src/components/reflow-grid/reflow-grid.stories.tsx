@@ -12,6 +12,7 @@ import { Text } from "@/components/text/text";
 import { Toggle } from "@/components/toggle/toggle";
 
 import { ReflowGrid, ReflowTile } from "./reflow-grid";
+import { ReflowGridSkeleton } from "./reflow-grid-skeleton";
 
 const meta = {
   title: "Components/ReflowGrid",
@@ -341,6 +342,75 @@ export const Leaving: Story = {
         { timeout: 2000 },
       );
       await expect(canvas.getByRole("heading", { name: "Angeheftet" })).toBeVisible();
+    });
+  },
+};
+
+/**
+ * The pinned figures while they load: a block for each on the grid's own columns, so the tiles
+ * take the blocks' places when they come. The grid of blocks says once what is on its way.
+ */
+export const Loading: Story = {
+  parameters: { visual: { viewport: { width: 1040, height: 440 } } },
+  render: () => (
+    <section aria-labelledby="pinned" className="mx-auto flex max-w-5xl flex-col gap-3">
+      <Heading id="pinned" level={2} size="label">
+        Angeheftet
+      </Heading>
+      <ReflowGridSkeleton label="Die angehefteten Kennzahlen werden geladen." count={4} />
+    </section>
+  ),
+};
+
+/**
+ * As a test: with the same `className`, every block of the skeleton stands in the column of the
+ * tile that takes its place, as wide as that tile.
+ */
+export const LoadingKeepsPlaces: Story = {
+  render: () => (
+    <div className="mx-auto flex max-w-5xl flex-col gap-8">
+      <ReflowGridSkeleton
+        label="Die angehefteten Kennzahlen werden geladen."
+        count={4}
+        className="grid-cols-2"
+      />
+      <ReflowGrid className="grid-cols-2">
+        {FIGURES.slice(0, 4).map((figure) => (
+          <ReflowTile key={figure.id} id={figure.id}>
+            <Card className="h-full">
+              <CardContent>
+                <Text size="sm" tone="muted">
+                  {figure.name}
+                </Text>
+              </CardContent>
+            </Card>
+          </ReflowTile>
+        ))}
+      </ReflowGrid>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    const blocks = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        '[data-slot="reflow-grid-skeleton"] [data-slot="skeleton"]',
+      ),
+    ];
+    const tiles = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="reflow-tile"]')];
+
+    await step("the skeleton says once what is on its way", async () => {
+      await expect(canvas.getByRole("status")).toHaveTextContent(
+        "Die angehefteten Kennzahlen werden geladen.",
+      );
+      await expect(blocks).toHaveLength(tiles.length);
+    });
+
+    await step("each block stands where its tile stands, as wide", async () => {
+      for (const [index, block] of blocks.entries()) {
+        const drawn = block.getBoundingClientRect();
+        const tile = tiles[index]!.getBoundingClientRect();
+        await expect(Math.round(drawn.left)).toBe(Math.round(tile.left));
+        await expect(Math.round(drawn.width)).toBe(Math.round(tile.width));
+      }
     });
   },
 };

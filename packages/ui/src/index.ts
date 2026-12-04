@@ -578,6 +578,11 @@ export {
   ReflowTile,
   type ReflowTileProps,
 } from "./components/reflow-grid/reflow-grid";
+export { reflowGridColumns } from "./components/reflow-grid/reflow-grid-columns";
+export {
+  ReflowGridSkeleton,
+  type ReflowGridSkeletonProps,
+} from "./components/reflow-grid/reflow-grid-skeleton";
 export { RelativeTime, type RelativeTimeProps } from "./components/relative-time/relative-time";
 export { RollingNumber, type RollingNumberProps } from "./components/rolling-number/rolling-number";
 export {
@@ -773,6 +778,7 @@ export {
   type StepsProps,
   type StepStatus,
 } from "./components/steps/steps";
+export { StickyRail, type StickyRailProps } from "./components/sticky-rail/sticky-rail";
 export {
   StoredSecretField,
   type StoredSecretFieldProps,
@@ -806,6 +812,7 @@ export {
   Tab,
   Tabs,
   TabsList,
+  type TabsListProps,
   TabsPanel,
   TabsPanels,
   type TabsPanelsProps,

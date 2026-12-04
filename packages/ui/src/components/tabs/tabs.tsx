@@ -24,22 +24,41 @@ export function Tabs({ className, ...props }: TabsProps) {
 /** How far a tab keeps off the edge it is scrolled to: past the fade (scroll-fade.css), in px. */
 const REVEAL_MARGIN = 40;
 
+export type TabsListProps = TabsPrimitive.List.Props & {
+  /**
+   * What a row wider than its place does. `scroll` (the default): it stays one row and scrolls
+   * sideways inside itself. `wrap`: it breaks onto further rows, every tab in sight, and the
+   * highlight travels down as well as across: for a narrow column whose few tabs must all be
+   * seen at once (the sections of an inspector beside a stage).
+   */
+  overflow?: "scroll" | "wrap";
+};
+
 /**
  * A row of labels, each with a mark. One soft highlight glides to the current tab (`glide`) and
  * its mark closes from ring to disc. Base UI measures the active tab; we only move the highlight.
  *
  * A row wider than its place stays one row: it scrolls sideways inside itself, its edges fade
  * where more tabs wait, and the current tab is brought into view when it changes (and when the
- * row first shows), sideways only, so the page never moves.
+ * row first shows), sideways only, so the page never moves; the arrow keys bring the tab they
+ * reach into view as well. With `overflow="wrap"` it breaks onto further rows instead. A row
+ * that fits looks the same either way.
  */
-export function TabsList({ className, children, ref, ...props }: TabsPrimitive.List.Props) {
+export function TabsList({
+  overflow = "scroll",
+  className,
+  children,
+  ref,
+  ...props
+}: TabsListProps) {
   const list = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const wrap = overflow === "wrap";
   useScrollEdges(list);
 
   useEffect(() => {
     const row = list.current;
-    if (!row) return;
+    if (!row || wrap) return;
     const reveal = (behavior: ScrollBehavior) => {
       const tab = row.querySelector<HTMLElement>('[data-slot="tab"][data-active]');
       if (!tab || row.scrollWidth <= row.clientWidth) return;
@@ -52,22 +71,26 @@ export function TabsList({ className, children, ref, ...props }: TabsPrimitive.L
     const observer = new MutationObserver(() => reveal(reduced ? "instant" : "smooth"));
     observer.observe(row, { attributeFilter: ["data-active"], subtree: true });
     return () => observer.disconnect();
-  }, [reduced]);
+  }, [reduced, wrap]);
 
   return (
     <TabsPrimitive.List
       ref={mergeRefs(list, ref)}
       data-slot="tabs-list"
       // The edges fade where more tabs wait (scroll-fade.css).
-      data-scroll-fade="x"
+      data-scroll-fade={wrap ? undefined : "x"}
       className={mergeClassName(
         [
           // `isolate` lets the highlight sit behind the tabs without leaving the list.
           "relative isolate flex gap-1",
-          // More tabs than the window is wide: the list scrolls inside itself, never the page.
           // The 4px of padding (taken back by the margin) keep a tab's focus outline and its
-          // touch target inside the scrolling box, which clips.
-          "-m-1 max-w-[calc(100%+0.5rem)] [scrollbar-width:none] overflow-x-auto p-1",
+          // touch target inside the box, which clips while it scrolls. Wrapped rows stand on
+          // the same lines, so a row that fits is drawn the same either way.
+          "-m-1 max-w-[calc(100%+0.5rem)] p-1",
+          // More tabs than the window is wide: the list scrolls inside itself, never the page.
+          // Wrapped on a touch screen, the rows stand far enough apart that one tab's 44px
+          // target does not reach over the next row's tab.
+          wrap ? "flex-wrap pointer-coarse:gap-y-3" : "[scrollbar-width:none] overflow-x-auto",
         ],
         className,
       )}
@@ -76,7 +99,12 @@ export function TabsList({ className, children, ref, ...props }: TabsPrimitive.L
       {children}
       <TabsPrimitive.Indicator
         data-slot="tabs-indicator"
-        className="absolute top-(--active-tab-top) left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rounded-md bg-hover transition-[translate,width] spring-glide forced-colors:outline forced-colors:-outline-offset-1"
+        className={cn(
+          "absolute left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rounded-md bg-hover transition-[translate,width] spring-glide forced-colors:outline forced-colors:-outline-offset-1",
+          // Wrapped, it moves by `translate` in both directions: to a tab on another row it
+          // travels down as well as across, as a `StatTabsList`'s does.
+          wrap ? "top-0 translate-y-(--active-tab-top)" : "top-(--active-tab-top)",
+        )}
       />
     </TabsPrimitive.List>
   );
