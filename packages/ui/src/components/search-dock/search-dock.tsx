@@ -640,7 +640,7 @@ export function SearchDock({
         ref={cell}
         data-slot="search-dock-cell"
         className={cn(
-          "absolute inset-x-2 mx-auto grid max-w-[38rem] grid-cols-1 dock-keyboard items-end *:col-start-1 *:row-start-1",
+          "absolute inset-x-2 mx-auto grid max-w-[38rem] dock-keyboard grid-cols-1 items-end *:col-start-1 *:row-start-1",
           stacked ? "bottom-0" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
