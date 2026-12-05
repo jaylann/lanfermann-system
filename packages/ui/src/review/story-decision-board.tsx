@@ -97,14 +97,24 @@ export function DecisionBoard({
         {hint ? <p className="text-sm text-pretty text-fg-muted">{hint}</p> : null}
       </header>
       {toolbar}
-      <div className="flex flex-wrap items-start gap-6">
+      {/* One column per option. The columns wrap on a narrow window; on one line they share
+          their rows (subgrid), so a cell stands level with the same cell of every option even
+          when one note runs to a third line. */}
+      <div
+        className="grid gap-x-6 gap-y-3"
+        style={{
+          gridTemplateColumns: columnWidth
+            ? `repeat(auto-fit, ${columnWidth})`
+            : "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
+        }}
+      >
         {options.map((option) => (
           <div
             key={option.letter}
-            className={cn("flex min-w-0 flex-col gap-3", !columnWidth && "flex-1 basis-0")}
-            style={columnWidth ? { width: columnWidth } : undefined}
+            className="grid min-w-0 grid-rows-subgrid gap-y-3"
+            style={{ gridRow: `span ${scopes.length + 1}` }}
           >
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 pb-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-control font-medium text-fg">
                   {option.letter} · {option.name}
@@ -117,7 +127,7 @@ export function DecisionBoard({
               const id = `${decision}-${option.letter.toLowerCase()}-${scope}`;
               const label = `${option.letter} ${scopeLabels[scope].toLowerCase()}`;
               return (
-                <figure key={scope} className="m-0 flex flex-col gap-1.5">
+                <figure key={scope} className="m-0 grid grid-rows-[1fr_auto] gap-1.5">
                   <Scope
                     scope={scope}
                     data-option={option.letter.toLowerCase()}

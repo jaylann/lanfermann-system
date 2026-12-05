@@ -1,3 +1,5 @@
+import "./story-forced-charts.css";
+
 import { BarChart } from "@/components/bar-chart/bar-chart";
 import { HeatGrid } from "@/components/heat-grid/heat-grid";
 import { cohortColumns, cohortRows } from "@/components/heat-grid/story-data";
@@ -6,8 +8,6 @@ import { revenueDays } from "@/components/time-series-chart/story-data";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 
 import { DecisionBoard, type DecisionCell, type DecisionOption } from "./story-decision-board";
-
-import "./story-forced-charts.css";
 
 /**
  * PR #194: which system colour a chart mark takes in forced colours. On stage a contrast theme

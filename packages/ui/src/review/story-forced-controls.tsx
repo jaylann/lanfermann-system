@@ -1,3 +1,5 @@
+import "./story-forced-controls.css";
+
 import { PinIcon, StarIcon, TextWrapIcon } from "@hugeicons/core-free-icons";
 import type { CSSProperties } from "react";
 
@@ -12,8 +14,6 @@ import {
   type DecisionOption,
   type DecisionScope,
 } from "./story-decision-board";
-
-import "./story-forced-controls.css";
 
 /**
  * PR #195: three looks it chose for forced colours and left for Justin to confirm, one board

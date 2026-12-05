@@ -1,3 +1,5 @@
+import "./story-plain-transitions.css";
+
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/button/button";
@@ -8,8 +10,6 @@ import { Tab, Tabs, TabsList } from "@/components/tabs/tabs";
 import { overlayBackdrop } from "@/internal/overlay";
 
 import { DecisionBoard, type DecisionOption } from "./story-decision-board";
-
-import "./story-plain-transitions.css";
 
 /**
  * The 25 transitions of the kit that run on a plain `duration-150|200|300 ease-out` where every
