@@ -25,7 +25,8 @@ const onDisabled = [
   "forced-colors:data-pressed:[forced-color-adjust:none]",
   "forced-colors:data-pressed:bg-none!",
   "forced-colors:data-pressed:[box-shadow:none]!",
-  "forced-colors:data-pressed:focus-visible:outline-[color:CanvasText]",
+  "forced-colors:data-pressed:focus-visible:[outline:2px_solid_CanvasText]!",
+  "forced-colors:data-pressed:focus-visible:outline-offset-2!",
 ];
 
 describe("a toggle in forced colours, which drop the pressed colour and its shade", () => {

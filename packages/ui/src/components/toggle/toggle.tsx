@@ -35,14 +35,16 @@ const pressedLook = {
  * A pressed key takes its colours itself (`forced-color-adjust: none`, as a highlighted list row
  * and the calendar's focused day do): Chromium otherwise lays a Canvas plate behind forced text,
  * and the label stood in a black box on the fill. With the adjustment off the key's own gloss and
- * shade would come back, so they go, and its focus ring is drawn in the text colour.
+ * shade would come back, so they go. Its focus ring is the whole outline, in the text colour: the
+ * pressed key's forced edge (`depth-pressed`, a 1px outline) comes later in the sheet than the
+ * focus ring and took its place, so a pressed key showed no focus there.
  */
 const pressedForced = [
   "forced-colors:not-data-disabled:data-pressed:bg-[color:Highlight] forced-colors:not-data-disabled:data-pressed:text-[color:HighlightText]",
   "forced-colors:data-disabled:data-pressed:bg-[color:GrayText] forced-colors:data-disabled:data-pressed:text-[color:Canvas]",
   "forced-colors:data-pressed:[forced-color-adjust:none] forced-colors:data-pressed:**:text-inherit!",
   "forced-colors:data-pressed:bg-none! forced-colors:data-pressed:[box-shadow:none]!",
-  "forced-colors:data-pressed:focus-visible:outline-[color:CanvasText]",
+  "forced-colors:data-pressed:focus-visible:[outline:2px_solid_CanvasText]! forced-colors:data-pressed:focus-visible:outline-offset-2!",
 ].join(" ");
 
 export type ToggleProps<Value extends string = string> = Omit<
