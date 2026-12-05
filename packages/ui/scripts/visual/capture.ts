@@ -31,7 +31,9 @@
  *   --forced-colors      draw with forced colours on (Windows' contrast themes): what is told
  *                        apart by a fill alone goes, and every edge is the system's colour.
  *                        Only Chromium paints the system palette; WebKit and Firefox only match
- *                        `@media (forced-colors: active)`, so judge it in Chromium
+ *                        `@media (forced-colors: active)`, so judge it in Chromium. There a full
+ *                        page (--full-page, --touch) is taken by growing the window to the page's
+ *                        height, since Chromium drops forced colours from a full-page shot
  *   --color-scheme <s>   light or dark: `prefers-color-scheme`, which also picks Chromium's
  *                        forced palette (dark is light text on black). Unset, the browser's own
  *   --reduced-motion     take the motion strips as someone who asked for less motion sees them:
@@ -79,6 +81,8 @@ import {
   type Page,
   webkit,
 } from "playwright";
+
+import { fullPageMethod, windowForPage } from "./full-page.ts";
 
 type Mode = "shots" | "states" | "motion" | "all";
 /** Stills (shots, states) and motion strips are taken in separate browser contexts. */
@@ -409,7 +413,37 @@ async function openStory(page: Page, url: string): Promise<VisualParams> {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
+  await fitWindow(page);
   return visual;
+}
+
+/**
+ * Under forced colours, grows the window to the page where a full page is wanted, so that a plain
+ * shot holds all of it (see `wholePage`); otherwise, or when the page fits, it does nothing. The
+ * next `openStory` brings the window back to its configured size.
+ */
+async function fitWindow(page: Page) {
+  if (wholePage !== "window") return;
+  // A page whose height follows the window (`min-h-dvh` under padding) grows with it: a few
+  // rounds settle it.
+  for (let round = 0; round < 3; round++) {
+    const sizes = await page.evaluate(() => ({
+      window: { width: window.innerWidth, height: window.innerHeight },
+      page: {
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+      },
+    }));
+    // The window as it was set, not as the page reads it: on an emulated phone the page's
+    // viewport widens to content that overflows, and a window that wide lays the page out anew.
+    const grown = windowForPage(page.viewportSize() ?? sizes.window, sizes.page);
+    if (!grown) return;
+    trace(`  window grown to ${grown.width}x${grown.height} for the whole page`);
+    await page.setViewportSize(grown);
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  }
 }
 
 /** The box around everything the story drew, including popups portaled to <body>. */
@@ -450,7 +484,7 @@ async function contentClip(page: Page, visual: VisualParams): Promise<Clip | und
       width: Math.min(maxWidth, Math.ceil(right + window.scrollX + pad)) - x,
       height: Math.min(maxHeight, Math.ceil(bottom + window.scrollY + pad)) - y,
     };
-  }, options.fullPage);
+  }, wholePage === "shot");
 }
 
 /**
@@ -459,7 +493,7 @@ async function contentClip(page: Page, visual: VisualParams): Promise<Clip | und
  */
 async function still(page: Page, clip: Clip | undefined, animations: "disabled" | "allow") {
   const take = () =>
-    page.screenshot({ clip, fullPage: options.fullPage, animations, caret: "hide" });
+    page.screenshot({ clip, fullPage: wholePage === "shot", animations, caret: "hide" });
   let png = await take();
   if (!options.stable) return png;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -514,7 +548,9 @@ function pngWidth(png: Buffer) {
  */
 async function standsStill(page: Page, visual: VisualParams) {
   const clip = await contentClip(page, visual);
-  return [{ label: "stands still", png: await page.screenshot({ clip }) }];
+  return [
+    { label: "stands still", png: await page.screenshot({ clip, fullPage: wholePage === "shot" }) },
+  ];
 }
 
 function withWidth(tiles: { label: string; png: Buffer }[]): Tile[] {
@@ -622,6 +658,8 @@ async function captureClocked(page: Page, spec: MotionSpec, visual: VisualParams
       }
     }, time);
   await scrub(0);
+  // The window was fitted to the page when the story was opened, and is not again here: the
+  // frames `fitWindow` waits for never come on a held clock.
   const clip = await contentClip(page, visual);
   const count = spec.frames ?? frames;
   const tiles: { label: string; png: Buffer }[] = [];
@@ -633,7 +671,7 @@ async function captureClocked(page: Page, spec: MotionSpec, visual: VisualParams
     await scrub(time);
     tiles.push({
       label: `${time}ms`,
-      png: await page.screenshot({ clip, fullPage: options.fullPage }),
+      png: await page.screenshot({ clip, fullPage: wholePage === "shot" }),
     });
   }
   return tiles;
@@ -714,6 +752,7 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
   if (first === 0) return undefined;
   // The crop is taken at the end state, where a popup or a grown block is largest.
   await scrub(first);
+  await fitWindow(page);
   const clip = await contentClip(page, visual);
   const count = spec.frames ?? frames;
   const tiles: { label: string; png: Buffer }[] = [];
@@ -721,7 +760,7 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
     await scrub(time);
     tiles.push({
       label: `${Math.round(time)}ms${note}`,
-      png: await page.screenshot({ clip, fullPage: options.fullPage }),
+      png: await page.screenshot({ clip, fullPage: wholePage === "shot" }),
     });
   };
 
@@ -746,6 +785,13 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
 // --- main ----------------------------------------------------------------------------------------
 
 const options = parseArgs(process.argv.slice(2));
+/**
+ * How the whole page gets into a picture where one is wanted, set for each engine. Under forced
+ * colours Chromium's window is grown to the page (`fitWindow`) and every shot is a plain one, never
+ * Playwright's full-page shot: Chromium drops forced colours from a shot that reaches past the
+ * window. WebKit and Firefox paint no forced colours and keep the full-page shot.
+ */
+let wholePage = fullPageMethod(options);
 function trace(message: string) {
   if (options.verbose) console.error(message);
 }
@@ -801,6 +847,10 @@ if (want("motion") && !options.smoke) passes.push("motion");
 const motionOf = new Map<string, MotionSpec[]>();
 
 for (const [engineIndex, engine] of engines.entries()) {
+  wholePage = fullPageMethod({
+    fullPage: options.fullPage,
+    forcedColors: options.forcedColors && (engine === "chromium" || engine === "chrome"),
+  });
   const browser = await launch(engine);
   versions[engine] = browser.version();
 
