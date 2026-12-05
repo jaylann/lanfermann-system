@@ -917,7 +917,10 @@ export function SearchDock({
                     }
                     onKeyDown={onInputKeyDown}
                     className={cn(
-                      "h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
+                      // Positioned, and later than the chips: where a chip's cross reaches its
+                      // finger target into the words, the words win, so a tap at their start
+                      // puts the caret there instead of taking the filter away.
+                      "relative h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
                       "placeholder:text-fg-muted placeholder:italic pointer-coarse:text-base",
                       // Alone in the field its text starts where the chips would.
                       "first:pl-0",

@@ -374,6 +374,13 @@ const pointOf = (element: Element): [number, number] => {
   return [x, y];
 };
 
+/** The part with this `data-slot` inside `root`, which the story has to show. */
+const partOf = (root: Element, slot: string) => {
+  const found = root.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+  if (!found) throw new Error(`The dock has no ${slot}.`);
+  return found;
+};
+
 /**
  * On a touch screen (forced here with `data-pointer="coarse"`) the quick filters, 22px tall,
  * take a finger's 44px. Where their row wraps, a press anywhere on a chip is still that chip's:
@@ -437,6 +444,45 @@ export const TouchFilters: Story = {
 };
 
 /**
+ * On a touch screen a filter's cross in the field, 18px, takes a finger's 44px, which reaches
+ * past its chip into the words typed after it. There the words win: a tap at their start puts
+ * the caret in them and keeps the filter. Up to where they begin, the cross still answers.
+ */
+export const TouchWords: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="relative h-80 w-80">
+      <SearchDock
+        position="absolute"
+        defaultOpen
+        filters={sampleFilters}
+        defaultValue={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }}
+        shortcut={false}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const chip = partOf(canvasElement, "search-dock-chip");
+    const cross = partOf(chip, "chip-remove");
+    const words = partOf(canvasElement, "search-dock-input");
+
+    await step("The cross takes a press on itself and in the gap after its chip", async () => {
+      // Seen once it is laid out: its own middle is its own.
+      await waitFor(() => expect(keyAt(...pointOf(cross))).toBe(cross));
+      const { y } = middle(cross.getBoundingClientRect());
+      const inGap = keyAt(chip.getBoundingClientRect().right + 2, y);
+      await expect(inGap).toBe(cross);
+    });
+
+    await step("A press at the start of the words is the words'", async () => {
+      // 6px past the chip: beyond the 4px gap, where the cross's target still reaches.
+      const { y } = middle(cross.getBoundingClientRect());
+      const hit = document.elementFromPoint(chip.getBoundingClientRect().right + 6, y);
+      await expect(hit).toBe(words);
+    });
+  },
+};
+
+/**
  * On a touch screen the pill, 36px tall, opens on a finger's 44px, and its cross keeps a target
  * of its own over the pill's end.
  */
@@ -453,14 +499,9 @@ export const TouchPill: Story = {
     </div>
   ),
   play: async ({ canvasElement, step }) => {
-    const part = (slot: string) => {
-      const found = canvasElement.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
-      if (!found) throw new Error(`The dock has no ${slot}.`);
-      return found;
-    };
-    const pill = part("search-dock-pill");
-    const open = part("search-dock-pill-open");
-    const clear = part("search-dock-pill-clear");
+    const pill = partOf(canvasElement, "search-dock-pill");
+    const open = partOf(canvasElement, "search-dock-pill-open");
+    const clear = partOf(canvasElement, "search-dock-pill-clear");
 
     await step("The pill opens from just above and below it", async () => {
       // Seen once it is laid out: its own middle is its own.
