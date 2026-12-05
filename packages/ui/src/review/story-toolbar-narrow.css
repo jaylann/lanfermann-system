@@ -1,0 +1,43 @@
+/*
+ * PR #196: the DatabaseView toolbar at 390px. Story-only.
+ *
+ * Each column stands for a 390px window, but the page around it is wide, so the toolbar's rules
+ * for a narrow window (`max-sm:`, below 40rem) do not apply by themselves. Stage has four of
+ * them in the toolbar: the words of Filter, Sort and View leave the screen, and the search takes
+ * what is left of its row with no floor (`max-sm:w-auto max-sm:min-w-0 max-sm:flex-1`). They are
+ * applied here in every column, as a phone applies them; nothing else in a DatabaseView depends
+ * on the window's width (its list narrows by container queries).
+ */
+[data-decision="toolbar-narrow"] [data-slot="database-view-toolbar"] .max-sm\:sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+[data-decision="toolbar-narrow"] [data-slot="database-view-toolbar"] [data-slot="search-field"] {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+/* A, PR #196: the search keeps the 11rem it has in a wide window, or its row's width if less. */
+[data-decision="toolbar-narrow"]
+  [data-option="a"]
+  [data-slot="database-view-toolbar"]
+  [data-slot="search-field"] {
+  min-width: min(100%, 11rem);
+}
+
+/* B: the search takes a row of its own, under the keys. */
+[data-decision="toolbar-narrow"]
+  [data-option="b"]
+  [data-slot="database-view-toolbar"]
+  [data-slot="search-field"] {
+  flex-basis: 100%;
+}
