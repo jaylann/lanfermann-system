@@ -1582,7 +1582,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   the next. Alt and the arrows move a record, also into the next group or column, and its menu
   moves it to the top of another. Every change shows at once and is handed to the page with its
   neighbours, for a server's rank; it stays laid over the page's records until they show it, and
-  one the page refuses goes back and is said so. A page composes it from its parts:
+  one the page refuses goes back and is said so. In a phone's window the search keeps at least
+  11rem and goes, with „Neu“, to a second row of the toolbar (Claude, 2026-12-05; pending Justin).
+  A page composes it from its parts:
   `DatabaseViewToolbar` (with `DatabaseViewSwitch`, `DatabaseViewFilter`, `DatabaseViewSort`,
   `DatabaseViewOptions`, `DatabaseViewSearch`, `DatabaseViewNew` and a
   `DatabaseViewToolbarSpacer` between them), `DatabaseViewContent` (the view that is shown, a
