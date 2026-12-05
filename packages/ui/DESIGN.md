@@ -1736,10 +1736,11 @@ is 16px, or iOS zooms in on focus, and the days of a calendar are 40px, because 
 to edge. `data-pointer="coarse"` on an element turns the targets on without a touch device; the
 `Foundations/Touch` board outlines them.
 
-Small controls that wrap in a row, such as the quick filters of a `SearchDock`, lay their targets
-under their faces: every face takes its own press, and the room between two lines goes to the
-lower one. A line then has less than 44px where another stands close below it; a gap wide
-enough for the whole target would be seen.
+Where small controls wrap, a later one's target reaches into the line above and takes presses on
+its neighbour's face. The quick filters of a `SearchDock` wrap, so they lay their targets under
+their faces: every face takes its own press, and the room between two lines goes to the lower
+one. A line then has less than 44px where another stands close below it; a gap wide enough for
+the whole target would be seen.
 
 Every pattern and overlay holds at 390px without scrolling sideways. Look at a change on a real
 phone before calling it done: `bun run storybook:phone` serves the built workshop on the local

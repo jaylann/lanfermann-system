@@ -147,12 +147,9 @@ export const PhoneCorner: Story = {
  */
 export const PhoneKeyboard: Story = {
   render: () => <QuoteList trigger="always" position="fixed" className="p-3" />,
-  parameters: {
-    visual: {
-      viewport: { width: 390, height: 700 },
-      target: '[data-slot="search-dock-key"]',
-    },
-  },
+  // Not captured: as a picture it is `Phone` again, fixed or absolute, the key at the window's
+  // foot. It is here for a real phone, where only a fixed dock rides above the keyboard.
+  parameters: { visual: { skip: true } },
 };
 
 /**

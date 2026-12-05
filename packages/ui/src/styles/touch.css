@@ -17,11 +17,12 @@
  * The target is the control's `::after`: centred on it, at least 44px each way, never smaller
  * than the control itself. A press on it is a press on the control.
  *
- * Where small controls wrap in a row, a target reaches into the line above, and there the later
- * control takes the press on its neighbour's face. Make the row a layer of its own (`isolate`)
- * and lay the targets under the faces (`[&::after]:-z-10`; not `after:`, which draws a `::after`
- * at a fine pointer too): every face then takes its own press. The quick filters of a
- * `SearchDock` do so.
+ * Where small controls wrap in a row, a later control's target reaches into the line above and
+ * takes the press on its neighbour's face. The quick filters of a `SearchDock` wrap, so they lay
+ * their targets under their faces (`[&::after]:-z-10`; not `after:`, which draws a `::after` at
+ * a fine pointer too), and each face takes its own press. Their row is a layer of its own
+ * (`isolate`): without it the targets fall through to the dock's layer, under its raised face,
+ * and take no press at all.
  */
 @utility touch-target {
   @media (pointer: coarse) {

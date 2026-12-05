@@ -1107,6 +1107,8 @@ function QuickFilters({
         aria-label={label}
         data-slot="search-dock-quick"
         // A layer of its own, so the chips' finger targets can lie under the chips (below).
+        // Without it their `-z-10` falls through to the dock's own layer (its `translate` makes
+        // one) and lies under the dock's raised face, where it takes no press at all.
         className="isolate flex flex-wrap items-center gap-1 px-2 py-1.5"
       >
         {quickFilters.map((token) => {
