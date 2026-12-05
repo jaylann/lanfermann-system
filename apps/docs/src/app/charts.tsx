@@ -4,18 +4,26 @@ import {
   Bullet,
   Dumbbell,
   Funnel,
+  HeatGrid,
+  HeatLegend,
   Heatmap,
+  heatStepBounds,
+  heatStepColor,
+  heatStepOf,
+  Sankey,
   SegmentedBar,
   Sparkline,
   TimeSeriesChart,
   Tracker,
   Waterfall,
+  weekByHour,
 } from "@lanfermann/ui";
 
 /**
  * The charts as a server page hands them over: plain data across the line to the client parts,
  * and the `Sparkline` rendered on the server alone. Nothing here is a function, so it crosses
- * the boundary between server and client.
+ * the boundary between server and client. `weekByHour` and the heat scale are plain functions
+ * outside the client parts, so this Server Component calls them itself.
  */
 
 const days = Array.from({ length: 30 }, (_, index) => {
@@ -26,6 +34,28 @@ const days = Array.from({ length: 30 }, (_, index) => {
     umsatz: (weekend ? 1200 : 3600) + ((index * 733) % 1400),
   };
 });
+
+/** The visits in one hour of one weekday, 0 for Monday: the working day of a joinery's website. */
+function visitsAt(day: number, hour: number): number {
+  if (hour < 7 || hour > 19) return 0;
+  return (day > 4 ? 2 : 9) + ((day * 7 + hour * 5) % 9);
+}
+
+const hours = Array.from({ length: 24 }, (_, hour) => hour);
+const visits = Array.from({ length: 7 }, (_, day) => hours.map((hour) => visitsAt(day, hour)));
+// Seven rows of 24 counts, Monday first; the rows come back from the locale's first weekday.
+const week = weekByHour(visits);
+
+/** Enquiries by district, for a figure of the page's own in the heat scale. */
+const districts = [
+  { name: "Rosenheim", value: 42 },
+  { name: "Altötting", value: 26 },
+  { name: "Traunstein", value: 17 },
+  { name: "Miesbach", value: 9 },
+  { name: "Ebersberg", value: 4 },
+  { name: "Mühldorf", value: 0 },
+];
+const districtBounds = heatStepBounds(districts.map((district) => district.value));
 
 export function Charts({ ground }: { ground: string }) {
   return (
@@ -66,6 +96,7 @@ export function Charts({ ground }: { ground: string }) {
         ]}
         x="quartal"
         series={[{ key: "angebote", label: "Angebote", color: 3 }]}
+        step={25}
       />
       <SegmentedBar
         label={`Rechnungen nach Stand (${ground})`}
@@ -87,6 +118,36 @@ export function Charts({ ground }: { ground: string }) {
         data={days.map((day) => ({ date: day.tag, value: day.umsatz % 7 }))}
         unit={{ one: "Angebot", other: "Angebote" }}
       />
+      <HeatGrid
+        label={`Besuche nach Wochentag und Stunde (${ground})`}
+        rows={week.rows}
+        columns={week.columns}
+        rowsLabel="Wochentag"
+        unit={{ one: "Besuch", other: "Besuche" }}
+        cellValues={false}
+      />
+      {/* A figure of the page's own in the same scale: the steps and their colours come from
+          the library, the list says every value in words, and the legend is its key. */}
+      <div className="flex flex-col gap-3">
+        <ul
+          aria-label={`Anfragen nach Landkreis (${ground})`}
+          className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-fg-body"
+        >
+          {districts.map((district) => (
+            <li key={district.name} className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="size-3 rounded-[3px]"
+                style={{
+                  backgroundColor: heatStepColor(heatStepOf(district.value, districtBounds)),
+                }}
+              />
+              {district.name}: {district.value}
+            </li>
+          ))}
+        </ul>
+        <HeatLegend />
+      </div>
       <Funnel
         aria-label={`Vom Angebot zum Auftrag (${ground})`}
         data={[
@@ -116,6 +177,18 @@ export function Charts({ ground }: { ground: string }) {
           { name: "Beratung", from: 95, to: 105 },
           { name: "Wartung", from: 75, to: 75 },
         ]}
+      />
+      <Sankey
+        label={`Wohin die Einnahmen im November gehen (${ground})`}
+        height={220}
+        links={[
+          { from: "Websites", to: "Einnahmen", value: 31_400 },
+          { from: "Wartung", to: "Einnahmen", value: 16_800 },
+          { from: "Einnahmen", to: "Material", value: 14_800 },
+          { from: "Einnahmen", to: "Löhne", value: 21_600 },
+          { from: "Einnahmen", to: "Ergebnis", value: 11_800 },
+        ]}
+        format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }}
       />
     </div>
   );
