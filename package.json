@@ -19,6 +19,7 @@
     "storybook": "bun run --filter @lanfermann/ui storybook",
     "build-storybook": "bun run --filter @lanfermann/ui build-storybook",
     "shots": "bun run --cwd packages/ui shots",
+    "motion": "bun run --cwd packages/ui motion",
     "gen:motion": "bun run --filter @lanfermann/ui gen:motion",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

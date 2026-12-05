@@ -75,7 +75,8 @@
     "gen:slides-catalog": "node scripts/generate-slides-catalog.ts",
     "brand:check": "node scripts/brand/check-copy.ts",
     "brand:grade": "node scripts/brand/grade-skill.ts",
-    "shots": "node scripts/visual/capture.ts"
+    "shots": "node scripts/visual/capture.ts",
+    "motion": "node scripts/visual/motion.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

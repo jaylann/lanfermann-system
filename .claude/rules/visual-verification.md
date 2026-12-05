@@ -47,6 +47,40 @@ Then Read the PNGs it lists (`.visual/sheets/*.png`, or one shot under `.visual/
   with `visual-baseline/`; `bun run visual:baseline` accepts a meant change. Both need Docker.
 - `scripts/visual/compare.ts --baseline <dir> --current <dir>` diffs any two capture folders.
 
+## Measuring motion
+
+A frame strip shows how a motion looks; `scripts/visual/motion.ts` (`bun run motion`) says how it
+ran. It plays every `parameters.visual.motion` spec of a static build in real time in Chromium
+and lists, per motion, the frames over 50ms, long animation frames, layout shift, every animation
+with its property, duration and spring, and flags: a layout property transitioned, a curve or
+duration off the spring table, a keyframe animation, a part that snaps or jumps. `no-motion`
+says nothing animated at all (the spec missed its part, the part stands still, or a script
+moves it): an empty row is not a clean one.
+
+```bash
+cd packages/ui
+bun run build-storybook
+node scripts/visual/motion.ts --only tabs              # .visual/motion-audit/light.json, .txt, .md
+node scripts/visual/motion.ts --only tabs --reduce     # what still moves under reduced motion
+node scripts/visual/motion.ts --only tabs --interrupt  # turned round 90ms in
+```
+
+- A run writes three files: the results (`.json`), the flags by kind (`.txt`) and one table row
+  per motion (`.md`, for a pull request). The default name is the kind of run (`light`, `dark`,
+  then `-reduce` and `-interrupt`), and the next run of that kind overwrites it: give numbers
+  before and after a change their own `--out` (`--out .visual/motion-audit/tabs-before`; an
+  extension given is dropped).
+- `--interrupt` closes a popup with Escape and clicks anything else again; the `.txt` and the
+  `.md` say which (`turned`), and `none` where the part had gone or the click missed.
+- `--specs file.json` measures a motion no story declares (`{ "<story-id>": [spec, …] }`).
+- `--repeat 3` plays each motion three times: the numbers are the slowest run's, the flags
+  those of all three. Measure on a quiet machine: a busy one adds long frames that are not the
+  component's.
+- It measures in Playwright's Chromium, or in the system's Chrome with `VISUAL_BROWSER=chrome`
+  or where Playwright's build is missing, as the capture script does. On a Mac, use Chrome (see
+  below). Only Chromium has the long-frame and layout-shift APIs it reads.
+- Put the numbers before and after a change in its pull request.
+
 ## Environment facts (macOS sandbox)
 
 - The capture script and `bun run build` (next/font downloads) must run **outside the sandbox**:
