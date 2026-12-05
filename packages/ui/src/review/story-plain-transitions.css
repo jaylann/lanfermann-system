@@ -1,0 +1,73 @@
+/*
+ * The plain transitions, timed three ways. Each rule sets the timing on the element that carries
+ * the transition, and leaves its properties and its delay alone: the Switch's track (not its
+ * thumb, which seats on its own spring), the Checkbox's tick (not its box), a Tab's label (not
+ * the highlight that glides), the scrim, and the SkeletonGroup's fade-in after 200ms. Unlayered,
+ * so it wins over the components' `duration-*` and `ease-out` utilities.
+ */
+
+/*
+ * C's proposed spring, `tint` (visualDuration 0.15, bounce 0). Computed as
+ * `scripts/render-motion-css.ts` computes the table's springs (`spring()` of `motion`); not in
+ * `springs.ts`. Under reduced motion it collapses as every spring of the table does.
+ */
+[data-decision="plain-transitions"] {
+  --ease-spring-tint: linear(
+    0,
+    0.3049,
+    0.6506,
+    0.8453,
+    0.936,
+    0.9746,
+    0.9902,
+    0.9963,
+    0.9986,
+    0.9995,
+    1,
+    1
+  );
+  --transition-duration-spring-tint: 350ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-decision="plain-transitions"] {
+    --ease-spring-tint: ease-out;
+    --transition-duration-spring-tint: 100ms;
+  }
+}
+
+/* The Dialog's scrim, in a box of the cell rather than over the window. */
+[data-decision="plain-transitions"] [data-review-scrim] {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 0;
+}
+
+/* B: the table's `snap`. */
+[data-decision="plain-transitions"]
+  [data-option="b"]
+  :is(
+    [data-slot="switch"],
+    [data-slot="checkbox-indicator"] > svg,
+    [data-slot="tab"],
+    [data-review-scrim],
+    [data-slot="skeleton-group"]
+  ) {
+  transition-timing-function: var(--ease-spring-snap);
+  transition-duration: var(--transition-duration-spring-snap);
+}
+
+/* C: the proposed `tint`. */
+[data-decision="plain-transitions"]
+  [data-option="c"]
+  :is(
+    [data-slot="switch"],
+    [data-slot="checkbox-indicator"] > svg,
+    [data-slot="tab"],
+    [data-review-scrim],
+    [data-slot="skeleton-group"]
+  ) {
+  transition-timing-function: var(--ease-spring-tint);
+  transition-duration: var(--transition-duration-spring-tint);
+}
