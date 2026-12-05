@@ -63,10 +63,17 @@ function Paged({ page: start, pages, total = 248, buttons = false, ...props }: P
  * Near the start of a long list: the first pages, a gap, the last. Press a number: the tint
  * travels there. The row keeps its width on every page, so the arrows stay under the pointer.
  *
- * The travel is stepped by hand, which a frame strip cannot hold still: it is looked at in the
- * running story.
+ * The travel is stepped by hand: its frame strip is taken on a held clock (`clock`).
  */
 export const Default: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "travel", click: '[aria-label="Seite 4"]', clock: 640, frames: 9 },
+        { name: "lean", hover: '[aria-label="Nächste Seite"]', frames: 6 },
+      ],
+    },
+  },
   render: (args) => <Paged {...args} />,
 };
 

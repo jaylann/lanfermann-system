@@ -109,18 +109,38 @@ export const Default: Story = {
     visual: {
       viewport: { width: 900, height: 120 },
       target: '[data-slot="navigation-menu-trigger"]',
+      motion: [{ name: "point", hover: 'a[href="#preise"]', frames: 4 }],
     },
   },
   render: () => <Example />,
 };
 
+/** The selectors of the two entries that open a panel, „Leistungen“ and „Arbeiten“. */
+const entry = (index: 1 | 2) =>
+  `[data-slot="navigation-menu-item"]:nth-child(${index}) [data-slot="navigation-menu-trigger"]`;
+
+/** Press an entry: its panel grows out of the row, with room below it to show. */
+export const Opening: Story = {
+  parameters: { visual: { motion: [{ name: "open", click: entry(1), frames: 8 }] } },
+  render: () => <Example />,
+};
+
 /** A panel in two columns: each row a page, with one line that says what is there. */
 export const Open: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "switch", hover: entry(2), frames: 8 },
+        { name: "close", click: entry(1), frames: 6 },
+      ],
+    },
+  },
   render: () => <Example open="leistungen" />,
 };
 
 /** A short panel takes the width of its list. The sheet is the same one, at another size. */
 export const OpenList: Story = {
+  parameters: { visual: { motion: [{ name: "switch", hover: entry(1), frames: 8 }] } },
   render: () => <Example open="arbeiten" />,
 };
 

@@ -16,6 +16,9 @@ type Story = StoryObj<typeof meta>;
 
 /** Above a page's title: the docs, then the group the page stands in, which is no page. */
 export const Default: Story = {
+  parameters: {
+    visual: { motion: [{ name: "point", hover: '[data-slot="breadcrumb-link"]', frames: 4 }] },
+  },
   render: () => (
     <Breadcrumbs>
       <BreadcrumbItem>

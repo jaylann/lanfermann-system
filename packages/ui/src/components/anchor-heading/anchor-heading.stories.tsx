@@ -21,6 +21,9 @@ type Story = StoryObj<typeof meta>;
 /** The three levels a long page uses. The link symbol shows when a heading is pointed at. */
 export const Levels: Story = {
   args: { id: "fernzugriff", children: "Fernzugriff" },
+  parameters: {
+    visual: { motion: [{ name: "point", hover: '[data-slot="anchor-heading"]', frames: 6 }] },
+  },
   render: () => (
     <div className="flex flex-col gap-6">
       <AnchorHeading id="fernzugriff">Fernzugriff</AnchorHeading>

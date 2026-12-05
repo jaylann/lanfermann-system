@@ -41,7 +41,22 @@ export const Invalid: Story = {
  * scolded for tabbing through.)
  */
 export const Validation: Story = {
-  parameters: { visual: { viewport: { width: 400, height: 200 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 400, height: 200 },
+      motion: [
+        {
+          // An address without its domain, then a press on the help text below: the field is
+          // left, its halo turns to the error's, and the error opens.
+          name: "error",
+          click: '[data-slot="input"]',
+          type: "max",
+          then: { click: '[data-slot="field-description"]', at: 120 },
+          frames: 9,
+        },
+      ],
+    },
+  },
   render: () => (
     <Field className="w-80" validationMode="onBlur">
       <FieldLabel>E-Mail-Adresse</FieldLabel>
