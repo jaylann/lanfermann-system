@@ -140,6 +140,9 @@ export function ActionBar({
         }}
         className={cn(
           "pointer-events-auto dock-motion flex max-w-full items-center gap-1 rounded-xl bg-raised depth-dock py-1.5 pr-1.5 pl-3.5 text-control text-fg",
+          // On a touch screen the cross's target lies under the last action's face, 8px away
+          // (touch.css). The count and the line before the actions are beyond its reach.
+          "touch-row",
           className,
         )}
         {...props}
@@ -162,11 +165,13 @@ export function ActionBar({
         />
         {/* Where the bar is too narrow for its actions they scroll inside it, and the edge that
             has more fades instead of cutting a word in two. The box clips, so it is 4px larger
-            than its buttons on every side: the focus outline of a button is whole. */}
+            than its buttons on every side: the focus outline of a button is whole. On a touch
+            screen the keys stand 2px apart and their targets lie under their faces, or the
+            right third of one key would press the next (touch.css). */}
         <ScrollFade
           axis="x"
           data-slot="action-bar-actions"
-          className="-m-1 flex min-w-0 [scrollbar-width:none] items-center gap-0.5 p-1"
+          className="touch-row -m-1 flex min-w-0 [scrollbar-width:none] items-center gap-0.5 p-1"
         >
           {children}
         </ScrollFade>

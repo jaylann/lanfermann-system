@@ -502,7 +502,8 @@ function BoardColumn({
         <div role="gridcell" className="flex min-h-11 items-center gap-2 px-3">
           <GroupName section={section} />
           <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
-          <span className="ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
+          {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
+          <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
             <Button
               variant="quiet"
               size="sm"

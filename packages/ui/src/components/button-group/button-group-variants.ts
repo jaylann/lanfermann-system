@@ -66,6 +66,9 @@ export const buttonGroupKeyVariants = cva(
     // With the keyboard on it a key rounds all four corners, so its ring closes around that key.
     "focus-visible:z-1 focus-visible:rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent",
     "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']",
+    // In a `touch-row` (a ToggleGroup, whose keys may stand one over the other) the target lies
+    // under the faces, as a `touch-target`'s does.
+    "pointer-coarse:after:z-[var(--touch-target-z,auto)]",
     "data-disabled:pointer-events-none",
   ],
   {

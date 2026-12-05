@@ -1743,13 +1743,18 @@ is 16px, or iOS zooms in on focus, and the days of a calendar are 40px, because 
 to edge. `data-pointer="coarse"` on an element turns the targets on without a touch device; the
 `Foundations/Touch` board outlines them.
 
-Where small controls wrap, a later one's target reaches into the line above and takes presses on
-its neighbour's face. The quick filters of a `SearchDock` wrap, so they lay their targets under
-their faces: every face takes its own press, and the room between two lines goes to the lower
-one. A line then has less than 44px where another stands close below it; a gap wide enough for
-the whole target would be seen. The layer and the positioning this takes exist only under a
-coarse pointer, where the targets are: at a fine pointer they would change how the chips are
-drawn.
+Where small keys stand closer than their targets, a later key's target lies over its
+neighbour's face, and a finger on the edge of one key presses the next (in an `ActionBar`, the
+right third of „Als PDF herunterladen“ pressed „Löschen“). The row that holds them carries
+`touch-row`: each face keeps its own press, and the room between the faces and around the row
+still goes to the targets. So do the keys of an `ActionBar`, a `Toolbar`, a `ToggleGroup`, a
+`SegmentedControl`, the month keys of a `Calendar`, the keys under a `Message` and a
+`FirstLine`'s. The quick filters of a `SearchDock` wrap: there the room between two lines goes
+to the lower one, and a line has less than 44px where another stands close below it; a gap wide
+enough for the whole target would be seen. Chips beside text, the keys inside a field and the
+rows of a tree are left as they are: laid under, a key's target would shrink to its face. The
+layer and the positioning this takes exist only under a coarse pointer, where the targets are:
+at a fine pointer they would change how the row is drawn.
 
 Every pattern and overlay holds at 390px without scrolling sideways. Look at a change on a real
 phone before calling it done: `bun run storybook:phone` serves the built workshop on the local

@@ -217,6 +217,89 @@ export const PhoneKeys: Story = {
   },
 };
 
+/** The key a press at a point lands on, or `null`. */
+const keyAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button") ?? null;
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`) the keys, 26px and 2px apart,
+ * take a finger's 44px. A press anywhere on a key's face is that key's, up to its right edge:
+ * the targets lie under the faces, so the key after it, „Löschen“ after the PDF, never takes
+ * it. Between the keys and around the bar the targets still answer.
+ */
+export const TouchKeys: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="relative h-dvh overflow-hidden p-6">
+      <ActionBar position="absolute" open count={2} onClear={() => {}}>
+        <ActionBarButton iconOnly aria-label="Senden">
+          <Icon icon={SentIcon} size={16} />
+        </ActionBarButton>
+        <ActionBarButton iconOnly aria-label="Als PDF herunterladen">
+          <Icon icon={Download01Icon} size={16} />
+        </ActionBarButton>
+        <ActionBarButton iconOnly aria-label="Löschen">
+          <Icon icon={Delete02Icon} size={16} />
+        </ActionBarButton>
+      </ActionBar>
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const names = ["Senden", "Als PDF herunterladen", "Löschen", "Auswahl aufheben"];
+    const keys = names.map((name) => canvas.getByRole("button", { name }));
+    const [send, pdf, remove, clear] = keys;
+    if (!send || !pdf || !remove || !clear) throw new Error("The bar shows no keys.");
+    // Seen once it stands: the middle of a key is its own.
+    await waitFor(() => {
+      const box = send.getBoundingClientRect();
+      return expect(keyAt(box.left + box.width / 2, box.top + box.height / 2)).toBe(send);
+    });
+
+    await step("A press anywhere on a key's face is that key's", async () => {
+      const misses: string[] = [];
+      for (const key of keys) {
+        const face = key.getBoundingClientRect();
+        const middle = face.top + face.height / 2;
+        // Inside the rounded corners, from edge to edge; and half a pixel inside the right
+        // edge, where the cross's target, 8px off, reaches 1px into „Löschen“.
+        const points: [number, number][] = [[face.right - 0.5, middle]];
+        for (const x of [face.left + 3, face.left + face.width / 2, face.right - 3]) {
+          for (const y of [face.top + 3, middle, face.bottom - 3]) points.push([x, y]);
+        }
+        for (const [x, y] of points) {
+          const hit = keyAt(x, y);
+          if (hit !== key) {
+            const name = key.getAttribute("aria-label");
+            const took = hit?.getAttribute("aria-label");
+            misses.push(`${name} at ${x - face.left}, ${y - face.top}: ${took}`);
+          }
+        }
+      }
+      await expect(misses).toEqual([]);
+    });
+
+    await step("Between the keys and beside them, the targets still answer", async () => {
+      const first = send.getBoundingClientRect();
+      const last = remove.getBoundingClientRect();
+      const y = first.top + first.height / 2;
+      // In the 2px gap: the key after it.
+      await expect(keyAt(first.right + 1, y)).toBe(pdf);
+      // 3px before the first key, inside the 4px the actions' box keeps around them.
+      await expect(keyAt(first.left - 3, y)).toBe(send);
+      // Between „Löschen“ and the cross, beyond the actions' box: the cross.
+      await expect(keyAt(last.right + 6, y)).toBe(clear);
+    });
+
+    await step("The targets reach above the bar's keys", async () => {
+      // The actions' box clips 4px around its keys (their focus outline is whole), so the
+      // middle key's target reaches 3px up and no further; the cross stands outside that box
+      // and its target reaches its full 9px, 2px past the bar's edge.
+      const middle = pdf.getBoundingClientRect();
+      await expect(keyAt(middle.left + middle.width / 2, middle.top - 3)).toBe(pdf);
+      const cross = clear.getBoundingClientRect();
+      await expect(keyAt(cross.left + cross.width / 2, cross.top - 8)).toBe(clear);
+    });
+  },
+};
+
 /** A toast that tells of the last thing done, there from the start and until it is dismissed. */
 function Told({ children }: { children: ReactNode }) {
   useEffect(() => {
