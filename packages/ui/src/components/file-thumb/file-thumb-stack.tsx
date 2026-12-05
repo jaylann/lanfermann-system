@@ -103,8 +103,9 @@ export function FileThumbStack({
             className={cn(
               "flex size-16 shrink-0 rounded-lg bg-surface depth-bevel p-0.5",
               "translate-x-(--stack-x) translate-y-(--stack-y) rotate-(--stack-turn)",
-              // Joining, it seats into its place; a change of the hand turns the others over.
-              "transition-[translate,rotate,scale,opacity] spring-seat starting:scale-90 starting:opacity-0",
+              // Joining, it seats into its place (under reduced motion it only fades in); a change
+              // of the hand turns the others over.
+              "transition-[translate,rotate,scale,opacity] spring-seat starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100",
               look === "pile"
                 ? "not-first:-ms-16"
                 : look === "fan"
