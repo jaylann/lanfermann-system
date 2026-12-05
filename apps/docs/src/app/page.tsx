@@ -384,13 +384,13 @@ export default function Home() {
                   ground={ground}
                   mode="light"
                   brand={<Wordmark variant="short" size={20} aria-hidden />}
-                  label={`Die App auf ${ground}, hell`}
+                  label={`Die App, hell (${ground})`}
                 />
                 <AppFramePreview
                   ground={ground}
                   mode="dark"
                   sidebar="rail"
-                  label={`Die App auf ${ground}, dunkel`}
+                  label={`Die App, dunkel (${ground})`}
                 />
               </div>
 
@@ -415,8 +415,9 @@ export default function Home() {
                         <Text tone="strong" weight="medium">
                           Schreinerei Mustermann
                         </Text>
-                        {/* A project is a rounded square. Its picture may come from another
-                            host; the initials of the name stand until it has loaded. */}
+                        {/* A project is a rounded square, its picture here the cover written
+                            into the page (`COVER`); the initials of the name stand until it
+                            has loaded. */}
                         <Avatar
                           shape="square"
                           name="Website Mustermann"
@@ -772,7 +773,7 @@ export default function Home() {
                   <DescriptionTerm>Summe</DescriptionTerm>
                   <DescriptionDetails>4.860,00 € netto</DescriptionDetails>
                 </DescriptionList>
-                <LabeledPart title="Bedingungen" count="3">
+                <LabeledPart title="Bedingungen" count="3" aria-label={`Bedingungen (${ground})`}>
                   <DescriptionGrid items={TERMS} />
                 </LabeledPart>
                 {/* A row's key on the first line of a name that wraps. */}

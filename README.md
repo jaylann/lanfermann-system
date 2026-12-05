@@ -160,57 +160,93 @@ What the app provides, and what it gets:
 
 ### What is in it
 
-Everything below comes from `@lanfermann/ui`. The components stand by the matter each is made
-of, as `packages/ui/DESIGN.md` sorts them under "What exists"; every one has its entry there and
-its stories in the workshop. A compound part is named by its root: `Menu` stands for
-`MenuTrigger`, `MenuContent`, `MenuItem` and the rest.
+This is what `@lanfermann/ui` exports, apart from its types. The components are grouped by the
+matter each is made of, after the table under "What exists" in `packages/ui/DESIGN.md`, where most
+of them also have an entry of their own. A compound part is named by its root: `Menu` stands for
+`MenuTrigger`, `MenuContent`, `MenuItem` and the rest. A root also stands for its parts whose names
+do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` and
+`BreadcrumbPage`, `Tabs` for `Tab`, `Steps` for `Step`, `ParameterList` for `Parameter`,
+`SegmentedControl` for `Segment`, `ReflowGrid` for `ReflowTile`, `DescriptionList` for
+`DescriptionTerm` and `DescriptionDetails`, `StatTabsList` for `StatTab`, and `Sources` for
+`SourceList` and `SourceReference`.
 
 - **Panel**, ground and content: `Text`, `Muted`, `Heading`, `Link`, `BreakAt`, `Separator`,
   `Badge`, `Alert`, `Avatar`, `AvatarGroup`, `Icon`, `IconTile`, `Spinner`, `Field`, `Fieldset`,
-  `Form`, `Table`, `Ground`, `Wordmark`, `Logomark`, `Code`, `CodeBlock`, `CodeBlockLive`,
-  `CodeTabs`, `Container`, `Section`, `Seam`, `SiteFooter`, `Prose`, `AnchorHeading`, `Callout`,
-  `Quote`, `Figure`, `Breadcrumbs`, `BreadcrumbEllipsis`, `SideNav`, `SideNavTree`,
-  `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`, `Sidebar`,
-  `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`, `Skeleton`,
-  `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `RollingNumber`,
-  `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`, `DetailPane`,
-  `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`, `ReflowGridSkeleton`,
-  `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`, `Shimmer`, `Grow`,
-  `Trace`, `TraceSummary`, `Message`, `Conversation`, `Sources`, `Attachment`, `FileGrid`,
-  `FileKindSymbol`, `FileThumb`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`,
-  `EditableName`, `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
+  `Form`, `Table`, `TableSkeleton`, `Ground`, `Wordmark`, `Logomark`, `Code`, `CodeBlock`,
+  `CodeBlockLive`, `CodeTabs`, `Container`, `Section`, `Seam`, `SiteFooter`, `Prose`,
+  `AnchorHeading`, `Callout`, `Quote`, `Figure`, `Breadcrumbs`, `BreadcrumbEllipsis`, `SideNav`,
+  `SideNavTree`, `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`,
+  `Sidebar`, `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`,
+  `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`,
+  `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
+  `DetailPane`, `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`,
+  `ReflowGridSkeleton`, `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`,
+  `Shimmer`, `Grow`, `Trace`, `TraceSummary`, `Message`, `Conversation`, `Sources`, `Attachment`,
+  `FileGrid`, `FileGridSkeleton`, `FileTileSkeleton`, `FileKindSymbol`, `FileThumb`,
+  `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
+  `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `BarChart`, `BarList`, `Sparkline`,
   `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `Bullet`,
   `Waterfall`, `Dumbbell`, `Sankey`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`, `SelectField`, `Kbd`,
   `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`, `CheckboxCard`,
-  `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`, `DockStack`.
+  `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack` draws nothing:
+  it only stacks a `SearchDock` over an `ActionBar`.
 - **Socket**, anything that takes a value: `Input`, `TextField`, `InputGroup`, `SearchField`,
   `Textarea`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,
   `SecretField`, `StoredSecretField`, `CopyField`, `ColorField`, `ColorSwatch`, `PromptInput`,
   `Checkbox`, `CheckboxGroup`, `Radio`, `Switch`, `Slider`, `Progress`, `Meter`, `FileUpload`.
-- **Sheet**, anything temporary: `Menu`, `MenuEntries`, `ContextMenu`, `Popover`, `HoverCard`,
-  `Tooltip`, `Dialog`, `AlertDialog`, `ChoiceDialog`, `ConfirmDialog`, `Drawer`, `Command`,
-  `NavigationMenu`, `SiteHeader`, `Toaster`, the consent banner (`ConsentProvider`,
-  `ConsentGate`, `ConsentEmbed`, `ConsentSettingsTrigger`); `Card`, `EmptyCard` and `CtaMessage`
-  are sheets that rest.
+- **Sheet**, anything temporary: `Menu`, `MenuEntries`, `ThemeMenuItems`, `ContextMenu`, `Popover`,
+  `HoverCard`, `Tooltip`, `Dialog`, `AlertDialog`, `ChoiceDialog`, `ConfirmDialog`, `Drawer`,
+  `Command`, `NavigationMenu`, `SiteHeader`, `Toaster`, the consent banner (`ConsentProvider`,
+  `ConsentGate`, `ConsentEmbed`, `ConsentSettingsTrigger`); `Card`, `EmptyCard` and `CtaMessage` are
+  sheets that rest.
 - **Around the app:** `ThemeScript`, `LocaleProvider`, `TooltipProvider`, `ShortcutProvider`.
 - **Hooks:** `useTheme`, `useThemeNames`, `useLocale`, `useGround`, `useGroundMode`,
   `useMediaQuery`, `useNow`, `useActivity`, `usePlatform`, `useShortcut`, `useShortcuts`,
   `useSelection`, `useDropTarget`, `useItemDrag`, `useScrollEdges`, `useToasterLift`,
   `useConsent`, `useConversation`, `useDatabaseView`.
-- **Functions:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`, `containerVariants`,
-  `reflowGridColumns`, `toast`, `formatNumber`, `formatMoney`, `formatPercent`, `formatDate`,
-  `formatRelativeTime`, `formatFileSize`, `getMessages`, `parseConsent`, `weekByHour`, the heat
-  scale (`heatStepOf`, `heatStepColor` and the rest), `readClipboard`, `writeClipboard`,
-  `contrastRatio`, `springs`.
+- **Functions and values:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`,
+  `containerVariants`, `navigationMenuEntryVariants`, `siteFooterLinkClass`, `menuSheetProps`,
+  `reflowGridColumns`, `toast`, `toastManager`, `formatNumber`, `formatMoney`, `formatPercent`,
+  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `initialsOf`, `siteOf`,
+  files (`kindOf`, `formatFileSize`, `formatFileProgress`, `acceptsFile`, `sortFiles`,
+  `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
+  docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a
+  `DatabaseView` (`applyDatabaseChange`, `reflectsDatabaseChange`, `databaseOptionColors`),
+  `weekByHour`, `firstDayOfWeek`, the heat scale (`heatSteps`, `heatStepBounds`, `heatStepOf`,
+  `heatStepColor`, `heatStepTextColor`), `isTypingTarget`, `isOverlayTarget`, `readClipboard`,
+  `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),
+  `THEME_STORAGE_KEY`, `springs`, `transitions`.
 
-The package has four entries: `@lanfermann/ui`, and for decks `@lanfermann/ui/slides`,
-`@lanfermann/ui/slides/catalog` (every slide part with its doc comment, its props and an
-example, as data) and `@lanfermann/ui/slides/player`. Beside them stand the stylesheets
-(`styles.css`, `slides.css`, `slides/player.css`), the prebuilt player (`slides/player/*`) and
-the logo files (`brand/*`, which are not under the MIT license: `TRADEMARK.md`).
+The package has four entries: `@lanfermann/ui` above, and three for decks:
+
+- `@lanfermann/ui/slides` ([Slides](#slides)), the parts of a deck in the groups of the catalog:
+  - **Scaffold:** `Deck`, `Slide`, `Stage`, `Spacer`, `Step`, `Split`, `Footer`, `Wordmark`,
+    `CoBrand`, `Forms`.
+  - **Text:** `Title`, `Lead`, `Body`, `Meta`, `Source`, `Takeaway`, `Tag`, `Tags`.
+  - **Lists:** `List`, `Columns`, `Steps`, `Compare`, `KeyValue`, `Agenda`, `Objections`, `Tiers`,
+    `Contacts`.
+  - **Tables:** `Table`, `PriceTable`.
+  - **Figures:** `Figure`, `FigureRow`, `BarList`, `ColumnChart`.
+  - **Diagrams:** `Flow`, `Diagram`, `Stages`, `Loop`, `Scene`.
+  - **Proof:** `Findings`, `Marker`, `Icon`, `BrowserFrame`, `PhoneFrame`, `BeforeAfter`, `Media`,
+    `Code`, `Example`, `Quote`, `Profile`.
+  - **Slide kinds:** `CoverSlide`, `SectionSlide`, `StatementSlide`, `ClosingSlide`,
+    `ReferencesSlide`.
+  - **Helpers:** the steps (`useSlideStep`, `stepAttributes`, `maxStep`, `countSteps`,
+    `stepsOfSlide`), `flattenSlides`, the symbols `ICONS` and `MARKS`, and the size of the canvas,
+    `SLIDE_WIDTH` and `SLIDE_HEIGHT`.
+- `@lanfermann/ui/slides/catalog`: `slidesCatalog`, every slide part with its doc comment, its props
+  and an example, as data, and `slideGroups`, the groups above.
+- `@lanfermann/ui/slides/player` ([Presenting a deck](#presenting-a-deck)): `Player`, which presents
+  a deck, `mount`, which puts one on a page of its own (what a deck's one HTML file calls), and
+  `defaultLabels`, the player's own words.
+
+Beside them stand the stylesheets (`styles.css`, `slides.css`, `slides/player.css`), the prebuilt
+player (`slides/player/*`) and the logo files (`brand/*`, which are not under the MIT license:
+`TRADEMARK.md`).
 
 ### Slides
 
