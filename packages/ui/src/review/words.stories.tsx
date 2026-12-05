@@ -28,7 +28,11 @@ export const PlayerControlsWords: Story = {
           Neu im Kit. „Heute“ ist das Replay des Hubs; nur der Name des Schiebers ändert sich.
         </p>
       </header>
-      <WordTable label="Wörter der Wiedergabeleiste" todayLabel="im Hub" rows={playerControlsWords} />
+      <WordTable
+        label="Wörter der Wiedergabeleiste"
+        todayLabel="im Hub"
+        rows={playerControlsWords}
+      />
     </div>
   ),
 };
@@ -36,7 +40,7 @@ export const PlayerControlsWords: Story = {
 /** hub#954: words of the locale table found while the hub moved onto the kit's provider. */
 export const LocaleTable: Story = {
   name: "hub#954 Locale table",
-  parameters: { visual: { viewport: { width: 1290, height: 1500 } } },
+  parameters: { visual: { viewport: { width: 1290, height: 2000 } } },
   render: () => (
     <div className="flex max-w-[78rem] flex-col gap-4">
       <header className="flex flex-col gap-1">

@@ -1,3 +1,5 @@
+import { Badge } from "@/components/badge/badge";
+import { BreakAt } from "@/components/break-at/break-at";
 import {
   Table,
   TableBody,
@@ -26,6 +28,8 @@ export type WordRow = {
   en: [today: string | undefined, proposed: string];
   /** Why, or the other candidate. */
   note?: string;
+  /** A key the table does not have yet. */
+  fresh?: boolean;
 };
 
 function Words({ today, proposed }: { today: string | undefined; proposed: string }) {
@@ -74,7 +78,12 @@ export function WordTable({
           <TableRow key={row.key}>
             <TableCell className="align-top">
               <span className="block text-fg">{row.where}</span>
-              <code className="font-mono text-sm break-all text-fg-muted">{row.key}</code>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <code className="font-mono text-sm text-fg-muted">
+                  <BreakAt text={row.key} at="id" />
+                </code>
+                {row.fresh ? <Badge>neu</Badge> : null}
+              </span>
             </TableCell>
             <Words today={row.de[0]} proposed={row.de[1]} />
             <Words today={row.en[0]} proposed={row.en[1]} />
@@ -179,14 +188,16 @@ export const localeWords: WordRow[] = [
     en: [en.actionBar.clear, "Clear selection"],
   },
   {
-    key: "relativeTime.justNow (neu)",
+    key: "relativeTime.justNow",
+    fresh: true,
     where: "Vor weniger als einer Minute",
     de: ["gerade eben", "gerade eben"],
     en: ["now", "just now"],
     note: "Heute fest in formatRelativeTime; Englisch nimmt das „now“ von Intl für beide Richtungen. Mit den Wörtern in der Tabelle kann das Age des Hubs seine eigenen streichen.",
   },
   {
-    key: "relativeTime.soon (neu)",
+    key: "relativeTime.soon",
+    fresh: true,
     where: "In weniger als einer Minute",
     de: ["gleich", "gleich"],
     en: ["now", "soon"],
@@ -195,7 +206,10 @@ export const localeWords: WordRow[] = [
   {
     key: "dateField.invalid",
     where: "Fehler: kein Datum lesbar",
-    de: [de.dateField.invalid(sample.de.date), `Gib ein Datum ein, zum Beispiel ${sample.de.date}.`],
+    de: [
+      de.dateField.invalid(sample.de.date),
+      `Gib ein Datum ein, zum Beispiel ${sample.de.date}.`,
+    ],
     en: [en.dateField.invalid(sample.en.date), en.dateField.invalid(sample.en.date)],
     note: `Die Fehler der Felder siezen, der Rest des Kits duzt oder spricht niemanden an. Der andere Kandidat behält „Bitte“: „Bitte gib ein Datum ein, …“.`,
   },

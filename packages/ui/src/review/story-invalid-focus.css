@@ -13,12 +13,16 @@
 [data-decision="invalid-focus"] [data-option="a"] input[data-invalid] {
   --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 0 var(--depth-field-halo-danger);
 }
-[data-decision="invalid-focus"] [data-option="a"] input[data-invalid]:is(:focus, [data-review-focus]) {
+[data-decision="invalid-focus"]
+  [data-option="a"]
+  input[data-invalid]:is(:focus, [data-review-focus]) {
   --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger);
 }
 
 /* B: rest as today; with the focus a 2px edge and the halo at twice its strength. */
-[data-decision="invalid-focus"] [data-option="b"] input[data-invalid]:is(:focus, [data-review-focus]) {
+[data-decision="invalid-focus"]
+  [data-option="b"]
+  input[data-invalid]:is(:focus, [data-review-focus]) {
   --tw-shadow:
     0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 28%, transparent);
 }
@@ -30,6 +34,8 @@
 }
 
 /* C: with the focus the halo is the accent's, the edge stays danger. */
-[data-decision="invalid-focus"] [data-option="c"] input[data-invalid]:is(:focus, [data-review-focus]) {
+[data-decision="invalid-focus"]
+  [data-option="c"]
+  input[data-invalid]:is(:focus, [data-review-focus]) {
   --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo);
 }

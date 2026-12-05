@@ -1,9 +1,9 @@
+import "./story-invalid-focus.css";
+
 import { Field, FieldError, FieldLabel } from "@/components/field/field";
 import { Input } from "@/components/input/input";
 
 import { DecisionBoard, type DecisionOption } from "./story-decision-board";
-
-import "./story-invalid-focus.css";
 
 /**
  * kit#192: an invalid field wears its danger edge and halo at rest, and nothing is added with the

@@ -1,10 +1,10 @@
+import "./story-decisions.css";
+
 import type { ComponentProps, ReactNode } from "react";
 
 import { Badge } from "@/components/badge/badge";
 import { Ground } from "@/components/ground/ground";
 import { cn } from "@/lib/cn";
-
-import "./story-decisions.css";
 
 /**
  * The frame of a pick on `Review/Decisions (5 Dec)`: every option of one open look side by side,
@@ -150,7 +150,12 @@ function Scope({ scope, className, ...props }: ScopeProps) {
     );
   }
   return (
-    <Ground ground="paper" mode={scope} className={cn("bg-ground text-fg-body", className)} {...props} />
+    <Ground
+      ground="paper"
+      mode={scope}
+      className={cn("bg-ground text-fg-body", className)}
+      {...props}
+    />
   );
 }
 
