@@ -295,6 +295,8 @@ export const TouchKeys: Story = {
       const middle = pdf.getBoundingClientRect();
       await expect(keyAt(middle.left + middle.width / 2, middle.top - 3)).toBe(pdf);
       const cross = clear.getBoundingClientRect();
+      // The bar stands at the window's foot: the point is inside the window.
+      await expect(cross.top - 8).toBeGreaterThan(0);
       await expect(keyAt(cross.left + cross.width / 2, cross.top - 8)).toBe(clear);
     });
   },

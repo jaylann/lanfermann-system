@@ -334,8 +334,9 @@ const keyAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest
 export const TouchMonthKeys: Story = {
   args: { defaultValue: "2026-11-18" },
   decorators: [
+    // Room above the calendar, so a press above its month keys is still inside the window.
     (Story) => (
-      <div data-pointer="coarse">
+      <div data-pointer="coarse" className="pt-12">
         <Story />
       </div>
     ),
@@ -369,7 +370,8 @@ export const TouchMonthKeys: Story = {
       const y = before.top + before.height / 2;
       // In the 2px gap: the later key.
       await expect(keyAt(before.right + 1, y)).toBe(next);
-      // 8px above each, out of the calendar's own box.
+      // 8px above each, out of the calendar's own box, and inside the window.
+      await expect(before.top - 8).toBeGreaterThan(0);
       await expect(keyAt(before.left + before.width / 2, before.top - 8)).toBe(previous);
       await expect(keyAt(after.left + after.width / 2, after.top - 8)).toBe(next);
     });
