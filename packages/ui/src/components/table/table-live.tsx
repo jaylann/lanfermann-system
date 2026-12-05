@@ -46,6 +46,10 @@ function withOwn(theirs: unknown, ours: Ended): Ended {
  * place and the rows below glide down to make room; one that is taken away fades, and the rows
  * below glide up into its place, as the tiles of a `FileGrid` do. Each row needs a `key` that
  * stays its own.
+ *
+ * A row glides by `translate`, which moves what the row paints itself and nothing the table
+ * paints for it. So the line under a row is its cells' own border (`TableRow`): it fades with a
+ * row that leaves and glides with one that moves, and no text slides through a line.
  */
 export function LiveTableBody({ className, children, ref, ...props }: ComponentProps<"tbody">) {
   const box = useRef<HTMLTableSectionElement>(null);

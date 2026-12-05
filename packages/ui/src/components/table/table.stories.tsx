@@ -769,7 +769,7 @@ function ChangingFiles({
 /**
  * Rows that come and go while the table is read (`TableBody live`): what is there on load
  * stands still; a row that joins fades in at its place and the rows below glide down; one that
- * is taken away fades and the rows below glide up into its place.
+ * is taken away fades and the rows below glide up into its place, each with the line under it.
  */
 export const Live: Story = {
   parameters: {
@@ -821,6 +821,70 @@ export const LiveWithRef: Story = {
       await waitFor(() => expect(body.querySelector("[data-ended]")).not.toBeNull(), {
         timeout: 3000,
       });
+    });
+  },
+};
+
+/** The glide of a row (a transition of `translate`), if the row is gliding. */
+function glideOf(row: Element): CSSTransition | undefined {
+  return row
+    .getAnimations()
+    .find(
+      (animation): animation is CSSTransition =>
+        animation instanceof CSSTransition && animation.transitionProperty === "translate",
+    );
+}
+
+/**
+ * As a test: the line under a row is its cells' own border, not a line of the table's grid, so
+ * a row that glides up into the place of one that was taken away carries its line along. The
+ * glide is drawn out and held at its start, so the row is measured on its way however slow the
+ * machine is.
+ */
+export const LiveLines: Story = {
+  name: "Live, a row's line glides with it",
+  render: () => <ChangingFiles />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const table = canvasElement.querySelector("table");
+    const body = canvasElement.querySelector('[data-slot="table-body"]');
+    if (!table || !(body instanceof HTMLTableSectionElement)) {
+      throw new Error("the story has no live table body");
+    }
+
+    await step("The table keeps its borders apart: each cell draws its own", async () => {
+      await expect(getComputedStyle(table).borderCollapse).toBe("separate");
+      await waitFor(() => expect(body).toHaveAttribute("data-live"));
+    });
+
+    // A minute instead of the spring's own time: still on its way whenever it is looked at.
+    body.style.setProperty("--transition-duration-spring-glide", "60s");
+    await userEvent.click(canvas.getByRole("button", { name: "badge_neu.webp löschen" }));
+
+    // A row that glides and is not the last, which in a card has no line under it.
+    const row = await waitFor(
+      () => {
+        const gliding = [...body.rows].find((each) => each.nextElementSibling && glideOf(each));
+        if (!gliding) throw new Error("no row glides yet");
+        return gliding;
+      },
+      { timeout: 3000 },
+    );
+
+    await step("The gliding row's line is its cells' and moves with it", async () => {
+      const glide = glideOf(row);
+      const cell = row.cells[0];
+      if (!glide || !cell) throw new Error("the row has no glide or no cell");
+      await expect(getComputedStyle(cell).borderBottomStyle).toBe("solid");
+      await expect(getComputedStyle(cell).borderBottomWidth).toBe("1px");
+      // Where the glide starts, the row stands where it was before; then where it ends.
+      glide.pause();
+      glide.currentTime = 0;
+      const onItsWay = cell.getBoundingClientRect().bottom;
+      glide.finish();
+      const arrived = cell.getBoundingClientRect().bottom;
+      // The line under the cell is still below its row's new place, by the height of the row
+      // that left.
+      await expect(onItsWay - arrived).toBeGreaterThan(row.offsetHeight / 2);
     });
   },
 };
