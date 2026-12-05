@@ -830,13 +830,15 @@ export function Sankey({
    * How far the readout is moved across from its anchor: by the corner `across` names, and no
    * further than the box's two edges. Where the box is narrow, or scrolled so that the mark is
    * out of sight, the readout would stand outside it and widen the page; it stops at the edge
-   * instead. In percent of itself, so it holds while the sheet eases to a new width.
+   * instead. In a box narrower than the readout, its end edge wins: what is left over stands
+   * before the box's start, where a page cannot scroll to, not after its end. In percent of
+   * itself, so it holds while the sheet eases to a new width.
    */
   const readoutAcross = (at: NonNullable<typeof reading>) => {
     const [share, off] = CORNER[at.across];
     const x = round(at.x);
     const wanted = `calc(${-share * 100}% + ${off}px)`;
-    return `clamp(${-x}px, ${wanted}, calc(${round(at.room - x)}px - 100%))`;
+    return `min(max(${-x}px, ${wanted}), calc(${round(at.room - x)}px - 100%))`;
   };
 
   return (

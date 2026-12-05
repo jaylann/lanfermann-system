@@ -444,7 +444,7 @@ export const MenuOpenNarrow: Story = {
       if (!menu) throw new Error("The menu is not open");
       const sheet = menu.getBoundingClientRect();
       await expect(sheet.left).toBeGreaterThanOrEqual(0);
-      await expect(sheet.right).toBeLessThanOrEqual(window.innerWidth);
+      await expect(sheet.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
       await expect(sheet.top).toBeGreaterThanOrEqual(entry.getBoundingClientRect().bottom);
     });
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

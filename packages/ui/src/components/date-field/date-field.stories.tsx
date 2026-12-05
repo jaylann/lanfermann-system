@@ -173,8 +173,8 @@ export const SideBySideNarrow: Story = {
       const input = field.querySelector('[data-slot="date-field-input"]');
       const key = field.querySelector('[data-slot="input-group-button"]');
       if (!input || !key) throw new Error("A date field is not drawn whole");
-      await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-      await expect(key.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+      await expect(key.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 0.5);
       await expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
     }
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

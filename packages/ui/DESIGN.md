@@ -664,7 +664,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   click pins (`active`); the keyboard follows the flow, node to flow to node. New figures
   re-form it on `settle`, stepped by hand so bars and flows move in the same frame: a flow
   that joins grows out of its nodes, one that leaves shrinks into them. Wider than its place,
-  it scrolls sideways. Its look (bar width, the gap beside a bar, label layout, the strength
+  it scrolls sideways, and the readout stays inside the chart's box: where its mark stands at
+  the box's edge or is scrolled out of sight, it stops at that edge (over the mark, if need
+  be), so it never widens a phone's page. Its look (bar width, the gap beside a bar, label layout, the strength
   of a flow, a column-by-column draw-in) is still to be picked from rendered options.
 
 ## Numbers and time

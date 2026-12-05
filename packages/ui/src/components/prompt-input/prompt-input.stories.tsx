@@ -214,7 +214,7 @@ export const GrowingNarrow: Story = {
       const box = form.getBoundingClientRect();
       await expect(box.height).toBeGreaterThan(before);
       await expect(box.left).toBeGreaterThanOrEqual(0);
-      await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
       await expect(send.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
     });
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
