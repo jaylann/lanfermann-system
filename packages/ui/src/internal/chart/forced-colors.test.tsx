@@ -177,9 +177,7 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:border-b": [
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
   ],
-  "forced-colors:border-y": [
-    "border-block-style: var(--tw-border-style); border-block-width: 1px",
-  ],
+  "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
