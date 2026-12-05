@@ -1,0 +1,927 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { compile } from "@tailwindcss/node";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { BarChart } from "@/components/bar-chart/bar-chart";
+import { BarList } from "@/components/bar-list/bar-list";
+import { Dumbbell } from "@/components/dumbbell/dumbbell";
+import { Funnel } from "@/components/funnel/funnel";
+import { HeatGrid } from "@/components/heat-grid/heat-grid";
+import { HeatLegend } from "@/components/heatmap/heat-legend";
+import { Heatmap } from "@/components/heatmap/heatmap";
+import { Meter } from "@/components/meter/meter";
+import { Sankey } from "@/components/sankey/sankey";
+import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
+import { Sparkline } from "@/components/sparkline/sparkline";
+import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import { Tracker } from "@/components/tracker/tracker";
+import { Waterfall } from "@/components/waterfall/waterfall";
+
+import {
+  forcedBand,
+  forcedBox,
+  forcedColumn,
+  forcedCurrent,
+  forcedCurrentRow,
+  forcedDotRing,
+  forcedEmpty,
+  forcedFill,
+  forcedKeyLine,
+  forcedPointer,
+  forcedPointerDot,
+  forcedRule,
+  forcedStripCell,
+  forcedStroke,
+  forcedWash,
+  type MarkInk,
+  markInkOf,
+} from "./forced-colors";
+import { ChartLegend } from "./legend";
+import { Readout } from "./readout";
+
+/*
+ * In forced colours the browser paints every background in the system's Canvas: a mark that is
+ * a filled box is gone unless it says what it becomes. Chromium can draw a story that way (the
+ * capture script's `--forced-colors`), but these tests run without a browser: they hold every
+ * chart to the rule (DESIGN.md, „Charts“) by its markup, and by the CSS its classes make when
+ * the installed Tailwind builds them.
+ */
+
+type Tag = { name: string; attributes: string; classes: string[]; style: string };
+
+/** The opening tags of a piece of markup, each with its classes and its inline style. */
+function tags(html: string): Tag[] {
+  return [...html.matchAll(/<([a-zA-Z]+)((?:\s[^<>]*)?)>/g)].map(([, name, attributes]) => ({
+    name: name ?? "",
+    attributes: attributes ?? "",
+    classes: /\sclass="([^"]*)"/.exec(attributes ?? "")?.[1]?.split(" ") ?? [],
+    style: /\sstyle="([^"]*)"/.exec(attributes ?? "")?.[1] ?? "",
+  }));
+}
+
+/** The tags that carry `attribute`, as it stands in the markup (`data-shape="line"`). */
+const withAttribute = (html: string, attribute: string) =>
+  tags(html).filter((tag) => tag.attributes.includes(` ${attribute}`));
+
+/** A mark's own colour given by a class with no variant: the text colour, Indigo, a status. */
+const MARK_FILL = /^bg-(?:fg|accent|(?:success|warning|danger|info)-solid)(?:\/\d+)?$/;
+
+/**
+ * The marks drawn as a box filled with a colour of their own, by an inline style or by a class
+ * (`bg-fg`, `bg-success-solid/80`). A Sankey's bars are told by their slot and inked in
+ * `sankey.css`.
+ */
+const filled = (html: string) =>
+  tags(html).filter(
+    (tag) =>
+      (/background-color:(?!transparent)/.test(tag.style) ||
+        tag.classes.some((name) => MARK_FILL.test(name))) &&
+      !tag.attributes.includes('data-slot="sankey-bar"'),
+  );
+
+const classesOf = (recipe: string | undefined) => recipe?.split(" ") ?? [];
+
+/** Whether a tag carries every class of a recipe. */
+const wears = (tag: Tag, recipe: string | undefined) =>
+  classesOf(recipe).every((name) => tag.classes.includes(name));
+
+const SYSTEM = ["Canvas", "CanvasText", "GrayText", "Highlight"];
+const INKS: readonly MarkInk[] = ["text", "quiet", "kept"];
+
+/** Every class of the recipes. */
+const recipeClasses = [
+  ...Object.values(forcedBox),
+  ...INKS.flatMap((ink) => [forcedColumn(ink, false), forcedColumn(ink, true)]),
+  ...Object.values(forcedKeyLine),
+  ...Object.values(forcedStroke),
+  ...Object.values(forcedFill),
+  ...Object.values(forcedPointerDot),
+  forcedRule,
+  forcedBand,
+  forcedPointer,
+  forcedDotRing,
+  forcedCurrent,
+  forcedCurrentRow,
+  forcedStripCell,
+  forcedWash,
+  forcedEmpty,
+].flatMap(classesOf);
+
+// --- the CSS the classes make -------------------------------------------------------------------
+
+/** A rule of a stylesheet: the blocks around it (at-rules, a parent), its selector, its body. */
+type Rule = { at: string[]; selector: string; body: string[] };
+
+/** The rules of a stylesheet as Tailwind writes it, where no value holds a brace. */
+function rulesOf(css: string): Rule[] {
+  const rules: Rule[] = [];
+  const open: { prelude: string; body: string[] }[] = [];
+  let part = "";
+  for (const sign of css.replace(/\/\*[\s\S]*?\*\//g, "")) {
+    if (sign === "{") {
+      open.push({ prelude: part.trim(), body: [] });
+      part = "";
+    } else if (sign === ";" || sign === "}") {
+      if (part.trim()) open.at(-1)?.body.push(part.trim());
+      part = "";
+      const block = sign === "}" ? open.pop() : undefined;
+      if (block && !block.prelude.startsWith("@")) {
+        rules.push({
+          at: open.map((each) => each.prelude),
+          selector: block.prelude,
+          body: block.body,
+        });
+      }
+    } else part += sign;
+  }
+  return rules;
+}
+
+/** The rules a class makes: those whose selector names it, escaped as Tailwind escapes it. */
+function rulesFor(rules: readonly Rule[], name: string): Rule[] {
+  // Every class here opens with a letter, so only the signs outside a name need a backslash.
+  const selector = `.${name.replace(/[^\w-]/g, (sign) => `\\${sign}`)}`;
+  return rules.filter((rule) => {
+    const at = rule.selector.indexOf(selector);
+    // Not the start of a longer class (`outline` in `outline-[Highlight]`).
+    return at !== -1 && !/[\w\\-]/.test(rule.selector.charAt(at + selector.length));
+  });
+}
+
+const OUTLINE = "outline-style: var(--tw-outline-style); outline-width: 1px";
+const INSIDE = "outline-offset: calc(1px * -1)";
+const CURRENT = "[data-current]";
+
+/**
+ * What each class of forced colours must make, as Tailwind writes it: its declarations, and
+ * what its selector names besides the class (a state, a group). Every class the recipes hold
+ * or a chart draws is here, and nothing else.
+ */
+const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
+  "forced-colors:bg-[CanvasText]!": ["background-color: CanvasText !important"],
+  "forced-colors:bg-[GrayText]!": ["background-color: GrayText !important"],
+  "forced-colors:bg-[Highlight]!": ["background-color: Highlight !important"],
+  "forced-colors:bg-[GrayText]": ["background-color: GrayText"],
+  "forced-colors:bg-[Highlight]": ["background-color: Highlight"],
+  "forced-colors:bg-transparent": ["background-color: transparent"],
+  "forced-colors:forced-color-adjust-none": ["forced-color-adjust: none"],
+  "forced-colors:outline": [OUTLINE],
+  "forced-colors:-outline-offset-1": [INSIDE],
+  "forced-colors:outline-[CanvasText]": ["outline-color: CanvasText"],
+  "forced-colors:outline-[Highlight]": ["outline-color: Highlight"],
+  "forced-colors:border-t": ["border-top-style: var(--tw-border-style); border-top-width: 1px"],
+  "forced-colors:border-b": [
+    "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
+  ],
+  "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
+  "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
+  "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
+  "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
+  "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
+  "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  "forced-colors:ring-[Canvas]": ["--tw-ring-color: Canvas"],
+  "forced-colors:data-current:outline": [OUTLINE, CURRENT],
+  "forced-colors:data-current:-outline-offset-1": [INSIDE, CURRENT],
+  "forced-colors:data-current:outline-offset-1": ["outline-offset: 1px", CURRENT],
+  "forced-colors:data-current:outline-[Highlight]": ["outline-color: Highlight", CURRENT],
+  "forced-colors:data-current:border-[Highlight]": ["border-color: Highlight", CURRENT],
+  // Written in the components: the gap in a stack, the wash under a line, a meter's fill.
+  "forced-colors:[--chart-gap:Canvas]": ["--chart-gap: Canvas"],
+  "forced-colors:[--series:CanvasText]": ["--series: CanvasText"],
+  "forced-colors:group-data-[tone]/meter:bg-[Highlight]": [
+    "background-color: Highlight",
+    ":where(.group\\/meter)[data-tone]",
+  ],
+};
+
+// --- what is drawn ------------------------------------------------------------------------------
+
+const months = [
+  { month: "2026-10-01", revenue: 12, costs: 4, before: 9 },
+  { month: "2026-11-01", revenue: 18, costs: 6, before: 11 },
+  { month: "2026-12-01", revenue: 15, costs: 5, before: 14 },
+];
+const one = [{ key: "revenue", label: "Umsatz" }] as const;
+const two = [...one, { key: "costs", label: "Kosten" }] as const;
+/** Two series, one of them below zero in the first month. */
+const signed = [
+  { month: "2026-10-01", revenue: 12, costs: -4 },
+  { month: "2026-11-01", revenue: 18, costs: 6 },
+];
+const days = [
+  { date: "2026-11-16", status: "success" },
+  { date: "2026-11-17", status: "danger" },
+  { date: "2026-11-18", status: "none" },
+] as const;
+const steps = [
+  { name: "Geschrieben", value: 40 },
+  { name: "Gesendet", value: 30 },
+];
+const visits = [
+  { name: "Direkt", value: 50 },
+  { name: "Suche", value: 200 },
+];
+const tones = ["neutral", "accent", "success", "warning", "danger"] as const;
+const variants = ["wash", "thin", "trough"] as const;
+const links = [
+  { from: "Hub", to: "Claude", value: 3 },
+  { from: "Hub", to: "Sonstige", value: 1 },
+];
+const nodes = [{ name: "Hub" }, { name: "Claude", color: 3 as const }, { name: "Sonstige" }];
+
+/** Each chart whose filled marks all take one ink, and that ink. */
+const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
+  [
+    "a BarChart of one series",
+    "text",
+    <BarChart key="bar" data={months} x="month" series={one} label="Umsatz" />,
+  ],
+  [
+    "a Waterfall, gains, losses and totals alike",
+    "text",
+    <Waterfall
+      key="waterfall"
+      label="Ergebnis"
+      data={[
+        { name: "Einnahmen", value: 48 },
+        { name: "Material", value: -14 },
+        { name: "Ergebnis", value: 0, kind: "total" },
+      ]}
+    />,
+  ],
+  [
+    "a SegmentedBar and its legend",
+    "kept",
+    <SegmentedBar
+      key="segmented"
+      label="Rechnungen nach Stand"
+      size="tall"
+      data={[
+        { name: "Bezahlt", value: 72 },
+        { name: "Offen", value: 23 },
+        { name: "Überfällig", value: 5 },
+      ]}
+    />,
+  ],
+  [
+    "a Heatmap and its scale",
+    "kept",
+    <Heatmap
+      key="heatmap"
+      label="Angebote pro Tag"
+      data={[
+        { date: "2026-11-16", value: 3 },
+        { date: "2026-11-17", value: 0 },
+        { date: "2026-11-18", value: 1 },
+      ]}
+    />,
+  ],
+  [
+    "a HeatGrid, its readout and its scale",
+    "kept",
+    <HeatGrid
+      key="grid"
+      label="Wiederkehrende Besucher"
+      columns={[
+        { key: "d1", label: "1" },
+        { key: "d7", label: "7" },
+      ]}
+      rows={[
+        { key: "a", label: "2. Nov.", values: [0.4, 0] },
+        { key: "b", label: "3. Nov.", values: [0.3, null] },
+      ]}
+    />,
+  ],
+  ["a HeatLegend beside a figure of one's own", "kept", <HeatLegend key="legend" />],
+];
+
+/** Every chart as a page shows it before the pointer comes. */
+const sources: [name: string, draw: ReactNode][] = [
+  ...charts.map(([name, , draw]): [string, ReactNode] => [name, draw]),
+  [
+    "a BarChart of several, one below zero",
+    <BarChart key="signed" data={signed} x="month" series={two} label="Ergebnis" />,
+  ],
+  [
+    "a stacked BarChart",
+    <BarChart key="stack" data={months} x="month" series={two} layout="stacked" label="Summe" />,
+  ],
+  [
+    "a TimeSeriesChart of one series, as an area",
+    <TimeSeriesChart
+      key="area"
+      data={months}
+      x="month"
+      series={one}
+      variant="area"
+      label="Umsatz"
+    />,
+  ],
+  [
+    "a TimeSeriesChart with a period to compare with",
+    <TimeSeriesChart
+      key="comparison"
+      data={months}
+      x="month"
+      series={[...one, { key: "before", label: "Vorjahr", kind: "comparison" }]}
+      label="Umsatz"
+    />,
+  ],
+  [
+    "a TimeSeriesChart of several",
+    <TimeSeriesChart key="lines" data={months} x="month" series={two} label="Umsatz" />,
+  ],
+  ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
+  [
+    "a Dumbbell",
+    <Dumbbell
+      key="dumbbell"
+      label="Preise"
+      labels={["2025", "2026"]}
+      data={[{ name: "Stundensatz", from: 80, to: 92 }]}
+    />,
+  ],
+  ["a Tracker", <Tracker key="tracker" label="Verfügbarkeit" data={days} />],
+  ["a Funnel", <Funnel key="funnel" aria-label="Angebote" data={steps} />],
+  ["a Funnel in Indigo", <Funnel key="indigo" aria-label="Angebote" data={steps} tone="accent" />],
+  ...tones.map((tone): [string, ReactNode] => [
+    `a Meter in its ${tone} tone`,
+    <Meter key={tone} value={24} tone={tone} aria-label="Speicher" />,
+  ]),
+  ...variants.map((variant): [string, ReactNode] => [
+    `a BarList drawn as ${variant}`,
+    <BarList key={variant} aria-label="Besuche" variant={variant} data={visits} />,
+  ]),
+  ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
+];
+const drawings = sources.map(([name, draw]): [name: string, html: string] => [
+  name,
+  renderToStaticMarkup(draw),
+]);
+
+/** Every class of forced colours the charts draw. */
+const drawnClasses = [
+  ...new Set(
+    drawings.flatMap(([, html]) =>
+      tags(html).flatMap((tag) => tag.classes.filter((name) => name.startsWith("forced-colors:"))),
+    ),
+  ),
+];
+
+/** The colours a meter's tones give its fill, which its fill in forced colours outweighs. */
+const meterTones = [
+  ...new Set(
+    drawings.flatMap(([, html]) =>
+      withAttribute(html, 'data-slot="meter-indicator"').flatMap((tag) =>
+        tag.classes.filter((name) => name.startsWith("group-data-[tone=")),
+      ),
+    ),
+  ),
+];
+
+/** Tailwind and the kit's stylesheet, as an app imports them. */
+const STYLESHEET = '@import "tailwindcss" source(none);\n@import "./src/styles.css";';
+
+// One build for the file, of every class the tests read.
+let rules: Rule[] = [];
+beforeAll(async () => {
+  const compiler = await compile(STYLESHEET, {
+    base: join(import.meta.dirname, "../../.."),
+    onDependency: () => {},
+  });
+  rules = rulesOf(compiler.build([...recipeClasses, ...drawnClasses, ...meterTones]));
+});
+
+// --- the tests ----------------------------------------------------------------------------------
+
+describe("the recipes of forced colours", () => {
+  it("change nothing where colours are not forced", () => {
+    expect(recipeClasses.length).toBeGreaterThan(0);
+    for (const name of recipeClasses) expect(name).toMatch(/^forced-colors:/);
+  });
+
+  it("name system colours only", () => {
+    const colours = recipeClasses.flatMap((name) => /-\[(\w+)\]/.exec(name)?.[1] ?? []);
+    expect(colours.length).toBeGreaterThan(0);
+    for (const colour of colours) expect(SYSTEM).toContain(colour);
+  });
+
+  it("keep a colour only with an edge that reads on any Canvas", () => {
+    expect(classesOf(forcedBox.kept)).toEqual([
+      "forced-colors:forced-color-adjust-none",
+      "forced-colors:outline",
+      "forced-colors:-outline-offset-1",
+      "forced-colors:outline-[CanvasText]",
+    ]);
+  });
+
+  it("edge a column that keeps its colour at its value's end only, and ink the others", () => {
+    expect(classesOf(forcedColumn("kept", false))).toEqual([
+      "forced-colors:forced-color-adjust-none",
+      "forced-colors:border-t",
+      "forced-colors:border-[CanvasText]",
+    ]);
+    expect(classesOf(forcedColumn("kept", true))).toEqual([
+      "forced-colors:forced-color-adjust-none",
+      "forced-colors:border-b",
+      "forced-colors:border-[CanvasText]",
+    ]);
+    for (const below of [false, true]) {
+      expect(forcedColumn("text", below)).toBe(forcedBox.text);
+      expect(forcedColumn("quiet", below)).toBe(forcedBox.quiet);
+    }
+  });
+
+  it("light the pointer's dot where its line's colour is forced, as its ring is gone", () => {
+    expect(forcedPointerDot.text).toBe("forced-colors:bg-[Highlight]!");
+    expect(forcedPointerDot.quiet).toBe("forced-colors:bg-[Highlight]!");
+    expect(forcedPointerDot.kept).toBe(forcedBox.kept);
+  });
+
+  it("ink one series as text and several as themselves", () => {
+    expect(markInkOf(false)).toBe("text");
+    expect(markInkOf(true)).toBe("kept");
+  });
+});
+
+describe("the classes of forced colours, built by Tailwind", () => {
+  const all = [...new Set([...recipeClasses, ...drawnClasses])];
+
+  it("are each held to what they make, and none is held for nothing", () => {
+    expect(drawnClasses.length).toBeGreaterThan(0);
+    expect(all.filter((name) => !(name in MAKES))).toEqual([]);
+    expect(Object.keys(MAKES).filter((name) => !all.includes(name))).toEqual([]);
+  });
+
+  it.each(Object.entries(MAKES))(
+    "%s makes what it must, only where colours are forced",
+    (name, [declarations, when]) => {
+      const made = rulesFor(rules, name);
+      expect(made.length).toBeGreaterThan(0);
+      for (const rule of made) {
+        expect(rule.at).toContain("@media (forced-colors: active)");
+        expect([...rule.body].sort()).toEqual(declarations.split("; ").sort());
+        if (when) expect(rule.selector).toContain(when);
+      }
+    },
+  );
+
+  const SYSTEM_FILL = /^background-color: (?:Canvas|CanvasText|GrayText|Highlight|transparent)\b/;
+
+  /**
+   * Whether a class says, in forced colours, what a filled mark becomes: a fill of the system
+   * (or none, for one that is only an edge), or its own colour kept. A colour given inline
+   * outweighs any class, so there the fill has to be important.
+   */
+  const says = (name: string, inline: boolean) =>
+    rulesFor(rules, name).some((rule) =>
+      rule.body.some(
+        (declaration) =>
+          declaration === "forced-color-adjust: none" ||
+          (SYSTEM_FILL.test(declaration) && (!inline || declaration.endsWith(" !important"))),
+      ),
+    );
+
+  it.each(drawings)("%s: every filled mark says what it becomes", (_name, html) => {
+    for (const mark of filled(html)) {
+      const inline = mark.style.includes("background-color:");
+      expect(
+        mark.classes.some((name) => name.startsWith("forced-colors:") && says(name, inline)),
+        `<${mark.name} class="${mark.classes.join(" ")}">`,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("the filled marks of a chart, in forced colours", () => {
+  it.each(charts)("%s: each is inked as %s", (_name, ink, draw) => {
+    const marks = filled(renderToStaticMarkup(draw));
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(wears(mark, forcedBox[ink])).toBe(true);
+  });
+
+  it("never keep a colour and force one on the same mark", () => {
+    for (const [, html] of drawings) {
+      for (const mark of filled(html)) {
+        expect(wears(mark, forcedBox.kept) && wears(mark, forcedBox.text)).toBe(false);
+      }
+    }
+  });
+});
+
+describe("a bar chart in forced colours", () => {
+  it("draws the lines of its axis in the system's grey", () => {
+    const html = renderToStaticMarkup(
+      <BarChart data={months} x="month" series={one} label="Umsatz" />,
+    );
+    const lines = tags(html).filter((tag) => tag.classes.includes("h-px"));
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) expect(wears(line, forcedRule)).toBe(true);
+  });
+
+  it("edges a column of several at its value's end only, and its key all round", () => {
+    const html = renderToStaticMarkup(
+      <BarChart data={signed} x="month" series={two} label="Ergebnis" />,
+    );
+    const marks = filled(html);
+    // A column is pushed out of its region by `translate`; a key is not.
+    const columns = marks.filter((mark) => mark.style.includes("translate:"));
+    const keys = marks.filter((mark) => !mark.style.includes("translate:"));
+    expect(columns).toHaveLength(4);
+    expect(keys).toHaveLength(2);
+    // The one below zero is rounded at its foot, where its value ends.
+    const below = columns.filter((column) => column.classes.includes("rounded-b-xs"));
+    expect(below).toHaveLength(1);
+    for (const column of columns) {
+      expect(wears(column, forcedColumn("kept", below.includes(column)))).toBe(true);
+      // No edge on its sides: three series over two years leave a column 2px on a phone.
+      expect(column.classes).not.toContain("forced-colors:outline");
+    }
+    for (const key of keys) expect(wears(key, forcedBox.kept)).toBe(true);
+  });
+
+  it("edges each part of a stack at its top, and divides them by the system's ground", () => {
+    const html = renderToStaticMarkup(
+      <BarChart data={months} x="month" series={two} layout="stacked" label="Summe" />,
+    );
+    const parts = filled(html).filter((mark) => mark.style.includes("translate:"));
+    expect(parts).toHaveLength(6);
+    for (const part of parts) expect(wears(part, forcedColumn("kept", false))).toBe(true);
+    expect(html).toContain("forced-colors:[--chart-gap:Canvas]");
+  });
+});
+
+describe("the lines of a time series in forced colours", () => {
+  const lines = (draw: ReactNode) => withAttribute(renderToStaticMarkup(draw), 'data-shape="line"');
+
+  it("are the system's text colour where there is one series", () => {
+    const drawn = lines(<TimeSeriesChart data={months} x="month" series={one} label="Umsatz" />);
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const line of drawn) expect(wears(line, forcedStroke.text)).toBe(true);
+  });
+
+  it("lead the wash under the one series to the same colour", () => {
+    const html = renderToStaticMarkup(
+      <TimeSeriesChart data={months} x="month" series={one} variant="area" label="Umsatz" />,
+    );
+    const [wash] = tags(html).filter((tag) => tag.name === "linearGradient");
+    expect(wash?.classes).toContain("forced-colors:[--series:CanvasText]");
+  });
+
+  it("are the system's grey for a period to compare with, in the plot and the legend", () => {
+    const html = renderToStaticMarkup(
+      <TimeSeriesChart
+        data={months}
+        x="month"
+        series={[...one, { key: "before", label: "Vorjahr", kind: "comparison" }]}
+        label="Umsatz"
+      />,
+    );
+    const [comparison] = withAttribute(html, 'data-series="before"');
+    const [main] = withAttribute(html, 'data-series="revenue"');
+    expect(comparison && wears(comparison, forcedStroke.quiet)).toBe(true);
+    expect(main && wears(main, forcedStroke.text)).toBe(true);
+    // The legend's two lines, in the order of the series.
+    const [first, second] = filled(html);
+    expect(first && wears(first, forcedKeyLine.text)).toBe(true);
+    expect(second && wears(second, forcedKeyLine.quiet)).toBe(true);
+  });
+
+  it("keep their colours where several are told apart, in the plot and the legend", () => {
+    const html = renderToStaticMarkup(
+      <TimeSeriesChart data={months} x="month" series={two} label="Umsatz und Kosten" />,
+    );
+    for (const line of withAttribute(html, 'data-shape="line"')) {
+      expect(line.classes.some((name) => name.startsWith("forced-colors:"))).toBe(false);
+    }
+    const marks = filled(html);
+    expect(marks).toHaveLength(2);
+    // A line 2px high has no room for an edge inside it.
+    for (const mark of marks) {
+      expect(wears(mark, forcedKeyLine.kept)).toBe(true);
+      expect(mark.classes).not.toContain("forced-colors:outline");
+    }
+  });
+
+  it("ink a value no line reaches as its series", () => {
+    const html = renderToStaticMarkup(
+      <TimeSeriesChart
+        data={[
+          { month: "2026-10-01", revenue: 12 },
+          { month: "2026-11-01", revenue: null },
+          { month: "2026-12-01", revenue: 15 },
+        ]}
+        x="month"
+        series={one}
+        label="Umsatz"
+      />,
+    );
+    const discs = filled(html);
+    expect(discs.length).toBeGreaterThan(0);
+    for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
+  });
+});
+
+describe("a sparkline in forced colours", () => {
+  const drawn = (draw: ReactNode) => {
+    const html = renderToStaticMarkup(draw);
+    return { paths: tags(html).filter((tag) => tag.name === "path"), dots: filled(html) };
+  };
+
+  it.each([
+    ["the text colour", <Sparkline key="neutral" data={[1, 3, 2]} variant="area" />],
+    ["Indigo", <Sparkline key="accent" data={[1, 3, 2]} variant="area" tone="accent" />],
+    ["a series colour", <Sparkline key="named" data={[1, 3, 2]} variant="area" color={3} />],
+  ])("is the system's text colour where it wears %s", (_name, draw) => {
+    const { paths, dots } = drawn(draw);
+    const [area, line] = paths;
+    const [dot] = dots;
+    expect(area && wears(area, forcedFill.text)).toBe(true);
+    expect(line && wears(line, forcedStroke.text)).toBe(true);
+    expect(dots).toHaveLength(1);
+    expect(dot && wears(dot, forcedBox.text)).toBe(true);
+  });
+
+  it.each([
+    ["by its tone", <Sparkline key="tone" data={[1, 3, 2]} tone="muted" />],
+    ["by its colour", <Sparkline key="colour" data={[1, 3, 2]} color="muted" />],
+  ])("is the system's grey where it is context %s", (_name, draw) => {
+    const { paths, dots } = drawn(draw);
+    const [line] = paths;
+    const [dot] = dots;
+    expect(line && wears(line, forcedStroke.quiet)).toBe(true);
+    expect(dot && wears(dot, forcedBox.quiet)).toBe(true);
+  });
+});
+
+describe("cells in forced colours", () => {
+  it("ring the day being read in the system's highlight", () => {
+    const html = renderToStaticMarkup(
+      <Heatmap label="Angebote pro Tag" data={[{ date: "2026-11-16", value: 3 }]} />,
+    );
+    const cells = withAttribute(html, "data-index=");
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) expect(wears(cell, forcedCurrent)).toBe(true);
+  });
+
+  it("leave a cell that cannot be counted its dashed edge, which the system colours", () => {
+    const html = renderToStaticMarkup(
+      <HeatGrid
+        label="Wiederkehrende Besucher"
+        columns={[
+          { key: "d1", label: "1" },
+          { key: "d7", label: "7" },
+        ]}
+        rows={[{ key: "a", label: "2. Nov.", values: [0.4, null] }]}
+      />,
+    );
+    const [open] = withAttribute(html, 'data-empty=""');
+    expect(open?.classes).toContain("border-dashed");
+    expect(open?.classes).not.toContain("forced-colors:forced-color-adjust-none");
+    expect(open && wears(open, forcedCurrent)).toBe(true);
+    const [counted] = withAttribute(html, "data-step=");
+    expect(counted && wears(counted, `${forcedBox.kept} ${forcedCurrent}`)).toBe(true);
+  });
+
+  it("keep a tracker's status colours between two rules of the text colour", () => {
+    const html = renderToStaticMarkup(<Tracker label="Verfügbarkeit" data={days} />);
+    const cells = withAttribute(html, "data-status=");
+    expect(cells).toHaveLength(3);
+    // Coloured by a class each, so they are filled marks as well.
+    expect(filled(html)).toEqual(cells);
+    for (const cell of cells) {
+      expect(wears(cell, forcedStripCell)).toBe(true);
+      expect(cell.classes).not.toContain("forced-colors:outline");
+    }
+  });
+});
+
+describe("a dumbbell in forced colours", () => {
+  const html = renderToStaticMarkup(
+    <Dumbbell
+      label="Preise"
+      labels={["2025", "2026"]}
+      data={[{ name: "Stundensatz", from: 80, to: 92 }]}
+    />,
+  );
+
+  it("is the system's grey before and its text colour after, as its legend is", () => {
+    const marks = filled(html);
+    // The legend's two dots, then a row's line and its two dots.
+    expect(marks).toHaveLength(5);
+    for (const mark of marks) {
+      const before = mark.style.includes("var(--lf-series-muted)");
+      expect(wears(mark, before ? forcedBox.quiet : forcedBox.text)).toBe(true);
+    }
+    expect(marks.filter((mark) => wears(mark, forcedBox.quiet))).toHaveLength(3);
+  });
+
+  it("edges the row being read in the system's highlight", () => {
+    const rows = tags(html).filter((tag) => tag.style.includes("grid-row:"));
+    // The axis' lines span every row; the rows stand one in each.
+    const [row] = rows.filter((tag) => tag.classes.includes("col-span-3"));
+    expect(row && wears(row, forcedCurrentRow)).toBe(true);
+  });
+});
+
+describe("a fill in a trough, in forced colours", () => {
+  it("tells a funnel's step from the one before it", () => {
+    const html = renderToStaticMarkup(<Funnel aria-label="Angebote" data={steps} />);
+    const bars = tags(html).filter((tag) => tag.style.includes("--fill"));
+    const ghosts = bars.filter((bar) => bar.classes.includes("bg-fg/12"));
+    const fills = bars.filter((bar) => bar.classes.includes("bg-fg"));
+    expect(ghosts).toHaveLength(1);
+    expect(fills).toHaveLength(2);
+    // Coloured by classes, so they are filled marks.
+    expect(filled(html)).toHaveLength(3);
+    // One colour for both would draw the step before, not this one.
+    for (const ghost of ghosts) expect(wears(ghost, forcedBox.quiet)).toBe(true);
+    for (const fill of fills) {
+      expect(fill.classes).toContain("forced-colors:bg-[Highlight]");
+      expect(wears(fill, forcedBox.quiet)).toBe(false);
+    }
+  });
+
+  it.each(tones)("keeps the fill of a %s meter the highlight, over its tone's colour", (tone) => {
+    const html = renderToStaticMarkup(<Meter value={24} tone={tone} aria-label="Speicher" />);
+    const [meter] = withAttribute(html, 'data-slot="meter"');
+    const [fill] = withAttribute(html, 'data-slot="meter-indicator"');
+    expect(fill && filled(html)).toEqual([fill]);
+    const forced = "forced-colors:group-data-[tone]/meter:bg-[Highlight]";
+    expect(fill?.classes).toContain(forced);
+    // The fill reads the tone from a group, which the meter itself has to be.
+    const [rule] = rulesFor(rules, forced);
+    const group = /:where\(\.([^)]+)\)\[data-tone\]/.exec(rule?.selector ?? "")?.[1];
+    expect(group?.replaceAll("\\", "")).toBe("group/meter");
+    expect(meter?.classes).toContain("group/meter");
+    expect(meter?.attributes).toContain(` data-tone="${tone}"`);
+    // A tone's colour is as specific as the forced fill, which therefore has to come later.
+    const own = fill?.classes.find((name) => name.startsWith(`group-data-[tone=${tone}]/meter:`));
+    expect(own === undefined).toBe(tone === "neutral");
+    const [colour] = own ? rulesFor(rules, own) : [];
+    expect(colour === undefined).toBe(tone === "neutral");
+    if (colour && rule) expect(rules.indexOf(colour)).toBeLessThan(rules.indexOf(rule));
+  });
+
+  it.each(["neutral", "accent"] as const)(
+    "draws a %s bar list's wash as an edge under the name, and its bars as the highlight",
+    (tone) => {
+      for (const variant of variants) {
+        const html = renderToStaticMarkup(
+          <BarList aria-label="Besuche" variant={variant} tone={tone} data={visits} />,
+        );
+        const bars = filled(html);
+        expect(bars).toHaveLength(2);
+        for (const bar of bars) {
+          if (variant === "wash") {
+            // A fill under the name would take its contrast: only the edge, no fill.
+            expect(wears(bar, forcedWash)).toBe(true);
+            expect(bar.classes).not.toContain("forced-colors:bg-[Highlight]");
+          } else {
+            expect(bar.classes).toContain("forced-colors:bg-[Highlight]");
+            expect(wears(bar, forcedWash)).toBe(false);
+          }
+        }
+      }
+    },
+  );
+});
+
+describe("a sankey in forced colours", () => {
+  /** For each part in `slot` of a chart, whether it is marked as naming a colour. */
+  const named = (draw: ReactNode, slot: string) =>
+    withAttribute(renderToStaticMarkup(draw), `data-slot="${slot}"`).map((tag) =>
+      tag.attributes.includes(" data-named="),
+    );
+
+  it("marks the bars that name a colour, which keep it", () => {
+    const bars = named(<Sankey label="Kosten" links={links} nodes={nodes} />, "sankey-bar");
+    expect(bars).toHaveLength(3);
+    expect(bars.filter(Boolean)).toHaveLength(1);
+    const plain = named(<Sankey label="Kosten" links={links} />, "sankey-bar");
+    expect(plain).toEqual([false, false, false]);
+  });
+
+  it("marks a flow by the end it takes its colour from", () => {
+    const flows = (linkColor: "source" | "target" | "gradient") =>
+      named(
+        <Sankey label="Kosten" links={links} nodes={nodes} linkColor={linkColor} />,
+        "sankey-ribbon",
+      );
+    // Both leave the hub, which names none; one arrives at a node that does.
+    expect(flows("source")).toEqual([false, false]);
+    expect(flows("target").filter(Boolean)).toHaveLength(1);
+    expect(flows("gradient").filter(Boolean)).toHaveLength(1);
+  });
+
+  const css = readFileSync(join(import.meta.dirname, "../../styles/sankey.css"), "utf8");
+  const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
+
+  /** The first rule of the block that opens with `selector`, up to where a brace closes. */
+  const rule = (selector: string) => {
+    const from = forced.indexOf(`${selector} {`);
+    return from === -1 ? "" : forced.slice(from, forced.indexOf("}", from));
+  };
+
+  it("inks its bars and flows in its stylesheet", () => {
+    // The colours are inline styles: only an important rule takes their place.
+    const bar = rule('[data-slot="sankey-bar"]:not([data-named])');
+    expect(bar).toContain("background-color: CanvasText !important;");
+    const kept = rule('[data-slot="sankey-bar"][data-named]');
+    expect(kept).toContain("forced-color-adjust: none;");
+    expect(kept).toContain("outline: 1px solid CanvasText;");
+    expect(kept).toContain("outline-offset: -1px;");
+    const flow = rule('[data-slot="sankey-ribbon"]');
+    expect(flow).toContain("stroke: CanvasText;");
+    expect(flow).toContain("vector-effect: non-scaling-stroke;");
+    expect(flow).toMatch(/&:not\(\[data-named\]\) \{\s*fill: CanvasText !important;/);
+  });
+
+  it("rings the flow the keyboard is on apart from the edge it has as a lit flow", () => {
+    // The ribbon's block nests a rule per state, so `rule` (up to the first brace) stops short.
+    const ribbon = forced.slice(forced.indexOf('[data-slot="sankey-ribbon"] {'));
+    const lit = /&\[data-state="lit"\] \{([^}]*)\}/.exec(ribbon);
+    expect(lit?.[1]).toContain("stroke-width: 2px;");
+    const ring = rule('[data-slot="sankey-ring"]');
+    expect(ring).toContain("stroke: Highlight;");
+    expect(ring).toContain("stroke-width: 4px;");
+    expect(ring).toMatch(/stroke-dasharray: \S/);
+  });
+
+  it("stands a label over the flows on the system's ground, not on a halo", () => {
+    const label = rule('[data-slot="sankey-label"][data-middle]');
+    expect(label).toContain("-webkit-text-stroke-width: 0;");
+    expect(label).toContain("background-color: Canvas;");
+  });
+
+  it("names system colours only there, and changes nothing outside", () => {
+    expect(css.match(/@media \(forced-colors: active\)/g)).toHaveLength(1);
+    expect(forced).not.toMatch(/#[0-9a-f]{3,8}\b|var\(--lf-/i);
+    // The block runs to the end of the file: no rule after it stands unguarded.
+    let depth = 0;
+    let end = -1;
+    for (const [index, sign] of [...forced].entries()) {
+      if (sign === "{") depth++;
+      else if (sign === "}" && --depth === 0) {
+        end = index;
+        break;
+      }
+    }
+    expect(end).toBeGreaterThan(0);
+    expect(forced.slice(end + 1).trim()).toBe("");
+  });
+});
+
+describe("the keys of a chart in forced colours", () => {
+  /** The marks of a legend or a readout: the hidden spans before the names. */
+  const marks = (html: string) =>
+    withAttribute(html, "aria-hidden=").filter((tag) => tag.name === "span");
+
+  it("ink a legend's marks as their series, and empty a hidden swatch", () => {
+    const html = renderToStaticMarkup(
+      <ChartLegend
+        items={[
+          { key: "a", label: "Umsatz", color: "var(--lf-series-1)", mark: "swatch" },
+          { key: "b", label: "Kosten", color: "var(--lf-text)", mark: "swatch", forced: "text" },
+          { key: "c", label: "Vorjahr", color: "grey", mark: "line", forced: "quiet" },
+          { key: "d", label: "Plan", color: "var(--lf-series-2)", mark: "swatch", hidden: true },
+          { key: "e", label: "Ziel", color: "var(--lf-series-3)", mark: "line", hidden: true },
+        ]}
+      />,
+    );
+    const [kept, text, quiet, hiddenSwatch, hiddenLine] = marks(html);
+    expect(kept && wears(kept, forcedBox.kept)).toBe(true);
+    expect(text && wears(text, forcedBox.text)).toBe(true);
+    expect(quiet && wears(quiet, forcedKeyLine.quiet)).toBe(true);
+    // Hidden: an empty square, never the series' ink, which would fill it again.
+    expect(hiddenSwatch && wears(hiddenSwatch, forcedEmpty)).toBe(true);
+    expect(hiddenSwatch?.classes).not.toContain("forced-colors:forced-color-adjust-none");
+    expect(hiddenLine?.classes.some((name) => name.startsWith("forced-colors:"))).toBe(false);
+  });
+
+  it("ink a readout's marks as their series, and leave a row that is none unseen", () => {
+    const html = renderToStaticMarkup(
+      <Readout
+        title="November"
+        rows={[
+          { key: "a", color: "var(--lf-series-1)", mark: "swatch", value: "12", label: "Umsatz" },
+          { key: "b", color: "black", mark: "swatch", value: "4", label: "Kosten", forced: "text" },
+          { key: "c", color: "var(--lf-series-2)", mark: "line", value: "9", label: "Vorjahr" },
+          { key: "d", color: "transparent", mark: "swatch", value: "16", label: "Summe" },
+          { key: "e", color: "transparent", mark: "empty", value: "0", label: "Angebote" },
+        ]}
+      />,
+    );
+    const [kept, text, line, sum, empty] = marks(html);
+    expect(kept && wears(kept, forcedBox.kept)).toBe(true);
+    expect(text && wears(text, forcedBox.text)).toBe(true);
+    expect(line?.classes).toContain("forced-colors:forced-color-adjust-none");
+    expect(line?.classes).not.toContain("forced-colors:outline");
+    expect(sum?.classes.some((name) => name.startsWith("forced-colors:"))).toBe(false);
+    expect(empty && wears(empty, forcedEmpty)).toBe(true);
+  });
+});
