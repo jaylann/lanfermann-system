@@ -1,0 +1,164 @@
+/*
+ * kit#170, PR #180: how a leaving row of a live table keeps its divider. Story-only.
+ *
+ * Only what stands under `[data-review-drawn]` is drawn as the option says; the loupe's "today"
+ * table stands outside it and keeps stage's look in every column.
+ */
+
+/*
+ * A and B: a row's cells draw the line at their own foot, an inset 1px shadow in `hairline` (as
+ * under a `Banner`), and the table's line keeps its room but is transparent, so the line moves
+ * and fades with the row. The rules of PR #180's `ownLine` (table-live.tsx), written out. A
+ * takes them for the rows of a live body only (`data-glide`, which only the live body sets);
+ * B for every row of every body.
+ */
+[data-decision="table-divider"] [data-option="a"] [data-review-drawn] tbody > tr[data-glide],
+[data-decision="table-divider"] [data-option="b"] [data-review-drawn] tbody > tr {
+  border-color: transparent;
+}
+
+[data-decision="table-divider"] [data-option="a"] [data-review-drawn] tbody > tr[data-glide] > *,
+[data-decision="table-divider"] [data-option="b"] [data-review-drawn] tbody > tr > * {
+  box-shadow: inset 0 -1px 0 var(--lf-hairline);
+}
+
+/* Rows chosen one after another are one wash: between them the line is the tint's. */
+[data-decision="table-divider"]
+  [data-option="a"]
+  [data-review-drawn]
+  tbody
+  > tr[data-glide][data-selected]:has(+ [data-selected])
+  > *,
+[data-decision="table-divider"]
+  [data-option="b"]
+  [data-review-drawn]
+  tbody
+  > tr[data-selected]:has(+ [data-selected])
+  > * {
+  box-shadow: inset 0 -1px 0 var(--lf-tint);
+}
+
+/* In a card the card's edge closes the table: no line under the last row. */
+[data-decision="table-divider"]
+  [data-option="a"]
+  [data-review-drawn]
+  [data-slot="card"]
+  tbody
+  > tr[data-glide]:last-child
+  > *,
+[data-decision="table-divider"]
+  [data-option="b"]
+  [data-review-drawn]
+  [data-slot="card"]
+  tbody
+  > tr:last-child
+  > * {
+  box-shadow: none;
+}
+
+/*
+ * C: the leaving row folds. The lines stay the table's own (as on stage); the row's height
+ * closes, so the rows below are laid out into its place, each with its line.
+ *
+ * - A cell's value stands in a clipped box (`[data-review-box]`) whose `max-height` closes; the
+ *   cell's own height (a large control's, a minimum) and padding close with it, on the same
+ *   spring, so the row's height falls evenly. Its line goes transparent meanwhile: the line
+ *   above it stays, and the row below comes up under that one.
+ * - It fades first, on `leave`, and folds once the fade looks finished: 160ms, the leave
+ *   spring's visual duration, after which stage's live body takes a faded row out and the rows
+ *   below start to glide in A and B. The fold runs on `glide`, as their glide does.
+ * - The rows keep the live body's own transitions (opacity on `settle`, translate on `glide`),
+ *   with the line's colour added for a row that folds or opens.
+ */
+[data-decision="table-divider"] [data-option="c"] tbody > tr {
+  transition:
+    opacity var(--transition-duration-spring-settle) var(--ease-spring-settle),
+    translate var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    border-color var(--transition-duration-spring-glide) var(--ease-spring-glide);
+}
+
+[data-decision="table-divider"] [data-option="c"] tbody > tr > td {
+  transition:
+    height var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    padding var(--transition-duration-spring-glide) var(--ease-spring-glide);
+}
+
+[data-decision="table-divider"] [data-option="c"] [data-review-box] {
+  max-height: 1.5rem;
+  overflow: hidden;
+  transition: max-height var(--transition-duration-spring-glide) var(--ease-spring-glide);
+}
+
+/* Folded, or folding: no height and a transparent line. */
+[data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row] {
+  border-bottom-color: transparent;
+}
+
+[data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row] > td {
+  height: 0;
+  padding-block: 0;
+}
+
+[data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row] [data-review-box] {
+  max-height: 0;
+}
+
+/* Leaving: it fades on `leave`, then folds. */
+[data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row="closing"] {
+  opacity: 0;
+  transition:
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+    border-color var(--transition-duration-spring-glide) var(--ease-spring-glide) 160ms;
+}
+
+[data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row="closing"] > td,
+[data-decision="table-divider"]
+  [data-option="c"]
+  tbody
+  > tr[data-review-row="closing"]
+  [data-review-box] {
+  transition-delay: 160ms;
+}
+
+/*
+ * Under reduced motion nothing travels: the row still fades, then its place closes at once (no
+ * duration, the same delay, so the fold still ends with a `transitionend` that takes it out).
+ * The live body's own rows stand in their new places at once there as well.
+ */
+@media (prefers-reduced-motion: reduce) {
+  [data-decision="table-divider"] [data-option="c"] tbody > tr > td,
+  [data-decision="table-divider"] [data-option="c"] [data-review-box] {
+    transition-duration: 0s;
+  }
+
+  [data-decision="table-divider"] [data-option="c"] tbody > tr[data-review-row="closing"] {
+    transition:
+      opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+      border-color 0s linear 160ms;
+  }
+}
+
+/*
+ * The loupe: a crop 20px high around the foot of the first row (the table's 2px rule, then a
+ * 40px row), enlarged four times. Three tables of 28px with 2px between them make 88px, drawn
+ * 352px wide.
+ */
+[data-decision="table-divider"] [data-review-loupe] {
+  width: calc(352px + 2px);
+  height: calc(80px + 2px);
+  overflow: hidden;
+}
+
+[data-decision="table-divider"] [data-review-loupe-content] {
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  transform: scale(4) translateY(-32px);
+  transform-origin: 0 0;
+}
+
+[data-decision="table-divider"] [data-review-loupe-labels] {
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  column-gap: 8px;
+}

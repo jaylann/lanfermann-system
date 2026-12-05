@@ -1,0 +1,91 @@
+/*
+ * Review/Decisions (5 Dec): the stylesheet of the decision boards. Story-only; nothing in the
+ * library imports it. Every rule is scoped to `[data-decision]` or `[data-forced-emulation]`.
+ */
+
+/*
+ * Forced colours without them (see `ForcedScope`). The palettes are Chromium's emulation of
+ * `forced-colors: active`, read from `getComputedStyle` of each system colour with
+ * `prefers-color-scheme` dark and light (Chromium 1255, 2026-12-05): the Windows contrast themes
+ * Black and White.
+ */
+[data-forced-emulation="dark"] {
+  --fc-canvas: rgb(0 0 0);
+  --fc-text: rgb(255 255 255);
+  --fc-link: rgb(255 255 0);
+  --fc-gray: rgb(63 242 63);
+  --fc-highlight: rgb(0 230 255 / 0.8);
+  --fc-highlight-text: rgb(0 0 0);
+  --fc-button-border: rgb(255 255 255);
+}
+
+[data-forced-emulation="light"] {
+  --fc-canvas: rgb(255 255 255);
+  --fc-text: rgb(0 0 0);
+  --fc-link: rgb(0 0 159);
+  --fc-gray: rgb(96 0 0);
+  --fc-highlight: rgb(5 0 73 / 0.8);
+  --fc-highlight-text: rgb(255 255 255);
+  --fc-button-border: rgb(0 0 0);
+}
+
+/* With forced colours really on, the properties are the system colours themselves. */
+@media (forced-colors: active) {
+  [data-forced-emulation] {
+    --fc-canvas: Canvas;
+    --fc-text: CanvasText;
+    --fc-link: LinkText;
+    --fc-gray: GrayText;
+    --fc-highlight: Highlight;
+    --fc-highlight-text: HighlightText;
+    --fc-button-border: ButtonBorder;
+  }
+}
+
+/*
+ * What the browser replaces, replaced by hand. At zero specificity (the whole selector inside
+ * `:where`), so an option's own rule (`[data-decision="x"] [data-option="b"] … { … !important }`)
+ * wins over it, and among these rules the later wins (a link over text). A kit utility marked
+ * `!` is important inside a cascade layer and beats them all; no part drawn here has one.
+ *
+ * - `color` is forced on HTML elements only: an SVG element keeps a colour set on itself, and
+ *   takes the forced one only where it inherits it (measured).
+ * - A background becomes Canvas with its own alpha; drawn here as transparent over the cell's
+ *   Canvas, which looks the same.
+ * - Borders and outlines take CanvasText, transparent ones too: a border kept for room shows.
+ */
+@media not (forced-colors: active) {
+  [data-forced-emulation] {
+    background-color: var(--fc-canvas);
+    color: var(--fc-text);
+    border-color: var(--fc-text);
+  }
+
+  :where([data-forced-emulation] *) {
+    background-color: transparent !important;
+    background-image: none !important;
+    border-color: var(--fc-text) !important;
+    outline-color: var(--fc-text) !important;
+    text-decoration-color: var(--fc-text) !important;
+    column-rule-color: var(--fc-text) !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    scrollbar-color: auto !important;
+  }
+
+  :where([data-forced-emulation] *:not(svg, svg *)) {
+    color: var(--fc-text) !important;
+  }
+
+  :where([data-forced-emulation] :is(a:link, a:visited)) {
+    color: var(--fc-link) !important;
+  }
+
+  :where([data-forced-emulation] :disabled) {
+    color: var(--fc-gray) !important;
+  }
+
+  :where([data-forced-emulation] :is(input, textarea))::placeholder {
+    color: var(--fc-gray) !important;
+  }
+}

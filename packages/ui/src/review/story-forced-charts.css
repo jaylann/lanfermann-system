@@ -1,0 +1,326 @@
+/*
+ * PR #194: the three ways a chart mark could take the system's palette in forced colours, drawn
+ * on stage's charts inside the frame's emulation (`ForcedScope`). Every mark the emulation turns
+ * into Canvas is painted again here with the `--fc-*` colours, `!important` to beat it, and with
+ * `forced-color-adjust: none`, so the same picture stands with real forced colours on.
+ *
+ * The parts are reached by the attributes stage's charts already carry: the bars of a
+ * `BarChart` are the spans in its clipped regions, the lines of a `TimeSeriesChart` carry
+ * `data-series`, the parts of a `SegmentedBar` are the children of its image, the cells of a
+ * `HeatGrid` carry `data-step`, `data-row` and `data-column`.
+ *
+ * The read state is drawn on fixed places (the fifth month, the cell in row 0 and column 1) and
+ * on the real one (`data-current`, the soft band under the pointer).
+ */
+
+/* The colour of each job, per option. */
+[data-decision="forced-charts"] [data-option="a"] {
+  --mark-one: var(--fc-text);
+  --mark-context: var(--fc-gray);
+  --mark-context-width: 2px;
+  --mark-rule: var(--fc-gray);
+}
+
+[data-decision="forced-charts"] [data-option="b"] {
+  --mark-one: var(--fc-text);
+  --mark-context: var(--fc-text);
+  --mark-context-width: 1px;
+  --mark-rule: var(--fc-text);
+}
+
+[data-decision="forced-charts"] [data-option="c"] {
+  --mark-one: var(--fc-highlight);
+  --mark-context: var(--fc-gray);
+  --mark-context-width: 2px;
+  --mark-rule: var(--fc-gray);
+}
+
+/* One series: the bars, the line of the period read, and its key in the legend. */
+[data-decision="forced-charts"] [data-slot="bar-chart-plot"] div.overflow-hidden > span,
+[data-decision="forced-charts"] [data-slot="chart-legend"] li:first-child [aria-hidden] {
+  forced-color-adjust: none;
+  background-color: var(--mark-one) !important;
+}
+
+[data-decision="forced-charts"] path[data-series="umsatz"] {
+  forced-color-adjust: none;
+  stroke: var(--mark-one) !important;
+}
+
+/* Context: the period compared with, its key, and the lines of the value axis. */
+[data-decision="forced-charts"] path[data-series="vormonat"] {
+  forced-color-adjust: none;
+  stroke: var(--mark-context) !important;
+  stroke-width: var(--mark-context-width) !important;
+}
+
+[data-decision="forced-charts"] [data-slot="chart-legend"] li:nth-child(2) [aria-hidden] {
+  forced-color-adjust: none;
+  background-color: var(--mark-context) !important;
+  block-size: var(--mark-context-width) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-slot="bar-chart-plot"], [data-slot="time-series-chart-plot"])
+  div.h-px {
+  forced-color-adjust: none;
+  background-color: var(--mark-rule) !important;
+}
+
+/* The pointer's hairline in the line chart: what is read. */
+[data-decision="forced-charts"] [data-slot="time-series-chart-plot"] .chart-follow > div.w-px {
+  forced-color-adjust: none;
+  background-color: var(--fc-highlight) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="c"]
+  [data-slot="time-series-chart-plot"]
+  .chart-follow
+  > div.w-px {
+  background-color: var(--fc-text) !important;
+}
+
+/*
+ * A and C: marks told apart by colour keep their own, each with a 1px edge of the text colour
+ * inside its box. A part of the segmented bar is the whole bar cut down, so its edge shows above
+ * and below it, and the 2px gap divides two parts.
+ */
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is(
+    [data-slot="segmented-bar"] [role="img"] > div > div,
+    [data-slot="segmented-bar"] li > span:first-child,
+    [data-slot="heat-grid-grid"] [data-step],
+    [data-slot="heat-legend-step"]
+  ) {
+  forced-color-adjust: none;
+  outline: 1px solid var(--fc-text) !important;
+  outline-offset: -1px;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div:nth-child(1), li:nth-child(1) > span:first-child) {
+  background-color: var(--lf-series-1) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div:nth-child(2), li:nth-child(2) > span:first-child) {
+  background-color: var(--lf-series-2) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div:nth-child(3), li:nth-child(3) > span:first-child) {
+  background-color: var(--lf-series-3) !important;
+}
+
+/* The heat steps as `heatStepColor` mixes them, and the text `heatStepTextColor` puts on each. */
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="0"], [data-slot="heat-legend-step"]:nth-child(2)) {
+  background-color: var(--lf-placeholder) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="1"], [data-slot="heat-legend-step"]:nth-child(3)) {
+  background-color: color-mix(in oklab, var(--lf-series-1) 28%, var(--lf-placeholder)) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="2"], [data-slot="heat-legend-step"]:nth-child(4)) {
+  background-color: color-mix(in oklab, var(--lf-series-1) 52%, var(--lf-placeholder)) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="3"], [data-slot="heat-legend-step"]:nth-child(5)) {
+  background-color: color-mix(in oklab, var(--lf-series-1) 76%, var(--lf-placeholder)) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="4"], [data-slot="heat-legend-step"]:nth-child(6)) {
+  background-color: var(--lf-series-1) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="0"], [data-step="0"] *) {
+  color: var(--lf-text) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="1"], [data-step="1"] *) {
+  color: var(--lf-on-heat-1) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="2"], [data-step="2"] *) {
+  color: var(--lf-on-heat-2) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="3"], [data-step="3"] *) {
+  color: var(--lf-on-heat-3) !important;
+}
+
+[data-decision="forced-charts"]
+  :is([data-option="a"], [data-option="c"])
+  :is([data-step="4"], [data-step="4"] *) {
+  color: var(--lf-on-heat-4) !important;
+}
+
+/*
+ * B: only the reader's text and ground. The parts are told apart by a pattern (solid, hatched,
+ * open), the heat steps by how much text colour is mixed into the ground, with the text on
+ * each in whichever of the two reads (4.5:1 in both palettes of the emulation).
+ */
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div, li > span:first-child) {
+  forced-color-adjust: none;
+  outline: 1px solid var(--fc-text) !important;
+  outline-offset: -1px;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div:nth-child(1), li:nth-child(1) > span:first-child) {
+  background-color: var(--fc-text) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="segmented-bar"]
+  :is([role="img"] > div > div:nth-child(2), li:nth-child(2) > span:first-child) {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--fc-text) 0 1.5px,
+    transparent 1.5px 4px
+  ) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-slot="heat-grid-grid"] [data-step], [data-slot="heat-legend-step"]) {
+  forced-color-adjust: none;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="0"], [data-slot="heat-legend-step"]:nth-child(2)) {
+  outline: 1px solid var(--fc-text) !important;
+  outline-offset: -1px;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="1"], [data-slot="heat-legend-step"]:nth-child(3)) {
+  background-color: color-mix(in srgb, var(--fc-text) 20%, var(--fc-canvas)) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="2"], [data-slot="heat-legend-step"]:nth-child(4)) {
+  background-color: color-mix(in srgb, var(--fc-text) 40%, var(--fc-canvas)) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="3"], [data-slot="heat-legend-step"]:nth-child(5)) {
+  background-color: color-mix(in srgb, var(--fc-text) 70%, var(--fc-canvas)) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="4"], [data-slot="heat-legend-step"]:nth-child(6)) {
+  background-color: var(--fc-text) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  :is([data-step="3"], [data-step="3"] *, [data-step="4"], [data-step="4"] *) {
+  color: var(--fc-canvas) !important;
+}
+
+/* What is read. A: an edge in the highlight, the band 1px inside, the cell's ring outside it. */
+[data-decision="forced-charts"] [data-option="a"] [data-slot="bar-chart-plot"] > div.bg-hover,
+[data-decision="forced-charts"]
+  [data-option="a"]
+  [data-slot="bar-chart-plot"]
+  div.justify-center:nth-child(5) {
+  forced-color-adjust: none;
+  outline: 1px solid var(--fc-highlight) !important;
+  outline-offset: -1px;
+  border-radius: var(--radius-sm);
+}
+
+[data-decision="forced-charts"]
+  [data-option="a"]
+  [data-slot="heat-grid-grid"]
+  :is([data-row="0"][data-column="1"], [data-current]) {
+  outline: 2px solid var(--fc-highlight) !important;
+  outline-offset: 1px;
+}
+
+/* B: the read mark is filled with the highlight, as a chosen row of a list is. */
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="bar-chart-plot"]
+  div.justify-center:nth-child(5)
+  div.overflow-hidden
+  > span {
+  background-color: var(--fc-highlight) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="heat-grid-grid"]
+  :is([data-row="0"][data-column="1"], [data-current]) {
+  background-color: var(--fc-highlight) !important;
+}
+
+[data-decision="forced-charts"]
+  [data-option="b"]
+  [data-slot="heat-grid-grid"]
+  :is(
+    [data-row="0"][data-column="1"],
+    [data-row="0"][data-column="1"] *,
+    [data-current],
+    [data-current] *
+  ) {
+  color: var(--fc-highlight-text) !important;
+}
+
+/* C: the marks are already the highlight, so the read one takes a 2px ring of the text colour. */
+[data-decision="forced-charts"] [data-option="c"] [data-slot="bar-chart-plot"] > div.bg-hover,
+[data-decision="forced-charts"]
+  [data-option="c"]
+  [data-slot="bar-chart-plot"]
+  div.justify-center:nth-child(5) {
+  forced-color-adjust: none;
+  outline: 2px solid var(--fc-text) !important;
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+[data-decision="forced-charts"]
+  [data-option="c"]
+  [data-slot="heat-grid-grid"]
+  :is([data-row="0"][data-column="1"], [data-current]) {
+  outline: 2px solid var(--fc-text) !important;
+  outline-offset: 1px;
+}
