@@ -644,6 +644,11 @@ export {
   type ParameterProps,
 } from "./components/parameter-list/parameter-list";
 export {
+  PlayerControls,
+  type PlayerControlsProps,
+  type PlayerControlsWords,
+} from "./components/player-controls/player-controls";
+export {
   Popover,
   PopoverClose,
   PopoverContent,
@@ -1048,6 +1053,7 @@ export {
 } from "./lib/color";
 export {
   type DateOptions,
+  formatClock,
   formatDate,
   formatMoney,
   formatNumber,
