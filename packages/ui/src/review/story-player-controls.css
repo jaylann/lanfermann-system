@@ -1,0 +1,16 @@
+/*
+ * PR #186, the press board: its key stands in for a press on the trough far from the thumb.
+ * For a moment around the change the cell carries `data-review-pressing`, as a real press puts
+ * `data-dragging` on the slider. What a press does in each option is then drawn here: A (as
+ * built) moves with no transition, as the PR's class does while the slider is held; B travels
+ * on the chase the slider's own stylesheet gives a press (`slider.css`, `:where([data-dragging])`).
+ * A real press on the trough is drawn by the bar itself.
+ */
+[data-decision="player-controls-press"] [data-option="a"] [data-review-pressing] .slider-travels {
+  transition: none;
+}
+
+[data-decision="player-controls-press"] [data-option="b"] [data-review-pressing] .slider-travels {
+  transition-timing-function: var(--slider-chase);
+  transition-duration: var(--transition-duration-spring-snap);
+}
