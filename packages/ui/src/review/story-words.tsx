@@ -8,6 +8,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/table/table";
+import {
+  exampleDate,
+  exampleMoment,
+  exampleRange,
+  exampleTimedRange,
+  formatDate,
+  parseIsoDate,
+} from "@/internal/iso-date";
 import { getMessages } from "@/locale/messages";
 
 /**
@@ -104,14 +112,14 @@ export function WordTable({
 export const playerControlsWords: WordRow[] = [
   {
     key: "playerControls.play",
-    where: "Erste Taste, wenn sie abspielt",
+    where: "Erste Taste, solange angehalten",
     de: ["Abspielen", "Abspielen"],
     en: ["Play", "Play"],
     note: "Aus dem Replay des Hubs übernommen.",
   },
   {
     key: "playerControls.pause",
-    where: "Erste Taste, wenn sie anhält",
+    where: "Erste Taste, solange es läuft",
     de: ["Anhalten", "Anhalten"],
     en: ["Pause", "Pause"],
   },
@@ -129,7 +137,7 @@ export const playerControlsWords: WordRow[] = [
   },
   {
     key: "playerControls.skip",
-    where: "Taste, die Pausen überspringt",
+    where: "Taste, die den Leerlauf überspringt",
     de: ["Leerlauf überspringen", "Leerlauf überspringen"],
     en: ["Skip idle time", "Skip idle time"],
   },
@@ -151,12 +159,28 @@ export const playerControlsWords: WordRow[] = [
 const de = getMessages("de");
 const en = getMessages("en");
 
-/** Sample values for the messages that take one: what a field would read in each language. */
+/** A day the way a field writes its limits. */
+const day = (iso: string, locale: "de" | "en") => formatDate(parseIsoDate(iso)!, locale);
+
+/**
+ * The values the messages are handed, made by the same builders the fields use, so each reads as
+ * it would in a field: its example of what it reads, and its limits.
+ */
 const sample = {
-  de: { date: "30.11.2026", dateTime: "30.11.2026, 14:30", range: "14.11.2026 bis 30.11.2026" },
-  en: { date: "11/30/2026", dateTime: "11/30/2026, 14:30", range: "11/14/2026 to 11/30/2026" },
-  min: { de: "1.12.2026", en: "12/1/2026" },
-  max: { de: "31.12.2026", en: "12/31/2026" },
+  de: {
+    date: exampleDate("de"),
+    dateTime: exampleMoment("de"),
+    range: exampleRange("de"),
+    timedRange: exampleTimedRange("de"),
+  },
+  en: {
+    date: exampleDate("en"),
+    dateTime: exampleMoment("en"),
+    range: exampleRange("en"),
+    timedRange: exampleTimedRange("en"),
+  },
+  min: { de: day("2026-12-01", "de"), en: day("2026-12-01", "en") },
+  max: { de: day("2026-12-31", "de"), en: day("2026-12-31", "en") },
 };
 
 const informal = "Gleiche Form wie die anderen Fehler: „Gib …“ oder „Wähle …“.";
@@ -262,31 +286,31 @@ export const localeWords: WordRow[] = [
     key: "dateRangeField.invalidWithTime",
     where: "Fehler: Beginn und Ende nicht lesbar",
     de: [
-      de.dateRangeField.invalidWithTime(sample.de.range),
-      `Gib Beginn und Ende ein, zum Beispiel ${sample.de.range}.`,
+      de.dateRangeField.invalidWithTime(sample.de.timedRange),
+      `Gib Beginn und Ende ein, zum Beispiel ${sample.de.timedRange}.`,
     ],
     en: [
-      en.dateRangeField.invalidWithTime(sample.en.range),
-      en.dateRangeField.invalidWithTime(sample.en.range),
+      en.dateRangeField.invalidWithTime(sample.en.timedRange),
+      en.dateRangeField.invalidWithTime(sample.en.timedRange),
     ],
   },
   {
     key: "timeField.invalid",
     where: "Fehler: keine Uhrzeit lesbar",
-    de: [de.timeField.invalid("14:30"), "Gib eine Uhrzeit ein, zum Beispiel 14:30."],
-    en: [en.timeField.invalid("14:30"), en.timeField.invalid("14:30")],
+    de: [de.timeField.invalid("09:30"), "Gib eine Uhrzeit ein, zum Beispiel 09:30."],
+    en: [en.timeField.invalid("09:30"), en.timeField.invalid("09:30")],
   },
   {
     key: "timeField.between",
     where: "Fehler: Uhrzeit außerhalb der Grenzen",
-    de: [de.timeField.between("8:00", "18:00"), "Wähle eine Uhrzeit zwischen 8:00 und 18:00."],
-    en: [en.timeField.between("8:00", "18:00"), en.timeField.between("8:00", "18:00")],
+    de: [de.timeField.between("08:00", "18:00"), "Wähle eine Uhrzeit zwischen 08:00 und 18:00."],
+    en: [en.timeField.between("08:00", "18:00"), en.timeField.between("08:00", "18:00")],
   },
   {
     key: "timeField.from",
     where: "Fehler: Uhrzeit vor der frühesten",
-    de: [de.timeField.from("8:00"), "Wähle eine Uhrzeit ab 8:00."],
-    en: [en.timeField.from("8:00"), en.timeField.from("8:00")],
+    de: [de.timeField.from("08:00"), "Wähle eine Uhrzeit ab 08:00."],
+    en: [en.timeField.from("08:00"), en.timeField.from("08:00")],
   },
   {
     key: "timeField.until",

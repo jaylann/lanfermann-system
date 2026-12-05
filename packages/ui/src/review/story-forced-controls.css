@@ -1,8 +1,8 @@
 /*
  * PR #195: a pressed Toggle, the bands of a Bullet and the stand-ins of an AppFramePreview in
  * forced colours, drawn on stage's components inside the frame's emulation. The three boards
- * share the slug; each rule names the part it draws, so the letters of one board never reach
- * another.
+ * are `forced-controls-toggle`, `-bullet` and `-frame`; each rule names the part it draws, so
+ * the letters of one board never reach another.
  *
  * The emulation replaces author colours but does not run the kit's own `forced-colors` rules,
  * so the first block adds the ones these parts already have on stage. Every option rule is
@@ -11,13 +11,13 @@
  */
 
 /* Stage, in every option: a raised key's 1px ButtonBorder edge (`depth-raised`, `-pressed`). */
-[data-decision="forced-controls"] [data-forced-emulation] .depth-raised {
+[data-decision^="forced-controls-"] [data-forced-emulation] .depth-raised {
   outline: 1px solid var(--fc-button-border) !important;
   outline-offset: -1px;
 }
 
 /* Stage, in every option: a Bullet's value is a trough's fill, the highlight (`troughFill`). */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-forced-emulation]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -30,7 +30,7 @@
  * The PR, in every option, for what is not asked: the track keeps its extent as a grey edge, the
  * goal is a tick in the text colour.
  */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-forced-emulation]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -39,7 +39,7 @@
   outline-offset: -1px;
 }
 
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-forced-emulation]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -50,28 +50,28 @@
 }
 
 /* Toggle. A: a key that is on is filled with the selection colours, as a checked `Switch` is. */
-[data-decision="forced-controls"] [data-option="a"] [data-slot="toggle"][data-pressed] {
+[data-decision^="forced-controls-"] [data-option="a"] [data-slot="toggle"][data-pressed] {
   background-color: var(--fc-highlight) !important;
 }
 
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="a"]
   :is([data-slot="toggle"][data-pressed], [data-slot="toggle"][data-pressed] *) {
   color: var(--fc-highlight-text) !important;
 }
 
 /* B: no fill; the edge doubles to 2px (a quiet key, which has none at rest, takes it too). */
-[data-decision="forced-controls"] [data-option="b"] [data-slot="toggle"][data-pressed] {
+[data-decision^="forced-controls-"] [data-option="b"] [data-slot="toggle"][data-pressed] {
   outline: 2px solid var(--fc-button-border) !important;
   outline-offset: -2px;
 }
 
 /* C: filled with the text colour, the label in the canvas colour. */
-[data-decision="forced-controls"] [data-option="c"] [data-slot="toggle"][data-pressed] {
+[data-decision^="forced-controls-"] [data-option="c"] [data-slot="toggle"][data-pressed] {
   background-color: var(--fc-text) !important;
 }
 
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="c"]
   :is([data-slot="toggle"][data-pressed], [data-slot="toggle"][data-pressed] *) {
   color: var(--fc-canvas) !important;
@@ -84,7 +84,7 @@
  */
 
 /* A: each band a box to where it ends, open but for a thin grey line at that end. */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="a"]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -94,7 +94,7 @@
   border-right: 1px solid var(--fc-gray) !important;
 }
 
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="a"]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -103,7 +103,7 @@
   right: var(--band-fair-end) !important;
 }
 
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="a"]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -113,7 +113,7 @@
 }
 
 /* B: grey washes that add up where they lie on each other, so poor is the stronger. */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="b"]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -124,7 +124,7 @@
 }
 
 /* C: no bands. */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="c"]
   [data-slot="bullet-item"]
   > span[aria-hidden]
@@ -137,25 +137,28 @@
  * AppFramePreview. The current row of the sidebar takes an edge in both options, as the
  * `Sidebar`'s own current entry does in the PR.
  */
-[data-decision="forced-controls"] [data-forced-emulation] [data-slot="app-frame-preview"] .bg-tint {
+[data-decision^="forced-controls-"]
+  [data-forced-emulation]
+  [data-slot="app-frame-preview"]
+  .bg-tint {
   outline: 1px solid var(--fc-text) !important;
   outline-offset: -1px;
 }
 
 /* A: fills, as a `Skeleton`'s: title, brand and heading in the text colour, the rest grey. */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="a"]
   [data-slot="app-frame-preview"]
   :is(.bg-fg, .bg-accent) {
   background-color: var(--fc-text) !important;
 }
 
-[data-decision="forced-controls"] [data-option="a"] [data-slot="app-frame-preview"] .bg-line {
+[data-decision^="forced-controls-"] [data-option="a"] [data-slot="app-frame-preview"] .bg-line {
   background-color: var(--fc-gray) !important;
 }
 
 /* B: edges only, in the same two colours. */
-[data-decision="forced-controls"]
+[data-decision^="forced-controls-"]
   [data-option="b"]
   [data-slot="app-frame-preview"]
   :is(.bg-fg, .bg-accent) {
@@ -163,7 +166,7 @@
   outline-offset: -1px;
 }
 
-[data-decision="forced-controls"] [data-option="b"] [data-slot="app-frame-preview"] .bg-line {
+[data-decision^="forced-controls-"] [data-option="b"] [data-slot="app-frame-preview"] .bg-line {
   outline: 1px solid var(--fc-gray) !important;
   outline-offset: -1px;
 }

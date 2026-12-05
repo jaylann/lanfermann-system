@@ -30,13 +30,13 @@ const options: DecisionOption[] = [
   {
     letter: "B",
     name: "spring-snap",
-    note: "Die Feder für Hover und Druck, 120 ms ohne Nachschwingen, auf der schon die meisten Farbwechsel im Kit laufen.",
+    note: "Die Feder für Hover und Druck, ohne Nachschwingen: wirkt nach 120 ms fertig und läuft 250 ms aus. Auf ihr laufen schon die meisten Farbwechsel im Kit.",
     recommended: true,
   },
   {
     letter: "C",
     name: "Neue Feder tint",
-    note: "Vorschlag: eine eigene Feder für Farbe und Deckkraft, 150 ms ohne Nachschwingen; steht noch nicht in der Tabelle.",
+    note: "Vorschlag: eine eigene Feder für Farbe und Deckkraft, ohne Nachschwingen: wirkt nach 150 ms fertig und läuft 350 ms aus. Steht noch nicht in der Tabelle.",
   },
 ];
 

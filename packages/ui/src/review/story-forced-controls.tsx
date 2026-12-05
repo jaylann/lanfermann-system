@@ -34,7 +34,7 @@ const toggleOptions: DecisionOption[] = [
   {
     letter: "B",
     name: "Kante 2 px",
-    note: "Gedrückt bleibt die Taste ohne Füllung und bekommt eine 2 px breite Kante; aus hat sie 1 px.",
+    note: "Gedrückt bleibt die Taste ohne Füllung und bekommt eine 2 px breite Kante; aus hat eine Taste 1 px, eine ruhige keine.",
   },
   {
     letter: "C",
@@ -178,7 +178,7 @@ export function ForcedControlsBoard() {
   return (
     <div className="flex flex-col gap-16">
       <DecisionBoard
-        decision="forced-controls"
+        decision="forced-controls-toggle"
         source="kit#195 (PR), Toggle"
         question="Wie zeigt ein gedrückter Toggle bei erzwungenen Farben, dass er an ist?"
         hint="Je Zelle links aus, rechts an; darunter dieselben als ruhige Tasten. Auf stage sehen aus und an dort gleich aus."
@@ -189,7 +189,7 @@ export function ForcedControlsBoard() {
         {() => <ToggleCell />}
       </DecisionBoard>
       <DecisionBoard
-        decision="forced-controls"
+        decision="forced-controls-bullet"
         source="kit#195 (PR), Bullet"
         question="Was wird bei erzwungenen Farben aus den Bändern eines Bullet?"
         hint="In allen Spalten hat die Spur eine graue Kante, das Ziel ist ein Strich in Textfarbe und der Wert in Hervorhebung, wie im PR. Gefragt sind nur die Bänder für schwach und mittel."
@@ -200,7 +200,7 @@ export function ForcedControlsBoard() {
         {(cell) => <BulletCell {...cell} />}
       </DecisionBoard>
       <DecisionBoard
-        decision="forced-controls"
+        decision="forced-controls-frame"
         source="kit#195 (PR), AppFramePreview"
         question="Woraus bestehen die Platzhalter einer AppFramePreview bei erzwungenen Farben?"
         hint="Auf stage bleiben dort nur Rahmen und Kanten; Balken und Blöcke nehmen die Farbe des Grunds an."

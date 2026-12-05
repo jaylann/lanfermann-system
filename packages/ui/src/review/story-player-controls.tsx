@@ -1,7 +1,7 @@
 import "./story-player-controls.css";
 
 import { PlayIcon, RepeatIcon, SkipForwardIcon } from "@hugeicons/core-free-icons";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -109,7 +109,7 @@ function Bar({
             value={time}
             min={0}
             max={DURATION}
-            step={190}
+            step={100}
             largeStep={30_000}
             onValueChange={(value) => onTime(value)}
             className={cn(
@@ -252,7 +252,7 @@ const narrowOptions: DecisionOption[] = [
   {
     letter: "B",
     name: "Tasten oben",
-    note: "Erst die Tasten, darunter Zeit und Leiste; so liest sich die Reihe wie die breite, von links nach rechts.",
+    note: "Erst die Tasten, darunter Zeit und Leiste in voller Breite. Die Tastatur erreicht die Leiste weiter als Dritte, obwohl sie zuletzt steht.",
   },
 ];
 
@@ -261,13 +261,16 @@ function PressBoard() {
   const [times, setTimes] = useState<Record<string, number>>({});
   const [far, setFar] = useState(false);
   const [pressing, setPressing] = useState(false);
+  const letGo = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(letGo.current), []);
   const press = () => {
     const to = far ? START : FAR;
     // Held for a moment as a press on the trough holds the slider, then let go.
     setPressing(true);
     setTimes((old) => Object.fromEntries(Object.keys(old).map((key) => [key, to])));
     setFar(!far);
-    window.setTimeout(() => setPressing(false), 80);
+    window.clearTimeout(letGo.current);
+    letGo.current = window.setTimeout(() => setPressing(false), 80);
   };
   const timeOf = (id: string) => times[id] ?? (far ? FAR : START);
   return (

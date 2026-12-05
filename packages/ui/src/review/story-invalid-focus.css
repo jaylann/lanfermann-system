@@ -26,11 +26,12 @@
   --tw-shadow:
     0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 28%, transparent);
 }
+/* Dark Paper's danger halo is 0.15 (depth.css), so twice is 30%. */
 [data-decision="invalid-focus"]
   [data-mode="dark"][data-option="b"]
   input[data-invalid]:is(:focus, [data-review-focus]) {
   --tw-shadow:
-    0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 36%, transparent);
+    0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 30%, transparent);
 }
 
 /* C: with the focus the halo is the accent's, the edge stays danger. */

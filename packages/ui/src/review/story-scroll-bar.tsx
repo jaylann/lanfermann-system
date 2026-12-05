@@ -30,13 +30,13 @@ const options: DecisionOption[] = [
   {
     letter: "A",
     name: "Leise, bei Bedarf",
-    note: "Schmal, der Griff in Ruhe unsichtbar; in der Linienfarbe unter dem Zeiger, mit dem Fokus der Tastatur und beim Scrollen.",
+    note: "Wie gebaut (PR #188): schmal, der Griff in Ruhe unsichtbar; in der Linienfarbe unter dem Zeiger, mit dem Fokus der Tastatur und beim Scrollen. So zeigt auch ein Mac ohne Maus seine Balken.",
+    recommended: true,
   },
   {
     letter: "B",
     name: "Schmal, immer da",
-    note: "Schmal, der Griff immer in der Linienfarbe, wie der Balken eines Codeblocks.",
-    recommended: true,
+    note: "Schmal, der Griff immer in der Linienfarbe, wie der Balken eines Codeblocks. Der Zeiger findet ihn ohne Suchen, dafür steht er neben dem Verblassen, das schon sagt, dass mehr folgt.",
   },
   {
     letter: "C",

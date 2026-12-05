@@ -43,8 +43,10 @@
 }
 
 /*
- * What the browser replaces, replaced by hand. At zero specificity (`:where`), so an option's own
- * rule (`[data-decision="x"] [data-option="b"] … { … !important }`) wins over it.
+ * What the browser replaces, replaced by hand. At zero specificity (the whole selector inside
+ * `:where`), so an option's own rule (`[data-decision="x"] [data-option="b"] … { … !important }`)
+ * wins over it, and among these rules the later wins (a link over text). A kit utility marked
+ * `!` is important inside a cascade layer and beats them all; no part drawn here has one.
  *
  * - `color` is forced on HTML elements only: an SVG element keeps a colour set on itself, and
  *   takes the forced one only where it inherits it (measured).
@@ -59,7 +61,7 @@
     border-color: var(--fc-text);
   }
 
-  [data-forced-emulation] :where(*) {
+  :where([data-forced-emulation] *) {
     background-color: transparent !important;
     background-image: none !important;
     border-color: var(--fc-text) !important;
@@ -71,19 +73,19 @@
     scrollbar-color: auto !important;
   }
 
-  [data-forced-emulation] :where(*:not(svg, svg *)) {
+  :where([data-forced-emulation] *:not(svg, svg *)) {
     color: var(--fc-text) !important;
   }
 
-  [data-forced-emulation] :where(a:link, a:visited) {
+  :where([data-forced-emulation] :is(a:link, a:visited)) {
     color: var(--fc-link) !important;
   }
 
-  [data-forced-emulation] :where(:disabled) {
+  :where([data-forced-emulation] :disabled) {
     color: var(--fc-gray) !important;
   }
 
-  [data-forced-emulation] :where(input, textarea)::placeholder {
+  :where([data-forced-emulation] :is(input, textarea))::placeholder {
     color: var(--fc-gray) !important;
   }
 }
