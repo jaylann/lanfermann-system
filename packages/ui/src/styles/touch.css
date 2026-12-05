@@ -23,6 +23,12 @@
  * a fine pointer too), and each face takes its own press. Their row is a layer of its own
  * (`isolate`): without it the targets fall through to the dock's layer, under its raised face,
  * and take no press at all.
+ *
+ * That layer, the chips' `relative`, and the `relative` that lets the field's words win over a
+ * chip's cross where they meet apply only where the targets exist, on the two conditions below
+ * (`pointer-coarse:` and `in-data-[pointer=coarse]:`). At a fine pointer a box positioned or in
+ * a layer of its own would change how Chromium draws the chips and the field, and there is no
+ * target to gain from it.
  */
 @utility touch-target {
   @media (pointer: coarse) {

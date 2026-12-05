@@ -917,13 +917,16 @@ export function SearchDock({
                     }
                     onKeyDown={onInputKeyDown}
                     className={cn(
-                      // Positioned, and later than the chips: where a chip's cross reaches its
-                      // finger target into the words, the words win, so a tap at their start
-                      // puts the caret there instead of taking the filter away.
-                      "relative h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
+                      "h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
                       "placeholder:text-fg-muted placeholder:italic pointer-coarse:text-base",
                       // Alone in the field its text starts where the chips would.
                       "first:pl-0",
+                      // Positioned where a finger's targets are, and later than the chips: where
+                      // a chip's cross reaches its target into the words, the words win, so a
+                      // tap at their start puts the caret there instead of taking the filter
+                      // away. Not at a fine pointer, where positioned it is drawn a little
+                      // differently (touch.css).
+                      "in-data-[pointer=coarse]:relative pointer-coarse:relative",
                     )}
                   />
                 </div>
@@ -1106,10 +1109,11 @@ function QuickFilters({
         value={on}
         aria-label={label}
         data-slot="search-dock-quick"
-        // A layer of its own, so the chips' finger targets can lie under the chips (below).
-        // Without it their `-z-10` falls through to the dock's own layer (its `translate` makes
-        // one) and lies under the dock's raised face, where it takes no press at all.
-        className="isolate flex flex-wrap items-center gap-1 px-2 py-1.5"
+        // Where a finger's targets are, a layer of its own, so they can lie under the chips
+        // (below). Without it their `-z-10` falls through to the dock's own layer (its
+        // `translate` makes one) and lies under the dock's raised face, taking no press at all.
+        // Not at a fine pointer, where a layer of its own changes how the chips are drawn.
+        className="flex flex-wrap items-center gap-1 px-2 py-1.5 in-data-[pointer=coarse]:isolate pointer-coarse:isolate"
       >
         {quickFilters.map((token) => {
           const key = tokenKey(token);
@@ -1126,8 +1130,8 @@ function QuickFilters({
                 // 22px tall: a finger's 44px around it. Where the row wraps, a target reaches
                 // 7px into the line above, where this later chip would take the press on the
                 // face of the one above it; under the chips, every face takes its own press
-                // (touch.css).
-                "touch-target relative [&::after]:-z-10",
+                // (touch.css). Positioned only where the targets are, as the row is a layer.
+                "touch-target in-data-[pointer=coarse]:relative pointer-coarse:relative [&::after]:-z-10",
                 "cursor-default gap-1.5 text-fg-body transition-[background-color,color,box-shadow] spring-seat select-none",
                 "hover:bg-hover hover:text-fg hover:spring-snap",
                 "data-pressed:bg-surface data-pressed:depth-plug data-pressed:text-fg",

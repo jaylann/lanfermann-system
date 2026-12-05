@@ -1740,7 +1740,9 @@ Where small controls wrap, a later one's target reaches into the line above and 
 its neighbour's face. The quick filters of a `SearchDock` wrap, so they lay their targets under
 their faces: every face takes its own press, and the room between two lines goes to the lower
 one. A line then has less than 44px where another stands close below it; a gap wide enough for
-the whole target would be seen.
+the whole target would be seen. The layer and the positioning this takes exist only under a
+coarse pointer, where the targets are: at a fine pointer they would change how the chips are
+drawn.
 
 Every pattern and overlay holds at 390px without scrolling sideways. Look at a change on a real
 phone before calling it done: `bun run storybook:phone` serves the built workshop on the local
