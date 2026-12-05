@@ -546,7 +546,9 @@ function pngWidth(png: Buffer) {
  */
 async function standsStill(page: Page, visual: VisualParams) {
   const clip = await contentClip(page, visual);
-  return [{ label: "stands still", png: await page.screenshot({ clip, fullPage: wholePage === "shot" }) }];
+  return [
+    { label: "stands still", png: await page.screenshot({ clip, fullPage: wholePage === "shot" }) },
+  ];
 }
 
 function withWidth(tiles: { label: string; png: Buffer }[]): Tile[] {
