@@ -441,6 +441,76 @@ export const Cancelled: Story = {
   },
 };
 
+const finger = { pointerId: 2, pointerType: "touch", button: 0, isPrimary: true };
+
+/**
+ * Sends the touch event a browser sends beside a finger's pointer event. React reads the touch
+ * lists off the event, whatever its class; not every engine can build a `Touch` on a desktop, so
+ * the lists are set on a plain event.
+ */
+function touch(
+  type: "touchstart" | "touchend",
+  target: Element,
+  at: { clientX: number; clientY: number },
+) {
+  const point = { identifier: finger.pointerId, target, ...at };
+  const down = type === "touchstart" ? [point] : [];
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: down },
+    targetTouches: { value: down },
+    changedTouches: { value: [point] },
+  });
+  target.dispatchEvent(event);
+}
+
+/**
+ * A finger held on a card: the board lifts it, and no menu opens while it is held. Let go
+ * without moving, the card's menu opens. On the card's mark, which lifts nothing, the menu's own
+ * long press stays.
+ */
+export const LongPress: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
+    const mark = card?.querySelector<HTMLElement>("[data-selection-toggle]");
+    if (!card || !mark) throw new Error("The board has no card a3 with its mark.");
+    const menu = () => document.querySelector('[data-slot="context-menu-content"]');
+    // Past the board's long press (300 ms) and the menu's own (500 ms).
+    const hold = () => new Promise((resolve) => setTimeout(resolve, 600));
+    const box = card.getBoundingClientRect();
+    const at = { clientX: box.left + 30, clientY: box.top + 16 };
+    await step("held without moving, the card is lifted and no menu opens", async () => {
+      await fireEvent.pointerDown(card, { ...finger, ...at, buttons: 1 });
+      touch("touchstart", card, at);
+      await hold();
+      await expect(card).toHaveAttribute("data-carried");
+      await expect(menu()).toBeNull();
+    });
+    await step("let go without moving, the card's menu opens", async () => {
+      await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
+      touch("touchend", card, at);
+      await waitFor(() => expect(menu()).not.toBeNull());
+      await expect(card).toHaveAttribute("data-popup-open");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    });
+    await step("held on the mark, the menu opens by its own long press", async () => {
+      const dot = mark.getBoundingClientRect();
+      const on = { clientX: dot.left + dot.width / 2, clientY: dot.top + dot.height / 2 };
+      await fireEvent.pointerDown(mark, { ...finger, ...on, buttons: 1 });
+      touch("touchstart", mark, on);
+      await waitFor(() => expect(menu()).not.toBeNull());
+      await expect(card).not.toHaveAttribute("data-carried");
+      await fireEvent.pointerUp(mark, { ...finger, ...on, buttons: 0 });
+      touch("touchend", mark, on);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+    });
+  },
+};
+
 /** „Neu“ under a column writes a card in place; Enter makes it and opens the next one. */
 export const QuickAdd: Story = {
   render: () => <Demo view="liste" onChange={changes} />,

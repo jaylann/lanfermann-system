@@ -4,6 +4,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  type TouchEvent as ReactTouchEvent,
   useEffect,
   useRef,
   useState,
@@ -51,6 +52,13 @@ const NO_DRAG =
   "input, textarea, select, [contenteditable], a[href], [aria-haspopup='menu'], [data-no-drag], [data-selection-toggle], [data-slot='editable-name']";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
+
+/** The card a press on `target` lifts: none from what types or opens, none on its way out. */
+function cardToLift(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element) || target.closest(NO_DRAG)) return null;
+  const card = target.closest<HTMLElement>("[data-board-place]");
+  return card && !("leaving" in card.dataset) ? card : null;
+}
 
 /** Where carried cards are put down: their places' keys, the column they came from and go to. */
 export type BoardDrop = { keys: string[]; from: string; to: string; index: number };
@@ -771,10 +779,8 @@ export function useBoardDrag({
         return;
       }
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (!(event.target instanceof Element)) return;
-      if (event.target.closest(NO_DRAG)) return;
-      const card = event.target.closest<HTMLElement>("[data-board-place]");
-      if (!card || !row.contains(card) || "leaving" in card.dataset) return;
+      const card = cardToLift(event.target);
+      if (!card || !row.contains(card)) return;
       const key = card.dataset.boardPlace ?? "";
       session.current = {
         phase: "pressed",
@@ -902,5 +908,12 @@ export function useBoardDrag({
     /** Put inside the lane, which must be `relative`: the socket that shows where a card will land. */
     socket: socketNode,
     dragging: carry !== null,
+    /**
+     * Whether a touch that begins here is the board's: one finger on a card it can lift. Its long
+     * press lifts the card, and let go without moving opens the card's menu, so the card's
+     * `ContextMenuTrigger` must not run a long press of its own for it.
+     */
+    takesTouch: (event: ReactTouchEvent): boolean =>
+      enabled && event.touches.length === 1 && cardToLift(event.target) === event.currentTarget,
   };
 }
