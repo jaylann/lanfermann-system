@@ -49,6 +49,7 @@ const week = weekByHour(visits);
 /** Enquiries by district, for a figure of the page's own in the heat scale. */
 const districts = [
   { name: "Rosenheim", value: 42 },
+  { name: "Altötting", value: 26 },
   { name: "Traunstein", value: 17 },
   { name: "Miesbach", value: 9 },
   { name: "Ebersberg", value: 4 },
