@@ -223,6 +223,7 @@ export const EnglishNames: Story = {
  * there was a locale.
  */
 export const GermanWithoutProvider: Story = {
+  parameters: { locale: "own" },
   render: () => <Parts copy={german} />,
   play: async ({ canvas, userEvent, step }) => {
     await step("the dialog's way out is called Schließen", async () => {
@@ -470,7 +471,7 @@ export const EnglishPlainParts: Story = {
  * word as before they followed a locale.
  */
 export const GermanPlainParts: Story = {
-  parameters: { visual: { viewport: { width: 860, height: 720 } } },
+  parameters: { locale: "own", visual: { viewport: { width: 860, height: 720 } } },
   render: () => <PlainParts copy={plainGerman} />,
   play: async ({ canvas, canvasElement, step }) => {
     await step("the trail, the way on and their links are named in German", async () => {

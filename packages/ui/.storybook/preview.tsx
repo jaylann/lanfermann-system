@@ -29,9 +29,10 @@ const withGlobals: Decorator = (Story, context) => {
   root.dataset.density = globals.density ?? "compact";
   root.dataset.visual = JSON.stringify(context.parameters.visual ?? {});
   // Only English is provided: without a provider the parts speak German and sort as the
-  // machine does, which is what every story and its baseline picture shows.
+  // machine does, which is what every story and its baseline picture shows. A story that is
+  // about the locale itself says `parameters: { locale: "own" }` and is left as it is.
   const story =
-    globals.locale === "en" ? (
+    globals.locale === "en" && context.parameters.locale !== "own" ? (
       <LocaleProvider locale="en">
         <Story />
       </LocaleProvider>
@@ -69,7 +70,7 @@ const preview: Preview = {
         title: "Language",
         icon: "globe",
         items: [
-          { value: "de", title: "Deutsch" },
+          { value: "de", title: "Deutsch (ohne Provider)" },
           { value: "en", title: "English" },
         ],
         dynamicTitle: true,

@@ -54,7 +54,9 @@ In `packages/ui`, with a browser:
 | `bun run visual:baseline` | Draws them again and accepts the result as the new baseline              |
 | `bun run storybook:phone` | Serves the built workshop on the local network, for a real phone         |
 
-`test:stories` takes `VISUAL_BROWSER=chrome|webkit|firefox`, `SB_GROUND=ink` and `SB_MODE=dark`.
+`test:stories` takes `VISUAL_BROWSER=chrome|webkit|firefox`, `SB_GROUND=ink`, `SB_MODE=dark` and
+`SB_LOCALE=en` (every story under an English provider, drawn and checked by axe without its
+`play`).
 
 ### When a picture changes
 
