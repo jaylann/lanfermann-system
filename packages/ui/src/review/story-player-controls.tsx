@@ -1,3 +1,5 @@
+import "./story-player-controls.css";
+
 import { PlayIcon, RepeatIcon, SkipForwardIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useState } from "react";
 
@@ -11,8 +13,6 @@ import { Toggle } from "@/components/toggle/toggle";
 import { cn } from "@/lib/cn";
 
 import { DecisionBoard, type DecisionCell, type DecisionOption } from "./story-decision-board";
-
-import "./story-player-controls.css";
 
 /**
  * PR #186: the looks `PlayerControls` left pending. The component is not on stage, so the bar
