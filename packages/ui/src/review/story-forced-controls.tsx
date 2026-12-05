@@ -216,5 +216,5 @@ export function ForcedControlsBoard() {
 
 export const forcedControlsParameters = {
   layout: "padded",
-  visual: { viewport: { width: 1290, height: 1900 }, grounds: ["paper"] },
+  visual: { viewport: { width: 1290, height: 2100 }, grounds: ["paper"] },
 };

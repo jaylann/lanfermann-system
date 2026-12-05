@@ -350,7 +350,7 @@ export function PlayerControlsBoard() {
 export const playerControlsParameters = {
   layout: "padded",
   visual: {
-    viewport: { width: 1290, height: 2900 },
+    viewport: { width: 1290, height: 3300 },
     grounds: ["paper"],
     motion: [{ name: "press", click: "[data-replay]" }],
   },

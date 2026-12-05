@@ -128,5 +128,5 @@ export function ForcedChartsBoard() {
 
 export const forcedChartsParameters = {
   layout: "padded",
-  visual: { viewport: { width: 1290, height: 1400 }, grounds: ["paper"] },
+  visual: { viewport: { width: 1290, height: 1560 }, grounds: ["paper"] },
 };
