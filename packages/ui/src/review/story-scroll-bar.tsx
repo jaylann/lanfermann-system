@@ -1,3 +1,5 @@
+import "./story-scroll-bar.css";
+
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { SideNav, SideNavGroup, SideNavLink } from "@/components/side-nav/side-nav";
 
@@ -7,8 +9,6 @@ import {
   type DecisionOption,
   type OptionLetter,
 } from "./story-decision-board";
-
-import "./story-scroll-bar.css";
 
 /**
  * PR #188 (hub#1027): the scroll bar of a `ScrollFade`, which already fades where more waits.

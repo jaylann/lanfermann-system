@@ -1,3 +1,5 @@
+import "./story-table-divider.css";
+
 import { type ReactNode, type TransitionEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/button/button";
@@ -14,8 +16,6 @@ import {
 } from "@/components/table/table";
 
 import { DecisionBoard, type DecisionCell, type DecisionOption } from "./story-decision-board";
-
-import "./story-table-divider.css";
 
 /**
  * kit#170, PR #180: a row of a `TableBody live` that leaves fades, then the rows below glide up

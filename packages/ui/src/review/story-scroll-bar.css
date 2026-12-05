@@ -71,27 +71,27 @@
   overflow: hidden;
   border: 1px solid var(--lf-hairline);
   border-radius: calc(var(--radius-base) - 2px);
-  --bar-width: 11px;
-  --thumb-width: 6px;
-  --thumb-colour: transparent;
-  --track-colour: transparent;
-  --track-edge: transparent;
+  --review-bar-width: 11px;
+  --review-thumb-width: 6px;
+  --review-thumb-colour: transparent;
+  --review-track-colour: transparent;
+  --review-track-edge: transparent;
 }
 
 [data-decision="scroll-bar"] [data-review-bar-picture="thin"] {
-  --thumb-colour: var(--lf-line);
+  --review-thumb-colour: var(--lf-line);
 }
 
 [data-decision="scroll-bar"] [data-review-bar-picture^="system"] {
-  --bar-width: 15px;
-  --thumb-width: 7px;
-  --thumb-colour: color-mix(in srgb, var(--lf-text) 30%, transparent);
-  --track-colour: color-mix(in srgb, var(--lf-text) 3%, transparent);
-  --track-edge: color-mix(in srgb, var(--lf-text) 9%, transparent);
+  --review-bar-width: 15px;
+  --review-thumb-width: 7px;
+  --review-thumb-colour: color-mix(in srgb, var(--lf-text) 30%, transparent);
+  --review-track-colour: color-mix(in srgb, var(--lf-text) 3%, transparent);
+  --review-track-edge: color-mix(in srgb, var(--lf-text) 9%, transparent);
 }
 
 [data-decision="scroll-bar"] [data-review-bar-picture="system-hover"] {
-  --thumb-colour: color-mix(in srgb, var(--lf-text) 50%, transparent);
+  --review-thumb-colour: color-mix(in srgb, var(--lf-text) 50%, transparent);
 }
 
 [data-decision="scroll-bar"] [data-review-bar-picture="none"] [data-review-bar-track] {
@@ -128,18 +128,18 @@
 
 [data-decision="scroll-bar"] [data-review-bar-track] {
   position: relative;
-  width: var(--bar-width);
+  width: var(--review-bar-width);
   flex: none;
-  border-left: 1px solid var(--track-edge);
-  background-color: var(--track-colour);
+  border-left: 1px solid var(--review-track-edge);
+  background-color: var(--review-track-colour);
 }
 
 [data-decision="scroll-bar"] [data-review-bar-thumb] {
   position: absolute;
   top: 2px;
-  left: calc((var(--bar-width) - var(--thumb-width)) / 2);
-  width: var(--thumb-width);
+  left: calc((var(--review-bar-width) - var(--review-thumb-width)) / 2);
+  width: var(--review-thumb-width);
   height: 52%;
   border-radius: 999px;
-  background-color: var(--thumb-colour);
+  background-color: var(--review-thumb-colour);
 }

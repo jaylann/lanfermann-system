@@ -1,3 +1,5 @@
+import "./story-toolbar-narrow.css";
+
 import { useState } from "react";
 
 import { DatabaseView } from "@/components/database-view/database-view";
@@ -21,8 +23,6 @@ import {
   type DecisionOption,
   type OptionLetter,
 } from "./story-decision-board";
-
-import "./story-toolbar-narrow.css";
 
 /**
  * PR #196: on stage, in a 390px window the toolbar's search (`flex-1`, with no floor) is
