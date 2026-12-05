@@ -185,7 +185,14 @@ export type DatabaseViewSearchProps = {
   shortcut?: string;
 };
 
-/** Finds records by their title, their texts, and the names of their options and people. */
+/**
+ * Finds records by their title, their texts, and the names of their options and people.
+ *
+ * Below 40rem it takes what is left of its row, but not less than the 11rem it has in a wide
+ * window (or the whole row, where the row is narrower): where a row leaves it less, it goes to
+ * the next one. Without that floor it has no width of its own, stays on a row that has a few
+ * pixels left, and its parts stand outside it.
+ */
 export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchProps) {
   const { query, setQuery, visible } = useDatabaseView("DatabaseViewSearch");
   const { messages } = useLocale();
@@ -199,7 +206,7 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
       placeholder={words.searchPlaceholder}
       shortcut={shortcut}
       count={query.trim() ? words.found(visible.length) : undefined}
-      className={cn("w-44 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1", className)}
+      className={cn("w-44 max-sm:w-auto max-sm:min-w-[min(100%,11rem)] max-sm:flex-1", className)}
     />
   );
 }
@@ -485,7 +492,9 @@ export function DatabaseViewNew({
     <Button
       variant={variant}
       size="sm"
-      className={className}
+      // Below 40rem the search may take the rest of a row and leave „Neu“ to the next one alone:
+      // it then stands at that row's end, where it stood before. Beside the search the margin is 0.
+      className={cn("max-sm:ms-auto", className)}
       onClick={() => first && setDraft({ section: first.key, index: 0 })}
     >
       <Icon icon={Add01Icon} size={16} />
