@@ -53,6 +53,36 @@ export const Attached: Story = {
   ),
 };
 
+/**
+ * As a test, in a small phone's window (320px): the suggestions in the dock are rows wider than
+ * the window when written out in full. The dock keeps 8px off both edges and its rows shorten
+ * their text, rather than the dock reaching past the window's edge.
+ */
+export const AttachedNarrow: Story = {
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  render: () => (
+    <QuoteList
+      suggestions="attached"
+      defaultOpen
+      start={{ text: "mu", tokens: [{ key: "status", value: "offen" }] }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      const box = canvasElement.querySelector(dock)?.getBoundingClientRect();
+      if (!box) throw new Error("The dock is not drawn");
+      const rows = canvasElement.querySelectorAll('[data-slot="search-dock-item"]');
+      await expect(rows.length).toBeGreaterThan(0);
+      await expect(box.left).toBeGreaterThanOrEqual(7.5);
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth - 7.5);
+      for (const row of Array.from(rows)) {
+        await expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+      }
+    });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** One wash that glides from row to row (`highlight="travel"`): point at the rows. */
 export const Travelling: Story = {
   render: () => <QuoteList highlight="travel" defaultOpen start={{ text: "rei", tokens: [] }} />,

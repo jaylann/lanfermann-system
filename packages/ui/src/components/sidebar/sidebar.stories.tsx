@@ -428,6 +428,29 @@ export const MenuOpen: Story = {
   render: (args) => <Entries {...args} moreOpen />,
 };
 
+/**
+ * „Mehr“ beside a sidebar that stands in a phone's window, as a test (it runs at a phone's
+ * width): the menu has room on neither side of the entry, so it opens under it, inside the
+ * window, and the page does not scroll sideways.
+ */
+export const MenuOpenNarrow: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: (args) => <Entries {...args} moreOpen />,
+  play: async ({ canvasElement }) => {
+    const entry = canvasElement.querySelector('[data-slot="sidebar-menu"]');
+    if (!entry) throw new Error("The sidebar has no menu entry");
+    await waitFor(async () => {
+      const menu = document.querySelector('[data-slot="menu-content"]');
+      if (!menu) throw new Error("The menu is not open");
+      const sheet = menu.getBoundingClientRect();
+      await expect(sheet.left).toBeGreaterThanOrEqual(0);
+      await expect(sheet.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+      await expect(sheet.top).toBeGreaterThanOrEqual(entry.getBoundingClientRect().bottom);
+    });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** Inside the shell, beside a page. The button in the bar, or ⌘B, collapses it to its rail. */
 export const InShell: Story = {
   parameters: {

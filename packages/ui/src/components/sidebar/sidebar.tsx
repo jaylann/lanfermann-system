@@ -844,11 +844,15 @@ export type SidebarMenuProps = Omit<useRender.ComponentProps<"button">, "classNa
     current?: boolean;
   };
 
+/** How a menu that opens beside the sidebar avoids the window's edge: see `SidebarMenu`. */
+const MENU_BESIDE = { fallbackAxisSide: "end" } as const;
+
 /**
  * An entry that opens a menu beside the sidebar instead of leading somewhere: the places that
  * are needed now and then and would make the list too long ("Mehr"). A chevron at its end
  * points to where the menu opens. On the rail the menu opens from the symbol alone, and in the
- * drawer of a narrow window it opens below the entry.
+ * drawer of a narrow window it opens below the entry. So it does beside a sidebar that stands in
+ * a window with no room for the menu on either side (a specimen on a phone's page).
  *
  * Name it as what the menu holds, a noun, and put the places inside as `items`. What is needed
  * every day stays in the list as a `SidebarItem`.
@@ -905,12 +909,16 @@ export function SidebarMenu({
           </TooltipContent>
         </Tooltip>
         <MenuContent
-          // 8px to the sidebar's edge and 6px beyond it, and up by the sheet's own padding, so
-          // its first row stands level with the entry.
           side={drawer ? "bottom" : "right"}
           align="start"
-          sideOffset={drawer ? 4 : 14}
-          alignOffset={drawer ? 0 : -4}
+          // Beside the sidebar: 8px to its edge and 6px beyond it, and up by the sheet's own
+          // padding, so its first row stands level with the entry. Under the entry, in the
+          // drawer or where no side has room, it stands as any menu under its trigger.
+          sideOffset={({ side }) => (side === "top" || side === "bottom" ? 4 : 14)}
+          alignOffset={({ side }) => (side === "top" || side === "bottom" ? 0 : -4)}
+          // A standing sidebar takes most of a narrow window: the menu fits neither beside it
+          // nor on its other side, and would leave the window. It goes under the entry then.
+          collisionAvoidance={drawer ? undefined : MENU_BESIDE}
           // A place was chosen: the drawer has done its work. A press on the sheet itself, on a
           // group's name or on a row that is disabled chooses nothing.
           onClick={(event) => {

@@ -632,11 +632,15 @@ export function SearchDock({
           "relative h-[calc(var(--search-dock-field)+2px)] transition-[translate] spring-glide group-has-[[data-slot=action-bar]:not([data-open])]/dock-stack:translate-y-(--dock-stack-bar) motion-reduce:transition-none",
       )}
     >
+      {/* One column exactly as wide as the cell (`grid-cols-1`, `minmax(0, 1fr)`). An implicit
+          column would be `auto` and grow to the widest unbroken row inside (a suggestion's name
+          with its amount, a long chip), carrying the dock past the window's edge on a phone;
+          this way those rows shorten their text instead. */}
       <div
         ref={cell}
         data-slot="search-dock-cell"
         className={cn(
-          "absolute inset-x-2 mx-auto grid max-w-[38rem] dock-keyboard items-end *:col-start-1 *:row-start-1",
+          "absolute inset-x-2 mx-auto grid max-w-[38rem] dock-keyboard grid-cols-1 items-end *:col-start-1 *:row-start-1",
           stacked ? "bottom-0" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >

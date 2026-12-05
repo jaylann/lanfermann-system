@@ -664,7 +664,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   click pins (`active`); the keyboard follows the flow, node to flow to node. New figures
   re-form it on `settle`, stepped by hand so bars and flows move in the same frame: a flow
   that joins grows out of its nodes, one that leaves shrinks into them. Wider than its place,
-  it scrolls sideways. Its look (bar width, the gap beside a bar, label layout, the strength
+  it scrolls sideways, and the readout stays inside the chart's box: where its mark stands at
+  the box's edge or is scrolled out of sight, it stops at that edge (over the mark, if need
+  be), so it never widens a phone's page. Its look (bar width, the gap beside a bar, label layout, the strength
   of a flow, a column-by-column draw-in) is still to be picked from rendered options.
 
 ## Numbers and time
@@ -814,7 +816,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   without a referrer, and the initials of `name` stand until it has loaded or where it fails.
 - **Fields with something beside the text** (`InputGroup`, `NumberField`, `Combobox`, the date
   and time fields) are one socket: the wrapper wears the field and the input inside goes bare.
-  A press anywhere on it lands in the input.
+  A press anywhere on it lands in the input. In a row too narrow for it, it gives way as a plain
+  `Input` does: the bare input claims no width of its own, so two such fields side by side share
+  a phone's row instead of holding it open.
 - **Link** keeps link semantics and an underline; `quiet` takes the colour around it. A link is
   never drawn as a button: style an `<a>` with `buttonVariants()` for that. `row` is a row's name
   in a list or a table, the link that opens the row: in the text colour, underlined only under
@@ -1052,10 +1056,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   a tooltip, the first after the wait and its neighbours at once. The shell keeps whether it is
   open, a `SidebarTrigger` or ⌘B changes it, and a product that keeps the state in a cookie has
   the server draw the right width, so nothing moves on load. Subpages fold under their page,
-  a `SidebarMenu` opens more places beside the sidebar, and the workspace and the person above
-  and below are rows that open a `Menu` (`SidebarButton`). A workspace whose row is a brand
-  (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where the symbol
-  and the name stood and gives its place to the mark on the rail, the crossfade of
+  a `SidebarMenu` opens more places beside the sidebar (under its entry in the drawer, and
+  where a window is too narrow to hold the menu on either side), and the workspace and the
+  person above and below are rows that open a `Menu` (`SidebarButton`). A workspace whose row
+  is a brand (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where
+  the symbol and the name stood and gives its place to the mark on the rail, the crossfade of
   `SidebarBrand`, while the row keeps its look, its chevrons and its tooltip. On a narrow window
   the same content is a drawer from the left that can be swiped back.
 - **AppFramePreview** is a picture of an app on a ground: a sidebar, open or on its rail, with
@@ -1157,7 +1162,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   1 gefunden“), as one shape that changes, the dock's content cut to it while it fades; a press
   on the pill grows it back. A list is never filtered without saying so. Escape clears the
   words and, pressed again, closes. While the list is on its way the search symbol gives way to
-  the system's arc, and the count waits until the list has caught up.
+  the system's arc, and the count waits until the list has caught up. However narrow the window,
+  the dock keeps 8px off its sides: a suggestion too long for its row ends in an ellipsis rather
+  than widening the dock.
 - **DockStack** holds parts docked at the foot at the same time, from the top down: a
   `SearchDock` over an `ActionBar`. They stand 12px apart; when the bar rises the search moves
   up out of its way, and when it leaves the search comes back down into its place (`glide`).
