@@ -31,10 +31,18 @@ const pressedLook = {
  * a `Switch` is; one that is on and disabled is filled with the disabled text colour, its label
  * in the canvas colour. The selectors name both states of `data-disabled`, so they outweigh
  * every wash a key or a caller lays on a pressed key.
+ *
+ * A pressed key takes its colours itself (`forced-color-adjust: none`, as a highlighted list row
+ * and the calendar's focused day do): Chromium otherwise lays a Canvas plate behind forced text,
+ * and the label stood in a black box on the fill. With the adjustment off the key's own gloss and
+ * shade would come back, so they go, and its focus ring is drawn in the text colour.
  */
 const pressedForced = [
   "forced-colors:not-data-disabled:data-pressed:bg-[color:Highlight] forced-colors:not-data-disabled:data-pressed:text-[color:HighlightText]",
   "forced-colors:data-disabled:data-pressed:bg-[color:GrayText] forced-colors:data-disabled:data-pressed:text-[color:Canvas]",
+  "forced-colors:data-pressed:[forced-color-adjust:none] forced-colors:data-pressed:**:text-inherit!",
+  "forced-colors:data-pressed:bg-none! forced-colors:data-pressed:[box-shadow:none]!",
+  "forced-colors:data-pressed:focus-visible:outline-[color:CanvasText]",
 ].join(" ");
 
 export type ToggleProps<Value extends string = string> = Omit<

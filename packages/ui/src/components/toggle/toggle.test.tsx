@@ -14,10 +14,18 @@ const on = [
   "forced-colors:not-data-disabled:data-pressed:bg-[color:Highlight]",
   "forced-colors:not-data-disabled:data-pressed:text-[color:HighlightText]",
 ];
-/** On and disabled: the disabled text colour as the fill, the label in the canvas colour. */
+/**
+ * On and disabled: the disabled text colour as the fill, the label in the canvas colour. Either
+ * way the key takes its colours itself, past Chromium's plate behind forced text, without its
+ * own gloss and shade.
+ */
 const onDisabled = [
   "forced-colors:data-disabled:data-pressed:bg-[color:GrayText]",
   "forced-colors:data-disabled:data-pressed:text-[color:Canvas]",
+  "forced-colors:data-pressed:[forced-color-adjust:none]",
+  "forced-colors:data-pressed:bg-none!",
+  "forced-colors:data-pressed:[box-shadow:none]!",
+  "forced-colors:data-pressed:focus-visible:outline-[color:CanvasText]",
 ];
 
 describe("a toggle in forced colours, which drop the pressed colour and its shade", () => {
