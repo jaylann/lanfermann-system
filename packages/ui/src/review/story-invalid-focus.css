@@ -1,0 +1,35 @@
+/*
+ * kit#192: the three ways an invalid field could show the keyboard's focus. Each overrides the
+ * field's outer shadow (`--tw-shadow`, which `depth-field-invalid` sets) and keeps its two
+ * layers, so the change still transitions. `[data-review-focus]` draws a field as focused.
+ */
+[data-decision="invalid-focus"] input[data-invalid] {
+  transition-property: box-shadow;
+  transition-timing-function: var(--ease-spring-snap);
+  transition-duration: var(--transition-duration-spring-snap);
+}
+
+/* A: at rest only the edge; the halo opens with the focus. */
+[data-decision="invalid-focus"] [data-option="a"] input[data-invalid] {
+  --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 0 var(--depth-field-halo-danger);
+}
+[data-decision="invalid-focus"] [data-option="a"] input[data-invalid]:is(:focus, [data-review-focus]) {
+  --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger);
+}
+
+/* B: rest as today; with the focus a 2px edge and the halo at twice its strength. */
+[data-decision="invalid-focus"] [data-option="b"] input[data-invalid]:is(:focus, [data-review-focus]) {
+  --tw-shadow:
+    0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 28%, transparent);
+}
+[data-decision="invalid-focus"]
+  [data-mode="dark"][data-option="b"]
+  input[data-invalid]:is(:focus, [data-review-focus]) {
+  --tw-shadow:
+    0 0 0 2px var(--lf-danger), 0 0 0 4px color-mix(in srgb, var(--lf-danger) 36%, transparent);
+}
+
+/* C: with the focus the halo is the accent's, the edge stays danger. */
+[data-decision="invalid-focus"] [data-option="c"] input[data-invalid]:is(:focus, [data-review-focus]) {
+  --tw-shadow: 0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo);
+}
