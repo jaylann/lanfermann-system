@@ -1,8 +1,15 @@
 /**
  * What the marks of a chart become in forced colours (a contrast theme of Windows). There the
  * browser paints every `background-color` in the system's Canvas, so a mark that is a filled
- * box is gone unless it says what it becomes. The rule is in DESIGN.md („Charts“); every chart
- * reads its classes from here, and a test holds each of them to it (`forced-colors.test.tsx`).
+ * box is gone unless it says what it becomes. The rule is in DESIGN.md („Charts“).
+ *
+ * The recipes of the charts' marks are here. A few classes stand where they belong instead: the
+ * fill in a trough (`troughFill`, `internal/trough.ts`), the fill of a `Meter`, which has to
+ * outweigh its tone's class, and the custom properties a chart sets for its parts (the gap in a
+ * stack, `--chart-gap`; the wash under a line, `--series`); a `Sankey`'s are a block in
+ * `sankey.css`. `forced-colors.test.tsx` builds every class of these recipes, and every
+ * `forced-colors:` class the charts draw at rest, with Tailwind, and holds each to the
+ * declarations it must make; the Sankey's block it reads from the stylesheet.
  *
  * Every class stands behind `forced-colors:`, so nothing changes where colours are not forced.
  * System colours only. Server-safe.
@@ -17,10 +24,10 @@
  *   No system colour carries that many, so the mark keeps its own and takes a 1px edge of the
  *   text colour inside its box, which reads on any Canvas.
  */
-export type ForcedInk = "text" | "quiet" | "kept";
+export type MarkInk = "text" | "quiet" | "kept";
 
 /** How a mark is told apart where a chart has one series (`text`) or several (`kept`). */
-export function forcedInkOf(several: boolean): ForcedInk {
+export function markInkOf(several: boolean): MarkInk {
   return several ? "kept" : "text";
 }
 
@@ -28,19 +35,39 @@ export function forcedInkOf(several: boolean): ForcedInk {
  * A mark that is a filled box. The fills are important: a mark's colour is an inline style,
  * which a class alone would lose to.
  */
-export const forcedInk: Record<ForcedInk, string> = {
+export const forcedBox: Record<MarkInk, string> = {
   text: "forced-colors:bg-[CanvasText]!",
   quiet: "forced-colors:bg-[GrayText]!",
   kept: "forced-colors:forced-color-adjust-none forced-colors:outline forced-colors:-outline-offset-1 forced-colors:outline-[CanvasText]",
 };
 
+/** A column that keeps its colour, edged at its value's end: above zero, and below it. */
+const keptColumn = {
+  above:
+    "forced-colors:forced-color-adjust-none forced-colors:border-t forced-colors:border-[CanvasText]",
+  below:
+    "forced-colors:forced-color-adjust-none forced-colors:border-b forced-colors:border-[CanvasText]",
+};
+
+/**
+ * A column of a bar chart, above zero or `below` it. One that keeps its colour is edged only at
+ * its value's end, the top above zero and the bottom below: several series leave a column 2px
+ * wide on a phone (three of them over 24 months), and an edge on both sides would be all of it.
+ * The room between columns parts them already; their other end is cut by zero. The edge is a
+ * border, which can take one side, inside the column's box.
+ */
+export function forcedColumn(ink: MarkInk, below: boolean): string {
+  if (ink !== "kept") return forcedBox[ink];
+  return below ? keptColumn.below : keptColumn.above;
+}
+
 /**
  * A mark that is a line 2px high (the key of a line in a legend or a readout). An edge inside
  * it would be all of it, so one that keeps its colour has none, as the line it stands for.
  */
-export const forcedLineInk: Record<ForcedInk, string> = {
-  text: forcedInk.text,
-  quiet: forcedInk.quiet,
+export const forcedKeyLine: Record<MarkInk, string> = {
+  text: forcedBox.text,
+  quiet: forcedBox.quiet,
   kept: "forced-colors:forced-color-adjust-none",
 };
 
@@ -48,14 +75,14 @@ export const forcedLineInk: Record<ForcedInk, string> = {
  * A line drawn in SVG, which keeps the colour it was written in: one that is the only thing
  * drawn would vanish on a Canvas its colour was not chosen for. Several lines keep theirs.
  */
-export const forcedStroke: Record<ForcedInk, string | undefined> = {
+export const forcedStroke: Record<MarkInk, string | undefined> = {
   text: "forced-colors:stroke-[CanvasText]!",
   quiet: "forced-colors:stroke-[GrayText]!",
   kept: undefined,
 };
 
 /** An area in SVG, filled in its line's colour. */
-export const forcedFill: Record<ForcedInk, string | undefined> = {
+export const forcedFill: Record<MarkInk, string | undefined> = {
   text: "forced-colors:fill-[CanvasText]!",
   quiet: "forced-colors:fill-[GrayText]!",
   kept: undefined,
@@ -75,6 +102,18 @@ export const forcedBand =
 export const forcedPointer = "forced-colors:bg-[Highlight]";
 
 /**
+ * The dot on a line where the pointer stands. Its ring of the ground is a shadow, which forced
+ * colours drop, so a dot in its line's colour would be lost in the line: where that colour is
+ * forced, the dot is the system's highlight, as what the pointer is on. A dot that keeps its
+ * colour keeps its edge, and its ring (`forcedDotRing`).
+ */
+export const forcedPointerDot: Record<MarkInk, string> = {
+  text: "forced-colors:bg-[Highlight]!",
+  quiet: "forced-colors:bg-[Highlight]!",
+  kept: forcedBox.kept,
+};
+
+/**
  * The ring of the ground around a dot, which keeps it clear of a line it crosses. A dot that
  * keeps its colour keeps the ring too, so the ring is the system's ground there.
  */
@@ -86,6 +125,34 @@ export const forcedDotRing = "forced-colors:ring-[Canvas]";
  */
 export const forcedCurrent =
   "forced-colors:data-current:outline-offset-1 forced-colors:data-current:outline-[Highlight]";
+
+/**
+ * The row being read (`data-current`) in a chart of rows (a `Dumbbell`): its wash is a
+ * background, which the system's ground replaces, so it is edged in the system's highlight.
+ */
+export const forcedCurrentRow =
+  "forced-colors:data-current:outline forced-colors:data-current:-outline-offset-1 forced-colors:data-current:outline-[Highlight]";
+
+/**
+ * A cell of a strip of states (a `Tracker`). It keeps its status colour between two rules of
+ * the system's text colour, above and below: the strip reads as a band on any Canvas, and a
+ * cell without data as a gap in it. Not an edge all round, as other marks that keep their
+ * colour take: a strip of ninety days leaves a cell 3px wide on a phone, and the edge would be
+ * all of it. The cell being read wears the system's highlight.
+ */
+export const forcedStripCell =
+  "forced-colors:forced-color-adjust-none forced-colors:border-y forced-colors:border-[CanvasText] forced-colors:data-current:border-[Highlight]";
+
+/**
+ * A wash under a row's name (a `BarList` of `variant="wash"`). As a fill in a trough it would
+ * be the system's highlight, and the name over it in the text colour would not be read (white
+ * on cyan in High Contrast Black, about 1.5:1); text in the highlight's own text colour would
+ * vanish where the name runs past the wash. So the wash is only an edge in the highlight, and
+ * the name stands on the system's ground. Merged after `troughFill` with `cn()`, it takes the
+ * place of the trough's fill.
+ */
+export const forcedWash =
+  "forced-colors:bg-transparent forced-colors:outline forced-colors:-outline-offset-1 forced-colors:outline-[Highlight]";
 
 /** A square that stands for nothing (a hidden series, a day without a count): only its edge. */
 export const forcedEmpty = "forced-colors:outline forced-colors:-outline-offset-1";

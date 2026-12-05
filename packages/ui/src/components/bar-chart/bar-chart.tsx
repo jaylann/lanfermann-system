@@ -13,7 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { forcedBand, forcedInk, forcedInkOf } from "@/internal/chart/forced-colors";
+import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
@@ -169,8 +169,9 @@ export function BarChart<Row>({
         ? "var(--lf-series-1)"
         : "var(--lf-text)"
       : seriesPaintOf(entry.color, series.indexOf(entry)).fill;
-  // In forced colours one series is the text colour; several keep theirs, each with an edge.
-  const ink = forcedInkOf(series.length > 1);
+  // In forced colours one series is the text colour; several keep theirs, each with an edge
+  // (a column only at its value's end, `forcedColumn`).
+  const ink = markInkOf(series.length > 1);
   const nameOf = (row: Row) => {
     if (categoryLabel) return categoryLabel(row);
     const raw = (row as Record<string, unknown>)[x];
@@ -334,7 +335,7 @@ export function BarChart<Row>({
           drawIn && !negative && "chart-rise",
           // Parts of a stack are divided by a gap of the ground, not an outline.
           gap && "shadow-[0_-2px_0_0_var(--chart-gap)]",
-          forcedInk[ink],
+          forcedColumn(ink, negative),
         )}
         style={
           {

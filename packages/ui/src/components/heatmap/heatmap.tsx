@@ -22,7 +22,7 @@ import {
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { useAmount } from "@/internal/chart/amount";
 import { type Calendar, calendar, dayKey } from "@/internal/chart/cells";
-import { forcedCurrent, forcedInk } from "@/internal/chart/forced-colors";
+import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
 import { Readout } from "@/internal/chart/readout";
 import { pointLabel, type TimeValue, toTime } from "@/internal/chart/time";
 import { cn } from "@/lib/cn";
@@ -353,7 +353,7 @@ export function Heatmap({
                       "rounded-[3px] outline-offset-1 data-current:outline-2 data-current:outline-fg",
                       // In forced colours a day keeps its step's colour inside an edge, and
                       // the day being read wears the system's highlight.
-                      forcedInk.kept,
+                      forcedBox.kept,
                       forcedCurrent,
                       drawIn && "chart-cell-in",
                     )}

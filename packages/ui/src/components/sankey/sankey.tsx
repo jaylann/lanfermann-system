@@ -17,7 +17,7 @@ import {
 
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
-import { type ForcedInk, forcedInkOf } from "@/internal/chart/forced-colors";
+import { type MarkInk, markInkOf } from "@/internal/chart/forced-colors";
 import { chartFormat, shareOptions } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { SIZE } from "@/internal/chart/path";
@@ -330,7 +330,7 @@ export function Sankey({
   const inText = (node: LaidNode<Node>) => node.node.color === undefined && tone === "neutral";
   // In forced colours a node of the chart's one hue is the system's text colour; one that
   // names a colour keeps it, with an edge, and the swatch of its flow does the same.
-  const inkOf = (node: LaidNode<Node>): ForcedInk => forcedInkOf(node.node.color !== undefined);
+  const inkOf = (node: LaidNode<Node>): MarkInk => markInkOf(node.node.color !== undefined);
   const endsOf = (link: LaidLink) => ({
     source: nodeAt.get(link.from)!,
     target: nodeAt.get(link.to)!,

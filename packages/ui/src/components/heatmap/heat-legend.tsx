@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 
 import { heatStepColor, heatSteps, type HeatTone } from "@/components/heatmap/heat-scale";
-import { forcedInk } from "@/internal/chart/forced-colors";
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -41,7 +41,7 @@ export function HeatLegend({ labels, tone = "accent", className, ...props }: Hea
         <span
           key={step}
           data-slot="heat-legend-step"
-          className={cn("size-3 rounded-[3px]", forcedInk.kept)}
+          className={cn("size-3 rounded-[3px]", forcedBox.kept)}
           style={{ backgroundColor: heatStepColor(step, tone) }}
         />
       ))}

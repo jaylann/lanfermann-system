@@ -13,7 +13,7 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { forcedBand, forcedInk, forcedRule } from "@/internal/chart/forced-colors";
+import { forcedBand, forcedBox, forcedRule } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -426,7 +426,7 @@ export function Waterfall({
                   <span
                     className={cn(
                       "relative block h-full max-w-6 min-w-0 flex-1 transition-[clip-path] spring-glide motion-reduce:transition-none",
-                      forcedInk.text,
+                      forcedBox.text,
                     )}
                     style={{
                       backgroundColor: colorOf(bar),

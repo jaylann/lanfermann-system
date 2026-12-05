@@ -16,13 +16,14 @@ import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import {
   forcedBand,
+  forcedBox,
   forcedDotRing,
-  type ForcedInk,
-  forcedInk,
-  forcedInkOf,
   forcedPointer,
+  forcedPointerDot,
   forcedRule,
   forcedStroke,
+  type MarkInk,
+  markInkOf,
 } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
@@ -262,8 +263,8 @@ export function TimeSeriesChart<Row>({
   };
   // In forced colours a period to compare with is the system's grey, one series its text
   // colour, and several keep their own.
-  const inkOf = (entry: TimeSeriesChartSeries<Row>): ForcedInk =>
-    entry.kind === "comparison" ? "quiet" : forcedInkOf(main.length > 1);
+  const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
+    entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
   // Comparison first, so the news is drawn over the context.
@@ -712,8 +713,12 @@ export function TimeSeriesChart<Row>({
                             reached ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
                           )}
                         />
+                        {/* Grown, it is the pointer's dot, and in forced colours inked as one. */}
                         <span
-                          className={cn("absolute inset-0 rounded-full", forcedInk[inkOf(entry)])}
+                          className={cn(
+                            "absolute inset-0 rounded-full",
+                            (reached ? forcedPointerDot : forcedBox)[inkOf(entry)],
+                          )}
                           style={{ backgroundColor: colorOf(entry) }}
                         />
                       </span>
@@ -742,11 +747,12 @@ export function TimeSeriesChart<Row>({
                     style={laneAt(activeX, up(number))}
                   >
                     {/* A flat dot with a ring of the ground, so it stays clear where it
-                        crosses another line (Justin, 2026-11-20). */}
+                        crosses another line (Justin, 2026-11-20). Forced colours drop the ring:
+                        there a dot on a line of a forced colour is the highlight. */}
                     <span
                       className={cn(
                         "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
-                        forcedInk[inkOf(entry)],
+                        forcedPointerDot[inkOf(entry)],
                         forcedDotRing,
                       )}
                       style={{ backgroundColor: colorOf(entry) }}

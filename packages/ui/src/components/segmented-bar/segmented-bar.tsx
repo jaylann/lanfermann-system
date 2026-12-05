@@ -2,7 +2,7 @@
 
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 
-import { forcedInk } from "@/internal/chart/forced-colors";
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { chartFormat } from "@/internal/chart/format";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
@@ -151,7 +151,7 @@ export function SegmentedBar({
                 // part; the 2px gap, the system's ground, is what divides two parts.
                 className={cn(
                   "absolute inset-0 transition-[clip-path,opacity] spring-settle data-quiet:opacity-35",
-                  forcedInk.kept,
+                  forcedBox.kept,
                 )}
                 style={{
                   backgroundColor: paintOf(part).fill,
@@ -189,7 +189,7 @@ export function SegmentedBar({
               )}
             >
               <span
-                className={cn("size-2.5 shrink-0 rounded-[3px]", forcedInk.kept)}
+                className={cn("size-2.5 shrink-0 rounded-[3px]", forcedBox.kept)}
                 style={{ backgroundColor: paintOf(part).fill }}
               />
               {part.item.name}

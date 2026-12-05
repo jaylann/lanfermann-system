@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 
 import { cn } from "@/lib/cn";
 
-import { forcedEmpty, type ForcedInk, forcedInk, forcedLineInk } from "./forced-colors";
+import { forcedBox, forcedEmpty, forcedKeyLine, type MarkInk } from "./forced-colors";
 
 export type ReadoutRow = {
   key: string;
@@ -21,14 +21,14 @@ export type ReadoutRow = {
    * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
    * colour and an edge (`kept`) unless the chart says more; a `transparent` one stays unseen.
    */
-  forced?: ForcedInk;
+  forced?: MarkInk;
 };
 
 /** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */
 function forcedMark(row: ReadoutRow): string | undefined {
   if (row.mark === "empty") return forcedEmpty;
   if (row.color === "transparent") return undefined;
-  return (row.mark === "line" ? forcedLineInk : forcedInk)[row.forced ?? "kept"];
+  return (row.mark === "line" ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
 }
 
 type Content = { title: string; rows: readonly ReadoutRow[] };

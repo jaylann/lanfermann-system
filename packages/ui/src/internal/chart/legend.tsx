@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 
-import { forcedEmpty, type ForcedInk, forcedInk, forcedLineInk } from "./forced-colors";
+import { forcedBox, forcedEmpty, forcedKeyLine, type MarkInk } from "./forced-colors";
 
 export type LegendItem = {
   key: string;
@@ -16,7 +16,7 @@ export type LegendItem = {
    * What the mark becomes in forced colours, as the chart's own marks of this series do. A
    * legend names several series, so it keeps its colour (`kept`) unless the chart says more.
    */
-  forced?: ForcedInk;
+  forced?: MarkInk;
 };
 
 /**
@@ -47,7 +47,7 @@ export function ChartLegend({
       {items.map((item) => {
         const forced = item.hidden
           ? item.mark === "swatch" && forcedEmpty
-          : (item.mark === "line" ? forcedLineInk : forcedInk)[item.forced ?? "kept"];
+          : (item.mark === "line" ? forcedKeyLine : forcedBox)[item.forced ?? "kept"];
         const mark = (
           <span
             aria-hidden

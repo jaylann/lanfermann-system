@@ -165,12 +165,18 @@
     }
   }
 
-  /* The rings of the keyboard, around a node and along a flow. */
+  /*
+   * The rings of the keyboard, around a node and along a flow. The flow the keyboard is on is
+   * lit, and so already edged in 2px of the highlight: its ring is wider and dashed over that
+   * edge, or it would add nothing.
+   */
   [data-slot="sankey-node-ring"] {
     outline-color: Highlight;
   }
   [data-slot="sankey-ring"] {
     stroke: Highlight;
+    stroke-width: 4px;
+    stroke-dasharray: 6px 4px;
   }
 
   /*

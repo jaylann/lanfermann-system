@@ -1,11 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-import {
-  forcedFill,
-  type ForcedInk,
-  forcedInk,
-  forcedStroke,
-} from "@/internal/chart/forced-colors";
+import { forcedBox, forcedFill, forcedStroke, type MarkInk } from "@/internal/chart/forced-colors";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
 import { extent, share } from "@/internal/chart/scale";
@@ -97,7 +92,7 @@ export function Sparkline({
   const last = lastIndex === -1 ? null : points[lastIndex]!;
   const base = 1 - Math.min(1, Math.max(0, share(Math.max(domain[0], 0), domain)));
   const color = named === undefined ? colors[tone] : seriesPaint(named).fill;
-  const ink: ForcedInk = (named ?? tone) === "muted" ? "quiet" : "text";
+  const ink: MarkInk = (named ?? tone) === "muted" ? "quiet" : "text";
 
   const box = (children: ReactNode, mask?: string) => (
     <svg
@@ -150,7 +145,7 @@ export function Sparkline({
           <span
             className={cn(
               "absolute right-0 bottom-0 size-1.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
-              forcedInk[ink],
+              forcedBox[ink],
             )}
             style={{ backgroundColor: color }}
           />

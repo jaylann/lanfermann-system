@@ -20,7 +20,7 @@ import {
   heatStepTextColor,
 } from "@/components/heatmap/heat-scale";
 import { useAmount } from "@/internal/chart/amount";
-import { forcedCurrent, forcedInk } from "@/internal/chart/forced-colors";
+import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -339,7 +339,7 @@ export function HeatGrid({
             <span
               className={cn(
                 "size-2.5 shrink-0 rounded-[3px]",
-                readValue === null ? "border border-dashed border-line" : forcedInk.kept,
+                readValue === null ? "border border-dashed border-line" : forcedBox.kept,
               )}
               style={
                 readValue === null
@@ -430,7 +430,7 @@ export function HeatGrid({
                     "outline-offset-1 data-current:outline-2 data-current:outline-fg",
                     // In forced colours a cell keeps its step's colour, and the text chosen
                     // for it, inside an edge; one that cannot be counted keeps its dashes.
-                    value === null ? "border border-dashed border-line" : forcedInk.kept,
+                    value === null ? "border border-dashed border-line" : forcedBox.kept,
                     forcedCurrent,
                     drawIn && "chart-cell-in",
                   )}
