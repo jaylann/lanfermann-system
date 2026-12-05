@@ -6,6 +6,38 @@ import { fitName } from "@/components/attachment/kinds";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
+import { cachedMeasure } from "./measure-cache";
+
+/** The computed properties a drawn width depends on, besides the text. */
+const drawingProperties = [
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-stretch",
+  "font-variant-caps",
+  "font-variant-numeric",
+  "font-variant-ligatures",
+  "font-feature-settings",
+  "font-variation-settings",
+  "font-kerning",
+  "letter-spacing",
+  "word-spacing",
+  "text-transform",
+];
+
+/**
+ * How a text is drawn, as one string a kept width holds for: its computed font and the zoom,
+ * which rounds widths anew. A style read, which lays nothing out the way a width read after a
+ * write does.
+ */
+function drawingOf(style: CSSStyleDeclaration): string {
+  return JSON.stringify([
+    ...drawingProperties.map((name) => style.getPropertyValue(name)),
+    window.devicePixelRatio,
+  ]);
+}
+
 export type MiddleTruncateProps = Omit<ComponentProps<"span">, "children"> & {
   /** The whole text, as it is read out: „Angebot_Kowalski_Herbst.pdf“. */
   text: string;
@@ -34,33 +66,61 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
     if (!box || !measuring) return;
     let live = true;
     let frame = 0;
+    // Measured on the page by an unseen copy in the text's own font: measured on a canvas,
+    // the cuts left gaps of up to two letters. Layout pixels, so a part that is still
+    // growing in measures at its real size. Each width is kept (`cachedMeasure`): beside a
+    // column that eases open the room changes in every frame, and each new measure is a layout.
+    const measure = (each: string) => {
+      measuring.textContent = each;
+      return measuring.offsetWidth;
+    };
+    const widths = cachedMeasure(measure);
+    const style = getComputedStyle(measuring);
     const fit = () => {
-      // Measured on the page by an unseen copy in the text's own font: measured on a canvas,
-      // the cuts left gaps of up to two letters. Layout pixels, so a part that is still
-      // growing in measures at its real size.
-      const measure = (each: string) => {
-        measuring.textContent = each;
-        return measuring.offsetWidth;
-      };
       // The room is the whole text's width where it fits, so the whole text is checked against
       // it as it is; a cut keeps a pixel to spare, since a width is read rounded.
       const width = box.clientWidth;
-      setShown(measure(text) <= width ? text : fitName(text, width - 1, measure, keep));
+      // Not drawn (under `display: none`): nothing can be measured, and a width of 0 must not
+      // be kept. The observer reports again once the box has a size.
+      if (box.getClientRects().length === 0) {
+        setShown(text);
+        return;
+      }
+      // Read after the room, so a frame lays out once for both.
+      widths.drawnWith(drawingOf(style));
+      // The whole text is measured afresh: with no pixel to spare, a width rounded at another
+      // place on the page could keep a name cut that fits. The cuts' widths are kept.
+      setShown(measure(text) <= width ? text : fitName(text, width - 1, widths.measure, keep));
     };
     fit();
     // A new room is fitted in the next frame, not while the observer reports it: the cut it
     // renders would be a change of layout inside the report.
-    const observer = new ResizeObserver(() => {
+    const refit = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(fit);
-    });
+    };
+    const observer = new ResizeObserver(refit);
     observer.observe(box);
-    // The web font changes every width.
-    void document.fonts?.ready.then(() => live && fit());
+    // The web font changes every width while the computed font stays as it was, so its arrival
+    // drops the kept widths: the font still on its way when the text is first drawn (`ready`),
+    // and a face first asked for later, another weight or subset of letters (`loadingdone`).
+    if (document.fonts && document.fonts.status !== "loaded") {
+      void document.fonts.ready.then(() => {
+        if (!live) return;
+        widths.clear();
+        fit();
+      });
+    }
+    const fontsLoaded = () => {
+      widths.clear();
+      refit();
+    };
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
     return () => {
       live = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", fontsLoaded);
     };
   }, [text, keep]);
   return (
