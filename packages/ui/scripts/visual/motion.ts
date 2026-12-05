@@ -417,8 +417,14 @@ function installRecorder() {
       for (const animation of document.getAnimations()) note(animation);
       for (const [element, track] of rec.tracks) {
         const box = element.isConnected ? element.getBoundingClientRect() : null;
-        // Gone, or hidden with no box (a closed popup kept in the page): not a place it jumped to.
-        if (!box || (box.width === 0 && box.height === 0)) {
+        // Gone, hidden with no box (a closed popup kept in the page), or not seen at all (faded
+        // to nothing or `visibility: hidden`, itself or a parent): where it is then is no place
+        // it jumped to. A bar that fades out and is put back at its start unseen is no snap.
+        const unseen =
+          !box ||
+          (box.width === 0 && box.height === 0) ||
+          !element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        if (unseen) {
           track.samples.push(null);
           continue;
         }
