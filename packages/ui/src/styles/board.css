@@ -145,7 +145,8 @@
 @media (prefers-reduced-motion: reduce) {
   [data-board-place],
   [data-board-tail],
-  [data-slot="database-view-socket"] {
+  [data-slot="database-view-socket"],
+  [data-slot="database-view-carry-count"] {
     transition-property: opacity;
   }
   [data-slot="database-view-carry-card"] {
