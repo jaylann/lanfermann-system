@@ -13,7 +13,8 @@ written down in [`packages/ui/DESIGN.md`](packages/ui/DESIGN.md).
   composition, [Hugeicons](https://hugeicons.com) for icons.
   - **Storybook** (inside the package) is the workshop: every component, the foundations
     (grounds, type, depth, motion, icons) and whole-screen patterns.
-  - `scripts/visual/capture.ts` takes screenshots, state strips and motion strips of every story.
+  - `scripts/visual/capture.ts` takes screenshots, state strips and motion strips of every story;
+    `scripts/visual/motion.ts` plays every declared motion in real time and measures it.
   - Every story is also a test (accessibility, and a `play` function for its keyboard path), and
     its picture is compared with a committed baseline.
 - **`packages/slides`** — `@lanfermann/slides`, the command-line tool that checks, previews,
@@ -36,6 +37,7 @@ bun run storybook                  # the workshop, http://127.0.0.1:6006
 | `bun run storybook`               | Storybook dev server on port 6006                            |
 | `bun run build-storybook`         | Static Storybook in `packages/ui/storybook-static`           |
 | `bun run shots`                   | Screenshots of every story into `packages/ui/.visual`        |
+| `bun run motion`                  | Measures every story's motion (frames, curves, reduced)      |
 | `bun run dev`                     | Library in watch mode + docs dev server                      |
 | `bun run build`                   | Build library, then docs                                     |
 | `bun run gen:motion`              | Regenerate the spring CSS from `src/motion/springs.ts`       |

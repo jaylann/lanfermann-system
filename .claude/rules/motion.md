@@ -59,3 +59,5 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
   opacity may still change.
 - Every animated component declares its transitions in `parameters.visual.motion`, and the frame
   strip is looked at: the midpoint must look intentional, and nothing may leave its container.
+  `bun run motion` measures them (`visual-verification.md`): run it with `--reduce` and
+  `--interrupt` too before calling a motion done.

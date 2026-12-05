@@ -47,6 +47,27 @@ Then Read the PNGs it lists (`.visual/sheets/*.png`, or one shot under `.visual/
   with `visual-baseline/`; `bun run visual:baseline` accepts a meant change. Both need Docker.
 - `scripts/visual/compare.ts --baseline <dir> --current <dir>` diffs any two capture folders.
 
+## Measuring motion
+
+A frame strip shows how a motion looks; `scripts/visual/motion.ts` (`bun run motion`) says how it
+ran. It plays every `parameters.visual.motion` spec of a static build in real time in Chromium
+and lists, per motion, the frames over 50ms, long animation frames, layout shift, every animation
+with its property, duration and spring, and flags: a layout property transitioned, a curve or
+duration off the spring table, a keyframe animation, a part that snaps or jumps.
+
+```bash
+cd packages/ui
+bun run build-storybook
+node scripts/visual/motion.ts --only tabs              # .visual/motion-audit/light.json and .txt
+node scripts/visual/motion.ts --only tabs --reduce     # what still moves under reduced motion
+node scripts/visual/motion.ts --only tabs --interrupt  # turned round 90ms in
+```
+
+- `--specs file.json` measures a motion no story declares (`{ "<story-id>": [spec, …] }`).
+- `--repeat 3` keeps the worst of three runs. Measure on a quiet machine: a busy one adds long
+  frames that are not the component's.
+- Put the numbers before and after a change in its pull request.
+
 ## Environment facts (macOS sandbox)
 
 - The capture script and `bun run build` (next/font downloads) must run **outside the sandbox**:
