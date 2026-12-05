@@ -158,7 +158,7 @@ export function ActionBar({
         </p>
         <ToolbarPrimitive.Separator
           data-slot="action-bar-separator"
-          className="mx-1 h-5 w-px shrink-0 bg-hairline"
+          className="mx-1 h-5 w-px shrink-0 bg-hairline forced-colors:bg-[CanvasText]"
         />
         {/* Where the bar is too narrow for its actions they scroll inside it, and the edge that
             has more fades instead of cutting a word in two. The box clips, so it is 4px larger

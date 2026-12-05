@@ -73,14 +73,16 @@ type WithTone = {
 };
 
 // The danger row on top of `listItem`: the colour in every state but disabled, and the wash in
-// place of the grey highlight (forced colours keep the system's highlight from `listItem`).
+// place of the grey highlight. Forced colours keep the system's highlight of `listItem`: the
+// row names it again here with the wash's own selector, which outweighs the one in `listItem`
+// (the highlighted danger row stood in the canvas colour, marked by nothing).
 // The usual highlight lies over the wash as a flat layer: on Indigo, where danger is white and
 // its wash is close to the sheet, the row is then marked at least as clearly as any other.
 const dangerRow = [
   "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
   // A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
   "data-[tone=danger]:not-data-disabled:data-highlighted:bg-linear-to-b data-[tone=danger]:not-data-disabled:data-highlighted:from-hover data-[tone=danger]:not-data-disabled:data-highlighted:to-hover",
-  "forced-colors:data-[tone=danger]:data-highlighted:bg-none",
+  "forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-[color:Highlight] forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-none forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:text-[color:HighlightText]",
 ].join(" ");
 
 type WithShortcut = {

@@ -51,8 +51,22 @@ const shrunk = "[scale:tan(atan2(100cqw,50rem))]";
 /** A line of text, drawn as a rounded bar. */
 const bar = "block shrink-0 rounded-full";
 
+/*
+ * What a bar or a block is drawn in. Forced colours paint every fill in the canvas colour, which
+ * left the frame, the sidebar's edge and the card with nothing in them. There a stand-in is
+ * drawn in the reader's text colours, as a `Skeleton` is: a title, the brand and the card's
+ * heading in the text colour, the quiet lines and symbols in the quiet one. The picture no
+ * longer shows a ground there, only the app's layout.
+ */
+const strong = "bg-fg forced-colors:bg-[CanvasText]";
+const accent = "bg-accent forced-colors:bg-[CanvasText]";
+const quiet = "bg-line forced-colors:bg-[GrayText]";
+
 /** A row of the sidebar: a symbol and, while open, its name. The first is the current place. */
 const row = "flex h-[4cqw] shrink-0 items-center gap-[1cqw] rounded-[1cqw] ps-[1cqw]";
+
+/** The current place: a tint, and an edge in forced colours, as on the `Sidebar`'s own entry. */
+const current = "bg-tint forced-colors:outline forced-colors:-outline-offset-1";
 
 /** The names of the entries, by width: three places, then a group of two. */
 const entries = [
@@ -74,7 +88,7 @@ function draws(node: ReactNode): boolean {
  */
 function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; mark: ReactNode }) {
   if (open && !draws(brand)) {
-    return <span className={cn(bar, "ms-[1cqw] h-[1.75cqw] w-[13cqw] bg-fg")} />;
+    return <span className={cn(bar, "ms-[1cqw] h-[1.75cqw] w-[13cqw]", strong)} />;
   }
   if (open) {
     // The real header's row, 224 by 32, its brand 8px in.
@@ -92,7 +106,7 @@ function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; m
   if (!draws(mark)) {
     return (
       <span className="flex w-[4cqw] justify-center">
-        <span className="block size-[2.5cqw] rounded-[0.5cqw] bg-fg" />
+        <span className={cn("block size-[2.5cqw] rounded-[0.5cqw]", strong)} />
       </span>
     );
   }
@@ -176,11 +190,11 @@ export function AppFramePreview({
                   className={cn(
                     row,
                     open ? "w-full" : "w-[4cqw]",
-                    groupIndex === 0 && index === 0 && "bg-tint",
+                    groupIndex === 0 && index === 0 && current,
                   )}
                 >
-                  <span className="block size-[2cqw] shrink-0 rounded-[0.5cqw] bg-line" />
-                  {open ? <span className={cn(bar, "h-[1.25cqw] bg-line", width)} /> : null}
+                  <span className={cn("block size-[2cqw] shrink-0 rounded-[0.5cqw]", quiet)} />
+                  {open ? <span className={cn(bar, "h-[1.25cqw]", quiet, width)} /> : null}
                 </span>
               ))}
             </span>
@@ -191,14 +205,14 @@ export function AppFramePreview({
         data-slot="app-frame-preview-page"
         className="flex min-w-0 flex-1 flex-col gap-[3cqw] px-[4cqw] pt-[2cqw] pb-[4cqw]"
       >
-        <span className={cn(bar, "h-[2cqw] w-[24cqw] bg-fg")} />
+        <span className={cn(bar, "h-[2cqw] w-[24cqw]", strong)} />
         <span
           data-slot="app-frame-preview-card"
           className="flex flex-1 flex-col gap-[1.75cqw] rounded-[1.5cqw] border border-hairline bg-surface p-[3cqw]"
         >
-          <span className={cn(bar, "h-[1.5cqw] w-[14cqw] bg-accent")} />
-          <span className={cn(bar, "h-[1.25cqw] w-[38cqw] max-w-full bg-line")} />
-          <span className={cn(bar, "h-[1.25cqw] w-[30cqw] max-w-full bg-line")} />
+          <span className={cn(bar, "h-[1.5cqw] w-[14cqw]", accent)} />
+          <span className={cn(bar, "h-[1.25cqw] w-[38cqw] max-w-full", quiet)} />
+          <span className={cn(bar, "h-[1.25cqw] w-[30cqw] max-w-full", quiet)} />
         </span>
       </span>
     </span>

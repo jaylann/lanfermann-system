@@ -708,6 +708,14 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 that sit inside controls at 10 to 12px (tick, dash, chevron, close) are drawn in
 `src/internal/glyphs.tsx`, because library icons blur at that size.
 
+In forced colours (a contrast theme in Windows) an icon takes the colour of the text around it:
+the link colour in a link, the button's in a button, the grey of a disabled control. The colour
+class it was given counts for nothing there, also one in a variant (`group-hover:text-fg`). An
+`<svg>` follows its parent's forced colour only while its own colour is inherited, and a muted
+icon otherwise stood near black on a black canvas. So `Icon`, the glyphs, the `Spinner` and the
+arrow of an action carry `forcedInk` (`src/internal/forced-colors.ts`), and a new drawing in
+`currentColor` that takes a `className` carries it too.
+
 ## What exists
 
 Every component belongs to one of the four matters, and takes its treatment from it.

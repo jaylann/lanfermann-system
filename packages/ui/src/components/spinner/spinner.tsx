@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 
+import { forcedInk } from "@/internal/forced-colors";
 import { cn } from "@/lib/cn";
 
 export type SpinnerProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
@@ -33,6 +34,7 @@ export function Spinner({ size = 16, label, className, ...props }: SpinnerProps)
       aria-hidden={label ? undefined : true}
       className={cn(
         "shrink-0 motion-safe:animate-spinner motion-reduce:animate-breathe",
+        forcedInk,
         className,
       )}
       {...props}
