@@ -32,13 +32,10 @@ describe("windowForPage", () => {
     });
   });
 
-  it("grows the window to a wider page and keeps its height", () => {
-    expect(windowForPage(phone, { width: 520, height: 300 })).toEqual({ width: 520, height: 844 });
-  });
-
-  it("grows both sides of a page larger than the window either way", () => {
+  it("keeps the width of the window for a wider page, which overflows as on a phone", () => {
+    expect(windowForPage(phone, { width: 520, height: 300 })).toBeUndefined();
     expect(windowForPage(phone, { width: 600, height: 1200 })).toEqual({
-      width: 600,
+      width: 390,
       height: 1200,
     });
   });

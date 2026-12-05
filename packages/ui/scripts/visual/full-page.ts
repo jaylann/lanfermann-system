@@ -22,13 +22,12 @@ export function fullPageMethod(options: { fullPage: boolean; forcedColors: boole
 }
 
 /**
- * The window a page fits in whole: as wide and as tall as the page's scroll size, and never
- * smaller than the window it has. Undefined when the page already fits, so the window stays.
+ * The window a page fits in whole: as tall as the page's scroll height, at the width it has. A
+ * page wider than its window keeps overflowing sideways, as it does on a phone: a wider window
+ * would lay it out at a width nobody asked for, and perhaps across a breakpoint. Undefined when
+ * the page is no taller than the window, so the window stays.
  */
 export function windowForPage(windowSize: Size, pageSize: Size): Size | undefined {
-  if (pageSize.width <= windowSize.width && pageSize.height <= windowSize.height) return undefined;
-  return {
-    width: Math.max(windowSize.width, pageSize.width),
-    height: Math.max(windowSize.height, pageSize.height),
-  };
+  if (pageSize.height <= windowSize.height) return undefined;
+  return { width: windowSize.width, height: pageSize.height };
 }
