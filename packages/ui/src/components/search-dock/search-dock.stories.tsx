@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
-import { QuoteList } from "./search-dock-sample";
+import { SearchDock } from "./search-dock";
+import { QuoteList, sampleFilters, sampleQuickFilters } from "./search-dock-sample";
 
 const meta = {
   title: "Components/SearchDock",
@@ -341,6 +342,128 @@ export const FocusOut: Story = {
       await waitFor(() =>
         expect(canvas.getByRole("button", { name: /Suche öffnen: „theke“/ })).toBeVisible(),
       );
+    });
+  },
+};
+
+/** The key a press at a point lands on, or `null`. */
+const keyAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button") ?? null;
+
+/** The middle of a box. */
+const middle = (box: DOMRect) => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+
+/** The middle of an element, as the point `keyAt` takes. */
+const pointOf = (element: Element): [number, number] => {
+  const { x, y } = middle(element.getBoundingClientRect());
+  return [x, y];
+};
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`) the quick filters, 22px tall,
+ * take a finger's 44px. Where their row wraps, a press anywhere on a chip is still that chip's:
+ * the targets lie under the chips, so the lower line's never covers the line above.
+ */
+export const TouchFilters: Story = {
+  render: () => (
+    // Narrow, so the quick filters wrap.
+    <div data-pointer="coarse" className="relative h-80 w-52">
+      <SearchDock
+        position="absolute"
+        defaultOpen
+        filters={sampleFilters}
+        quickFilters={sampleQuickFilters}
+        placeholder="Angebote durchsuchen"
+        shortcut={false}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const chips = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="search-dock-quick-filter"]'),
+    ];
+    const [first] = chips;
+    const last = chips.at(-1);
+    if (!first || !last) throw new Error("The dock shows no quick filters.");
+
+    await step("The quick filters stand on more than one line", async () => {
+      const lines = new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+      await expect(lines.size).toBeGreaterThan(1);
+    });
+
+    await step("A press anywhere on a chip is that chip's", async () => {
+      const misses: string[] = [];
+      for (const chip of chips) {
+        const face = chip.getBoundingClientRect();
+        // Inside the rounded corners, from edge to edge.
+        for (const x of [face.left + 3, face.left + face.width / 2, face.right - 3]) {
+          for (const y of [face.top + 3, face.top + face.height / 2, face.bottom - 3]) {
+            const hit = keyAt(x, y);
+            if (hit !== chip) {
+              misses.push(
+                `${chip.textContent} at ${x - face.left}, ${y - face.top}: ${hit?.textContent}`,
+              );
+            }
+          }
+        }
+      }
+      await expect(misses).toEqual([]);
+    });
+
+    await step("A press just above the first line or below the last lands", async () => {
+      const top = first.getBoundingClientRect();
+      const bottom = last.getBoundingClientRect();
+      const above = keyAt(middle(top).x, top.top - 5);
+      const below = keyAt(middle(bottom).x, bottom.bottom + 5);
+      await expect(above).toBe(first);
+      await expect(below).toBe(last);
+    });
+  },
+};
+
+/**
+ * On a touch screen the pill, 36px tall, opens on a finger's 44px, and its cross keeps a target
+ * of its own over the pill's end.
+ */
+export const TouchPill: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="relative h-40 w-80">
+      <SearchDock
+        position="absolute"
+        filters={sampleFilters}
+        defaultValue={{ text: "mimi", tokens: [{ key: "status", value: "offen" }] }}
+        count={1}
+        shortcut={false}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const part = (slot: string) => {
+      const found = canvasElement.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+      if (!found) throw new Error(`The dock has no ${slot}.`);
+      return found;
+    };
+    const pill = part("search-dock-pill");
+    const open = part("search-dock-pill-open");
+    const clear = part("search-dock-pill-clear");
+
+    await step("The pill opens from just above and below it", async () => {
+      // Seen once it is laid out: its own middle is its own.
+      await waitFor(() => expect(keyAt(...pointOf(open))).toBe(open));
+      const face = pill.getBoundingClientRect();
+      const { x } = middle(open.getBoundingClientRect());
+      const above = keyAt(x, face.top - 3);
+      const below = keyAt(x, face.bottom + 3);
+      await expect(above).toBe(open);
+      await expect(below).toBe(open);
+    });
+
+    await step("Its cross keeps its own target, beyond the pill as well", async () => {
+      const face = pill.getBoundingClientRect();
+      const cross = middle(clear.getBoundingClientRect());
+      const onIt = keyAt(cross.x, cross.y);
+      const above = keyAt(cross.x, face.top - 3);
+      await expect(onIt).toBe(clear);
+      await expect(above).toBe(clear);
     });
   },
 };

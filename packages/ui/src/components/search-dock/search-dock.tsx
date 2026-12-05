@@ -700,8 +700,10 @@ export function SearchDock({
             data-slot="search-dock-pill-open"
             aria-label={words.pill(searchName(parts, counted ? countWords : undefined))}
             onClick={() => openDock("pill")}
+            // As tall as the pill, 36px: a finger's 44px reaches above and below it. The cross
+            // after it keeps its own target, which lies over this key's end (later in the tree).
             className={cn(
-              "group/pill flex h-full min-w-0 items-center gap-2 pr-1.5 pl-3.5 font-medium",
+              "group/pill touch-target relative flex h-full min-w-0 items-center gap-2 pr-1.5 pl-3.5 font-medium",
               "rounded-l-full",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
             )}
@@ -1101,7 +1103,8 @@ function QuickFilters({
         value={on}
         aria-label={label}
         data-slot="search-dock-quick"
-        className="flex flex-wrap items-center gap-1 px-2 py-1.5"
+        // A layer of its own, so the chips' finger targets can lie under the chips (below).
+        className="isolate flex flex-wrap items-center gap-1 px-2 py-1.5"
       >
         {quickFilters.map((token) => {
           const key = tokenKey(token);
@@ -1115,6 +1118,11 @@ function QuickFilters({
               onMouseDown={(event) => event.preventDefault()}
               className={cn(
                 chipShape,
+                // 22px tall: a finger's 44px around it. Where the row wraps, a target reaches
+                // 7px into the line above, where this later chip would take the press on the
+                // face of the one above it; under the chips, every face takes its own press
+                // (touch.css).
+                "touch-target relative [&::after]:-z-10",
                 "cursor-default gap-1.5 text-fg-body transition-[background-color,color,box-shadow] spring-seat select-none",
                 "hover:bg-hover hover:text-fg hover:spring-snap",
                 "data-pressed:bg-surface data-pressed:depth-plug data-pressed:text-fg",
