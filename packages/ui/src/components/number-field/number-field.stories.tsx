@@ -44,7 +44,13 @@ export const Amount: Story = {
  * far enough apart that a thumb does not hit the wrong one. The value is centred between them.
  */
 export const Quantity: Story = {
-  parameters: { visual: { target: '[data-slot="number-field-increment"]' } },
+  parameters: {
+    visual: {
+      target: '[data-slot="number-field-increment"]',
+      // Held down, the step repeats after a moment: the count runs on while the glyph is down.
+      motion: [{ name: "press", press: '[data-slot="number-field-increment"]', frames: 6 }],
+    },
+  },
   render: () => (
     <Field className="w-36">
       <FieldLabel>Anzahl</FieldLabel>

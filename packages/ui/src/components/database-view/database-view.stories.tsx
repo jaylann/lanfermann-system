@@ -110,16 +110,60 @@ function Demo({
   );
 }
 
+/** The card or the row of a record, and what the toolbar holds, for the motion strips. */
+const card = '[data-board-place="a3"]';
+const row = '[data-slot="database-view-row"]';
+const toolbar = '[data-slot="database-view-toolbar"]';
+
 /**
  * The jobs of a joinery as a board: a column for each state, from the first enquiry to the
  * finished job. Drag a card to another column or place; a click chooses it, Cmd and Shift add.
  */
 export const Board: Story = {
+  parameters: {
+    visual: {
+      // The drag follows the pointer and has no strip: it is looked at in the running story.
+      motion: [
+        { name: "point", hover: card, frames: 6 },
+        // Chosen by its mark: the card's chosen edge, the tick, and the bar rising at the foot.
+        { name: "choose", click: `${card} [data-slot="database-view-mark-toggle"]`, frames: 8 },
+        { name: "menu", click: `${card} [aria-label="Weitere Aktionen"]`, frames: 8 },
+        // „Neu“ writes a card at the head of the first column; Enter makes it, and it joins.
+        {
+          name: "join",
+          click: `${toolbar} [data-slot="button"][data-variant="primary"]`,
+          type: "Hobelbank reparieren\n",
+          frames: 8,
+        },
+        { name: "switch", click: `${toolbar} [data-slot="segment"]:nth-of-type(2)`, frames: 8 },
+      ],
+    },
+  },
   render: () => <Demo />,
 };
 
 /** The same records as a list, grouped by their state, the properties lined up at the end. */
 export const List: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "point", hover: row, frames: 6 },
+        { name: "choose", click: `${row} [data-slot="database-view-mark-toggle"]`, frames: 8 },
+        {
+          name: "fold",
+          click: '[data-slot="database-view-group"] button[aria-expanded]',
+          frames: 8,
+        },
+        // „Neu“ at the foot of „Anfrage“: Enter makes the row, and the groups below make room.
+        {
+          name: "join",
+          click: '[data-slot="database-view-add"]',
+          type: "Hobelbank reparieren\n",
+          frames: 8,
+        },
+      ],
+    },
+  },
   render: () => <Demo view="liste" />,
 };
 
@@ -137,6 +181,18 @@ export const Ungrouped: Story = {
 
 /** A record opened beside the view: every property, the empty ones too, changed in place. */
 export const Details: Story = {
+  parameters: {
+    visual: {
+      // The state of the opened record, changed in the pane: its menu grows out of the value.
+      motion: [
+        {
+          name: "edit",
+          click: '[data-slot="database-view-details"] [data-slot="database-view-property"]',
+          frames: 8,
+        },
+      ],
+    },
+  },
   render: () => <Demo view="liste" details="a3" />,
 };
 

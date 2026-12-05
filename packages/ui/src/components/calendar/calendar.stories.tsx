@@ -21,11 +21,32 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** A day of the month on show, by its ISO date: the button inside its cell. */
+const day = (iso: string) => `[data-day="${iso}"] [data-slot="calendar-day"]`;
+
 /** Nothing chosen: today wears the ring. */
-export const Default: Story = {};
+export const Default: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        // Chosen where nothing was: the plug seats, grown out of its day.
+        { name: "seat", click: day("2026-11-18"), frames: 8 },
+        { name: "press", press: day("2026-11-18"), frames: 6 },
+      ],
+    },
+  },
+};
 
 /** The chosen day is the Indigo plug; the ring stays on today. */
-export const Chosen: Story = { args: { defaultValue: "2026-11-30" } };
+export const Chosen: Story = {
+  args: { defaultValue: "2026-11-30" },
+  parameters: {
+    visual: {
+      // The plug glides to the new day, re-formed frame by frame (stepped by hand).
+      motion: [{ name: "glide", click: day("2026-11-18"), clock: 720, frames: 9 }],
+    },
+  },
+};
 
 /** Days outside the allowed range are muted and cannot be pressed. */
 export const Limited: Story = {
@@ -37,6 +58,12 @@ export const Limited: Story = {
  * day to its last, also where it runs on into the next week.
  */
 export const Range: Story = {
+  parameters: {
+    visual: {
+      // A press begins a new range: the shape over two weeks draws together into the day pressed.
+      motion: [{ name: "begin", click: day("2026-11-10"), clock: 720, frames: 9 }],
+    },
+  },
   render: (args) => (
     <Calendar
       today={args.today}

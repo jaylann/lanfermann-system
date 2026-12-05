@@ -205,7 +205,8 @@ export const Vertical: Story = {
 
 /** A key that cannot be pressed lies flat in the fitting; a whole group that cannot, lies flat. */
 export const Disabled: Story = {
-  parameters: { visual: { viewport: { width: 560, height: 170 } } },
+  // Its middle key cannot be pressed: the meta's press has nothing to play here.
+  parameters: { visual: { viewport: { width: 560, height: 170 }, motion: [] } },
   render: () => (
     <div className="flex flex-col items-start gap-4">
       <ButtonGroup aria-label="Angebot A-2026-041">

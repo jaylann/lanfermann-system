@@ -22,8 +22,20 @@ type Story = StoryObj;
 const year = quoteDays();
 const quotes = { one: "Angebot", other: "Angebote" };
 
+/** The square of one day of the grid, by its place in the data. */
+const cell = (index: number) => `[data-slot="heatmap-grid"] [data-index="${index}"]`;
+
 /** A year of written quotes: quiet weekends, the holiday in August, a busier autumn. */
 export const Year: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "read", hover: cell(200), frames: 6 },
+        // From one day to the same day a week on, while the readout still fades in.
+        { name: "swap", hover: cell(200), then: { click: cell(207), at: 60 } },
+      ],
+    },
+  },
   render: () => (
     <Heatmap
       className="w-[58rem] max-w-full"

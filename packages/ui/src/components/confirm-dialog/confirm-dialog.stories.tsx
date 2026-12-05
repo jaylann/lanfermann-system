@@ -117,7 +117,22 @@ function PurgeFile({
 }
 
 /** The question, the way back and the action side by side, the action last as a danger key. */
-export const Open: Story = { render: () => <PurgeFile defaultOpen /> };
+export const Open: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "close", click: '[data-slot="alert-dialog-close"]', frames: 6 },
+        // The action key turns to its spinner; the store answers 1.2s later and the dialog closes.
+        {
+          name: "pending",
+          click: '[data-slot="alert-dialog-footer"] > [data-slot="button"]:last-child',
+          frames: 8,
+        },
+      ],
+    },
+  },
+  render: () => <PurgeFile defaultOpen />,
+};
 
 /**
  * The action under way: its key shows the spinner at its width, the way back is off, and

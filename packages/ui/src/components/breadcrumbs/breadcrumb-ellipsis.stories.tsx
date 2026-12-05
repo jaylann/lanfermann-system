@@ -67,11 +67,17 @@ function Trail({ open = false, onOpen }: TrailProps) {
 
 /** A long trail folds its middle: „Dateien › … › building-gbar › entwürfe“. */
 export const Default: Story = {
+  parameters: {
+    visual: { motion: [{ name: "open", click: '[data-slot="breadcrumb-ellipsis"]', frames: 8 }] },
+  },
   render: () => <Trail />,
 };
 
 /** The folded places open as a menu of links, from the outside in. */
 export const Open: Story = {
+  parameters: {
+    visual: { motion: [{ name: "close", click: '[data-slot="breadcrumb-ellipsis"]', frames: 6 }] },
+  },
   render: () => <Trail open />,
 };
 

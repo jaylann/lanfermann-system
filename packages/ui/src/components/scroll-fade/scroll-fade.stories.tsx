@@ -74,6 +74,12 @@ function Invoices({ count = INVOICES.length, ...props }: ScrollFadeProps & { cou
 
 /** A list longer than its box: it fades at its foot, where more rows wait. */
 export const List: Story = {
+  parameters: {
+    visual: {
+      // Pointing at the last row scrolls it into view: the foot's fade goes, the head's comes.
+      motion: [{ name: "scroll", hover: 'a[href="#RE-2026-110"]', frames: 8 }],
+    },
+  },
   render: () => <Invoices />,
 };
 
