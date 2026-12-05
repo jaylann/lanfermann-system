@@ -483,7 +483,9 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   before React writes the change and played after it), so nothing is laid out while they move,
   and a glide that is still running is taken up from where it stands. What React only moves (a
   new sort) glides and does not fade in again. Under reduced motion they stand in their new
-  places at once; the fades stay. The box's own height changes at once.
+  places at once; the fades stay. The box's own height changes at once. A row carries the line
+  under it (its cells draw it; the table keeps its borders apart), so it fades and glides with
+  the row and no text slides through a line.
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and

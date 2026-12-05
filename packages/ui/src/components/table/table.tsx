@@ -135,7 +135,8 @@ function TableBox({
           // some browsers then stop telling assistive tech that it is a table.
           role="table"
           className={cn(
-            "w-full caption-bottom border-collapse text-left text-fg-body",
+            // The borders stay apart, so each row draws its own line (see `TableRow`).
+            "w-full caption-bottom border-separate border-spacing-0 text-left text-fg-body",
             content === "data" ? "text-control" : "text-base",
             "data-stack:max-sm:block",
             className,
@@ -155,6 +156,8 @@ const stackedGroup = "in-data-stack:max-sm:block";
 const stackedRow = "in-data-stack:max-sm:block in-data-stack:max-sm:py-3";
 const stackedCell = [
   "in-data-stack:max-sm:block in-data-stack:max-sm:px-0 in-data-stack:max-sm:py-1 in-data-stack:max-sm:whitespace-normal",
+  // A block is measured whole, not to the middle of a line (see `cell`).
+  "in-data-stack:max-sm:[--table-row-edge:0px]",
   // The first cell names the row, so it reads as the block's title.
   "in-data-stack:max-sm:first:font-medium in-data-stack:max-sm:first:text-fg",
   "in-data-stack:max-sm:before:block in-data-stack:max-sm:before:pb-0.5 in-data-stack:max-sm:before:text-sm in-data-stack:max-sm:before:text-fg-muted in-data-stack:max-sm:before:content-[attr(data-label)]",
@@ -181,7 +184,12 @@ export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
     <thead
       data-slot="table-header"
       role="rowgroup"
-      className={cn("in-data-stack:max-sm:sr-only", className)}
+      className={cn(
+        "in-data-stack:max-sm:sr-only",
+        // The first row has no line above it: half a line taller (see `cell`).
+        "[&>tr:first-child]:[--table-row-edge:0.5px]",
+        className,
+      )}
       {...props}
     />
   );
@@ -200,8 +208,13 @@ export type TableBodyProps = ComponentProps<"tbody"> & {
 export function TableBody({ className, live = false, ...props }: TableBodyProps) {
   const classes = cn(
     stackedGroup,
-    // In a card the card's edge closes the table: no line under the last row.
+    // In a card the card's edge closes the table: no line under the last row (its own when it
+    // is a stacked block, its cells' in a table), which is then half a line shorter (see `cell`).
+    // Above a sum it keeps its line, and that is the structural one.
     "in-data-[slot=card]:[&>tr:last-child]:border-b-0",
+    "in-data-[slot=card]:[&:not(:has(+tfoot))>tr:last-child]:*:border-b-0",
+    "in-data-[slot=card]:[&:not(:has(+tfoot))>tr:last-child]:[--table-row-edge:-0.5px]",
+    "in-data-[slot=card]:[&:has(+tfoot)>tr:last-child]:*:border-b-line",
     className,
   );
   if (live) return <LiveTableBody className={classes} {...props} />;
@@ -215,7 +228,13 @@ export function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
       data-slot="table-footer"
       role="rowgroup"
       className={cn(
-        "border-t border-line font-medium text-fg [&>tr:last-child]:border-b-0",
+        "font-medium text-fg",
+        // A row group draws no border in a table, only as a stacked block: there the footer
+        // draws the structural line; in a table the line above the sum is the last row's.
+        "border-t border-line",
+        // Nothing under the last row, which is then half a line shorter (see `cell`).
+        "[&>tr:last-child]:border-b-0 [&>tr:last-child]:*:border-b-0",
+        "[&>tr:last-child]:[--table-row-edge:-0.5px]",
         stackedGroup,
         className,
       )}
@@ -243,14 +262,20 @@ export function TableRow({ className, interactive, selected, ...props }: TableRo
       data-selected={selected ? "" : undefined}
       aria-selected={selected}
       className={cn(
-        "group/row border-b border-hairline",
+        "group/row",
+        // The line under a row is the row's own, drawn by its cells, so it moves with the row: a
+        // row of a `TableBody live` glides by `translate`, and a line of the table's grid
+        // (collapsed borders) would stand still while the row's text slid through it. A row in a
+        // table draws no border itself; a stacked row is a block, draws the line, and its cells
+        // none.
+        "border-b border-hairline *:border-b *:border-b-hairline in-data-stack:max-sm:*:border-b-0",
         // Instant, like the highlight of a menu: it follows the pointer without lag.
         "data-interactive:hover:bg-hover data-selected:bg-tint data-selected:text-fg",
         // While its own menu is open (a `ContextMenuTrigger` renders the row), it stays washed
         // as under the pointer.
         "data-popup-open:not-data-selected:bg-hover",
         // Rows selected one after another are one wash, without a line across it.
-        "data-selected:has-[+[data-selected]]:border-b-tint",
+        "data-selected:has-[+[data-selected]]:border-b-tint data-selected:has-[+[data-selected]]:*:border-b-tint",
         // A row that is chosen with the keyboard (`useSelection`) takes the focus itself; its
         // ring stands inside it, where the scrolling region does not cut it.
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
@@ -266,6 +291,12 @@ export function TableRow({ className, interactive, selected, ...props }: TableRo
 // little past the text, so a washed row does not have its text pressed against the edge.
 // In a card the outer cells keep the card's own 20px, so the text stands under its bar.
 // In a table of text the cells start at the row's top.
+//
+// Heights count to the middle of the lines: a row of data is a large control high from the
+// middle of the line above it to the middle of its own. Each row draws the whole line under it,
+// so the first row, with no line above, is half a line taller, and a last row without a line
+// half a line shorter; `--table-row-edge` brings that half line from the row to its cells'
+// heights. A row whose content is taller follows by itself.
 const cell = [
   "px-3 text-left align-middle in-data-[content=text]:align-top",
   "in-data-[slot=card]:first:pl-5 in-data-[slot=card]:last:pr-5",
@@ -289,10 +320,12 @@ export function TableHead({ className, numeric: isNumeric, sort, ...props }: Tab
       aria-sort={sort}
       className={cn(
         cell,
-        "h-(--control-lg) text-sm font-normal whitespace-nowrap text-fg-muted",
+        "h-[calc(var(--control-lg)+var(--table-row-edge,0px))] text-sm font-normal whitespace-nowrap text-fg-muted",
         // Over rows of data the column names stand in a band as high as a control; in a card
-        // the band is the well.
-        "in-data-[content=data]:h-(--control-md) in-data-[slot=card]:bg-well",
+        // the band is the well. It stops above the line under it, so that line is the same
+        // hairline on the card as the lines between the rows.
+        "in-data-[content=data]:h-[calc(var(--control-md)+var(--table-row-edge,0px))]",
+        "bg-clip-padding in-data-[slot=card]:bg-well",
         // A column name over sentences stands at the top as well, in its own small line.
         "in-data-[content=text]:pb-2 in-data-[content=text]:align-bottom",
         isNumeric && "text-right",
@@ -332,7 +365,7 @@ export function TableCell({
         // Rows of data: 8px above and below, at least a large control high. What stands inline in
         // the cell (a badge, avatars, a checkbox) is centred on the text's x-height instead of
         // standing on its baseline, which made a row with a picture taller than one with initials.
-        "in-data-[content=data]:h-(--control-lg) in-data-[content=data]:py-2 in-data-[content=data]:*:align-middle",
+        "in-data-[content=data]:h-[calc(var(--control-lg)+var(--table-row-edge,0px))] in-data-[content=data]:py-2 in-data-[content=data]:*:align-middle",
         isNumeric && numeric,
         // A figure is what is compared: in the text colour, not the body's grey.
         isNumeric && "in-data-[content=data]:text-fg",
