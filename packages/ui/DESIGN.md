@@ -1583,7 +1583,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   moves it to the top of another. Every change shows at once and is handed to the page with its
   neighbours, for a server's rank; it stays laid over the page's records until they show it, and
   one the page refuses goes back and is said so. In a phone's window the search keeps at least
-  11rem and goes, with „Neu“, to a second row of the toolbar (Claude, 2026-12-05; pending Justin).
+  11rem: where its row leaves it less it goes to the next row, „Neu“ beside it, or alone at that
+  row's end where the search took the rest of its row (Claude, 2026-12-05; pending Justin).
   A page composes it from its parts:
   `DatabaseViewToolbar` (with `DatabaseViewSwitch`, `DatabaseViewFilter`, `DatabaseViewSort`,
   `DatabaseViewOptions`, `DatabaseViewSearch`, `DatabaseViewNew` and a

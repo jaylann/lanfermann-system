@@ -618,6 +618,14 @@ export const PhoneToolbar: Story = {
       }
     });
 
+    await step("„Neu“ stands on the search's row, at its end", async () => {
+      const toolbar = partOf(canvasElement, '[data-slot="database-view-toolbar"]');
+      const add = within(toolbar).getByRole("button", { name: "Neu" });
+      const [box, row] = [add.getBoundingClientRect(), field.getBoundingClientRect()];
+      await expect(Math.abs(box.top + box.height / 2 - (row.top + row.height / 2))).toBeLessThan(1);
+      await expect(box.left).toBeGreaterThan(row.right - 0.5);
+    });
+
     await step("the page does not scroll sideways", async () => {
       await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     });
@@ -649,7 +657,7 @@ export const NarrowGroupHeader: Story = {
       }
     });
 
-    await step("the longest name is the one that is cut", async () => {
+    await step("a long name is cut with an ellipsis", async () => {
       const name = headers
         .map((header) => within(header).queryByText("Abgeschlossen"))
         .find((part) => part !== null);
