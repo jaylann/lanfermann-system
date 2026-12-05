@@ -465,6 +465,8 @@ export function Sankey({
     down: boolean;
     /** Beside its mark rather than under or over it. */
     beside: boolean;
+    /** How wide the box is. The readout stays inside it: see `readoutAcross`. */
+    room: number;
   } | null>(null);
   const [placed, setPlaced] = useState(0);
   const shown = readout && focus !== null;
@@ -537,6 +539,7 @@ export function Sankey({
       across,
       down,
       beside,
+      room: frame.width,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, layout, readout, height, placed]);
@@ -823,6 +826,18 @@ export function Sankey({
 
   const walkRing = walked?.target ?? null;
   const content = reading && exists(reading.target) ? readingOf(reading.target) : null;
+  /**
+   * How far the readout is moved across from its anchor: by the corner `across` names, and no
+   * further than the box's two edges. Where the box is narrow, or scrolled so that the mark is
+   * out of sight, the readout would stand outside it and widen the page; it stops at the edge
+   * instead. In percent of itself, so it holds while the sheet eases to a new width.
+   */
+  const readoutAcross = (at: NonNullable<typeof reading>) => {
+    const [share, off] = CORNER[at.across];
+    const x = round(at.x);
+    const wanted = `calc(${-share * 100}% + ${off}px)`;
+    return `clamp(${-x}px, ${wanted}, calc(${round(at.room - x)}px - 100%))`;
+  };
 
   return (
     <figure
@@ -1035,7 +1050,7 @@ export function Sankey({
                 way={reading.way}
                 className="absolute top-0 left-0 transition-[translate] spring-settle motion-reduce:transition-none"
                 style={{
-                  translate: `calc(${-CORNER[reading.across][0] * 100}% + ${CORNER[reading.across][1]}px) calc(${reading.down ? 0 : -100}% + ${reading.beside ? (reading.down ? -16 : 16) : 0}px)`,
+                  translate: `${readoutAcross(reading)} calc(${reading.down ? 0 : -100}% + ${reading.beside ? (reading.down ? -16 : 16) : 0}px)`,
                 }}
               />
             </div>

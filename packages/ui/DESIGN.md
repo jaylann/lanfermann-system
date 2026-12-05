@@ -1044,10 +1044,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   a tooltip, the first after the wait and its neighbours at once. The shell keeps whether it is
   open, a `SidebarTrigger` or ⌘B changes it, and a product that keeps the state in a cookie has
   the server draw the right width, so nothing moves on load. Subpages fold under their page,
-  a `SidebarMenu` opens more places beside the sidebar, and the workspace and the person above
-  and below are rows that open a `Menu` (`SidebarButton`). A workspace whose row is a brand
-  (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where the symbol
-  and the name stood and gives its place to the mark on the rail, the crossfade of
+  a `SidebarMenu` opens more places beside the sidebar (under its entry in the drawer, and
+  where a window is too narrow to hold the menu on either side), and the workspace and the
+  person above and below are rows that open a `Menu` (`SidebarButton`). A workspace whose row
+  is a brand (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where
+  the symbol and the name stood and gives its place to the mark on the rail, the crossfade of
   `SidebarBrand`, while the row keeps its look, its chevrons and its tooltip. On a narrow window
   the same content is a drawer from the left that can be swiped back.
 - **AppFramePreview** is a picture of an app on a ground: a sidebar, open or on its rail, with

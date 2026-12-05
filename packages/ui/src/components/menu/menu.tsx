@@ -19,11 +19,19 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 }
 
 export type MenuContentProps = MenuPrimitive.Popup.Props &
-  Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset">;
+  Pick<
+    MenuPrimitive.Positioner.Props,
+    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+  >;
 
 /**
  * The sheet. It floats on the long shadow and grows out of its trigger; inside, panel rules apply
  * (lines between groups, no boxes). Items take the concentric radius of the sheet.
+ *
+ * Where its side has no room it goes to the opposite one and no further: under or over a
+ * trigger, it never comes to stand beside it (Base UI's rule for a dropdown). A menu that opens
+ * beside its trigger can have no room on either side in a narrow window, and would leave it:
+ * `collisionAvoidance={{ fallbackAxisSide: "end" }}` lets it go under the trigger there.
  */
 export function MenuContent({
   className,
@@ -31,6 +39,7 @@ export function MenuContent({
   align = "start",
   sideOffset = 6,
   alignOffset,
+  collisionAvoidance,
   ...props
 }: MenuContentProps) {
   const ground = useGround();
@@ -43,6 +52,7 @@ export function MenuContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
+        collisionAvoidance={collisionAvoidance}
         className="z-50 outline-none"
       >
         <MenuPrimitive.Popup
