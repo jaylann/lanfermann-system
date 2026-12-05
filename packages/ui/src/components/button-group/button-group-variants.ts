@@ -15,6 +15,9 @@ export const buttonGroupVariants = cva(
     "transition-[box-shadow] spring-seat",
     "has-[[data-group-key]:hover]:depth-raised-hover has-[[data-group-key]:hover]:spring-snap",
     "data-[orientation=vertical]:flex-col",
+    // One over the other, a key's 44px target reaches into the keys above and below it: on a
+    // touch screen the targets lie under the faces (touch.css). Sideways they never reach.
+    "touch-row",
     // A group that cannot be used is one flat part, like a disabled button.
     "data-disabled:bg-disabled data-disabled:depth-flat",
   ],
@@ -54,7 +57,8 @@ export const buttonGroupKeyDisabledLook =
  * marks the key under the pointer. A press moves only this key: it takes the pressed colour and
  * the inner shade and goes down to the press scale, while the fitting and the other keys stay
  * still. On a touch screen its target grows to 44px up and down, never sideways, so two keys
- * never take each other's taps.
+ * side by side never take each other's taps; one over the other, the targets lie under the
+ * faces (the fitting is a `touch-row`).
  */
 export const buttonGroupKeyVariants = cva(
   [
@@ -66,8 +70,8 @@ export const buttonGroupKeyVariants = cva(
     // With the keyboard on it a key rounds all four corners, so its ring closes around that key.
     "focus-visible:z-1 focus-visible:rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent",
     "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']",
-    // In a `touch-row` (a ToggleGroup, whose keys may stand one over the other) the target lies
-    // under the faces, as a `touch-target`'s does.
+    // The fitting is a `touch-row`: there the target lies under the faces, as a
+    // `touch-target`'s does, so keys one over the other keep each its own press.
     "pointer-coarse:after:z-[var(--touch-target-z,auto)]",
     "data-disabled:pointer-events-none",
   ],

@@ -49,7 +49,9 @@
  * the edge of one key then presses the next, and the next may be „Löschen“. The row that holds
  * them carries `touch-row`: there every target lies under the faces (`--touch-target-z: -1`),
  * so each face takes its own press, and the room between the faces and around the row still
- * goes to the targets. A key that draws its own target (a `ButtonGroup`'s) reads the same knob.
+ * goes to the targets. A key that draws its own target (a `ButtonGroup`'s, which reaches only
+ * up and down) reads the same knob; the group's fitting is a `touch-row`, for keys one over the
+ * other.
  *
  * The row is a layer of its own (`isolation: isolate`). Without it a negative `z-index` falls
  * through to the nearest layer above the row, under that layer's boxes in the flow (a dock's
@@ -57,12 +59,19 @@
  * positioned, as a target needs; one already placed otherwise (`absolute`) keeps its place,
  * since the rule weighs nothing (`:where`).
  *
- * Put it on the nearest box that holds the keys and nothing else: a box in the flow between two
- * keys (a group without its own `touch-row`, a separator, a count) now lies over the targets and
- * takes the presses that reach it. Something inside the row that has to stand above what is
- * outside it (a popup that is not portalled, a badge over the next part) stays inside the layer.
- * Not for chips beside text, a field or the rows of a tree: there a key's target would shrink
- * to its face.
+ * Put it on the nearest box that holds the keys and nothing else, or whose other content their
+ * targets cannot reach (an `ActionBar`'s, beside its count). A box in the flow inside the row (a
+ * group, a separator) lies over the targets and takes the presses that reach it: the 2px between
+ * two keys of a group inside the row are a dead strip, on purpose, since no press is better than
+ * the wrong one. Something inside the row that has to stand above what is outside it (a popup
+ * that is not portalled, a badge over the next part) stays inside the layer. Not for chips
+ * beside text, a field or the rows of a tree: there a key's target would shrink to its face.
+ *
+ * A `touch-row` inside another is a layer painted after the keys before it, so its first key's
+ * target lies over the face of the key before it again (7px of it, 2px apart). Nest one only
+ * where the keys before it are out of its targets' reach (9px or more away), where its targets
+ * do not reach sideways (a `ButtonGroup`), or where its box clips them (the scrolling box of an
+ * `ActionBar`'s actions).
  *
  * The layer and the positioning exist only where the targets do, on the two conditions above.
  * At a fine pointer a box positioned or in a layer of its own changes how Chromium draws the

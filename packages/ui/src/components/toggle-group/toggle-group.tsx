@@ -47,9 +47,7 @@ export function ToggleGroup<Value extends string = string>({
         data-variant="secondary"
         data-size={size}
         disabled={disabled}
-        // One over the other, a key's 44px target reaches into its neighbours: on a touch
-        // screen the targets lie under the faces (touch.css).
-        className={mergeClassName([buttonGroupVariants({ size }), "touch-row"], className)}
+        className={mergeClassName(buttonGroupVariants({ size }), className)}
         {...props}
       />
     </ButtonGroupContext>
