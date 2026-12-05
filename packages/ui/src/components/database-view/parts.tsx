@@ -20,11 +20,19 @@ export function sectionName(section: DatabaseSection, noValue: string): string {
   return section.option?.label ?? section.person?.name ?? noValue;
 }
 
-/** A group's name as it heads its rows or its column: the option's chip, a person's face. */
+/**
+ * A group's name as it heads its rows or its column: the option's chip, a person's face.
+ *
+ * In a header narrower than its parts the name gives way and is cut with an ellipsis, so the
+ * count and the keys after it stay inside the list or the column. (A chip among a record's
+ * values keeps its width; here it may shrink.)
+ */
 export function GroupName({ section }: { section: DatabaseSection }) {
   const { look } = useDatabaseView("GroupName");
   const { messages } = useLocale();
-  if (section.option) return <OptionChip option={section.option} look={look.chips} />;
+  if (section.option) {
+    return <OptionChip option={section.option} look={look.chips} className="shrink" />;
+  }
   if (section.person) {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
@@ -35,7 +43,11 @@ export function GroupName({ section }: { section: DatabaseSection }) {
       </span>
     );
   }
-  return <span className="text-sm font-medium text-fg-muted">{messages.databaseView.noValue}</span>;
+  return (
+    <span className="min-w-0 truncate text-sm font-medium text-fg-muted">
+      {messages.databaseView.noValue}
+    </span>
+  );
 }
 
 /**
