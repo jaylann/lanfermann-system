@@ -66,6 +66,14 @@ describe("a list row, in forced colours", () => {
     expect(listItem.split(" ")).toContain("forced-colors:outline-0");
   });
 
+  it("takes the selection colours itself while highlighted, over the browser's backplate", () => {
+    const classes = listItem.split(" ");
+    expect(classes).toContain("forced-colors:data-highlighted:[forced-color-adjust:none]");
+    expect(classes).toContain("forced-colors:data-highlighted:bg-[color:Highlight]");
+    expect(classes).toContain("forced-colors:data-highlighted:text-[color:HighlightText]");
+    expect(classes).toContain("forced-colors:data-highlighted:**:text-inherit!");
+  });
+
   it("drops the tint of a chosen row, which covered the highlight, and outlines the row", () => {
     const classes = listTint.split(" ");
     expect(classes).toContain("forced-colors:before:hidden");
