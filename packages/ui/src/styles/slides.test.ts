@@ -281,9 +281,12 @@ describe("steps and motion", () => {
 });
 
 describe("class name sources", () => {
-  /** The folders of `src` that hold compiled code, by where their classes are registered. */
+  /**
+   * The folders of `src` that hold compiled code, by where their classes are registered. `review`
+   * holds stories only (pages of open picks for Justin) and never reaches `dist`.
+   */
   const folders = readdirSync(new URL("..", import.meta.url), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "styles")
+    .filter((entry) => entry.isDirectory() && entry.name !== "styles" && entry.name !== "review")
     .map((entry) => entry.name);
 
   it("styles.css registers every folder of the library but the slide parts", () => {
