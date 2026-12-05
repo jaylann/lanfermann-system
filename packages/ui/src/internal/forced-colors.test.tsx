@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 import { ActionArrow } from "./arrow";
 import { forcedInk } from "./forced-colors";
 import { ChevronDownGlyph, CloseGlyph, TickGlyph } from "./glyphs";
+import { listTint } from "./list-mark";
+import { listItem } from "./popup";
 
 /** The classes of the drawing's `<svg>`: the first element of the markup. */
 const classesOf = (html: string) => /^<svg[^>]*class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
@@ -54,5 +56,23 @@ describe("a drawing in currentColor, in forced colours", () => {
       expect(classesOf(html)).toContain(forcedInk);
       expect(classesOf(html)).toContain("text-fg-muted");
     }
+  });
+});
+
+describe("a list row, in forced colours", () => {
+  it("wears no ring of its own: the highlight says where the keyboard is", () => {
+    // `outline-hidden` is a visible 2px ring there, on every row at all times.
+    expect(listItem.split(" ")).toContain("outline-hidden");
+    expect(listItem.split(" ")).toContain("forced-colors:outline-0");
+  });
+
+  it("drops the tint of a chosen row, which covered the highlight, and outlines the row", () => {
+    const classes = listTint.split(" ");
+    expect(classes).toContain("forced-colors:before:hidden");
+    // A whole `outline`: the row's `outline-hidden` sets every outline utility's style to none.
+    expect(classes).toContain("forced-colors:data-selected:[outline:1px_solid_CanvasText]");
+    expect(cn(listItem, listTint).split(" ")).toEqual(
+      expect.arrayContaining(["forced-colors:outline-0", "forced-colors:before:hidden"]),
+    );
   });
 });
