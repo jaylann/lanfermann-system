@@ -18,6 +18,7 @@ const meta = {
       motion: [
         { name: "choose", click: '[data-slot="color-swatch"]:nth-of-type(4)', frames: 8 },
         { name: "hover", hover: '[data-slot="color-swatch"]:nth-of-type(3)', frames: 6 },
+        { name: "press", press: '[data-slot="color-swatch"]:nth-of-type(3)', frames: 6 },
       ],
     },
   },
