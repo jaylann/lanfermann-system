@@ -844,7 +844,9 @@ describe("a sankey in forced colours", () => {
   });
 
   it("rings the flow the keyboard is on apart from the edge it has as a lit flow", () => {
-    const lit = /&\[data-state="lit"\] \{([^}]*)\}/.exec(rule('[data-slot="sankey-ribbon"]'));
+    // The ribbon's block nests a rule per state, so `rule` (up to the first brace) stops short.
+    const ribbon = forced.slice(forced.indexOf('[data-slot="sankey-ribbon"] {'));
+    const lit = /&\[data-state="lit"\] \{([^}]*)\}/.exec(ribbon);
     expect(lit?.[1]).toContain("stroke-width: 2px;");
     const ring = rule('[data-slot="sankey-ring"]');
     expect(ring).toContain("stroke: Highlight;");
