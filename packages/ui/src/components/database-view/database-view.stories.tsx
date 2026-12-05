@@ -592,13 +592,15 @@ function partOf(root: Element, selector: string): HTMLElement {
 /**
  * The toolbar on a phone, as a test (it runs at a phone's width, with a finger's targets on):
  * the search goes to a row that has room for it, its parts stand inside it, and nothing makes
- * the page scroll sideways.
+ * the page scroll sideways. The view stands inside a page's 16px margin, as an app carries it:
+ * the test runner draws a story without Storybook's padding, and a finger's target reaches 4px
+ * past a key that stands at the window's very edge.
  */
 export const PhoneToolbar: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
   render: () => (
     // Turns the targets on without a touch device (touch.css): they reach past their keys.
-    <div data-pointer="coarse">
+    <div data-pointer="coarse" className="px-4">
       <Demo view="liste" />
     </div>
   ),
