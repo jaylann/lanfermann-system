@@ -25,6 +25,18 @@ const pressedLook = {
   quiet: "text-fg-muted hover:text-fg data-pressed:bg-hover data-pressed:text-fg",
 } as const;
 
+/**
+ * Forced colours drop the pressed colour, the wash and the shade, which are all a key has to
+ * say that it is on. There a key that is on is filled with the system's selection colours, as
+ * a `Switch` is; one that is on and disabled is filled with the disabled text colour, its label
+ * in the canvas colour. The selectors name both states of `data-disabled`, so they outweigh
+ * every wash a key or a caller lays on a pressed key.
+ */
+const pressedForced = [
+  "forced-colors:not-data-disabled:data-pressed:bg-[color:Highlight] forced-colors:not-data-disabled:data-pressed:text-[color:HighlightText]",
+  "forced-colors:data-disabled:data-pressed:bg-[color:GrayText] forced-colors:data-disabled:data-pressed:text-[color:Canvas]",
+].join(" ");
+
 export type ToggleProps<Value extends string = string> = Omit<
   TogglePrimitive.Props<Value>,
   "className" | "render"
@@ -66,7 +78,7 @@ export function Toggle<Value extends string = string>({
 }: ToggleProps<Value>) {
   const group = useButtonGroup();
   const inToolbar = useInToolbar();
-  const look = cn(group ? pressedLook.key : pressedLook[variant], className);
+  const look = cn(group ? pressedLook.key : pressedLook[variant], pressedForced, className);
   // The name of a square key is checked on this component's own props, and reaches the button
   // with the rest of them.
   const key = iconOnly ? (
