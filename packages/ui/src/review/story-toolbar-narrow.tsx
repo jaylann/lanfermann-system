@@ -97,6 +97,15 @@ function ToolbarEnd({ letter }: { letter: OptionLetter }) {
   }
 }
 
+/**
+ * The list with its first two groups: what a phone shows above the fold. A cell holds all of it,
+ * so nothing is clipped (a clipped row would still be read, and measured by axe on the page's
+ * ground).
+ */
+const PHONE_VIEWS = VIEWS.map((view) =>
+  view.id === "liste" ? { ...view, hiddenGroups: ["arbeit", "abnahme", "fertig"] } : view,
+);
+
 function Phone({ cell }: { cell: DecisionCell }) {
   const letter = cell.option.letter;
   const [search, setSearch] = useState<SearchDockValue>({ text: "", tokens: [] });
@@ -107,7 +116,7 @@ function Phone({ cell }: { cell: DecisionCell }) {
         aria-label={`Aufträge, ${cell.label}`}
         properties={PROPERTIES}
         defaultItems={ITEMS}
-        views={VIEWS}
+        views={PHONE_VIEWS}
         defaultView="liste"
         // C: the dock's words are the view's search.
         query={docked ? search.text : undefined}
@@ -146,7 +155,7 @@ export function ToolbarNarrowBoard() {
       hint="Jede Spalte ist ein 390 px breites Fenster mit 16 px Rand, wie ein Handy. Heute drückt die Leiste dort die Suche auf 28 px und macht die Seite 423 px breit; hier darf nichts über den Rand einer Spalte ragen."
       options={options}
       columnWidth="392px"
-      cellClassName="relative h-[32rem] overflow-y-clip p-4"
+      cellClassName="relative min-h-[32rem] p-4"
     >
       {(cell) => <Phone cell={cell} />}
     </DecisionBoard>

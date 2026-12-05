@@ -91,11 +91,11 @@ export function DecisionBoard({
 }: DecisionBoardProps) {
   return (
     <div data-decision={decision} className="flex w-full flex-col gap-6 text-fg-body">
-      <header className="flex max-w-[48rem] flex-col gap-1">
+      <div className="flex max-w-[48rem] flex-col gap-1">
         <p className="text-sm text-fg-muted">{source}</p>
         <h2 className="text-xl font-medium text-pretty text-fg">{question}</h2>
         {hint ? <p className="text-sm text-pretty text-fg-muted">{hint}</p> : null}
-      </header>
+      </div>
       {toolbar}
       {/* One column per option. The columns wrap on a narrow window; on one line they share
           their rows (subgrid), so a cell stands level with the same cell of every option even
