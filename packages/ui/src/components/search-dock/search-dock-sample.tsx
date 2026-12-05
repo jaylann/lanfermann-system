@@ -207,6 +207,8 @@ export type QuoteListProps = Pick<
   | "onItemPick"
   | "shortcut"
   | "aria-label"
+  // `absolute` in the list's frame unless a story places it as an app does (`fixed`).
+  | "position"
 > & {
   /** The search the list opens with. */
   start?: SearchDockValue;

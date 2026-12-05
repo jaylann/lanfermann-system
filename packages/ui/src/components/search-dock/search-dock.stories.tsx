@@ -140,6 +140,22 @@ export const PhoneCorner: Story = {
 };
 
 /**
+ * As an app places it on a phone: fixed to the window (`position="fixed"`, the default). Tap the
+ * key, and the dock rises above the keyboard and keeps its suggestions in the room that is left.
+ * The other phone stories stand in their frame (`position="absolute"`), which the keyboard does
+ * not lift: on a phone, look at this one.
+ */
+export const PhoneKeyboard: Story = {
+  render: () => <QuoteList trigger="always" position="fixed" className="p-3" />,
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 700 },
+      target: '[data-slot="search-dock-key"]',
+    },
+  },
+};
+
+/**
  * A row ticked while a search is on: the action bar stands under the pill, the two in one
  * stack (`DockStack`). Take the selection back and the pill comes down into the bar's place.
  */
