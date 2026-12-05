@@ -10,13 +10,13 @@
  * colours keep when they are real.
  */
 
-/* Stage, in every option: a raised key's 1px ButtonBorder edge (`depth-raised`, `depth-pressed`). */
+/* Stage, in every option: a raised key's 1px ButtonBorder edge (`depth-raised`, `-pressed`). */
 [data-decision="forced-controls"] [data-forced-emulation] .depth-raised {
   outline: 1px solid var(--fc-button-border) !important;
   outline-offset: -1px;
 }
 
-/* Stage, in every option: the value of a Bullet is a trough's fill, the highlight (`troughFill`). */
+/* Stage, in every option: a Bullet's value is a trough's fill, the highlight (`troughFill`). */
 [data-decision="forced-controls"]
   [data-forced-emulation]
   [data-slot="bullet-item"]
