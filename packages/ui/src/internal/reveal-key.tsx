@@ -50,19 +50,20 @@ export function RevealKey({
               data-revealed={revealed ? "" : undefined}
               data-swapping={swapping ? "" : undefined}
               className={cn(
-                "group/eye grid place-items-center *:col-start-1 *:row-start-1 *:transition-[scale,opacity] *:spring-seat motion-reduce:*:scale-100",
+                "group/eye grid place-items-center *:col-start-1 *:row-start-1 *:transition-[scale,opacity] *:spring-seat",
                 swapSettle,
               )}
             >
+              {/* Under reduced motion the two only cross-fade: both shrinks are `motion-safe:`. */}
               <Icon
                 icon={ViewIcon}
                 size={secretSymbolSize[size]}
-                className="group-data-revealed/eye:scale-50 group-data-revealed/eye:opacity-0 group-data-revealed/eye:spring-leave"
+                className="group-data-revealed/eye:opacity-0 group-data-revealed/eye:spring-leave motion-safe:group-data-revealed/eye:scale-50"
               />
               <Icon
                 icon={ViewOffSlashIcon}
                 size={secretSymbolSize[size]}
-                className="scale-50 opacity-0 spring-leave group-data-revealed/eye:scale-100 group-data-revealed/eye:opacity-100 group-data-revealed/eye:spring-seat"
+                className="opacity-0 spring-leave group-data-revealed/eye:scale-100 group-data-revealed/eye:opacity-100 group-data-revealed/eye:spring-seat motion-safe:scale-50"
               />
             </span>
           </InputGroupButton>

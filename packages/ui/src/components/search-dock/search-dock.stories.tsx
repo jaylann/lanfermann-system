@@ -74,7 +74,10 @@ export const Recent: Story = {
   render: () => <QuoteList defaultOpen />,
   parameters: {
     visual: {
-      motion: [{ name: "grow", click: '[data-slot="search-dock-input"]', type: "mu", frames: 8 }],
+      motion: [
+        { name: "grow", click: '[data-slot="search-dock-input"]', type: "mu", frames: 8 },
+        { name: "filter", click: '[data-slot="search-dock-quick-filter"]', frames: 6 },
+      ],
     },
   },
 };
@@ -115,7 +118,10 @@ export const Phone: Story = {
     visual: {
       viewport: { width: 390, height: 700 },
       target: '[data-slot="search-dock-key"]',
-      motion: [{ name: "rise", click: '[data-slot="search-dock-key"]', frames: 8 }],
+      motion: [
+        { name: "rise", click: '[data-slot="search-dock-key"]', frames: 8 },
+        { name: "press", press: '[data-slot="search-dock-key"]', frames: 6 },
+      ],
     },
   },
 };

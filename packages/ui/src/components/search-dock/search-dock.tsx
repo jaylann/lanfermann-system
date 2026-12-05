@@ -681,7 +681,7 @@ export function SearchDock({
             <Icon
               icon={Search01Icon}
               size={18}
-              className="transition-[scale] spring-seat group-active/key:scale-90 group-active/key:spring-snap motion-reduce:scale-100"
+              className="transition-[scale] spring-seat group-active/key:spring-snap motion-safe:group-active/key:scale-90"
             />
           </button>
         )}
