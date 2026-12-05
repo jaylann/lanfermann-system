@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
@@ -438,6 +438,130 @@ export const Cancelled: Story = {
     await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
     await fireEvent.pointerUp(card, { ...start, buttons: 0 });
     await expect(changes).not.toHaveBeenCalled();
+  },
+};
+
+const finger = { pointerId: 2, pointerType: "touch", button: 0, isPrimary: true };
+
+/**
+ * Sends the touch event a browser sends beside a finger's pointer event. React reads the touch
+ * lists off the event, whatever its class; not every engine can build a `Touch` on a desktop, so
+ * the lists are set on a plain event.
+ */
+function touch(
+  type: "touchstart" | "touchend",
+  target: Element,
+  at: { clientX: number; clientY: number },
+) {
+  const point = { identifier: finger.pointerId, target, ...at };
+  const down = type === "touchstart" ? [point] : [];
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: down },
+    targetTouches: { value: down },
+    changedTouches: { value: [point] },
+  });
+  target.dispatchEvent(event);
+}
+
+/**
+ * A finger held on a card: the board lifts it, and no menu opens while it is held. Let go
+ * without moving, the card's menu opens. On the card's mark, which lifts nothing, the menu's own
+ * long press stays.
+ */
+export const LongPress: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
+    const mark = card?.querySelector<HTMLElement>("[data-selection-toggle]");
+    if (!card || !mark) throw new Error("The board has no card a3 with its mark.");
+    const menu = () => document.querySelector('[data-slot="context-menu-content"]');
+    // Past the board's long press (300 ms) and the menu's own (500 ms). This wait is what catches
+    // a menu opened beside the lifted card: held for less than 500 ms, the test would not see it.
+    const hold = () => new Promise((resolve) => setTimeout(resolve, 600));
+    const box = card.getBoundingClientRect();
+    const at = { clientX: box.left + 30, clientY: box.top + 16 };
+    await step("held without moving, the card is lifted and no menu opens", async () => {
+      await fireEvent.pointerDown(card, { ...finger, ...at, buttons: 1 });
+      touch("touchstart", card, at);
+      await hold();
+      await expect(card).toHaveAttribute("data-carried");
+      await expect(menu()).toBeNull();
+    });
+    await step("let go without moving, the card's menu opens", async () => {
+      await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
+      touch("touchend", card, at);
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await expect(card).toHaveAttribute("data-popup-open");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    });
+    await step("held on the mark, the menu opens by its own long press", async () => {
+      const dot = mark.getBoundingClientRect();
+      const on = { clientX: dot.left + dot.width / 2, clientY: dot.top + dot.height / 2 };
+      await fireEvent.pointerDown(mark, { ...finger, ...on, buttons: 1 });
+      touch("touchstart", mark, on);
+      // Base UI's long press, on a 500 ms timer.
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await expect(card).not.toHaveAttribute("data-carried");
+      await fireEvent.pointerUp(mark, { ...finger, ...on, buttons: 0 });
+      touch("touchend", mark, on);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+    });
+  },
+};
+
+/** The board of `AfterLoading`: drawn while its records load, which arrive a moment later. */
+function Arriving() {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const arrived = setTimeout(() => setLoading(false), 200);
+    return () => clearTimeout(arrived);
+  }, []);
+  return <Demo loading={loading} />;
+}
+
+/**
+ * A board drawn while its records load, as one that fetches them is. Once they are there, a
+ * finger held on a card lifts it, and let go without moving, opens its menu.
+ */
+export const AfterLoading: Story = {
+  render: () => <Arriving />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const menu = () => document.querySelector('[data-slot="context-menu-content"]');
+    const card = await waitFor(
+      () => {
+        const found = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
+        if (!found) throw new Error("The records have not arrived.");
+        return found;
+      },
+      { timeout: 2000 },
+    );
+    // React sets the board up in an effect, in a task after the one that draws the cards.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const box = card.getBoundingClientRect();
+    const at = { clientX: box.left + 30, clientY: box.top + 16 };
+    await step("a finger held on a card lifts it, and no menu opens", async () => {
+      // The touch before its pointer, as `LongPress` sends them the other way round: engines
+      // differ, and the menu's long press has to stand aside in either order.
+      touch("touchstart", card, at);
+      await fireEvent.pointerDown(card, { ...finger, ...at, buttons: 1 });
+      await expect(card).toHaveAttribute("data-pressing");
+      // Past the board's long press (300 ms) and the menu's own (500 ms), as in `LongPress`.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await expect(card).toHaveAttribute("data-carried");
+      await expect(menu()).toBeNull();
+    });
+    await step("let go without moving, the card's menu opens", async () => {
+      await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
+      touch("touchend", card, at);
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    });
   },
 };
 
