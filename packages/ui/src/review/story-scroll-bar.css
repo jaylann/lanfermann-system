@@ -1,0 +1,145 @@
+/*
+ * PR #188: the scroll bar of a ScrollFade. Story-only.
+ *
+ * PR #188 also clips the axis a box does not scroll in (`overflow-x: clip` for `axis="y"`). That
+ * part is not a matter of look, so every option takes it, and the options differ in the bar
+ * alone.
+ */
+[data-decision="scroll-bar"] [data-slot="scroll-fade"] {
+  overflow-x: clip;
+}
+
+/*
+ * A, the PR's `[data-scroll-bar="quiet"]`: thin, the thumb clear at rest and in the line colour
+ * (a code block's) while the pointer is over the box (where there is a pointer that hovers) or
+ * the keyboard's focus is in it. The PR also draws it while the box scrolls and for 600ms after
+ * (`data-scrolling`), which stage's `useScrollEdges` does not set. The colour switches without
+ * a transition; forced colours draw the system's bar.
+ */
+[data-decision="scroll-bar"] [data-option="a"] [data-slot="scroll-fade"] {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+[data-decision="scroll-bar"]
+  [data-option="a"]
+  [data-slot="scroll-fade"]:is(:focus-visible, :has(:focus-visible)) {
+  scrollbar-color: var(--lf-line) transparent;
+}
+
+@media (hover: hover) {
+  [data-decision="scroll-bar"] [data-option="a"] [data-slot="scroll-fade"]:hover {
+    scrollbar-color: var(--lf-line) transparent;
+  }
+}
+
+/* B: thin, the thumb always in the line colour, as `code.css` draws a code block's bar. */
+[data-decision="scroll-bar"] [data-option="b"] [data-slot="scroll-fade"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lf-line) transparent;
+}
+
+/* C: the system's bar, as on stage: nothing is set. D: no bar. */
+[data-decision="scroll-bar"] [data-option="d"] [data-slot="scroll-fade"] {
+  scrollbar-width: none;
+}
+
+@media (forced-colors: active) {
+  [data-decision="scroll-bar"] [data-option="a"] [data-slot="scroll-fade"],
+  [data-decision="scroll-bar"]
+    [data-option="a"]
+    [data-slot="scroll-fade"]:is(:hover, :focus-visible, :has(:focus-visible)),
+  [data-decision="scroll-bar"] [data-option="b"] [data-slot="scroll-fade"] {
+    scrollbar-color: auto;
+  }
+}
+
+/*
+ * The pictures of the bar: the top right of the rail, 120px wide, its rows as the rail's links
+ * stand (32px high, the first on the tint), a 40px fade at the foot as the ScrollFade's, and the
+ * bar along the right edge: about half the track, as the rail shows half of its folders.
+ *
+ * Drawn after Chrome's bars that are always shown: a thin bar 11px wide with a 6px thumb and no
+ * track, the system's 15px wide with a 7px thumb on a faint track behind a hairline. Where a bar
+ * stands, the rows end at its edge; with none, they run to the box's edge.
+ */
+[data-decision="scroll-bar"] [data-review-bar-picture] {
+  position: relative;
+  display: flex;
+  width: 120px;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--lf-hairline);
+  border-radius: calc(var(--radius-base) - 2px);
+  --bar-width: 11px;
+  --thumb-width: 6px;
+  --thumb-colour: transparent;
+  --track-colour: transparent;
+  --track-edge: transparent;
+}
+
+[data-decision="scroll-bar"] [data-review-bar-picture="thin"] {
+  --thumb-colour: var(--lf-line);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-picture^="system"] {
+  --bar-width: 15px;
+  --thumb-width: 7px;
+  --thumb-colour: color-mix(in srgb, var(--lf-text) 30%, transparent);
+  --track-colour: color-mix(in srgb, var(--lf-text) 3%, transparent);
+  --track-edge: color-mix(in srgb, var(--lf-text) 9%, transparent);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-picture="system-hover"] {
+  --thumb-colour: color-mix(in srgb, var(--lf-text) 50%, transparent);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-picture="none"] [data-review-bar-track] {
+  display: none;
+}
+
+[data-decision="scroll-bar"] [data-review-bar-rows] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 0;
+  margin: 0;
+  list-style: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-rows] > li {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-base);
+  color: var(--lf-text-body);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-rows] > li[data-current] {
+  background-color: var(--lf-tint);
+  color: var(--lf-text);
+  font-weight: 500;
+}
+
+[data-decision="scroll-bar"] [data-review-bar-track] {
+  position: relative;
+  width: var(--bar-width);
+  flex: none;
+  border-left: 1px solid var(--track-edge);
+  background-color: var(--track-colour);
+}
+
+[data-decision="scroll-bar"] [data-review-bar-thumb] {
+  position: absolute;
+  top: 2px;
+  left: calc((var(--bar-width) - var(--thumb-width)) / 2);
+  width: var(--thumb-width);
+  height: 52%;
+  border-radius: 999px;
+  background-color: var(--thumb-colour);
+}
