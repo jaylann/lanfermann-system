@@ -33,6 +33,14 @@ const SENT = "2026-11-20T18:00:00+01:00";
 const OPENED = "2026-11-21T09:12:00+01:00";
 
 /**
+ * Ends a sentence with a full stop, unless its last word already ends in one: a moment more than
+ * a week back is written as a date („21. Nov.“), and its dot then ends the sentence too.
+ */
+function sentence(text: string): string {
+  return text.endsWith(".") ? text : `${text}.`;
+}
+
+/**
  * How a page of an app opens, and what such a page writes, from the built library: the header
  * with its range, a stored secret, figures and times in German. A client component: the range
  * and the secret hold state.
@@ -86,7 +94,9 @@ export function AppPage({ ground }: { ground: string }) {
       <Text tone="muted">
         {now === undefined
           ? `Gesendet am ${formatDate("2026-11-20")}, geöffnet am ${formatDate("2026-11-21")}.`
-          : `Gesendet ${formatRelativeTime(SENT, { now })}, geöffnet ${formatRelativeTime(OPENED, { now })}.`}
+          : sentence(
+              `Gesendet ${formatRelativeTime(SENT, { now })}, geöffnet ${formatRelativeTime(OPENED, { now })}`,
+            )}
       </Text>
 
       {/* A picture at a fixed ratio, and a key over it that steps aside while nobody moves. It
