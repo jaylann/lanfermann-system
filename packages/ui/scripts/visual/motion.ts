@@ -10,21 +10,32 @@
  *   --only a,b       keep stories whose id or title contains one of these
  *   --reduce         as someone who asked for less motion (`prefers-reduced-motion: reduce`)
  *   --interrupt      turn each motion round 90ms in: the pointer leaves, the press lets go, a
- *                    popup is closed, a toggle is clicked again (or `then` is clicked)
+ *                    popup is closed with Escape (its trigger has `aria-haspopup`, or a popup
+ *                    appeared), anything else is clicked again (or `then` is clicked). The
+ *                    result says how (`turned`: leave, release, escape, click, then, or none
+ *                    when the part had gone or the click did not land)
  *   --mode dark      the page in dark mode (default light)
- *   --repeat <n>     play each motion n times and keep the run with the longest frame (default 1)
+ *   --repeat <n>     play each motion n times: the numbers are those of the run with the longest
+ *                    frame, the flags those of every run (default 1)
  *   --specs <file>   JSON of further specs by story id ({ "components-tabs--default": [{ name,
  *                    click }] }), to measure a motion no story declares
- *   --out <file>     the results as JSON (default .visual/motion-audit/<run>.json, where <run>
- *                    is light or dark, then -reduce and -interrupt); beside it the flags by
- *                    kind (.txt) and one table row per motion (.md, for a pull request)
+ *   --out <path>     where the results go: <path>.json, beside it the flags by kind (.txt) and
+ *                    one table row per motion (.md, for a pull request); an extension given is
+ *                    dropped. Default .visual/motion-audit/<run>, where <run> is light or dark,
+ *                    then -reduce and -interrupt: the next run of that kind overwrites it, so
+ *                    numbers before and after a change need --out
+ *
+ * Environment: VISUAL_BROWSER=chrome measures in the system's Chrome, which is also taken when
+ * Playwright's Chromium is not installed (as in capture.ts). Other engines are left out.
  *
  * The specs are read from Storybook's store in one page load, so only the stories that declare
- * motion are opened. Every motion opens its story afresh, waits 150ms, starts a recorder on
- * requestAnimationFrame, triggers the spec (`hover`, `press`, `click`, `context`, then `type`
- * or `paste`, and `then` at its time) and records until no finite animation has run for four
- * polls of 50ms (at most 3.5s). Specs with `clock` (motion stepped by hand) are left out: they
- * run on frames that a real-time recorder does not see as animations.
+ * motion are opened. Every motion opens its story afresh, scrolls its target into view, waits
+ * 150ms, starts a recorder on requestAnimationFrame, triggers the spec (`hover`, `press`,
+ * `click`, `context`, then `type` or `paste`, and `then` at its time) and records until no
+ * finite animation has run for four polls of 50ms (at most 3.5s); after a `hover` or `press`,
+ * for at least 1s, since Base UI opens a tooltip or preview card 600ms after the pointer comes
+ * and repeats a held number field key after 400ms. Specs with `clock` (motion stepped by hand)
+ * are left out: they run on frames that a real-time recorder does not see as animations.
  *
  * What it reports per motion: the frames (count, longest, how many over 34 and 50ms), the long
  * animation frames, the layout shift, and every animation that ran (target, property, duration,
@@ -39,10 +50,15 @@
  *   off-token-duration     a spring's curve run for longer than the spring's duration
  *   keyframes              a keyframe animation that ends (what a person starts is a transition)
  *   reduced-motion-moves   with --reduce: a transform or layout property still transitions
- *   reduced-motion-travel  with --reduce: an animated element's box still travels or resizes
- *   snap                   an element covers over 70% of its way in one frame
- *   jump                   over 45% of its way in one frame, late in the motion
+ *   reduced-motion-travel  with --reduce: an animated element's box travels or resizes over
+ *                          two or more frames (in one frame it is the jump reduced motion asks for)
+ *   snap                   an element covers over 70% of its way in one frame (with --reduce,
+ *                          only its opacity is looked at)
+ *   jump                   over 45% of its way in one frame, late in the motion (likewise)
  *   scroll-jump            the page scrolled
+ *   no-motion              nothing animated at all: the spec missed its part, the part stands
+ *                          still (rightly, perhaps, with --reduce), or a script steps its motion
+ *                          by hand. An empty row is not a clean one
  *
  * Chromium only: long animation frames and layout shifts are Chromium's APIs. Measure on a quiet
  * machine, one run at a time; a busy one adds long frames that are not the component's. Two
@@ -97,16 +113,24 @@ type LongFrame = {
 type Run = {
   frames: number[];
   anims: Seen[];
-  lafs: LongFrame[];
+  loafs: LongFrame[];
   shifts: { t: number; v: number }[];
   tracks: { name: string; samples: Sample[] }[];
   scroll: [number, number];
 };
-type Flag = { kind: string; detail: string };
+/**
+ * `subject` is what a flag is about (a part and a property, or the page): `--repeat` keeps one
+ * flag per kind and subject.
+ */
+type Flag = { kind: string; subject: string; detail: string };
+/** How `--interrupt` turned a motion round; `none` when the part had gone or a click missed. */
+type Turn = "leave" | "release" | "escape" | "click" | "then" | "none";
 type Result = {
   story: string;
   spec?: string;
   trigger?: string;
+  /** The turns of every repeat, joined by `/` where they differ. */
+  turned?: string;
   stats?: Record<string, number>;
   flags?: Flag[];
   animations?: string[];
@@ -133,6 +157,10 @@ const LAYOUT =
   /^(width|height|min-width|min-height|max-width|max-height|top|left|right|bottom|inset.*|margin.*|padding.*|grid-template.*|flex-basis|gap|font-size|line-height|border.*-width)$/;
 const MOVE = /^(translate|scale|rotate|transform)$/;
 const INTERRUPT_AT = 90;
+/** How long a recording runs at least after a `hover` or `press`, for Base UI's delays. */
+const POINTER_WAIT = 1000;
+/** What `--interrupt` closes with Escape when one appeared after the click. */
+const POPUPS = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]';
 
 // --- arguments -----------------------------------------------------------------------------------
 
@@ -165,7 +193,9 @@ function parseArgs(argv: string[]) {
     else throw new Error(`unknown option ${flag}`);
   }
   const run = `${options.mode}${options.reduce ? "-reduce" : ""}${options.interrupt ? "-interrupt" : ""}`;
-  options.out = resolve(options.out || join(".visual", "motion-audit", `${run}.json`));
+  const out = resolve(options.out || join(".visual", "motion-audit", run));
+  // The three files share a stem, so that none of them is written over another's path.
+  options.out = out.slice(0, out.length - extname(out).length);
   return options;
 }
 
@@ -193,13 +223,47 @@ const springs = await readSprings();
 /** Under reduced motion every spring becomes this curve (motion.generated.css). */
 const REDUCED = { curve: "ease-out", duration: 100 };
 
-/** A transform's rest value written two ways (`1` and `none`, `0px` and `none`) is no change. */
-function sameValue(from = "", to = "") {
-  const rest = (value: string) =>
-    value === "none" || /^(0(px|deg)?\s*)+$/.test(value) || /^(1\s*)+$/.test(value)
-      ? "rest"
-      : value;
-  return from === to || rest(from) === rest(to);
+const tokens = (value: string) =>
+  value
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+/** One entry of a value list as a number: a length by its number, a percentage as a fraction. */
+const factor = (token: string) => Number.parseFloat(token) / (token.endsWith("%") ? 100 : 1);
+const allOf = (value: string, rest: number) => {
+  const list = tokens(value);
+  return list.length > 0 && list.every((token) => factor(token) === rest);
+};
+const IDENTITY: Record<string, string> = {
+  matrix: "1,0,0,1,0,0",
+  matrix3d: "1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1",
+};
+
+/**
+ * The rest value of the properties that write it more than one way (`none`, `0px 0px`, `1`).
+ * Each knows its own: zero is no move for `translate` but a vanished part for `scale`.
+ */
+const REST: Record<string, (value: string) => boolean> = {
+  translate: (value) => value === "none" || allOf(value, 0),
+  // `rotate: x 0deg` or `1 0 0 0deg`: no turn, whatever the axis.
+  rotate: (value) => value === "none" || factor(tokens(value).at(-1) ?? "") === 0,
+  scale: (value) => value === "none" || allOf(value, 1),
+  transform: (value) => {
+    const matrix = /^(matrix(?:3d)?)\(([^)]*)\)$/.exec(value);
+    return (
+      value === "none" ||
+      (matrix !== null && numbers(matrix[2] ?? "").join(",") === IDENTITY[matrix[1] ?? ""])
+    );
+  },
+};
+
+/**
+ * Whether a transition's two ends are the same. A transform property's rest written two ways
+ * (`none` and `0px`) is; any other property compares exactly, so opacity 0 to 1 is a change.
+ */
+function sameValue(property: string, from = "", to = "") {
+  const rest = REST[property];
+  return from === to || (rest !== undefined && rest(from) && rest(to));
 }
 
 /** The spring a curve is, by its stops, or the curve as written. */
@@ -226,7 +290,7 @@ type Recorder = {
   scroll: [number, number];
   frames: number[];
   anims: Seen[];
-  lafs: LongFrame[];
+  loafs: LongFrame[];
   shifts: { t: number; v: number }[];
   seen: WeakMap<Animation, number>;
   tracks: Map<Element, { name: string; samples: Sample[] }>;
@@ -273,7 +337,7 @@ function installRecorder() {
     scroll: [0, 0],
     frames: [],
     anims: [],
-    lafs: [],
+    loafs: [],
     shifts: [],
     seen: new WeakMap(),
     tracks: new Map(),
@@ -282,7 +346,7 @@ function installRecorder() {
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as LongAnimationFrame[]) {
-        rec.lafs.push({
+        rec.loafs.push({
           start: entry.startTime,
           duration: entry.duration,
           layout: entry.forcedStyleAndLayoutDuration ?? 0,
@@ -378,7 +442,7 @@ function installRecorder() {
     return {
       frames: rec.frames.map((frame) => frame - rec.t0),
       anims: rec.anims,
-      lafs: rec.lafs.filter((frame) => frame.start >= rec.t0),
+      loafs: rec.loafs.filter((frame) => frame.start >= rec.t0),
       shifts: rec.shifts.filter((shift) => shift.t >= rec.t0),
       tracks: [...rec.tracks.values()],
       scroll: [scrollX - rec.scroll[0], scrollY - rec.scroll[1]],
@@ -467,28 +531,64 @@ async function trigger(page: Page, spec: MotionSpec) {
   return clicked;
 }
 
-/** Turns the motion round: the opposite of what started it. */
-async function turnRound(page: Page, spec: MotionSpec, clicked: ElementHandle | null) {
+/** How many popups are on screen: one that is closed but kept in the page has no box. */
+function visiblePopups(page: Page) {
+  return page.evaluate(
+    (selector) =>
+      [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility())
+        .length,
+    POPUPS,
+  );
+}
+
+/** Whether a click landed: the part may have gone, or something may cover it now. */
+const landed = (click: Promise<void>) =>
+  click.then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Turns the motion round: the opposite of what started it, and says how. A popup is closed the
+ * way a person closes it, with Escape: its trigger says it opens one (`aria-haspopup`, which Base
+ * UI sets on the triggers of Dialog, Popover, Menu, Select and Combobox), or one came up after the
+ * click. Anything else is clicked once more, a disclosure too: Accordion and Collapsible set
+ * `aria-expanded` but open no popup, and Escape does not close them.
+ */
+async function turnRound(
+  page: Page,
+  spec: MotionSpec,
+  clicked: ElementHandle | null,
+  popupsBefore: number,
+): Promise<Turn> {
   if (spec.then) {
-    await page
-      .locator(spec.then.click)
-      .first()
-      .click({ timeout: 1500 })
-      .catch(() => {});
-  } else if (spec.click) {
-    const expanded = await clicked?.getAttribute("aria-expanded").catch(() => null);
-    const popups = await page
-      .locator('[role="dialog"],[role="menu"],[role="listbox"],[role="alertdialog"]')
-      .count();
-    // A popup is closed the way a person closes it; anything else is clicked once more, if it
-    // is still there.
-    if (expanded === "true" || popups > 0) await page.keyboard.press("Escape");
-    else if (clicked && (await clicked.evaluate((element) => element.isConnected))) {
-      await clicked.click({ timeout: 1500, force: true }).catch(() => {});
+    return (await landed(page.locator(spec.then.click).first().click({ timeout: 1500 })))
+      ? "then"
+      : "none";
+  }
+  if (spec.click) {
+    const haspopup = await clicked?.getAttribute("aria-haspopup").catch(() => null);
+    if ((haspopup ?? "false") !== "false" || (await visiblePopups(page)) > popupsBefore) {
+      await page.keyboard.press("Escape");
+      return "escape";
     }
-  } else if (spec.context) await page.keyboard.press("Escape");
-  else if (spec.hover) await page.mouse.move(0, 0);
-  else if (spec.press) await page.mouse.up();
+    const there = await clicked?.evaluate((element) => element.isConnected).catch(() => false);
+    if (!clicked || !there) return "none";
+    return (await landed(clicked.click({ timeout: 1500, force: true }))) ? "click" : "none";
+  }
+  if (spec.context) {
+    await page.keyboard.press("Escape");
+    return "escape";
+  }
+  if (spec.hover) {
+    await page.mouse.move(0, 0);
+    return "leave";
+  }
+  if (spec.press) {
+    await page.mouse.up();
+    return "release";
+  }
+  return "none";
 }
 
 // --- analysis ------------------------------------------------------------------------------------
@@ -503,25 +603,28 @@ function analyse(run: Run, reduce: boolean) {
     maxFrame: round(Math.max(0, ...deltas), 1),
     over34: deltas.filter((delta) => delta > 34).length,
     over50: deltas.filter((delta) => delta > 50).length,
-    lafs: run.lafs.length,
-    lafMax: round(Math.max(0, ...run.lafs.map((frame) => frame.duration))),
+    loafs: run.loafs.length,
+    loafMax: round(Math.max(0, ...run.loafs.map((frame) => frame.duration))),
     shift: round(
       run.shifts.reduce((sum, shift) => sum + shift.v, 0),
       3,
     ),
   };
   if (stats.over50 > 0) {
-    const frames = run.lafs.slice(0, 2).map((frame) => ({
+    const frames = run.loafs.slice(0, 2).map((frame) => ({
       d: round(frame.duration),
       layout: round(frame.layout),
       s: frame.scripts,
     }));
     flags.push({
       kind: "long-frame",
-      detail: `${stats.over50} frame(s) over 50ms, max ${stats.maxFrame}ms; LoAF max ${stats.lafMax}ms ${JSON.stringify(frames)}`,
+      subject: "page",
+      detail: `${stats.over50} frame(s) over 50ms, max ${stats.maxFrame}ms; LoAF max ${stats.loafMax}ms ${JSON.stringify(frames)}`,
     });
   }
-  if (stats.shift > 0.02) flags.push({ kind: "layout-shift", detail: `cumulative ${stats.shift}` });
+  if (stats.shift > 0.02) {
+    flags.push({ kind: "layout-shift", subject: "page", detail: `cumulative ${stats.shift}` });
+  }
 
   const animations = new Map<string, Seen>();
   for (const seen of run.anims) {
@@ -531,11 +634,14 @@ function analyse(run: Run, reduce: boolean) {
     const key = `${seen.target}${seen.pseudo} ${seen.kind}:${seen.name} ${seen.duration}ms ${curve}`;
     if (animations.has(key)) continue;
     animations.set(key, seen);
-    const changes = !sameValue(seen.from, seen.to);
+    const changes = !sameValue(seen.name, seen.from, seen.to);
     const what = `${seen.target}${seen.pseudo}`;
+    // Not the key: a transition reversed part way runs shorter, by how far it had got.
+    const subject = `${what} ${seen.name}`;
     if (seen.kind === "transition" && LAYOUT.test(seen.name) && changes) {
       flags.push({
         kind: "layout-property",
+        subject,
         detail: `${what} transitions ${seen.name} ${seen.from} → ${seen.to} (${seen.duration}ms ${curve})`,
       });
     }
@@ -544,11 +650,13 @@ function analyse(run: Run, reduce: boolean) {
       if (!spring) {
         flags.push({
           kind: "off-token-easing",
+          subject,
           detail: `${what} ${seen.name}: ${seen.duration}ms ${curve}`,
         });
       } else if (seen.duration > spring.duration + 1) {
         flags.push({
           kind: "off-token-duration",
+          subject,
           detail: `${what} ${seen.name}: ${curve} at ${seen.duration}ms (spring ${spring.duration}ms)`,
         });
       }
@@ -556,6 +664,7 @@ function analyse(run: Run, reduce: boolean) {
     if (seen.kind !== "transition" && seen.duration > 0) {
       flags.push({
         kind: "keyframes",
+        subject,
         detail: `${what} ${seen.kind} ${seen.name} ${seen.duration}ms ${curve} props=${(seen.props ?? []).join(",")}`,
       });
     }
@@ -567,6 +676,7 @@ function analyse(run: Run, reduce: boolean) {
       if (moves) {
         flags.push({
           kind: "reduced-motion-moves",
+          subject,
           detail:
             seen.kind === "transition"
               ? `${what} still transitions ${seen.name} ${seen.from} → ${seen.to} over ${seen.duration}ms`
@@ -574,6 +684,13 @@ function analyse(run: Run, reduce: boolean) {
         });
       }
     }
+  }
+  if (animations.size === 0) {
+    flags.push({
+      kind: "no-motion",
+      subject: "page",
+      detail: "no animation ran: the spec missed its part, it stands still, or a script moves it",
+    });
   }
 
   const axes = [
@@ -589,44 +706,82 @@ function analyse(run: Run, reduce: boolean) {
     for (const [axis, label] of axes) {
       const values = samples.map((sample) => sample[axis]);
       const range = Math.max(...values) - Math.min(...values);
-      if (range < (axis === 5 ? 0.3 : 6)) continue;
-      let worst = 0;
-      let at = 0;
-      for (let index = 1; index < values.length; index++) {
-        const step = Math.abs(values[index]! - values[index - 1]!);
-        if (step > worst) {
-          worst = step;
-          at = index;
+      const steps = values.slice(1).map((value, index) => Math.abs(value - (values[index] ?? 0)));
+      const subject = `${track.name} ${label}`;
+      const box = axis !== 5;
+      // Reduced motion asks a part to change place in one frame and fade: that is no snap. A box
+      // that changes over more frames than one still travels.
+      if (reduce && box) {
+        const moving = steps.filter((step) => step > 0.5).length;
+        if (range > 2 && moving > 1) {
+          flags.push({
+            kind: "reduced-motion-travel",
+            subject,
+            detail: `${subject} travels ${round(range)}px over ${moving} frames`,
+          });
         }
+        continue;
       }
-      const dt = samples[at]![0] - samples[at - 1]![0];
+      if (range < (box ? 6 : 0.3)) continue;
+      const worst = Math.max(...steps);
+      const at = steps.indexOf(worst) + 1;
+      const time = samples[at]?.[0] ?? 0;
+      const dt = time - (samples[at - 1]?.[0] ?? 0);
       const share = worst / range;
-      const where = `(frame ${at}/${values.length}, at ${round(samples[at]![0])}ms)`;
+      const where = `(frame ${at}/${values.length}, at ${round(time)}ms)`;
       // A spring's first frame may cover a lot; nearly all the way in one frame, or a big step
       // late in the run, is a snap.
       if (share > 0.7 && dt < 40 && samples.length > 6) {
         flags.push({
           kind: "snap",
-          detail: `${track.name} ${label} jumps ${round(worst, 2)} of ${round(range, 2)} in one frame ${where}`,
+          subject,
+          detail: `${subject} jumps ${round(worst, 2)} of ${round(range, 2)} in one frame ${where}`,
         });
       } else if (at > 2 && share > 0.45 && dt < 40) {
         flags.push({
           kind: "jump",
-          detail: `${track.name} ${label} jumps ${round(worst, 2)} of ${round(range, 2)} mid-run ${where}`,
-        });
-      }
-      if (reduce && axis !== 5 && range > 2) {
-        flags.push({
-          kind: "reduced-motion-travel",
-          detail: `${track.name} ${label} travels ${round(range)}px while animating`,
+          subject,
+          detail: `${subject} jumps ${round(worst, 2)} of ${round(range, 2)} mid-run ${where}`,
         });
       }
     }
   }
   if (Math.abs(run.scroll[0]) + Math.abs(run.scroll[1]) > 1) {
-    flags.push({ kind: "scroll-jump", detail: `page scrolled by ${run.scroll.join(",")}` });
+    flags.push({
+      kind: "scroll-jump",
+      subject: "page",
+      detail: `page scrolled by ${run.scroll.join(",")}`,
+    });
   }
   return { stats, flags, animations: [...animations.keys()] };
+}
+
+type Measured = ReturnType<typeof analyse> & { turned?: Turn };
+
+/**
+ * The runs of one motion (`--repeat`) as one result: the numbers of the run with the longest
+ * frame, and the flags and animations of every run, each flag once per kind and subject. A snap
+ * or a jump needs frames under 40ms, so the slowest run is the likeliest to miss one.
+ */
+function combine(runs: [Measured, ...Measured[]]) {
+  const worst = runs.reduce((slowest, run) =>
+    run.stats.maxFrame > slowest.stats.maxFrame ? run : slowest,
+  );
+  const flags = [...worst.flags];
+  const known = new Set(flags.map((flag) => `${flag.kind} ${flag.subject}`));
+  for (const flag of runs.flatMap((run) => run.flags)) {
+    const key = `${flag.kind} ${flag.subject}`;
+    if (known.has(key)) continue;
+    known.add(key);
+    flags.push(flag);
+  }
+  const turns = [...new Set(runs.flatMap((run) => (run.turned ? [run.turned] : [])))];
+  return {
+    ...(turns.length > 0 ? { turned: turns.join("/") } : {}),
+    stats: worst.stats,
+    flags,
+    animations: [...new Set(runs.flatMap((run) => run.animations))],
+  };
 }
 
 // --- main ----------------------------------------------------------------------------------------
@@ -653,7 +808,28 @@ const stories = Object.values(index.entries).filter(
       )),
 );
 
-const browser = await chromium.launch();
+/**
+ * Chromium, whatever VISUAL_BROWSER says of other engines: the long-animation-frame and
+ * layout-shift APIs are its own. Chrome is chosen as capture.ts chooses it, where it is asked for
+ * or where Playwright's build is not installed (on a Mac the cached one is the wrong revision).
+ */
+async function launchChromium() {
+  const engines = (process.env.VISUAL_BROWSER ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const others = engines.filter((name) => name !== "chromium" && name !== "chrome");
+  if (others.length > 0) {
+    console.error(`VISUAL_BROWSER: measuring in Chromium only, not in ${others.join(", ")}`);
+  }
+  const chrome = engines.includes("chrome") || !existsSync(chromium.executablePath());
+  const browser = await chromium.launch({ channel: chrome ? "chrome" : undefined });
+  // Numbers before and after a change compare only when the same browser took both.
+  console.error(`measuring in ${chrome ? "Chrome" : "Playwright's Chromium"} ${browser.version()}`);
+  return browser;
+}
+
+const browser = await launchChromium();
 const context = await browser.newContext({
   viewport: { width: 720, height: 480 },
   deviceScaleFactor: 1,
@@ -703,15 +879,23 @@ console.error(`${moving.length} stories with motion`);
 await context.addInitScript(installRecorder);
 
 /** Plays one spec once and measures it. */
-async function play(page: Page, id: string, spec: MotionSpec) {
+async function play(page: Page, id: string, spec: MotionSpec): Promise<Measured> {
   await openStory(page, id, options.mode);
+  // Playwright scrolls a target into view as it acts on it. Inside the recording that scroll
+  // would read as a scroll jump, and every tracked part would snap with the page. The first
+  // step's target only: a later one may not be there before the first has acted.
+  const first = spec.hover ?? spec.press ?? spec.click ?? spec.context;
+  if (first) await page.locator(first).first().scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(150);
+  const popupsBefore = options.interrupt && spec.click ? await visiblePopups(page) : 0;
   await page.evaluate(() => (window as unknown as RecorderWindow).__start());
   const clicked = await trigger(page, spec);
+  const triggered = Date.now();
+  let turned: Turn | undefined;
   if (options.interrupt) {
     await page.waitForTimeout(INTERRUPT_AT);
-    await turnRound(page, spec, clicked);
+    turned = await turnRound(page, spec, clicked, popupsBefore);
   } else if (spec.then) {
     await page.waitForTimeout(spec.then.at);
     await page
@@ -720,15 +904,18 @@ async function play(page: Page, id: string, spec: MotionSpec) {
       .click({ timeout: 1500 })
       .catch(() => {});
   }
+  // A pointer that rests starts what Base UI delays (a tooltip, a held key's repeat): four quiet
+  // polls would end the recording before it.
+  const earliest = triggered + (spec.hover || spec.press ? POINTER_WAIT : 0);
   const deadline = Date.now() + 3500;
-  for (let quiet = 0; Date.now() < deadline && quiet < 4;) {
+  for (let quiet = 0; Date.now() < deadline && (quiet < 4 || Date.now() < earliest);) {
     await page.waitForTimeout(50);
     const busy = await page.evaluate(() => (window as unknown as RecorderWindow).__busy());
     quiet = busy ? 0 : quiet + 1;
   }
   if (spec.press && !options.interrupt) await page.mouse.up();
   const run = await page.evaluate(() => (window as unknown as RecorderWindow).__stop());
-  return analyse(run, options.reduce);
+  return { ...analyse(run, options.reduce), ...(turned ? { turned } : {}) };
 }
 
 const results: Result[] = [];
@@ -743,16 +930,15 @@ for (const [done, story] of moving.entries()) {
         continue;
       }
       try {
-        let worst: ReturnType<typeof analyse> | undefined;
-        for (let time = 0; time < options.repeat; time++) {
-          const measured = await play(page, story.id, spec);
-          if (!worst || measured.stats.maxFrame > worst.stats.maxFrame) worst = measured;
+        const runs: [Measured, ...Measured[]] = [await play(page, story.id, spec)];
+        for (let time = 1; time < options.repeat; time++) {
+          runs.push(await play(page, story.id, spec));
         }
         results.push({
           story: story.id,
           spec: spec.name,
           trigger: spec.click ?? spec.hover ?? spec.press ?? spec.context,
-          ...worst,
+          ...combine(runs),
         });
       } catch (error) {
         results.push({ story: story.id, spec: spec.name, error: String(error).slice(0, 300) });
@@ -765,18 +951,22 @@ for (const [done, story] of moving.entries()) {
 }
 await browser.close();
 
-await mkdir(dirname(options.out), { recursive: true });
-await writeFile(options.out, JSON.stringify(results, null, 1));
+const json = `${options.out}.json`;
+await mkdir(dirname(json), { recursive: true });
+await writeFile(json, JSON.stringify(results, null, 1));
 const measured = results.filter((result) => result.spec && !result.skipped && !result.error);
+/** A motion's name, with how it was turned round where it was. */
+const motionName = (result: Result) =>
+  `${result.story} · ${result.spec}${result.turned ? ` (turned: ${result.turned})` : ""}`;
 const byKind = new Map<string, string[]>();
 for (const result of measured) {
   for (const flag of result.flags ?? []) {
     const lines = byKind.get(flag.kind) ?? [];
-    lines.push(`${result.story} · ${result.spec}: ${flag.detail}`);
+    lines.push(`${motionName(result)}: ${flag.detail}`);
     byKind.set(flag.kind, lines);
   }
 }
-const list = options.out.replace(/\.json$/, ".txt");
+const list = `${options.out}.txt`;
 await writeFile(
   list,
   [...byKind]
@@ -784,17 +974,29 @@ await writeFile(
     .join("\n\n") + "\n",
 );
 /** One row per motion, for a pull request: before and after a change, side by side. */
-const table = options.out.replace(/\.json$/, ".md");
+const table = `${options.out}.md`;
+const tableRow = (cells: (string | number | undefined)[]) => `| ${cells.join(" | ")} |`;
 const row = (result: Result) => {
   const stats = result.stats ?? {};
   const kinds = [...new Set((result.flags ?? []).map((flag) => flag.kind))].join(", ");
-  return `| ${result.story} · ${result.spec} | ${stats.frames} | ${stats.maxFrame} | ${stats.over50} | ${stats.lafMax} | ${stats.shift} | ${kinds} |`;
+  return tableRow([
+    `${result.story} · ${result.spec}`,
+    stats.frames,
+    stats.maxFrame,
+    stats.over50,
+    stats.loafMax,
+    stats.shift,
+    ...(options.interrupt ? [result.turned ?? ""] : []),
+    kinds,
+  ]);
 };
+const turnedColumn = options.interrupt ? ["Turned"] : [];
+const numberColumns = ["Frames", "Longest (ms)", "Over 50ms", "Longest LoAF (ms)", "Shift"];
 await writeFile(
   table,
   [
-    "| Motion | Frames | Longest (ms) | Over 50ms | Longest LoAF (ms) | Shift | Flags |",
-    "| --- | --: | --: | --: | --: | --: | --- |",
+    tableRow(["Motion", ...numberColumns, ...turnedColumn, "Flags"]),
+    tableRow(["---", ...numberColumns.map(() => "--:"), ...turnedColumn.map(() => "---"), "---"]),
     ...measured.map(row),
   ].join("\n") + "\n",
 );
@@ -803,7 +1005,14 @@ console.log(
     `errors ${results.filter((result) => result.error).length}; skipped ${results.filter((result) => result.skipped).length}`,
 );
 for (const [kind, lines] of byKind) console.log(`${kind}: ${lines.length}`);
+if (options.interrupt) {
+  const turns = new Map<string, number>();
+  for (const result of measured) {
+    if (result.turned) turns.set(result.turned, (turns.get(result.turned) ?? 0) + 1);
+  }
+  console.log(`turned: ${[...turns].map(([turn, count]) => `${turn} ${count}`).join(", ")}`);
+}
 for (const result of results.filter((each) => each.error)) {
   console.log(`error ${result.story}${result.spec ? ` · ${result.spec}` : ""}: ${result.error}`);
 }
-console.log(`wrote ${options.out}, ${list} and ${table}`);
+console.log(`wrote ${json}, ${list} and ${table}`);
