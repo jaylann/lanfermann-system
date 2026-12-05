@@ -28,6 +28,15 @@
  *   --no-sheets          write the single shots only, no contact sheets
  *   --stable             retake each shot until two in a row are identical (for baselines)
  *   --include-skipped    also take stories tagged `visual-skip` (the Lab boards)
+ *   --forced-colors      draw with forced colours on (Windows' contrast themes): what is told
+ *                        apart by a fill alone goes, and every edge is the system's colour.
+ *                        Only Chromium paints the system palette; WebKit and Firefox only match
+ *                        `@media (forced-colors: active)`, so judge it in Chromium
+ *   --color-scheme <s>   light or dark: `prefers-color-scheme`, which also picks Chromium's
+ *                        forced palette (dark is light text on black). Unset, the browser's own
+ *   --reduced-motion     take the motion strips as someone who asked for less motion sees them:
+ *                        a part that then stands still gives one frame, not a failure (stills
+ *                        are always settled, so `shots` and `states` do not change)
  *
  * Engines: VISUAL_BROWSER=chromium|chrome|webkit|firefox, or a comma list of them. With several,
  * every story is drawn by each engine in turn and the sheet gets one column per engine and ground.
@@ -158,6 +167,9 @@ function parseArgs(argv: string[]) {
     sheets: true,
     stable: false,
     includeSkipped: false,
+    forcedColors: false,
+    colorScheme: undefined as "light" | "dark" | undefined,
+    reducedMotion: false,
   };
   const args = [...argv];
   const next = (flag: string) => {
@@ -203,6 +215,13 @@ function parseArgs(argv: string[]) {
     else if (arg === "--no-sheets") options.sheets = false;
     else if (arg === "--stable") options.stable = true;
     else if (arg === "--include-skipped") options.includeSkipped = true;
+    else if (arg === "--forced-colors") options.forcedColors = true;
+    else if (arg === "--color-scheme") {
+      const value = next(arg);
+      if (value !== "light" && value !== "dark")
+        throw new Error("--color-scheme expects light or dark");
+      options.colorScheme = value;
+    } else if (arg === "--reduced-motion") options.reducedMotion = true;
     else if (arg !== "--") throw new Error(`unknown argument: ${arg}`);
   }
   if (options.device) {
@@ -291,7 +310,9 @@ function contextOptions(engine: Engine, pass: Pass): BrowserContextOptions {
     viewport: options.viewport ?? DEFAULT_VIEWPORT,
     deviceScaleFactor: options.scale,
     // Stills show the settled state; motion strips need the real durations and scrub them.
-    reducedMotion: pass === "motion" ? "no-preference" : "reduce",
+    reducedMotion: pass === "motion" && !options.reducedMotion ? "no-preference" : "reduce",
+    forcedColors: options.forcedColors ? "active" : "none",
+    ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
     // Pinned, so number and date formatting do not depend on the machine that takes the shot.
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
@@ -485,6 +506,15 @@ async function composeSheet(
 /** Width in pixels, read from the PNG header. */
 function pngWidth(png: Buffer) {
   return png.readUInt32BE(16);
+}
+
+/**
+ * The one frame of a motion that does not run: under reduced motion standing still is often the
+ * answer, and the strip shows where the part came to rest instead of failing.
+ */
+async function standsStill(page: Page, visual: VisualParams) {
+  const clip = await contentClip(page, visual);
+  return [{ label: "stands still", png: await page.screenshot({ clip }) }];
 }
 
 function withWidth(tiles: { label: string; png: Buffer }[]): Tile[] {
@@ -761,6 +791,9 @@ const strips: Strip[] = [];
 const written: string[] = [];
 const versions: Record<string, string> = {};
 
+if (options.reducedMotion && !want("motion")) {
+  console.warn("--reduced-motion changes only the motion strips; this run takes none");
+}
 const passes: Pass[] = [];
 if (want("shots") || want("states")) passes.push("stills");
 if (want("motion") && !options.smoke) passes.push("motion");
@@ -810,6 +843,7 @@ for (const [engineIndex, engine] of engines.entries()) {
                 await clocked.clock.install();
                 await openStory(clocked, storyUrl(origin, story.id, variant.globals));
                 tiles = await captureClocked(clocked, spec, visual, options.frames);
+                if (!tiles && options.reducedMotion) tiles = await standsStill(clocked, visual);
                 await clocked.close();
               } else {
                 // Every strip starts from a freshly loaded story.
@@ -817,6 +851,7 @@ for (const [engineIndex, engine] of engines.entries()) {
                   await openStory(page, storyUrl(origin, story.id, variant.globals));
                 }
                 tiles = await captureMotion(page, spec, visual, options.frames);
+                if (!tiles && options.reducedMotion) tiles = await standsStill(page, visual);
               }
               if (!tiles) {
                 problems.push(
@@ -882,6 +917,11 @@ if (!options.smoke) {
         scale: options.scale,
         grounds: options.grounds,
         touch: options.touch,
+        // What else the pages were drawn under, only where it was asked for, so a plain run's
+        // manifest stays as it was and compares with the baseline's.
+        forcedColors: options.forcedColors || undefined,
+        colorScheme: options.colorScheme,
+        set: Object.keys(options.set).length > 0 ? options.set : undefined,
       },
       null,
       2,

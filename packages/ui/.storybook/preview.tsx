@@ -5,6 +5,8 @@ import "./preview.css";
 
 import type { Decorator, Preview } from "@storybook/react-vite";
 
+import { LocaleProvider } from "@/locale/locale";
+
 const GROUNDS = ["paper", "tint", "ink", "indigo"] as const;
 const DENSITIES = ["compact", "comfortable"] as const;
 
@@ -16,16 +18,28 @@ const DENSITIES = ["compact", "comfortable"] as const;
  */
 const withGlobals: Decorator = (Story, context) => {
   const root = document.documentElement;
-  const globals = context.globals as { ground?: string; mode?: string; density?: string };
+  const globals = context.globals as {
+    ground?: string;
+    mode?: string;
+    density?: string;
+    locale?: string;
+  };
   root.dataset.theme = globals.ground ?? "paper";
   root.dataset.mode = globals.mode ?? "light";
   root.dataset.density = globals.density ?? "compact";
   root.dataset.visual = JSON.stringify(context.parameters.visual ?? {});
-  return (
-    <div className="isolate">
+  // Only English is provided: without a provider the parts speak German and sort as the
+  // machine does, which is what every story and its baseline picture shows. A story that is
+  // about the locale itself says `parameters: { locale: "own" }` and is left as it is.
+  const story =
+    globals.locale === "en" && context.parameters.locale !== "own" ? (
+      <LocaleProvider locale="en">
+        <Story />
+      </LocaleProvider>
+    ) : (
       <Story />
-    </div>
-  );
+    );
+  return <div className="isolate">{story}</div>;
 };
 
 const preview: Preview = {
@@ -50,11 +64,24 @@ const preview: Preview = {
       description: "Density (control size)",
       toolbar: { title: "Density", icon: "ruler", items: [...DENSITIES], dynamicTitle: true },
     },
+    locale: {
+      description: "Language of the words a part says by itself (a story's own copy stays German)",
+      toolbar: {
+        title: "Language",
+        icon: "globe",
+        items: [
+          { value: "de", title: "Deutsch (ohne Provider)" },
+          { value: "en", title: "English" },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
   initialGlobals: {
     ground: "paper",
     mode: "light",
     density: "compact",
+    locale: "de",
   },
   decorators: [withGlobals],
   parameters: {
