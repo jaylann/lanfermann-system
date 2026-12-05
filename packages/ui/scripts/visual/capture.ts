@@ -434,7 +434,9 @@ async function fitWindow(page: Page) {
         height: document.documentElement.scrollHeight,
       },
     }));
-    const grown = windowForPage(sizes.window, sizes.page);
+    // The window as it was set, not as the page reads it: on an emulated phone the page's
+    // viewport widens to content that overflows, and a window that wide lays the page out anew.
+    const grown = windowForPage(page.viewportSize() ?? sizes.window, sizes.page);
     if (!grown) return;
     trace(`  window grown to ${grown.width}x${grown.height} for the whole page`);
     await page.setViewportSize(grown);
