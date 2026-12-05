@@ -1113,11 +1113,14 @@ function QuickFilters({
         value={on}
         aria-label={label}
         data-slot="search-dock-quick"
-        // Where a finger's targets are, a layer of its own, so they can lie under the chips
-        // (below). Without it their `-z-10` falls through to the dock's own layer (its
-        // `translate` makes one) and lies under the dock's raised face, taking no press at all.
-        // Not at a fine pointer, where a layer of its own changes how the chips are drawn.
-        className="flex flex-wrap items-center gap-1 px-2 py-1.5 in-data-[pointer=coarse]:isolate pointer-coarse:isolate"
+        // The chips wrap, and a target reaches 7px into the line above, where a later chip
+        // would take the press on the face of the one above it. Where a finger's targets are,
+        // the row is a layer of its own with the targets under the chips, and every face takes
+        // its own press (`touch-row`, touch.css). Without that layer the targets would fall
+        // through to the dock's (its `translate` makes one), under its raised face, and take no
+        // press at all. Nothing of it at a fine pointer, where it would change how the chips
+        // are drawn.
+        className="touch-row flex flex-wrap items-center gap-1 px-2 py-1.5"
       >
         {quickFilters.map((token) => {
           const key = tokenKey(token);
@@ -1131,11 +1134,9 @@ function QuickFilters({
               onMouseDown={(event) => event.preventDefault()}
               className={cn(
                 chipShape,
-                // 22px tall: a finger's 44px around it. Where the row wraps, a target reaches
-                // 7px into the line above, where this later chip would take the press on the
-                // face of the one above it; under the chips, every face takes its own press
-                // (touch.css). Positioned only where the targets are, as the row is a layer.
-                "touch-target in-data-[pointer=coarse]:relative pointer-coarse:relative [&::after]:-z-10",
+                // 22px tall: a finger's 44px around it, laid under the chips by the row, which
+                // also positions the chip where the targets are (above).
+                "touch-target",
                 "cursor-default gap-1.5 text-fg-body transition-[background-color,color,box-shadow] spring-seat select-none",
                 "hover:bg-hover hover:text-fg hover:spring-snap",
                 "data-pressed:bg-surface data-pressed:depth-plug data-pressed:text-fg",

@@ -161,7 +161,11 @@ export const PdfLink: Story = {
   ),
 };
 
-/** A preview with an inspector's keys in its top corner, raised so they read on a picture. */
+/**
+ * A preview with an inspector's keys in its top corner, raised so they read on a picture. They
+ * stand 6px apart: their row lays their targets under their faces (`touch-row`), so on a touch
+ * screen „Schließen“ does not take the right edge of the key before it.
+ */
 function UnderKeys() {
   return (
     <div className="relative h-80 w-96">
@@ -173,7 +177,7 @@ function UnderKeys() {
         frameInset="keys"
         className="h-full"
       />
-      <div className="absolute top-3 right-3 flex gap-1.5">
+      <div className="touch-row absolute top-3 right-3 flex gap-1.5">
         <Button iconOnly size="sm" variant="secondary" aria-label="Weitere Aktionen">
           <Icon icon={MoreHorizontalIcon} size={16} />
         </Button>

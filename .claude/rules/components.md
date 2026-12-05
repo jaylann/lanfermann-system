@@ -23,7 +23,10 @@ How a component in `packages/ui/src/components/<name>/` is built. Base UI docs a
 - Never reimplement what Base UI provides (focus, dismissal, typeahead, validation, portals).
 - A link keeps link semantics: do not render `<a>` through `Button`; style it with
   `buttonVariants()`.
-- A control smaller than 44px carries `touch-target` (and is positioned, and does not clip).
+- A control smaller than 44px carries `touch-target` (and is positioned, and does not clip). A
+  row of such controls that stand closer than their targets carries `touch-row` on the nearest
+  box that holds only them, or whose other content their targets cannot reach, so each face
+  keeps its own press (`src/styles/touch.css`, which says when one may nest in another).
 - A field that shows one thing and submits another (dates, times) is built on
   `src/internal/typed-input.tsx`: text is read when typing ends, the ISO value goes to a hidden
   input, and text that cannot be read becomes the field's validation message.

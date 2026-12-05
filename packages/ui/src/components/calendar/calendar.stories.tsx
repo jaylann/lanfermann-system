@@ -321,3 +321,59 @@ export const WordsGerman: Story = {
     });
   },
 };
+
+/** The key a press at a point lands on, or `null`. */
+const keyAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button") ?? null;
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`) the month keys, 26px and 2px
+ * apart, take a finger's 44px, as a test. A press anywhere on the key for the previous month is
+ * its own, up to its right edge: the next month's target lies under the faces. Between the two
+ * and above them the targets still answer.
+ */
+export const TouchMonthKeys: Story = {
+  args: { defaultValue: "2026-11-18" },
+  decorators: [
+    // Room above the calendar, so a press above its month keys is still inside the window.
+    (Story) => (
+      <div data-pointer="coarse" className="pt-12">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, step }) => {
+    const previous = canvas.getByRole("button", { name: "Zum vorherigen Monat" });
+    const next = canvas.getByRole("button", { name: "Zum nächsten Monat" });
+
+    await step("A press anywhere on a month key is that key's", async () => {
+      const misses: string[] = [];
+      for (const key of [previous, next]) {
+        const face = key.getBoundingClientRect();
+        // Inside the rounded corners, from edge to edge.
+        for (const x of [face.left + 3, face.left + face.width / 2, face.right - 3]) {
+          for (const y of [face.top + 3, face.top + face.height / 2, face.bottom - 3]) {
+            const hit = keyAt(x, y);
+            if (hit !== key) {
+              const name = key.getAttribute("aria-label");
+              const took = hit?.getAttribute("aria-label");
+              misses.push(`${name} at ${x - face.left}, ${y - face.top}: ${took}`);
+            }
+          }
+        }
+      }
+      await expect(misses).toEqual([]);
+    });
+
+    await step("Between the keys and above them, the targets still answer", async () => {
+      const before = previous.getBoundingClientRect();
+      const after = next.getBoundingClientRect();
+      const y = before.top + before.height / 2;
+      // In the 2px gap: the later key.
+      await expect(keyAt(before.right + 1, y)).toBe(next);
+      // 8px above each, out of the calendar's own box, and inside the window.
+      await expect(before.top - 8).toBeGreaterThan(0);
+      await expect(keyAt(before.left + before.width / 2, before.top - 8)).toBe(previous);
+      await expect(keyAt(after.left + after.width / 2, after.top - 8)).toBe(next);
+    });
+  },
+};

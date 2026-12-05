@@ -22,7 +22,8 @@ export type FirstLineProps = ComponentProps<"span"> & {
  * Put it in a row with `items-start`, before or after the text: inside a `Heading` or a `Text`
  * made a row (`className="flex items-start gap-3"`) it takes their line; beside one, give it
  * that text's `size`. A key taller than the line stands out of it a little above and below
- * rather than pushing the row down.
+ * rather than pushing the row down. Small keys side by side keep each its own press on a touch
+ * screen: their targets lie under their faces (`touch-row`, touch.css).
  *
  * Server-safe.
  */
@@ -31,7 +32,7 @@ export function FirstLine({ size, className, ...props }: FirstLineProps) {
     <span
       data-slot="first-line"
       className={cn(
-        "flex h-lh shrink-0 items-center",
+        "touch-row flex h-lh shrink-0 items-center",
         size !== undefined && sizeClass[size],
         className,
       )}

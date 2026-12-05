@@ -398,7 +398,8 @@ function ListGroup({
             </button>
             <GroupName section={section} />
             <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
-            <span className="flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/header:opacity-100 pointer-coarse:opacity-100">
+            {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
+            <span className="touch-row flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/header:opacity-100 pointer-coarse:opacity-100">
               <Button
                 variant="quiet"
                 size="sm"
