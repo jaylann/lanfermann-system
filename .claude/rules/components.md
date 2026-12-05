@@ -37,6 +37,10 @@ How a component in `packages/ui/src/components/<name>/` is built. Base UI docs a
 - Disabled: `data-disabled:` variants, no gloss or shadow (`depth-flat`), `text-on-disabled`.
   No opacity.
 - A status never relies on colour: it has words, and an icon.
+- Forced colours: a drawing in `currentColor` that takes a `className` (an icon, a glyph)
+  carries `forcedInk` (`src/internal/forced-colors.ts`), or it keeps its own colour on the
+  system's canvas. A state told apart by a fill alone needs an edge or a system colour there;
+  look at it with `capture.ts --forced-colors`.
 
 ## Stories
 

@@ -67,6 +67,31 @@ describe("an app frame preview", () => {
     }
   });
 
+  it("draws its stand-ins in the reader's text colours in forced colours", () => {
+    // Forced colours paint every fill in the canvas colour: the frame stood empty.
+    for (const sidebar of ["open", "rail"] as const) {
+      const html = renderToStaticMarkup(<AppFramePreview sidebar={sidebar} />);
+      const classLists = [...html.matchAll(/class="([^"]*)"/g)].map(
+        (match) => match[1]?.split(" ") ?? [],
+      );
+      const standIns = classLists.filter((classes) =>
+        classes.some((name) => /^bg-(fg|accent|line)$/.test(name)),
+      );
+      expect(standIns.length).toBeGreaterThan(0);
+      for (const classes of standIns) {
+        const forced = classes.includes("bg-line")
+          ? "forced-colors:bg-[GrayText]"
+          : "forced-colors:bg-[CanvasText]";
+        expect(classes).toContain(forced);
+      }
+      // The current place is a tint, so it keeps an edge.
+      const current = classLists.filter((classes) => classes.includes("bg-tint"));
+      expect(current).toHaveLength(1);
+      expect(current[0]).toContain("forced-colors:outline");
+      expect(current[0]).toContain("forced-colors:-outline-offset-1");
+    }
+  });
+
   it("puts the sidebar, where a caller's brand stands, out of reach", () => {
     const html = renderToStaticMarkup(<AppFramePreview brand={<a href="/">Start</a>} />);
     const sidebar = /<span[^>]*data-slot="app-frame-preview-sidebar"[^>]*>/.exec(html)?.[0];

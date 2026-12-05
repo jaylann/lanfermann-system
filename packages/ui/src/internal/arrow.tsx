@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 
+import { forcedInk } from "@/internal/forced-colors";
 import { cn } from "@/lib/cn";
 
 /*
@@ -54,7 +55,12 @@ export function ActionArrow({
       strokeLinecap="butt"
       aria-hidden
       // `left` is `right` in a mirror: the head still leads and the shaft grows behind it.
-      className={cn("shrink-0 overflow-visible", direction === "left" && "-scale-x-100", className)}
+      className={cn(
+        "shrink-0 overflow-visible",
+        forcedInk,
+        direction === "left" && "-scale-x-100",
+        className,
+      )}
       {...props}
     >
       <path

@@ -80,6 +80,10 @@ export const listTint = [
   "data-selected:[&:has(+[data-selected])]:before:rounded-b-none",
   "data-selected:[[data-selected]+&]:before:rounded-t-none",
   "data-selected:[&_[data-slot$=-detail]]:text-fg-body",
-  // Forced colours drop the tint: the chosen row is outlined instead.
-  "forced-colors:data-selected:outline forced-colors:data-selected:-outline-offset-1",
+  // Forced colours paint the tint in the canvas colour, over the row's highlight: its words
+  // stood in HighlightText on Canvas, unseen. There the tint goes and the chosen row is
+  // outlined instead, written as a whole `outline` because the row's `outline-hidden` sets the
+  // style of every outline utility to none.
+  "forced-colors:before:hidden",
+  "forced-colors:data-selected:[outline:1px_solid_CanvasText] forced-colors:data-selected:-outline-offset-1",
 ].join(" ");

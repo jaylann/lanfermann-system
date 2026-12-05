@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 
+import { forcedInk } from "@/internal/forced-colors";
 import { cn } from "@/lib/cn";
 
 /**
@@ -22,7 +23,7 @@ function Glyph({ className, children, ...props }: SVGProps<SVGSVGElement>) {
       strokeLinejoin="miter"
       strokeLinecap="butt"
       aria-hidden
-      className={cn("shrink-0", className)}
+      className={cn("shrink-0", forcedInk, className)}
       {...props}
     >
       {children}
