@@ -86,7 +86,7 @@ type Seen = {
   to?: string;
   props?: string[];
 };
-/** [ms since start, x, y, width, height, opacity] of one tracked element, or null once gone. */
+/** [ms since start, x, y, width, height, opacity] of one tracked element, or null when gone or hidden. */
 type Sample = [number, number, number, number, number, number] | null;
 type LongFrame = {
   start: number;
@@ -352,11 +352,12 @@ function installRecorder() {
       rec.frames.push(t);
       for (const animation of document.getAnimations()) note(animation);
       for (const [element, track] of rec.tracks) {
-        if (!element.isConnected) {
+        const box = element.isConnected ? element.getBoundingClientRect() : null;
+        // Gone, or hidden with no box (a closed popup kept in the page): not a place it jumped to.
+        if (!box || (box.width === 0 && box.height === 0)) {
           track.samples.push(null);
           continue;
         }
-        const box = element.getBoundingClientRect();
         const opacity = Number(getComputedStyle(element).opacity);
         track.samples.push([t - rec.t0, box.x, box.y, box.width, box.height, opacity]);
       }
@@ -732,6 +733,8 @@ async function play(page: Page, id: string, spec: MotionSpec) {
 
 const results: Result[] = [];
 const page = await context.newPage();
+// A spec whose target is missing or disabled is reported as an error, not waited on for 30s.
+page.setDefaultTimeout(8000);
 for (const [done, story] of moving.entries()) {
   try {
     for (const spec of [...(declared[story.id] ?? []), ...(extra[story.id] ?? [])]) {
