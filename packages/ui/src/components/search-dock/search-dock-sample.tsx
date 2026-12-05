@@ -207,6 +207,8 @@ export type QuoteListProps = Pick<
   | "onItemPick"
   | "shortcut"
   | "aria-label"
+  // `absolute` in the list's frame unless a story places it as an app does (`fixed`).
+  | "position"
 > & {
   /** The search the list opens with. */
   start?: SearchDockValue;
@@ -232,6 +234,7 @@ export function QuoteList({
   caption,
   onSubmit,
   onItemPick,
+  position = "absolute",
   ...dock
 }: QuoteListProps) {
   const [value, setValue] = useState<SearchDockValue>(start);
@@ -256,7 +259,7 @@ export function QuoteList({
 
   const search = (
     <SearchDock
-      position="absolute"
+      position={position}
       value={value}
       onValueChange={setValue}
       filters={sampleFilters}
@@ -347,7 +350,7 @@ export function QuoteList({
         </Table>
       </Card>
       {selectable ? (
-        <DockStack position="absolute">
+        <DockStack position={position}>
           {search}
           <ActionBar
             open={selected.length > 0}
