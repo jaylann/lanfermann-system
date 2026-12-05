@@ -280,7 +280,7 @@ export function TableDividerBoard() {
 export const tableDividerParameters = {
   layout: "padded",
   visual: {
-    viewport: { width: 1290, height: 1320 },
+    viewport: { width: 1290, height: 1360 },
     grounds: ["paper"],
     motion: [{ name: "leave", click: "[data-replay]", frames: 10 }],
   },

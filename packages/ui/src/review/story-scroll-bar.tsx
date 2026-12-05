@@ -173,5 +173,5 @@ export function ScrollBarBoard() {
 
 export const scrollBarParameters = {
   layout: "padded",
-  visual: { viewport: { width: 1290, height: 1300 }, grounds: ["paper"] },
+  visual: { viewport: { width: 1290, height: 1360 }, grounds: ["paper"] },
 };
