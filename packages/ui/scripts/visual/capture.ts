@@ -837,14 +837,17 @@ for (const [engineIndex, engine] of engines.entries()) {
             for (const [specIndex, spec] of (visual.motion ?? []).entries()) {
               let tiles: { label: string; png: Buffer }[] | undefined;
               if (spec.clock) {
-                // A page of its own: the clock it is opened on stays with it.
-                const clocked = await context.newPage();
+                // A context of its own: Playwright's clock belongs to the whole context, so one
+                // held here would stop the animation frames of every later story on `page`.
+                const clockedContext = await browser.newContext(contextOptions(engine, pass));
+                if (options.staticDir) await serveStatic(clockedContext, options.staticDir);
+                const clocked = await clockedContext.newPage();
                 clocked.on("pageerror", (error) => problems.push(`${current}: ${error.message}`));
                 await clocked.clock.install();
                 await openStory(clocked, storyUrl(origin, story.id, variant.globals));
                 tiles = await captureClocked(clocked, spec, visual, options.frames);
                 if (!tiles && options.reducedMotion) tiles = await standsStill(clocked, visual);
-                await clocked.close();
+                await clockedContext.close();
               } else {
                 // Every strip starts from a freshly loaded story.
                 if (specIndex > 0) {
