@@ -4,7 +4,7 @@
  * it is typed: in German (`30.11.2026`) or, for `en`, the American way (`11/30/2026`).
  */
 
-import type { Locale } from "@/locale/messages";
+import { de, type Locale } from "@/locale/messages";
 
 import { worded, type Wording } from "./wording";
 
@@ -463,11 +463,8 @@ export type LimitWords = {
   until: (max: string) => string;
 };
 
-const germanLimitWords: LimitWords = {
-  between: (min, max) => `Bitte wählen Sie ein Datum zwischen dem ${min} und dem ${max}.`,
-  from: (min) => `Bitte wählen Sie ein Datum ab dem ${min}.`,
-  until: (max) => `Bitte wählen Sie ein Datum bis zum ${max}.`,
-};
+// The German table's, so the default here cannot drift from what a field says.
+const germanLimitWords: LimitWords = de.dateField.limits;
 
 /**
  * The same sentences as a caller may give them to a date field (`labels.limits`): each a

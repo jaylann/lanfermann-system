@@ -32,9 +32,9 @@ export type RelativeTimeProps = Omit<ComponentProps<"time">, "children" | "dateT
    * on the server, which does not know it, Europe/Berlin unless given.
    */
   timeZone?: string;
-  /** Under a minute ago: „gerade eben“. */
+  /** Under a minute ago: the locale table's `relativeTime.justNow`, „gerade eben“. */
   justNowLabel?: string;
-  /** Under a minute ahead: „gleich“. */
+  /** Under a minute ahead: the locale table's `relativeTime.soon`, „gleich“. */
   soonLabel?: string;
 };
 

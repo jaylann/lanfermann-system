@@ -8,6 +8,7 @@ import {
   DescriptionTerm,
 } from "@/components/description-list/description-list";
 import { Text } from "@/components/text/text";
+import { LocaleProvider } from "@/locale/locale";
 
 import { RelativeTime } from "./relative-time";
 
@@ -141,5 +142,37 @@ export const Reading: Story = {
     await step("without now, the reader's clock", async () => {
       await expect(canvas.getByTestId("live")).toHaveTextContent("vor 5 Minuten");
     });
+  },
+};
+
+/**
+ * As a test: under a minute it takes the words of the locale table (`relativeTime`), in English
+ * "just now" and "soon" instead of `Intl`'s "now" both ways; a label given still wins.
+ */
+export const EnglishUnderAMinute: Story = {
+  render: () => (
+    <LocaleProvider locale="en">
+      <div className="flex flex-col gap-1">
+        <Text>
+          <RelativeTime data-testid="ago" value="2026-11-21T13:59:40+01:00" now={NOW} />
+        </Text>
+        <Text>
+          <RelativeTime data-testid="ahead" value="2026-11-21T14:00:40+01:00" now={NOW} />
+        </Text>
+        <Text>
+          <RelativeTime
+            data-testid="own"
+            value="2026-11-21T13:59:40+01:00"
+            now={NOW}
+            justNowLabel="a moment ago"
+          />
+        </Text>
+      </div>
+    </LocaleProvider>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId("ago")).toHaveTextContent(/^just now$/);
+    await expect(canvas.getByTestId("ahead")).toHaveTextContent(/^soon$/);
+    await expect(canvas.getByTestId("own")).toHaveTextContent(/^a moment ago$/);
   },
 };
