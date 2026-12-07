@@ -651,11 +651,20 @@ const chosenOn = (root: HTMLElement) =>
 
 /**
  * A folder whose chosen entries go to the trash with Entf or ⌫, or with the key above it: the
- * rows of a table (`live`: rows that fade out as they go) or the tiles of a grid.
+ * rows of a table (`live`: rows that fade out as they go) or the tiles of a grid. `initial`: the
+ * entries chosen when it shows.
  */
-function Trashing({ live = false, grid = false }: { live?: boolean; grid?: boolean }) {
+function Trashing({
+  live = false,
+  grid = false,
+  initial,
+}: {
+  live?: boolean;
+  grid?: boolean;
+  initial?: readonly string[];
+}) {
   const [ids, setIds] = useState(IDS);
-  const selection = useSelection({ ids, layout: grid ? "grid" : "list" });
+  const selection = useSelection({ ids, layout: grid ? "grid" : "list", defaultSelected: initial });
   const trash = () => setIds(ids.filter((id) => !selection.isSelected(id)));
   const onKeyDown: KeyboardEventHandler<HTMLElement> = (event) => {
     if (event.key !== "Delete" && event.key !== "Backspace") return;
@@ -676,7 +685,7 @@ function Trashing({ live = false, grid = false }: { live?: boolean; grid?: boole
     );
   return (
     <div className={`flex flex-col gap-4 ${grid ? "w-[44rem]" : "max-w-2xl"}`}>
-      <Button className="self-start" onClick={trash}>
+      <Button className="self-start" data-step="trash" onClick={trash}>
         <Icon icon={Delete02Icon} />
         In den Papierkorb
       </Button>
@@ -762,6 +771,21 @@ export const FocusAfterDelete: Story = {
 export const FocusAfterDeleteLive: Story = {
   render: () => <Trashing live />,
   play: deletingSteps("ArrowUp"),
+};
+
+/**
+ * Two chosen rows of a `TableBody live` go to the trash: they fade as one wash, and the rows
+ * below glide up into their place, each with the line under it, so no text crosses a line.
+ */
+export const LeavingRowsLive: Story = {
+  name: "Leaving rows, live",
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 640 },
+      motion: [{ name: "leave", click: '[data-step="trash"]', frames: 10 }],
+    },
+  },
+  render: () => <Trashing live initial={["hero", "thumbnail"]} />,
 };
 
 /** As a test: the same with the tiles of a `FileGrid`, whose sections let tiles fade out too. */

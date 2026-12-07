@@ -485,7 +485,11 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   before React writes the change and played after it), so nothing is laid out while they move,
   and a glide that is still running is taken up from where it stands. What React only moves (a
   new sort) glides and does not fade in again. Under reduced motion they stand in their new
-  places at once; the fades stay. The box's own height changes at once.
+  places at once; the fades stay. The box's own height changes at once. A row carries the line
+  under it: a table draws its lines where the rows are laid out, so a moved row's text slid
+  through lines that stood still (#170). In a live body each row's cells draw the line at
+  its foot instead, and it glides and fades with the row, one pixel higher than a plain table's
+  (Claude, 2026-12-03; settled 2026-12-07 with #198's recommended option A, live bodies only: the other way was every table drawing its lines so).
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and

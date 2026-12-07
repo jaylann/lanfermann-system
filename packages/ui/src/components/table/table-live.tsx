@@ -41,6 +41,29 @@ function withOwn(theirs: unknown, ours: Ended): Ended {
 }
 
 /**
+ * The line under a row of a live body, drawn by the row itself. A table with collapsed borders
+ * draws its lines where its rows are laid out, not with the rows: a row that glides is moved by
+ * a transform, which takes its text and its wash along but leaves the lines at the places the
+ * rows will end in, so the text slid through them. Here the table's line keeps its room but is
+ * not drawn, and each cell draws it along its own foot (an inset shadow, as under a `Banner`),
+ * so it glides and fades with its row. It stands in the row's last pixel, one higher than the
+ * table's line between two rows. Without colours of its own (forced colours) the shadow is gone
+ * and the transparent border shows in the system's colour, standing still as before.
+ */
+const ownLine = [
+  "border-transparent",
+  "*:shadow-[inset_0_-1px_0] *:shadow-hairline",
+  // Rows chosen one after another are one wash (`TableRow`): the table draws nothing between
+  // them either, or its tint line would stay behind while they glide.
+  "data-selected:has-[+[data-selected]]:border-b-transparent",
+  "data-selected:has-[+[data-selected]]:*:shadow-tint",
+  // In a card the card's edge closes the table: no line under the last row (`TableBody`).
+  "in-data-[slot=card]:last:*:shadow-none",
+  // Stacked on a phone a row is a block, whose own border moves with it.
+  "in-data-stack:max-sm:border-hairline in-data-stack:max-sm:*:shadow-none",
+].join(" ");
+
+/**
  * The body of a table whose rows come and go while it is read (`TableBody live`): a file
  * browser's list, a queue. What is there on load stands still; a row that joins fades in at its
  * place and the rows below glide down to make room; one that is taken away fades, and the rows
@@ -79,7 +102,7 @@ export function LiveTableBody({ className, children, ref, ...props }: ComponentP
           ...own,
           onTransitionEnd: withOwn(row.onTransitionEnd, onFaded(own.onTransitionEnd)),
           onTransitionCancel: withOwn(row.onTransitionCancel, onFaded(own.onTransitionCancel)),
-          className: cn(typeof rowClass === "string" ? rowClass : undefined, glidePlace),
+          className: cn(ownLine, typeof rowClass === "string" ? rowClass : undefined, glidePlace),
         });
       })}
       <GlideFrame glide={glide} change={placesChange(places)} />
