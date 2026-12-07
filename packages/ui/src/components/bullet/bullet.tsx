@@ -46,11 +46,24 @@ export type BulletProps = Omit<ComponentProps<"ul">, "children"> & {
   drawIn?: boolean;
 };
 
+/*
+ * Forced colours paint every background in the canvas colour, so the washes of the track and its
+ * bands are gone. The track keeps its extent as an edge, and a band, which cannot be a shade
+ * there, is a box that ends where the band does (`--band-end`) with a thin line at that end.
+ * The quiet colour for both, as on the line of `Steps`; the goal's tick is in the text colour.
+ */
+const track =
+  "forced-colors:outline forced-colors:-outline-offset-1 forced-colors:outline-[GrayText]";
+const band =
+  "forced-colors:right-(--band-end) forced-colors:border-r forced-colors:border-[GrayText] forced-colors:[clip-path:none]!";
+
 /**
  * Goals and where they stand: a month's revenue against its target, hours against a budget. A
  * row per goal, compact: a thin bar for the value, a tick across it for the goal, and quiet
  * bands behind it for poor, fair and good, darker where it is poor. The figures beside the name
- * say it in words, so neither the bands nor a colour has to.
+ * say it in words, so neither the bands nor a colour has to. In forced colours, which drop every
+ * wash, the track keeps an edge, the goal is a tick in the text colour and each band ends in a
+ * thin line.
  *
  * Each row keeps its own scale (goals of different size stand together); name the list with an
  * `aria-label`. Plain markup and server-safe.
@@ -127,16 +140,16 @@ export function Bullet({
             <span aria-hidden className="relative col-span-full block h-3">
               {/* The bands: one quiet track, the poor and fair stretches a step darker, each
                   ending round. Cut by `clip-path` to where they end on the inset scale. */}
-              <span className="absolute inset-0 overflow-hidden rounded-full bg-fg/5">
+              <span className={cn("absolute inset-0 overflow-hidden rounded-full bg-fg/5", track)}>
                 {item.bands && (
                   <>
                     <span
-                      className="absolute inset-0 bg-fg/8"
-                      style={{ clipPath: bandEnd(at(item.bands[1])) }}
+                      className={cn("absolute inset-0 bg-fg/8", band)}
+                      style={bandStyle(at(item.bands[1]))}
                     />
                     <span
-                      className="absolute inset-0 bg-fg/10"
-                      style={{ clipPath: bandEnd(at(item.bands[0])) }}
+                      className={cn("absolute inset-0 bg-fg/10", band)}
+                      style={bandStyle(at(item.bands[0]))}
                     />
                   </>
                 )}
@@ -160,7 +173,7 @@ export function Bullet({
               {item.target !== undefined && (
                 <span className="absolute inset-x-1 inset-y-0">
                   <span className={lane} style={laneAt(at(item.target))}>
-                    <span className="absolute -top-1 right-0 -bottom-1 w-0.5 translate-x-1/2 rounded-full bg-fg" />
+                    <span className="absolute -top-1 right-0 -bottom-1 w-0.5 translate-x-1/2 rounded-full bg-fg forced-colors:bg-[CanvasText]" />
                   </span>
                 </span>
               )}
@@ -173,9 +186,18 @@ export function Bullet({
 }
 
 /**
- * The cut of a band that ends at `at` of the scale, which runs 4px inside the track's ends. Its
- * end is round like the track's (Justin, 2026-11-21).
+ * How far from the track's right end a band that reaches `at` of the scale stops. The scale
+ * runs 4px inside the track's ends.
  */
-function bandEnd(at: number) {
-  return `inset(0 calc(4px + ${Math.round((1 - at) * 10000) / 10000} * (100% - 8px)) 0 0 round 999px)`;
+function bandInset(at: number) {
+  return `calc(4px + ${Math.round((1 - at) * 10000) / 10000} * (100% - 8px))`;
+}
+
+/**
+ * A band that ends at `at` of the scale: cut there, its end round like the track's (Justin,
+ * 2026-11-21). `--band-end` is the same distance for forced colours (`band`).
+ */
+function bandStyle(at: number): CSSProperties {
+  const inset = bandInset(at);
+  return { clipPath: `inset(0 ${inset} 0 0 round 999px)`, "--band-end": inset } as CSSProperties;
 }

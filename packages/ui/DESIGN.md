@@ -650,7 +650,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
   name. The scale runs 4px inside the track's round ends, so the value's cap sits in the
   track's end, centred on the same point; each band ends round, as the track does (Justin,
-  2026-11-21).
+  2026-11-21). In forced colours, which drop every wash, the track keeps an edge in `GrayText`,
+  the goal is a tick in `CanvasText` and each band ends in a thin `GrayText` line (Claude,
+  2026-12-05; pending Justin).
 - `Waterfall` is how a result is built from gains and losses: each step a column floating from
   the running sum, a total standing from zero, a hairline carrying the sum from the side of
   one to the side of the next. Under each column its name and its change with the sign; a name
@@ -1383,7 +1385,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   choice out of a few views stays a `SegmentedControl`. A **Toolbar** is a flat tray of such
   keys: one stop for Tab, the arrows between its controls. A key in it that shows only a
   symbol says its name in a tooltip, with its shortcut after it („Fett ⌘ B“); once one has
-  shown, its neighbours open at once.
+  shown, its neighbours open at once. In forced colours, which drop the pressed recipe, a key
+  that is on fills with the system's selection colours (`Highlight`), as a `Switch` does
+  (Claude, 2026-12-05; pending Justin).
 
 - **Message** is one message of a conversation with an assistant. The answer is read, so it is
   prose on the page: no bubble, no avatar, about 42rem wide. The person's own words are set off
