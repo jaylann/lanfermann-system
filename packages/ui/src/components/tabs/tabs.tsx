@@ -117,7 +117,7 @@ export function Tab({ className, children, ...props }: TabsPrimitive.Tab.Props) 
       className={mergeClassName(
         [
           "group touch-target relative inline-flex h-(--control-md) items-center gap-2 rounded-md pr-3.5 pl-3 text-control font-medium whitespace-nowrap text-fg-muted select-none",
-          "transition-colors duration-150 ease-out hover:text-fg data-active:text-fg",
+          "transition-colors spring-snap hover:text-fg data-active:text-fg",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           "data-disabled:pointer-events-none data-disabled:text-on-disabled",
         ],

@@ -125,7 +125,7 @@ export function DrawerContent({
         data-slot="drawer-backdrop"
         // The scrim clears as the sheet is pulled away, in step with the finger. It is as tall as
         // the window with the browser's bars collapsed (`lvh`), so Safari's bars are dimmed too.
-        className="fixed inset-x-0 top-0 z-50 h-lvh bg-scrim opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0"
+        className="fixed inset-x-0 top-0 z-50 h-lvh bg-scrim opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity spring-snap data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0"
       />
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"

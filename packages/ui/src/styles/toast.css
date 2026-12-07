@@ -45,7 +45,7 @@
   transition:
     transform var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
     opacity var(--transition-duration-spring-sheet) var(--ease-spring-sheet),
-    height 150ms ease-out;
+    height var(--transition-duration-spring-snap) var(--ease-spring-snap);
 
   &[data-expanded] {
     height: var(--toast-height);
@@ -63,7 +63,7 @@
 
   /* While a finger drags it, the toast follows at once. */
   &[data-swiping] {
-    transition-duration: 0s, 0s, 150ms;
+    transition-duration: 0s, 0s, var(--transition-duration-spring-snap);
   }
 
   &[data-ending-style] {

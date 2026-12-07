@@ -248,7 +248,7 @@ export function TableOfContents({
             aria-current={!collapsible && current === item.id ? "location" : undefined}
             onClick={() => hold(item.id)}
             className={cn(
-              "block rounded-xs py-1 text-sm text-pretty text-fg-muted transition-colors duration-150 ease-out hover:text-fg aria-[current=location]:text-fg",
+              "block rounded-xs py-1 text-sm text-pretty text-fg-muted transition-colors spring-snap hover:text-fg aria-[current=location]:text-fg",
               !collapsible && "pl-3.5",
               "focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent",
             )}

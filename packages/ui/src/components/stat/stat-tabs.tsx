@@ -96,7 +96,7 @@ export function StatTab({ label, change, className, children, ...props }: StatTa
       <span data-slot="stat-tab-mark" aria-hidden className="mark group-data-active:mark-on" />
       <span
         data-slot="stat-tab-label"
-        className="truncate text-sm text-fg-muted transition-colors duration-150 ease-out group-hover:text-fg group-data-active:text-fg group-data-disabled:text-on-disabled"
+        className="truncate text-sm text-fg-muted transition-colors spring-snap group-hover:text-fg group-data-active:text-fg group-data-disabled:text-on-disabled"
       >
         {label}
       </span>
