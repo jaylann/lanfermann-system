@@ -2,6 +2,7 @@
 
 import { type ComponentProps, type KeyboardEvent, useMemo, useState } from "react";
 
+import { forcedBox, forcedCurrentRow, forcedRule } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -136,6 +137,7 @@ export function Dumbbell({
       {
         key: "from",
         color: fromColor,
+        forced: "quiet",
         mark: "swatch",
         value: numbers.value(item.from),
         label: labels[0],
@@ -143,6 +145,7 @@ export function Dumbbell({
       {
         key: "to",
         color: toColor,
+        forced: "text",
         mark: "swatch",
         value: numbers.value(item.to),
         label: labels[1],
@@ -196,6 +199,8 @@ export function Dumbbell({
   const dot =
     "absolute top-1/2 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface";
 
+  // In forced colours the before is the system's grey, as the line that leads from it, and
+  // the after its text colour; the row being read is edged in its highlight.
   return (
     <figure
       data-slot="dumbbell"
@@ -207,12 +212,15 @@ export function Dumbbell({
       <ul aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-body">
         {(
           [
-            [labels[0], fromColor],
-            [labels[1], toColor],
+            [labels[0], fromColor, forcedBox.quiet],
+            [labels[1], toColor, forcedBox.text],
           ] as const
-        ).map(([name, color]) => (
+        ).map(([name, color, forced]) => (
           <li key={name} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+            <span
+              className={cn("size-2.5 rounded-full", forced)}
+              style={{ backgroundColor: color }}
+            />
             {name}
           </li>
         ))}
@@ -282,7 +290,12 @@ export function Dumbbell({
               )}
               style={laneAt(at(tick))}
             >
-              <div className="absolute inset-y-0 right-0 w-px translate-x-1/2 bg-hairline" />
+              <div
+                className={cn(
+                  "absolute inset-y-0 right-0 w-px translate-x-1/2 bg-hairline",
+                  forcedRule,
+                )}
+              />
             </div>
           ))}
         </div>
@@ -304,7 +317,10 @@ export function Dumbbell({
               onPointerDown={(event) => event.pointerType !== "mouse" && show(index)}
               // Placed from the first column: the axis lines stand in the middle column of
               // these rows, and a row placed by the grid would be pushed past them.
-              className="col-span-3 col-start-1 grid grid-cols-subgrid items-center rounded-md transition-colors spring-snap data-current:bg-hover"
+              className={cn(
+                "col-span-3 col-start-1 grid grid-cols-subgrid items-center rounded-md transition-colors spring-snap data-current:bg-hover",
+                forcedCurrentRow,
+              )}
               style={{ gridRow: index + 2 }}
             >
               <span className="truncate py-1.5 pl-1 text-control text-fg-body">{item.name}</span>
@@ -312,7 +328,10 @@ export function Dumbbell({
                 <div className={cn("absolute inset-0", drawIn && "chart-draw")}>
                   {/* The line between the two, cut out of the track's width. */}
                   <span
-                    className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 transition-[clip-path] spring-glide motion-reduce:transition-none"
+                    className={cn(
+                      "absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 transition-[clip-path] spring-glide motion-reduce:transition-none",
+                      forcedBox.quiet,
+                    )}
                     style={{
                       backgroundColor: fromColor,
                       clipPath: `inset(0 ${pct(1 - high)} 0 ${pct(low)})`,
@@ -325,7 +344,10 @@ export function Dumbbell({
                     )}
                     style={laneAt(from)}
                   >
-                    <span className={dot} style={{ backgroundColor: fromColor }} />
+                    <span
+                      className={cn(dot, forcedBox.quiet)}
+                      style={{ backgroundColor: fromColor }}
+                    />
                   </div>
                   <div
                     className={cn(
@@ -334,7 +356,10 @@ export function Dumbbell({
                     )}
                     style={laneAt(to)}
                   >
-                    <span className={dot} style={{ backgroundColor: toColor }} />
+                    <span
+                      className={cn(dot, forcedBox.text)}
+                      style={{ backgroundColor: toColor }}
+                    />
                   </div>
                 </div>
 

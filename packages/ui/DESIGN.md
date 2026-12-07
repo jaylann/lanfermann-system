@@ -576,6 +576,25 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   (`color`, one of the six or `muted`) and wears it in every chart, wherever it stands, so the
   colour, the symbol and the legend agree; it wins over `tone`. A chart names all of its
   series or none. Text on the muted fill is `--lf-on-series-muted`.
+- **In forced colours a mark says what it becomes.** A contrast theme paints every background in
+  the system's ground, so a filled mark would be gone. The one series of a chart, and a mark
+  whose length or place says it all, is the system's text colour (`CanvasText`). What is context
+  (a period to compare with, the value before, a line of the axis) is its grey (`GrayText`),
+  and what the pointer or the keyboard is on its highlight (`Highlight`), the pointer's dot on
+  a line too, as the ring that parts it from the line is gone. Marks told apart by colour
+  (series, parts, states, heat steps) keep their own, as no system colour carries six, and take
+  a 1px edge of the text colour inside their box, so the shape reads on any ground; their
+  swatches in a legend and a readout do the same. Where an edge all round would be all of a
+  thin mark, it takes only the part that says something: a `BarChart`'s column is edged at
+  its value's end (the room between columns parts them), a `Tracker`'s cells stand between two
+  rules, above and below. A fill in a trough (`Meter`, `BarList`, `Funnel`) is the highlight,
+  as a `Progress` is, and a `Funnel`'s step before the grey; a `BarList`'s wash, which the name
+  stands on, is only an edge in the highlight, as the name would not be read on it. The recipes
+  are in `internal/chart/forced-colors.ts`; the fill in a trough is in `internal/trough.ts`, a
+  `Meter`'s fill and the custom properties a chart sets for its parts are in the component, and
+  a `Sankey`'s are a block in `sankey.css`. A test builds these classes with Tailwind and holds
+  each to what it must make, and reads the `Sankey`'s block. Nothing changes where colours are
+  not forced (Claude, 2026-12-04; pending Justin).
 - **An axis writes what its lines need.** The lines of a value axis decide their decimals
   together, from how they are written: compact, with as many decimals as the longest of them
   needs (a quarter step reads „0,25 $“, a step of 2,5 „2,5“, a quarter of a million „1,25
