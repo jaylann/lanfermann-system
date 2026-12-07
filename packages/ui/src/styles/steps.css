@@ -59,7 +59,7 @@
     animation-delay: calc(var(--step-arrives) + 40ms);
   }
   [data-slot="step-tick"] {
-    animation: steps-tick 150ms ease-out backwards;
+    animation: steps-tick var(--transition-duration-spring-snap) var(--ease-spring-snap) backwards;
     animation-delay: calc(var(--step-arrives) + 140ms);
   }
   [data-slot="step-line"] {

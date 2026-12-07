@@ -74,7 +74,7 @@ export function CheckboxCard({
           className="flex items-center justify-center"
         >
           {/* The tick draws in (short leg first) and simply fades out: an exit never performs. */}
-          <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked/control:opacity-100 group-data-checked/control:[stroke-dashoffset:0]" />
+          <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked/control:opacity-100 group-data-checked/control:[stroke-dashoffset:0]" />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       <ChoiceCardBody

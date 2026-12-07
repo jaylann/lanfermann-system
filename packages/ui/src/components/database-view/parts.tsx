@@ -100,7 +100,7 @@ export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "ca
       >
         <TickGlyph
           className={cn(
-            "opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1]",
+            "opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1]",
             tick,
           )}
         />

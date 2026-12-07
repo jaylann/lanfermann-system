@@ -190,7 +190,7 @@ export function NavigationMenuLink({
               // would read as square, so the row takes the control radius.
               "group/row flex rounded-md text-fg-body",
               tiled ? "flex-row items-center gap-3 px-2 py-2" : "flex-col gap-0.5 px-3 py-2.5",
-              "transition-colors duration-150 ease-out hover:bg-hover data-active:bg-tint",
+              "transition-colors spring-snap hover:bg-hover data-active:bg-tint",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
             ],
         className,

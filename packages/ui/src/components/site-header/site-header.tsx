@@ -256,7 +256,7 @@ export function SiteHeaderMenu({
             <div
               aria-hidden
               data-slot="site-header-menu-fade"
-              className="pointer-events-none sticky bottom-0 -mt-16 h-16 shrink-0 bg-linear-to-b from-transparent to-ground opacity-0 transition-opacity duration-200 ease-out group-data-[overflow~=end]/menu:opacity-100"
+              className="pointer-events-none sticky bottom-0 -mt-16 h-16 shrink-0 bg-linear-to-b from-transparent to-ground opacity-0 transition-opacity spring-snap group-data-[overflow~=end]/menu:opacity-100"
             />
           </div>
         </DialogPrimitive.Popup>

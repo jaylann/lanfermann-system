@@ -749,7 +749,7 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           // Three steps: at rest, under the pointer, pressed. The fourth, chosen, is the lens's:
           // the chosen segment itself stays quiet, or it would show dark where a pulled thumb
           // has left it.
-          "text-fg-muted transition-colors duration-150 ease-out",
+          "text-fg-muted transition-colors spring-snap",
           "not-data-pressed:not-data-disabled:hover:text-fg-body not-data-pressed:not-data-disabled:active:text-fg",
           // One that cannot be chosen: its label in the disabled colour, and no answer to a hover.
           "data-disabled:text-on-disabled",

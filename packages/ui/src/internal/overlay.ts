@@ -9,7 +9,7 @@
  * strip stays above or below it.
  */
 export const overlayBackdrop =
-  "fixed inset-x-0 top-0 z-50 h-lvh bg-scrim transition-opacity duration-200 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0";
+  "fixed inset-x-0 top-0 z-50 h-lvh bg-scrim transition-opacity spring-snap data-starting-style:opacity-0 data-ending-style:opacity-0";
 
 /**
  * Centres the sheet and keeps it inside the window; long content scrolls inside the sheet. On a

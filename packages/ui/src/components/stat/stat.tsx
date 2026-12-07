@@ -183,7 +183,7 @@ export function StatValue({
           <span
             data-slot="stat-value-placeholder"
             aria-hidden
-            className="inline-block w-[4ch] align-top transition-opacity delay-200 duration-150 ease-out starting:opacity-0"
+            className="inline-block w-[4ch] align-top transition-opacity delay-200 spring-snap starting:opacity-0"
           >
             <Skeleton className="animate-breathe in-data-[slot=skeleton-shapes]:animate-none" />
           </span>

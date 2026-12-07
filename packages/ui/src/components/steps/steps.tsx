@@ -127,7 +127,7 @@ const number = [
   "transition-[background-color,box-shadow,color,outline-color] spring-settle delay-(--mark-delay)",
   // The line box of the digits sets them a pixel above the middle of the socket. The digit
   // fades with the mark's state, so it never stands beside the tick.
-  "before:translate-y-px before:transition-opacity before:duration-150 before:ease-out before:delay-(--mark-delay) before:content-[counter(step)]",
+  "before:translate-y-px before:transition-opacity before:spring-snap before:delay-(--mark-delay) before:content-[counter(step)]",
   // Where one stands, the socket's rim is the accent and twice as heavy: one 2px outline over
   // the rim's pixel and the pixel inside it, so the mark keeps its size. (Two rings, one out
   // and one in, left a light seam between them in Firefox.) It is always there, clear, so its
@@ -194,7 +194,7 @@ export function Step({
                 drawing sits half a pixel low in its box; in a round plug that shows. */}
             <TickGlyph
               data-slot="step-tick"
-              className="absolute -translate-y-[0.5px] opacity-0 transition-[stroke-dashoffset,opacity] delay-[calc(var(--mark-delay)+60ms)] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-[status=done]/step:opacity-100 group-data-[status=done]/step:[stroke-dashoffset:0]"
+              className="absolute -translate-y-[0.5px] opacity-0 transition-[stroke-dashoffset,opacity] delay-[calc(var(--mark-delay)+60ms)] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-[status=done]/step:opacity-100 group-data-[status=done]/step:[stroke-dashoffset:0]"
             />
           </span>
         </span>
@@ -235,7 +235,7 @@ export function Step({
             className={cn(
               "max-w-full truncate text-control leading-5 text-fg-muted",
               // The name takes its state with its mark; the weight changes at once, then.
-              "[transition:color_150ms_ease-out_var(--mark-delay),font-weight_0s_linear_var(--mark-delay)]",
+              "[transition:color_var(--transition-duration-spring-snap)_var(--ease-spring-snap)_var(--mark-delay),font-weight_0s_linear_var(--mark-delay)]",
               "group-data-[status=current]/step:font-medium group-data-[status=current]/step:text-fg group-data-[status=done]/step:text-fg-body",
             )}
           >
