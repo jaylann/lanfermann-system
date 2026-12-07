@@ -305,9 +305,7 @@ export const Keyboard: Story = {
       await userEvent.type(input, "nächste Woche{Enter}");
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await expect(value).toHaveTextContent("leer");
-      await waitFor(() =>
-        expect(canvas.getByText(/Bitte geben Sie einen Zeitraum ein/)).toBeVisible(),
-      );
+      await waitFor(() => expect(canvas.getByText(/Gib einen Zeitraum ein/)).toBeVisible());
     });
 
     await step("In the calendar two presses make the range, later day first or not", async () => {

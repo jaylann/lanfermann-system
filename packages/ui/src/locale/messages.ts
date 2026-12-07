@@ -128,9 +128,8 @@ const german = {
   dateRangeField: {
     presets: "Schnellauswahl",
     /** Around an example the field would read, in the format of its language. */
-    invalid: (example: string) => `Bitte geben Sie einen Zeitraum ein, zum Beispiel ${example}.`,
-    invalidWithTime: (example: string) =>
-      `Bitte geben Sie Beginn und Ende ein, zum Beispiel ${example}.`,
+    invalid: (example: string) => `Gib einen Zeitraum ein, zum Beispiel ${example}.`,
+    invalidWithTime: (example: string) => `Gib Beginn und Ende ein, zum Beispiel ${example}.`,
     sheet: "Zeitraum wählen",
     /** The names of the two times under the calendar. */
     from: "Von",
@@ -217,7 +216,7 @@ const german = {
     keys: "Strg+C",
   },
   combobox: {
-    clear: "Auswahl löschen",
+    clear: "Auswahl aufheben",
     open: "Liste öffnen",
     chips: "Ausgewählt",
     empty: "Nichts gefunden.",
@@ -493,7 +492,7 @@ const german = {
     label: "Farbe",
   },
   colorField: {
-    invalid: "Bitte geben Sie eine Farbe als Hex-Wert ein, zum Beispiel #5b4fcf.",
+    invalid: "Gib eine Farbe als Hex-Wert ein, zum Beispiel #5b4fcf.",
     /** The placeholder, around an example the field would read. */
     example: (example: string) => `z. B. ${example}`,
     /** The line under the field: the ratio against the other colour, and whether text reads. */
@@ -515,14 +514,12 @@ const german = {
      * Around an example the field would read. It comes from the formatter of the language
      * (30.11.2026, in English 11/30/2026), as the days in `limits` do.
      */
-    invalid: (example: string) => `Bitte geben Sie ein Datum ein, zum Beispiel ${example}.`,
-    invalidWithTime: (example: string) =>
-      `Bitte geben Sie Datum und Uhrzeit ein, zum Beispiel ${example}.`,
+    invalid: (example: string) => `Gib ein Datum ein, zum Beispiel ${example}.`,
+    invalidWithTime: (example: string) => `Gib Datum und Uhrzeit ein, zum Beispiel ${example}.`,
     limits: {
-      between: (min: string, max: string) =>
-        `Bitte wählen Sie ein Datum zwischen dem ${min} und dem ${max}.`,
-      from: (min: string) => `Bitte wählen Sie ein Datum ab dem ${min}.`,
-      until: (max: string) => `Bitte wählen Sie ein Datum bis zum ${max}.`,
+      between: (min: string, max: string) => `Wähle ein Datum zwischen dem ${min} und dem ${max}.`,
+      from: (min: string) => `Wähle ein Datum ab dem ${min}.`,
+      until: (max: string) => `Wähle ein Datum bis zum ${max}.`,
     },
     /** The placeholder, around an example the field would read. */
     example: (example: string) => `z. B. ${example}`,
@@ -532,11 +529,10 @@ const german = {
     time: "Uhrzeit",
   },
   timeField: {
-    invalid: (example: string) => `Bitte geben Sie eine Uhrzeit ein, zum Beispiel ${example}.`,
-    between: (min: string, max: string) =>
-      `Bitte wählen Sie eine Uhrzeit zwischen ${min} und ${max}.`,
-    from: (min: string) => `Bitte wählen Sie eine Uhrzeit ab ${min}.`,
-    until: (max: string) => `Bitte wählen Sie eine Uhrzeit bis ${max}.`,
+    invalid: (example: string) => `Gib eine Uhrzeit ein, zum Beispiel ${example}.`,
+    between: (min: string, max: string) => `Wähle eine Uhrzeit zwischen ${min} und ${max}.`,
+    from: (min: string) => `Wähle eine Uhrzeit ab ${min}.`,
+    until: (max: string) => `Wähle eine Uhrzeit bis ${max}.`,
     example: (example: string) => `z. B. ${example}`,
     /** The name of the list of times. */
     list: "Uhrzeiten",
@@ -606,6 +602,14 @@ const german = {
   shortcutList: {
     /** Between two shortcuts that do the same: „J oder ↓“. */
     or: "oder",
+  },
+  relativeTime: {
+    /**
+     * What `formatRelativeTime` and `RelativeTime` say for a moment under a minute ago, and
+     * under a minute ahead, where `Intl` has no word of its own but „jetzt“.
+     */
+    justNow: "gerade eben",
+    soon: "gleich",
   },
 };
 
@@ -922,7 +926,7 @@ export const en: Messages = {
   },
   breadcrumbs: {
     more: "More places",
-    label: "Breadcrumb",
+    label: "Path",
   },
   conversation: {
     label: "Conversation",
@@ -1023,7 +1027,7 @@ export const en: Messages = {
     label: "Color",
   },
   colorField: {
-    invalid: "Please enter a color as a hex value, for example #5b4fcf.",
+    invalid: "Enter a color as a hex value, for example #5b4fcf.",
     example: (example: string) => `e.g. ${example}`,
     contrastEnough: (ratio: string) => `Contrast ${ratio}:1, enough for text`,
     contrastLow: (ratio: string) => `Contrast ${ratio}:1, too low for text`,
@@ -1106,6 +1110,10 @@ export const en: Messages = {
   },
   shortcutList: {
     or: "or",
+  },
+  relativeTime: {
+    justNow: "just now",
+    soon: "soon",
   },
 };
 

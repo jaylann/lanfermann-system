@@ -420,7 +420,7 @@ export const EnglishPlainParts: Story = {
   ...EnglishPlain,
   play: async ({ canvas, canvasElement, step }) => {
     await step("the trail, the way on and their links are named in English", async () => {
-      await expect(canvas.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+      await expect(canvas.getByRole("navigation", { name: "Path" })).toBeVisible();
       const pager = canvas.getByRole("navigation", { name: "More pages" });
       await expect(pager).toBeVisible();
       await expect(
