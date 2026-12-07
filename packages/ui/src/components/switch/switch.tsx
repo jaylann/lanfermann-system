@@ -18,7 +18,7 @@ export function Switch({ className, ...props }: SwitchProps) {
       className={mergeClassName(
         [
           "group touch-target relative inline-flex h-(--switch-h) w-(--switch-w) shrink-0 items-center rounded-full bg-trough px-0.5 depth-trough",
-          "transition-[background-color,box-shadow] duration-150 ease-out",
+          "transition-[background-color,box-shadow] spring-snap",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           "data-checked:bg-accent forced-colors:data-checked:bg-[color:Highlight]",
           "data-disabled:pointer-events-none data-disabled:bg-disabled data-disabled:depth-flat",

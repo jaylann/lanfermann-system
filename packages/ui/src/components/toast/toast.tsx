@@ -97,7 +97,7 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
     >
       <ToastPrimitive.Content
         data-slot="toast-content"
-        className="flex items-start gap-3 overflow-hidden py-3 pr-2.5 pl-3.5 transition-opacity duration-200 ease-out data-behind:opacity-0 data-expanded:opacity-100"
+        className="flex items-start gap-3 overflow-hidden py-3 pr-2.5 pl-3.5 transition-opacity spring-snap data-behind:opacity-0 data-expanded:opacity-100"
       >
         <ToneIcon type={item.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-px">

@@ -36,7 +36,7 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
         className="flex items-center justify-center"
       >
         {/* The tick draws in (short leg first) and simply fades out: an exit never performs. */}
-        <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0] group-data-indeterminate:hidden" />
+        <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0] group-data-indeterminate:hidden" />
         <DashGlyph className="hidden group-data-indeterminate:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
