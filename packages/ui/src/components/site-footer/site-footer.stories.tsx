@@ -90,7 +90,12 @@ function Example() {
  * columns on the other, and who made it in the last row.
  */
 export const Default: Story = {
-  parameters: { visual: { target: '[data-slot="site-footer-link"]' } },
+  parameters: {
+    visual: {
+      target: '[data-slot="site-footer-link"]',
+      motion: [{ name: "point", hover: '[data-slot="site-footer-link"]', frames: 4 }],
+    },
+  },
   render: () => <Example />,
 };
 

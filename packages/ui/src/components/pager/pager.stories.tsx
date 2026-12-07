@@ -16,6 +16,13 @@ type Story = StoryObj<typeof meta>;
 
 /** The way on at the end of a page: the page before on the left, the page after on the right. */
 export const Default: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "point", hover: '[data-slot="pager-link"][data-direction="next"]', frames: 6 },
+      ],
+    },
+  },
   render: () => (
     <Pager>
       <PagerLink direction="previous" href="#" title="Schnellstart" />

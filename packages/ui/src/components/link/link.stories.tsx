@@ -2,6 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/card/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/table/table";
 import { Text } from "@/components/text/text";
 
 import { Link } from "./link";
@@ -34,6 +42,48 @@ export const Quiet: Story = {
       </Link>{" "}
       zu.
     </Text>
+  ),
+};
+
+const QUOTES = [
+  { id: "2026-0421", name: "Schreinerei Mustermann: Website, Google-Profil und Werkstattfotos" },
+  { id: "2026-0418", name: "Bäckerei Kornprobst: Bestellformular für Torten zum Abholen" },
+  { id: "2026-0412", name: "Café Lindner: Speisekarte" },
+  { id: "2026-0397", name: "Elektro Wagner: Website mit monatlicher Pflege und Notdienst" },
+] as const;
+
+/**
+ * A row's name (`variant="row"`): in the text colour, underlined only under the pointer or the
+ * keyboard, so the column stays calm. A name longer than its cell is cut with an ellipsis.
+ */
+export const Row: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 440, height: 260 },
+      target: '[data-slot="link"][data-variant="row"]',
+    },
+  },
+  render: () => (
+    <Table aria-label="Angebote" containerClassName="w-96">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-full">Angebot</TableHead>
+          <TableHead>Nummer</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {QUOTES.map((quote) => (
+          <TableRow key={quote.id} interactive>
+            <TableCell className="w-full max-w-0">
+              <Link variant="row" href={`#angebot-${quote.id}`} className="font-medium">
+                {quote.name}
+              </Link>
+            </TableCell>
+            <TableCell className="font-mono text-sm">{quote.id}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   ),
 };
 

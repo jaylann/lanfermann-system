@@ -97,9 +97,14 @@ export type FieldSize = keyof typeof fieldShellSize;
  * The control inside a shell: no face of its own, as tall as the shell, taking the room that is
  * left. Where an adornment stands beside it, 8px separate the two instead of the field padding.
  * `outline-hidden` keeps a real outline for forced colours, where the halo is gone.
+ *
+ * `w-full` changes nothing where the shell has room (`flex-1` sizes it), but a percentage width
+ * lets the browser count the input as 0 wide when it works out how narrow the shell may get, as
+ * it does for a plain `Input`. Without it the input's default width (about 190px) would be the
+ * least the field takes, and two fields side by side would hold a phone's row open.
  */
 export const bareControl = [
-  "h-full min-w-0 flex-1 bg-transparent px-(--field-pad) text-control text-fg not-first:pl-2 not-last:pr-2",
+  "h-full w-full min-w-0 flex-1 bg-transparent px-(--field-pad) text-control text-fg not-first:pl-2 not-last:pr-2",
   fieldText,
   "focus:outline-hidden",
   "data-disabled:text-on-disabled",

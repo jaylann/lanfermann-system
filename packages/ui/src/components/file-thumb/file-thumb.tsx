@@ -39,6 +39,12 @@ export type FileThumbProps = Omit<ComponentProps<"span">, "children"> & {
    * fills the square, cropped where it must be, for a list of photos.
    */
   fit?: "cover" | "contain";
+  /**
+   * `false` for a list nothing is chosen from (a trash, a history): the picture alone, with no
+   * mark that would turn up under the pointer and do nothing. A row that can be chosen
+   * (`useSelection`) keeps the default, `true`.
+   */
+  selectable?: boolean;
 };
 
 /**
@@ -50,8 +56,9 @@ export type FileThumbProps = Omit<ComponentProps<"span">, "children"> & {
  * the accent plug and its drawn tick when the row is chosen; it fades in on `snap` and seats on
  * `seat`.
  *
- * A picture that does not load gives way to the kind's symbol. Server-safe (the picture is a
- * small client part of its own).
+ * In a list nothing is chosen from (`selectable={false}`) it is the picture alone: no mark, and
+ * nothing changes under the pointer. A picture that does not load gives way to the kind's
+ * symbol. Server-safe (the picture is a small client part of its own).
  */
 export function FileThumb({
   kind,
@@ -59,6 +66,7 @@ export function FileThumb({
   name,
   type,
   fit = "contain",
+  selectable = true,
   className,
   ...props
 }: FileThumbProps) {
@@ -76,8 +84,8 @@ export function FileThumb({
       <span
         data-slot="file-thumb-picture"
         className={cn(
-          "flex size-full items-center justify-center overflow-hidden rounded-sm bg-well transition-opacity spring-snap",
-          pictureHides,
+          "flex size-full items-center justify-center overflow-hidden rounded-sm bg-well",
+          selectable && ["transition-opacity spring-snap", pictureHides],
         )}
       >
         {src ? (
@@ -86,22 +94,24 @@ export function FileThumb({
           <FileKindSymbol kind={kind} size={16} className="text-fg-muted" />
         )}
       </span>
-      <span
-        aria-hidden
-        data-slot="file-thumb-mark"
-        // A press on the mark adds the row to what is chosen, or takes it away (`useSelection`).
-        data-selection-toggle=""
-        className={cn(
-          // On a touch screen a press beside the mark still hits it (`touch-target`).
-          "touch-target absolute flex size-(--check-size) items-center justify-center rounded-xs bg-surface text-on-accent opacity-0 depth-socket",
-          "[transition:opacity_var(--transition-duration-spring-snap)_var(--ease-spring-snap),box-shadow_var(--transition-duration-spring-seat)_var(--ease-spring-seat),background-color_var(--transition-duration-spring-seat)_var(--ease-spring-seat)]",
-          markShown,
-          "in-data-selected:bg-accent in-data-selected:depth-plug in-data-selected:depth-tone-accent",
-        )}
-      >
-        {/* The tick draws in (short leg first), as a checkbox's does. */}
-        <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] in-data-selected:opacity-100 in-data-selected:[stroke-dashoffset:0]" />
-      </span>
+      {selectable && (
+        <span
+          aria-hidden
+          data-slot="file-thumb-mark"
+          // A press on the mark adds the row to what is chosen, or takes it away (`useSelection`).
+          data-selection-toggle=""
+          className={cn(
+            // On a touch screen a press beside the mark still hits it (`touch-target`).
+            "touch-target absolute flex size-(--check-size) items-center justify-center rounded-xs bg-surface text-on-accent opacity-0 depth-socket",
+            "[transition:opacity_var(--transition-duration-spring-snap)_var(--ease-spring-snap),box-shadow_var(--transition-duration-spring-seat)_var(--ease-spring-seat),background-color_var(--transition-duration-spring-seat)_var(--ease-spring-seat)]",
+            markShown,
+            "in-data-selected:bg-accent in-data-selected:depth-plug in-data-selected:depth-tone-accent",
+          )}
+        >
+          {/* The tick draws in (short leg first), as a checkbox's does. */}
+          <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] in-data-selected:opacity-100 in-data-selected:[stroke-dashoffset:0]" />
+        </span>
+      )}
     </span>
   );
 }

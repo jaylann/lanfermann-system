@@ -177,6 +177,45 @@ export const Counts: Story = {
   ),
 };
 
+// Orders per weekday in a quiet week: ten at the most.
+const weekdayOrders = [
+  { tag: "Mo", bestellungen: 6 },
+  { tag: "Di", bestellungen: 9 },
+  { tag: "Mi", bestellungen: 4 },
+  { tag: "Do", bestellungen: 10 },
+  { tag: "Fr", bestellungen: 8 },
+  { tag: "Sa", bestellungen: 3 },
+  { tag: "So", bestellungen: 1 },
+];
+
+/**
+ * The value axis at the caller's step beside the chart's own: orders counted in twos
+ * (`step={2}`: 0 to 10 in six lines), where the chart picks fives (0, 5 and 10).
+ */
+export const CallersStep: Story = {
+  name: "Caller's step",
+  parameters: { visual: { viewport: { width: 960, height: 420 } } },
+  render: () => (
+    <div className="grid w-[56rem] max-w-full grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2">
+      {([undefined, 2] as const).map((step) => (
+        <div key={step ?? "auto"} className="flex min-w-0 flex-col gap-3">
+          <p className="text-sm text-fg-muted">
+            {step === undefined ? "Von selbst gewählt" : "In Zweierschritten, step={2}"}
+          </p>
+          <BarChart
+            label={step === undefined ? "Bestellungen pro Tag" : "Bestellungen pro Tag in Zweiern"}
+            data={weekdayOrders}
+            x="tag"
+            series={[{ key: "bestellungen", label: "Bestellungen" }]}
+            integer
+            step={step}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 const serviceDays = serviceCostDays();
 const dayOfMonth = (row: { tag: string }) => `${Number(row.tag.slice(8))}.`;
 

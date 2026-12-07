@@ -86,7 +86,7 @@ export const Advancing: Story = {
   parameters: {
     visual: {
       viewport: { width: 440, height: 170 },
-      motion: [{ name: "advance", click: "button", frames: 8 }],
+      motion: [{ name: "advance", click: '#storybook-root [data-slot="button"]', frames: 8 }],
     },
   },
   render: () => <Steps />,

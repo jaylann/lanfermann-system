@@ -14,7 +14,10 @@ const meta = {
     visual: {
       viewport: { width: 860, height: 220 },
       target: '[data-slot="radio-card"]:nth-of-type(3)',
-      motion: [{ name: "choose", click: '[data-slot="radio-card"]:nth-of-type(3)', frames: 8 }],
+      motion: [
+        { name: "choose", click: '[data-slot="radio-card"]:nth-of-type(3)', frames: 8 },
+        { name: "press", press: '[data-slot="radio-card"]:nth-of-type(3)', frames: 6 },
+      ],
     },
   },
 } satisfies Meta;

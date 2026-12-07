@@ -28,6 +28,10 @@ export {
 } from "./components/alert-dialog/alert-dialog";
 export { AnchorHeading, type AnchorHeadingProps } from "./components/anchor-heading/anchor-heading";
 export {
+  AppFramePreview,
+  type AppFramePreviewProps,
+} from "./components/app-frame-preview/app-frame-preview";
+export {
   AppShell,
   AppShellBar,
   AppShellMain,
@@ -69,6 +73,7 @@ export {
   Breadcrumbs,
   type BreadcrumbsProps,
 } from "./components/breadcrumbs/breadcrumbs";
+export { BreakAt, type BreakAtProps } from "./components/break-at/break-at";
 export { Bullet, type BulletItem, type BulletProps } from "./components/bullet/bullet";
 export { Button, type ButtonProps } from "./components/button/button";
 export { type ButtonVariants, buttonVariants } from "./components/button/button-variants";
@@ -160,6 +165,7 @@ export {
   type CommandSection,
   CommandTrigger,
 } from "./components/command/command";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog/confirm-dialog";
 export {
   ConsentGate,
   type ConsentGateProps,
@@ -229,6 +235,82 @@ export {
   CtaTitle,
   type CtaTone,
 } from "./components/cta/cta";
+export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
+export {
+  DatabaseView,
+  type DatabaseViewProps,
+  useDatabaseView,
+} from "./components/database-view/database-view";
+export {
+  DatabaseViewBoard,
+  type DatabaseViewBoardProps,
+} from "./components/database-view/database-view-board";
+export {
+  DatabaseViewContent,
+  type DatabaseViewContentProps,
+} from "./components/database-view/database-view-content";
+export {
+  type DatabaseViewLook,
+  type DatabaseViewState,
+} from "./components/database-view/database-view-context";
+export {
+  DatabaseViewDetails,
+  type DatabaseViewDetailsProps,
+} from "./components/database-view/database-view-details";
+export {
+  DatabaseViewList,
+  type DatabaseViewListProps,
+} from "./components/database-view/database-view-list";
+export {
+  DatabaseViewSelectionBar,
+  type DatabaseViewSelectionBarProps,
+} from "./components/database-view/database-view-selection-bar";
+export {
+  DatabaseViewFilter,
+  DatabaseViewNew,
+  type DatabaseViewNewProps,
+  DatabaseViewOptions,
+  DatabaseViewSearch,
+  type DatabaseViewSearchProps,
+  DatabaseViewSort,
+  DatabaseViewSwitch,
+  type DatabaseViewSwitchProps,
+  DatabaseViewToolbar,
+  type DatabaseViewToolbarProps,
+  DatabaseViewToolbarSpacer,
+} from "./components/database-view/database-view-toolbar";
+export {
+  DatabaseViewValue,
+  type DatabaseViewValueProps,
+} from "./components/database-view/database-view-value";
+export {
+  applyChange as applyDatabaseChange,
+  reflects as reflectsDatabaseChange,
+} from "./components/database-view/model";
+export {
+  type DatabaseChange,
+  type DatabaseCheckboxProperty,
+  type DatabaseChoiceProperty,
+  type DatabaseDateProperty,
+  type DatabaseFilter,
+  type DatabaseGroup,
+  type DatabaseItem,
+  type DatabaseNumberProperty,
+  type DatabaseOption,
+  type DatabaseOptionColor,
+  databaseOptionColors,
+  type DatabaseOptionPhase,
+  type DatabasePerson,
+  type DatabasePersonProperty,
+  type DatabasePlace,
+  type DatabaseProperty,
+  type DatabasePropertyType,
+  type DatabaseSort,
+  type DatabaseTextProperty,
+  type DatabaseValue,
+  type DatabaseViewConfig,
+  type DatabaseViewType,
+} from "./components/database-view/types";
 export {
   DateField,
   type DateFieldLabels,
@@ -246,6 +328,7 @@ export {
   type DescriptionGridItemProps,
   type DescriptionGridProps,
 } from "./components/description-grid/description-grid";
+export { type DescriptionItem } from "./components/description-list/description-item";
 export {
   DescriptionDetails,
   type DescriptionDetailsProps,
@@ -273,6 +356,7 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog/dialog";
+export { DockStack, type DockStackProps } from "./components/dock-stack/dock-stack";
 export {
   DocsLayout,
   DocsLayoutAside,
@@ -318,6 +402,8 @@ export {
 export {
   Empty,
   EmptyActions,
+  EmptyCard,
+  type EmptyCardProps,
   EmptyMedia,
   type EmptyMediaProps,
   type EmptyProps,
@@ -392,6 +478,7 @@ export {
   formatFileSize,
   sortFiles,
 } from "./components/file-upload/files";
+export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
 export { Funnel, type FunnelProps, type FunnelStep } from "./components/funnel/funnel";
 export {
@@ -404,6 +491,30 @@ export {
 } from "./components/ground/ground";
 export { Grow, type GrowProps } from "./components/grow/grow";
 export { Heading, type HeadingProps } from "./components/heading/heading";
+export {
+  HeatGrid,
+  type HeatGridColumn,
+  type HeatGridProps,
+  type HeatGridRow,
+  type HeatGridWords,
+} from "./components/heat-grid/heat-grid";
+export {
+  firstDayOfWeek,
+  type IsoWeekday,
+  weekByHour,
+  type WeekByHourOptions,
+} from "./components/heat-grid/week";
+export { HeatLegend, type HeatLegendProps } from "./components/heatmap/heat-legend";
+export {
+  type HeatBounds,
+  type HeatStep,
+  heatStepBounds,
+  heatStepColor,
+  heatStepOf,
+  heatSteps,
+  heatStepTextColor,
+  type HeatTone,
+} from "./components/heatmap/heat-scale";
 export {
   Heatmap,
   type HeatmapDay,
@@ -428,10 +539,12 @@ export {
   type InputGroupProps,
 } from "./components/input-group/input-group";
 export { Kbd } from "./components/kbd/kbd";
+export { LabeledPart, type LabeledPartProps } from "./components/labeled-part/labeled-part";
 export { Link, type LinkProps } from "./components/link/link";
 export { type LinkVariants, linkVariants } from "./components/link/link-variants";
 export { Logomark, type LogomarkProps } from "./components/logo/logomark";
 export { Wordmark, type WordmarkProps } from "./components/logo/wordmark";
+export { MediaFrame, type MediaFrameProps } from "./components/media-frame/media-frame";
 export {
   MediaPreview,
   type MediaPreviewProps,
@@ -454,6 +567,14 @@ export {
   MenuSubTrigger,
   MenuTrigger,
 } from "./components/menu/menu";
+export {
+  MenuEntries,
+  type MenuEntriesProps,
+  type MenuEntry,
+  type MenuItemEntry,
+  menuSheetProps,
+  type MenuSubmenuEntry,
+} from "./components/menu/menu-entries";
 export {
   Message,
   MessageAction,
@@ -523,6 +644,11 @@ export {
   type ParameterProps,
 } from "./components/parameter-list/parameter-list";
 export {
+  PlayerControls,
+  type PlayerControlsProps,
+  type PlayerControlsWords,
+} from "./components/player-controls/player-controls";
+export {
   Popover,
   PopoverClose,
   PopoverContent,
@@ -569,6 +695,11 @@ export {
   ReflowTile,
   type ReflowTileProps,
 } from "./components/reflow-grid/reflow-grid";
+export { reflowGridColumns } from "./components/reflow-grid/reflow-grid-columns";
+export {
+  ReflowGridSkeleton,
+  type ReflowGridSkeletonProps,
+} from "./components/reflow-grid/reflow-grid-skeleton";
 export { RelativeTime, type RelativeTimeProps } from "./components/relative-time/relative-time";
 export { RollingNumber, type RollingNumberProps } from "./components/rolling-number/rolling-number";
 export {
@@ -579,9 +710,23 @@ export {
   type SankeyProps,
   type SankeyWords,
 } from "./components/sankey/sankey";
+export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
+export {
+  SearchDock,
+  type SearchDockChangeReason,
+  type SearchDockFilter,
+  type SearchDockFilterOption,
+  type SearchDockItem,
+  type SearchDockOpenReason,
+  type SearchDockProps,
+  type SearchDockRecent,
+  type SearchDockToken,
+  type SearchDockValue,
+  type SearchDockWords,
+} from "./components/search-dock/search-dock";
 export { SearchField, type SearchFieldProps } from "./components/search-field/search-field";
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";
 export { Section, type SectionProps } from "./components/section/section";
@@ -593,6 +738,8 @@ export {
 export {
   Segment,
   SegmentedControl,
+  type SegmentedControlItemsProps,
+  type SegmentedControlOption,
   type SegmentedControlProps,
   type SegmentProps,
 } from "./components/segmented-control/segmented-control";
@@ -633,13 +780,21 @@ export { Separator, type SeparatorProps } from "./components/separator/separator
 export { Shimmer, type ShimmerProps } from "./components/shimmer/shimmer";
 export {
   Shortcut,
+  type ShortcutBinding,
   type ShortcutProps,
   ShortcutProvider,
   type ShortcutProviderProps,
   usePlatform,
   useShortcut,
   type UseShortcutOptions,
+  useShortcuts,
 } from "./components/shortcut/shortcut";
+export {
+  ShortcutList,
+  type ShortcutListGroup,
+  type ShortcutListItem,
+  type ShortcutListProps,
+} from "./components/shortcut/shortcut-list";
 export {
   SideNav,
   SideNavGroup,
@@ -736,8 +891,10 @@ export {
   StatGroup,
   type StatGroupProps,
   StatLabel,
+  type StatLabelProps,
   type StatTrend,
   StatValue,
+  type StatValueProps,
 } from "./components/stat/stat";
 export {
   StatTab,
@@ -752,6 +909,7 @@ export {
   type StepsProps,
   type StepStatus,
 } from "./components/steps/steps";
+export { StickyRail, type StickyRailProps } from "./components/sticky-rail/sticky-rail";
 export {
   StoredSecretField,
   type StoredSecretFieldProps,
@@ -785,6 +943,7 @@ export {
   Tab,
   Tabs,
   TabsList,
+  type TabsListProps,
   TabsPanel,
   TabsPanels,
   type TabsPanelsProps,
@@ -894,6 +1053,7 @@ export {
 } from "./lib/color";
 export {
   type DateOptions,
+  formatClock,
   formatDate,
   formatMoney,
   formatNumber,
@@ -905,7 +1065,13 @@ export {
   type TimeValue,
   toTime,
 } from "./lib/format";
-export { type Platform } from "./lib/shortcut";
+export {
+  isOverlayTarget,
+  isTypingTarget,
+  type OverlayRole,
+  type OverlayTargetOptions,
+  type Platform,
+} from "./lib/shortcut";
 export { type ActivityOptions, useActivity } from "./lib/use-activity";
 export { useMediaQuery } from "./lib/use-media-query";
 export { useNow } from "./lib/use-now";

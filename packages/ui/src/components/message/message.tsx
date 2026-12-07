@@ -173,7 +173,9 @@ export function MessageActions({ className, ...props }: ComponentProps<"div">) {
         data-slot="message-actions"
         inert={streaming}
         className={cn(
-          "-ml-1 flex items-center gap-0.5",
+          // On a touch screen the keys, 2px apart, lay their targets under their faces, or each
+          // would take the right third of the one before it (touch.css).
+          "touch-row -ml-1 flex items-center gap-0.5",
           "transition-opacity spring-settle in-data-live:starting:opacity-0",
           streaming && "opacity-0",
           className,

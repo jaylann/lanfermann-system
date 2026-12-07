@@ -1,5 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
 
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { chartFormat, shareOptions } from "@/internal/chart/format";
 import { fillStyle, troughFill } from "@/internal/trough";
 import { cn } from "@/lib/cn";
@@ -65,7 +66,9 @@ export function Funnel({
     step && Number.isFinite(step.value) ? Math.max(0, step.value) : 0;
   const first = amount(data[0]);
   const fill = tone === "accent" ? "bg-accent" : "bg-fg";
-  const ghost = tone === "accent" ? "bg-accent/20" : "bg-fg/12";
+  // In forced colours the fill is the system's highlight (`troughFill`) and the step before
+  // its grey: in one colour the two would be one bar, as long as the step before.
+  const ghost = [tone === "accent" ? "bg-accent/20" : "bg-fg/12", forcedBox.quiet].join(" ");
 
   return (
     <ol

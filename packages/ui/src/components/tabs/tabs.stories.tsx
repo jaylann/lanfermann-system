@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { Badge } from "@/components/badge/badge";
+import { Text } from "@/components/text/text";
+
 import { Tab, Tabs, TabsList, TabsPanel, TabsPanels } from "./tabs";
 
 const meta = {
@@ -65,6 +68,168 @@ export const Overflowing: Story = {
       </TabsList>
     </Tabs>
   ),
+};
+
+/** Whether `element` stands wholly inside the visible part of `list`. */
+function inView(list: HTMLElement, element: HTMLElement) {
+  const box = list.getBoundingClientRect();
+  const own = element.getBoundingClientRect();
+  return own.left >= box.left - 1 && own.right <= box.right + 1;
+}
+
+/**
+ * The keyboard path of a row wider than its place, as a test: the arrow keys reach a tab that
+ * is out of view and bring it into view, Enter chooses it and the highlight stands under it, and
+ * the arrows wrap around to the first tab, which comes back into view.
+ */
+export const OverflowingKeyboard: Story = {
+  render: () => (
+    <Tabs defaultValue="Claude Desktop" className="w-[350px]">
+      <TabsList>
+        {clients.map((client) => (
+          <Tab key={client} value={client}>
+            {client}
+          </Tab>
+        ))}
+      </TabsList>
+    </Tabs>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const list = canvas.getByRole("tablist");
+    const tab = (name: string) => canvas.getByRole("tab", { name });
+
+    await step("the last tab waits out of view", async () => {
+      await expect(inView(list, tab("claude.ai"))).toBe(false);
+    });
+
+    await step("the arrows walk to it, and it comes into view", async () => {
+      await userEvent.tab();
+      await expect(tab("Claude Desktop")).toHaveFocus();
+      await userEvent.keyboard("{ArrowRight}".repeat(clients.length - 1));
+      await expect(tab("claude.ai")).toHaveFocus();
+      await waitFor(() => expect(inView(list, tab("claude.ai"))).toBe(true));
+    });
+
+    await step("Enter chooses it, and the highlight stands under it", async () => {
+      await userEvent.keyboard("{Enter}");
+      await expect(tab("claude.ai")).toHaveAttribute("aria-selected", "true");
+      const highlight = list.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')!;
+      await waitFor(
+        () =>
+          expect(
+            Math.abs(
+              highlight.getBoundingClientRect().left -
+                tab("claude.ai").getBoundingClientRect().left,
+            ),
+          ).toBeLessThan(1),
+        { timeout: 2000 },
+      );
+    });
+
+    await step("the arrows wrap around to the first tab, which comes back into view", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(tab("Claude Desktop")).toHaveFocus();
+      await waitFor(() => expect(inView(list, tab("Claude Desktop"))).toBe(true));
+    });
+  },
+};
+
+/** The sections of a review's inspector, a column too narrow for all four in one row. */
+function Inspector({ overflow }: { overflow: "scroll" | "wrap" }) {
+  return (
+    <Tabs defaultValue="aenderungen">
+      <TabsList aria-label="Abschnitte" overflow={overflow}>
+        <Tab value="kommentare">
+          Kommentare
+          <Badge>3</Badge>
+        </Tab>
+        <Tab value="pruefungen">
+          Prüfungen
+          <Badge tone="warning">2</Badge>
+        </Tab>
+        <Tab value="aenderungen">Änderungen</Tab>
+        <Tab value="details">Details</Tab>
+      </TabsList>
+    </Tabs>
+  );
+}
+
+/**
+ * Two ways for a row wider than its column, side by side at 320px: it scrolls sideways and fades
+ * where more tabs wait (the default), or with `overflow="wrap"` it breaks onto a second row, every
+ * tab in sight, and the highlight travels down as well as across.
+ */
+export const Overflow: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 200 },
+      target: '[data-choice="wrap"] [data-slot="tab"]:nth-of-type(1)',
+      motion: [
+        {
+          name: "wrap-up",
+          click: '[data-choice="wrap"] [data-slot="tab"]:nth-of-type(1)',
+          frames: 8,
+        },
+      ],
+    },
+  },
+  render: () => (
+    <div className="grid grid-cols-[320px_320px] gap-12">
+      <div data-choice="scroll" className="flex flex-col gap-3">
+        <Text size="sm" tone="muted">
+          Scrollt seitlich
+        </Text>
+        <Inspector overflow="scroll" />
+      </div>
+      <div data-choice="wrap" className="flex flex-col gap-3">
+        <Text size="sm" tone="muted">
+          Bricht um
+        </Text>
+        <Inspector overflow="wrap" />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * As a test: wrapped, the highlight stands under the current tab on a lower row, and follows it
+ * when the column widens and the tabs come back into one row.
+ */
+export const WrapKeepsHighlight: Story = {
+  render: () => (
+    <div data-column="" className="w-[320px]">
+      <Inspector overflow="wrap" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    const list = canvas.getByRole("tablist");
+    const highlight = list.querySelector<HTMLElement>('[data-slot="tabs-indicator"]')!;
+    const first = canvas.getByRole("tab", { name: /^Kommentare/ });
+    const current = canvas.getByRole("tab", { name: "Änderungen" });
+    const under = async (tab: HTMLElement) => {
+      const drawn = highlight.getBoundingClientRect();
+      const own = tab.getBoundingClientRect();
+      await expect(Math.abs(drawn.left - own.left)).toBeLessThan(1);
+      await expect(Math.abs(drawn.top - own.top)).toBeLessThan(1);
+    };
+
+    await step("the list does not scroll: the current tab stands on a lower row", async () => {
+      await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+      await expect(current.getBoundingClientRect().top).toBeGreaterThan(
+        first.getBoundingClientRect().top,
+      );
+      await waitFor(() => under(current), { timeout: 2000 });
+    });
+
+    await step("widened to one row, the highlight follows the tab", async () => {
+      canvasElement.querySelector<HTMLElement>("[data-column]")!.style.width = "640px";
+      await waitFor(
+        () => expect(current.getBoundingClientRect().top).toBe(first.getBoundingClientRect().top),
+        { timeout: 2000 },
+      );
+      await waitFor(() => under(current), { timeout: 2000 });
+    });
+  },
 };
 
 /**

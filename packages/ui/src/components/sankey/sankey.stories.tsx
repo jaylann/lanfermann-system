@@ -463,3 +463,51 @@ export const Keyboard: Story = {
     });
   },
 };
+
+/**
+ * As a test: in a place narrower than its columns the chart scrolls, and the readout of a
+ * pinned node stays inside the chart, also where the node stands at its edge or is scrolled
+ * out of sight. (Outside it, it would make a phone's page scroll sideways.)
+ */
+export const PinnedNarrow: Story = {
+  render: () => (
+    <Sankey
+      className="w-80"
+      label="Umsatz 2026 nach Verwendung"
+      links={year}
+      format={euro}
+      height={340}
+      defaultActive={{ kind: "node", key: "Personal" }}
+    />
+  ),
+  play: async ({ canvasElement, step }) => {
+    const chart = canvasElement.querySelector<HTMLElement>('[data-slot="sankey"]');
+    const plot = canvasElement.querySelector<HTMLElement>('[data-slot="sankey-plot"]');
+    if (!chart || !plot) throw new Error("The chart is not drawn");
+    // The box that scrolls the plot sideways: the first one around it that is too narrow.
+    let around = plot.parentElement;
+    while (around && around.scrollWidth <= around.clientWidth) around = around.parentElement;
+    if (!around) throw new Error("The plot does not scroll");
+    const scroller = around;
+    const inside = async () => {
+      const readout = canvasElement.querySelector('[data-slot="chart-readout"]');
+      if (!readout) throw new Error("No readout is shown");
+      const box = chart.getBoundingClientRect();
+      const sheet = readout.getBoundingClientRect();
+      await expect(sheet.width).toBeGreaterThan(0);
+      await expect(sheet.left).toBeGreaterThanOrEqual(box.left - 0.5);
+      await expect(sheet.right).toBeLessThanOrEqual(box.right + 0.5);
+    };
+
+    await step("from the sources the node stands past the edge: the readout stops there", () =>
+      waitFor(inside),
+    );
+
+    await step("scrolled to the end, the readout stops at the other edge", async () => {
+      scroller.scrollLeft = scroller.scrollWidth;
+      // It travels there on a spring; where it rests is what counts.
+      await new Promise((done) => setTimeout(done, 700));
+      await waitFor(inside);
+    });
+  },
+};

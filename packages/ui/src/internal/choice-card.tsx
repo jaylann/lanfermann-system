@@ -63,12 +63,21 @@ export const choiceCardEdge = "has-[[data-slot=choice-control][data-checked]]:de
 /**
  * The control inside the card: a box of the check size on the title's first line. The card
  * around it takes the presses and shows the focus, so the control gives both up; it dips
- * while the card is pressed, by as much as a plain `Radio` does under its own press.
+ * while the card is pressed, by as much as a plain `Radio` does under its own press, except
+ * under reduced motion.
+ *
+ * In forced colours `outline-hidden` is a 2px outline 2px off the box, at all times: the box of
+ * an unchosen `CheckboxCard` stood in a ring, round like a radio. So the control names the
+ * socket's own edge there (`depth-socket`), as a plain `Checkbox` has it. Written as a whole
+ * `outline`, because `outline-hidden` sets the style of every outline utility to none.
  */
 export const choiceControl = [
   "group/control pointer-events-none mt-0.5 flex size-(--check-size) shrink-0 items-center justify-center outline-hidden",
   "transition-[scale] spring-seat group-active/card:scale-[0.92] group-active/card:spring-snap",
-  "data-disabled:scale-100",
+  // The same chain under `motion-reduce:` comes later and wins. A `motion-safe:` press would
+  // come after `data-disabled:scale-100` too, and dip the control of a disabled card.
+  "motion-reduce:group-active/card:scale-100 data-disabled:scale-100",
+  "forced-colors:[outline-offset:-1px] forced-colors:[outline:1px_solid_ButtonBorder]",
 ].join(" ");
 
 type ChoiceCardBodyProps = ChoiceCardText & {

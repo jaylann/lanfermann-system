@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
   AlertTitle,
   AnchorHeading,
+  AppFramePreview,
   AppShell,
   AppShellBar,
   AppShellPage,
@@ -26,6 +27,7 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   Breadcrumbs,
+  BreakAt,
   Button,
   buttonVariants,
   Calendar,
@@ -60,7 +62,10 @@ import {
   CtaActions,
   CtaText,
   CtaTitle,
+  CursorPager,
   DescriptionDetails,
+  DescriptionGrid,
+  type DescriptionItem,
   DescriptionList,
   DescriptionTerm,
   Dialog,
@@ -84,6 +89,8 @@ import {
   DrawerTitle,
   DrawerTrigger,
   Empty,
+  EmptyCard,
+  EmptyText,
   EmptyTitle,
   Field,
   FieldDescription,
@@ -93,6 +100,7 @@ import {
   Figure,
   FigureCaption,
   FigureFrame,
+  FirstLine,
   Ground,
   type GroundName,
   Heading,
@@ -100,6 +108,7 @@ import {
   InputGroup,
   InputGroupAddon,
   Kbd,
+  LabeledPart,
   Link,
   Loaded,
   Logomark,
@@ -136,6 +145,7 @@ import {
   ReferenceEntryMeta,
   ReferenceEntryName,
   ReferenceEntryTitle,
+  ReflowGridSkeleton,
   Segment,
   SegmentedControl,
   Select,
@@ -145,6 +155,8 @@ import {
   SelectTrigger,
   Separator,
   Shortcut,
+  ShortcutList,
+  type ShortcutListGroup,
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -196,8 +208,11 @@ import { Assistant } from "./assistant";
 import { Charts } from "./charts";
 import { Figures } from "./figures";
 import { Inputs } from "./inputs";
+import { COVER } from "./pictures";
 import { QuoteForm } from "./quote-form";
+import { Records } from "./records";
 import { Selection } from "./selection";
+import { Settings } from "./settings";
 import { Slides } from "./slides";
 import { Theme } from "./theme";
 
@@ -207,6 +222,38 @@ const TRADES = [
   { value: "schreinerei", label: "Schreinerei" },
   { value: "baeckerei", label: "Bäckerei" },
   { value: "metzgerei", label: "Metzgerei" },
+];
+
+// Segments as plain data: the control writes them out itself.
+const RANGES = [
+  { value: "7", label: "7 Tage" },
+  { value: "28", label: "28 Tage" },
+  { value: "90", label: "90 Tage" },
+];
+
+// The keys of a page as one table: a `ShortcutList` shows what `useShortcuts` would bind.
+const SHORTCUTS: ShortcutListGroup[] = [
+  {
+    title: "Angebote",
+    items: [
+      { label: "Neues Angebot", keys: "shift+n" },
+      { label: "Angebot bearbeiten", keys: "mod+e" },
+      { label: "Angebot löschen", keys: ["mod+backspace", "delete"] },
+    ],
+  },
+  { title: "Hilfe", items: [{ label: "Tastenkürzel anzeigen", keys: "?" }] },
+];
+
+// Facts as data. The one without a value is left out, label and all.
+const TERMS: DescriptionItem[] = [
+  { term: "Zahlungsziel", details: "14 Tage" },
+  { term: "Skonto", details: "2\u202F% bei Zahlung in 7 Tagen" },
+  { term: "Bezahlt am", details: null },
+  {
+    term: "Rechnung im Portal",
+    details: <BreakAt text="https://portal.lanfermann.dev/rechnungen/2026-0421" at="url" />,
+    wide: true,
+  },
 ];
 
 const INSTALL: CodeTab[] = [
@@ -330,6 +377,23 @@ export default function Home() {
                 </AppShellPage>
               </AppShell>
 
+              {/* The same frame as a picture, for the choice of an appearance: light beside
+                  dark, whatever the page's mode, the sidebar open and on its rail. */}
+              <div className="grid max-w-md grid-cols-2 gap-3">
+                <AppFramePreview
+                  ground={ground}
+                  mode="light"
+                  brand={<Wordmark variant="short" size={20} aria-hidden />}
+                  label={`Die App, hell (${ground})`}
+                />
+                <AppFramePreview
+                  ground={ground}
+                  mode="dark"
+                  sidebar="rail"
+                  label={`Die App, dunkel (${ground})`}
+                />
+              </div>
+
               <Tabs defaultValue="formular">
                 <TabsList>
                   <Tab value="formular">Formular</Tab>
@@ -351,6 +415,16 @@ export default function Home() {
                         <Text tone="strong" weight="medium">
                           Schreinerei Mustermann
                         </Text>
+                        {/* A project is a rounded square, its picture here the cover written
+                            into the page (`COVER`); the initials of the name stand until it
+                            has loaded. */}
+                        <Avatar
+                          shape="square"
+                          name="Website Mustermann"
+                          src={COVER}
+                          aria-label="Projekt Website Mustermann"
+                          className="ml-auto"
+                        />
                       </div>
                       <Field>
                         <FieldLabel>Betrieb</FieldLabel>
@@ -415,13 +489,19 @@ export default function Home() {
                     <Segment value="monat">Monatlich</Segment>
                     <Segment value="jahr">Jährlich</Segment>
                   </SegmentedControl>
+                  <SegmentedControl
+                    aria-label={`Zeitraum (${ground})`}
+                    items={RANGES}
+                    defaultValue="28"
+                    className="self-start"
+                  />
                 </TabsPanel>
 
                 <TabsPanel value="schichten" className="flex flex-wrap items-center gap-3">
                   <Menu>
                     <MenuTrigger render={<Button />}>Menü</MenuTrigger>
                     <MenuContent>
-                      <MenuItem>Bearbeiten</MenuItem>
+                      <MenuItem shortcut="mod+e">Bearbeiten</MenuItem>
                       <MenuCheckboxItem defaultChecked>Betrag zeigen</MenuCheckboxItem>
                       <MenuSeparator />
                       <MenuItem className="text-danger">Löschen</MenuItem>
@@ -457,6 +537,18 @@ export default function Home() {
                           Jetzt senden
                         </DialogClose>
                       </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                  <Dialog>
+                    <DialogTrigger render={<Button variant="quiet" />}>Tastenkürzel</DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Tastenkürzel.</DialogTitle>
+                        <DialogDescription>Die Tasten der Angebotsliste.</DialogDescription>
+                      </DialogHeader>
+                      <DialogBody>
+                        <ShortcutList groups={SHORTCUTS} />
+                      </DialogBody>
                     </DialogContent>
                   </Dialog>
                   <AlertDialog>
@@ -528,31 +620,49 @@ export default function Home() {
                 </AccordionItem>
               </Accordion>
 
-              <Table aria-label="Angebote">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Kunde</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead numeric>Betrag</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell>Schreinerei Mustermann</TableCell>
-                    <TableCell>
-                      <Badge tone="success">Angenommen</Badge>
-                    </TableCell>
-                    <TableCell numeric>2.780,00 €</TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>Bäckerei Huber</TableCell>
-                    <TableCell>
-                      <Badge>Entwurf</Badge>
-                    </TableCell>
-                    <TableCell numeric>1.900,00 €</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+              {/* A row's name is the link that opens it, and the list is paged by a token: the
+                  way back to the first page and the way on, no numbers. */}
+              <div className="flex flex-col gap-4">
+                <Table aria-label="Angebote">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kunde</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead numeric>Betrag</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell className="w-full max-w-0">
+                        <Link variant="row" href="#angebot-2026-0421">
+                          Schreinerei Mustermann
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge tone="success">Angenommen</Badge>
+                      </TableCell>
+                      <TableCell numeric>2.780,00 €</TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell className="w-full max-w-0">
+                        <Link variant="row" href="#angebot-2026-0418">
+                          Bäckerei Huber
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge>Entwurf</Badge>
+                      </TableCell>
+                      <TableCell numeric>1.900,00 €</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+                <CursorPager
+                  label={`Weitere Angebote (${ground})`}
+                  firstHref="#angebote"
+                  nextHref="#angebote-ab-2026-0412"
+                  nextLabel="Ältere Angebote"
+                />
+              </div>
 
               {/* What stands around a list of records. The pages take their address as a
                   pattern: a function could not be handed in from this Server Component. */}
@@ -578,13 +688,26 @@ export default function Home() {
                 <SkeletonGroup label="Die Rechnungen werden gerade geladen." light="still">
                   <Skeleton className="w-48" />
                 </SkeletonGroup>
+                {/* A block of an app's page with nothing to show, and tiles on their way. */}
+                <EmptyCard>
+                  <EmptyTitle level={3}>In diesem Zeitraum gibt es keine Rechnungen.</EmptyTitle>
+                  <EmptyText>
+                    Sobald ein Angebot angenommen ist, erscheint seine Rechnung hier.
+                  </EmptyText>
+                </EmptyCard>
+                <ReflowGridSkeleton
+                  count={3}
+                  label="Die Kennzahlen werden gerade geladen."
+                  light="still"
+                  tileClassName="h-20"
+                />
                 <Pagination
                   page={3}
                   pages={12}
                   href="#seite-{page}"
                   aria-label={`Seiten (${ground})`}
                 />
-                <Selection />
+                <Selection ground={ground} />
               </div>
 
               {/* The first page after sign-in. Stat, DescriptionList and Timeline are written
@@ -618,6 +741,18 @@ export default function Home() {
                     </StatChange>
                   </Stat>
                 </StatGroup>
+                {/* The figures of a narrow place: two to a row on the well, one of them a part
+                    of a whole, one still on its way. */}
+                <StatGroup variant="compact" className="max-w-xs">
+                  <Stat>
+                    <StatLabel>Angenommen</StatLabel>
+                    <StatValue total="von 23">9</StatValue>
+                  </Stat>
+                  <Stat>
+                    <StatLabel>Antwortzeit</StatLabel>
+                    <StatValue loading />
+                  </Stat>
+                </StatGroup>
                 <Figures />
                 <Charts ground={ground} />
                 <AvatarGroup
@@ -638,6 +773,20 @@ export default function Home() {
                   <DescriptionTerm>Summe</DescriptionTerm>
                   <DescriptionDetails>4.860,00 € netto</DescriptionDetails>
                 </DescriptionList>
+                <LabeledPart title="Bedingungen" count="3" aria-label={`Bedingungen (${ground})`}>
+                  <DescriptionGrid items={TERMS} />
+                </LabeledPart>
+                {/* A row's key on the first line of a name that wraps. */}
+                <div className="flex max-w-xs items-start gap-3">
+                  <Text weight="medium" tone="strong" className="min-w-0 flex-1">
+                    Zahlungserinnerung an die Schreinerei Mustermann GmbH in Rosenheim
+                  </Text>
+                  <FirstLine size="base">
+                    <Button variant="quiet" size="sm">
+                      Bearbeiten
+                    </Button>
+                  </FirstLine>
+                </div>
                 <Timeline>
                   <TimelineGroup label="Heute" dateTime="2026-11-19">
                     <TimelineItem
@@ -663,6 +812,12 @@ export default function Home() {
               {/* The inputs of an app. They hold state or take functions, so they stand in a
                   client component of their own. */}
               <Inputs ground={ground} />
+
+              {/* Records as a list and a board, beside a rail of folders. */}
+              <Records ground={ground} />
+
+              {/* A form of settings with its save bar, and the question before a deletion. */}
+              <Settings ground={ground} />
 
               {/* The parts of an assistant: a conversation and its prompt. */}
               <Assistant ground={ground} />

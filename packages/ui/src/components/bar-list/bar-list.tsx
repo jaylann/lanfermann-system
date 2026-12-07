@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { forcedWash } from "@/internal/chart/forced-colors";
 import { chartFormat } from "@/internal/chart/format";
 import { useLive } from "@/internal/presence";
 import { useReducedMotion } from "@/internal/reduced-motion";
@@ -159,6 +160,9 @@ export function BarList({
                 : tone === "accent"
                   ? "bg-accent"
                   : "bg-fg",
+              // In forced colours a fill is the system's highlight (`troughFill`); the wash,
+              // which the name stands on, is only its edge there.
+              bar === "wash" && forcedWash,
             )}
             style={
               // The queue of the first draw. It stays: a CSS animation would take a new delay

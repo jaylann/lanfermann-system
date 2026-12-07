@@ -146,6 +146,41 @@ export const Disabled: Story = {
   ),
 };
 
+/**
+ * As a test, in a phone's window (414px): the two fields of `Disabled`, 224 and 256px wide, do
+ * not fit side by side, so both give way. They share the row inside the window, each date stays
+ * whole and each calendar key inside its field.
+ */
+export const SideBySideNarrow: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: (args) => (
+    <div className="flex gap-8">
+      <Field className="w-56">
+        <FieldLabel>Gültig bis</FieldLabel>
+        <DateField {...args} defaultValue="2026-11-30" />
+      </Field>
+      <Field className="w-64">
+        <FieldLabel>Termin am</FieldLabel>
+        <DateField {...args} time defaultValue="2026-11-30T09:30" />
+      </Field>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const fields = Array.from(canvasElement.querySelectorAll('[data-slot="date-field"]'));
+    await expect(fields).toHaveLength(2);
+    for (const field of fields) {
+      const box = field.getBoundingClientRect();
+      const input = field.querySelector('[data-slot="date-field-input"]');
+      const key = field.querySelector('[data-slot="input-group-button"]');
+      if (!input || !key) throw new Error("A date field is not drawn whole");
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+      await expect(key.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 0.5);
+      await expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+    }
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** What cannot be changed opens no calendar, as a test: read-only, and disabled by its field. */
 export const Locked: Story = {
   render: (args) => (

@@ -29,7 +29,13 @@ export const listItem = [
   "flex min-h-(--control-item) cursor-default items-center gap-2.5 rounded-[calc(var(--radius-xl)-4px)] px-2.5 py-1 text-control text-fg outline-hidden select-none",
   "data-highlighted:bg-hover",
   // Forced colours drop the wash, so the highlighted row takes the system's selection colours.
-  "forced-colors:data-highlighted:bg-[color:Highlight] forced-colors:data-highlighted:text-[color:HighlightText]",
+  // The browser lays a Canvas backplate behind forced text, which left HighlightText unseen
+  // on it, so the highlighted row takes its colours itself, as the calendar's focused day does
+  // (`forced-color-adjust: none`), and what stands in it (a detail, a mark) follows its text.
+  // There `outline-hidden` is a visible 2px ring on every row at all times; the highlight is
+  // what says where the keyboard is, so the ring goes.
+  "forced-colors:data-highlighted:bg-[color:Highlight] forced-colors:data-highlighted:text-[color:HighlightText] forced-colors:data-highlighted:[forced-color-adjust:none] forced-colors:data-highlighted:**:text-inherit!",
+  "forced-colors:outline-0",
   "data-disabled:text-on-disabled",
 ].join(" ");
 

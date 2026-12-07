@@ -10,6 +10,7 @@ import {
   type ReactNode,
   use,
   useId,
+  useState,
 } from "react";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/context-menu/context-menu";
@@ -25,6 +26,16 @@ const focusRing =
 
 /** How deep the rows of this part of the tree stand: 1 at the top. */
 const DepthContext = createContext(1);
+
+/**
+ * A list of rows that touch. The 2px between two rows is the upper item's own padding, and so
+ * is the 4px a list of subplaces keeps after its last row (room for that row's focus outline,
+ * as its `pt-1` is for the first). Each row's link reaches over its whole item (`reach`), so
+ * every strip of the tree belongs to the row above it: a drag that crosses it slowly never
+ * hangs over something that takes nothing. Every entry is positioned, so something other than
+ * a `SideNavTreeItem` in a list of subplaces (a hint, a key) stands over the reach above it.
+ */
+const touching = "flex flex-col *:relative *:pb-0.5";
 
 export type SideNavTreeProps = ComponentProps<"nav"> & {
   /** The name of the tree for assistive tech ("Ordner"). */
@@ -56,7 +67,7 @@ export function SideNavTree({ className, children, ...props }: SideNavTreeProps)
       )}
       {...props}
     >
-      <ul className="flex flex-col gap-0.5">{children}</ul>
+      <ul className={cn(touching, "*:last:pb-0")}>{children}</ul>
     </nav>
   );
 }
@@ -65,12 +76,22 @@ export function SideNavTree({ className, children, ...props }: SideNavTreeProps)
 const indent =
   "pl-[calc(0.625rem+var(--side-nav-tree-lead,0px)+(var(--side-nav-tree-depth)-1)*0.875rem)]";
 
+/** A row's place in its line: the one cell, which the row's actions share at its end. */
 const row = [
-  "relative flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-[calc(0.625rem+var(--side-nav-tree-tail,0px))] text-control text-fg-body",
+  "col-start-1 row-start-1 flex min-h-8 min-w-0 items-center gap-2 rounded-md py-1 pr-[calc(0.625rem+var(--side-nav-tree-tail,0px))] text-control text-fg-body",
   indent,
 ].join(" ");
 
+/**
+ * The link's reach: a box over its whole item, the row, its subplaces and the room after them.
+ * It is drawn by nothing and only takes the pointer, so a drop, a hover or a click there is the
+ * row's. The link and its line are not positioned, so the box is measured on the item; the
+ * items inside are positioned and later, so they stand over it with their own.
+ */
+const reach = "before:absolute before:inset-0";
+
 const link = [
+  reach,
   // Instant, like the highlight of a menu: it follows the pointer without lag.
   "hover:bg-hover hover:text-fg",
   "aria-[current=page]:bg-tint aria-[current=page]:font-medium aria-[current=page]:text-fg",
@@ -129,6 +150,14 @@ export type SideNavTreeItemProps = Omit<
   open?: boolean;
   /** Whether `sub` shows at first. */
   defaultOpen?: boolean;
+  /**
+   * Keeps `sub` shown, whatever `open` says, and rests the chevron: it points down in the
+   * disabled colour, stays a stop for Tab and says it cannot be used, and a press or a key on it
+   * changes nothing and calls no `onOpenChange`. For the places above the one that is open,
+   * which stay unfolded so the open place stays in view. Once the lock is lifted, `open` (or
+   * the row's own fold) applies again.
+   */
+  openLocked?: boolean;
   /** Called when the chevron folds or unfolds `sub`. */
   onOpenChange?: (open: boolean) => void;
   /** What the chevron is called before the place's name: „Unterordner“. */
@@ -144,6 +173,11 @@ export type SideNavTreeItemProps = Omit<
  * One place of a `SideNavTree`. It is a link (`href`, or a router's link as `render`); what else
  * is passed lands on that link too, so a drop target's `dropProps` and an item's drag props are
  * simply spread on the row.
+ *
+ * The link takes the pointer down to the next row, over the room between them and the strips
+ * around its subplaces, so a tree of drop targets has no gap that takes nothing. Something a
+ * page places inside the link with `absolute` is placed on the whole item, whose top is the
+ * row's top.
  */
 export function SideNavTreeItem({
   icon,
@@ -154,7 +188,8 @@ export function SideNavTreeItem({
   editing,
   sub,
   open,
-  defaultOpen,
+  defaultOpen = false,
+  openLocked = false,
   onOpenChange,
   toggleLabel,
   contextMenu,
@@ -171,10 +206,16 @@ export function SideNavTreeItem({
   const toggleId = `${id}-toggle`;
   const isEditing = editing !== undefined && editing !== null && editing !== false;
   const hasActions = actions !== undefined && actions !== null && actions !== false;
+  // Base UI settles at mount whether a collapsible is controlled, and a lock comes and goes
+  // with the open place. So the collapsible is always controlled, and without `open` the row
+  // keeps its own fold, which the lock leaves alone.
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const unfolded = openLocked || (open ?? ownOpen);
 
   const symbol = icon ? <Icon icon={icon} size={16} className="shrink-0 text-fg-muted" /> : null;
   const place = isEditing ? (
-    <div data-slot="side-nav-tree-link" data-editing="" className={cn(row, className)}>
+    // Positioned, unlike the link: what a page puts in the field's row stands on the row.
+    <div data-slot="side-nav-tree-link" data-editing="" className={cn(row, "relative", className)}>
       {symbol}
       {editing}
     </div>
@@ -213,13 +254,19 @@ export function SideNavTreeItem({
   );
 
   const line = (
-    <div data-slot="side-nav-tree-row" className="group/row relative flex">
+    // One cell for the row and its actions. Nothing here is positioned but the actions, so the
+    // chevron stands on the item (whose top is the row's) and the link's reach covers the item.
+    <div data-slot="side-nav-tree-row" className="group/row grid grid-cols-1">
       {sub ? (
         <CollapsiblePrimitive.Trigger
           id={toggleId}
           data-slot="side-nav-tree-toggle"
           aria-label={toggleLabel ?? messages.sideNavTree.toggle}
           aria-labelledby={`${toggleId} ${nameId}`}
+          // A locked chevron keeps its stop, so the folder still says that it is open. Base
+          // UI's `disabled` would make it a disabled button that Tab passes by.
+          aria-disabled={openLocked || undefined}
+          data-disabled={openLocked ? "" : undefined}
           className={cn(
             "group touch-target absolute top-1.5 z-10 flex size-5 items-center justify-center rounded-xs",
             "left-[calc(0.25rem+(var(--side-nav-tree-depth)-1)*0.875rem)]",
@@ -229,7 +276,10 @@ export function SideNavTreeItem({
           <ChevronRightGlyph
             className={cn(
               disclosureChevron,
-              "[--lean:var(--motion-lean)_0] group-data-panel-open:rotate-90 group-data-panel-open:[--lean:0_var(--motion-lean)]",
+              "group-data-panel-open:rotate-90",
+              // A chevron at rest does not lean towards the hand.
+              !openLocked &&
+                "[--lean:var(--motion-lean)_0] group-data-panel-open:[--lean:0_var(--motion-lean)]",
             )}
           />
         </CollapsiblePrimitive.Trigger>
@@ -238,8 +288,9 @@ export function SideNavTreeItem({
       {hasActions && !isEditing ? (
         <span
           data-slot="side-nav-tree-actions"
+          // Positioned and after the link, so it stands over the link's reach.
           className={cn(
-            "absolute inset-y-0 right-0.5 flex items-center opacity-0 transition-opacity spring-snap pointer-coarse:right-1.5 pointer-coarse:opacity-100",
+            "relative col-start-1 row-start-1 mr-0.5 flex items-center justify-self-end opacity-0 transition-opacity spring-snap pointer-coarse:mr-1.5 pointer-coarse:opacity-100",
             shown,
           )}
         >
@@ -259,32 +310,38 @@ export function SideNavTreeItem({
     );
 
   const item = { "--side-nav-tree-depth": level } as CSSProperties;
+  // Positioned: the box the link's reach and the chevron are measured on.
   if (!sub) {
     return (
-      <li data-slot="side-nav-tree-item" style={item} className="flex flex-col">
+      <li data-slot="side-nav-tree-item" style={item} className="relative flex flex-col">
         {withMenu}
       </li>
     );
   }
   return (
     <CollapsiblePrimitive.Root
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={onOpenChange}
+      open={unfolded}
+      onOpenChange={(next) => {
+        // A locked chevron is not live: its press folds nothing and is not reported.
+        if (openLocked) return;
+        setOwnOpen(next);
+        onOpenChange?.(next);
+      }}
       render={<li />}
       data-slot="side-nav-tree-item"
       style={item}
-      className="flex flex-col"
+      className="relative flex flex-col"
     >
       {withMenu}
       <CollapsiblePrimitive.Panel
         data-slot="side-nav-tree-sub"
         // It clips, so it is 4px wider than its rows to both sides and keeps 4px above and
-        // below them: the focus outline of a row inside is whole.
+        // below them (the list's top padding, its last item's own): the focus outline of a row
+        // inside is whole.
         className={cn("-mx-1 h-(--collapsible-panel-height) px-1", disclosurePanel)}
       >
         <DepthContext value={level + 1}>
-          <ul className="flex flex-col gap-0.5 py-1">{sub}</ul>
+          <ul className={cn(touching, "pt-1 *:last:pb-1")}>{sub}</ul>
         </DepthContext>
       </CollapsiblePrimitive.Panel>
     </CollapsiblePrimitive.Root>

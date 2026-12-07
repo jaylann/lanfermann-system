@@ -43,6 +43,31 @@ const german = {
   searchField: {
     clear: "Suche leeren",
   },
+  searchDock: {
+    /** The name of the search as a landmark. */
+    label: "Suche",
+    placeholder: "Suchen",
+    /** The round key that opens it on a touch screen. */
+    open: "Suche öffnen",
+    /** The cross in the field: what is typed goes, the filters stay. */
+    clearText: "Eingabe leeren",
+    /** The cross on the closed pill: the words and every filter go. */
+    clearAll: "Suche aufheben",
+    /** The word after the count. */
+    found: "gefunden",
+    groupFilters: "Filter",
+    groupRecent: "Zuletzt gesucht",
+    groupItems: "Treffer",
+    quickFilters: "Schnellfilter",
+    filters: "Aktive Filter",
+    /** Said with the field while filters are on: how many, and how to reach them. */
+    filtersHint: (count: number) =>
+      `${count === 1 ? "Ein Filter" : `${count} Filter`} an. Am Anfang des Felds führt die Pfeiltaste nach links zu den Filtern.`,
+    /** Words in the page language's quotation marks. */
+    quote: (text: string) => `„${text}“`,
+    /** The name of the closed pill: what is searched for, and that a press opens it. */
+    pill: (search: string) => `Suche öffnen: ${search}`,
+  },
   banner: {
     close: "Hinweis schließen",
     tone: {
@@ -68,6 +93,7 @@ const german = {
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
+    hintCells: "Mit den Pfeiltasten durch die Felder gehen.",
     /** The column heads of the tables behind the charts, and the rows of their readouts. */
     total: "Summe",
     running: "Stand",
@@ -86,6 +112,9 @@ const german = {
     others: (count: number) => `${count} weitere`,
     pinned: "Festgehalten",
     released: "Losgelassen",
+    /** A heat grid: before the cell with the most, and a cell that cannot be counted yet. */
+    most: "Am meisten",
+    notYet: "Noch offen",
   },
   sources: {
     title: "Quellen",
@@ -114,6 +143,11 @@ const german = {
   },
   fileTile: {
     retry: "Noch einmal versuchen",
+    /**
+     * The name of the x that stops a file on its way, for assistive tech, which says whose
+     * upload it stops.
+     */
+    cancelName: (name: string) => `Hochladen von ${name} abbrechen`,
     folder: "Ordner",
     status: {
       uploading: "Wird hochgeladen",
@@ -215,6 +249,68 @@ const german = {
   editableName: {
     label: "Name",
   },
+  databaseView: {
+    /** The name of the switch between the views. */
+    views: "Ansichten",
+    search: "Einträge durchsuchen",
+    searchPlaceholder: "Suchen",
+    found: (count: number) => (count === 1 ? "1 Treffer" : `${count} Treffer`),
+    nothingFound: (query: string) => `Nichts gefunden für „${query}“.`,
+    noMatch: "Kein Eintrag passt zu den Filtern.",
+    filter: "Filter",
+    clearFilters: "Alle Filter entfernen",
+    yes: "Ja",
+    no: "Nein",
+    sort: "Sortieren",
+    manual: "Eigene Reihenfolge",
+    ascending: "Aufsteigend",
+    descending: "Absteigend",
+    title: "Titel",
+    options: "Ansicht",
+    groupBy: "Gruppieren nach",
+    noGroups: "Nicht gruppieren",
+    properties: "Eigenschaften",
+    hiddenGroups: "Ausgeblendete Gruppen",
+    new: "Neu",
+    newIn: (group: string) => `Neu in „${group}“`,
+    titlePlaceholder: "Titel eingeben",
+    untitled: "Ohne Titel",
+    noValue: "Ohne Angabe",
+    add: (property: string) => `${property} hinzufügen`,
+    open: "Öffnen",
+    more: "Weitere Aktionen",
+    rename: "Umbenennen",
+    duplicate: "Duplizieren",
+    delete: "Löschen",
+    choose: "Auswählen",
+    moveTo: "Verschieben nach",
+    assign: "Zuweisen",
+    details: "Eigenschaften von „{title}“",
+    hideGroup: "Gruppe ausblenden",
+    fold: (group: string) => `„${group}“ einklappen`,
+    showMore: (count: number) => `${count} weitere anzeigen`,
+    emptyTitle: "Noch keine Einträge.",
+    emptyText: "Was angelegt wird, steht hier.",
+    emptyColumn: "Nichts in dieser Spalte.",
+    loading: "Die Einträge werden geladen.",
+    clear: "Entfernen",
+    today: "Heute",
+    tomorrow: "Morgen",
+    nextWeek: "In einer Woche",
+    save: "Übernehmen",
+    moved: (title: string, group: string, place: number, count: number) =>
+      `„${title}“ steht jetzt in „${group}“, an Stelle ${place} von ${count}.`,
+    movedHere: (title: string, place: number, count: number) =>
+      `„${title}“ steht jetzt an Stelle ${place} von ${count}.`,
+    movedMany: (count: number, group: string) => `${count} Einträge stehen jetzt in „${group}“.`,
+    atEdge: "Weiter geht es nicht.",
+    cancelled: (title: string) => `Nicht verschoben. „${title}“ steht wieder an seinem Platz.`,
+    refused: "Die Änderung konnte nicht gespeichert werden.",
+    deleted: (count: number) =>
+      count === 1 ? "1 Eintrag gelöscht." : `${count} Einträge gelöscht.`,
+    moveHint: "Alt und die Pfeiltasten verschieben den Eintrag.",
+    carrying: (count: number) => (count === 1 ? "1 Eintrag" : `${count} Einträge`),
+  },
   cta: {
     send: "Nachricht senden",
     sentTitle: "Die Nachricht wurde gesendet.",
@@ -226,11 +322,20 @@ const german = {
   choiceDialog: {
     cancel: "Abbrechen",
   },
+  confirmDialog: {
+    cancel: "Abbrechen",
+  },
   actionBar: {
     clear: "Auswahl aufheben",
     label: "Auswahl",
     /** The word after the count. */
     count: "ausgewählt",
+  },
+  saveBar: {
+    /** What the bar says while the form differs from what is stored. */
+    message: "Ungespeicherte Änderungen",
+    discard: "Verwerfen",
+    save: "Speichern",
   },
   command: {
     label: "Befehle",
@@ -242,12 +347,15 @@ const german = {
   mediaPreview: {
     open: "PDF öffnen",
   },
+  /** Also the words of a `CursorPager`: its name, `next` and `first`. */
   pagination: {
     label: "Seiten",
     page: "Seite {page}",
     position: "Seite {page} von {pages}",
     previous: "Vorherige Seite",
     next: "Nächste Seite",
+    /** The way back to the start of a list that is paged by a token, not by number. */
+    first: "Erste Seite",
   },
   themeSwitch: {
     label: "Erscheinungsbild",
@@ -335,6 +443,20 @@ const german = {
     next: "Nächste Seite",
     previous: "Vorherige Seite",
   },
+  playerControls: {
+    /** The first key, by what a press does: it plays, or it pauses. */
+    play: "Abspielen",
+    pause: "Anhalten",
+    restart: "Von vorn",
+    /** The name of the speeds. */
+    speed: "Tempo",
+    /** The key that skips the stretches where nothing happens. */
+    skip: "Leerlauf überspringen",
+    /** The name of the scrubber. */
+    position: "Stelle der Wiedergabe",
+    /** What the scrubber says it stands at: „0:42 von 3:10“. */
+    at: (now: string, total: string) => `${now} von ${total}`,
+  },
   parameterList: {
     required: "erforderlich",
     optional: "optional",
@@ -345,6 +467,8 @@ const german = {
     up: "Gestiegen",
     down: "Gesunken",
     flat: "Unverändert",
+    /** What a figure that is still on its way says to assistive tech. */
+    loading: "Wird geladen",
   },
   steps: {
     /** Where a step stands, for assistive tech. */
@@ -441,6 +565,48 @@ const german = {
       none: "Keine Daten",
     },
   },
+  shortcut: {
+    /**
+     * Written on the keys of a `Shortcut` (and of a menu row's `shortcut`) where a keyboard that
+     * is not Apple's prints a word: „Strg K“, „Entf“. An Apple keyboard's symbols (⌘ ⌥ ⌦) are
+     * no words and stay out of the table.
+     */
+    caps: {
+      ctrl: "Strg",
+      alt: "Alt",
+      delete: "Entf",
+      esc: "Esc",
+      space: "Leertaste",
+    },
+    /** What assistive tech hears for each key of a `Shortcut`: „Steuerung K“. */
+    names: {
+      /** ⌘, `mod` on an Apple keyboard. */
+      command: "Befehlstaste",
+      /** ⌃, `ctrl` on an Apple keyboard. */
+      control: "Control",
+      /** ⌥, `alt` on an Apple keyboard. */
+      option: "Wahltaste",
+      /** Strg, `mod` and `ctrl` on every other keyboard. */
+      ctrl: "Steuerung",
+      alt: "Alt",
+      shift: "Umschalttaste",
+      enter: "Eingabetaste",
+      esc: "Escape",
+      tab: "Tabulatortaste",
+      space: "Leertaste",
+      backspace: "Rücktaste",
+      delete: "Entfernen",
+      up: "Pfeil nach oben",
+      down: "Pfeil nach unten",
+      left: "Pfeil nach links",
+      right: "Pfeil nach rechts",
+      plus: "Plus",
+    },
+  },
+  shortcutList: {
+    /** Between two shortcuts that do the same: „J oder ↓“. */
+    or: "oder",
+  },
 };
 
 /** The shape of a table: what every language has to say. */
@@ -475,6 +641,23 @@ export const en: Messages = {
   searchField: {
     clear: "Clear search",
   },
+  searchDock: {
+    label: "Search",
+    placeholder: "Search",
+    open: "Open search",
+    clearText: "Clear text",
+    clearAll: "Clear search",
+    found: "found",
+    groupFilters: "Filters",
+    groupRecent: "Recent searches",
+    groupItems: "Results",
+    quickFilters: "Quick filters",
+    filters: "Active filters",
+    filtersHint: (count) =>
+      `${count === 1 ? "One filter" : `${count} filters`} on. At the start of the field, the left arrow key leads to the filters.`,
+    quote: (text) => `“${text}”`,
+    pill: (search) => `Open search: ${search}`,
+  },
   banner: {
     close: "Close notice",
     tone: {
@@ -497,6 +680,7 @@ export const en: Messages = {
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",
+    hintCells: "Use the arrow keys to move through the cells.",
     total: "Total",
     running: "Running total",
     time: "Time",
@@ -512,6 +696,8 @@ export const en: Messages = {
     others: (count) => `${count} more`,
     pinned: "Pinned",
     released: "Released",
+    most: "Peak",
+    notYet: "Not yet",
   },
   sources: {
     title: "Sources",
@@ -535,6 +721,7 @@ export const en: Messages = {
   },
   fileTile: {
     retry: "Try again",
+    cancelName: (name) => `Cancel uploading ${name}`,
     folder: "Folder",
     status: {
       uploading: "Uploading",
@@ -624,6 +811,65 @@ export const en: Messages = {
   editableName: {
     label: "Name",
   },
+  databaseView: {
+    views: "Views",
+    search: "Search entries",
+    searchPlaceholder: "Search",
+    found: (count) => (count === 1 ? "1 result" : `${count} results`),
+    nothingFound: (query) => `Nothing found for “${query}”.`,
+    noMatch: "No entry matches the filters.",
+    filter: "Filter",
+    clearFilters: "Remove all filters",
+    yes: "Yes",
+    no: "No",
+    sort: "Sort",
+    manual: "Own order",
+    ascending: "Ascending",
+    descending: "Descending",
+    title: "Title",
+    options: "View",
+    groupBy: "Group by",
+    noGroups: "No grouping",
+    properties: "Properties",
+    hiddenGroups: "Hidden groups",
+    new: "New",
+    newIn: (group) => `New in “${group}”`,
+    titlePlaceholder: "Enter a title",
+    untitled: "Untitled",
+    noValue: "Not set",
+    add: (property) => `Add ${String(property).toLowerCase()}`,
+    open: "Open",
+    more: "More actions",
+    rename: "Rename",
+    duplicate: "Duplicate",
+    delete: "Delete",
+    choose: "Select",
+    moveTo: "Move to",
+    assign: "Assign",
+    details: "Properties of “{title}”",
+    hideGroup: "Hide group",
+    fold: (group) => `Collapse “${group}”`,
+    showMore: (count) => `Show ${count} more`,
+    emptyTitle: "No entries yet.",
+    emptyText: "What is created shows up here.",
+    emptyColumn: "Nothing in this column.",
+    loading: "The entries are loading.",
+    clear: "Remove",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    nextWeek: "In a week",
+    save: "Apply",
+    moved: (title, group, place, count) =>
+      `“${title}” is now in “${group}”, at position ${place} of ${count}.`,
+    movedHere: (title, place, count) => `“${title}” is now at position ${place} of ${count}.`,
+    movedMany: (count, group) => `${count} entries are now in “${group}”.`,
+    atEdge: "It cannot go any further.",
+    cancelled: (title) => `Not moved. “${title}” is back in its place.`,
+    refused: "The change could not be saved.",
+    deleted: (count) => (count === 1 ? "1 entry deleted." : `${count} entries deleted.`),
+    moveHint: "Alt and the arrow keys move the entry.",
+    carrying: (count) => (count === 1 ? "1 entry" : `${count} entries`),
+  },
   cta: {
     send: "Send message",
     sentTitle: "The message was sent.",
@@ -635,10 +881,18 @@ export const en: Messages = {
   choiceDialog: {
     cancel: "Cancel",
   },
+  confirmDialog: {
+    cancel: "Cancel",
+  },
   actionBar: {
     clear: "Clear selection",
     label: "Selection",
     count: "selected",
+  },
+  saveBar: {
+    message: "Unsaved changes",
+    discard: "Discard",
+    save: "Save",
   },
   command: {
     label: "Commands",
@@ -656,6 +910,7 @@ export const en: Messages = {
     position: "Page {page} of {pages}",
     previous: "Previous page",
     next: "Next page",
+    first: "First page",
   },
   themeSwitch: {
     label: "Appearance",
@@ -730,6 +985,15 @@ export const en: Messages = {
     next: "Next page",
     previous: "Previous page",
   },
+  playerControls: {
+    play: "Play",
+    pause: "Pause",
+    restart: "Start over",
+    speed: "Speed",
+    skip: "Skip idle time",
+    position: "Playback position",
+    at: (now, total) => `${now} of ${total}`,
+  },
   parameterList: {
     required: "required",
     optional: "optional",
@@ -739,6 +1003,7 @@ export const en: Messages = {
     up: "Up",
     down: "Down",
     flat: "Unchanged",
+    loading: "Loading",
   },
   steps: {
     done: "Done",
@@ -810,6 +1075,37 @@ export const en: Messages = {
       danger: "Down",
       none: "No data",
     },
+  },
+  shortcut: {
+    caps: {
+      ctrl: "Ctrl",
+      alt: "Alt",
+      delete: "Del",
+      esc: "Esc",
+      space: "Space",
+    },
+    names: {
+      command: "Command",
+      control: "Control",
+      option: "Option",
+      ctrl: "Control",
+      alt: "Alt",
+      shift: "Shift",
+      enter: "Enter",
+      esc: "Escape",
+      tab: "Tab",
+      space: "Space",
+      backspace: "Backspace",
+      delete: "Delete",
+      up: "Up arrow",
+      down: "Down arrow",
+      left: "Left arrow",
+      right: "Right arrow",
+      plus: "Plus",
+    },
+  },
+  shortcutList: {
+    or: "or",
   },
 };
 

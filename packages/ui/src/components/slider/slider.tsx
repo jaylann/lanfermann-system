@@ -1,7 +1,14 @@
 "use client";
 
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
-import { type CSSProperties, type RefObject, useEffect, useRef } from "react";
+import {
+  createContext,
+  type CSSProperties,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+} from "react";
 
 import { gaugeLabel, gaugeRoot, gaugeValue, troughTrack } from "@/internal/trough";
 import { cn, mergeClassName } from "@/lib/cn";
@@ -30,8 +37,18 @@ const body = (index: number, size: string) =>
 /** What travels (see `slider-travels`): gliding to a new value, chasing a dragged pointer. */
 const travels = "slider-travels";
 
+/** Whether the thumbs have weight (`Slider`'s `inertia`), for the fill that draws it. */
+const InertiaContext = createContext(true);
+
 export type SliderProps<Value extends number | readonly number[] = number | readonly number[]> =
-  Omit<SliderPrimitive.Root.Props<Value>, "orientation">;
+  Omit<SliderPrimitive.Root.Props<Value>, "orientation"> & {
+    /**
+     * The thumb has weight: pulled fast, it stretches along its way and swings back as it
+     * stops. `false` leaves a thumb that only travels, for a value that moves by itself (a
+     * player's position while it plays), where a stretch would say that someone pulled it.
+     */
+    inertia?: boolean;
+  };
 
 /**
  * A value picked by feel from a range, where the exact number matters less than the place: a
@@ -48,17 +65,20 @@ export type SliderProps<Value extends number | readonly number[] = number | read
 export function Slider<Value extends number | readonly number[]>({
   className,
   thumbAlignment = "edge",
+  inertia = true,
   ...props
 }: SliderProps<Value>) {
   return (
-    <SliderPrimitive.Root
-      data-slot="slider"
-      // `edge`: the thumb stops inside the trough instead of poking through its wall. The
-      // places in src/styles/slider.css assume it.
-      thumbAlignment={thumbAlignment}
-      className={mergeClassName(["group/slider", gaugeRoot], className)}
-      {...props}
-    />
+    <InertiaContext value={inertia}>
+      <SliderPrimitive.Root
+        data-slot="slider"
+        // `edge`: the thumb stops inside the trough instead of poking through its wall. The
+        // places in src/styles/slider.css assume it.
+        thumbAlignment={thumbAlignment}
+        className={mergeClassName(["group/slider", gaugeRoot], className)}
+        {...props}
+      />
+    </InertiaContext>
   );
 }
 
@@ -160,8 +180,15 @@ function useSinglePointer(control: RefObject<HTMLElement | null>) {
  *
  * It runs once per move, not once per frame, and reads no layout: the width of the control is
  * kept by a `ResizeObserver`. The drawing between two moves is the compositor's.
+ *
+ * Without weight (`enabled` false) it only notes where each thumb is, so a thumb that gets its
+ * weight back measures its first pull from there.
  */
-function useThumbInertia(anchor: RefObject<HTMLElement | null>, places: number[]) {
+function useThumbInertia(
+  anchor: RefObject<HTMLElement | null>,
+  places: number[],
+  enabled: boolean,
+) {
   const motions = useRef<Motion[]>([]);
   const metrics = useRef({ travel: 0, thumb: 0, rtl: false });
   const release = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -197,9 +224,9 @@ function useThumbInertia(anchor: RefObject<HTMLElement | null>, places: number[]
     key.split(" ").forEach((place, index) => {
       const x = Number(place) * travel * (rtl ? -1 : 1);
       const before = motions.current[index];
-      const next = before ? trackMotion(before, x, now, thumb) : restingMotion(x, now);
+      const next = before && enabled ? trackMotion(before, x, now, thumb) : restingMotion(x, now);
       motions.current[index] = next;
-      if (!before || next.x === before.x || still) return;
+      if (!before || !enabled || next.x === before.x || still) return;
       control.style.setProperty(`--thumb-${index}-s`, next.stretch.toFixed(3));
       control.style.setProperty(`--thumb-${index}-d`, String(next.direction));
       moved = true;
@@ -212,7 +239,7 @@ function useThumbInertia(anchor: RefObject<HTMLElement | null>, places: number[]
       control.removeAttribute("data-moving");
       key.split(" ").forEach((_, index) => control.style.removeProperty(`--thumb-${index}-s`));
     }, INERTIA_RELEASE_MS);
-  }, [anchor, key]);
+  }, [anchor, key, enabled]);
 }
 
 /**
@@ -225,8 +252,9 @@ function useThumbInertia(anchor: RefObject<HTMLElement | null>, places: number[]
  */
 function SliderFill({ state }: { state: SliderState }) {
   const anchor = useRef<HTMLSpanElement>(null);
+  const inertia = useContext(InertiaContext);
   const places = state.values.map((_, index) => place(state, index));
-  useThumbInertia(anchor, places);
+  useThumbInertia(anchor, places, inertia);
 
   const range = places.length > 1;
   const first = places[0] ?? 0;

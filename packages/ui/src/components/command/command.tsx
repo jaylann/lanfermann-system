@@ -176,7 +176,12 @@ export function Command({
     [onQueryChange],
   );
 
-  useShortcut(shortcut || "mod+k", () => setOpen(!open), { enabled: shortcut !== false });
+  // Over everything (`restIn: []`): it opens over a dialog or a menu too, and closes from its
+  // own sheet, which is a dialog.
+  useShortcut(shortcut || "mod+k", () => setOpen(!open), {
+    enabled: shortcut !== false,
+    restIn: [],
+  });
 
   const name = label ?? messages.command.label;
   const state = useMemo<CommandState>(

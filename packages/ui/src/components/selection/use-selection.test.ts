@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   choosesOnOpen,
   itemAcross,
+  itemBeside,
   type ItemBox,
   type ItemClick,
   neighbourOf,
@@ -32,6 +33,42 @@ const BOXES: ItemBox[] = [
   tile("angebot", 0, 302),
   tile("preise", 1, 302),
 ];
+
+/** A card of a board: columns 272 apart, cards stacked with 8px between them. */
+const card = (id: string, column: number, top: number, height = 72): ItemBox => ({
+  id,
+  top,
+  bottom: top + height,
+  left: column * 272,
+  right: column * 272 + 260,
+});
+
+// Three columns of cards of different heights; the middle one is empty below its first card.
+const BOARD: ItemBox[] = [
+  card("a", 0, 0),
+  card("b", 0, 80, 120),
+  card("c", 0, 208),
+  card("d", 1, 0, 40),
+  card("e", 2, 0),
+  card("f", 2, 80),
+  card("g", 2, 160),
+];
+
+describe("itemBeside", () => {
+  it("goes to the card in the next column nearest in height", () => {
+    expect(itemBeside(BOARD, "b", "right")).toBe("d");
+    expect(itemBeside(BOARD, "d", "right")).toBe("e");
+    expect(itemBeside(BOARD, "g", "left")).toBe("d");
+    expect(itemBeside(BOARD, "d", "left")).toBe("a");
+    expect(itemBeside(BOARD, "c", "right")).toBe("d");
+  });
+
+  it("stops at the first and the last column", () => {
+    expect(itemBeside(BOARD, "a", "left")).toBeNull();
+    expect(itemBeside(BOARD, "f", "right")).toBeNull();
+    expect(itemBeside(BOARD, "missing", "right")).toBeNull();
+  });
+});
 
 describe("itemAcross", () => {
   it("goes down to the item in the same column of the next row", () => {

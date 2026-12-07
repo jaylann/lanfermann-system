@@ -53,8 +53,22 @@ function DeleteDialog(props: { defaultOpen?: boolean }) {
   );
 }
 
+/** The danger key asks first: the question rises into place over a dimmed page. */
+export const Default: Story = {
+  parameters: {
+    visual: { motion: [{ name: "open", click: '[data-slot="alert-dialog-trigger"]', frames: 8 }] },
+  },
+  render: () => <DeleteDialog />,
+};
+
 /** The consequence in the title, the buttons named after what they do. */
-export const Open: Story = { render: () => <DeleteDialog defaultOpen /> };
+export const Open: Story = {
+  parameters: {
+    // „Behalten“: the answer that changes nothing, first in the footer.
+    visual: { motion: [{ name: "close", click: '[data-slot="alert-dialog-close"]', frames: 6 }] },
+  },
+  render: () => <DeleteDialog defaultOpen />,
+};
 
 /**
  * The keyboard path, as a test: opening puts the focus on the answer that changes nothing, Tab

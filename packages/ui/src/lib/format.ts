@@ -127,6 +127,21 @@ export function formatPercent(share: number, { locale, ...options }: FormatOptio
   return numberFormatter(locale, { style: "percent", ...options }).format(share);
 }
 
+/**
+ * A span of milliseconds as a clock reads it, without a unit: „0:42“, „12:05“, „1:02:03“. For a
+ * position and a length side by side, as a player writes its time („0:42 / 3:10“). The seconds
+ * are whole and counted down (59.9 seconds are „0:59“), and it reads the same in every
+ * language. A negative span, or one that is not a finite number, is „0:00“.
+ */
+export function formatClock(ms: number): string {
+  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const two = (part: number) => String(part).padStart(2, "0");
+  const seconds = two(total % 60);
+  return hours > 0 ? `${hours}:${two(minutes)}:${seconds}` : `${minutes}:${seconds}`;
+}
+
 export type DateOptions = {
   /** German unless given. */
   locale?: Intl.LocalesArgument;

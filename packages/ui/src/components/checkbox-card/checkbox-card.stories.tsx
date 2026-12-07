@@ -13,7 +13,10 @@ const meta = {
     visual: {
       viewport: { width: 640, height: 290 },
       target: '[data-slot="checkbox-card"]:nth-of-type(3)',
-      motion: [{ name: "choose", click: '[data-slot="checkbox-card"]:nth-of-type(3)', frames: 8 }],
+      motion: [
+        { name: "choose", click: '[data-slot="checkbox-card"]:nth-of-type(3)', frames: 8 },
+        { name: "press", press: '[data-slot="checkbox-card"]:nth-of-type(3)', frames: 6 },
+      ],
     },
   },
 } satisfies Meta;

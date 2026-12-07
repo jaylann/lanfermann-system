@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext } from "react";
+import { createContext, type RefObject } from "react";
 
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -24,6 +24,14 @@ export type SidebarState = {
 };
 
 export const SidebarStateContext = createContext<SidebarState | null>(null);
+
+/**
+ * The sheet of the drawer that holds the sidebar on a narrow window, while it stands. The
+ * shell's shortcut takes it for its own (`owner`): the keys that open the drawer close it from
+ * inside, and rest in any other dialog. A context of its own, apart from `SidebarState`: the
+ * state is read while rendering, and a ref must not be.
+ */
+export const SidebarDrawerContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
 
 /** From this width on the sidebar stands beside the page (Tailwind's `md`). */
 export const SIDEBAR_WIDE = "(min-width: 48rem)";

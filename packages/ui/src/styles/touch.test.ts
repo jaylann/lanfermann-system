@@ -21,6 +21,24 @@ function blocks(css: string, selector: RegExp) {
   return found;
 }
 
+/** What stands between the brace after `start` and the one that closes it, on one line. */
+function body(css: string, start: string) {
+  const from = css.indexOf(start);
+  if (from === -1) throw new Error(`touch.css has no ${start}`);
+  const open = css.indexOf("{", from);
+  let depth = 0;
+  for (let at = open; at < css.length; at += 1) {
+    if (css[at] === "{") depth += 1;
+    if (css[at] === "}") depth -= 1;
+    if (depth === 0)
+      return css
+        .slice(open + 1, at)
+        .replace(/\s+/g, " ")
+        .trim();
+  }
+  throw new Error(`${start} is not closed in touch.css`);
+}
+
 describe("touch", () => {
   const touch = read("touch.css");
 
@@ -30,6 +48,15 @@ describe("touch", () => {
     expect(targets[0]).toEqual(targets[1]);
     expect(targets[0]).toContain("width: max(100%, 2.75rem)");
     expect(targets[0]).toContain("height: max(100%, 2.75rem)");
+  });
+
+  it("lays a row's targets under its keys for a real touch pointer and a forced one alike", () => {
+    const row = touch.slice(touch.indexOf("@utility touch-row"));
+    const real = body(row, "@media (pointer: coarse)");
+    const forced = body(row, '&:where([data-pointer="coarse"] *)');
+    expect(real).toEqual(forced);
+    expect(real).toContain("isolation: isolate;");
+    expect(real).toContain("--touch-target-z: -1;");
   });
 
   it("leaves the control sizes alone: a touch pointer does not change the density", () => {

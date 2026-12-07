@@ -1,8 +1,10 @@
+import { Location01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
+import { Icon } from "@/components/icon/icon";
 import { Meter, MeterTrack } from "@/components/meter/meter";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 
@@ -172,4 +174,124 @@ export const Changing: Story = {
       </div>
     );
   },
+};
+
+/** The four figures of a dashboard, label and figure, as a page streams them in. */
+function Totals({ loading = false }: { loading?: boolean }) {
+  return (
+    <StatGroup>
+      <Stat>
+        <StatLabel>Umsatz im November</StatLabel>
+        <StatValue loading={loading}>12.480,00 €</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Offene Angebote</StatLabel>
+        <StatValue loading={loading}>23</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Offene Rechnungen</StatLabel>
+        <StatValue loading={loading}>7</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Zugangsdaten gesetzt</StatLabel>
+        <StatValue loading={loading} total="von 7">
+          2
+        </StatValue>
+      </Stat>
+    </StatGroup>
+  );
+}
+
+/**
+ * `loading` while the figures are on their way (above) and the same row once they have come
+ * (below): a placeholder in each figure's own line, so the row keeps its height.
+ */
+export const Loading: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 1000, height: 280 } } },
+  render: () => (
+    <div className="flex w-full max-w-4xl flex-col gap-4">
+      <Card>
+        <Totals loading />
+      </Card>
+      <Card>
+        <Totals />
+      </Card>
+    </div>
+  ),
+};
+
+/** The figures of a check in a pane, as a health page shows them. */
+function CheckFigures({ loading = false }: { loading?: boolean }) {
+  return (
+    <StatGroup variant="compact">
+      <Stat>
+        <StatLabel>Verfügbarkeit</StatLabel>
+        <StatValue loading={loading}>99,98&nbsp;%</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel mark={<Icon icon={Location01Icon} size={14} label="Frankfurt" />}>
+          Antwortzeit
+        </StatLabel>
+        <StatValue loading={loading}>184&nbsp;ms</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Ausfälle</StatLabel>
+        <StatValue loading={loading}>1</StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>Zertifikat gültig</StatLabel>
+        <StatValue loading={loading}>62&nbsp;Tage</StatValue>
+      </Stat>
+    </StatGroup>
+  );
+}
+
+/**
+ * `variant="compact"` in a pane about 320px wide, where a row would stack its figures: smaller,
+ * each on the well, two to a row. The mark before a label says where its figure comes from.
+ */
+export const Compact: Story = {
+  parameters: { visual: { viewport: { width: 400, height: 240 } } },
+  render: () => (
+    <Card className="w-80 p-4">
+      <CheckFigures />
+    </Card>
+  ),
+};
+
+/** The same pane while its figures are on their way: each tile keeps its height. */
+export const CompactLoading: Story = {
+  parameters: { visual: { viewport: { width: 400, height: 240 } } },
+  render: () => (
+    <Card className="w-80 p-4">
+      <CheckFigures loading />
+    </Card>
+  ),
+};
+
+/**
+ * In a narrower pane, a long label and a value in words wrap inside their tiles; a figure that
+ * needs the whole row takes `className="col-span-2"`.
+ */
+export const CompactLongValues: Story = {
+  parameters: { visual: { viewport: { width: 340, height: 340 } } },
+  // `lang` stands in for the page's own `<html lang>`, so a long word is hyphenated.
+  render: () => (
+    <Card lang="de" className="w-64 p-4">
+      <StatGroup variant="compact">
+        <Stat>
+          <StatLabel>Verfügbarkeit in 90 Tagen</StatLabel>
+          <StatValue>99,98&nbsp;%</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>Antwortzeit</StatLabel>
+          <StatValue>keine Messwerte</StatValue>
+        </Stat>
+        <Stat className="col-span-2">
+          <StatLabel>Letzte Prüfung</StatLabel>
+          <StatValue>heute um 14:32 aus Frankfurt</StatValue>
+        </Stat>
+      </StatGroup>
+    </Card>
+  ),
 };

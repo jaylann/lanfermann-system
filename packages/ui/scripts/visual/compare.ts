@@ -74,8 +74,8 @@ async function readJson(file: string): Promise<Record<string, unknown> | undefin
 
 /** What has to match for two runs to be comparable pixel by pixel. */
 function fingerprint(meta: Record<string, unknown>) {
-  const { engines, platform, arch, scale, touch } = meta;
-  return JSON.stringify({ engines, platform, arch, scale, touch });
+  const { engines, platform, arch, scale, touch, forcedColors, colorScheme, set } = meta;
+  return JSON.stringify({ engines, platform, arch, scale, touch, forcedColors, colorScheme, set });
 }
 
 const options = parseArgs(process.argv.slice(2));

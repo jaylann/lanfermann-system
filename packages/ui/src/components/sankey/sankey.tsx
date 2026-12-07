@@ -17,6 +17,7 @@ import {
 
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
+import { type MarkInk, markInkOf } from "@/internal/chart/forced-colors";
 import { chartFormat, shareOptions } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { SIZE } from "@/internal/chart/path";
@@ -156,6 +157,8 @@ type NodeShape = {
   y0: number;
   y1: number;
   color: string;
+  /** It names a series colour of its own, which it keeps in forced colours (`sankey.css`). */
+  named: boolean;
   lines: 0 | 1 | 2;
   side: "left" | "right";
   middle: boolean;
@@ -179,6 +182,8 @@ type LinkShape = {
   stops?: [string, string];
   /** It wears the text colour, which shows thinner. */
   text: boolean;
+  /** An end it takes its colour from names one, which it keeps in forced colours. */
+  named: boolean;
   leaving?: boolean;
 };
 
@@ -323,16 +328,19 @@ export function Sankey({
         ? "var(--lf-series-1)"
         : "var(--lf-text)";
   const inText = (node: LaidNode<Node>) => node.node.color === undefined && tone === "neutral";
+  // In forced colours a node of the chart's one hue is the system's text colour; one that
+  // names a colour keeps it, with an edge, and the swatch of its flow does the same.
+  const inkOf = (node: LaidNode<Node>): MarkInk => markInkOf(node.node.color !== undefined);
   const endsOf = (link: LaidLink) => ({
     source: nodeAt.get(link.from)!,
     target: nodeAt.get(link.to)!,
   });
-  /** The colour of a flow's swatch in a readout row read from `side`: the end it leads to. */
+  /** The swatch of a flow in a readout row read from `side`, as the end it leads to is drawn. */
   const swatchOf = (link: LaidLink, side: "out" | "in") => {
     const { source, target } = endsOf(link);
-    if (linkColor === "source") return colorOf(source);
-    if (linkColor === "target") return colorOf(target);
-    return colorOf(side === "out" ? target : source);
+    const by =
+      linkColor === "source" || (linkColor === "gradient" && side === "in") ? source : target;
+    return { color: colorOf(by), forced: inkOf(by) };
   };
 
   // --- what is lit: what the pointer, the keyboard or the pin is on -----------------------------
@@ -400,7 +408,7 @@ export function Sankey({
       const rest = flows.slice(listed.length);
       const rows: ReadoutRow[] = listed.map((link) => ({
         key: link.key,
-        color: swatchOf(link, side),
+        ...swatchOf(link, side),
         mark: "swatch",
         value: numbers.value(link.value),
         label: nameAt(link),
@@ -438,7 +446,7 @@ export function Sankey({
       rows: [
         {
           key: link.key,
-          color: swatchOf(link, "out"),
+          ...swatchOf(link, "out"),
           mark: "swatch",
           value: numbers.value(link.value),
           label: share,
@@ -465,6 +473,8 @@ export function Sankey({
     down: boolean;
     /** Beside its mark rather than under or over it. */
     beside: boolean;
+    /** How wide the box is. The readout stays inside it: see `readoutAcross`. */
+    room: number;
   } | null>(null);
   const [placed, setPlaced] = useState(0);
   const shown = readout && focus !== null;
@@ -537,6 +547,7 @@ export function Sankey({
       across,
       down,
       beside,
+      room: frame.width,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, layout, readout, height, placed]);
@@ -711,6 +722,7 @@ export function Sankey({
         y0: node.y0,
         y1: node.y1,
         color: colorOf(node),
+        named: node.node.color !== undefined,
         lines: linesOf(node),
         side: node.column === 0 ? "left" : "right",
         middle: node.column > 0 && node.column < last,
@@ -734,6 +746,9 @@ export function Sankey({
               ? ([colorOf(source), colorOf(target)] as [string, string])
               : undefined,
           text: linkColor === "gradient" ? inText(source) && inText(target) : inText(by),
+          named: (linkColor === "gradient" ? [source, target] : [by]).some(
+            (end) => end.node.color !== undefined,
+          ),
         };
       }),
     }),
@@ -823,6 +838,20 @@ export function Sankey({
 
   const walkRing = walked?.target ?? null;
   const content = reading && exists(reading.target) ? readingOf(reading.target) : null;
+  /**
+   * How far the readout is moved across from its anchor: by the corner `across` names, and no
+   * further than the box's two edges. Where the box is narrow, or scrolled so that the mark is
+   * out of sight, the readout would stand outside it and widen the page; it stops at the edge
+   * instead. In a box narrower than the readout, its end edge wins: what is left over stands
+   * before the box's start, where a page cannot scroll to, not after its end. In percent of
+   * itself, so it holds while the sheet eases to a new width.
+   */
+  const readoutAcross = (at: NonNullable<typeof reading>) => {
+    const [share, off] = CORNER[at.across];
+    const x = round(at.x);
+    const wanted = `calc(${-share * 100}% + ${off}px)`;
+    return `min(max(${-x}px, ${wanted}), calc(${round(at.room - x)}px - 100%))`;
+  };
 
   return (
     <figure
@@ -906,6 +935,7 @@ export function Sankey({
                       data-link={link.leaving ? undefined : link.key}
                       data-leaving={link.leaving || undefined}
                       data-ink={link.text ? "text" : undefined}
+                      data-named={link.named || undefined}
                       data-state={
                         link.leaving ? undefined : stateOf(lit?.links.has(link.key) ?? false)
                       }
@@ -956,7 +986,11 @@ export function Sankey({
                     data-slot="sankey-node"
                     data-leaving={node.leaving || undefined}
                   >
-                    <span data-slot="sankey-bar" style={{ backgroundColor: node.color }} />
+                    <span
+                      data-slot="sankey-bar"
+                      data-named={node.named || undefined}
+                      style={{ backgroundColor: node.color }}
+                    />
                   </div>
                   {walkRing?.kind === "node" && walkRing.key === node.key && (
                     <span data-slot="sankey-node-ring" />
@@ -1035,7 +1069,7 @@ export function Sankey({
                 way={reading.way}
                 className="absolute top-0 left-0 transition-[translate] spring-settle motion-reduce:transition-none"
                 style={{
-                  translate: `calc(${-CORNER[reading.across][0] * 100}% + ${CORNER[reading.across][1]}px) calc(${reading.down ? 0 : -100}% + ${reading.beside ? (reading.down ? -16 : 16) : 0}px)`,
+                  translate: `${readoutAcross(reading)} calc(${reading.down ? 0 : -100}% + ${reading.beside ? (reading.down ? -16 : 16) : 0}px)`,
                 }}
               />
             </div>

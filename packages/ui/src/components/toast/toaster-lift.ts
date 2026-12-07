@@ -41,15 +41,62 @@ export function liftOf(
   return atFoot && inColumn ? Math.max(0, windowHeight - top) : 0;
 }
 
-function measure(element: HTMLElement): number {
+/**
+ * Where the toasts' column begins, from the left of the window. A little before it, so a bar
+ * that almost touches a toast still lifts it.
+ */
+export function toastColumnLeft(): number {
+  const stack = document.querySelector('[data-slot="toast-viewport"]')?.getBoundingClientRect();
+  return (stack ? stack.left : window.innerWidth - Math.min(COLUMN, window.innerWidth)) - 12;
+}
+
+/**
+ * How much room one docked part takes at the window's foot where the toasts stand (`liftOf`),
+ * measured where it will stand once it has risen.
+ */
+export function measureDocked(element: HTMLElement): number {
   const box = element.getBoundingClientRect();
   if (box.width === 0 && box.height === 0) return 0;
   const moved = getComputedStyle(element).translate;
   const travel = moved === "none" ? 0 : Number.parseFloat(moved.split(" ")[1] ?? "0") || 0;
-  const stack = document.querySelector('[data-slot="toast-viewport"]')?.getBoundingClientRect();
-  const columnLeft = stack ? stack.left : window.innerWidth - Math.min(COLUMN, window.innerWidth);
-  // A little before the column, so a bar that almost touches a toast still lifts it.
-  return liftOf(box, travel, window.innerHeight, columnLeft - 12);
+  return liftOf(box, travel, window.innerHeight, toastColumnLeft());
+}
+
+/** One part of a stack docked at the foot, as it will stand once it has arrived. */
+export type StackedPart = {
+  /** Whether it is there at all (an open bar, a search or its pill). */
+  shown: boolean;
+  /** Its height at rest. */
+  height: number;
+  /** Where its right edge stands, from the left of the window. */
+  right: number;
+};
+
+/**
+ * How much room a stack of docked parts takes where the toasts stand. The parts are listed from
+ * the stack's foot up and stand `gap` apart; only those that are shown take a place (one that
+ * is gone lets the one above move down into its place). The stack is measured from its parts at
+ * rest, so a part still on its way counts where it will stand. The stack as a whole has to
+ * stand at the window's foot, as one part does for `liftOf`; then every part that reaches under
+ * the toasts' column lifts them above its top.
+ */
+export function stackLift(
+  parts: readonly StackedPart[],
+  foot: number,
+  gap: number,
+  windowHeight: number,
+  columnLeft: number,
+): number {
+  if (foot <= windowHeight - FOOT) return 0;
+  let bottom = foot;
+  let lift = 0;
+  for (const part of parts) {
+    if (!part.shown) continue;
+    const top = bottom - part.height;
+    if (part.right > columnLeft && top < windowHeight) lift = Math.max(lift, windowHeight - top);
+    bottom = top - gap;
+  }
+  return lift;
 }
 
 /**
@@ -60,9 +107,14 @@ function measure(element: HTMLElement): number {
  *
  * It only lifts while the part really stands at the window's foot and under the toasts' column:
  * a sticky bar further up the page, or a narrow bar in the middle of a wide window, moves
- * nothing. `active` is whether the part is there at all (an open bar).
+ * nothing. `active` is whether the part is there at all (an open bar). `measureLift` measures a
+ * part made of several boxes (a `DockStack`): it returns the room taken, as `liftOf` does.
  */
-export function useToasterLift(ref: RefObject<HTMLElement | null>, active = true): void {
+export function useToasterLift(
+  ref: RefObject<HTMLElement | null>,
+  active = true,
+  measureLift: (element: HTMLElement) => number = measureDocked,
+): void {
   useEffect(() => {
     const element = ref.current;
     if (!element || !active) return;
@@ -72,7 +124,7 @@ export function useToasterLift(ref: RefObject<HTMLElement | null>, active = true
     let growing = 0;
     const update = () => {
       frame = 0;
-      const lift = measure(element);
+      const lift = measureLift(element);
       if (lifts.get(key) !== lift) {
         lifts.set(key, lift);
         write();
@@ -112,5 +164,5 @@ export function useToasterLift(ref: RefObject<HTMLElement | null>, active = true
       lifts.delete(key);
       write();
     };
-  }, [ref, active]);
+  }, [ref, active, measureLift]);
 }

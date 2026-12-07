@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { liftOf } from "./toaster-lift";
+import { liftOf, stackLift } from "./toaster-lift";
 
 /** A window 800px high whose toasts' column begins 600px from the left. */
 const HEIGHT = 800;
@@ -30,5 +30,34 @@ describe("liftOf", () => {
 
   it("takes a tall composer as it is", () => {
     expect(liftOf({ top: 560, bottom: 784, right: 760 }, 0, HEIGHT, COLUMN)).toBe(240);
+  });
+});
+
+describe("stackLift", () => {
+  // The stack's foot 16px above the window's: a bar 40px high, a search above it 8px apart.
+  const foot = 784;
+  const bar = (shown: boolean) => ({ shown, height: 40, right: 700 });
+  const search = (shown: boolean, height = 48) => ({ shown, height, right: 720 });
+
+  it("lifts above the bar alone", () => {
+    expect(stackLift([bar(true), search(false)], foot, 8, HEIGHT, COLUMN)).toBe(56);
+  });
+
+  it("lifts above a search that stands over the bar", () => {
+    expect(stackLift([bar(true), search(true)], foot, 8, HEIGHT, COLUMN)).toBe(112);
+  });
+
+  it("lets the search take the bar's place while the bar is gone", () => {
+    expect(stackLift([bar(false), search(true)], foot, 8, HEIGHT, COLUMN)).toBe(64);
+  });
+
+  it("leaves the toasts alone beside a narrow pill, or with nothing shown", () => {
+    const pill = { shown: true, height: 32, right: 560 };
+    expect(stackLift([bar(false), pill], foot, 8, HEIGHT, COLUMN)).toBe(0);
+    expect(stackLift([bar(false), search(false)], foot, 8, HEIGHT, COLUMN)).toBe(0);
+  });
+
+  it("lifts nothing for a sticky stack that has not reached the foot", () => {
+    expect(stackLift([bar(true), search(true)], 500, 8, HEIGHT, COLUMN)).toBe(0);
   });
 });

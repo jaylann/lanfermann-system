@@ -120,7 +120,7 @@ describe("a select field rendered on a server", () => {
         label="Status"
         items={STATES}
         layout="inline"
-        triggerClassName="w-24"
+        controlClassName="w-24"
       />,
     );
     expect(classesOf(trigger(html))).toContain("w-24");

@@ -70,10 +70,12 @@ export type TextFieldProps = {
    */
   layout?: FieldLayout;
   /**
-   * On the input, in either layout: its width in an inline row (10rem unless given, `w-56`), or
-   * a narrower input under a stacked label (`w-40` for a postcode).
+   * On the control (here the input), in either layout: its width in an inline row (10rem
+   * unless given: `w-56`, or narrower, `w-24`), or a narrower one under a stacked label (`w-40`
+   * for a postcode). `SelectField` takes the same prop for its trigger, so a list of settings
+   * sizes both alike.
    */
-  inputClassName?: string;
+  controlClassName?: string;
   /** On the field: its width in the form. Stacked, the input fills it. */
   className?: string;
 };
@@ -130,7 +132,7 @@ export function TextField({
   disabled,
   size,
   layout = "stacked",
-  inputClassName,
+  controlClassName,
   className,
 }: TextFieldProps) {
   const inline = layout === "inline";
@@ -151,7 +153,7 @@ export function TextField({
         spellCheck={spellCheck}
         required={required}
         size={size}
-        className={cn(inline && inlineFieldControl, inputClassName)}
+        className={cn(inline && inlineFieldControl, controlClassName)}
       />
     </>
   );
