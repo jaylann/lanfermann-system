@@ -208,7 +208,7 @@ export function createConsentStore(config: ConsentConfig, options: ConsentStoreO
     for (const entry of service?.storage ?? []) {
       const kind = entry.kind ?? "cookie";
       if (kind === "cookie") {
-        let all = "";
+        let all: string;
         try {
           all = jar.read();
         } catch {
