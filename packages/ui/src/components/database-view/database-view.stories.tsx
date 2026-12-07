@@ -702,6 +702,95 @@ export const Stack: Story = {
   },
 };
 
+/** How far `part` reaches past the right edge of `box`, in px (0 or less: it stands inside). */
+const pastRight = (part: Element, box: Element) =>
+  part.getBoundingClientRect().right - box.getBoundingClientRect().right;
+
+/** The first part in `root` that matches, or the test ends there, saying what is missing. */
+function partOf(root: Element, selector: string): HTMLElement {
+  const part = root.querySelector<HTMLElement>(selector);
+  if (!part) throw new Error(`Nothing matches ${selector}`);
+  return part;
+}
+
+/**
+ * The toolbar on a phone, as a test (it runs at a phone's width, with a finger's targets on):
+ * the search goes to a row that has room for it, its parts stand inside it, and nothing makes
+ * the page scroll sideways. The view stands inside a page's 16px margin, as an app carries it:
+ * the test runner draws a story without Storybook's padding, and a finger's target reaches 4px
+ * past a key that stands at the window's very edge.
+ */
+export const PhoneToolbar: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => (
+    // Turns the targets on without a touch device (touch.css): they reach past their keys.
+    <div data-pointer="coarse" className="px-4">
+      <Demo view="liste" />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const field = partOf(canvasElement, '[data-slot="search-field"]');
+
+    await step("the search is as wide as in a wide window, or wider", async () => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      await expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(11 * rem - 0.5);
+    });
+
+    await step("its symbol, its text and its clearing key stand inside it", async () => {
+      for (const part of field.children) {
+        await expect(pastRight(part, field)).toBeLessThanOrEqual(0.5);
+      }
+    });
+
+    await step("„Neu“ stands on the search's row, at its end", async () => {
+      const toolbar = partOf(canvasElement, '[data-slot="database-view-toolbar"]');
+      const add = within(toolbar).getByRole("button", { name: "Neu" });
+      const [box, row] = [add.getBoundingClientRect(), field.getBoundingClientRect()];
+      await expect(Math.abs(box.top + box.height / 2 - (row.top + row.height / 2))).toBeLessThan(1);
+      await expect(box.left).toBeGreaterThan(row.right - 0.5);
+    });
+
+    await step("the page does not scroll sideways", async () => {
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+  },
+};
+
+/**
+ * A list in a column narrower than a group's header, as a test: the group's name gives way and
+ * is cut, and the keys after it stay inside the list.
+ */
+export const NarrowGroupHeader: Story = {
+  render: () => (
+    <div className="w-48">
+      <Demo view="liste" />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const list = partOf(canvasElement, '[data-slot="database-view-list"]');
+    const headers = [
+      ...list.querySelectorAll<HTMLElement>('[data-slot="database-view-group"] > [role="row"]'),
+    ];
+    await expect(headers.length).toBeGreaterThan(0);
+
+    await step("the keys of every group stand inside the list", async () => {
+      for (const header of headers) {
+        for (const key of header.querySelectorAll("button")) {
+          await expect(pastRight(key, list)).toBeLessThanOrEqual(0.5);
+        }
+      }
+    });
+
+    await step("a long name is cut with an ellipsis", async () => {
+      const name = headers
+        .map((header) => within(header).queryByText("Abgeschlossen"))
+        .find((part) => part !== null);
+      if (!name) throw new Error("No group is called „Abgeschlossen“");
+      await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    });
+  },
+};
+
 /** Two forms of one look, one above the other, each named by its letter and its word. */
 function Pair({
   a,
