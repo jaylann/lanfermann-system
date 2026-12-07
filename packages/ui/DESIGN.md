@@ -501,7 +501,8 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   written at once, everything glides on from where it is seen, and the copy flies into the
   card's new place on `seat` with the speed it was let go at. Escape, a lost pointer or a
   hidden page send it home the same way. Chosen cards travel as a stack with their count. A
-  finger that holds a card and lets go without moving gets the card's menu. Under reduced
+  finger that holds a card and lets go without moving gets the card's menu; the menu's own long
+  press stays only where the board lifts nothing, as on the selection mark. Under reduced
   motion nothing leans, rises or flies: the copy goes and the card stands in its place.
 - **A figure rolls.** A `RollingNumber` moves each digit as a column of the ten digits, and every
   column rolls the way the number moves: 9 goes forward into 0 like an odometer, and a change
