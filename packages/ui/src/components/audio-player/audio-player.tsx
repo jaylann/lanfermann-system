@@ -76,8 +76,8 @@ export type AudioPlayerProps = Omit<ComponentProps<"div">, "children" | "ref"> &
  * End go to the ends. It binds no keys of the page. A clip that cannot be loaded or played says
  * so under the bar (`failed`), in words and with a symbol.
  *
- * Name it where it stands („Sprachnotiz vom 4. Dezember“); the bar's keys are named by what a
- * press does, in the language's words unless `words` gives them.
+ * Name it where it stands („Sprachnotiz: Abstimmung mit dem Steuerbüro“); the bar's keys are
+ * named by what a press does, in the language's words unless `words` gives them.
  */
 export function AudioPlayer(props: AudioPlayerProps) {
   return <Player key={props.src} {...props} />;
