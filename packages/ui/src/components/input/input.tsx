@@ -20,8 +20,9 @@ const inputVariants = cva(
     fieldFace,
     fieldText,
     // The halo is the focus indicator; `outline-hidden` keeps a real outline for forced colours.
+    // Invalid repeats it: the danger recipe's own forced-colours edge would outrank it.
     "focus:depth-field-focus focus:outline-hidden",
-    "data-invalid:depth-field-invalid data-invalid:focus:depth-field-invalid",
+    "data-invalid:depth-field-invalid data-invalid:focus:depth-field-invalid-focus data-invalid:focus:outline-hidden",
     "data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled",
   ],
   {

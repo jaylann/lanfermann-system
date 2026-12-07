@@ -47,10 +47,9 @@ const separateSlot = [
   "rounded-md",
   fieldFace,
   "has-[input:focus]:depth-field-focus",
-  // Six halos side by side would be one red band: every slot takes the danger edge, and only
-  // the one being typed opens the halo.
-  "has-[input[data-invalid]]:depth-field-invalid has-[input[data-invalid]:focus]:depth-field-invalid",
-  "has-[input[data-invalid]:not(:focus)]:[--depth-field-halo-danger:transparent]",
+  // Every slot takes the danger edge, and only the one being typed opens the halo, as on any
+  // invalid field.
+  "has-[input[data-invalid]]:depth-field-invalid has-[input[data-invalid]:focus]:depth-field-invalid-focus",
   "has-[input[data-disabled]]:bg-disabled has-[input[data-disabled]]:depth-flat",
 ].join(" ");
 
@@ -286,7 +285,7 @@ export function OtpField({
             "pointer-events-none absolute top-0 left-0 z-1 rounded-md opacity-0 shadow-field-focus",
             "h-[calc(var(--halo-h,0)*1px)] w-[calc(var(--halo-w,0)*1px)]",
             "[translate:calc(var(--halo-x,0)*1px)_calc(var(--halo-y,0)*1px)]",
-            "group-has-[input[data-invalid]]/otp:shadow-field-invalid",
+            "group-has-[input[data-invalid]]/otp:shadow-field-invalid-focus",
             // The way between slots, and coming and going with the focus, on `snap`.
             "[transition:translate_var(--transition-duration-spring-snap)_var(--ease-spring-snap),opacity_var(--transition-duration-spring-snap)_var(--ease-spring-snap)]",
             "data-instant:[transition:opacity_var(--transition-duration-spring-snap)_var(--ease-spring-snap)]",
