@@ -25,11 +25,12 @@ export const fieldText = [
 
 /**
  * The wrapper that wears the field. The halo follows the control only: a button inside the shell
- * shows its own focus outline, and the field stays quiet. Invalid beats focus, as on `Input`.
+ * shows its own focus outline, and the field stays quiet. Invalid beats focus, as on `Input`: the
+ * danger edge at rest, and the danger halo in place of the accent's with the control's focus.
  */
 const fieldShellStates = [
   "has-[[data-field-control]:focus]:depth-field-focus",
-  "has-[[data-field-control][data-invalid]]:depth-field-invalid has-[[data-field-control][data-invalid]:focus]:depth-field-invalid",
+  "has-[[data-field-control][data-invalid]]:depth-field-invalid has-[[data-field-control][data-invalid]:focus]:depth-field-invalid-focus",
   "has-[[data-field-control][data-disabled]]:cursor-default has-[[data-field-control][data-disabled]]:bg-disabled has-[[data-field-control][data-disabled]]:depth-flat has-[[data-field-control][data-disabled]]:text-on-disabled",
 ].join(" ");
 
@@ -56,22 +57,26 @@ export const fieldShellGrowing = [
  * the foot of a grid), with the raised face, light and long float of an `ActionBar` in place of
  * a socket's edge. The caret alone says that it is typed into: the surface does not change
  * (Justin, 2026-11-28). `fieldShellDockFocus` adds the accent's edge and the field's halo over
- * that float. Disabled it keeps its float, since the page still runs under it, and loses its
- * gloss.
+ * that float. Invalid it takes the danger edge, focused or not; the danger halo only comes with
+ * `fieldShellDockFocus`, as the accent's does. Disabled it keeps its float, since the page still
+ * runs under it, and loses its gloss.
  */
 export const fieldShellDock = [
   "group/field relative block w-full min-w-0 cursor-text bg-raised text-control text-fg depth-dock pointer-coarse:text-base",
   "[--grow-also:box-shadow_var(--transition-duration-spring-snap)_var(--ease-spring-snap),background-color_var(--transition-duration-spring-snap)_var(--ease-spring-snap)]",
-  "has-[[data-field-control][data-invalid]]:depth-dock-invalid has-[[data-field-control][data-invalid]:focus]:depth-dock-invalid",
+  "has-[[data-field-control][data-invalid]]:depth-dock-invalid",
   "has-[[data-field-control][data-disabled]]:cursor-default has-[[data-field-control][data-disabled]]:bg-disabled has-[[data-field-control][data-disabled]]:bg-none has-[[data-field-control][data-disabled]]:text-on-disabled",
 ].join(" ");
 
 /**
  * A dock that wears a field's focus: with the caret in it, the accent's edge and the field's
- * halo stand over its float. An invalid dock keeps the danger edge, focused or not: the
- * `[data-invalid]:focus` selector of `fieldShellDock` is the more specific one.
+ * halo stand over its float. An invalid dock wears them in danger: its `[data-invalid]:focus`
+ * selector is more specific than both the plain focus and `fieldShellDock`'s invalid state.
  */
-export const fieldShellDockFocus = "has-[[data-field-control]:focus]:depth-dock-focus";
+export const fieldShellDockFocus = [
+  "has-[[data-field-control]:focus]:depth-dock-focus",
+  "has-[[data-field-control][data-invalid]:focus]:depth-dock-invalid-focus",
+].join(" ");
 
 /** Corner and the field's variables by size, without the fixed height of `fieldShellSize`. */
 export const fieldShellGrowingSize = {

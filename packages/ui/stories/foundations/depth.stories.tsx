@@ -95,6 +95,9 @@ export const Recipes: Story = {
         <Block className="w-44 justify-start bg-surface font-normal text-fg depth-field-invalid">
           invalid
         </Block>
+        <Block className="w-44 justify-start bg-surface font-normal text-fg depth-field-invalid-focus">
+          invalid, focus
+        </Block>
       </Row>
       <Row label="Card">
         <div className="flex w-64 flex-col rounded-xl bg-surface depth-card">
