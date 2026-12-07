@@ -4,6 +4,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { Badge } from "@/components/badge/badge";
 import { Link } from "@/components/link/link";
+import { SideNav, SideNavGroup, SideNavLink } from "@/components/side-nav/side-nav";
 
 import { ScrollFade, type ScrollFadeProps } from "./scroll-fade";
 
@@ -42,6 +43,54 @@ const TOPICS = [
   "Lieferscheine",
   "Gutschriften",
 ];
+
+const FOLDERS = [
+  { id: "hochzeit-kornprobst", name: "Hochzeit Kornprobst", pictures: 412 },
+  { id: "hoffest-giesinger", name: "Hoffest Giesinger", pictures: 186 },
+  { id: "richtfest-lechner", name: "Richtfest Lechner", pictures: 94 },
+  { id: "portraets-haarscharf", name: "Porträts Haarscharf", pictures: 58 },
+  { id: "produktfotos-seidl", name: "Produktfotos Seidl", pictures: 120 },
+  { id: "taufe-obermaier", name: "Taufe Obermaier", pictures: 73 },
+  { id: "kita-sonnenschein", name: "Kita Sonnenschein", pictures: 231 },
+  { id: "hotel-alpenblick", name: "Hotel Alpenblick", pictures: 145 },
+  { id: "messe-sonnleitner", name: "Messe Sonnleitner", pictures: 66 },
+  { id: "abiball-prien", name: "Abiball Prien", pictures: 508 },
+  { id: "bewerbungsfotos", name: "Bewerbungsfotos", pictures: 39 },
+  { id: "christkindlmarkt", name: "Christkindlmarkt", pictures: 167 },
+  { id: "hofladen-weiss", name: "Hofladen Weiß", pictures: 82 },
+  { id: "familie-berger", name: "Familie Berger", pictures: 104 },
+];
+
+/**
+ * The folders of a gallery, more than the rail has room for. The padding, taken back by the
+ * margin, is the room a row's focus outline needs at the sides of the box, which clips.
+ */
+function FolderRail() {
+  return (
+    <div className="w-64">
+      <ScrollFade className="-mx-1 max-h-64 px-1">
+        <SideNav aria-label="Galerie">
+          <SideNavGroup title="Ordner">
+            {FOLDERS.map((folder, index) => (
+              <SideNavLink
+                key={folder.id}
+                href={`#${folder.id}`}
+                current={index === 0}
+                className="gap-3"
+              >
+                <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                <span className="text-sm text-fg-muted tabular-nums">
+                  {folder.pictures}
+                  <span className="sr-only"> Bilder</span>
+                </span>
+              </SideNavLink>
+            ))}
+          </SideNavGroup>
+        </SideNav>
+      </ScrollFade>
+    </div>
+  );
+}
 
 /** The box around the scrolling one: the face and the edge stay whole while the list fades. */
 function Sheet({ children }: { children: ReactNode }) {
@@ -195,6 +244,69 @@ export const Keyboard: Story = {
       for (let step = 6; step < INVOICES.length; step++) await userEvent.tab();
       await expect(canvas.getByRole("link", { name: INVOICES.at(-1)!.customer })).toHaveFocus();
       await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start"));
+    });
+  },
+};
+
+/**
+ * A rail longer than its box: it fades at its foot, and its scroll bar stands back. The bar is
+ * thin and drawn only while the pointer is over the rail, the keyboard is in it, or it scrolls;
+ * with a mouse connected, move over the rail to see it.
+ */
+export const QuietBar: Story = {
+  render: () => <FolderRail />,
+};
+
+/**
+ * The keyboard, as a test: the row that takes the focus shows its outline whole, out to the
+ * sides of the box, and the box still does not scroll sideways. The bar is drawn while the
+ * focus is inside and for a moment after a scroll.
+ */
+export const RingAtTheEdge: Story = {
+  render: () => <FolderRail />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]');
+    if (!box) throw new Error("The story holds no ScrollFade.");
+    const first = canvas.getByRole("link", { name: /Hochzeit Kornprobst/ });
+    // An engine that does not know `scrollbar-color` draws its own bar: nothing to check there.
+    const coloured = CSS.supports("scrollbar-color", "auto");
+    // The thumb is drawn when the first of the two colours is not see-through.
+    const drawn = () =>
+      !getComputedStyle(box).getPropertyValue("scrollbar-color").startsWith("rgba(0, 0, 0, 0)");
+    // A test browser's pointer may rest over the story; then the bar is drawn for that reason,
+    // and its rest cannot be seen.
+    const atRest = () => coloured && !box.matches(":hover");
+    await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
+    if (atRest()) await expect(drawn()).toBe(false);
+
+    await step("The first folder takes the focus, its outline whole", async () => {
+      await userEvent.tab();
+      await expect(first).toHaveFocus();
+      const ring = getComputedStyle(first);
+      const reach = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      const row = first.getBoundingClientRect();
+      const left = box.getBoundingClientRect().left + box.clientLeft;
+      await expect(row.left - reach).toBeCloseTo(left, 0);
+      await expect(row.right + reach).toBeLessThanOrEqual(left + box.clientWidth + 0.5);
+      if (coloured) await expect(drawn()).toBe(true);
+    });
+
+    await step("The box does not scroll sideways", async () => {
+      await expect(["clip", "hidden"]).toContain(getComputedStyle(box).overflowX);
+      await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+      box.scrollBy({ left: 40 });
+      await expect(box.scrollLeft).toBe(0);
+    });
+
+    await step("Scrolled down, the bar is drawn for a moment and then stands back", async () => {
+      first.blur();
+      await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
+      if (atRest()) await expect(drawn()).toBe(false);
+      box.scrollBy({ top: 80 });
+      await waitFor(() => expect(box).toHaveAttribute("data-scrolling"));
+      if (coloured) await expect(drawn()).toBe(true);
+      await waitFor(() => expect(box).not.toHaveAttribute("data-scrolling"), { timeout: 2000 });
+      if (atRest()) await expect(drawn()).toBe(false);
     });
   },
 };
