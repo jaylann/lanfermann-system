@@ -14,6 +14,17 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
+import {
+  forcedBand,
+  forcedBox,
+  forcedDotRing,
+  forcedPointer,
+  forcedPointerDot,
+  forcedRule,
+  forcedStroke,
+  type MarkInk,
+  markInkOf,
+} from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
@@ -250,6 +261,10 @@ export function TimeSeriesChart<Row>({
     }
     return seriesPaintOf(entry.color, main.indexOf(entry)).fill;
   };
+  // In forced colours a period to compare with is the system's grey, one series its text
+  // colour, and several keep their own.
+  const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
+    entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
   // Comparison first, so the news is drawn over the context.
@@ -317,6 +332,7 @@ export function TimeSeriesChart<Row>({
         mark: "line",
         value: numbers.value(value(rows[index]!.row, entry.key)!),
         label: entry.label,
+        forced: inkOf(entry),
       }));
   const sentence = (index: number) =>
     `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${readoutRows(
@@ -410,6 +426,7 @@ export function TimeSeriesChart<Row>({
     color: colorOf(entry),
     mark: "line",
     hidden: hidden.has(entry.key),
+    forced: inkOf(entry),
   }));
   const toggle = (key: string) =>
     setHidden((old) => {
@@ -523,6 +540,9 @@ export function TimeSeriesChart<Row>({
                   strokeLinejoin: "round",
                   strokeLinecap: "round",
                   vectorEffect: "non-scaling-stroke",
+                  // SVG keeps the colour it was written in: a lone line would vanish on a
+                  // Canvas its colour was not chosen for.
+                  className: forcedStroke[inkOf(entry)],
                 } as const;
                 return (
                   <g
@@ -536,6 +556,8 @@ export function TimeSeriesChart<Row>({
                           // Without the series' key: a key with a space or a bracket would
                           // break the `url(#…)` below, and the area would be filled black.
                           id={`${id}-wash`}
+                          // The wash of the one series follows its line in forced colours.
+                          className="forced-colors:[--series:CanvasText]"
                           gradientUnits="userSpaceOnUse"
                           x1={0}
                           x2={0}
@@ -595,7 +617,12 @@ export function TimeSeriesChart<Row>({
               )}
               style={laneAt(undefined, up(target.value))}
             >
-              <div className="absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60" />
+              <div
+                className={cn(
+                  "absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60",
+                  forcedRule,
+                )}
+              />
               <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
                 {target.label}
               </span>
@@ -614,13 +641,21 @@ export function TimeSeriesChart<Row>({
               {crosshair === "band" ? (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
                   <div
-                    className="absolute inset-y-0 right-0 translate-x-1/2 rounded-sm bg-hover"
+                    className={cn(
+                      "absolute inset-y-0 right-0 translate-x-1/2 rounded-sm bg-hover",
+                      forcedBand,
+                    )}
                     style={{ width: `${Math.max(step * 100, 0.5)}%` }}
                   />
                 </div>
               ) : (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
-                  <div className="absolute inset-y-0 right-0 w-px translate-x-1/2 bg-line" />
+                  <div
+                    className={cn(
+                      "absolute inset-y-0 right-0 w-px translate-x-1/2 bg-line",
+                      forcedPointer,
+                    )}
+                  />
                 </div>
               )}
             </div>
@@ -678,8 +713,12 @@ export function TimeSeriesChart<Row>({
                             reached ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
                           )}
                         />
+                        {/* Grown, it is the pointer's dot, and in forced colours inked as one. */}
                         <span
-                          className="absolute inset-0 rounded-full"
+                          className={cn(
+                            "absolute inset-0 rounded-full",
+                            (reached ? forcedPointerDot : forcedBox)[inkOf(entry)],
+                          )}
                           style={{ backgroundColor: colorOf(entry) }}
                         />
                       </span>
@@ -708,9 +747,14 @@ export function TimeSeriesChart<Row>({
                     style={laneAt(activeX, up(number))}
                   >
                     {/* A flat dot with a ring of the ground, so it stays clear where it
-                        crosses another line (Justin, 2026-11-20). */}
+                        crosses another line (Justin, 2026-11-20). Forced colours drop the ring:
+                        there a dot on a line of a forced colour is the highlight. */}
                     <span
-                      className="absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface"
+                      className={cn(
+                        "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
+                        forcedPointerDot[inkOf(entry)],
+                        forcedDotRing,
+                      )}
                       style={{ backgroundColor: colorOf(entry) }}
                     />
                   </div>

@@ -4,6 +4,7 @@ import { Add01Icon, MoreHorizontalIcon, ViewOffIcon } from "@hugeicons/core-free
 import {
   type KeyboardEvent,
   type ReactNode,
+  type TouchEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -381,6 +382,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             selection={selection}
             left={left}
             onMoveKey={moveByKey}
+            takesTouch={drag.takesTouch}
             draftIndex={draft?.section === section.key ? draft.index : null}
           />
         ))}
@@ -421,6 +423,7 @@ type BoardColumnProps = {
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
+  takesTouch: (event: TouchEvent) => boolean;
   draftIndex: number | null;
 };
 
@@ -435,6 +438,7 @@ function BoardColumn({
   selection,
   left,
   onMoveKey,
+  takesTouch,
   draftIndex,
 }: BoardColumnProps) {
   const { setDraft } = useDatabaseView("DatabaseViewBoard");
@@ -453,6 +457,7 @@ function BoardColumn({
       selection={selection}
       left={left}
       onMoveKey={onMoveKey}
+      takesTouch={takesTouch}
     />
   ));
   if (draftIndex !== null) {
@@ -567,10 +572,12 @@ type BoardCardProps = {
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
+  /** Whether a touch that begins on the card is the board's long press (`useBoardDrag`). */
+  takesTouch: (event: TouchEvent) => boolean;
 };
 
 /** A card: its title and values on a bevelled face, its menu, its mark. */
-function BoardCard({ place, shown, selection, left, onMoveKey }: BoardCardProps) {
+function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
   const { editing, setEditing, commit } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -633,6 +640,15 @@ function BoardCard({ place, shown, selection, left, onMoveKey }: BoardCardProps)
         {...own}
         {...presence}
         onKeyDown={onKeyDown}
+        onTouchStart={(event) => {
+          // The board's long press lifts the card, and let go without moving opens this menu.
+          // Base UI's own would open it at 500 ms beside the lifted card: the touchmove that calls
+          // it off is not sent while the finger is still within the browser's slop. Its stop is
+          // kept, so no menu or drawer around the board takes this touch either.
+          if (!takesTouch(event)) return;
+          event.preventBaseUIHandler();
+          event.stopPropagation();
+        }}
         onTransitionEnd={onFaded(presence.onTransitionEnd)}
         onTransitionCancel={onFaded(presence.onTransitionCancel)}
         role="row"

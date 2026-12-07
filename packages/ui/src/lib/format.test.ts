@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { de, en } from "@/locale/messages";
+
 import {
   formatClock,
   formatDate,
@@ -164,8 +166,24 @@ describe("relative time", () => {
 
   it("takes its words, and another language's own", () => {
     expect(said(now - 1000, { justNow: "soeben" })).toBe("soeben");
-    expect(said(now - 1000, { locale: "en-US" })).toBe("now");
+    expect(said(now + 1000, { soon: "sofort" })).toBe("sofort");
+    expect(said(now - 1000, { locale: "en", justNow: "a moment ago" })).toBe("a moment ago");
     expect(said(at(2026, 11, 20, 9), { locale: "en-US" })).toBe("yesterday");
+    // A language the kit has no table for says what `Intl` says, both ways.
+    const french = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" }).format(0, "second");
+    expect(said(now - 1000, { locale: "fr-FR" })).toBe(french);
+    expect(said(now + 1000, { locale: "fr-FR" })).toBe(french);
+  });
+
+  it("says under a minute in the words of the locale table", () => {
+    expect(said(now - 1000, { locale: "en-US" })).toBe(en.relativeTime.justNow);
+    expect(said(now + 1000, { locale: "en-US" })).toBe(en.relativeTime.soon);
+    expect(en.relativeTime).toEqual({ justNow: "just now", soon: "soon" });
+    expect(said(now - 1000, { locale: new Intl.Locale("en-GB") })).toBe("just now");
+    expect(said(now + 1000, { locale: "de-AT" })).toBe(de.relativeTime.soon);
+    expect(said(now - 1000)).toBe(de.relativeTime.justNow);
+    // A minute on, the words are `Intl`'s again.
+    expect(said(now - 60_000, { locale: "en-US" })).toBe("1 minute ago");
   });
 
   it("reads ISO strings and says nothing for what is no moment", () => {

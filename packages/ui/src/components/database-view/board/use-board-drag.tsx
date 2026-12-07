@@ -4,6 +4,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  type TouchEvent as ReactTouchEvent,
   useEffect,
   useRef,
   useState,
@@ -51,6 +52,29 @@ const NO_DRAG =
   "input, textarea, select, [contenteditable], a[href], [aria-haspopup='menu'], [data-no-drag], [data-selection-toggle], [data-slot='editable-name']";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
+
+/** The card a press on `target` lifts: none from what types or opens, none on its way out. */
+function cardToLift(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element) || target.closest(NO_DRAG)) return null;
+  const card = target.closest<HTMLElement>("[data-board-place]");
+  return card && !("leaving" in card.dataset) ? card : null;
+}
+
+/**
+ * The card a new press on `target` lifts: none while the board is off, while a card is pressed,
+ * held or carried (a landing gives way to the next press), or outside the board's lane. A
+ * pointer's press (`onDown`) and a touch (`takesTouch`) both ask it, so the board and the card's
+ * menu agree on whose a touch is.
+ */
+function liftable(
+  target: EventTarget | null,
+  board: { enabled: boolean; session: Session | null; lane: HTMLElement | null },
+): HTMLElement | null {
+  const phase = board.session?.phase;
+  if (!board.enabled || (phase !== undefined && phase !== "landing")) return null;
+  const card = cardToLift(target);
+  return card && board.lane?.contains(card) ? card : null;
+}
 
 /** Where carried cards are put down: their places' keys, the column they came from and go to. */
 export type BoardDrop = { keys: string[]; from: string; to: string; index: number };
@@ -205,12 +229,14 @@ export function useBoardDrag({
   const layer = useRef<HTMLDivElement>(null);
   const socket = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
-  // What the listeners, set up once, read of the latest render.
+  // What the listeners, which outlive a render, read of the latest render.
   const latest = useRef({ enabled, tilt, landing, carried, onDrop, onCancel });
   useEffect(() => {
     latest.current = { enabled, tilt, landing, carried, onDrop, onCancel };
   });
 
+  // Set up again when `enabled` changes: a board that is loading draws its shapes instead of the
+  // scroller and the lane, and a ref that is filled later runs no effect.
   useEffect(() => {
     const board = scroller.current;
     const row = lane.current;
@@ -761,20 +787,20 @@ export function useBoardDrag({
     };
 
     const onDown = (event: PointerEvent) => {
-      if (!latest.current.enabled || !event.isPrimary) return;
+      if (!event.isPrimary) return;
       const current = session.current;
       if (current?.phase === "landing") {
         // A new press finishes a landing at once.
         cancelAnimationFrame(current.frame);
         finish(current.landed);
-      } else if (current) {
-        return;
       }
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      if (!(event.target instanceof Element)) return;
-      if (event.target.closest(NO_DRAG)) return;
-      const card = event.target.closest<HTMLElement>("[data-board-place]");
-      if (!card || !row.contains(card) || "leaving" in card.dataset) return;
+      const card = liftable(event.target, {
+        enabled: latest.current.enabled,
+        session: session.current,
+        lane: row,
+      });
+      if (!card) return;
       const key = card.dataset.boardPlace ?? "";
       session.current = {
         phase: "pressed",
@@ -827,15 +853,13 @@ export function useBoardDrag({
       board.removeEventListener("contextmenu", onContextMenu, { capture: true });
       board.removeEventListener("dragstart", onDragStart);
       detach();
+      // The board goes (back to its loading shapes, or for good) while a card is pressed or
+      // carried: the press ends with it, and so do the copy and the marks. Nothing is announced.
       const s = session.current;
-      if (s) {
-        cancelAnimationFrame(s.frame);
-        window.clearTimeout(s.timer);
-        session.current = null;
-        document.documentElement.removeAttribute("data-board-dragging");
-      }
+      if (s?.phase === "pressed") abortPress();
+      else if (s) finish(s.landed);
     };
-  }, [scroller, lane]);
+  }, [scroller, lane, enabled]);
 
   const layerNode =
     carry && typeof document !== "undefined"
@@ -902,5 +926,25 @@ export function useBoardDrag({
     /** Put inside the lane, which must be `relative`: the socket that shows where a card will land. */
     socket: socketNode,
     dragging: carry !== null,
+    /**
+     * Whether a touch that begins here is the board's: one finger on the card a press would lift
+     * (`liftable`, as the board's own pointerdown asks). Its long press lifts the card, and let go
+     * without moving opens the card's menu, so the card's `ContextMenuTrigger` must not run a long
+     * press of its own for it. A touch's pointerdown comes before its touchstart in some engines
+     * and after it in others: when it came first, the card it pressed is the answer.
+     */
+    takesTouch: (event: ReactTouchEvent): boolean => {
+      if (event.touches.length !== 1) return false;
+      const s = session.current;
+      const card =
+        s?.phase === "pressed" && s.type === "touch"
+          ? s.card
+          : liftable(event.target, {
+              enabled: latest.current.enabled,
+              session: s,
+              lane: lane.current,
+            });
+      return card === event.currentTarget;
+    },
   };
 }

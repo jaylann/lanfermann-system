@@ -125,7 +125,7 @@ export const Invalid: Story = {
     <Field invalid className="w-72">
       <FieldLabel>Gültig bis</FieldLabel>
       <DateField {...args} defaultValue="2026-11-30" />
-      <FieldError match>Bitte geben Sie ein Datum ein, zum Beispiel 30.11.2026.</FieldError>
+      <FieldError match>Gib ein Datum ein, zum Beispiel 30.11.2026.</FieldError>
     </Field>
   ),
 };
@@ -267,7 +267,7 @@ export const Keyboard: Story = {
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await expect(input).toHaveValue("31.11.2026");
       await expect(value).toHaveTextContent("leer");
-      await waitFor(() => expect(canvas.getByText(/Bitte geben Sie ein Datum ein/)).toBeVisible());
+      await waitFor(() => expect(canvas.getByText(/Gib ein Datum ein/)).toBeVisible());
     });
 
     await step("The calendar chooses a day, reports it and takes the error away", async () => {
@@ -278,9 +278,7 @@ export const Keyboard: Story = {
       await expect(input).toHaveValue("20.11.2026");
       await expect(input).not.toHaveAttribute("aria-invalid");
       await expect(value).toHaveTextContent("2026-11-20");
-      await waitFor(() =>
-        expect(canvas.queryByText(/Bitte geben Sie ein Datum ein/)).not.toBeInTheDocument(),
-      );
+      await waitFor(() => expect(canvas.queryByText(/Gib ein Datum ein/)).not.toBeInTheDocument());
     });
 
     const button = canvas.getByRole("button", { name: "Kalender öffnen" });
@@ -433,7 +431,7 @@ export const InForm: Story = {
       await userEvent.type(input, "übermorgen");
       await userEvent.click(submit);
       await expect(sent).toHaveTextContent('{"gueltig":"2026-11-30"}');
-      await waitFor(() => expect(canvas.getByText(/Bitte geben Sie ein Datum ein/)).toBeVisible());
+      await waitFor(() => expect(canvas.getByText(/Gib ein Datum ein/)).toBeVisible());
     });
 
     await step("Corrected, it goes through", async () => {
@@ -671,9 +669,7 @@ export const KeyboardGermanUnchanged: Story = {
       await userEvent.type(input, "11/30/2026{Enter}");
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await waitFor(() =>
-        expect(
-          canvas.getByText("Bitte geben Sie ein Datum ein, zum Beispiel 30.11.2026."),
-        ).toBeVisible(),
+        expect(canvas.getByText("Gib ein Datum ein, zum Beispiel 30.11.2026.")).toBeVisible(),
       );
     });
 
@@ -681,7 +677,7 @@ export const KeyboardGermanUnchanged: Story = {
       await userEvent.clear(input);
       await userEvent.type(input, "1.10.2026{Enter}");
       await waitFor(() =>
-        expect(canvas.getByText("Bitte wählen Sie ein Datum ab dem 01.11.2026.")).toBeVisible(),
+        expect(canvas.getByText("Wähle ein Datum ab dem 01.11.2026.")).toBeVisible(),
       );
       await expect(canvas.getByRole("button", { name: "Kalender öffnen" })).toBeVisible();
     });
