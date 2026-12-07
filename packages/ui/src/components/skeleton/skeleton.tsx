@@ -88,7 +88,7 @@ export function SkeletonGroup({
       // It waits 200ms, then is there within a moment. Page load does not animate, but this is
       // not the page arriving: it is the page saying that part of it has not arrived.
       className={cn(
-        "transition-opacity delay-200 duration-150 ease-out starting:opacity-0",
+        "transition-opacity delay-200 spring-snap starting:opacity-0",
         Tag === "span" && "block",
         className,
       )}

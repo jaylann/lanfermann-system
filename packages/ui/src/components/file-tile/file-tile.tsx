@@ -175,7 +175,7 @@ function Mark({ className }: { className?: string }) {
       className={cn(markLook, className)}
     >
       {/* The tick draws in (short leg first), as a checkbox's does. */}
-      <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-selected/tile:opacity-100 group-data-selected/tile:[stroke-dashoffset:0]" />
+      <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-selected/tile:opacity-100 group-data-selected/tile:[stroke-dashoffset:0]" />
     </span>
   );
 }

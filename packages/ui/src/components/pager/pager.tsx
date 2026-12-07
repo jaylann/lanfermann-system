@@ -74,7 +74,7 @@ export function PagerLink({
     rel: next ? "next" : "prev",
     className: cn(
       // Flat like the text it ends: only a wash under the pointer says it is one block.
-      "group/pager -mx-3 flex min-w-0 flex-col gap-1 rounded-lg px-3 py-3 transition-colors duration-150 ease-out hover:bg-hover",
+      "group/pager -mx-3 flex min-w-0 flex-col gap-1 rounded-lg px-3 py-3 transition-colors spring-snap hover:bg-hover",
       "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
       // On a phone both stand one over the other on the left edge, where the eye already is;
       // side by side, the next one takes the right.

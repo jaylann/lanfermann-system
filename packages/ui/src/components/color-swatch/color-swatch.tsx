@@ -146,7 +146,7 @@ export function ColorSwatch({
             over the disc's gloss, which lies on the disc's `::before`. */}
         <TickGlyph
           className={cn(
-            "relative opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0]",
+            "relative opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0]",
             size === "lg" && "size-3.5",
           )}
         />

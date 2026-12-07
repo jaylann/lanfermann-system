@@ -319,7 +319,7 @@ export function CopyPill({
                 height={22}
                 strokeWidth={(1.75 * 12) / 22}
                 data-on={copied ? "" : undefined}
-                className="absolute top-1/2 left-1/2 -translate-1/2 opacity-0 transition-[stroke-dashoffset,opacity] duration-200 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] data-on:opacity-100 data-on:[stroke-dashoffset:0] motion-reduce:[stroke-dashoffset:0]"
+                className="absolute top-1/2 left-1/2 -translate-1/2 opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] data-on:opacity-100 data-on:[stroke-dashoffset:0] motion-reduce:[stroke-dashoffset:0]"
               />
             </span>
             <span className="w-[var(--words,auto)] overflow-hidden whitespace-nowrap transition-[width] spring-glide motion-reduce:transition-none sm:group-data-open/pill:w-0">
