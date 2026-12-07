@@ -11,6 +11,9 @@
  * The mask cuts everything the box paints, its outline too: a box that takes the keyboard
  * focus has its outline drawn by a box around it (`Table`). What takes the focus inside is
  * scrolled clear of the fade.
+ *
+ * A `ScrollFade` also keeps its scroll bar quiet (`data-scroll-bar="quiet"`, below): the fade is
+ * what says that more waits.
  */
 @property --scroll-fade-start {
   syntax: "<length>";
@@ -59,5 +62,37 @@
      must not fade: the end goes without its fade until the bar leaves. */
   [data-scroll-fade="y"]:has([data-slot="save-bar"][data-open]) {
     --scroll-fade-end: 0px;
+  }
+
+  /* A quiet bar: thin, and its thumb is drawn only while the pointer is over the box, the
+     keyboard's focus is in it, or it scrolls (`data-scrolling`, which `useScrollEdges` keeps
+     until 600ms after the last scroll). A click that leaves the focus on a row does not keep it
+     standing. The colour switches, since not every engine animates `scrollbar-color`; the
+     thumb has the colour of a code block's. No `scrollbar-gutter`: a box whose content fits
+     keeps its whole width. A caller's `[scrollbar-width:none]` or `[scrollbar-color:auto]`
+     wins, being a utility. Forced colours draw the system's bar. */
+  [data-scroll-bar="quiet"] {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    &:is(:focus-visible, :has(:focus-visible), [data-scrolling]) {
+      scrollbar-color: var(--lf-line) transparent;
+    }
+    @media (hover: hover) {
+      &:hover {
+        scrollbar-color: var(--lf-line) transparent;
+      }
+    }
+    @media (forced-colors: active) {
+      &,
+      &:is(:hover, :focus-visible, :has(:focus-visible), [data-scrolling]) {
+        scrollbar-color: auto;
+      }
+    }
+  }
+  /* `scrollbar-color` is inherited: a box that scrolls inside a quiet one (a textarea that has
+     grown to its cap in a pane) keeps its own bar. No specificity, so a quiet box inside still
+     wins. */
+  :where([data-scroll-bar="quiet"] > *) {
+    scrollbar-color: auto;
   }
 }

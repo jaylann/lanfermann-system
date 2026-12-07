@@ -7,6 +7,38 @@ export type ScrollEdgesOptions = {
   focusable?: boolean;
 };
 
+/** How long a box still counts as scrolling after its last scroll event, in ms. */
+export const SCROLLING_HOLD = 600;
+
+/**
+ * Says on `element` that it scrolls: `data-scrolling` from the first `mark` until `hold` ms have
+ * passed without another. Call `mark` on every scroll event and `stop` when the box is let go.
+ * Each mark starts the one timer again; the attribute is written only when it comes and goes,
+ * so a run of scroll events touches the element's style once.
+ */
+export function scrollingFlag(
+  element: { dataset: DOMStringMap },
+  hold: number = SCROLLING_HOLD,
+): { mark: () => void; stop: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    timer = undefined;
+    delete element.dataset.scrolling;
+  };
+  return {
+    mark() {
+      if (timer === undefined) element.dataset.scrolling = "";
+      else clearTimeout(timer);
+      timer = setTimeout(settle, hold);
+    },
+    stop() {
+      if (timer === undefined) return;
+      clearTimeout(timer);
+      settle();
+    },
+  };
+}
+
 /**
  * Says on a box that scrolls which of its ends has more to show: `data-overflow` holds `start`,
  * `end`, both, or is absent. The stylesheet fades those edges (scroll-fade.css) once the box
@@ -23,6 +55,9 @@ export type ScrollEdgesOptions = {
  * that holds nothing focusable, and one whose content fits is passed over. A box that stops
  * scrolling while it holds the focus keeps it, and leaves the order once the focus has moved on.
  * Give that box no `tabIndex` of its own.
+ *
+ * While the box scrolls, and until 600ms after its last scroll, it carries `data-scrolling`, so
+ * a quiet scroll bar can show itself (`data-scroll-bar="quiet"`, scroll-fade.css).
  */
 export function useScrollEdges(
   ref: RefObject<HTMLElement | null>,
@@ -56,8 +91,13 @@ export function useScrollEdges(
     const schedule = () => {
       frame ||= requestAnimationFrame(update);
     };
+    const scrolling = scrollingFlag(scroller);
+    const scrolled = () => {
+      scrolling.mark();
+      schedule();
+    };
     update();
-    scroller.addEventListener("scroll", schedule, { passive: true });
+    scroller.addEventListener("scroll", scrolled, { passive: true });
     // A box that stopped scrolling while it held the focus leaves the order when the focus does.
     if (focusable) scroller.addEventListener("blur", schedule);
     // The box, and what it holds: the overflow changes when either changes its size.
@@ -74,7 +114,8 @@ export function useScrollEdges(
     joined.observe(scroller, { childList: true });
     return () => {
       cancelAnimationFrame(frame);
-      scroller.removeEventListener("scroll", schedule);
+      scrolling.stop();
+      scroller.removeEventListener("scroll", scrolled);
       scroller.removeEventListener("blur", schedule);
       observer.disconnect();
       joined.disconnect();

@@ -261,6 +261,7 @@ story `Patterns/Specimen`.
 | Colour swatch             | A `ColorSwatch` is a socket at rest, as a `Radio` is: a flat disc of the colour lies 3px inside a socket ring and comes closer under the pointer. Chosen, it fills the ring and rises into a fitting of its own colour, lit from above, its edge and shadow mixed from the colour, on the same `seat` spring (`depth-swatch` / `depth-swatch-chosen`; the gloss fades in on a layer of its own, since a gradient cannot ease), with a tick in black or white, whichever reads on the colour. Justin, 2026-11-28, a middle way between the two cuts built side by side: the socket for every swatch (Fassung), and a raised fitting for every swatch (Erhaben), which beside a `Radio` and a `Button` read as eight more buttons. `look` is gone. A hairline inside the disc keeps white on Paper and black on a dark ground.                              | Claude, 2026-11-28; Justin confirmed 2026-11-28        |
 | Save bar cut              | A `SaveBar` is cut like the `ActionBar`: a key that floats (`depth-dock`), 12px above the foot of the box that scrolls, as wide as the form and on the pane's own ground. The words stand at the start, Discard (quiet) and Save (primary) at the end, and on a phone the keys wrap under the words. `variant="band"` is the hub's flat strip across the foot under a hairline, on the card's surface. Not taken: the dock on Ink, as the `ActionBar` speaks.                                                                                                                                                                                                                                                                                                                                                                                             | Claude, 2026-12-03; pending Justin                     |
 | Save bar strings          | The German defaults of a `SaveBar`: „Ungespeicherte Änderungen“, „Verwerfen“ and „Speichern“ (English: Unsaved changes, Discard, Save), as the hub's alerts say them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Claude, 2026-12-03; pending Justin                     |
+| Quiet scroll bar          | A `ScrollFade`'s bar is thin, its thumb clear at rest and drawn in the line colour (a code block's thin bar) while the pointer is over the box, the keyboard is in it, or it scrolls and for 600ms after. A click that leaves the focus on a row does not keep it drawn. The fade says that more waits; the bar is a handle for the pointer. No gutter is kept, so a box that fits has its whole width; forced colours draw the system's bar. Not taken: no bar at all (the pointer loses its handle), the system's bar as it was (it stood there in full beside a fade that already said more waits), and Base UI's `ScrollArea` (a drawn bar for a box the kit does not fade; here the native bar is only styled).                                                                                                                                      | Claude, 2026-12-03; pending Justin                     |
 | Thumbnail fit             | A `FileThumb` shows the whole picture inside its square (`contain`), so a logo keeps its edges, and a see-through one lies on the checker across the whole square, the bands beside the picture too. `fit="cover"` fills the square, for a list of photos. The tiles keep the checker behind the drawn picture only ("See-through pictures").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Justin, 2026-11-28                                     |
 | App frame preview         | `AppFramePreview` (hub#959 asks for a preview of an app frame; not `AppShellPreview`, as it draws no `AppShell`) is the app drawn 800px wide and scaled to its width, at 16:10: the sidebar 30% (open) or 6% (rail) on the same ground behind a hairline, as the kit's `Sidebar` stands (the hub's `Thumbnail` had a `surface-quiet` one), rows of a 16px block and a name bar, the current on the tint; beside it a title bar and a card with a hairline edge, no shadow, one accent bar and two in `line`. 8px corners, its ground's `line` edge. Brand and mark are drawn at the real header's size and shrink with the rest; a bar and a block stand in without them. Pending Justin: at 320px a 20px wordmark comes out about 8px tall, so a project's wordmark is judged in the real-size sidebar the hub's `SidebarPreview` draws, not here.       | Claude, 2026-12-03; pending Justin                     |
 | Wrapped code indent       | A line of code that breaks goes on under its own indent and 2ch further, as an editor wraps it, so the rest of an indented attribute does not read as a line of its own (#139). A line without indent hangs by 2ch as well. Justin kept it after seeing the three side by side. Not taken: the indent alone (VS Code's default) or one indent step; the hang stays `--code-hang` on the block.                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Justin, 2026-12-03                                     |
@@ -274,6 +275,8 @@ story `Patterns/Specimen`.
 | Search words              | The German defaults stand as built: „Suchen“, „gefunden“, „Treffer“, „Zuletzt gesucht“, „Filter“, „Suche öffnen“, „Eingabe leeren“ (the words go, the filters stay), „Suche aufheben“ (everything goes), „Aktive Filter“, „Schnellfilter“.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Justin, 2026-12-04                                     |
 | Docked together           | A `SearchDock` and an `ActionBar` at once stand in a `DockStack`, 12px apart, the search above; the toasts stand above both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | default, to be looked at (Claude, 2026-12-04)          |
 | Records                   | A `DatabaseView` is Notion's list and board in the kit's matter: rows on their own as a panel, cards on the bevel as handled parts, a status in the ring-to-disc mark, option colours as a dot by default (`Look chips` in `Components/DatabaseView`). A carried card is a copy over the page that leans with its speed and lands with it; the place it will land in is a sunken socket. Still open, each built as a switch: chip dot or wash, column plain or tinted, card bevel or flat, lean or none, socket or gap or line, rows plain or with hairlines, landing on `seat` or `settle` (`Look …` and `Feel`).                                                                                                                                                                                                                                        | Claude, 2026-12-04; pending Justin                     |
+| Locale words of 5 Dec     | Settled on the recommended option of the review board (lanfermann-system#198, for hub#954). A trail's name is "Path" in English, as „Pfad“ in German. A `Combobox`'s clear key says „Auswahl aufheben“, as an `ActionBar`'s does: nothing is deleted. Under a minute a relative time says the locale table's `relativeTime.justNow` and `relativeTime.soon` („gerade eben“, „gleich“; "just now", "soon" instead of `Intl`'s "now" both ways), so a page needs no words of its own for it. Not taken: „Auswahl löschen“ for both keys, "in a moment" for soon.                                                                                                                                                                                                                                                                                            | Justin, 2026-12-07, recommended option of #198         |
+| Field errors              | The errors of the date, date range, time and colour fields speak as the rest of the kit does, informal and without „Bitte“: „Gib ein Datum ein, zum Beispiel 30.11.2026.“, „Wähle eine Uhrzeit zwischen 08:00 und 18:00.“ (lanfermann-system#198). In English only the colour field's error had a "Please", and lost it. Not taken: „Bitte gib …“.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Justin, 2026-12-07, recommended option of #198         |
 | Plain transitions         | Every transition runs on a spring of the table. The 25 that ran on a fixed `ease-out` of 150 to 300ms (a colour under the pointer, a chosen label's colour, a drawn tick, a `Switch`'s track, a scrim, the late fade-in of a `SkeletonGroup`) and three written out in CSS (a `Steps` name's colour, its tick drawn in, a toast stack's height) run on `snap`, the spring of hover and press: no bounce, done to the eye after 120ms. Chosen over keeping them and over a new `tint` spring, which would look done 30ms later. Still plain, each on a curve or a length no spring has: the glow of a changed code line (900ms), a thrown `Drawer` (as long as the throw says), the tick of a copy and a chart drawing itself in on load. A test keeps it so (`plain-transitions.test.ts`).                                                                | Claude, 2026-12-07 (#198, option B); pending Justin    |
 
 ## Colour
@@ -485,7 +488,11 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   before React writes the change and played after it), so nothing is laid out while they move,
   and a glide that is still running is taken up from where it stands. What React only moves (a
   new sort) glides and does not fade in again. Under reduced motion they stand in their new
-  places at once; the fades stay. The box's own height changes at once.
+  places at once; the fades stay. The box's own height changes at once. A row carries the line
+  under it: a table draws its lines where the rows are laid out, so a moved row's text slid
+  through lines that stood still (#170). In a live body each row's cells draw the line at
+  its foot instead, and it glides and fades with the row, one pixel higher than a plain table's
+  (Claude, 2026-12-03; settled 2026-12-07 with #198's recommended option A, live bodies only: the other way was every table drawing its lines so).
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and
@@ -501,7 +508,8 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   written at once, everything glides on from where it is seen, and the copy flies into the
   card's new place on `seat` with the speed it was let go at. Escape, a lost pointer or a
   hidden page send it home the same way. Chosen cards travel as a stack with their count. A
-  finger that holds a card and lets go without moving gets the card's menu. Under reduced
+  finger that holds a card and lets go without moving gets the card's menu; the menu's own long
+  press stays only where the board lifts nothing, as on the selection mark. Under reduced
   motion nothing leans, rises or flies: the copy goes and the card stands in its place.
 - **A figure rolls.** A `RollingNumber` moves each digit as a column of the ten digits, and every
   column rolls the way the number moves: 9 goes forward into 0 like an odometer, and a change
@@ -576,6 +584,25 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   (`color`, one of the six or `muted`) and wears it in every chart, wherever it stands, so the
   colour, the symbol and the legend agree; it wins over `tone`. A chart names all of its
   series or none. Text on the muted fill is `--lf-on-series-muted`.
+- **In forced colours a mark says what it becomes.** A contrast theme paints every background in
+  the system's ground, so a filled mark would be gone. The one series of a chart, and a mark
+  whose length or place says it all, is the system's text colour (`CanvasText`). What is context
+  (a period to compare with, the value before, a line of the axis) is its grey (`GrayText`),
+  and what the pointer or the keyboard is on its highlight (`Highlight`), the pointer's dot on
+  a line too, as the ring that parts it from the line is gone. Marks told apart by colour
+  (series, parts, states, heat steps) keep their own, as no system colour carries six, and take
+  a 1px edge of the text colour inside their box, so the shape reads on any ground; their
+  swatches in a legend and a readout do the same. Where an edge all round would be all of a
+  thin mark, it takes only the part that says something: a `BarChart`'s column is edged at
+  its value's end (the room between columns parts them), a `Tracker`'s cells stand between two
+  rules, above and below. A fill in a trough (`Meter`, `BarList`, `Funnel`) is the highlight,
+  as a `Progress` is, and a `Funnel`'s step before the grey; a `BarList`'s wash, which the name
+  stands on, is only an edge in the highlight, as the name would not be read on it. The recipes
+  are in `internal/chart/forced-colors.ts`; the fill in a trough is in `internal/trough.ts`, a
+  `Meter`'s fill and the custom properties a chart sets for its parts are in the component, and
+  a `Sankey`'s are a block in `sankey.css`. A test builds these classes with Tailwind and holds
+  each to what it must make, and reads the `Sankey`'s block. Nothing changes where colours are
+  not forced (Claude, 2026-12-04; pending Justin).
 - **An axis writes what its lines need.** The lines of a value axis decide their decimals
   together, from how they are written: compact, with as many decimals as the longest of them
   needs (a quarter step reads „0,25 $“, a step of 2,5 „2,5“, a quarter of a million „1,25
@@ -631,7 +658,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
   name. The scale runs 4px inside the track's round ends, so the value's cap sits in the
   track's end, centred on the same point; each band ends round, as the track does (Justin,
-  2026-11-21).
+  2026-11-21). In forced colours, which drop every wash, the track keeps an edge in `GrayText`,
+  the goal is a tick in `CanvasText` and each band ends in a thin `GrayText` line (Claude,
+  2026-12-05; pending Justin).
 - `Waterfall` is how a result is built from gains and losses: each step a column floating from
   the running sum, a total standing from zero, a hairline carrying the sum from the side of
   one to the side of the next. Under each column its name and its change with the sign; a name
@@ -975,7 +1004,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   every ground; a face and a border belong on a box around it. What takes the keyboard focus
   inside is scrolled clear of the fade. With `focusable` the box is a stop for the keyboard
   exactly while it has something to scroll, for a box with nothing focusable inside whose name
-  is already on a part around it.
+  is already on a part around it. It scrolls along its axis only and clips the other, so what
+  spills a few pixels to the side (a halo, a row the bar has made narrower) brings no second
+  bar; a focus outline at its sides needs padding inside, since a scrolling box clips at its
+  padding whatever `overflow-clip-margin` says. Its bar is quiet: thin, the thumb drawn only
+  while the pointer is over the box, the keyboard is in it, or it scrolls (`data-scrolling`,
+  which `useScrollEdges` keeps until 600ms after the last scroll).
 - **Shimmer** is a line of text that names work in progress. The text is muted and the light
   that passes through it is the ground's text colour, so it is a sign of life and not a glare;
   between two passes the line rests. Under reduced motion it breathes like the spinner.
@@ -1359,7 +1393,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   choice out of a few views stays a `SegmentedControl`. A **Toolbar** is a flat tray of such
   keys: one stop for Tab, the arrows between its controls. A key in it that shows only a
   symbol says its name in a tooltip, with its shortcut after it („Fett ⌘ B“); once one has
-  shown, its neighbours open at once.
+  shown, its neighbours open at once. In forced colours, which drop the pressed recipe, a key
+  that is on fills with the system's selection colours (`Highlight`), as a `Switch` does
+  (Claude, 2026-12-05; pending Justin).
 
 - **Message** is one message of a conversation with an assistant. The answer is read, so it is
   prose on the page: no bubble, no avatar, about 42rem wide. The person's own words are set off
@@ -1595,7 +1631,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   the next. Alt and the arrows move a record, also into the next group or column, and its menu
   moves it to the top of another. Every change shows at once and is handed to the page with its
   neighbours, for a server's rank; it stays laid over the page's records until they show it, and
-  one the page refuses goes back and is said so. A page composes it from its parts:
+  one the page refuses goes back and is said so. In a phone's window the search keeps at least
+  11rem: where its row leaves it less it goes to the next row, „Neu“ beside it, or alone at that
+  row's end where the search took the rest of its row (Claude, 2026-12-05; pending Justin).
+  A page composes it from its parts:
   `DatabaseViewToolbar` (with `DatabaseViewSwitch`, `DatabaseViewFilter`, `DatabaseViewSort`,
   `DatabaseViewOptions`, `DatabaseViewSearch`, `DatabaseViewNew` and a
   `DatabaseViewToolbarSpacer` between them), `DatabaseViewContent` (the view that is shown, a

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
@@ -441,6 +441,130 @@ export const Cancelled: Story = {
   },
 };
 
+const finger = { pointerId: 2, pointerType: "touch", button: 0, isPrimary: true };
+
+/**
+ * Sends the touch event a browser sends beside a finger's pointer event. React reads the touch
+ * lists off the event, whatever its class; not every engine can build a `Touch` on a desktop, so
+ * the lists are set on a plain event.
+ */
+function touch(
+  type: "touchstart" | "touchend",
+  target: Element,
+  at: { clientX: number; clientY: number },
+) {
+  const point = { identifier: finger.pointerId, target, ...at };
+  const down = type === "touchstart" ? [point] : [];
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: down },
+    targetTouches: { value: down },
+    changedTouches: { value: [point] },
+  });
+  target.dispatchEvent(event);
+}
+
+/**
+ * A finger held on a card: the board lifts it, and no menu opens while it is held. Let go
+ * without moving, the card's menu opens. On the card's mark, which lifts nothing, the menu's own
+ * long press stays.
+ */
+export const LongPress: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
+    const mark = card?.querySelector<HTMLElement>("[data-selection-toggle]");
+    if (!card || !mark) throw new Error("The board has no card a3 with its mark.");
+    const menu = () => document.querySelector('[data-slot="context-menu-content"]');
+    // Past the board's long press (300 ms) and the menu's own (500 ms). This wait is what catches
+    // a menu opened beside the lifted card: held for less than 500 ms, the test would not see it.
+    const hold = () => new Promise((resolve) => setTimeout(resolve, 600));
+    const box = card.getBoundingClientRect();
+    const at = { clientX: box.left + 30, clientY: box.top + 16 };
+    await step("held without moving, the card is lifted and no menu opens", async () => {
+      await fireEvent.pointerDown(card, { ...finger, ...at, buttons: 1 });
+      touch("touchstart", card, at);
+      await hold();
+      await expect(card).toHaveAttribute("data-carried");
+      await expect(menu()).toBeNull();
+    });
+    await step("let go without moving, the card's menu opens", async () => {
+      await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
+      touch("touchend", card, at);
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await expect(card).toHaveAttribute("data-popup-open");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    });
+    await step("held on the mark, the menu opens by its own long press", async () => {
+      const dot = mark.getBoundingClientRect();
+      const on = { clientX: dot.left + dot.width / 2, clientY: dot.top + dot.height / 2 };
+      await fireEvent.pointerDown(mark, { ...finger, ...on, buttons: 1 });
+      touch("touchstart", mark, on);
+      // Base UI's long press, on a 500 ms timer.
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await expect(card).not.toHaveAttribute("data-carried");
+      await fireEvent.pointerUp(mark, { ...finger, ...on, buttons: 0 });
+      touch("touchend", mark, on);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+    });
+  },
+};
+
+/** The board of `AfterLoading`: drawn while its records load, which arrive a moment later. */
+function Arriving() {
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const arrived = setTimeout(() => setLoading(false), 200);
+    return () => clearTimeout(arrived);
+  }, []);
+  return <Demo loading={loading} />;
+}
+
+/**
+ * A board drawn while its records load, as one that fetches them is. Once they are there, a
+ * finger held on a card lifts it, and let go without moving, opens its menu.
+ */
+export const AfterLoading: Story = {
+  render: () => <Arriving />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const menu = () => document.querySelector('[data-slot="context-menu-content"]');
+    const card = await waitFor(
+      () => {
+        const found = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
+        if (!found) throw new Error("The records have not arrived.");
+        return found;
+      },
+      { timeout: 2000 },
+    );
+    // React sets the board up in an effect, in a task after the one that draws the cards.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const box = card.getBoundingClientRect();
+    const at = { clientX: box.left + 30, clientY: box.top + 16 };
+    await step("a finger held on a card lifts it, and no menu opens", async () => {
+      // The touch before its pointer, as `LongPress` sends them the other way round: engines
+      // differ, and the menu's long press has to stand aside in either order.
+      touch("touchstart", card, at);
+      await fireEvent.pointerDown(card, { ...finger, ...at, buttons: 1 });
+      await expect(card).toHaveAttribute("data-pressing");
+      // Past the board's long press (300 ms) and the menu's own (500 ms), as in `LongPress`.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await expect(card).toHaveAttribute("data-carried");
+      await expect(menu()).toBeNull();
+    });
+    await step("let go without moving, the card's menu opens", async () => {
+      await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
+      touch("touchend", card, at);
+      await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+    });
+  },
+};
+
 /** „Neu“ under a column writes a card in place; Enter makes it and opens the next one. */
 export const QuickAdd: Story = {
   render: () => <Demo view="liste" onChange={changes} />,
@@ -575,6 +699,95 @@ export const Stack: Story = {
     const change = changes.mock.calls[0]?.[0] as DatabaseChange;
     await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
     await expect(change.type === "move" && change.group?.value).toBe("abnahme");
+  },
+};
+
+/** How far `part` reaches past the right edge of `box`, in px (0 or less: it stands inside). */
+const pastRight = (part: Element, box: Element) =>
+  part.getBoundingClientRect().right - box.getBoundingClientRect().right;
+
+/** The first part in `root` that matches, or the test ends there, saying what is missing. */
+function partOf(root: Element, selector: string): HTMLElement {
+  const part = root.querySelector<HTMLElement>(selector);
+  if (!part) throw new Error(`Nothing matches ${selector}`);
+  return part;
+}
+
+/**
+ * The toolbar on a phone, as a test (it runs at a phone's width, with a finger's targets on):
+ * the search goes to a row that has room for it, its parts stand inside it, and nothing makes
+ * the page scroll sideways. The view stands inside a page's 16px margin, as an app carries it:
+ * the test runner draws a story without Storybook's padding, and a finger's target reaches 4px
+ * past a key that stands at the window's very edge.
+ */
+export const PhoneToolbar: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => (
+    // Turns the targets on without a touch device (touch.css): they reach past their keys.
+    <div data-pointer="coarse" className="px-4">
+      <Demo view="liste" />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const field = partOf(canvasElement, '[data-slot="search-field"]');
+
+    await step("the search is as wide as in a wide window, or wider", async () => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      await expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(11 * rem - 0.5);
+    });
+
+    await step("its symbol, its text and its clearing key stand inside it", async () => {
+      for (const part of field.children) {
+        await expect(pastRight(part, field)).toBeLessThanOrEqual(0.5);
+      }
+    });
+
+    await step("„Neu“ stands on the search's row, at its end", async () => {
+      const toolbar = partOf(canvasElement, '[data-slot="database-view-toolbar"]');
+      const add = within(toolbar).getByRole("button", { name: "Neu" });
+      const [box, row] = [add.getBoundingClientRect(), field.getBoundingClientRect()];
+      await expect(Math.abs(box.top + box.height / 2 - (row.top + row.height / 2))).toBeLessThan(1);
+      await expect(box.left).toBeGreaterThan(row.right - 0.5);
+    });
+
+    await step("the page does not scroll sideways", async () => {
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+  },
+};
+
+/**
+ * A list in a column narrower than a group's header, as a test: the group's name gives way and
+ * is cut, and the keys after it stay inside the list.
+ */
+export const NarrowGroupHeader: Story = {
+  render: () => (
+    <div className="w-48">
+      <Demo view="liste" />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const list = partOf(canvasElement, '[data-slot="database-view-list"]');
+    const headers = [
+      ...list.querySelectorAll<HTMLElement>('[data-slot="database-view-group"] > [role="row"]'),
+    ];
+    await expect(headers.length).toBeGreaterThan(0);
+
+    await step("the keys of every group stand inside the list", async () => {
+      for (const header of headers) {
+        for (const key of header.querySelectorAll("button")) {
+          await expect(pastRight(key, list)).toBeLessThanOrEqual(0.5);
+        }
+      }
+    });
+
+    await step("a long name is cut with an ellipsis", async () => {
+      const name = headers
+        .map((header) => within(header).queryByText("Abgeschlossen"))
+        .find((part) => part !== null);
+      if (!name) throw new Error("No group is called „Abgeschlossen“");
+      await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    });
   },
 };
 

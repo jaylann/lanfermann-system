@@ -52,9 +52,7 @@ export const Invalid: Story = {
     <Field invalid className="w-72">
       <FieldLabel>Farbe des Codes</FieldLabel>
       <ColorField {...args} aria-label={undefined} className="w-44" defaultValue="#5b4fcf" />
-      <FieldError match>
-        Bitte geben Sie eine Farbe als Hex-Wert ein, zum Beispiel #5b4fcf.
-      </FieldError>
+      <FieldError match>Gib eine Farbe als Hex-Wert ein, zum Beispiel #5b4fcf.</FieldError>
     </Field>
   ),
 };
@@ -228,7 +226,7 @@ export const Keyboard: Story = {
       await expect(value).toHaveTextContent("leer");
       await expect(swatch()).toBe("#00aaff");
       await waitFor(() =>
-        expect(canvas.getByText(/Bitte geben Sie eine Farbe als Hex-Wert ein/)).toBeVisible(),
+        expect(canvas.getByText(/Gib eine Farbe als Hex-Wert ein/)).toBeVisible(),
       );
     });
 
@@ -237,9 +235,7 @@ export const Keyboard: Story = {
       await userEvent.type(input, "13121c");
       await expect(input).not.toHaveAttribute("aria-invalid");
       await expect(value).toHaveTextContent("#13121c");
-      await waitFor(() =>
-        expect(canvas.queryByText(/Bitte geben Sie eine Farbe/)).not.toBeInTheDocument(),
-      );
+      await waitFor(() => expect(canvas.queryByText(/Gib eine Farbe/)).not.toBeInTheDocument());
     });
 
     await step("an emptied field reports nothing and shows an open socket", async () => {

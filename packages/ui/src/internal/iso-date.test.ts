@@ -249,14 +249,12 @@ describe("ranges as they travel and as they are read", () => {
   it("says why a day lies outside the limits", () => {
     expect(outsideLimits("2026-11-20", "2026-11-14", "2026-12-31")).toBeUndefined();
     expect(outsideLimits("2026-11-20")).toBeUndefined();
-    expect(outsideLimits("2026-11-01", "2026-11-14")).toBe(
-      "Bitte wählen Sie ein Datum ab dem 14.11.2026.",
-    );
+    expect(outsideLimits("2026-11-01", "2026-11-14")).toBe("Wähle ein Datum ab dem 14.11.2026.");
     expect(outsideLimits("2027-01-01", undefined, "2026-12-31")).toBe(
-      "Bitte wählen Sie ein Datum bis zum 31.12.2026.",
+      "Wähle ein Datum bis zum 31.12.2026.",
     );
     expect(outsideLimits("2027-01-01", "2026-11-14", "2026-12-31")).toBe(
-      "Bitte wählen Sie ein Datum zwischen dem 14.11.2026 und dem 31.12.2026.",
+      "Wähle ein Datum zwischen dem 14.11.2026 und dem 31.12.2026.",
     );
   });
 });

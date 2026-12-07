@@ -25,6 +25,28 @@ const pressedLook = {
   quiet: "text-fg-muted hover:text-fg data-pressed:bg-hover data-pressed:text-fg",
 } as const;
 
+/**
+ * Forced colours drop the pressed colour, the wash and the shade, which are all a key has to
+ * say that it is on. There a key that is on is filled with the system's selection colours, as
+ * a `Switch` is; one that is on and disabled is filled with the disabled text colour, its label
+ * in the canvas colour. The selectors name both states of `data-disabled`, so they outweigh
+ * every wash a key or a caller lays on a pressed key.
+ *
+ * A pressed key takes its colours itself (`forced-color-adjust: none`, as a highlighted list row
+ * and the calendar's focused day do): Chromium otherwise lays a Canvas plate behind forced text,
+ * and the label stood in a black box on the fill. With the adjustment off the key's own gloss and
+ * shade would come back, so they go. Its focus ring is the whole outline, in the text colour: the
+ * pressed key's forced edge (`depth-pressed`, a 1px outline) comes later in the sheet than the
+ * focus ring and took its place, so a pressed key showed no focus there.
+ */
+const pressedForced = [
+  "forced-colors:not-data-disabled:data-pressed:bg-[color:Highlight] forced-colors:not-data-disabled:data-pressed:text-[color:HighlightText]",
+  "forced-colors:data-disabled:data-pressed:bg-[color:GrayText] forced-colors:data-disabled:data-pressed:text-[color:Canvas]",
+  "forced-colors:data-pressed:[forced-color-adjust:none] forced-colors:data-pressed:**:text-inherit!",
+  "forced-colors:data-pressed:bg-none! forced-colors:data-pressed:[box-shadow:none]!",
+  "forced-colors:data-pressed:focus-visible:[outline:2px_solid_CanvasText]! forced-colors:data-pressed:focus-visible:outline-offset-2!",
+].join(" ");
+
 export type ToggleProps<Value extends string = string> = Omit<
   TogglePrimitive.Props<Value>,
   "className" | "render"
@@ -66,7 +88,7 @@ export function Toggle<Value extends string = string>({
 }: ToggleProps<Value>) {
   const group = useButtonGroup();
   const inToolbar = useInToolbar();
-  const look = cn(group ? pressedLook.key : pressedLook[variant], className);
+  const look = cn(group ? pressedLook.key : pressedLook[variant], pressedForced, className);
   // The name of a square key is checked on this component's own props, and reaches the button
   // with the rest of them.
   const key = iconOnly ? (

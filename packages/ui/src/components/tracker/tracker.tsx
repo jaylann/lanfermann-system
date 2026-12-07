@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { Icon } from "@/components/icon/icon";
+import { forcedStripCell } from "@/internal/chart/forced-colors";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { inferInterval, pointLabel, type TimeValue, toTime } from "@/internal/chart/time";
 import { statusIcons, statusIconTone } from "@/internal/status-icon";
@@ -241,6 +242,8 @@ export function Tracker({
               "h-full min-w-0 flex-1 transition-opacity spring-snap",
               dense ? "rounded-[1.5px]" : count <= 30 ? "rounded-[3px]" : "rounded-[2px]",
               fills[item.status],
+              // In forced colours it keeps its status colour between two rules.
+              forcedStripCell,
               // While one cell is read, the others step back.
               "group-data-[active]/tracker:not-data-[current]:opacity-45",
               drawIn && "chart-cell-in",
