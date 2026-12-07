@@ -47,6 +47,12 @@ export {
   type MessageAttachmentsProps,
 } from "./components/attachment/attachment";
 export { type FileKind, kindOf } from "./components/attachment/kinds";
+export {
+  AudioPlayer,
+  type AudioPlayerHandle,
+  type AudioPlayerProps,
+  type AudioPlayerWords,
+} from "./components/audio-player/audio-player";
 export { Avatar, AvatarFallback, AvatarImage, type AvatarProps } from "./components/avatar/avatar";
 export { AvatarGroup, type AvatarGroupProps } from "./components/avatar-group/avatar-group";
 export { type AvatarPerson, initialsOf, type Presence } from "./components/avatar-group/people";
