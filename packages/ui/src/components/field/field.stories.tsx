@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
 
 import { Input } from "@/components/input/input";
+import { InputGroup, InputGroupAddon } from "@/components/input-group/input-group";
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "./field";
 
@@ -33,6 +35,65 @@ export const Invalid: Story = {
       <FieldError match>Bitte geben Sie eine vollständige E-Mail-Adresse ein.</FieldError>
     </Field>
   ),
+};
+
+/**
+ * The width of the halo around an invalid field: the spread of its last shadow layer, in px
+ * (`--shadow-field-invalid` ends with the halo's layer; Tailwind puts the inset shadow first).
+ */
+const haloSpread = (element: Element): string =>
+  getComputedStyle(element)
+    .boxShadow.split(/,(?![^(]*\))/)
+    .at(-1)
+    ?.trim()
+    .split(" ")
+    .at(-1) ?? "";
+
+/**
+ * The focus in an invalid field, as a test (kit#192): at rest only the danger edge, and the
+ * danger halo opens with the keyboard's focus, on a plain input and on a field built as a shell.
+ */
+export const InvalidFocus: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col gap-5">
+      <Field invalid>
+        <FieldLabel>E-Mail-Adresse</FieldLabel>
+        <Input type="email" defaultValue="max@schreinerei" />
+        <FieldError match>Bitte geben Sie eine vollständige E-Mail-Adresse ein.</FieldError>
+      </Field>
+      <Field invalid>
+        <FieldLabel>Betrag</FieldLabel>
+        <InputGroup>
+          <Input inputMode="decimal" defaultValue="0,00" />
+          <InputGroupAddon>€</InputGroupAddon>
+        </InputGroup>
+        <FieldError match>Bitte geben Sie einen Betrag über 0 € ein.</FieldError>
+      </Field>
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const email = canvas.getByRole("textbox", { name: "E-Mail-Adresse" });
+    const amount = canvas.getByRole("textbox", { name: "Betrag" });
+    const shell = amount.closest('[data-slot="input-group"]');
+    if (!shell) throw new Error("The amount's input group is missing.");
+
+    await step("at rest, neither field wears a halo", async () => {
+      await expect(haloSpread(email)).toBe("0px");
+      await expect(haloSpread(shell)).toBe("0px");
+    });
+    await step("the plain input opens its halo with the focus", async () => {
+      await userEvent.tab();
+      await expect(email).toHaveFocus();
+      await waitFor(() => expect(haloSpread(email)).toBe("4px"));
+      await expect(haloSpread(shell)).toBe("0px");
+    });
+    await step("the shell opens its halo with its input's focus, the first closes", async () => {
+      await userEvent.tab();
+      await expect(amount).toHaveFocus();
+      await waitFor(() => expect(haloSpread(shell)).toBe("4px"));
+      await waitFor(() => expect(haloSpread(email)).toBe("0px"));
+    });
+  },
 };
 
 /**

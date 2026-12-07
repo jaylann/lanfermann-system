@@ -47,7 +47,7 @@ export function Textarea({
           "placeholder:text-fg-muted placeholder:italic",
           "transition-[box-shadow,background-color] spring-snap",
           "focus:depth-field-focus focus:outline-hidden",
-          "data-invalid:depth-field-invalid data-invalid:focus:depth-field-invalid",
+          "data-invalid:depth-field-invalid data-invalid:focus:depth-field-invalid-focus data-invalid:focus:outline-hidden",
           "data-disabled:resize-none data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled",
           autoGrow && "field-sizing-content max-h-80 resize-none",
         ],

@@ -15,8 +15,9 @@
  *                                                what is handled (-chosen: one of several, taken;
  *                                                shadow-bevel-pressed under a press)
  *   Sheet    what floats temporarily             depth-floating, depth-overlay; depth-dock, a
- *                                                fitting that floats (the action bar; -focus and
- *                                                -invalid: a docked field that is typed into)
+ *                                                fitting that floats (the action bar; -focus,
+ *                                                -invalid and -invalid-focus: a docked field
+ *                                                that is typed into)
  *   Bar      the site's bar over the page        depth-bar
  *   Seam     where two sections of a site meet   depth-seam (components/seam)
  *
@@ -499,10 +500,14 @@
   --inset-shadow-trough-control: inset 0 1px 2px 0 var(--depth-trough-shade);
 
   /* Text fields: a hairline and a faint contact shadow. Focus swaps them for an accent edge and a
-     4px halo; the halo grows out of the contact shadow because the layers line up. */
+     4px halo; the halo grows out of the contact shadow because the layers line up. Invalid is the
+     same in danger: at rest only the danger edge (the halo's layer is there, 0 wide), and the
+     danger halo opens with the focus, as the accent's does (Justin, 2026-12-07, kit#192). */
   --shadow-field: 0 0 0 1px var(--depth-field-edge), 0 1px 2px 0 var(--depth-field-contact);
   --shadow-field-focus: 0 0 0 1px var(--lf-accent), 0 0 0 4px var(--depth-field-halo);
-  --shadow-field-invalid: 0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger);
+  --shadow-field-invalid: 0 0 0 1px var(--lf-danger), 0 0 0 0 var(--depth-field-halo-danger);
+  --shadow-field-invalid-focus:
+    0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger);
   --inset-shadow-field: inset 0 1px 2px 0 var(--depth-field-shade);
 
   /* Cards: softly raised. The wide layer reaches 6px down with a 16px blur: at 12px and 28px it
@@ -542,12 +547,17 @@
   /* A dock that a file hangs over, or that is typed into with `focusHalo` (a `PromptInput` with
      `surface="dock"`): its edge is the accent's and a field's halo stands around it, over the
      same float. The second layer is the halo's place, empty at rest, so the two ease into each
-     other. */
+     other. Invalid, it takes the danger edge, and the danger halo where a valid one would take
+     the accent's: with the caret in a dock that has `focusHalo`. */
   --shadow-dock-focus:
     0 0 0 1px var(--lf-accent), 0 0 0 4px var(--depth-field-halo),
     0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
     0 28px 60px -20px var(--depth-sheet-far);
   --shadow-dock-invalid:
+    0 0 0 1px var(--lf-danger), 0 0 0 0 var(--depth-field-halo-danger),
+    0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
+    0 28px 60px -20px var(--depth-sheet-far);
+  --shadow-dock-invalid-focus:
     0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger),
     0 1px 2px 0 var(--depth-surface-contact), 0 12px 28px -10px var(--depth-sheet-mid),
     0 28px 60px -20px var(--depth-sheet-far);
@@ -691,6 +701,13 @@
     outline-offset: -1px;
   }
 }
+@utility depth-field-invalid-focus {
+  @apply shadow-field-invalid-focus inset-shadow-field;
+  @media (forced-colors: active) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+}
 @utility depth-card {
   @apply shadow-card inset-shadow-card;
   /* On an app's page a card is a block of the page, not an object lifted off it: its edge and
@@ -750,6 +767,14 @@
 }
 @utility depth-dock-invalid {
   @apply shadow-dock-invalid inset-shadow-raised;
+  background-image: var(--d-face, var(--depth-surface-face));
+  @media (forced-colors: active) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+}
+@utility depth-dock-invalid-focus {
+  @apply shadow-dock-invalid-focus inset-shadow-raised;
   background-image: var(--d-face, var(--depth-surface-face));
   @media (forced-colors: active) {
     outline: 1px solid ButtonBorder;
