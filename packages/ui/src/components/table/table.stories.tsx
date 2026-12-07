@@ -22,6 +22,7 @@ import { Icon } from "@/components/icon/icon";
 import { Link } from "@/components/link/link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/menu/menu";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
+import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
 
 import {
   Table,
@@ -32,6 +33,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableSkeleton,
   TableSortButton,
 } from "./table";
 
@@ -821,6 +823,209 @@ export const LiveWithRef: Story = {
       await waitFor(() => expect(body.querySelector("[data-ended]")).not.toBeNull(), {
         timeout: 3000,
       });
+    });
+  },
+};
+
+/** When each quote was made: a column a phone has no room for. */
+const MADE: Record<(typeof QUOTES)[number]["id"], string> = {
+  "2026-0421": "21.11.2026",
+  "2026-0418": "18.11.2026",
+  "2026-0412": "12.11.2026",
+  "2026-0397": "03.11.2026",
+};
+
+/**
+ * The quotes with columns that leave where there is no room: the subject below a box of 36rem
+ * (`@xl`), the state below 28rem (`@md`), the date on a phone (`sm`). The customer and the
+ * amount always stay, and the quote's number stands under the customer.
+ */
+function FoldingQuotes({
+  id,
+  title,
+  className,
+  tableClassName,
+}: {
+  id: string;
+  title: string;
+  className?: string;
+  tableClassName?: string;
+}) {
+  return (
+    <Card className={className} data-width={id}>
+      <CardBar>
+        <Heading level={2} size="label" id={id}>
+          {title}
+        </Heading>
+      </CardBar>
+      <Table aria-labelledby={id} className={tableClassName}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Kunde</TableHead>
+            <TableHead showFrom="@xl">Leistung</TableHead>
+            <TableHead showFrom="sm">Erstellt</TableHead>
+            <TableHead showFrom="@md">Status</TableHead>
+            <TableHead numeric>Betrag</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {QUOTES.slice(0, 3).map((quote) => (
+            <TableRow key={quote.id}>
+              <TableCell className="w-full max-w-0">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium text-fg">{quote.customer}</span>
+                  <span className="text-sm text-fg-muted tabular-nums">{quote.id}</span>
+                </div>
+              </TableCell>
+              <TableCell showFrom="@xl" nowrap>
+                {quote.subject}
+              </TableCell>
+              <TableCell showFrom="sm" nowrap className="tabular-nums">
+                {MADE[quote.id]}
+              </TableCell>
+              <TableCell showFrom="@md">
+                <Badge tone={quote.state[1]} dot>
+                  {quote.state[0]}
+                </Badge>
+              </TableCell>
+              <TableCell numeric>{euro.format(quote.amount)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+function FoldingBoard() {
+  return (
+    <div className="flex w-full max-w-3xl flex-col gap-6">
+      <FoldingQuotes id="falten-breit" title="Auf der ganzen Seite" />
+      <FoldingQuotes id="falten-mittel" title="Neben einem Bereich" className="max-w-[520px]" />
+      <FoldingQuotes id="falten-schmal" title="In einer Spalte" className="max-w-[360px]" />
+    </div>
+  );
+}
+
+/**
+ * A column that matters less leaves where there is no room for it (`showFrom`). The same table
+ * in three cards: at full width every column shows; beside a pane (520px) the subject leaves
+ * (`@xl`); in a narrow column (360px) the state as well (`@md`). The table's box is the size
+ * container, so the page wraps nothing. The date goes by the screen (`sm`) and stays here.
+ */
+export const ShowFrom: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 860 } } },
+  render: () => <FoldingBoard />,
+};
+
+/**
+ * The same cards on a phone: every card is as narrow as the screen, so each keeps the customer
+ * and the amount, and the date has left with the screen (`sm`). Nothing scrolls sideways.
+ */
+export const ShowFromPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 860 } } },
+  render: () => <FoldingBoard />,
+};
+
+/** The quotes' table while it loads, with the same columns, which leave as the loaded ones do. */
+function FoldingSkeleton({ className }: { className?: string }) {
+  return (
+    <Card className={className}>
+      <TableSkeleton>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-full">Kunde</TableHead>
+            <TableHead showFrom="@xl">Leistung</TableHead>
+            <TableHead showFrom="sm">Erstellt</TableHead>
+            <TableHead showFrom="@md">Status</TableHead>
+            <TableHead numeric>Betrag</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {["w-44", "w-36", "w-52"].map((width) => (
+            <TableRow key={width}>
+              <TableCell className="w-full max-w-0">
+                <span className="flex min-w-0 flex-col">
+                  <Skeleton className={`text-control ${width}`} />
+                  <Skeleton className="w-20 text-sm" />
+                </span>
+              </TableCell>
+              <TableCell showFrom="@xl">
+                <Skeleton className="w-40" />
+              </TableCell>
+              <TableCell showFrom="sm">
+                <Skeleton className="w-20" />
+              </TableCell>
+              <TableCell showFrom="@md">
+                <Skeleton className="w-20" />
+              </TableCell>
+              <TableCell numeric>
+                <Skeleton className="ml-auto w-20" />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </TableSkeleton>
+    </Card>
+  );
+}
+
+/**
+ * Loading, the columns leave as they will when the rows arrive: all of them at full width, the
+ * subject and the state in a narrow card. Nothing jumps when the table takes the skeleton's
+ * place.
+ */
+export const ShowFromLoading: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 520 }, motion: [] } },
+  render: () => (
+    <SkeletonGroup label="Die Angebote werden geladen." className="w-full max-w-3xl">
+      <div className="flex flex-col gap-6">
+        <FoldingSkeleton />
+        <FoldingSkeleton className="max-w-[360px]" />
+      </div>
+    </SkeletonGroup>
+  ),
+};
+
+/**
+ * As a test: an `@…` column measures the table's box, not the table. A table held wider than
+ * its narrow card (`min-w-[40rem]`, it scrolls) still lets the state go, and the wide card keeps
+ * it.
+ */
+export const ShowFromMeasuresTheBox: Story = {
+  render: () => (
+    <div className="flex w-[760px] flex-col gap-6">
+      <FoldingQuotes id="messen-breit" title="Breit" />
+      <FoldingQuotes
+        id="messen-schmal"
+        title="Schmal"
+        className="w-[360px]"
+        tableClassName="min-w-[40rem]"
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const shown = (width: string, column: string) => {
+      const head = [
+        ...canvasElement.querySelectorAll<HTMLElement>(
+          `[data-width="${width}"] [data-slot="table-head"]`,
+        ),
+      ].find((cell) => cell.textContent === column);
+      if (!head) throw new Error(`no column "${column}" in "${width}"`);
+      return getComputedStyle(head).display !== "none";
+    };
+    await step("the wide card shows every column of its box", async () => {
+      await expect(shown("messen-breit", "Leistung")).toBe(true);
+      await expect(shown("messen-breit", "Status")).toBe(true);
+    });
+    await step("the narrow card lets them go, though its table is wider", async () => {
+      const table = canvasElement.querySelector<HTMLElement>(
+        '[data-width="messen-schmal"] [data-slot="table"]',
+      );
+      await expect(table?.offsetWidth).toBeGreaterThan(600);
+      await expect(shown("messen-schmal", "Leistung")).toBe(false);
+      await expect(shown("messen-schmal", "Status")).toBe(false);
+      await expect(shown("messen-schmal", "Kunde")).toBe(true);
     });
   },
 };

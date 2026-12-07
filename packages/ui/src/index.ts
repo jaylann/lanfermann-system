@@ -929,6 +929,8 @@ export {
   type TableProps,
   TableRow,
   type TableRowProps,
+  type TableShowFrom,
+  tableShowFromClass,
   TableSkeleton,
   type TableSkeletonProps,
   TableSortButton,

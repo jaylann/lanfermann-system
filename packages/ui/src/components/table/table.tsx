@@ -52,6 +52,14 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
  * Name it with `aria-label` (or `aria-labelledby`, pointing at a heading or the
  * `TableCaption`). Give the table a `min-w-*` if its columns must not squeeze.
  *
+ * A column that matters less can leave instead: `showFrom` on its `TableHead` and on each of its
+ * `TableCell`s (see `TableShowFrom`). `"sm"` to `"2xl"` go by the screen; `"@sm"` to `"@4xl"` by
+ * the table's own box, which is a size container, so the column follows the card or pane the
+ * table stands in without the page wrapping anything. Its value should then stand in another
+ * column too (a customer's city under the name), so nothing is lost on a phone. The box takes its
+ * width from where it stands, never from its columns: in a place that sizes by content (a flex
+ * row, `w-fit`), give it a width with `containerClassName`.
+ *
  * Sorting, filtering and paging are the caller's state; the table only provides the slots.
  */
 export function Table(props: TableProps) {
@@ -95,6 +103,9 @@ function TableBox({
         // would fade them with the columns.
         ruleTop,
         "rounded-xs",
+        // The box is what `@…` columns measure (`TableShowFrom`): the card or pane it stands in,
+        // not the table, which may be wider and scroll.
+        "@container",
         "has-[[data-slot=table-scroll]:focus-visible]:outline-2",
         "has-[[data-slot=table-scroll]:focus-visible]:outline-offset-2",
         "has-[[data-slot=table-scroll]:focus-visible]:outline-accent",
@@ -159,6 +170,43 @@ const stackedCell = [
   "in-data-stack:max-sm:first:font-medium in-data-stack:max-sm:first:text-fg",
   "in-data-stack:max-sm:before:block in-data-stack:max-sm:before:pb-0.5 in-data-stack:max-sm:before:text-sm in-data-stack:max-sm:before:text-fg-muted in-data-stack:max-sm:before:content-[attr(data-label)]",
 ].join(" ");
+
+/**
+ * From what width on a column shows, as Tailwind names the sizes. `"sm"` to `"2xl"` are the
+ * screen's breakpoints: `"sm"` is a column a phone folds away. `"@sm"` (24rem) to `"@4xl"` (56rem)
+ * are the width of the table's own box, which follows the card or pane it stands in as well as
+ * the screen: the choice for a table that also stands beside a pane, or in a narrow card.
+ */
+export type TableShowFrom =
+  "sm" | "md" | "lg" | "xl" | "2xl" | "@sm" | "@md" | "@lg" | "@xl" | "@2xl" | "@3xl" | "@4xl";
+
+// Whole class names, written out: an app's Tailwind finds the kit's classes by reading its built
+// JavaScript, and a name put together at runtime is never generated there.
+const showFromClasses = {
+  sm: "max-sm:hidden",
+  md: "max-md:hidden",
+  lg: "max-lg:hidden",
+  xl: "max-xl:hidden",
+  "2xl": "max-2xl:hidden",
+  "@sm": "@max-sm:hidden",
+  "@md": "@max-md:hidden",
+  "@lg": "@max-lg:hidden",
+  "@xl": "@max-xl:hidden",
+  "@2xl": "@max-2xl:hidden",
+  "@3xl": "@max-3xl:hidden",
+  "@4xl": "@max-4xl:hidden",
+} as const satisfies Record<TableShowFrom, string>;
+
+/**
+ * The class that hides a part below `showFrom`, or nothing without one. `TableHead` and
+ * `TableCell` apply it themselves (`showFrom`); this is for what they do not cover: a span inside
+ * a cell that only a wide table has room for, or a cell of a list that is no `Table`. An `@…`
+ * size then measures the nearest `@container` above it, which inside a `Table` is the table's
+ * box. Server-safe.
+ */
+export function tableShowFromClass(showFrom: TableShowFrom | undefined): string | undefined {
+  return showFrom === undefined ? undefined : showFromClasses[showFrom];
+}
 
 /** A line under the table that says what it shows, or where its numbers come from. */
 export function TableCaption({ className, ...props }: ComponentProps<"caption">) {
@@ -280,10 +328,18 @@ export type TableHeadProps = ComponentProps<"th"> & {
   numeric?: boolean;
   /** How the table is sorted by this column, for assistive tech. Use with a `TableSortButton`. */
   sort?: "ascending" | "descending" | "none";
+  /** From what width on the column shows. Give each of its cells the same (`TableShowFrom`). */
+  showFrom?: TableShowFrom;
 };
 
 /** A column heading: small and muted, so the rows are what is read. */
-export function TableHead({ className, numeric: isNumeric, sort, ...props }: TableHeadProps) {
+export function TableHead({
+  className,
+  numeric: isNumeric,
+  sort,
+  showFrom,
+  ...props
+}: TableHeadProps) {
   return (
     <th
       data-slot="table-head"
@@ -299,6 +355,7 @@ export function TableHead({ className, numeric: isNumeric, sort, ...props }: Tab
         // A column name over sentences stands at the top as well, in its own small line.
         "in-data-[content=text]:pb-2 in-data-[content=text]:align-bottom",
         isNumeric && "text-right",
+        tableShowFromClass(showFrom),
         className,
       )}
       {...props}
@@ -313,6 +370,8 @@ export type TableCellProps = ComponentProps<"td"> & {
   label?: string;
   /** Kept on one line, like a name in code that must not break. A stacked table still wraps it. */
   nowrap?: boolean;
+  /** From what width on the cell shows: its column's `showFrom` (`TableShowFrom`). */
+  showFrom?: TableShowFrom;
 };
 
 export function TableCell({
@@ -320,8 +379,13 @@ export function TableCell({
   numeric: isNumeric,
   label,
   nowrap = false,
+  showFrom,
   ...props
 }: TableCellProps) {
+  // A cell the screen hides from `sm` up is never seen stacked, which happens below `sm` only.
+  // It leaves the stacked classes out: their `block` comes later in the stylesheet than
+  // `max-sm:hidden` and would show it again. An `@…` size comes later still, and wins.
+  const stacks = showFrom === undefined || showFrom.startsWith("@");
   return (
     <td
       data-slot="table-cell"
@@ -340,7 +404,8 @@ export function TableCell({
         // A figure is what is compared: in the text colour, not the body's grey.
         isNumeric && "in-data-[content=data]:text-fg",
         nowrap && "whitespace-nowrap",
-        stackedCell,
+        stacks && stackedCell,
+        tableShowFromClass(showFrom),
         className,
       )}
       {...props}

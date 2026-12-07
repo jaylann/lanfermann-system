@@ -887,7 +887,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   or three columns of text can stack (`stack`): each row becomes a block under its first cell,
   every other cell named by its column, and the roles stay written out so it is still a table to
   assistive tech. Rows that come and go while it is read (a file browser's list) take
-  `TableBody live`: they join and leave as the tiles of a `FileGrid` do.
+  `TableBody live`: they join and leave as the tiles of a `FileGrid` do. A column that matters
+  less leaves where there is no room for it (`showFrom` on its heading and cells): by the screen
+  (`sm`, a phone folds it away) or by the table's own box (`@xl`), which is a size container, so
+  the column follows the card or pane the table stands in and the page wraps nothing. Its value
+  then stands in another column too, so nothing is lost on a phone.
 - **Dates and times** are typed the German way and read when the field is left ("30.11.",
   "301126", "14.–30.11.", "9 Uhr", "930"); they show text and submit ISO values. Text that cannot
   be read stays to be corrected, and the field says why at once. `DateField` and
