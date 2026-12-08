@@ -40,6 +40,13 @@ describe("cn", () => {
     expect(cn("text-control text-fg", "text-sm")).toBe("text-fg text-sm");
     expect(cn("text-base text-fg", "text-control")).toBe("text-fg text-control");
   });
+
+  it("keeps a leading-* before a font size, as Tailwind v4's CSS does", () => {
+    expect(cn("leading-snug", "text-lg")).toBe("leading-snug text-lg");
+    expect(cn("leading-snug", "text-control")).toBe("leading-snug text-control");
+    expect(cn("leading-snug", "text-lg/7")).toBe("text-lg/7");
+    expect(cn("text-lg", "leading-tight")).toBe("text-lg leading-tight");
+  });
 });
 
 describe("mergeClassName", () => {
