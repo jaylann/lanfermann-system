@@ -456,6 +456,10 @@ const german = {
     /** What the scrubber says it stands at: „0:42 von 3:10“. */
     at: (now: string, total: string) => `${now} von ${total}`,
   },
+  audioPlayer: {
+    /** Under the bar, when the browser cannot load or play the clip. */
+    failed: "Die Aufnahme lässt sich nicht abspielen.",
+  },
   parameterList: {
     required: "erforderlich",
     optional: "optional",
@@ -997,6 +1001,9 @@ export const en: Messages = {
     skip: "Skip idle time",
     position: "Playback position",
     at: (now, total) => `${now} of ${total}`,
+  },
+  audioPlayer: {
+    failed: "The recording cannot be played.",
   },
   parameterList: {
     required: "required",

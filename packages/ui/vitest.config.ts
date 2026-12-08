@@ -59,7 +59,15 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright({
-              launchOptions: engine === "chrome" ? { channel: "chrome" } : {},
+              launchOptions: {
+                ...(engine === "chrome" ? { channel: "chrome" } : {}),
+                // A `play` function presses with synthetic events, which are no hand on the
+                // page: without this, Chromium refuses to start a clip (the `AudioPlayer`'s
+                // tests), muted or not, in the test's frame.
+                ...(browser === "chromium"
+                  ? { args: ["--autoplay-policy=no-user-gesture-required"] }
+                  : {}),
+              },
             }),
             instances: [{ browser }],
           },
