@@ -1,5 +1,69 @@
 # Changelog
 
+## [0.16.0](https://github.com/jaylann/lanfermann-system/compare/v0.15.0...v0.16.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** useShortcut (and useShortcuts) no longer answer while the focus is inside a dialog, alert dialog, menu or select list, keys with a command modifier included. A key that belongs to a part inside such an overlay passes `owner`; one that must answer everywhere passes `restIn: []`.
+
+### Features
+
+* **ui:** a caller's axis step, and a lone point's small disc ([#181](https://github.com/jaylann/lanfermann-system/issues/181)) ([12ac59d](https://github.com/jaylann/lanfermann-system/commit/12ac59de7740d215d39fe79fed957a9886aca52e))
+* **ui:** a locked tree row, a brand switcher row, folded places with onClick ([#178](https://github.com/jaylann/lanfermann-system/issues/178)) ([eedeb6f](https://github.com/jaylann/lanfermann-system/commit/eedeb6f37b4c5ea6508b57dd07392d3595fd1b4a))
+* **ui:** a row link, BreakAt and a pager by cursor ([#173](https://github.com/jaylann/lanfermann-system/issues/173)) ([647e9e5](https://github.com/jaylann/lanfermann-system/commit/647e9e57abaf0b12dd27dfbfe1579ecf11a6ca23))
+* **ui:** a Table's box is now its own size container (`container-type: inline-size`): a table sized by its content (a flex row without `flex-1` or a width, `w-fit`, `inline-block`, an auto grid column) collapses to 0px, so give it a width with `containerClassName`; a caller's `@…` class inside a cell now measures the table's box ([23fafe8](https://github.com/jaylann/lanfermann-system/commit/23fafe80ba2df8bc63f560f018a110b6955cf146))
+* **ui:** add AppFramePreview, a picture of the app on a ground ([#187](https://github.com/jaylann/lanfermann-system/issues/187)) ([45c52e8](https://github.com/jaylann/lanfermann-system/commit/45c52e881928fff3e313a2b85d22137eced83386))
+* **ui:** add AudioPlayer, a clip's player with a waveform ([#219](https://github.com/jaylann/lanfermann-system/issues/219)) ([4553b26](https://github.com/jaylann/lanfermann-system/commit/4553b263ec2b42b0b141e64f8ae8b69078a3d26e))
+* **ui:** add DatabaseView, records as a list and a board ([#189](https://github.com/jaylann/lanfermann-system/issues/189)) ([3315a94](https://github.com/jaylann/lanfermann-system/commit/3315a94047f534d3748c49812676f179ecfb07c6))
+* **ui:** add PlayerControls and formatClock, a player's control bar ([#186](https://github.com/jaylann/lanfermann-system/issues/186)) ([45fe6d8](https://github.com/jaylann/lanfermann-system/commit/45fe6d8fddbb37708b9a21e2d7c8b504054c28c9))
+* **ui:** add Sankey, where an amount goes ([#176](https://github.com/jaylann/lanfermann-system/issues/176)) ([e24fc9b](https://github.com/jaylann/lanfermann-system/commit/e24fc9b2f315c699b5417cb3fb281d26614cd88b))
+* **ui:** add SaveBar, the unsaved-changes bar at the foot of a form ([#185](https://github.com/jaylann/lanfermann-system/issues/185)) ([2f4913d](https://github.com/jaylann/lanfermann-system/commit/2f4913d0f5934bd3518f570f11ea602e3b408906))
+* **ui:** add SearchDock, a floating search at the window's foot ([#190](https://github.com/jaylann/lanfermann-system/issues/190)) ([d57f8db](https://github.com/jaylann/lanfermann-system/commit/d57f8db9c70e9bfdf5898f862715937f9acad947))
+* **ui:** add TextField and inline fields, word ColorField's line ([#167](https://github.com/jaylann/lanfermann-system/issues/167)) ([538596c](https://github.com/jaylann/lanfermann-system/commit/538596cd1adb4b48ac76b93dbb869fd607e07504))
+* **ui:** cancel a tile's upload, a thumb without mark, a pdf's href ([#166](https://github.com/jaylann/lanfermann-system/issues/166)) ([3378323](https://github.com/jaylann/lanfermann-system/commit/337832318bd43bef576cf599028a3776e6be4fb7))
+* **ui:** ConfirmDialog, and SegmentedControl and Select from items ([#175](https://github.com/jaylann/lanfermann-system/issues/175)) ([2e91b2b](https://github.com/jaylann/lanfermann-system/commit/2e91b2b71e444c0524722cf541c4a7686ec2d8c0))
+* **ui:** facts from a list, loading and compact stats, pane parts ([#168](https://github.com/jaylann/lanfermann-system/issues/168)) ([8793c59](https://github.com/jaylann/lanfermann-system/commit/8793c592cefe428896f774325929894fe91cfa0d))
+* **ui:** HeatGrid, and the heat scale exported ([#184](https://github.com/jaylann/lanfermann-system/issues/184)) ([084f4ca](https://github.com/jaylann/lanfermann-system/commit/084f4caa4cc21dffc143b5c2b1d68fa239df1c47))
+* **ui:** hide a table's column below a width (showFrom) ([23fafe8](https://github.com/jaylann/lanfermann-system/commit/23fafe80ba2df8bc63f560f018a110b6955cf146))
+* **ui:** MediaFrame, and Avatar with a picture and a square ([#179](https://github.com/jaylann/lanfermann-system/issues/179)) ([8c8e6b0](https://github.com/jaylann/lanfermann-system/commit/8c8e6b06ea95c801fc5453c1daeae41393931b5f))
+* **ui:** MenuEntries, a menu's rows from a list ([#183](https://github.com/jaylann/lanfermann-system/issues/183)) ([1d3a285](https://github.com/jaylann/lanfermann-system/commit/1d3a28551cd7a65fe44ec7672503a7646215cace))
+* **ui:** press, open on click and hand the focus on in useSelection ([#164](https://github.com/jaylann/lanfermann-system/issues/164)) ([61c581b](https://github.com/jaylann/lanfermann-system/commit/61c581b708df40d4cdb7efdef30cc011ccde8c37))
+* **ui:** rest shortcuts in overlays, bind keymaps, show keys in menus ([#172](https://github.com/jaylann/lanfermann-system/issues/172)) ([150ebcd](https://github.com/jaylann/lanfermann-system/commit/150ebcd63d5afb4e1d9fe30505cca4188a2affce)), closes [#156](https://github.com/jaylann/lanfermann-system/issues/156)
+* **ui:** sticky rail, grid skeleton, stat tabs by card, wrapping tabs ([#171](https://github.com/jaylann/lanfermann-system/issues/171)) ([c8d815d](https://github.com/jaylann/lanfermann-system/commit/c8d815d875a4a898f7d7f23f07f015eead3a3cbc))
+* **ui:** useNow and useActivity ([#174](https://github.com/jaylann/lanfermann-system/issues/174)) ([3e7ecb4](https://github.com/jaylann/lanfermann-system/commit/3e7ecb488403edbc8e2933f64af3acaa076325f0))
+
+
+### Bug Fixes
+
+* **ui:** clip a scroll fade's other axis and keep its scroll bar quiet ([#188](https://github.com/jaylann/lanfermann-system/issues/188)) ([5ce2329](https://github.com/jaylann/lanfermann-system/commit/5ce2329379be66abfd55f837a1d6a7eac15287ed))
+* **ui:** draw the contents mark in place instead of sweeping it in ([#203](https://github.com/jaylann/lanfermann-system/issues/203)) ([db1bd79](https://github.com/jaylann/lanfermann-system/commit/db1bd796702efd5e1af7fef1ea3c2e64b4526044))
+* **ui:** give the search dock's small controls a finger's target ([#208](https://github.com/jaylann/lanfermann-system/issues/208)) ([491e03e](https://github.com/jaylann/lanfermann-system/commit/491e03ed86d8c6ef261c10b14dbdb7cccd2d58d0))
+* **ui:** hold a sankey readout, a sidebar menu, adorned fields and a search dock at 390px ([#200](https://github.com/jaylann/lanfermann-system/issues/200)) ([78f0ceb](https://github.com/jaylann/lanfermann-system/commit/78f0cebde7f24ea4155417ca5eaf113bf2acb4ca))
+* **ui:** keep a board card's menu shut while a finger carries it ([#207](https://github.com/jaylann/lanfermann-system/issues/207)) ([b8e8bf1](https://github.com/jaylann/lanfermann-system/commit/b8e8bf1c5ab733dd09755b82e843ea8b069eb748))
+* **ui:** keep a leading-* before a font size after tailwind-merge 3.7.3 ([#227](https://github.com/jaylann/lanfermann-system/issues/227)) ([5008e77](https://github.com/jaylann/lanfermann-system/commit/5008e7728909623ccc3995d61493af390f0d9dc4))
+* **ui:** keep chart marks in forced colours ([#194](https://github.com/jaylann/lanfermann-system/issues/194)) ([0e2b612](https://github.com/jaylann/lanfermann-system/commit/0e2b612d927e1d612c77281d4d9a92c16f51ba1a))
+* **ui:** keep each small key's own face under a finger ([#213](https://github.com/jaylann/lanfermann-system/issues/213)) ([e858f0d](https://github.com/jaylann/lanfermann-system/commit/e858f0d1e310635ed064b9cc3fe7b12bef17abf3))
+* **ui:** keep entrances still under reduced motion ([#204](https://github.com/jaylann/lanfermann-system/issues/204)) ([0c38efb](https://github.com/jaylann/lanfermann-system/commit/0c38efb03e50c3eadbc6724ac90d9f907a6b4f46))
+* **ui:** keep forced colours in a full-page capture ([#212](https://github.com/jaylann/lanfermann-system/issues/212)) ([453d40a](https://github.com/jaylann/lanfermann-system/commit/453d40a18819d16e667bc5f7a22b33c7d2114fa5))
+* **ui:** keep hover and press feedback still under reduced motion ([#201](https://github.com/jaylann/lanfermann-system/issues/201)) ([5c3bf45](https://github.com/jaylann/lanfermann-system/commit/5c3bf45023336a2fa752b2057ca53d4a23b92da9))
+* **ui:** leave the conversation's foot only on a scroll up ([#169](https://github.com/jaylann/lanfermann-system/issues/169)) ([4b4a7bd](https://github.com/jaylann/lanfermann-system/commit/4b4a7bd9f907facd1ed74a256c5c0c2b80789c8d))
+* **ui:** let icons, list rows and choice cards follow forced colours ([#199](https://github.com/jaylann/lanfermann-system/issues/199)) ([95d0e39](https://github.com/jaylann/lanfermann-system/commit/95d0e39abbed017b7160aabf44179e2e9ea81606))
+* **ui:** mark counts in whole numbers and draw lone chart points ([#163](https://github.com/jaylann/lanfermann-system/issues/163)) ([a7d50f6](https://github.com/jaylann/lanfermann-system/commit/a7d50f65ab517f45804aa213e8afdd46a9ac9143))
+* **ui:** move a live table row's divider with it ([#180](https://github.com/jaylann/lanfermann-system/issues/180)) ([e001cdd](https://github.com/jaylann/lanfermann-system/commit/e001cddf18bdf2891c8db9070d1b2fcc6dbb5ad4))
+* **ui:** put DatabaseView's search on a second row at 390px ([#196](https://github.com/jaylann/lanfermann-system/issues/196)) ([c8e2530](https://github.com/jaylann/lanfermann-system/commit/c8e25302a16298699e9436863c3cbf0f1997859f))
+* **ui:** run the last plain transitions on spring-snap ([#216](https://github.com/jaylann/lanfermann-system/issues/216)) ([2dbb3b0](https://github.com/jaylann/lanfermann-system/commit/2dbb3b0f443458dbd3fc3408f164a771e7086525))
+* **ui:** settle the locale words of 5 december ([#214](https://github.com/jaylann/lanfermann-system/issues/214)) ([b1814ec](https://github.com/jaylann/lanfermann-system/commit/b1814ec5cabe004530c17f43ea6055471c8e2725))
+* **ui:** show a pressed toggle and a bullet's bands in forced colours ([#195](https://github.com/jaylann/lanfermann-system/issues/195)) ([92abb10](https://github.com/jaylann/lanfermann-system/commit/92abb109e5e0022c66937e543bb6190d3e456ede))
+* **ui:** show an invalid field's halo with the focus ([#218](https://github.com/jaylann/lanfermann-system/issues/218)) ([575855c](https://github.com/jaylann/lanfermann-system/commit/575855c9be0ae2ee363d947ef5fd3d1292b17bb8))
+* **ui:** six fixes the hub found in its hardening passes ([#165](https://github.com/jaylann/lanfermann-system/issues/165)) ([a8e453f](https://github.com/jaylann/lanfermann-system/commit/a8e453fa59d9ff657c4e36dbfc02b6b1d957afa0))
+* **ui:** size an inline field's control by controlClassName on both fields ([#182](https://github.com/jaylann/lanfermann-system/issues/182)) ([090c0f7](https://github.com/jaylann/lanfermann-system/commit/090c0f7b3a7e9b385bee463df9774dbd50be5a05))
+
+
+### Performance
+
+* **ui:** measure each cut of a MiddleTruncate once while its room changes ([#206](https://github.com/jaylann/lanfermann-system/issues/206)) ([69a056a](https://github.com/jaylann/lanfermann-system/commit/69a056aea59a0ed3a7d7a5c61a7a2db15ecd87bd))
+
 ## [0.15.0](https://github.com/jaylann/lanfermann-system/compare/v0.14.0...v0.15.0) (2026-11-29)
 
 
