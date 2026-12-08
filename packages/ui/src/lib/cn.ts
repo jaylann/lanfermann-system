@@ -119,6 +119,15 @@ const twMerge = extendTailwindMerge<"depth" | "depth-tone" | "spring">({
       spring: ["duration", "ease"],
     },
   },
+  override: {
+    conflictingClassGroups: {
+      // Tailwind v4's font sizes set `line-height: var(--tw-leading, …)`, so a `leading-*` before
+      // `text-lg` still applies (`leading-snug text-lg` in EmptyTitle). tailwind-merge 3.7.3 put
+      // back the v3 rule that drops it, for compatibility until its next major; the empty list
+      // keeps the v4 behaviour. `text-lg/7` still replaces a `leading-*`.
+      "font-size": [],
+    },
+  },
 });
 
 /**
