@@ -80,3 +80,5 @@ startet = "startet"
 juni = "juni"
 # How a deck's name writes the umlaut ü (ä is ae, ö is oe, ü is ue).
 ue = "ue"
+# The media element's event after a seek, as React names its handler (`onSeeked`).
+seeked = "seeked"

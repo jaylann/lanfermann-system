@@ -14,6 +14,7 @@ import { formatClock, formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { clampTime, isArrow, lengthOf, scrubStep, seekBy } from "./scrub";
+import { Waveform } from "./waveform";
 
 /** The speeds offered unless `speeds` says otherwise. */
 const defaultSpeeds: readonly number[] = [1, 2, 4, 8];
@@ -50,13 +51,22 @@ export type PlayerControlsProps = Omit<
   speed: number;
   /** The speeds offered, slowest first: 1, 2, 4 and 8 unless given. Two to five read well. */
   speeds?: readonly number[];
-  /** The stretches where nothing happens are skipped. */
-  skip: boolean;
+  /** The stretches where nothing happens are skipped. Read only with `onSkip`. */
+  skip?: boolean;
   /**
    * How far an arrow key moves the scrubber, in milliseconds: 5 seconds unless given. Page Up
    * and Page Down (and an arrow with Shift) move six times as far, Home and End to the ends.
    */
   seekStep?: number;
+  /**
+   * The loudness of what plays from start to end, for a scrubber drawn as its waveform: each
+   * value within 0 and 1 (0 is silence), any number of them, evenly spaced over the length.
+   * They are drawn as bars resampled to the width (a bar takes the loudest of its share) and
+   * against the loudest value, so a quiet recording fills the height too. About 200, worked out
+   * once where the recording is stored: the page never decodes audio to draw. Without them, or
+   * with none, the scrubber is the plain trough. It seeks the same either way.
+   */
+  peaks?: readonly number[];
   /** Any of the bar's own words, in place of the language's (`PlayerControlsWords`). */
   words?: Partial<PlayerControlsWords>;
   /** The first key was pressed: play when paused, pause when playing. */
@@ -71,12 +81,15 @@ export type PlayerControlsProps = Omit<
    * finger. The bar's own thumb and time follow the finger without it.
    */
   onSeeking?: (ms: number) => void;
-  /** The key that goes back to the start was pressed. */
-  onRestart: () => void;
+  /** The key that goes back to the start was pressed. Without it the bar has no such key. */
+  onRestart?: () => void;
   /** Another speed was chosen. */
   onSpeed: (speed: number) => void;
-  /** Skipping was turned on or off. */
-  onSkip: (skip: boolean) => void;
+  /**
+   * Skipping was turned on or off. Without it the bar has no key that skips: a recording of
+   * speech or music has no idle time to skip.
+   */
+  onSkip?: (skip: boolean) => void;
 };
 
 /**
@@ -84,7 +97,9 @@ export type PlayerControlsProps = Omit<
  * video, an animation. It knows nothing of what plays, only where it stands in how long it
  * lasts. The first key plays and pauses, the second starts over; then the time („0:42 / 3:10“)
  * and the scrubber, which seeks when it is let go and reports while it is held (`onSeeking`);
- * then the speeds and the key that skips idle time.
+ * then the speeds and the key that skips idle time. The keys that start over and skip are drawn
+ * only for a player that takes them (`onRestart`, `onSkip`); with a recording's `peaks` the
+ * scrubber is drawn as its waveform (the `AudioPlayer`).
  *
  * It keeps no state but the drag: every change goes to the player by its callback, and comes
  * back as a prop. Where it is narrow (under 42rem of its own width) the time and the scrubber
@@ -109,8 +124,9 @@ export function PlayerControls({
   duration,
   speed,
   speeds = defaultSpeeds,
-  skip,
+  skip = false,
   seekStep = 5000,
+  peaks,
   words: wordsProp,
   onPlay,
   onSeek,
@@ -130,6 +146,7 @@ export function PlayerControls({
   const end = lengthOf(duration);
   const at = held ?? clampTime(time, end);
   const total = formatClock(end);
+  const waveform = peaks !== undefined && peaks.length > 0;
 
   return (
     <div
@@ -147,15 +164,17 @@ export function PlayerControls({
         >
           <Icon icon={playing ? PauseIcon : PlayIcon} />
         </Button>
-        <Button
-          iconOnly
-          variant="quiet"
-          aria-label={words.restart}
-          data-slot="player-controls-restart"
-          onClick={() => onRestart()}
-        >
-          <Icon icon={RepeatIcon} />
-        </Button>
+        {onRestart ? (
+          <Button
+            iconOnly
+            variant="quiet"
+            aria-label={words.restart}
+            data-slot="player-controls-restart"
+            onClick={() => onRestart()}
+          >
+            <Icon icon={RepeatIcon} />
+          </Button>
+        ) : null}
         <div
           data-slot="player-controls-track"
           className="order-first flex w-full min-w-0 items-center gap-3 @2xl/player-controls:order-none @2xl/player-controls:w-auto @2xl/player-controls:flex-1"
@@ -227,7 +246,19 @@ export function PlayerControls({
                 if (event.button === 0) setHeld(at);
               }}
               onLostPointerCapture={() => setHeld(null)}
+              className={
+                waveform
+                  ? cn(
+                      // The waveform takes the place of the trough, the fill and the thumb's
+                      // face; the thumb stays, unseen, as what is pressed and focused, and the
+                      // ring goes round the whole drawing.
+                      "rounded-sm [&_[data-slot=slider-thumb-rider]]:hidden [&_[data-slot=slider-trough]]:hidden",
+                      "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+                    )
+                  : undefined
+              }
             >
+              {waveform ? <Waveform peaks={peaks} place={end > 0 ? at / end : 0} /> : null}
               <SliderThumb
                 aria-label={words.position}
                 getAriaValueText={(_, value) => words.at(formatClock(value), total)}
@@ -250,16 +281,18 @@ export function PlayerControls({
             </Segment>
           ))}
         </SegmentedControl>
-        <Toggle
-          pressed={skip}
-          onPressedChange={(pressed) => onSkip(pressed)}
-          variant="quiet"
-          // Narrow, a square key with the symbol alone; its words stay its name.
-          className="gap-1.5 @max-4xl/player-controls:w-(--control-md) @max-4xl/player-controls:px-0"
-        >
-          <Icon icon={SkipForwardIcon} />
-          <span className="@max-4xl/player-controls:sr-only">{words.skip}</span>
-        </Toggle>
+        {onSkip ? (
+          <Toggle
+            pressed={skip}
+            onPressedChange={(pressed) => onSkip(pressed)}
+            variant="quiet"
+            // Narrow, a square key with the symbol alone; its words stay its name.
+            className="gap-1.5 @max-4xl/player-controls:w-(--control-md) @max-4xl/player-controls:px-0"
+          >
+            <Icon icon={SkipForwardIcon} />
+            <span className="@max-4xl/player-controls:sr-only">{words.skip}</span>
+          </Toggle>
+        ) : null}
       </div>
     </div>
   );

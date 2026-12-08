@@ -77,4 +77,22 @@ describe("PlayerControls", () => {
     expect(html).toContain('aria-label="Von vorn"');
     expect(html).toContain("Leerlauf überspringen");
   });
+
+  it("draws the keys that start over and skip only for a player that takes them", () => {
+    const html = draw({ onRestart: undefined, onSkip: undefined });
+    expect(html).not.toContain("Von vorn");
+    expect(html).not.toContain("Leerlauf überspringen");
+    expect(html).toContain('aria-label="Abspielen"');
+    expect(draw()).toContain("Von vorn");
+  });
+
+  it("draws the scrubber as a waveform with peaks, and the plain trough without", () => {
+    const wave = draw({ peaks: [0.2, 0.9, 0.5] });
+    expect(wave).toContain('data-slot="player-controls-waveform"');
+    expect(wave).toContain('aria-valuetext="0:42 von 3:10"');
+    // The played share, which the played edge rides on.
+    expect(wave).toContain(`--p:${42_000 / 190_000}`);
+    expect(draw()).not.toContain("player-controls-waveform");
+    expect(draw({ peaks: [] })).not.toContain("player-controls-waveform");
+  });
 });
