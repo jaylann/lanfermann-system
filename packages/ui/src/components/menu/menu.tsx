@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { Shortcut } from "@/components/shortcut/shortcut";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { ListMark } from "@/internal/list-mark";
 import { listGroupLabel, listItem, listSeparator, listSheet, popupMotion } from "@/internal/popup";
@@ -18,11 +19,19 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 }
 
 export type MenuContentProps = MenuPrimitive.Popup.Props &
-  Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset">;
+  Pick<
+    MenuPrimitive.Positioner.Props,
+    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+  >;
 
 /**
  * The sheet. It floats on the long shadow and grows out of its trigger; inside, panel rules apply
  * (lines between groups, no boxes). Items take the concentric radius of the sheet.
+ *
+ * Where its side has no room it goes to the opposite one and no further: under or over a
+ * trigger, it never comes to stand beside it (Base UI's rule for a dropdown). A menu that opens
+ * beside its trigger can have no room on either side in a narrow window, and would leave it:
+ * `collisionAvoidance={{ fallbackAxisSide: "end" }}` lets it go under the trigger there.
  */
 export function MenuContent({
   className,
@@ -30,6 +39,7 @@ export function MenuContent({
   align = "start",
   sideOffset = 6,
   alignOffset,
+  collisionAvoidance,
   ...props
 }: MenuContentProps) {
   const ground = useGround();
@@ -42,6 +52,7 @@ export function MenuContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
+        collisionAvoidance={collisionAvoidance}
         className="z-50 outline-none"
       >
         <MenuPrimitive.Popup
@@ -72,14 +83,39 @@ type WithTone = {
 };
 
 // The danger row on top of `listItem`: the colour in every state but disabled, and the wash in
-// place of the grey highlight (forced colours keep the system's highlight from `listItem`).
+// place of the grey highlight. Forced colours keep the system's highlight of `listItem`: the
+// row names it again here with the wash's own selector, which outweighs the one in `listItem`
+// (the highlighted danger row stood in the canvas colour, marked by nothing).
 // The usual highlight lies over the wash as a flat layer: on Indigo, where danger is white and
 // its wash is close to the sheet, the row is then marked at least as clearly as any other.
 const dangerRow = [
-  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:data-highlighted:bg-danger-soft",
-  "data-[tone=danger]:data-highlighted:bg-linear-to-b data-[tone=danger]:data-highlighted:from-hover data-[tone=danger]:data-highlighted:to-hover",
-  "forced-colors:data-[tone=danger]:data-highlighted:bg-none",
+  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
+  // A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
+  "data-[tone=danger]:not-data-disabled:data-highlighted:bg-linear-to-b data-[tone=danger]:not-data-disabled:data-highlighted:from-hover data-[tone=danger]:not-data-disabled:data-highlighted:to-hover",
+  "forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-[color:Highlight] forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-none forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:text-[color:HighlightText]",
 ].join(" ");
+
+type WithShortcut = {
+  /**
+   * The keys that do the same from the page, written like the `keys` of a `Shortcut`
+   * (`shift+n`, `mod+backspace`). They stand at the row's end in the reader's keyboard and are
+   * left out on a touch screen. Only drawn: the page binds them itself, with `useShortcut` or
+   * `useShortcuts`, so a row shows only keys that answer.
+   */
+  shortcut?: string;
+};
+
+// The keys at the row's end: muted caps that darken with the highlight as the symbol does, and
+// lie flat and grey on a disabled row, as a disabled field's keys do. They keep their colour in
+// a danger row: the words and the symbol already say it. A touch screen has no keys to press.
+const rowShortcut = [
+  "ml-auto pl-6 pointer-coarse:hidden group-data-highlighted:[&_kbd]:text-fg",
+  "group-data-disabled:[&_kbd]:bg-transparent group-data-disabled:[&_kbd]:depth-flat group-data-disabled:[&_kbd]:text-on-disabled",
+].join(" ");
+
+function RowShortcut({ shortcut }: WithShortcut) {
+  return shortcut === undefined ? null : <Shortcut keys={shortcut} className={rowShortcut} />;
+}
 
 function RowIcon({ icon }: WithIcon) {
   return icon ? (
@@ -91,13 +127,15 @@ function RowIcon({ icon }: WithIcon) {
   ) : null;
 }
 
+/** An action. A row that does what keys on the page do shows them at its end (`shortcut`). */
 export function MenuItem({
   className,
   icon,
   tone,
+  shortcut,
   children,
   ...props
-}: MenuPrimitive.Item.Props & WithIcon & WithTone) {
+}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithShortcut) {
   return (
     <MenuPrimitive.Item
       data-slot="menu-item"
@@ -107,6 +145,7 @@ export function MenuItem({
     >
       <RowIcon icon={icon} />
       {children}
+      <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.Item>
   );
 }
@@ -116,9 +155,10 @@ export function MenuLinkItem({
   className,
   icon,
   tone,
+  shortcut,
   children,
   ...props
-}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone) {
+}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut) {
   return (
     <MenuPrimitive.LinkItem
       data-slot="menu-item"
@@ -128,6 +168,7 @@ export function MenuLinkItem({
     >
       <RowIcon icon={icon} />
       {children}
+      <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.LinkItem>
   );
 }

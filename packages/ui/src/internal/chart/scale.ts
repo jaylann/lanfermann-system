@@ -21,14 +21,32 @@ export function extent(values: Iterable<number | null | undefined>): [number, nu
 /**
  * A round step for marking `span` with about `count` lines: 1, 2, 2.5 or 5 times a power of ten.
  * 2.5 keeps quarters (0, 250, 500, 750) where 2 would give five lines and 5 only three.
+ *
+ * With `integer` the values are counts, and a line between two whole numbers would mark what
+ * nobody can count: the step is 1 at the least, and 2.5 only where it stays whole (25, 250).
+ * Where it would not, the step goes on to 5, never down to 2, so the lines stay as few as asked.
  */
-export function niceStep(span: number, count: number): number {
+export function niceStep(
+  span: number,
+  count: number,
+  { integer = false }: { integer?: boolean } = {},
+): number {
   if (!(span > 0) || !(count > 0)) return 1;
   const raw = span / count;
+  if (integer && raw <= 1) return 1;
   const power = 10 ** Math.floor(Math.log10(raw));
   const fraction = raw / power;
+  const quarter = !integer || Number.isInteger(2.5 * power);
   const nice =
-    fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+    fraction <= 1
+      ? 1
+      : fraction <= 2
+        ? 2
+        : fraction <= 2.5 && quarter
+          ? 2.5
+          : fraction <= 5
+            ? 5
+            : 10;
   return nice * power;
 }
 
@@ -47,7 +65,52 @@ export type ValueAxisOptions = {
    * line may float, but a line of amounts that starts at zero tells the truth about their size.
    */
   zero?: boolean;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the lines then stand on
+   * whole numbers only, one apart at the least. A top of 1 is marked 0 and 1, not in quarters.
+   */
+  integer?: boolean;
+  /**
+   * The distance between two lines, set by the caller instead of the round step chosen here:
+   * the lines stand on its multiples, from the one at or below the lowest value to the one at
+   * or above the highest. It wins over `count` and `integer`. A step that is not a positive
+   * number, or one so fine that the axis would need more than `maxLines` lines, is ignored and
+   * the round step chosen as without it: a slip of a decimal must not draw thousands of lines.
+   */
+  step?: number;
+  /** The most lines a caller's `step` may give: the plot's height over `LINE_ROOM`. */
+  maxLines?: number;
 };
+
+/** The most lines a caller's `step` may give an axis; a finer step is taken for a mistake. */
+export const MAX_LINES = 20;
+
+/** The least room between two lines of a value axis, in px: a label's line and a gap. */
+export const LINE_ROOM = 24;
+
+/** The most lines a plot of `height` px holds with `LINE_ROOM` between them. */
+export function linesFor(height: number): number {
+  return Math.min(MAX_LINES, Math.max(2, Math.floor(height / LINE_ROOM) + 1));
+}
+
+/** Whether `step` is a positive number at all. */
+function positive(step: number | undefined): step is number {
+  return step !== undefined && Number.isFinite(step) && step > 0;
+}
+
+/** Whether a caller's step marks `low` to `high` with one to `most` intervals. */
+function usableStep(
+  step: number | undefined,
+  low: number,
+  high: number,
+  most: number,
+): step is number {
+  if (!positive(step)) return false;
+  const intervals = Math.ceil(high / step - 1e-9) - Math.floor(low / step + 1e-9);
+  // A step so small that the quotients overflow counts Infinity or NaN lines: false as well;
+  // one so large that the top rounds to the floor counts none.
+  return intervals >= 1 && intervals + 1 <= most;
+}
 
 /**
  * The axis for a set of values: round lines that enclose them all. The top line is at or above
@@ -56,7 +119,13 @@ export type ValueAxisOptions = {
  */
 export function valueAxis(
   range: [number, number] | undefined,
-  { count = 4, zero = true }: ValueAxisOptions = {},
+  {
+    count = 4,
+    zero = true,
+    integer = false,
+    step: wanted,
+    maxLines = MAX_LINES,
+  }: ValueAxisOptions = {},
 ): ValueAxis {
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -64,16 +133,19 @@ export function valueAxis(
     high = Math.max(0, high);
   }
   if (low === high) {
-    // One value, or all the same: give it room. Zero alone stands at the bottom of 0 to 1.
-    const pad = low === 0 ? 1 : Math.abs(low) * 0.5;
-    if (zero && low >= 0) high = low + (low === 0 ? 1 : pad);
+    // One value, or all the same: give it room, a caller's step of it where there is one. Zero
+    // alone stands at the bottom of 0 to 1.
+    const pad = positive(wanted) ? wanted : low === 0 ? 1 : Math.abs(low) * 0.5;
+    if (zero && low >= 0) high = low + pad;
     else if (zero && high <= 0) low = high - pad;
     else {
       low -= pad;
       high += pad;
     }
   }
-  const step = niceStep(high - low, count);
+  const step = usableStep(wanted, low, high, maxLines)
+    ? wanted
+    : niceStep(high - low, count, { integer });
   const start = Math.floor(low / step + 1e-9) * step;
   const end = Math.ceil(high / step - 1e-9) * step;
   const ticks: number[] = [];

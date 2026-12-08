@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { cn } from "@/lib/cn";
 
+import { forcedRule } from "./forced-colors";
 import { axisOptions } from "./format";
 import { lane, laneAt } from "./lane";
 import { share } from "./scale";
@@ -105,7 +106,10 @@ export function AxisLabels({
   );
 }
 
-/** The hairlines of a value axis, in the plot; `line` colours each by its value (zero). */
+/**
+ * The hairlines of a value axis, in the plot; `line` colours each by its value (zero). In
+ * forced colours they are the system's grey, under marks in its text colour.
+ */
 export function AxisLines({
   ticks,
   line,
@@ -123,7 +127,11 @@ export function AxisLines({
           style={laneAt(undefined, tick.at)}
         >
           <div
-            className={cn("absolute inset-x-0 bottom-0 h-px translate-y-1/2", line(tick.value))}
+            className={cn(
+              "absolute inset-x-0 bottom-0 h-px translate-y-1/2",
+              line(tick.value),
+              forcedRule,
+            )}
           />
         </div>
       ))}

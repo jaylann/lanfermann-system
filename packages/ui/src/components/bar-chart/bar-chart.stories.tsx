@@ -153,6 +153,69 @@ export const SmallAmounts: Story = {
   ),
 };
 
+// Visitors per minute over the last half hour on a quiet site: mostly none or one.
+const halfHour = [
+  0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
+].map((besucher, index) => ({ minute: `14:${String(index + 2).padStart(2, "0")}`, besucher }));
+
+/**
+ * Counts: `integer` marks the axis in whole visitors (0, 1, 2), where it would otherwise count
+ * them in halves. A `format` without decimals asks for it too.
+ */
+export const Counts: Story = {
+  render: () => (
+    <BarChart
+      className="w-[42rem] max-w-full"
+      label="Besucher pro Minute"
+      tone="accent"
+      height={160}
+      data={halfHour}
+      x="minute"
+      series={[{ key: "besucher", label: "Besucher" }]}
+      integer
+    />
+  ),
+};
+
+// Orders per weekday in a quiet week: ten at the most.
+const weekdayOrders = [
+  { tag: "Mo", bestellungen: 6 },
+  { tag: "Di", bestellungen: 9 },
+  { tag: "Mi", bestellungen: 4 },
+  { tag: "Do", bestellungen: 10 },
+  { tag: "Fr", bestellungen: 8 },
+  { tag: "Sa", bestellungen: 3 },
+  { tag: "So", bestellungen: 1 },
+];
+
+/**
+ * The value axis at the caller's step beside the chart's own: orders counted in twos
+ * (`step={2}`: 0 to 10 in six lines), where the chart picks fives (0, 5 and 10).
+ */
+export const CallersStep: Story = {
+  name: "Caller's step",
+  parameters: { visual: { viewport: { width: 960, height: 420 } } },
+  render: () => (
+    <div className="grid w-[56rem] max-w-full grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2">
+      {([undefined, 2] as const).map((step) => (
+        <div key={step ?? "auto"} className="flex min-w-0 flex-col gap-3">
+          <p className="text-sm text-fg-muted">
+            {step === undefined ? "Von selbst gewählt" : "In Zweierschritten, step={2}"}
+          </p>
+          <BarChart
+            label={step === undefined ? "Bestellungen pro Tag" : "Bestellungen pro Tag in Zweiern"}
+            data={weekdayOrders}
+            x="tag"
+            series={[{ key: "bestellungen", label: "Bestellungen" }]}
+            integer
+            step={step}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 const serviceDays = serviceCostDays();
 const dayOfMonth = (row: { tag: string }) => `${Number(row.tag.slice(8))}.`;
 

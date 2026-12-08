@@ -133,6 +133,7 @@ export function CodeBlockLive({
         added={added}
         removed={removed}
         wrap={wrap}
+        wrappable={wrap || keyOptions.wrapToggle}
         addedLabel={addedLabel}
         removedLabel={removedLabel}
         changeMotion={changeMotion}

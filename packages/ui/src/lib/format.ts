@@ -11,6 +11,8 @@
  * Server-safe. Nothing here reads the clock unless the caller leaves out `now`.
  */
 
+import { getMessages, type Locale } from "@/locale/messages";
+
 /** A moment: a `Date`, milliseconds, or an ISO string. An ISO date alone is local midnight. */
 export type TimeValue = Date | string | number;
 
@@ -127,6 +129,21 @@ export function formatPercent(share: number, { locale, ...options }: FormatOptio
   return numberFormatter(locale, { style: "percent", ...options }).format(share);
 }
 
+/**
+ * A span of milliseconds as a clock reads it, without a unit: „0:42“, „12:05“, „1:02:03“. For a
+ * position and a length side by side, as a player writes its time („0:42 / 3:10“). The seconds
+ * are whole and counted down (59.9 seconds are „0:59“), and it reads the same in every
+ * language. A negative span, or one that is not a finite number, is „0:00“.
+ */
+export function formatClock(ms: number): string {
+  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const two = (part: number) => String(part).padStart(2, "0");
+  const seconds = two(total % 60);
+  return hours > 0 ? `${hours}:${two(minutes)}:${seconds}` : `${minutes}:${seconds}`;
+}
+
 export type DateOptions = {
   /** German unless given. */
   locale?: Intl.LocalesArgument;
@@ -187,9 +204,15 @@ export type RelativeTimeOptions = {
    * The reader's unless given.
    */
   timeZone?: string;
-  /** Under a minute ago. „gerade eben“ in German; the language's own word elsewhere. */
+  /**
+   * Under a minute ago. The locale table's `relativeTime.justNow` in a language the kit speaks
+   * („gerade eben“, "just now"); `Intl`'s own word elsewhere.
+   */
   justNow?: string;
-  /** Under a minute ahead. „gleich“ in German; the language's own word elsewhere. */
+  /**
+   * Under a minute ahead. The locale table's `relativeTime.soon` in a language the kit speaks
+   * („gleich“, "soon"); `Intl`'s own word elsewhere.
+   */
   soon?: string;
 };
 
@@ -216,9 +239,12 @@ function dayOf(time: number, timeZone?: string) {
   return { day: Date.UTC(year, part("month") - 1, part("day")) / DAY, year };
 }
 
-function isGerman(locale: Intl.LocalesArgument): boolean {
+/** The kit's language a tag is written in (`de-AT` is German), or none it speaks. */
+function kitLocaleOf(locale: Intl.LocalesArgument): Locale | undefined {
   const tag = locale instanceof Intl.Locale ? locale.language : String(locale ?? "");
-  return /^de\b/i.test(tag);
+  if (/^de\b/i.test(tag)) return "de";
+  if (/^en\b/i.test(tag)) return "en";
+  return undefined;
 }
 
 /**
@@ -226,7 +252,7 @@ function isGerman(locale: Intl.LocalesArgument): boolean {
  *
  * | How far        | Written                                      |
  * | -------------- | -------------------------------------------- |
- * | under a minute | „gerade eben“, „gleich“                      |
+ * | under a minute | „gerade eben“, „gleich“ (`relativeTime`)     |
  * | under an hour  | „vor 5 Minuten“, „in 5 Minuten“              |
  * | the same day   | „vor 3 Stunden“                              |
  * | up to six days | „gestern“, „vorgestern“, „vor 3 Tagen“, „morgen“ |
@@ -255,9 +281,11 @@ export function formatRelativeTime(
   const distance = Math.abs(time - current);
 
   if (distance < MINUTE) {
-    const german = isGerman(locale);
-    if (ahead) return soon ?? (german ? "gleich" : words.format(0, "second"));
-    return justNow ?? (german ? "gerade eben" : words.format(0, "second"));
+    // `Intl` says „jetzt“ / "now" both ways; the kit's table has a word for each direction.
+    const kit = kitLocaleOf(locale);
+    const table = kit === undefined ? undefined : getMessages(kit).relativeTime;
+    if (ahead) return soon ?? table?.soon ?? words.format(0, "second");
+    return justNow ?? table?.justNow ?? words.format(0, "second");
   }
   const sign = ahead ? 1 : -1;
   if (distance < HOUR) return words.format(sign * Math.floor(distance / MINUTE), "minute");

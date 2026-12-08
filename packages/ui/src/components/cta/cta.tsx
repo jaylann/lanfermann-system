@@ -496,7 +496,7 @@ export function CtaMessage({
                   height={18}
                   strokeWidth={1.5}
                   className={cn(
-                    "transition-[stroke-dashoffset] delay-150 duration-300 ease-out [stroke-dasharray:1] [stroke-dashoffset:1]",
+                    "transition-[stroke-dashoffset] delay-150 spring-snap [stroke-dasharray:1] [stroke-dashoffset:1]",
                     sent && "[stroke-dashoffset:0]",
                   )}
                 />

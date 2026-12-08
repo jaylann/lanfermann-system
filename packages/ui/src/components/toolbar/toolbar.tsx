@@ -37,8 +37,9 @@ export function Toolbar({ className, ...props }: ToolbarProps) {
           data-slot="toolbar"
           className={mergeClassName(
             // Too narrow for all of its keys, a row breaks onto a second line instead of running
-            // out of its place.
-            "flex flex-wrap items-center gap-1 data-[orientation=vertical]:flex-col data-[orientation=vertical]:flex-nowrap",
+            // out of its place. Its keys stand 4px apart: on a touch screen their targets lie
+            // under their faces, or each would take the edge of the one before it (touch.css).
+            "touch-row flex flex-wrap items-center gap-1 data-[orientation=vertical]:flex-col data-[orientation=vertical]:flex-nowrap",
             className,
           )}
           {...props}

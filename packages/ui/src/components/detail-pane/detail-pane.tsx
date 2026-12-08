@@ -57,7 +57,8 @@ export function DetailPaneLayout({ open, className, children, ...props }: Detail
         className={cn(
           "grid items-start [--detail-pane-gap:1.5rem] [--detail-pane-width:20rem]",
           // The second column goes from nothing to the pane and its gutter. A layout property,
-          // the one place it is animated: the content beside it has to be pushed.
+          // animated as a side column's width is (motion.md): the content beside it has to be
+          // pushed.
           "grid-cols-[minmax(0,1fr)_0rem] transition-[grid-template-columns] spring-leave",
           "data-open:grid-cols-[minmax(0,1fr)_calc(var(--detail-pane-width)+var(--detail-pane-gap))] data-open:spring-settle",
           "motion-reduce:transition-none",
@@ -159,14 +160,13 @@ export function StickyDetailPane({
           "has-[>[data-slot=detail-pane-scroll]:focus-visible]:outline-accent",
         )}
       >
-        {/* Reachable by the keyboard, as every box that scrolls: what it holds may have nothing
-            that takes the focus, and the arrow keys have to scroll it all the same. */}
+        {/* Reachable by the keyboard while it scrolls: what it holds may have nothing that takes
+            the focus, and the arrow keys have to scroll it all the same. A pane whose content
+            fits is no stop. Its name is the pane's: it gets no second one. */}
         <ScrollFade
           ref={scroller}
           data-slot="detail-pane-scroll"
-          role="group"
-          aria-label={label}
-          tabIndex={0}
+          focusable
           className="min-h-0 scroll-py-10 [scrollbar-width:thin] overscroll-contain rounded-[inherit] focus-visible:outline-hidden"
         >
           {children}

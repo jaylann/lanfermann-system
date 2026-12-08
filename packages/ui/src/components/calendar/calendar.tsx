@@ -225,7 +225,9 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
         month: "flex flex-col gap-1.5",
         month_caption: "flex h-(--control-sm) items-center pl-2",
         caption_label: "text-control font-medium text-fg",
-        nav: "absolute top-0 right-0 z-10 flex gap-0.5",
+        // The month keys stand 2px apart: on a touch screen their targets lie under their
+        // faces, or the next month's would take the right third of the previous (touch.css).
+        nav: "absolute top-0 right-0 z-10 flex gap-0.5 touch-row",
         button_previous: navButton,
         button_next: navButton,
         // The spacing also lies around the grid; the margin takes that back.

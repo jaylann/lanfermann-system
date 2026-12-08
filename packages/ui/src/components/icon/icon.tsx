@@ -1,6 +1,7 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { SVGProps } from "react";
 
+import { forcedInk } from "@/internal/forced-colors";
 import { cn } from "@/lib/cn";
 
 export type { IconSvgElement };
@@ -22,7 +23,9 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref" | "stroke" | "stroke
 /**
  * The one way icons enter the system. It pins what makes the set look like ours: a stroke that
  * stays 1.5px at every size, `currentColor`, and no layout shift (the icon never shrinks in a
- * flex row). Icons take the text colour of their context and are never Indigo on their own.
+ * flex row). Icons take the text colour of their context and are never Indigo on their own. In
+ * forced colours an icon is always in the colour of the text around it, whatever class it was
+ * given (`forcedInk`).
  */
 export function Icon({ icon, size = 16, stroke = 1.5, label, className, ...props }: IconProps) {
   return (
@@ -36,7 +39,7 @@ export function Icon({ icon, size = 16, stroke = 1.5, label, className, ...props
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={cn("shrink-0", className)}
+      className={cn("shrink-0", forcedInk, className)}
       {...props}
     />
   );

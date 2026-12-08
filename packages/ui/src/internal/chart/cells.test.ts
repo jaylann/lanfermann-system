@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  calendar,
-  dayKey,
-  daysBetween,
-  mondayOf,
-  startOfDay,
-  stepBounds,
-  stepOf,
-  weekday,
-} from "./cells";
+import { calendar, dayKey, daysBetween, mondayOf, startOfDay, weekday } from "./cells";
 
 const day = (year: number, month: number, date: number, hours = 0) =>
   new Date(year, month - 1, date, hours).getTime();
@@ -88,35 +79,5 @@ describe("a calendar of weeks", () => {
       columns: 0,
       months: [],
     });
-  });
-});
-
-describe("the steps of a count", () => {
-  it("keeps zero a step of its own", () => {
-    const bounds = stepBounds([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(stepOf(0, bounds)).toBe(0);
-    expect(stepOf(null, bounds)).toBe(0);
-    expect(stepOf(1, bounds)).toBe(1);
-  });
-
-  it("splits what is above zero into quarters", () => {
-    const values = Array.from({ length: 100 }, (_, index) => index + 1);
-    const bounds = stepBounds(values);
-    const counts = [0, 0, 0, 0, 0];
-    for (const value of values) counts[stepOf(value, bounds)]!++;
-    for (const count of counts.slice(1)) expect(count).toBeGreaterThanOrEqual(24);
-  });
-
-  it("does not let one busy day push every other one into the first step", () => {
-    const bounds = stepBounds([1, 2, 3, 4, 5, 6, 7, 8, 500]);
-    expect(stepOf(8, bounds)).toBe(4);
-    expect(stepOf(500, bounds)).toBe(4);
-    expect(stepOf(5, bounds)).toBeGreaterThan(1);
-  });
-
-  it("has only one step above nothing when every day is the same", () => {
-    const bounds = stepBounds([3, 3, 3]);
-    expect(stepOf(3, bounds)).toBe(1);
-    expect(stepBounds([])).toEqual([0, 0, 0]);
   });
 });

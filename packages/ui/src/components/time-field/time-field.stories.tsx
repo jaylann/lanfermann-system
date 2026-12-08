@@ -76,7 +76,7 @@ export const Invalid: Story = {
     <Field invalid className="w-72">
       <FieldLabel>Rückruf ab</FieldLabel>
       <TimeField {...args} defaultValue="21:00" className="w-36" />
-      <FieldError match>Bitte wählen Sie eine Uhrzeit zwischen 08:00 und 18:00.</FieldError>
+      <FieldError match>Wähle eine Uhrzeit zwischen 08:00 und 18:00.</FieldError>
     </Field>
   ),
 };
@@ -200,7 +200,7 @@ export const Keyboard: Story = {
         await expect(input).toHaveValue("10:00");
         await expect(value).toHaveTextContent("10:00");
         await expect(input).not.toHaveAttribute("aria-invalid");
-        await expect(canvas.queryByText(/Bitte geben Sie eine Uhrzeit ein/)).toBeNull();
+        await expect(canvas.queryByText(/Gib eine Uhrzeit ein/)).toBeNull();
       },
     );
 

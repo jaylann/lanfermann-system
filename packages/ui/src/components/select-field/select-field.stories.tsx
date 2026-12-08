@@ -2,8 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
 import { Form } from "@/components/form/form";
+import { Heading } from "@/components/heading/heading";
 import { Input } from "@/components/input/input";
 
 import { SelectField } from "./select-field";
@@ -191,6 +193,96 @@ export const Phone: Story = {
         Projekt anlegen
       </Button>
     </Form>
+  ),
+};
+
+/** The triage of a bug report: what state it is in, what kind it is, how much it weighs. */
+const REPORT_STATES = {
+  pending: "Offen",
+  reviewed: "Gesichtet",
+  resolved: "Behoben",
+  closed: "Geschlossen",
+};
+const KINDS = {
+  bug: "Fehler",
+  crash: "Absturz",
+  performance: "Tempo",
+  interface: "Oberfläche",
+  request: "Wunsch",
+  other: "Sonstiges",
+};
+const SEVERITIES = { low: "Gering", medium: "Mittel", high: "Hoch", critical: "Kritisch" };
+
+function Triage() {
+  return (
+    <Card className="w-[24rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Einordnung
+        </Heading>
+      </CardBar>
+      <CardContent className="flex flex-col gap-2 px-5 py-4">
+        <SelectField
+          name="status"
+          label="Status"
+          items={REPORT_STATES}
+          defaultValue="reviewed"
+          layout="inline"
+        />
+        <SelectField name="kind" label="Art" items={KINDS} defaultValue="crash" layout="inline" />
+        <SelectField
+          name="severity"
+          label="Schwere"
+          items={SEVERITIES}
+          defaultValue="high"
+          layout="inline"
+          description="Kritische Berichte stehen oben in der Liste."
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Inline, as the few choices of a triage: each label at the start of its row, the trigger at
+ * the end at 10rem, the help under the row it belongs to.
+ */
+export const Inline: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 260 } } },
+  render: () => <Triage />,
+};
+
+/** On a phone the rows stay rows: a short label and a 10rem trigger fit beside each other. */
+export const InlinePhone: Story = {
+  name: "Inline phone",
+  parameters: { visual: { viewport: { width: 390, height: 260 }, motion: [] } },
+  render: () => <Triage />,
+};
+
+/**
+ * Where a label does not fit beside the trigger on one line, the trigger goes under it, at the
+ * start: the label is never squeezed to make room.
+ */
+export const InlineNarrow: Story = {
+  name: "Inline narrow",
+  parameters: { visual: { viewport: { width: 320, height: 220 } } },
+  render: () => (
+    <div className="flex w-64 flex-col gap-2">
+      <SelectField
+        name="status"
+        label="Status"
+        items={REPORT_STATES}
+        defaultValue="pending"
+        layout="inline"
+      />
+      <SelectField
+        name="notify"
+        label="Benachrichtigung bei neuen Berichten"
+        items={{ now: "Sofort", daily: "Einmal am Tag", never: "Nie" }}
+        defaultValue="daily"
+        layout="inline"
+      />
+    </div>
   ),
 };
 

@@ -193,6 +193,34 @@ export const Growing: Story = {
   ),
 };
 
+/**
+ * As a test, in a small phone's window (320px), without the fixed width `Growing` is drawn at:
+ * what is typed breaks into more lines and the field grows taller, never wider than the window,
+ * and the send key stays inside it.
+ */
+export const GrowingNarrow: Story = {
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  render: () => (
+    <Prompt text="Fasse das Angebot für die Bäckerei Kornprobst zusammen. Was kostet es," />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const form = canvasElement.querySelector<HTMLElement>('[data-slot="prompt-input"]');
+    const send = canvasElement.querySelector<HTMLElement>('[data-slot="prompt-input-submit"]');
+    if (!form || !send) throw new Error("The prompt is not drawn");
+    const before = form.getBoundingClientRect().height;
+    await userEvent.click(canvas.getByRole("textbox", { name: "Nachricht an die KI" }));
+    await userEvent.keyboard(" und bis wann gilt das Angebot für alle drei Filialen?");
+    await waitFor(async () => {
+      const box = form.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThan(before);
+      await expect(box.left).toBeGreaterThanOrEqual(0);
+      await expect(box.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+      await expect(send.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    });
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+
 /** A file hangs over the field: it wears the halo, the sign that it takes what is let go. */
 function HangingOverField() {
   const box = useRef<HTMLDivElement>(null);

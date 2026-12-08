@@ -1,7 +1,9 @@
+import { Cancel01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import {
   BADGE,
   HERO,
@@ -12,6 +14,7 @@ import {
   STICKER,
   THUMBNAIL,
 } from "@/components/file-tile/story-files";
+import { Icon } from "@/components/icon/icon";
 
 import { MediaPreview, type NaturalSize } from "./media-preview";
 
@@ -156,6 +159,61 @@ export const PdfLink: Story = {
       className="h-52 w-full max-w-80"
     />
   ),
+};
+
+/**
+ * A preview with an inspector's keys in its top corner, raised so they read on a picture. They
+ * stand 6px apart: their row lays their targets under their faces (`touch-row`), so on a touch
+ * screen „Schließen“ does not take the right edge of the key before it.
+ */
+function UnderKeys() {
+  return (
+    <div className="relative h-80 w-96">
+      <MediaPreview
+        src={PDF}
+        name="Angebot_Kowalski_Herbst.pdf"
+        type="application/pdf"
+        pdf="frame"
+        frameInset="keys"
+        className="h-full"
+      />
+      <div className="touch-row absolute top-3 right-3 flex gap-1.5">
+        <Button iconOnly size="sm" variant="secondary" aria-label="Weitere Aktionen">
+          <Icon icon={MoreHorizontalIcon} size={16} />
+        </Button>
+        <Button iconOnly size="sm" variant="secondary" aria-label="Schließen">
+          <Icon icon={Cancel01Icon} size={16} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Where an inspector draws its keys in the preview's top corner, the frame begins below them
+ * (`frameInset="keys"`), so they never cover the viewer's own bar. The symbol behind the frame
+ * stands in the frame's middle.
+ */
+export const PdfUnderKeys: Story = {
+  parameters: { visual: { viewport: { width: 480, height: 420 } } },
+  render: () => <UnderKeys />,
+};
+
+/** As a test: the frame reaches the foot and begins 12px under the keys. */
+export const PdfUnderKeysFrame: Story = {
+  render: () => <UnderKeys />,
+  play: async ({ canvasElement }) => {
+    const preview = canvasElement.querySelector('[data-slot="media-preview"]');
+    const frame = canvasElement.querySelector('[data-slot="media-preview-document"]');
+    if (!preview || !frame) throw new Error("the story has no framed preview");
+    const box = preview.getBoundingClientRect();
+    const room = frame.getBoundingClientRect();
+    await expect(Math.abs(room.bottom - box.bottom)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(room.width - box.width)).toBeLessThanOrEqual(0.5);
+    for (const key of canvasElement.querySelectorAll('[data-slot="button"]')) {
+      await expect(room.top - key.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(11.5);
+    }
+  },
 };
 
 /** As a test: the link form loads no frame and offers the file in a new tab. */

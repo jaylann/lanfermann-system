@@ -12,9 +12,17 @@ import {
   useState,
 } from "react";
 
+import { HeatLegend } from "@/components/heatmap/heat-legend";
+import {
+  heatMix,
+  heatStepBounds,
+  heatStepColor,
+  heatStepOf,
+} from "@/components/heatmap/heat-scale";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
-import { type Calendar, calendar, dayKey, stepBounds, stepOf } from "@/internal/chart/cells";
-import { chartFormat } from "@/internal/chart/format";
+import { useAmount } from "@/internal/chart/amount";
+import { type Calendar, calendar, dayKey } from "@/internal/chart/cells";
+import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
 import { Readout } from "@/internal/chart/readout";
 import { pointLabel, type TimeValue, toTime } from "@/internal/chart/time";
 import { cn } from "@/lib/cn";
@@ -65,18 +73,6 @@ export type HeatmapProps = Omit<ComponentProps<"figure">, "children"> & {
 /** The words a `Heatmap` says on its own (`words`). */
 export type HeatmapWords = { chart: string; hint: string };
 
-/**
- * How much of the hue each step mixes into the placeholder, in OKLab, so the steps rise evenly.
- * The placeholder is the trough on a light ground and a shade above the page on a dark one, so an
- * empty day reads as "nothing", never as a hole.
- */
-const STEP_MIX = [0, 28, 52, 76, 100] as const;
-
-const stepColor = (step: number) =>
-  step === 0
-    ? "var(--lf-placeholder)"
-    : `color-mix(in oklab, var(--heat) ${STEP_MIX[step]}%, var(--lf-placeholder))`;
-
 const NO_DAYS: Calendar = { days: [], columns: 0, months: [] };
 
 type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
@@ -114,9 +110,7 @@ export function Heatmap({
     hint: messages.charts.hintDays,
     ...wordsProp,
   };
-  const numbers = chartFormat(locale ?? tag, format);
-  const pluralTag = locale ?? tag;
-  const plural = useMemo(() => new Intl.PluralRules(pluralTag), [pluralTag]);
+  const written = useAmount(unit, format, locale ?? tag);
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<Scrub | null>(null);
@@ -144,17 +138,14 @@ export function Heatmap({
     return Number.isFinite(first) && Number.isFinite(last) ? calendar(first, last) : NO_DAYS;
   }, [data, start, end]);
 
-  const bounds = useMemo(() => stepBounds(values.values()), [values]);
+  const bounds = useMemo(() => heatStepBounds(values.values()), [values]);
   const days = range.days;
   const withYear =
     days.length > 0 &&
     new Date(days[0]!.time).getFullYear() !== new Date(days.at(-1)!.time).getFullYear();
 
   const valueOf = (index: number) => values.get(dayKey(days[index]!.time)) ?? 0;
-  const amount = (value: number) =>
-    unit
-      ? `${numbers.value(value)} ${plural.select(value) === "one" ? unit.one : unit.other}`
-      : numbers.value(value);
+  const amount = written.amount;
   const dayName = (index: number) =>
     pointLabel(days[index]!.time, "day", { locale: locale ?? tag, withYear });
   const sentence = (index: number) => `${dayName(index)}: ${amount(valueOf(index))}`;
@@ -349,7 +340,7 @@ export function Heatmap({
               )}
             >
               {days.map((day, index) => {
-                const step = stepOf(valueOf(index), bounds);
+                const step = heatStepOf(valueOf(index), bounds);
                 const current = active?.shown && active.index === index;
                 return (
                   <span
@@ -360,13 +351,17 @@ export function Heatmap({
                     data-current={current ? "" : undefined}
                     className={cn(
                       "rounded-[3px] outline-offset-1 data-current:outline-2 data-current:outline-fg",
+                      // In forced colours a day keeps its step's colour inside an edge, and
+                      // the day being read wears the system's highlight.
+                      forcedBox.kept,
+                      forcedCurrent,
                       drawIn && "chart-cell-in",
                     )}
                     style={
                       {
                         gridColumn: day.column + 1,
                         gridRow: day.row + 1,
-                        backgroundColor: stepColor(step),
+                        backgroundColor: heatStepColor(step, tone),
                         "--chart-cell-at": range.columns > 1 ? day.column / (range.columns - 1) : 0,
                       } as CSSProperties
                     }
@@ -397,16 +392,14 @@ export function Heatmap({
                 rows={[
                   {
                     key: "value",
-                    color: stepColor(stepOf(valueOf(active.index), bounds)),
+                    // Mixed from the hue the figure resolved, so on the readout's Ink the swatch
+                    // keeps the page's hue.
+                    color: heatMix(heatStepOf(valueOf(active.index), bounds), "var(--heat)"),
                     // A day with nothing is an empty square, not the trough's colour, which on
                     // the readout's Ink would be a black one.
                     mark: valueOf(active.index) > 0 ? "swatch" : "empty",
-                    value: numbers.value(valueOf(active.index)),
-                    label: unit
-                      ? plural.select(valueOf(active.index)) === "one"
-                        ? unit.one
-                        : unit.other
-                      : "",
+                    value: written.value(valueOf(active.index)),
+                    label: written.unit(valueOf(active.index)),
                   },
                 ]}
               />
@@ -416,17 +409,7 @@ export function Heatmap({
       </div>
 
       {/* The scale: from nothing to the busiest quarter. */}
-      <div aria-hidden className="flex items-center justify-end gap-1.5 text-xs text-fg-muted">
-        <span className="mr-0.5">{scaleLabels?.[0] ?? messages.charts.less}</span>
-        {STEP_MIX.map((_, step) => (
-          <span
-            key={step}
-            className="size-3 rounded-[3px]"
-            style={{ backgroundColor: stepColor(step) }}
-          />
-        ))}
-        <span className="ml-0.5">{scaleLabels?.[1] ?? messages.charts.more}</span>
-      </div>
+      <HeatLegend className="justify-end" labels={scaleLabels} tone={tone} />
 
       {/* Hidden by a box around it, as a table's caption would leak in Safari. */}
       <div className="sr-only">

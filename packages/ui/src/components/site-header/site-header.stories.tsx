@@ -186,7 +186,13 @@ export const OverThePage: Story = {
 
 /** Below `lg` the row gives way to one button at the end of the bar. */
 export const OnAPhone: Story = {
-  parameters: { visual: { viewport: { width: 390, height: 200 }, clip: "viewport" } },
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 200 },
+      clip: "viewport",
+      motion: [{ name: "open", click: '[data-slot="site-header-menu-trigger"]', frames: 8 }],
+    },
+  },
   render: () => <Example />,
 };
 
@@ -195,7 +201,13 @@ export const OnAPhone: Story = {
  * button where the menu button was, the groups, the next step at the foot. Following one closes it.
  */
 export const MenuOpen: Story = {
-  parameters: { visual: { viewport: { width: 390, height: 700 }, clip: "viewport" } },
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 700 },
+      clip: "viewport",
+      motion: [{ name: "close", click: '[data-slot="site-header-menu-close"]', frames: 6 }],
+    },
+  },
   render: () => <Example menuOpen />,
 };
 

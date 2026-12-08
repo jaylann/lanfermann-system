@@ -53,14 +53,17 @@ const swatchSize: Record<ColorSwatchSize, string> = {
 
 /**
  * The disc of colour. At rest it lies flat 3px inside its socket ring and comes a little closer
- * under the pointer. Chosen, it fills the ring and rises into a fitting of its own colour, lit
- * from above, on the same spring (`depth-swatch` / `depth-swatch-chosen`). Disabled, it lies
- * flat and small again, also when it is the chosen one.
+ * under the pointer, except under reduced motion. Chosen, it fills the ring and rises into a
+ * fitting of its own colour, lit from above, on the same spring (`depth-swatch` /
+ * `depth-swatch-chosen`). Disabled, it lies flat and small again, also when it is the chosen one.
  */
 const swatchDisc = [
-  "depth-swatch depth-tone-swatch scale-[0.8]",
-  "group-hover:scale-[0.88] group-data-checked:scale-100 group-data-checked:depth-swatch-chosen",
+  "depth-swatch depth-tone-swatch scale-[0.8] [--swatch-hover-scale:0.88]",
+  "group-hover:scale-(--swatch-hover-scale) group-data-checked:scale-100 group-data-checked:depth-swatch-chosen",
   "group-data-disabled:scale-[0.8] group-data-disabled:depth-swatch",
+  // Reduced motion sets the hover's amount to the resting scale. A `motion-safe:` hover would
+  // come after the chosen and disabled scales in the stylesheet and win over them.
+  "motion-reduce:[--swatch-hover-scale:0.8]",
 ].join(" ");
 
 /**
@@ -119,7 +122,7 @@ export function ColorSwatch({
           "group touch-target relative inline-flex shrink-0 items-center justify-center rounded-full",
           swatchSize[size],
           "bg-surface depth-socket",
-          "transition-[box-shadow,background-color,scale] spring-seat hover:spring-snap active:scale-[0.92] active:spring-snap",
+          "transition-[box-shadow,background-color,scale] spring-seat hover:spring-snap active:spring-snap motion-safe:active:scale-[0.92]",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           "data-disabled:pointer-events-none data-disabled:bg-disabled data-disabled:depth-flat",
         ],
@@ -143,7 +146,7 @@ export function ColorSwatch({
             over the disc's gloss, which lies on the disc's `::before`. */}
         <TickGlyph
           className={cn(
-            "relative opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0]",
+            "relative opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked:opacity-100 group-data-checked:[stroke-dashoffset:0]",
             size === "lg" && "size-3.5",
           )}
         />

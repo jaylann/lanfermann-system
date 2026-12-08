@@ -50,6 +50,18 @@
   --lf-on-series-6: #000000;
   /* On the de-emphasis grey: a remainder that names `muted` in a tall `SegmentedBar`. */
   --lf-on-series-muted: #13121c;
+
+  /* A value written on a step of the heat scale (`HeatGrid`): the steps are the hue (series 1,
+     or the text colour for `neutral`) mixed into the placeholder in OKLab, so whichever text
+     reads at 4.5:1 on each, step by step (`heat-scale.ts`, checked in `tokens.test.ts`). */
+  --lf-on-heat-1: #13121c;
+  --lf-on-heat-2: #13121c;
+  --lf-on-heat-3: #13121c;
+  --lf-on-heat-4: #ffffff;
+  --lf-on-heat-neutral-1: #13121c;
+  --lf-on-heat-neutral-2: #ffffff;
+  --lf-on-heat-neutral-3: #ffffff;
+  --lf-on-heat-neutral-4: #ffffff;
 }
 
 /* Ink's, and in dark mode every ground's but Indigo's. */
@@ -79,6 +91,28 @@
   --lf-on-series-5: #13121c;
   --lf-on-series-6: #13121c;
   --lf-on-series-muted: #fbfbfd;
+
+  /* The neutral scale's middle step is a grey that neither ink nor white reads on: black. */
+  --lf-on-heat-1: #fbfbfd;
+  --lf-on-heat-2: #fbfbfd;
+  --lf-on-heat-3: #fbfbfd;
+  --lf-on-heat-4: #13121c;
+  --lf-on-heat-neutral-1: #fbfbfd;
+  --lf-on-heat-neutral-2: #000000;
+  --lf-on-heat-neutral-3: #13121c;
+  --lf-on-heat-neutral-4: #13121c;
+}
+
+/* On dark Paper, Tint and Ink the placeholder is lighter than Ink's, and the accent's third
+   step lands where only black reads at 4.5:1 (4.8). */
+:root[data-mode="dark"]:not([data-theme]),
+[data-mode="dark"][data-theme="paper"],
+[data-mode="dark"] [data-theme="paper"],
+[data-mode="dark"][data-theme="tint"],
+[data-mode="dark"] [data-theme="tint"],
+[data-mode="dark"][data-theme="ink"],
+[data-mode="dark"] [data-theme="ink"] {
+  --lf-on-heat-3: #000000;
 }
 
 [data-theme="indigo"],
@@ -101,12 +135,25 @@
   --lf-on-series-5: #13121c;
   --lf-on-series-6: #13121c;
   --lf-on-series-muted: #13121c;
+
+  /* The hue and the text colour are both white here, so the two scales are one. */
+  --lf-on-heat-1: #13121c;
+  --lf-on-heat-2: #13121c;
+  --lf-on-heat-3: #13121c;
+  --lf-on-heat-4: #13121c;
+  --lf-on-heat-neutral-1: #13121c;
+  --lf-on-heat-neutral-2: #13121c;
+  --lf-on-heat-neutral-3: #13121c;
+  --lf-on-heat-neutral-4: #13121c;
 }
 
-/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it. */
+/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it, and the first heat
+   step is dark enough for white text. */
 [data-mode="dark"][data-theme="indigo"],
 [data-mode="dark"] [data-theme="indigo"] {
   --lf-series-muted: #8578dc;
+  --lf-on-heat-1: #ffffff;
+  --lf-on-heat-neutral-1: #ffffff;
 }
 
 @theme inline {

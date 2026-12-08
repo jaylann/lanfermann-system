@@ -1,5 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
 
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { chartFormat, shareOptions } from "@/internal/chart/format";
 import { fillStyle, troughFill } from "@/internal/trough";
 import { cn } from "@/lib/cn";
@@ -65,10 +66,18 @@ export function Funnel({
     step && Number.isFinite(step.value) ? Math.max(0, step.value) : 0;
   const first = amount(data[0]);
   const fill = tone === "accent" ? "bg-accent" : "bg-fg";
-  const ghost = tone === "accent" ? "bg-accent/20" : "bg-fg/12";
+  // In forced colours the fill is the system's highlight (`troughFill`) and the step before
+  // its grey: in one colour the two would be one bar, as long as the step before.
+  const ghost = [tone === "accent" ? "bg-accent/20" : "bg-fg/12", forcedBox.quiet].join(" ");
 
   return (
-    <ol data-slot="funnel" className={cn("flex min-w-0 flex-col gap-4", className)} {...props}>
+    <ol
+      data-slot="funnel"
+      // One grid for all steps, each a row of it (a subgrid): the rates share one column, as
+      // wide as the widest of them, so the counts line up and every bar ends with the rates.
+      className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] gap-4", className)}
+      {...props}
+    >
       {data.map((step, index) => {
         const before = index > 0 ? amount(data[index - 1]) : null;
         const value = amount(step);
@@ -95,7 +104,7 @@ export function Funnel({
           <li
             key={step.key ?? step.name}
             data-slot="funnel-step"
-            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-4 gap-y-1.5 text-control"
+            className="col-span-full grid grid-cols-subgrid items-baseline gap-x-4 gap-y-1.5 text-control"
           >
             <span className="min-w-0 truncate text-fg-body">{step.name}</span>
             <span className="text-right whitespace-nowrap text-fg tabular-nums">
@@ -105,7 +114,8 @@ export function Funnel({
                 <LocalizedNumber value={step.value} options={format} />
               )}
             </span>
-            <span className="w-[4ch] text-right whitespace-nowrap text-fg-muted tabular-nums">
+            {/* At least 4ch, so a column of two-digit rates keeps its width; „100 %“ widens it. */}
+            <span className="min-w-[4ch] text-right whitespace-nowrap text-fg-muted tabular-nums">
               {kept !== null && index > 0 ? (
                 <>
                   {numbers ? (

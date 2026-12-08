@@ -9,7 +9,7 @@
  * strip stays above or below it.
  */
 export const overlayBackdrop =
-  "fixed inset-x-0 top-0 z-50 h-lvh bg-scrim transition-opacity duration-200 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0";
+  "fixed inset-x-0 top-0 z-50 h-lvh bg-scrim transition-opacity spring-snap data-starting-style:opacity-0 data-ending-style:opacity-0";
 
 /**
  * Centres the sheet and keeps it inside the window; long content scrolls inside the sheet. On a
@@ -20,14 +20,15 @@ export const overlayViewport =
   "fixed inset-0 z-50 flex max-h-dvh items-center justify-center overflow-hidden p-4 pb-[max(1rem,env(safe-area-inset-bottom))]";
 
 /**
- * The sheet rises 8px into place on `sheet` and leaves by fading, without travel. Behind a nested
- * dialog it steps back a little (`--nested-dialogs` is 0 otherwise).
+ * The sheet rises 8px into place on `sheet` (twice `--motion-enter-offset`, so reduced motion
+ * keeps it still) and leaves by fading, without travel. Behind a nested dialog it steps back a
+ * little (`--nested-dialogs` is 0 otherwise).
  */
 export const overlayPopup = [
   "relative flex max-h-full w-full max-w-md flex-col gap-5 rounded-2xl bg-sheet p-6 text-base text-fg-body depth-overlay outline-hidden",
   "translate-y-[calc(-0.75rem*var(--nested-dialogs,0))] scale-[calc(1-0.04*var(--nested-dialogs,0))]",
   "transition-[opacity,scale,translate] spring-sheet",
-  "data-starting-style:translate-y-2 data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
+  "data-starting-style:translate-y-[calc(var(--motion-enter-offset)*2)] data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
   "data-ending-style:opacity-0 data-ending-style:spring-leave",
 ].join(" ");
 

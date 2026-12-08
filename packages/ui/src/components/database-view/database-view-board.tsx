@@ -1,0 +1,704 @@
+"use client";
+
+import { Add01Icon, MoreHorizontalIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type TouchEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { Button } from "@/components/button/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/context-menu/context-menu";
+import { EditableName } from "@/components/editable-name/editable-name";
+import { Icon } from "@/components/icon/icon";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/menu/menu";
+import { itemBeside, type ItemBox, type Selection } from "@/components/selection/use-selection";
+import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
+import { Glide, GlideFrame, glidePlace, onFaded, useLeaveWhenFaded } from "@/internal/glide";
+import { type Place, placeProps, useLive, usePresence } from "@/internal/presence";
+import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
+
+import { useBoardDrag } from "./board/use-board-drag";
+import { itemOfPlace, placeKey, useDatabaseView } from "./database-view-context";
+import { DatabaseViewValue, showsValue } from "./database-view-value";
+import { ItemMenuEntries } from "./item-menu";
+import {
+  type DatabaseSection,
+  holdsSeveral,
+  type KeyStep,
+  placeAt,
+  shownProperties,
+  stepTarget,
+} from "./model";
+import { optionHue } from "./option-chip";
+import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import { PropertyEditor } from "./property-editor";
+import type { DatabaseItem, DatabaseProperty } from "./types";
+
+/** How many cards a column shows before „N weitere anzeigen“. */
+const PAGE = 50;
+
+type Entry = { key: string; item: DatabaseItem; section: string };
+const entryKey = (entry: Entry) => entry.key;
+
+const KEY_STEPS: Record<string, KeyStep> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Home: "top",
+  End: "bottom",
+};
+
+/** Up and down a board stay in the card's column: the nearest card above or below it there. */
+export function cardAcross(
+  boxes: readonly ItemBox[],
+  from: string,
+  direction: "up" | "down",
+): string | null {
+  const start = boxes.find((box) => box.id === from);
+  if (!start) return null;
+  const column = boxes.filter((box) => Math.abs(box.left - start.left) <= 2 && box.id !== from);
+  const beyond = column.filter((box) =>
+    direction === "down" ? box.top >= start.bottom - 1 : box.bottom <= start.top + 1,
+  );
+  if (beyond.length === 0) return null;
+  beyond.sort((a, b) => (direction === "down" ? a.top - b.top : b.top - a.top));
+  return beyond[0]?.id ?? null;
+}
+
+/** A card's face: its title, then each shown value it holds. The clone a hand carries is the same. */
+export function CardBody({
+  item,
+  shown,
+  title,
+  interactive,
+}: {
+  item: DatabaseItem;
+  shown: readonly DatabaseProperty[];
+  /** What stands in the title's place: the title, or its field while it is renamed. */
+  title: ReactNode;
+  interactive: boolean;
+}) {
+  const { look } = useDatabaseView("DatabaseViewBoard");
+  const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 items-start gap-2 pe-6">
+        {item.icon !== undefined && (
+          <span aria-hidden className="mt-0.5 flex shrink-0 text-fg-muted">
+            {item.icon}
+          </span>
+        )}
+        {title}
+      </div>
+      {filled.length > 0 && (
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          {filled.map((property) =>
+            interactive ? (
+              <PropertyEditor key={property.id} item={item} property={property} place="card" />
+            ) : (
+              <span key={property.id} className="flex min-h-6 max-w-full items-center">
+                <DatabaseViewValue
+                  property={property}
+                  value={item.values[property.id]}
+                  look={look.chips}
+                />
+              </span>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The cut of a card: a bevelled part that is handled, or a flat panel with a hairline. */
+export const cardFace = [
+  "relative isolate flex min-w-0 flex-col rounded-xl bg-surface p-3 text-left",
+  "depth-bevel group-data-[cards=flat]/database:depth-none group-data-[cards=flat]/database:inset-ring group-data-[cards=flat]/database:inset-ring-hairline",
+].join(" ");
+
+export type DatabaseViewBoardProps = {
+  className?: string;
+};
+
+/**
+ * The records as cards in columns, Notion's board: a column for each option of the property the
+ * view is grouped by, its name and count at its head and „Neu“ at its foot. A card is chosen as
+ * a file is and opened with Enter or a double click; it is carried to another column or place by
+ * dragging (a long press on a touch screen), and with Alt and the arrows. Chosen cards travel
+ * together. Give the board a height (`className="h-[70vh]"`) to keep the columns' heads in
+ * sight while it scrolls.
+ */
+export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
+  const state = useDatabaseView("DatabaseViewBoard");
+  const {
+    sections,
+    view,
+    properties,
+    draft,
+    groupProperty,
+    selected,
+    commit,
+    announce,
+    loading,
+    items,
+    label,
+    look,
+    updateView,
+  } = state;
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
+  const several = groupProperty ? holdsSeveral(groupProperty) : false;
+  const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
+  const limitOf = (key: string) => limits[key] ?? PAGE;
+
+  const columns = sections;
+  const entries = useMemo(
+    () =>
+      columns.flatMap((section) =>
+        section.items.slice(0, limits[section.key] ?? PAGE).map((item) => ({
+          key: placeKey(section.key, item.id, several),
+          item,
+          section: section.key,
+        })),
+      ),
+    [columns, limits, several],
+  );
+  const scroller = useRef<HTMLDivElement>(null);
+  const lane = useRef<HTMLDivElement>(null);
+  const { places, left } = usePresence(entries, entryKey, lane);
+  useLeaveWhenFaded(places, left);
+  const live = useLive();
+  const [glide] = useState(() => new Glide(lane));
+
+  const keys = useMemo(
+    () => places.filter((place) => !place.leaving).map((place) => place.key),
+    [places],
+  );
+  const selection = useViewSelection({
+    keys,
+    layout: "grid",
+    across: cardAcross,
+    beside: itemBeside,
+  });
+
+  // Where a card moved with the keys or a menu is drawn anew: the focus follows it.
+  const refocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const key = refocus.current;
+    if (key === null) return;
+    refocus.current = null;
+    const card = lane.current?.querySelector<HTMLElement>(
+      `[data-selection-item="${CSS.escape(key)}"]`,
+    );
+    if (card && document.activeElement !== card) card.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  /** Moves records into a column at a place among its cards, as one change. */
+  const moveInto = (
+    moving: readonly string[],
+    fromSection: string,
+    toKey: string,
+    index: number,
+    via: "pointer" | "keyboard" | "menu",
+  ) => {
+    const to = columns.find((section) => section.key === toKey);
+    const from = columns.find((section) => section.key === fromSection);
+    if (!to) return null;
+    const others = to.items.map((item) => item.id).filter((id) => !moving.includes(id));
+    const place = placeAt(others, Math.min(index, others.length));
+    commit({
+      type: "move",
+      ids: moving,
+      from: from?.group ? moving.map((id) => ({ id, group: from.group! })) : undefined,
+      group: to.group ?? undefined,
+      place,
+      via,
+    });
+    return { to, place, count: others.length + moving.length };
+  };
+
+  /** The records a hand or a key carries from a card: every chosen one where it is chosen. */
+  const carriedFrom = (key: string): string[] => {
+    const id = itemOfPlace(key);
+    if (!selected.has(id)) return [id];
+    return columns
+      .flatMap((section) => section.items.map((item) => item.id))
+      .filter((other, index, all) => selected.has(other) && all.indexOf(other) === index);
+  };
+
+  const moveByKey = (entry: Entry, step: KeyStep) => {
+    const runs = columns.map((section) => ({
+      key: section.key,
+      ids: section.items.map((item) => item.id),
+    }));
+    const target = stepTarget(
+      runs,
+      { section: entry.section, id: entry.item.id },
+      step,
+      "horizontal",
+    );
+    if (!target || (view.sort && target.section === entry.section)) {
+      announce(words.atEdge);
+      return;
+    }
+    const moving = carriedFrom(entry.key);
+    const done = moveInto(moving, entry.section, target.section, target.index, "keyboard");
+    if (!done) return;
+    refocus.current = placeKey(done.to.key, entry.item.id, several);
+    const title = entry.item.title || words.untitled;
+    announce(
+      done.to.key === entry.section
+        ? words.movedHere(title, done.place.index + 1, done.count)
+        : words.moved(title, sectionName(done.to, words.noValue), done.place.index + 1, done.count),
+    );
+  };
+
+  const drag = useBoardDrag({
+    scroller,
+    lane,
+    enabled: !loading,
+    tilt: look.tilt,
+    landing: look.landing,
+    looks: {
+      "data-chips": look.chips,
+      "data-cards": look.cards,
+      "data-columns": look.columns,
+      "data-tilt": look.tilt ? "" : undefined,
+    },
+    carried: (key) => {
+      const ids = carriedFrom(key);
+      const section = places.find((place) => place.key === key)?.item.section ?? "";
+      // Each carried record by the place it is drawn in, the grabbed one first.
+      const keysOf = ids.map((id) =>
+        id === itemOfPlace(key)
+          ? key
+          : (places.find((place) => !place.leaving && itemOfPlace(place.key) === id)?.key ?? id),
+      );
+      return { keys: [key, ...keysOf.filter((other) => other !== key)], section };
+    },
+    onDrop: ({ keys: carriedKeys, from, to, index }) => {
+      const moving = [...new Set(carriedKeys.map(itemOfPlace))];
+      const ordered = columns
+        .flatMap((section) => section.items.map((item) => item.id))
+        .filter((id, at, all) => moving.includes(id) && all.indexOf(id) === at);
+      const done = moveInto(ordered, from, to, index, "pointer");
+      if (!done) return [];
+      const title = items.find((item) => item.id === moving[0])?.title || words.untitled;
+      announce(
+        moving.length > 1
+          ? words.movedMany(moving.length, sectionName(done.to, words.noValue))
+          : done.to.key === from
+            ? words.movedHere(title, done.place.index + 1, done.count)
+            : words.moved(
+                title,
+                sectionName(done.to, words.noValue),
+                done.place.index + 1,
+                done.count,
+              ),
+      );
+      return ordered.map((id) => placeKey(done.to.key, id, several));
+    },
+    onCancel: (key) =>
+      announce(
+        words.cancelled(
+          items.find((item) => item.id === itemOfPlace(key))?.title || words.untitled,
+        ),
+      ),
+    renderClone: (key) => {
+      const item = items.find((entry) => entry.id === itemOfPlace(key));
+      if (!item) return null;
+      return (
+        <div className={cardFace}>
+          <CardBody
+            item={item}
+            shown={shown}
+            interactive={false}
+            title={
+              <span className="min-w-0 text-control font-medium text-pretty text-fg">
+                {item.title || words.untitled}
+              </span>
+            }
+          />
+        </div>
+      );
+    },
+  });
+
+  if (loading) return <BoardSkeleton label={words.loading} className={className} />;
+
+  const bySection = new Map<string, Place<Entry>[]>();
+  for (const place of places) {
+    const list = bySection.get(place.item.section) ?? [];
+    list.push(place);
+    bySection.set(place.item.section, list);
+  }
+
+  return (
+    <div
+      ref={scroller}
+      data-slot="database-view-board"
+      data-live={live ? "" : undefined}
+      data-choosing={selected.size > 0 ? "" : undefined}
+      aria-label={label}
+      aria-description={words.moveHint}
+      {...selection.containerProps}
+      className={cn(
+        "group/view relative -mx-2 -my-2 min-w-0 overflow-x-auto overscroll-x-contain px-2 py-2 [overflow-anchor:none]",
+        "data-dragging:snap-none pointer-coarse:snap-x pointer-coarse:snap-mandatory",
+        className,
+      )}
+    >
+      <div
+        ref={lane}
+        data-slot="database-view-lane"
+        className="relative flex w-max min-w-full items-stretch gap-3"
+      >
+        {drag.socket}
+        {columns.map((section) => (
+          <BoardColumn
+            key={section.key}
+            section={section}
+            places={bySection.get(section.key) ?? []}
+            shown={shown}
+            limit={limitOf(section.key)}
+            onMore={() =>
+              setLimits((old) => ({ ...old, [section.key]: limitOf(section.key) + PAGE }))
+            }
+            onHide={() => updateView({ hiddenGroups: [...(view.hiddenGroups ?? []), section.key] })}
+            selection={selection}
+            left={left}
+            onMoveKey={moveByKey}
+            takesTouch={drag.takesTouch}
+            draftIndex={draft?.section === section.key ? draft.index : null}
+          />
+        ))}
+        <GlideFrame
+          glide={glide}
+          change={`${columns.map((section) => section.key).join(",")}\n${places.map((place) => place.key).join("\n")}`}
+        />
+      </div>
+      {drag.layer}
+    </div>
+  );
+}
+
+function BoardSkeleton({ label, className }: { label: string; className?: string }) {
+  return (
+    <SkeletonGroup label={label} className={cn("overflow-hidden", className)}>
+      <div className="flex gap-3">
+        {[3, 2, 4, 2].map((count, column) => (
+          <span key={column} className="flex w-72 shrink-0 flex-col gap-2 rounded-xl bg-well p-2">
+            <Skeleton className="mx-1 my-2.5 w-24 text-sm" />
+            {Array.from({ length: count }, (_, index) => (
+              <Skeleton key={index} shape="block" className="h-24 w-full rounded-xl" />
+            ))}
+          </span>
+        ))}
+      </div>
+    </SkeletonGroup>
+  );
+}
+
+type BoardColumnProps = {
+  section: DatabaseSection;
+  places: Place<Entry>[];
+  shown: readonly DatabaseProperty[];
+  limit: number;
+  onMore: () => void;
+  onHide: () => void;
+  selection: Selection;
+  left: (key: string) => void;
+  onMoveKey: (entry: Entry, step: KeyStep) => void;
+  takesTouch: (event: TouchEvent) => boolean;
+  draftIndex: number | null;
+};
+
+/** One column: its head, its cards, „Neu“ at its foot. */
+function BoardColumn({
+  section,
+  places,
+  shown,
+  limit,
+  onMore,
+  onHide,
+  selection,
+  left,
+  onMoveKey,
+  takesTouch,
+  draftIndex,
+}: BoardColumnProps) {
+  const { setDraft } = useDatabaseView("DatabaseViewBoard");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const name = sectionName(section, words.noValue);
+  const ids = section.items.map((item) => item.id);
+  const more = section.items.length - limit;
+  const hue = section.option ? optionHue[section.option.color ?? "default"] : optionHue.default;
+
+  const cards = places.map((place) => (
+    <BoardCard
+      key={place.key}
+      place={place}
+      shown={shown}
+      selection={selection}
+      left={left}
+      onMoveKey={onMoveKey}
+      takesTouch={takesTouch}
+    />
+  ));
+  if (draftIndex !== null) {
+    let at = 0;
+    let seen = 0;
+    while (at < cards.length && seen < draftIndex) {
+      if (!places[at]?.leaving) seen += 1;
+      at += 1;
+    }
+    cards.splice(
+      at,
+      0,
+      <div
+        key={`draft-${draftIndex}`}
+        role="row"
+        data-slot="database-view-draft-card"
+        className={cn(cardFace, "depth-bevel-chosen")}
+      >
+        <div role="gridcell">
+          <DraftField
+            section={section.key}
+            group={section.group}
+            sectionIds={ids}
+            index={draftIndex}
+            multiline
+            className="text-control font-medium text-fg"
+          />
+        </div>
+      </div>,
+    );
+  }
+
+  return (
+    <div
+      role="rowgroup"
+      aria-label={name}
+      data-slot="database-view-column"
+      data-board-column={section.key}
+      className={cn(
+        "group/column relative flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
+        "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-well",
+        "group-data-[columns=tinted]/database:before:bg-(--option-soft)",
+        hue,
+      )}
+    >
+      <div role="row" className="group/header sticky top-0 z-2 rounded-t-xl">
+        <div role="gridcell" className="flex min-h-11 items-center gap-2 px-3">
+          <GroupName section={section} />
+          <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
+          {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
+          <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
+            <Button
+              variant="quiet"
+              size="sm"
+              iconOnly
+              aria-label={words.newIn(name)}
+              onClick={() => setDraft({ section: section.key, index: 0 })}
+            >
+              <Icon icon={Add01Icon} size={16} />
+            </Button>
+            <Menu>
+              <MenuTrigger
+                render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
+              >
+                <Icon icon={MoreHorizontalIcon} size={16} />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuItem icon={ViewOffIcon} onClick={onHide}>
+                  {words.hideGroup}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          </span>
+        </div>
+      </div>
+      <div data-board-list className="flex flex-1 flex-col gap-2 px-2 pb-2">
+        {cards}
+        {more > 0 && (
+          <div role="row" data-board-tail>
+            <div role="gridcell">
+              <button
+                type="button"
+                onClick={onMore}
+                className="flex h-8 w-full items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              >
+                {words.showMore(more)}
+              </button>
+            </div>
+          </div>
+        )}
+        <div role="row" data-board-tail>
+          <div role="gridcell">
+            <button
+              type="button"
+              data-slot="database-view-add"
+              onClick={() => setDraft({ section: section.key, index: section.items.length })}
+              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            >
+              <Icon icon={Add01Icon} size={14} />
+              {words.new}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type BoardCardProps = {
+  place: Place<Entry>;
+  shown: readonly DatabaseProperty[];
+  selection: Selection;
+  left: (key: string) => void;
+  onMoveKey: (entry: Entry, step: KeyStep) => void;
+  /** Whether a touch that begins on the card is the board's long press (`useBoardDrag`). */
+  takesTouch: (event: TouchEvent) => boolean;
+};
+
+/** A card: its title and values on a bevelled face, its menu, its mark. */
+function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
+  const { editing, setEditing, commit } = useDatabaseView("DatabaseViewBoard");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const { item } = place.item;
+  const key = place.key;
+  const own = selection.itemProps(key);
+  const chosen = selection.isSelected(key);
+  const renaming = editing === item.id;
+  const presence = placeProps(place, left);
+  const menu = selection.menuProps(key);
+  const rename = () => setEditing(item.id);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target === event.currentTarget) {
+      if (event.key === "F2") {
+        event.preventDefault();
+        rename();
+        return;
+      }
+      const step =
+        event.altKey && !event.metaKey && !event.ctrlKey ? KEY_STEPS[event.key] : undefined;
+      if (step) {
+        event.preventDefault();
+        onMoveKey(place.item, step);
+        return;
+      }
+    }
+    own.onKeyDown(event);
+  };
+
+  const title = renaming ? (
+    <EditableName
+      value={item.title}
+      editing
+      multiline
+      label={words.title}
+      onEditingChange={(next) => {
+        if (!next) setEditing(null);
+      }}
+      onRename={(next) => {
+        commit({ type: "update", ids: [item.id], patch: { title: next } });
+        return undefined;
+      }}
+      className="min-w-0 flex-1 text-control font-medium text-fg"
+    />
+  ) : (
+    <span
+      className={cn(
+        "min-w-0 text-control font-medium text-pretty",
+        item.title ? "text-fg" : "text-fg-muted",
+      )}
+    >
+      {item.title || words.untitled}
+    </span>
+  );
+
+  return (
+    <ContextMenu {...menu}>
+      <ContextMenuTrigger
+        {...own}
+        {...presence}
+        onKeyDown={onKeyDown}
+        onTouchStart={(event) => {
+          // The board's long press lifts the card, and let go without moving opens this menu.
+          // Base UI's own would open it at 500 ms beside the lifted card: the touchmove that calls
+          // it off is not sent while the finger is still within the browser's slop. Its stop is
+          // kept, so no menu or drawer around the board takes this touch either.
+          if (!takesTouch(event)) return;
+          event.preventBaseUIHandler();
+          event.stopPropagation();
+        }}
+        onTransitionEnd={onFaded(presence.onTransitionEnd)}
+        onTransitionCancel={onFaded(presence.onTransitionCancel)}
+        role="row"
+        data-slot="database-view-card"
+        data-board-place={key}
+        data-glide={key}
+        data-joining={place.joining ? "" : undefined}
+        data-selected={chosen ? "" : undefined}
+        aria-label={item.title || words.untitled}
+        render={<div />}
+        className={cn(
+          cardFace,
+          "group/card cursor-default touch-manipulation select-none [-webkit-touch-callout:none]",
+          // The chosen edge eases in on `settle` and what is given up leaves on `leave`.
+          "data-selected:depth-bevel-chosen group-data-[cards=flat]/database:data-selected:inset-ring-2 group-data-[cards=flat]/database:data-selected:inset-ring-accent",
+          // Under the pointer the face takes the highlight, laid over it.
+          "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover after:opacity-0 after:transition-opacity after:spring-snap hover:after:opacity-100 data-popup-open:after:opacity-100",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          glidePlace,
+          "board-place",
+        )}
+      >
+        <div role="gridcell">
+          <CardBody item={item} shown={shown} title={title} interactive />
+          <span className="absolute end-2 top-2 flex items-center gap-1">
+            <Menu {...menu}>
+              <MenuTrigger
+                render={
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    aria-label={words.more}
+                    className="size-6 bg-surface opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:hidden"
+                  />
+                }
+              >
+                <Icon icon={MoreHorizontalIcon} size={16} />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <ItemMenuEntries id={item.id} onRename={rename} />
+              </MenuContent>
+            </Menu>
+            <ItemMark scope="card" />
+          </span>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ItemMenuEntries id={item.id} onRename={rename} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}

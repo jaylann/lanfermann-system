@@ -1,0 +1,207 @@
+"use client";
+
+import { type ReactNode, useMemo, useRef } from "react";
+
+import { Avatar, AvatarImage } from "@/components/avatar/avatar";
+import { EditableName } from "@/components/editable-name/editable-name";
+import { type ItemBox, useSelection } from "@/components/selection/use-selection";
+import { TickGlyph } from "@/internal/glyphs";
+import { cn } from "@/lib/cn";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { useLocale } from "@/locale/locale";
+
+import { itemOfPlace, useDatabaseView } from "./database-view-context";
+import type { DatabaseSection } from "./model";
+import { OptionChip } from "./option-chip";
+import type { DatabaseGroup } from "./types";
+
+/** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
+export function sectionName(section: DatabaseSection, noValue: string): string {
+  return section.option?.label ?? section.person?.name ?? noValue;
+}
+
+/**
+ * A group's name as it heads its rows or its column: the option's chip, a person's face.
+ *
+ * In a header narrower than its parts the name gives way and is cut with an ellipsis, so the
+ * count and the keys after it stay inside the list or the column. (A chip among a record's
+ * values keeps its width; here it may shrink.)
+ */
+export function GroupName({ section }: { section: DatabaseSection }) {
+  const { look } = useDatabaseView("GroupName");
+  const { messages } = useLocale();
+  if (section.option) {
+    return <OptionChip option={section.option} look={look.chips} className="shrink" />;
+  }
+  if (section.person) {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
+        <Avatar size="sm" name={section.person.name} className="size-5 text-[0.5625rem]">
+          {section.person.src ? <AvatarImage src={section.person.src} alt="" /> : undefined}
+        </Avatar>
+        <span className="truncate">{section.person.name}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="min-w-0 truncate text-sm font-medium text-fg-muted">
+      {messages.databaseView.noValue}
+    </span>
+  );
+}
+
+/**
+ * The selection's mark on a row or a card: the checkbox's own socket, which takes the accent
+ * plug and its tick when the record is chosen. A press on it adds the record to what is chosen
+ * or takes it away (`data-selection-toggle`). It shows under the pointer, with the keyboard on
+ * the record, and while anything is chosen; where the record has a symbol, the mark takes its
+ * place then.
+ */
+export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "card" }) {
+  const shown =
+    scope === "row"
+      ? "group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-data-selected/row:opacity-100 group-data-popup-open/row:opacity-100 group-data-[choosing]/view:opacity-100"
+      : "group-hover/card:opacity-100 group-focus-visible/card:opacity-100 group-data-selected/card:opacity-100 group-data-popup-open/card:opacity-100 group-data-[choosing]/view:opacity-100";
+  const hides =
+    scope === "row"
+      ? "group-hover/row:opacity-0 group-focus-visible/row:opacity-0 group-data-selected/row:opacity-0 group-data-popup-open/row:opacity-0 group-data-[choosing]/view:opacity-0"
+      : "group-hover/card:opacity-0 group-focus-visible/card:opacity-0 group-data-selected/card:opacity-0 group-data-popup-open/card:opacity-0 group-data-[choosing]/view:opacity-0";
+  const chosen =
+    scope === "row"
+      ? "group-data-selected/row:bg-accent group-data-selected/row:depth-plug group-data-selected/row:depth-tone-accent"
+      : "group-data-selected/card:bg-accent group-data-selected/card:depth-plug group-data-selected/card:depth-tone-accent";
+  const tick =
+    scope === "row"
+      ? "group-data-selected/row:opacity-100 group-data-selected/row:[stroke-dashoffset:0]"
+      : "group-data-selected/card:opacity-100 group-data-selected/card:[stroke-dashoffset:0]";
+  return (
+    <span className="relative flex size-(--check-size) shrink-0 items-center justify-center">
+      {icon !== undefined && (
+        <span
+          aria-hidden
+          className={cn(
+            "flex items-center justify-center text-fg-muted transition-opacity spring-snap",
+            hides,
+          )}
+        >
+          {icon}
+        </span>
+      )}
+      <span
+        aria-hidden
+        data-slot="database-view-mark-toggle"
+        data-selection-toggle=""
+        className={cn(
+          "touch-target absolute inset-0 flex items-center justify-center rounded-xs bg-surface text-on-accent opacity-0 depth-socket",
+          "[transition:opacity_var(--transition-duration-spring-snap)_var(--ease-spring-snap),box-shadow_var(--transition-duration-spring-seat)_var(--ease-spring-seat),background-color_var(--transition-duration-spring-seat)_var(--ease-spring-seat)]",
+          shown,
+          chosen,
+        )}
+      >
+        <TickGlyph
+          className={cn(
+            "opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1]",
+            tick,
+          )}
+        />
+      </span>
+    </span>
+  );
+}
+
+export type DraftFieldProps = {
+  section: string;
+  group: DatabaseGroup | null;
+  /** The records of the section as they are shown, without the draft. */
+  sectionIds: readonly string[];
+  index: number;
+  /** A card's title wraps; a row's stays one line. */
+  multiline?: boolean;
+  className?: string;
+};
+
+/**
+ * The title field of a record that is being written into a group. Enter makes it and opens the
+ * next field right under it; Escape, or leaving it empty, drops it; leaving it with a title makes
+ * it.
+ */
+export function DraftField({
+  section,
+  group,
+  sectionIds,
+  index,
+  multiline,
+  className,
+}: DraftFieldProps) {
+  const { create, setDraft } = useDatabaseView("DraftField");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  // Whether the field closes by Enter (the next one opens) and whether it made a record.
+  const byEnter = useRef(false);
+  const made = useRef(false);
+  return (
+    <div
+      data-slot="database-view-draft"
+      className={className}
+      onKeyDownCapture={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) byEnter.current = true;
+        else if (event.key === "Escape") byEnter.current = false;
+      }}
+    >
+      <EditableName
+        value=""
+        editing
+        multiline={multiline}
+        select="all"
+        label={words.titlePlaceholder}
+        placeholder={words.titlePlaceholder}
+        onEditingChange={(editing) => {
+          if (editing) return;
+          const next = byEnter.current && made.current;
+          byEnter.current = false;
+          made.current = false;
+          setDraft(next ? { section, index: index + 1 } : null);
+        }}
+        onRename={(title) => {
+          create(title, group, sectionIds, index);
+          made.current = true;
+          return undefined;
+        }}
+        className="w-full"
+      />
+    </div>
+  );
+}
+
+/**
+ * The selection of a view's places: `useSelection` over their keys, read and written as the
+ * records' ids the `DatabaseView` keeps. On a touch screen a tap opens a record.
+ */
+export function useViewSelection({
+  keys,
+  layout,
+  across,
+  beside,
+}: {
+  keys: readonly string[];
+  layout: "list" | "grid";
+  across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
+  beside?: (boxes: readonly ItemBox[], from: string, direction: "left" | "right") => string | null;
+}) {
+  const { selected, setSelected, open } = useDatabaseView("useViewSelection");
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const chosenKeys = useMemo(
+    () => keys.filter((key) => selected.has(itemOfPlace(key))),
+    [keys, selected],
+  );
+  return useSelection({
+    ids: keys,
+    selected: chosenKeys,
+    onSelectedChange: (next) => setSelected([...new Set(next.map(itemOfPlace))]),
+    layout,
+    across,
+    beside,
+    onOpen: open ? (key) => open(itemOfPlace(key)) : undefined,
+    openOnClick: coarse && open !== null,
+  });
+}

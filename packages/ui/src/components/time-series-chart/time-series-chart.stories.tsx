@@ -9,7 +9,17 @@ import { Segment, SegmentedControl } from "@/components/segmented-control/segmen
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
-import { costDays, requestHours, revenueDays, revenueMonths, visitDays } from "./story-data";
+import {
+  costDays,
+  firstRevenueMonths,
+  ratingWeeks,
+  requestHours,
+  revenueDays,
+  revenueDaysWithAnOutage,
+  revenueDaysWithGaps,
+  revenueMonths,
+  visitDays,
+} from "./story-data";
 import { TimeSeriesChart } from "./time-series-chart";
 
 const meta = {
@@ -628,9 +638,27 @@ export const EmptyKeyboard: Story = {
   },
 };
 
-/** The first day of a new account: one value is a point, not an empty plot. */
+/**
+ * Two years of months in which only November has a figure: no line reaches it, so it is a
+ * small disc of its own, uncovered with the lines, which the pointer grows into its dot.
+ */
 export const OnePoint: Story = {
   name: "One point",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Monat"
+      data={firstRevenueMonths()}
+      x="monat"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+};
+
+/** The first day of a new account: its one value is a dot, and the keys and the pointer read it. */
+export const OnePointKeyboard: Story = {
+  name: "One point, keyboard",
   render: () => (
     <TimeSeriesChart
       className="w-[42rem] max-w-full"
@@ -641,9 +669,153 @@ export const OnePoint: Story = {
       format={euro}
     />
   ),
-  play: async ({ canvasElement }) => {
-    const line = canvasElement.querySelector('path[data-shape="line"]');
-    // A line of no length, which its round caps draw as a dot; a move alone would draw nothing.
-    await expect(line?.getAttribute("d")).toMatch(/^M([\d.]+),([\d.]+)L\1,\2$/);
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+
+    await step("The value is a dot", async () => {
+      await expect(canvasElement.querySelector('[data-shape="dot"]')).not.toBeNull();
+      const line = canvasElement.querySelector('path[data-shape="line"]');
+      // Under it, a line of no length, which its round caps draw only as wide as the line.
+      await expect(line?.getAttribute("d")).toMatch(/^M([\d.]+),([\d.]+)L\1,\2$/);
+    });
+
+    await step("The keyboard reads it and says it", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(readout()).toHaveTextContent("Fr., 20. Nov."));
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        /^Fr\., 20\. Nov\.: Umsatz .+ €$/,
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+    });
+
+    await step("The pointer reads it anywhere in the plot", async () => {
+      await userEvent.hover(plot);
+      await waitFor(() => expect(readout()).toHaveTextContent("Fr., 20. Nov."));
+    });
   },
+};
+
+/**
+ * Days the till sent nothing are gaps in the line; a day with a figure between two of them is
+ * a small disc in the series' colour, since no line reaches it.
+ */
+export const PointsBetweenGaps: Story = {
+  name: "Points between gaps",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      tone="accent"
+      data={revenueDaysWithGaps()}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+};
+
+const outage = revenueDaysWithAnOutage();
+
+/**
+ * The pointer on a value no line reaches: its small disc grows into the pointer's dot, as the
+ * line's points show under the pointer, and shrinks back when the pointer moves on. The lone
+ * day stands in the middle of the plot, where the captures point (`states`, `motion`).
+ */
+export const LonePointReached: Story = {
+  name: "Lone point, reached",
+  parameters: {
+    visual: { motion: [{ name: "grow", hover: '[data-slot="time-series-chart-plot"]' }] },
+  },
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={outage}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+};
+
+/** The keys reach a value no line reaches as they reach the others: its disc grows, and shrinks. */
+export const LonePointKeyboard: Story = {
+  name: "Lone point, keyboard",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={outage}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const dot = () => canvasElement.querySelector('[data-shape="dot"]');
+
+    await step("At rest the lone day is a small disc", async () => {
+      await expect(canvasElement.querySelectorAll('[data-shape="dot"]')).toHaveLength(1);
+      await expect(dot()).not.toHaveAttribute("data-active");
+    });
+
+    await step("The keys walk onto it, and it grows into the pointer's dot", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{Home}");
+      for (let day = 0; day < 15; day++) await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(dot()).toHaveAttribute("data-active"));
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        /^So\., 15\. Nov\.: Umsatz .+ €$/,
+      );
+    });
+
+    await step("A step on, and after Escape, it is a small disc again", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(dot()).not.toHaveAttribute("data-active"));
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(dot()).toHaveAttribute("data-active"));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(dot()).not.toHaveAttribute("data-active"));
+    });
+  },
+};
+
+const stars = { maximumFractionDigits: 1 } as const;
+const ratings = ratingWeeks();
+
+/**
+ * The value axis at the caller's step beside the chart's own: a rating in stars marked in
+ * halves (`step={0.5}`: 3,5, 4, 4,5 and 5), where the chart picks fifths (3,8 to 4,8).
+ */
+export const CallersStep: Story = {
+  name: "Caller's step",
+  parameters: { visual: { viewport: { width: 960, height: 420 } } },
+  render: () => (
+    <div className="grid w-[56rem] max-w-full grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2">
+      {([undefined, 0.5] as const).map((step) => (
+        <div key={step ?? "auto"} className="flex min-w-0 flex-col gap-3">
+          <p className="text-sm text-fg-muted">
+            {step === undefined ? "Von selbst gewählt" : "In halben Sternen, step={0.5}"}
+          </p>
+          <TimeSeriesChart
+            label={
+              step === undefined ? "Bewertung pro Woche" : "Bewertung pro Woche in halben Sternen"
+            }
+            data={ratings}
+            x="woche"
+            series={[{ key: "bewertung", label: "Bewertung" }]}
+            format={stars}
+            zero={false}
+            step={step}
+          />
+        </div>
+      ))}
+    </div>
+  ),
 };

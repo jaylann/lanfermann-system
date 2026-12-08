@@ -8,7 +8,7 @@ import { Switch } from "@/components/switch/switch";
 import { CodeBlock } from "./code-block";
 import { CodeBlockLive, type CodeBlockLiveProps, type CodePiece } from "./code-block-live";
 import { copyText } from "./lines";
-import { globalsBefore, passRenderer, readme, sendQuote } from "./samples";
+import { globalsBefore, passRenderer, readme, sendQuote, trackingTag } from "./samples";
 
 const meta = {
   title: "Components/CodeBlock",
@@ -88,6 +88,22 @@ export const Wrapped: Story = {
   parameters: { visual: { viewport: { width: 760, height: 260 } } },
 };
 
+/**
+ * Broken lines on a phone: the rest of a line stands under its own indent and 2ch further, as
+ * an editor wraps it, so the rest of an attribute does not read as a line of its own.
+ */
+export const WrappedIndented: Story = {
+  args: {
+    code: trackingTag,
+    language: "html",
+    title: undefined,
+    label: "Tracking-Code mit Web Vitals",
+    marked: 5,
+    wrap: true,
+  },
+  parameters: { visual: { viewport: { width: 390, height: 300 } } },
+};
+
 /** Without a file name there is no header; the copy button floats in the corner. */
 export const Untitled: Story = {
   args: { code: sendQuote.split("\n").slice(9, 13).join("\n"), title: undefined },
@@ -133,6 +149,56 @@ export const KeysUntitled: Story = {
     download: "send-quote.tsx",
   },
   parameters: { visual: { viewport: { width: 760, height: 220 } } },
+};
+
+/**
+ * The wrap key on a phone, as a test: pressed, the lines break, an indented line keeps its
+ * indent and first character together, so its attribute starts on its first row, and nothing
+ * scrolls sideways.
+ */
+export const KeysWrapIndented: Story = {
+  args: {
+    code: trackingTag,
+    language: "html",
+    title: undefined,
+    label: "Tracking-Code mit Web Vitals",
+    wrapToggle: true,
+  },
+  render: (args) => (
+    <div className="w-80">
+      <CodeBlock {...args} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const block = canvasElement.querySelector<HTMLElement>('[data-slot="code-block"]');
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="code-block-scroll"]');
+    if (!block || !scroller) throw new Error("the story has no block");
+    const leads = () => [
+      ...block.querySelectorAll<HTMLElement>('[data-slot="code-block-line-lead"]'),
+    ];
+
+    await step("at rest the lines run on", async () => {
+      await expect(block).toHaveAttribute("data-wrap", "off");
+      await expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+    });
+
+    await step("pressed, they break, each indent held to its first character", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Zeilen umbrechen" }));
+      await expect(block).toHaveAttribute("data-wrap", "on");
+      await waitFor(() => expect(scroller.scrollWidth).toBe(scroller.clientWidth));
+      await expect(leads().map((lead) => lead.textContent)).toEqual(["  d", "  s", "  d", "  d"]);
+    });
+
+    await step("the address starts on the first row of its line", async () => {
+      const lead = leads()[1];
+      const address = [...(lead?.parentElement?.querySelectorAll("span") ?? [])].find(
+        (span) => span.childElementCount === 0 && span.textContent?.includes("analytics"),
+      );
+      const row = address?.getClientRects()[0];
+      if (!lead || !row) throw new Error("the story has no address line");
+      await expect(Math.round(row.top)).toBe(Math.round(lead.getBoundingClientRect().top));
+    });
+  },
 };
 
 /**

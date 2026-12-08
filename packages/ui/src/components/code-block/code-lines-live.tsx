@@ -4,7 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useReducedMotion } from "@/internal/reduced-motion";
 
-import { type CodeLinesOptions, type CodeRow, CodeRows, type CodeToken } from "./code-lines-view";
+import {
+  type CodeLinesFrameOptions,
+  type CodeLinesOptions,
+  type CodeRow,
+  CodeRows,
+  type CodeToken,
+} from "./code-lines-view";
 import { changedRange, diffLines } from "./line-diff";
 import { type LineKind, lineKinds } from "./lines";
 
@@ -15,10 +21,11 @@ import { type LineKind, lineKinds } from "./lines";
  */
 export type CodeChangeMotion = "fade" | "glow";
 
-export type CodeLinesLiveProps = CodeLinesOptions & {
-  lines: readonly (readonly CodeToken[])[];
-  changeMotion?: CodeChangeMotion;
-};
+export type CodeLinesLiveProps = CodeLinesOptions &
+  CodeLinesFrameOptions & {
+    lines: readonly (readonly CodeToken[])[];
+    changeMotion?: CodeChangeMotion;
+  };
 
 type Line = { id: number; text: string; tokens: readonly CodeToken[]; kind: LineKind };
 

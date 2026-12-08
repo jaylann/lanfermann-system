@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { STEP_MIX } from "../components/heatmap/heat-scale";
+
 /**
  * The colour tokens carry their own proof: every text/ground pair a component may form is checked
  * against WCAG here, on all four grounds in both modes. Add a pair when a component starts using a
@@ -71,7 +73,57 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const css = read("./grounds.css") + read("./status.css") + read("./code.css") + read("./chart.css");
+/** A colour as OKLab, from `#rrggbb`. */
+function toOklab(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const linear = (channel: number) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = [linear(value >> 16), linear((value >> 8) & 255), linear(value & 255)];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+/** An OKLab colour as `#rrggbb`, clipped to sRGB. */
+function fromOklab([lightness, a, b]: [number, number, number]): string {
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return `#${[
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]
+    .map((linear) => {
+      const c = Math.min(1, Math.max(0, linear));
+      const encoded = c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+      return Math.round(encoded * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+/** `color-mix(in oklab, hue share%, base)`, as the heat scale draws a step. */
+function mixOklab(hue: string, base: string, share: number): string {
+  const [from, to] = [toOklab(hue), toOklab(base)];
+  const at = (index: 0 | 1 | 2) => from[index] * share + to[index] * (1 - share);
+  return fromOklab([at(0), at(1), at(2)]);
+}
+
+const css =
+  read("./grounds.css") +
+  read("./status.css") +
+  read("./code.css") +
+  read("./chart.css") +
+  read("./options.css");
 
 /** Every colour a highlighted span can take (code.css), and every face and wash it stands on. */
 const codeRoles = [
@@ -91,6 +143,19 @@ const byScope = new Map(
   SCOPES.map((scope) => [label(scope), tokensFor(scope.ground, scope.mode, css)]),
 );
 const depthCss = read("./depth.css");
+
+const OPTION_HUES = [
+  "default",
+  "gray",
+  "brown",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "red",
+] as const;
 
 /** [foreground, background, minimum ratio] */
 const TEXT = 4.5;
@@ -171,6 +236,19 @@ const pairs: [string, string, number][] = [
   ]),
   // A part that names `muted` (a remainder) prints its share on the de-emphasis grey.
   ["on-series-muted", "series-muted", TEXT],
+  // Option colours (a `DatabaseView`): the dot before an option's word stands out from the
+  // ground and the card (`default` is the quiet grey of no colour and is left out), and the
+  // words stand on the option's wash.
+  ...OPTION_HUES.flatMap((hue): [string, string, number][] => [
+    ...(hue === "default"
+      ? []
+      : ([
+          [`option-${hue}`, "ground", MARK],
+          [`option-${hue}`, "surface", MARK],
+        ] as [string, string, number][])),
+    ["text", `option-${hue}-soft`, TEXT],
+    ["text-body", `option-${hue}-soft`, TEXT],
+  ]),
 ];
 
 describe("ground tokens", () => {
@@ -239,6 +317,26 @@ describe("ground tokens", () => {
       .map((channel) => channel.toString(16).padStart(2, "0"))
       .join("");
     expect(contrast(tokens.get("--lf-danger")!, `#${face}`)).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  // A value written in a `HeatGrid` cell stands on a step of the heat scale: the hue (series 1,
+  // or the text colour for `neutral`) mixed into the placeholder in OKLab (`heat-scale.ts`).
+  describe.each([...byScope.keys()])("text on the heat scale on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const steps = [1, 2, 3, 4] as const;
+    const cases = (["accent", "neutral"] as const).flatMap((tone) =>
+      steps.map((step): [string, number] => [tone, step]),
+    );
+    it.each(cases)("%s step %s reads at 4.5:1", (tone, step) => {
+      const hue = tokens.get(tone === "accent" ? "--lf-series-1" : "--lf-text")!;
+      const base = tokens.get("--lf-placeholder")!;
+      const on = tokens.get(
+        tone === "accent" ? `--lf-on-heat-${step}` : `--lf-on-heat-neutral-${step}`,
+      );
+      expect(on, `on-heat ${tone} ${step} on ${scope}`).toMatch(/^#[0-9a-f]{6}$/);
+      const face = mixOklab(hue, base, (STEP_MIX[step] ?? 0) / 100);
+      expect(contrast(on!, face)).toBeGreaterThanOrEqual(TEXT);
+    });
   });
 
   describe.each([...byScope.keys()])("contrast on %s", (scope) => {

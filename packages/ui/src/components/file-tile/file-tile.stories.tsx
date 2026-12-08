@@ -5,7 +5,7 @@ import { expect, waitFor } from "storybook/test";
 import { Button } from "@/components/button/button";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
-import { ARRIVING, FILES, FOLDERS, SEE_THROUGH } from "./story-files";
+import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
 
 const meta = {
   title: "Components/FileTile",
@@ -255,6 +255,142 @@ export const Failed: Story = {
     visual: { viewport: { width: 560, height: 360 }, target: '[data-slot="file-tile-retry"]' },
   },
   render: () => <Arriving start="error" />,
+};
+
+/** An upload that can be stopped. Stopped, it says so and offers to start again. */
+function Stoppable({ file, progress }: { file: StoryEntry; progress?: number }) {
+  const [status, setStatus] = useState<FileTileStatus>("uploading");
+  const { id: _id, ...shown } = file;
+  return (
+    <FileTile
+      {...shown}
+      status={status}
+      progress={progress}
+      error="Das Hochladen wurde abgebrochen."
+      onCancel={() => setStatus("error")}
+      onRetry={() => setStatus("uploading")}
+    />
+  );
+}
+
+const OFFER: StoryEntry = {
+  id: "angebot",
+  name: "Angebot_Kowalski_Herbst.pdf",
+  type: "application/pdf",
+  meta: "Wird hochgeladen",
+};
+
+/**
+ * A file on its way offers to stop: a small x at the top right, across from the mark, clear of
+ * the symbol in the middle and of the bar, at a tile's width and at the small grid's. It shows
+ * under the pointer and with the keyboard (the `states` capture hovers the first tile). Stopped,
+ * the tile says so over its picture, and the key that tries again comes as the x fades.
+ */
+export const Cancel: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 720, height: 280 },
+      target: '[data-slot="file-tile"]',
+      motion: [
+        { name: "show", hover: '[data-slot="file-tile"]', frames: 6 },
+        { name: "cancel", click: '[data-slot="file-tile-cancel"]', frames: 8 },
+      ],
+    },
+  },
+  render: () => (
+    <div className="grid grid-cols-[repeat(2,11rem)_repeat(2,8rem)] items-start gap-3">
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+    </div>
+  ),
+};
+
+/**
+ * As a test: Tab reaches the x, which shows while it has the focus and says whose upload it
+ * stops. Pressed, it hands the focus to the key that tries again, and that one hands it back.
+ */
+export const CancelKeyboard: Story = {
+  render: () => (
+    <div className="w-44">
+      <Stoppable file={ARRIVING} progress={0.42} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const tile = canvasElement.querySelector('[data-slot="file-tile"]');
+    await userEvent.tab();
+    const stop = canvas.getByRole("button", {
+      name: "Hochladen von eingang_abends.webp abbrechen",
+    });
+    await expect(stop).toHaveFocus();
+    // No words on it: the name is for assistive tech alone.
+    await expect(stop.textContent).toBe("");
+    // Seen while it has the focus, not only under the pointer.
+    await waitFor(() => expect(getComputedStyle(stop).opacity).toBe("1"));
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "error"));
+    await expect(canvas.getByRole("button", { name: "Noch einmal versuchen" })).toHaveFocus();
+    await expect(stop).toHaveAttribute("inert");
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
+    await expect(stop).toHaveFocus();
+    await waitFor(() => expect(getComputedStyle(stop).opacity).toBe("1"));
+  },
+};
+
+/** The box a finger can press a control in on a touch screen: at least 44px around its middle. */
+function fingerTarget(element: Element) {
+  const box = element.getBoundingClientRect();
+  const width = Math.max(box.width, 44);
+  const height = Math.max(box.height, 44);
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+}
+
+/**
+ * As a test: on a touch screen the small x takes a press on the finger's target around it, and
+ * in a tile of the small grid (8rem) that target and the mark's do not meet, so a press meant
+ * for one never reaches the other.
+ */
+export const CancelOnTouch: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="w-32">
+      <Stoppable file={ARRIVING} progress={0.42} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const mark = canvasElement.querySelector('[data-slot="file-tile-mark"]');
+    const stop = canvasElement.querySelector('[data-slot="file-tile-cancel"]');
+    if (!mark || !stop) throw new Error("the tile has no mark or no stop");
+    const target = getComputedStyle(stop, "::after");
+    await expect(target.content).not.toBe("none");
+    await expect(target.width).toBe("44px");
+    await expect(target.height).toBe("44px");
+    const markTarget = fingerTarget(mark);
+    const stopTarget = fingerTarget(stop);
+    await expect(stopTarget.left).toBeGreaterThanOrEqual(markTarget.right);
+  },
+};
+
+/**
+ * The small x and the mark as a tile shows them under the pointer, held shown on every tile for
+ * the picture (only in this story): a plug that reads on a photo and on the well, its middle
+ * across from the mark's, at a tile's width and at the small grid's.
+ */
+export const CancelShown: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 280 } } },
+  render: () => (
+    <div className="grid grid-cols-[repeat(2,11rem)_repeat(2,8rem)] items-start gap-3 [&_[data-slot=file-tile-cancel]]:opacity-100 [&_[data-slot=file-tile-mark]]:opacity-100">
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+      <Stoppable file={ARRIVING} progress={0.42} />
+      <Stoppable file={OFFER} />
+    </div>
+  ),
 };
 
 /**

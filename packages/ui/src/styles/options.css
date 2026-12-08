@@ -1,0 +1,128 @@
+/*
+ * Option colours: the hues an option of a status or a select can wear in a `DatabaseView`
+ * („In Arbeit“, „Dringend“). A UI-only extension, like the chart colours. The names are Notion's,
+ * so records synced from Notion keep theirs; the hues are ours.
+ *
+ * Each hue is two tokens. `--lf-option-<hue>` is the mark: the dot before an option's word, the
+ * edge of its column. It stands at 3:1 on every ground and surface of its block, the mark contrast
+ * of WCAG 1.4.11, except `default`, which is the quiet grey of an option given no colour.
+ * `--lf-option-<hue>-soft` is the wash under a chip or a column: the mark laid at 12 % over the
+ * surface (20 % in the dark, 16 % on Indigo), so the text colours keep 4.5:1 on it
+ * (`tokens.test.ts`).
+ *
+ * The word never wears the hue: it stands in the text colour, and the colour beside it.
+ */
+
+:root,
+[data-theme="paper"],
+[data-mode="dark"] [data-mode="light"][data-theme="paper"],
+[data-mode="dark"] [data-mode="light"] [data-theme="paper"],
+[data-theme="tint"],
+[data-mode="dark"] [data-mode="light"][data-theme="tint"],
+[data-mode="dark"] [data-mode="light"] [data-theme="tint"] {
+  --lf-option-default: #a5a4b1;
+  --lf-option-default-soft: #f4f4f6;
+  --lf-option-gray: #7d7c89;
+  --lf-option-gray-soft: #efeff1;
+  --lf-option-brown: #9a6b4f;
+  --lf-option-brown-soft: #f3edea;
+  --lf-option-orange: #c8620c;
+  --lf-option-orange-soft: #f8ece2;
+  --lf-option-yellow: #9c7600;
+  --lf-option-yellow-soft: #f3efe0;
+  --lf-option-green: #139948;
+  --lf-option-green-soft: #e3f3e9;
+  --lf-option-blue: #0486d3;
+  --lf-option-blue-soft: #e1f0fa;
+  --lf-option-purple: #8b5cc0;
+  --lf-option-purple-soft: #f1ebf7;
+  --lf-option-pink: #c2478f;
+  --lf-option-pink-soft: #f8e9f2;
+  --lf-option-red: #d03d43;
+  --lf-option-red-soft: #f9e8e8;
+}
+
+/* Ink's, and in dark mode every ground's but Indigo's. */
+.dark,
+[data-theme="ink"],
+[data-mode="dark"] [data-mode="light"][data-theme="ink"],
+[data-mode="dark"] [data-mode="light"] [data-theme="ink"],
+:root[data-mode="dark"]:not([data-theme]),
+[data-mode="dark"][data-theme="paper"],
+[data-mode="dark"] [data-theme="paper"],
+[data-mode="dark"][data-theme="tint"],
+[data-mode="dark"] [data-theme="tint"],
+[data-mode="dark"][data-theme="ink"],
+[data-mode="dark"] [data-theme="ink"] {
+  --lf-option-default: #6f6e7d;
+  --lf-option-default-soft: #34333f;
+  --lf-option-gray: #9b9aa8;
+  --lf-option-gray-soft: #3d3c47;
+  --lf-option-brown: #b98a6c;
+  --lf-option-brown-soft: #43383b;
+  --lf-option-orange: #e38a3a;
+  --lf-option-orange-soft: #4b3831;
+  --lf-option-yellow: #d6b04a;
+  --lf-option-yellow-soft: #484034;
+  --lf-option-green: #47aa62;
+  --lf-option-green-soft: #2c3f39;
+  --lf-option-blue: #3d9be0;
+  --lf-option-blue-soft: #2a3c52;
+  --lf-option-purple: #a585e6;
+  --lf-option-purple-soft: #3f3754;
+  --lf-option-pink: #d877b9;
+  --lf-option-pink-soft: #49354b;
+  --lf-option-red: #e8676b;
+  --lf-option-red-soft: #4c313b;
+}
+
+/* On Indigo the marks are pale and the washes a lighter Indigo, under its white words. */
+[data-theme="indigo"],
+[data-mode="dark"] [data-mode="light"][data-theme="indigo"],
+[data-mode="dark"] [data-mode="light"] [data-theme="indigo"],
+[data-mode="dark"][data-theme="indigo"],
+[data-mode="dark"] [data-theme="indigo"] {
+  --lf-option-default: #9a8fe8;
+  --lf-option-default-soft: #5e50c8;
+  --lf-option-gray: #d9d5f7;
+  --lf-option-gray-soft: #685bca;
+  --lf-option-brown: #f0c9ae;
+  --lf-option-brown-soft: #6b59bf;
+  --lf-option-orange: #ffc38f;
+  --lf-option-orange-soft: #6e58ba;
+  --lf-option-yellow: #ffe08a;
+  --lf-option-yellow-soft: #6e5db9;
+  --lf-option-green: #a8ebb5;
+  --lf-option-green-soft: #605fc0;
+  --lf-option-blue: #b6ddfe;
+  --lf-option-blue-soft: #625ccc;
+  --lf-option-purple: #e3d2fe;
+  --lf-option-purple-soft: #695bcc;
+  --lf-option-pink: #fec1f0;
+  --lf-option-pink-soft: #6e58c9;
+  --lf-option-red: #ffb8ba;
+  --lf-option-red-soft: #6e57c1;
+}
+
+@theme inline {
+  --color-option-default: var(--lf-option-default);
+  --color-option-default-soft: var(--lf-option-default-soft);
+  --color-option-gray: var(--lf-option-gray);
+  --color-option-gray-soft: var(--lf-option-gray-soft);
+  --color-option-brown: var(--lf-option-brown);
+  --color-option-brown-soft: var(--lf-option-brown-soft);
+  --color-option-orange: var(--lf-option-orange);
+  --color-option-orange-soft: var(--lf-option-orange-soft);
+  --color-option-yellow: var(--lf-option-yellow);
+  --color-option-yellow-soft: var(--lf-option-yellow-soft);
+  --color-option-green: var(--lf-option-green);
+  --color-option-green-soft: var(--lf-option-green-soft);
+  --color-option-blue: var(--lf-option-blue);
+  --color-option-blue-soft: var(--lf-option-blue-soft);
+  --color-option-purple: var(--lf-option-purple);
+  --color-option-purple-soft: var(--lf-option-purple-soft);
+  --color-option-pink: var(--lf-option-pink);
+  --color-option-pink-soft: var(--lf-option-pink-soft);
+  --color-option-red: var(--lf-option-red);
+  --color-option-red-soft: var(--lf-option-red-soft);
+}

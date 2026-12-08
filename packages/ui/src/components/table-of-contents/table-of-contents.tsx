@@ -186,19 +186,46 @@ export function TableOfContents({
   const [read, hold] = useCurrentSection(readsWindow ? ids : NO_IDS);
   const current = controlled !== undefined ? controlled : read;
   const list = useRef<HTMLOListElement>(null);
-  const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
+  // Where the mark stands, kept while it is hidden so it fades where it stood. Null until an
+  // entry is current and the list is drawn: the mark is only drawn from then on, in place.
+  // `drawn` counts its appearances: one that comes back is a new mark, drawn where it belongs,
+  // not the old one gliding from where it faded.
+  const [mark, setMark] = useState<{
+    top: number;
+    height: number;
+    shown: boolean;
+    drawn: number;
+  } | null>(null);
 
   useLayoutEffect(() => {
     const box = list.current;
-    if (collapsible || !box) return;
+    if (collapsible || !box) {
+      setMark(null);
+      return;
+    }
     const link = current
       ? box.querySelector<HTMLElement>(`a[href="#${CSS.escape(current)}"]`)
       : null;
     if (!link) {
-      setMark(null);
+      setMark((last) => (last ? { ...last, shown: false } : null));
       return;
     }
-    const place = () => setMark({ top: link.offsetTop, height: link.offsetHeight });
+    const place = () => {
+      // A list that is not drawn (hidden below a width) has no place yet: the observer reports
+      // again when it gets a size, and the mark is then drawn in place.
+      if (link.getClientRects().length === 0) {
+        setMark(null);
+        return;
+      }
+      const top = link.offsetTop;
+      const height = link.offsetHeight;
+      // The observer reports once as it starts: a place that is unchanged renders nothing.
+      setMark((last) => {
+        if (last?.shown && last.top === top && last.height === height) return last;
+        const drawn = last?.shown ? last.drawn : (last?.drawn ?? 0) + 1;
+        return { top, height, shown: true, drawn };
+      });
+    };
     place();
     keepInView(link);
     // Entries change height when the font arrives or the column narrows: place the mark again.
@@ -221,7 +248,7 @@ export function TableOfContents({
             aria-current={!collapsible && current === item.id ? "location" : undefined}
             onClick={() => hold(item.id)}
             className={cn(
-              "block rounded-xs py-1 text-sm text-pretty text-fg-muted transition-colors duration-150 ease-out hover:text-fg aria-[current=location]:text-fg",
+              "block rounded-xs py-1 text-sm text-pretty text-fg-muted transition-colors spring-snap hover:text-fg aria-[current=location]:text-fg",
               !collapsible && "pl-3.5",
               "focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-accent",
             )}
@@ -230,21 +257,24 @@ export function TableOfContents({
           </a>
         </li>
       ))}
-      {!collapsible ? (
+      {!collapsible && mark ? (
         <span
+          key={mark.drawn}
           aria-hidden
           data-slot="toc-mark"
-          data-shown={mark ? "" : undefined}
+          data-shown={mark.shown ? "" : undefined}
           style={
             {
-              "--toc-top": `${mark?.top ?? 0}px`,
-              "--toc-height": `${mark?.height ?? 0}px`,
+              "--toc-top": `${mark.top}px`,
+              "--toc-height": `${mark.height}px`,
             } as CSSProperties
           }
           // Over the hairline, a pixel to each side of it. Placed from the entry's measured
           // offset and moved by `translate`; its height follows the entry, like a tab highlight's
-          // width.
-          className="pointer-events-none absolute top-0 -left-px h-(--toc-height) w-0.5 translate-y-(--toc-top) bg-rule opacity-0 transition-[translate,height,opacity] spring-glide data-shown:opacity-100 motion-reduce:transition-[opacity] forced-colors:bg-[CanvasText]"
+          // width. It is drawn first where it belongs and only fades in (`starting:`, written
+          // with `data-shown` to outrank the shown opacity), so on a page that opens it does not
+          // sweep down from the top of the list.
+          className="pointer-events-none absolute top-0 -left-px h-(--toc-height) w-0.5 translate-y-(--toc-top) bg-rule opacity-0 transition-[translate,height,opacity] spring-glide data-shown:opacity-100 motion-reduce:transition-[opacity] starting:data-shown:opacity-0 forced-colors:bg-[CanvasText]"
         />
       ) : null}
     </ol>

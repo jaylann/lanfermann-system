@@ -22,6 +22,7 @@ export const depthNames = [
   "field",
   "field-focus",
   "field-invalid",
+  "field-invalid-focus",
   "card",
   "bevel",
   "bevel-chosen",
@@ -29,6 +30,9 @@ export const depthNames = [
   "dock",
   "dock-focus",
   "dock-invalid",
+  "dock-invalid-focus",
+  "dock-shape",
+  "dock-float",
   "floating",
   "overlay",
   "bar",
@@ -49,12 +53,16 @@ const shadowNames = [
   "field",
   "field-focus",
   "field-invalid",
+  "field-invalid-focus",
   "card",
   "bevel",
   "bevel-pressed",
   "dock",
   "dock-focus",
   "dock-invalid",
+  "dock-invalid-focus",
+  "dock-near",
+  "dock-far",
   "floating",
   "overlay",
   "bar",
@@ -109,6 +117,15 @@ const twMerge = extendTailwindMerge<"depth" | "depth-tone" | "spring">({
     conflictingClassGroups: {
       depth: ["shadow", "inset-shadow"],
       spring: ["duration", "ease"],
+    },
+  },
+  override: {
+    conflictingClassGroups: {
+      // Tailwind v4's font sizes set `line-height: var(--tw-leading, …)`, so a `leading-*` before
+      // `text-lg` still applies (`leading-snug text-lg` in EmptyTitle). tailwind-merge 3.7.3 put
+      // back the v3 rule that drops it, for compatibility until its next major; the empty list
+      // keeps the v4 behaviour. `text-lg/7` still replaces a `leading-*`.
+      "font-size": [],
     },
   },
 });

@@ -166,3 +166,65 @@ export function leanShape(offset: number, size: number, room = Number.POSITIVE_I
   const shift = reach * LEAN_FOLLOW;
   return { shift: side * shift, stretch: 1 + (reach - shift) / size, hold: side > 0 ? -1 : 1 };
 }
+
+/**
+ * A part carried freely in two directions (a card on a board): where the hand had it last, and
+ * how fast it went each way, smoothed over the last moves.
+ */
+export type Motion2 = { x: number; y: number; time: number; vx: number; vy: number };
+
+export function restingMotion2(x: number, y: number, time: number): Motion2 {
+  return { x, y, time, vx: 0, vy: 0 };
+}
+
+/** How long a speed is remembered, in ms: each move is weighed against this much of the past. */
+const SMOOTHING_MS = 40;
+
+/**
+ * The carried part now stands at `x`, `y` (px) at `time` (ms). Its speed is the moves' own,
+ * averaged over about the last 40ms; a move that comes after a pause starts from rest.
+ */
+export function trackMotion2(previous: Motion2, x: number, y: number, time: number): Motion2 {
+  const elapsed = time - previous.time;
+  if (elapsed <= 0) return { ...previous, x, y };
+  const vx = ((x - previous.x) / elapsed) * 1000;
+  const vy = ((y - previous.y) / elapsed) * 1000;
+  if (elapsed > STALE_MS) return { x, y, time, vx, vy };
+  const keep = Math.exp(-elapsed / SMOOTHING_MS);
+  return {
+    x,
+    y,
+    time,
+    vx: previous.vx * keep + vx * (1 - keep),
+    vy: previous.vy * keep + vy * (1 - keep),
+  };
+}
+
+/** How a carried card leans: `gain` degrees per px/s across, `max` degrees at the most. */
+export type Lean2 = { gain: number; max: number };
+
+/** A card leans 2.25° at a brisk 500px/s and never more than 5°. */
+const CARD_LEAN: Lean2 = { gain: 0.0045, max: 5 };
+
+/**
+ * How far a carried card leans with its speed across, in degrees: towards where it goes at its
+ * top, as a card held at its top does when the mass below lags behind the hand. Slow moves stay
+ * upright.
+ */
+export function tiltFor(vx: number, lean: Lean2 = CARD_LEAN): number {
+  if (Math.abs(vx) < MIN_SPEED) return 0;
+  return Math.max(-lean.max, Math.min(lean.max, vx * lean.gain));
+}
+
+/** The fastest a released part is thrown, in px/s: a flick does not send it across the page. */
+const THROW_MAX = 1200;
+
+/**
+ * How fast a part was going when it was let go, in px/s each way: none where the hand had
+ * already stood still for a moment (`now` in ms), and never more than a throw.
+ */
+export function releaseVelocity(motion: Motion2, now: number): { vx: number; vy: number } {
+  if (now - motion.time > STALE_MS) return { vx: 0, vy: 0 };
+  const clamp = (value: number) => Math.max(-THROW_MAX, Math.min(THROW_MAX, value));
+  return { vx: clamp(motion.vx), vy: clamp(motion.vy) };
+}

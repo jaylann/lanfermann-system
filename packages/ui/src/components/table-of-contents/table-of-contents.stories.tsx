@@ -37,6 +37,27 @@ export const AtTheTop: Story = {
   args: { current: null, className: "w-56" },
 };
 
+/**
+ * As a test: the mark is drawn where it belongs and fades in there. It does not sweep down from
+ * the top of the list as the page opens.
+ */
+export const MarkInPlace: Story = {
+  args: { current: "schreiben", className: "w-56" },
+  play: async ({ canvasElement }) => {
+    const mark = await waitFor(async () => {
+      const found = canvasElement.querySelector<HTMLElement>('[data-slot="toc-mark"]');
+      await expect(found).not.toBeNull();
+      return found!;
+    });
+    const properties = mark
+      .getAnimations()
+      .map((animation) => (animation as CSSTransition).transitionProperty);
+    await expect(properties.filter((property) => property !== "opacity")).toEqual([]);
+    // It fades in: the starting opacity outranks the shown one.
+    await expect(properties).toContain("opacity");
+  },
+};
+
 /** Above the text on a narrow window: folded under its title. */
 export const Collapsible: Story = {
   args: { collapsible: true, className: "w-80" },

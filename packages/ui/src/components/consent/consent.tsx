@@ -374,13 +374,14 @@ export const consentAnchor = cn(
 
 /**
  * The card: a sheet on the page's ground (white on a light page, dark on a dark one), standing on
- * `consentAnchor` and growing upwards. It rises 8px into place on `sheet` and leaves by fading.
+ * `consentAnchor` and growing upwards. It rises 8px into place on `sheet` (under reduced motion it
+ * only fades in) and leaves by fading.
  */
 export const consentSurface = cn(
   "absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-1rem)] flex-col",
   "rounded-2xl bg-sheet p-5 text-fg-body depth-floating outline-hidden contain-layout",
   "transition-[opacity,scale,translate] spring-sheet",
-  "data-starting-style:translate-y-2 data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
+  "data-starting-style:translate-y-[calc(var(--motion-enter-offset)*2)] data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
   "data-ending-style:opacity-0 data-ending-style:spring-leave",
 );
 

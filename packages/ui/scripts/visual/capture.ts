@@ -28,6 +28,17 @@
  *   --no-sheets          write the single shots only, no contact sheets
  *   --stable             retake each shot until two in a row are identical (for baselines)
  *   --include-skipped    also take stories tagged `visual-skip` (the Lab boards)
+ *   --forced-colors      draw with forced colours on (Windows' contrast themes): what is told
+ *                        apart by a fill alone goes, and every edge is the system's colour.
+ *                        Only Chromium paints the system palette; WebKit and Firefox only match
+ *                        `@media (forced-colors: active)`, so judge it in Chromium. There a full
+ *                        page (--full-page, --touch) is taken by growing the window to the page's
+ *                        height, since Chromium drops forced colours from a full-page shot
+ *   --color-scheme <s>   light or dark: `prefers-color-scheme`, which also picks Chromium's
+ *                        forced palette (dark is light text on black). Unset, the browser's own
+ *   --reduced-motion     take the motion strips as someone who asked for less motion sees them:
+ *                        a part that then stands still gives one frame, not a failure (stills
+ *                        are always settled, so `shots` and `states` do not change)
  *
  * Engines: VISUAL_BROWSER=chromium|chrome|webkit|firefox, or a comma list of them. With several,
  * every story is drawn by each engine in turn and the sheet gets one column per engine and ground.
@@ -38,11 +49,16 @@
  *   viewport  { width, height }       the iframe size (default 720 by 480)
  *   clip      "content" | "viewport"  crop to the rendered content (default) or keep the viewport
  *   target    CSS selector            the control used for `states` (default: first control)
- *   motion    [{ name, click | hover | press | context: selector, type?, paste?, frames?, then? }]
- *             `context` is a right click. `type` and `paste` go to whatever has the focus after
- *             the pointer step: text typed key by key, or one paste of the whole text.
+ *   motion    [{ name, click | hover | press | context | focus: selector, type?, key?, paste?,
+ *             frames?, then? }]
+ *             `context` is a right click; `focus` gives a control the focus without a pointer.
+ *             `type`, `key` and `paste` go to whatever has the focus after that step: text typed
+ *             key by key, one named key pressed (`End`, `PageUp`), or one paste of the whole text.
  *             `then: { click, at }` clicks a second selector `at` ms into the first change, while
- *             it is still moving: the strip shows the change retargeted from where it stood
+ *             it is still moving: the strip shows the change retargeted from where it stood.
+ *             `clock: ms` is for motion a component steps by hand (`requestAnimationFrame`, not
+ *             CSS): the story opens on Playwright's clock, which is held at the trigger and run
+ *             on frame by frame over `ms`, the CSS animations scrubbed to the same time
  *   skip      true                    leave the story out
  *   grounds   ["paper"]               draw the story only in these entries of `--grounds`. For a
  *                                     story that brings its own ground (a slide), which would
@@ -68,6 +84,8 @@ import {
   webkit,
 } from "playwright";
 
+import { fullPageMethod, windowForPage } from "./full-page.ts";
+
 type Mode = "shots" | "states" | "motion" | "all";
 /** Stills (shots, states) and motion strips are taken in separate browser contexts. */
 type Pass = "stills" | "motion";
@@ -79,13 +97,22 @@ type MotionSpec = {
   press?: string;
   /** A right click, for a context menu. */
   context?: string;
+  /** Focused without a pointer, for a change made by a key (`key`). */
+  focus?: string;
   /** Typed key by key into what has the focus after the pointer step. */
   type?: string;
+  /** One named key (`End`, `PageUp`) pressed on what has the focus after the pointer step. */
+  key?: string;
   /** Pasted in one go into what has the focus after the pointer step. */
   paste?: string;
   frames?: number;
   /** A second click `at` ms into the first change, while it still moves (a retarget). */
   then?: { click: string; at: number };
+  /**
+   * How long a motion stepped by hand (`requestAnimationFrame`) runs, in ms: the page's clock is
+   * held at the trigger and run on frame by frame, which `getAnimations()` cannot do for it.
+   */
+  clock?: number;
 };
 type VisualParams = {
   viewport?: { width: number; height: number };
@@ -150,6 +177,9 @@ function parseArgs(argv: string[]) {
     sheets: true,
     stable: false,
     includeSkipped: false,
+    forcedColors: false,
+    colorScheme: undefined as "light" | "dark" | undefined,
+    reducedMotion: false,
   };
   const args = [...argv];
   const next = (flag: string) => {
@@ -195,6 +225,13 @@ function parseArgs(argv: string[]) {
     else if (arg === "--no-sheets") options.sheets = false;
     else if (arg === "--stable") options.stable = true;
     else if (arg === "--include-skipped") options.includeSkipped = true;
+    else if (arg === "--forced-colors") options.forcedColors = true;
+    else if (arg === "--color-scheme") {
+      const value = next(arg);
+      if (value !== "light" && value !== "dark")
+        throw new Error("--color-scheme expects light or dark");
+      options.colorScheme = value;
+    } else if (arg === "--reduced-motion") options.reducedMotion = true;
     else if (arg !== "--") throw new Error(`unknown argument: ${arg}`);
   }
   if (options.device) {
@@ -283,7 +320,9 @@ function contextOptions(engine: Engine, pass: Pass): BrowserContextOptions {
     viewport: options.viewport ?? DEFAULT_VIEWPORT,
     deviceScaleFactor: options.scale,
     // Stills show the settled state; motion strips need the real durations and scrub them.
-    reducedMotion: pass === "motion" ? "no-preference" : "reduce",
+    reducedMotion: pass === "motion" && !options.reducedMotion ? "no-preference" : "reduce",
+    forcedColors: options.forcedColors ? "active" : "none",
+    ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
     // Pinned, so number and date formatting do not depend on the machine that takes the shot.
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
@@ -380,7 +419,37 @@ async function openStory(page: Page, url: string): Promise<VisualParams> {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
+  await fitWindow(page);
   return visual;
+}
+
+/**
+ * Under forced colours, grows the window to the page where a full page is wanted, so that a plain
+ * shot holds all of it (see `wholePage`); otherwise, or when the page fits, it does nothing. The
+ * next `openStory` brings the window back to its configured size.
+ */
+async function fitWindow(page: Page) {
+  if (wholePage !== "window") return;
+  // A page whose height follows the window (`min-h-dvh` under padding) grows with it: a few
+  // rounds settle it.
+  for (let round = 0; round < 3; round++) {
+    const sizes = await page.evaluate(() => ({
+      window: { width: window.innerWidth, height: window.innerHeight },
+      page: {
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+      },
+    }));
+    // The window as it was set, not as the page reads it: on an emulated phone the page's
+    // viewport widens to content that overflows, and a window that wide lays the page out anew.
+    const grown = windowForPage(page.viewportSize() ?? sizes.window, sizes.page);
+    if (!grown) return;
+    trace(`  window grown to ${grown.width}x${grown.height} for the whole page`);
+    await page.setViewportSize(grown);
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  }
 }
 
 /** The box around everything the story drew, including popups portaled to <body>. */
@@ -421,7 +490,7 @@ async function contentClip(page: Page, visual: VisualParams): Promise<Clip | und
       width: Math.min(maxWidth, Math.ceil(right + window.scrollX + pad)) - x,
       height: Math.min(maxHeight, Math.ceil(bottom + window.scrollY + pad)) - y,
     };
-  }, options.fullPage);
+  }, wholePage === "shot");
 }
 
 /**
@@ -430,7 +499,7 @@ async function contentClip(page: Page, visual: VisualParams): Promise<Clip | und
  */
 async function still(page: Page, clip: Clip | undefined, animations: "disabled" | "allow") {
   const take = () =>
-    page.screenshot({ clip, fullPage: options.fullPage, animations, caret: "hide" });
+    page.screenshot({ clip, fullPage: wholePage === "shot", animations, caret: "hide" });
   let png = await take();
   if (!options.stable) return png;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -477,6 +546,17 @@ async function composeSheet(
 /** Width in pixels, read from the PNG header. */
 function pngWidth(png: Buffer) {
   return png.readUInt32BE(16);
+}
+
+/**
+ * The one frame of a motion that does not run: under reduced motion standing still is often the
+ * answer, and the strip shows where the part came to rest instead of failing.
+ */
+async function standsStill(page: Page, visual: VisualParams) {
+  const clip = await contentClip(page, visual);
+  return [
+    { label: "stands still", png: await page.screenshot({ clip, fullPage: wholePage === "shot" }) },
+  ];
 }
 
 function withWidth(tiles: { label: string; png: Buffer }[]): Tile[] {
@@ -542,6 +622,67 @@ async function captureStates(page: Page, visual: VisualParams, clip: Clip | unde
  * animation is held there, and what that click starts (from the values held at that moment) is
  * scrubbed on from the same clock: the labels count from the first trigger.
  */
+/**
+ * Frame strip of a motion a component steps by hand: `requestAnimationFrame` runs on Playwright's
+ * clock, which is held from just before the trigger and run on to each frame's time; the CSS
+ * animations the trigger starts are paused and scrubbed to the same time, so both kinds of
+ * motion stand where they are at that moment. The page must have been opened with the clock
+ * installed (`page.clock.install()`).
+ */
+async function captureClocked(page: Page, spec: MotionSpec, visual: VisualParams, frames: number) {
+  const length = spec.clock ?? 0;
+  // Where to point is found while the clock still runs: Playwright's own checks before a click
+  // wait for animation frames, which a held clock never brings. The pointer then goes there
+  // with plain mouse input.
+  const centre = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    if (!box) throw new Error(`motion "${spec.name}": nothing to point at for ${selector}`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const hover = spec.hover ? await centre(spec.hover) : null;
+  const click = spec.click ? await centre(spec.click) : null;
+  // What runs from loading (a draw-in) is over before the strip starts: only the trigger's counts.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+      if (Number.isFinite(end) && animation.playState !== "finished") animation.finish();
+    }
+  });
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 20);
+  if (hover) await page.mouse.move(hover.x, hover.y);
+  if (click) await page.mouse.click(click.x, click.y);
+
+  // Every CSS animation running now started with the trigger: held, and counted from it.
+  const scrub = (time: number) =>
+    page.evaluate((t) => {
+      for (const animation of document.getAnimations()) {
+        if (animation.playState === "finished") continue;
+        animation.pause();
+        const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+        if (!Number.isFinite(end)) continue;
+        animation.currentTime = Math.min(Math.max(0, t), Math.max(0, end - 0.5));
+      }
+    }, time);
+  await scrub(0);
+  // The window was fitted to the page when the story was opened, and is not again here: the
+  // frames `fitWindow` waits for never come on a held clock.
+  const clip = await contentClip(page, visual);
+  const count = spec.frames ?? frames;
+  const tiles: { label: string; png: Buffer }[] = [];
+  let at = 0;
+  for (let index = 0; index < count; index++) {
+    const time = Math.round((length * index) / (count - 1));
+    if (time > at) await page.clock.runFor(time - at);
+    at = time;
+    await scrub(time);
+    tiles.push({
+      label: `${time}ms`,
+      png: await page.screenshot({ clip, fullPage: wholePage === "shot" }),
+    });
+  }
+  return tiles;
+}
+
 async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams, frames: number) {
   if (spec.hover) await page.locator(spec.hover).first().hover();
   if (spec.press) {
@@ -550,7 +691,9 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
   }
   if (spec.click) await page.locator(spec.click).first().click();
   if (spec.context) await page.locator(spec.context).first().click({ button: "right" });
+  if (spec.focus) await page.locator(spec.focus).first().focus();
   if (spec.type) await page.keyboard.type(spec.type);
+  if (spec.key) await page.keyboard.press(spec.key);
   if (spec.paste) {
     await page.evaluate((text) => {
       const data = new DataTransfer();
@@ -617,6 +760,7 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
   if (first === 0) return undefined;
   // The crop is taken at the end state, where a popup or a grown block is largest.
   await scrub(first);
+  await fitWindow(page);
   const clip = await contentClip(page, visual);
   const count = spec.frames ?? frames;
   const tiles: { label: string; png: Buffer }[] = [];
@@ -624,7 +768,7 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
     await scrub(time);
     tiles.push({
       label: `${Math.round(time)}ms${note}`,
-      png: await page.screenshot({ clip, fullPage: options.fullPage }),
+      png: await page.screenshot({ clip, fullPage: wholePage === "shot" }),
     });
   };
 
@@ -649,6 +793,13 @@ async function captureMotion(page: Page, spec: MotionSpec, visual: VisualParams,
 // --- main ----------------------------------------------------------------------------------------
 
 const options = parseArgs(process.argv.slice(2));
+/**
+ * How the whole page gets into a picture where one is wanted, set for each engine. Under forced
+ * colours Chromium's window is grown to the page (`fitWindow`) and every shot is a plain one, never
+ * Playwright's full-page shot: Chromium drops forced colours from a shot that reaches past the
+ * window. WebKit and Firefox paint no forced colours and keep the full-page shot.
+ */
+let wholePage = fullPageMethod(options);
 function trace(message: string) {
   if (options.verbose) console.error(message);
 }
@@ -694,6 +845,9 @@ const strips: Strip[] = [];
 const written: string[] = [];
 const versions: Record<string, string> = {};
 
+if (options.reducedMotion && !want("motion")) {
+  console.warn("--reduced-motion changes only the motion strips; this run takes none");
+}
 const passes: Pass[] = [];
 if (want("shots") || want("states")) passes.push("stills");
 if (want("motion") && !options.smoke) passes.push("motion");
@@ -701,6 +855,10 @@ if (want("motion") && !options.smoke) passes.push("motion");
 const motionOf = new Map<string, MotionSpec[]>();
 
 for (const [engineIndex, engine] of engines.entries()) {
+  wholePage = fullPageMethod({
+    fullPage: options.fullPage,
+    forcedColors: options.forcedColors && (engine === "chromium" || engine === "chrome"),
+  });
   const browser = await launch(engine);
   versions[engine] = browser.version();
 
@@ -735,11 +893,27 @@ for (const [engineIndex, engine] of engines.entries()) {
 
           if (pass === "motion") {
             for (const [specIndex, spec] of (visual.motion ?? []).entries()) {
-              // Every strip starts from a freshly loaded story.
-              if (specIndex > 0) {
-                await openStory(page, storyUrl(origin, story.id, variant.globals));
+              let tiles: { label: string; png: Buffer }[] | undefined;
+              if (spec.clock) {
+                // A context of its own: Playwright's clock belongs to the whole context, so one
+                // held here would stop the animation frames of every later story on `page`.
+                const clockedContext = await browser.newContext(contextOptions(engine, pass));
+                if (options.staticDir) await serveStatic(clockedContext, options.staticDir);
+                const clocked = await clockedContext.newPage();
+                clocked.on("pageerror", (error) => problems.push(`${current}: ${error.message}`));
+                await clocked.clock.install();
+                await openStory(clocked, storyUrl(origin, story.id, variant.globals));
+                tiles = await captureClocked(clocked, spec, visual, options.frames);
+                if (!tiles && options.reducedMotion) tiles = await standsStill(clocked, visual);
+                await clockedContext.close();
+              } else {
+                // Every strip starts from a freshly loaded story.
+                if (specIndex > 0) {
+                  await openStory(page, storyUrl(origin, story.id, variant.globals));
+                }
+                tiles = await captureMotion(page, spec, visual, options.frames);
+                if (!tiles && options.reducedMotion) tiles = await standsStill(page, visual);
               }
-              const tiles = await captureMotion(page, spec, visual, options.frames);
               if (!tiles) {
                 problems.push(
                   `${current}: motion "${spec.name}" started no CSS or WAAPI animation`,
@@ -804,6 +978,11 @@ if (!options.smoke) {
         scale: options.scale,
         grounds: options.grounds,
         touch: options.touch,
+        // What else the pages were drawn under, only where it was asked for, so a plain run's
+        // manifest stays as it was and compares with the baseline's.
+        forcedColors: options.forcedColors || undefined,
+        colorScheme: options.colorScheme,
+        set: Object.keys(options.set).length > 0 ? options.set : undefined,
       },
       null,
       2,

@@ -108,7 +108,7 @@ export function CodeTabsFrame({
               data-slot="code-tab"
               className={cn(
                 "group touch-target relative inline-flex h-(--control-sm) items-center gap-1.5 rounded-sm pr-2.5 pl-2 text-sm font-medium whitespace-nowrap text-fg-muted select-none",
-                "transition-colors duration-150 ease-out hover:text-fg data-active:text-fg",
+                "transition-colors spring-snap hover:text-fg data-active:text-fg",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
               )}
             >

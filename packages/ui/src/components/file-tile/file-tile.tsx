@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { kindOf, mayBeTransparent } from "@/components/attachment/kinds";
+import { chipRemoveKey } from "@/components/chip/chip-variants";
 import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import {
   FileKindSymbol,
@@ -20,7 +21,7 @@ import {
 import { Icon } from "@/components/icon/icon";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import { Progress, ProgressTrack } from "@/components/progress/progress";
-import { TickGlyph } from "@/internal/glyphs";
+import { CloseGlyph, TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -64,6 +65,21 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   onRetry?: () => void;
   /** The words on the key that tries again. */
   retryLabel?: ReactNode;
+  /**
+   * With it a file on its way offers to stop: a small x at the top right over its picture,
+   * which shows under the pointer, with the keyboard on the tile or on the key, and all the
+   * while on a touch screen. Stop the upload here; what the tile shows then (failed with its
+   * reason, or gone) is yours to say. Where the tile goes away, move the focus yourself (to the
+   * tile beside it, or the grid): the key that had it goes with the tile.
+   */
+  onCancel?: () => void;
+  /**
+   * The name of the key that stops the upload, for assistive tech: the key carries no words.
+   * Without it the key is named „Hochladen von <Name> abbrechen“ (by the nearest
+   * `LocaleProvider`), which says whose upload it stops among several in a grid; a name of your
+   * own should say that as well.
+   */
+  cancelLabel?: string;
   /** What each state is called for assistive tech, said before the name. */
   statusLabels?: Partial<Record<FileTileStatus, string>>;
   /**
@@ -124,6 +140,20 @@ const markHides =
   "group-hover/tile:opacity-0 group-focus-visible/tile:opacity-0 group-data-popup-open/tile:opacity-0 group-data-selected/tile:opacity-0 group-has-[[data-selected]]/files:opacity-0";
 
 /**
+ * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
+ * an x that reads on any picture. It keeps out of the picture's way until it is wanted and shows
+ * on `snap` under the pointer, with the keyboard on the tile, whenever it has the focus itself
+ * (also when the focus is handed to it), and all the while on a touch screen, where nothing
+ * hovers (as the keys of a `SideNavTree` row do).
+ */
+const cancelLook = cn(
+  chipRemoveKey,
+  "size-6 rounded-full bg-raised depth-plug text-fg",
+  "opacity-0 transition-opacity spring-snap pointer-coarse:opacity-100",
+  "group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100 focus:opacity-100",
+);
+
+/**
  * The mark: the checkbox's own socket, which takes the accent plug and its tick when the tile is
  * chosen. It seats on `seat`, as a checkbox does, and appears on `snap`.
  */
@@ -145,7 +175,7 @@ function Mark({ className }: { className?: string }) {
       className={cn(markLook, className)}
     >
       {/* The tick draws in (short leg first), as a checkbox's does. */}
-      <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] duration-150 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] group-data-selected/tile:opacity-100 group-data-selected/tile:[stroke-dashoffset:0]" />
+      <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-selected/tile:opacity-100 group-data-selected/tile:[stroke-dashoffset:0]" />
     </span>
   );
 }
@@ -246,10 +276,14 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
  * light; a JPEG and the symbol keep the plain well.
  *
- * A file on its way shows its own picture with a bar across its foot; once it has arrived the
- * bar is seen full for a moment and fades. A file that failed says why over its picture, with a
- * key that tries again. Nothing changes the tile's size, so the grid never moves under a change
- * of state. A folder (`variant="folder"`) is a compact tile, its symbol before its name.
+ * A file on its way shows its own picture with a bar across its foot, and with `onCancel` a small
+ * x at the top right that stops it, which shows under the pointer, with the keyboard and on a
+ * touch screen; once it has arrived the bar is seen full for a moment and fades. A file that
+ * failed says why over its picture, with a key that tries again. The two keys fade where they
+ * stand as the state changes, and a key pressed while it has the focus (from the keyboard, and
+ * with a click where the browser focuses a button on a click) hands the focus to the other one
+ * when it comes. Nothing changes the tile's size, so the grid never moves under a change of
+ * state. A folder (`variant="folder"`) is a compact tile, its symbol before its name.
  *
  * Choosing, opening and the keyboard are the caller's: spread `useSelection`'s item props on it.
  * Its menu is a `ContextMenu` whose trigger renders the tile (`render={<FileTile … />}`): the
@@ -270,6 +304,8 @@ export function FileTile({
   error,
   onRetry,
   retryLabel,
+  onCancel,
+  cancelLabel,
   statusLabels,
   variant = "file",
   folderLabel,
@@ -293,7 +329,41 @@ export function FileTile({
   if (status === "error" && (said.error !== error || said.retry !== (onRetry !== undefined))) {
     setSaid({ error, retry: onRetry !== undefined });
   }
+  // Whether an upload offers to stop, kept while its key fades after the upload has ended.
+  const [cancels, setCancels] = useState(onCancel !== undefined);
+  if (status === "uploading" && cancels !== (onCancel !== undefined)) {
+    setCancels(onCancel !== undefined);
+  }
   const failed = status === "error";
+  const uploading = status === "uploading";
+
+  // A key pressed while it has the focus ends the state it belongs to: once the state has moved
+  // on, the key that comes in its place takes the focus (stopped and failed: the retry key;
+  // tried again: the cancel key), so it is not left on a key that has gone. The focus leaving
+  // the key first gives that up, so a state that changes much later does not pull the focus
+  // back; leaving because the key turned inert keeps it.
+  const cancelKey = useRef<HTMLButtonElement>(null);
+  const retryKey = useRef<HTMLButtonElement>(null);
+  const handOff = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const from = handOff.current;
+    if (!from) return;
+    handOff.current = null;
+    const to = uploading ? cancelKey.current : failed ? retryKey.current : null;
+    const focus = document.activeElement;
+    // Unless the focus went somewhere else meanwhile.
+    if (to && (focus === from || focus === document.body || focus === null)) {
+      to.focus();
+    }
+  }, [uploading, failed]);
+  const pressed = (key: HTMLButtonElement) => {
+    if (key === document.activeElement) handOff.current = key;
+  };
+  const blurred = (key: HTMLButtonElement) => {
+    // The retry key turns inert with the failure it stands in.
+    if (handOff.current === key && !key.closest("[inert]")) handOff.current = null;
+  };
+
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const words = { ...messages.fileTile.status, ...statusLabels };
 
@@ -361,6 +431,38 @@ export function FileTile({
             ) : (
               <PreviewSymbol kind={kind} />
             ))}
+          {/* Before the mark: should the finger targets of the two ever meet on a touch
+              screen, the mark, which is drawn later, takes the press. */}
+          {carried && cancels && (
+            <span
+              className={cn(
+                // Across from the mark, its middle on the mark's middle, clear of the symbol in
+                // the middle of the well and of the bar.
+                "absolute top-[calc(0.5rem+var(--check-size)/2-0.75rem)] right-[calc(0.5rem+var(--check-size)/2-0.75rem)] flex",
+                // It comes and goes as the failure does: in on `settle`, out on `leave`. The key
+                // inside shows and hides under the pointer on its own.
+                "transition-opacity spring-settle",
+                uploading ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
+              )}
+            >
+              <button
+                ref={cancelKey}
+                type="button"
+                data-slot="file-tile-cancel"
+                aria-label={cancelLabel ?? messages.fileTile.cancelName(name)}
+                aria-hidden={uploading ? undefined : true}
+                inert={!uploading}
+                onClick={(event) => {
+                  pressed(event.currentTarget);
+                  onCancel?.();
+                }}
+                onBlur={(event) => blurred(event.currentTarget)}
+                className={cancelLook}
+              >
+                <CloseGlyph width={8} height={8} />
+              </button>
+            </span>
+          )}
           {/* At the top left over the picture (Justin, 2026-11-23, over before the name). */}
           <Mark className="absolute top-2 left-2" />
           {carried && (
@@ -409,9 +511,14 @@ export function FileTile({
               </span>
               {said.retry && (
                 <button
+                  ref={retryKey}
                   type="button"
                   data-slot="file-tile-retry"
-                  onClick={onRetry}
+                  onClick={(event) => {
+                    pressed(event.currentTarget);
+                    onRetry?.();
+                  }}
+                  onBlur={(event) => blurred(event.currentTarget)}
                   className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {retryLabel === undefined ? messages.fileTile.retry : retryLabel}

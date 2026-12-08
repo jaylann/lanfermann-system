@@ -63,3 +63,23 @@ describe("the bars of a funnel", () => {
     expect(fills(html)).toEqual(["0", "0", "0"]);
   });
 });
+
+describe("the rates of a funnel", () => {
+  it("share one column as wide as the widest, so „100 %“ ends where the bars end", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Angebote"
+        locale="de-DE"
+        data={[
+          { name: "Angebot erstellt", value: 40 },
+          { name: "Angebot gesendet", value: 40 },
+          { name: "Angebot angenommen", value: 17 },
+        ]}
+      />,
+    );
+    expect(html.replace(/\u00a0/g, " ")).toContain("100 %");
+    // Every step is a row of the list's grid, and no rate is held to a width of its own.
+    expect(html.match(/grid-cols-subgrid/g)).toHaveLength(3);
+    expect(html).not.toMatch(/["\s]w-\[/);
+  });
+});

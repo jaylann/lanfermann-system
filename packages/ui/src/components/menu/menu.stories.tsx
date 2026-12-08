@@ -6,9 +6,14 @@ import {
   Delete02Icon,
   Download01Icon,
   EuroIcon,
+  FolderAddIcon,
+  FolderMoveToIcon,
+  FolderUpIcon,
   PaintBoardIcon,
   Pdf01Icon,
   PencilEdit02Icon,
+  SortingAZ01Icon,
+  Upload04Icon,
   UserIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -16,6 +21,7 @@ import { useEffect } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import { ShortcutProvider } from "@/components/shortcut/shortcut";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 
 import {
@@ -480,4 +486,68 @@ export const SubmenuSide: Story = {
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
   },
+};
+
+/**
+ * A file menu whose rows show the keys that do the same on the page, at their ends: muted,
+ * darker on the highlighted row, flat on a disabled one, in their own colour on the destructive
+ * one, and in the column of a submenu's chevron. The page binds the keys itself.
+ */
+export const Shortcuts: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 400 },
+      clip: "viewport",
+      target: '[data-slot="menu-item"]',
+    },
+  },
+  render: () => (
+    <ShortcutProvider platform="apple">
+      <Menu defaultOpen modal={false}>
+        <MenuTrigger
+          render={
+            <Button>
+              Ordner
+              <ChevronDownGlyph className="text-fg-muted" />
+            </Button>
+          }
+        />
+        <MenuContent>
+          <MenuItem icon={FolderAddIcon} shortcut="shift+n">
+            Neuer Ordner
+          </MenuItem>
+          <MenuItem icon={Upload04Icon} shortcut="mod+u">
+            Dateien hochladen
+          </MenuItem>
+          <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
+          <MenuItem icon={Copy01Icon} shortcut="mod+c">
+            Adresse kopieren
+          </MenuItem>
+          <MenuItem icon={FolderMoveToIcon} shortcut="shift+m">
+            Verschieben nach …
+          </MenuItem>
+          {/* In the top folder there is none above. */}
+          <MenuItem icon={FolderUpIcon} shortcut="mod+up" disabled>
+            Ordner darüber
+          </MenuItem>
+          <MenuSub>
+            <MenuSubTrigger icon={SortingAZ01Icon} detail="Name">
+              Sortieren nach
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup defaultValue="name">
+                <MenuRadioItem value="name">Name</MenuRadioItem>
+                <MenuRadioItem value="datum">Datum</MenuRadioItem>
+                <MenuRadioItem value="groesse">Größe</MenuRadioItem>
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSeparator />
+          <MenuItem tone="danger" icon={Delete02Icon} shortcut="mod+backspace">
+            In den Papierkorb
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    </ShortcutProvider>
+  ),
 };

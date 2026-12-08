@@ -1,0 +1,155 @@
+/*
+ * The board of a `DatabaseView` while a card is carried (`board/use-board-drag.tsx`). Every
+ * position is a plain number of layout pixels, times 1px where it is used, so the board stays
+ * right under CSS `zoom` (see `segmented.css`).
+ */
+
+/*
+ * Room: a card or a column's foot steps aside by `--room` while a card is carried, on `glide`,
+ * the curve of a part travelling inside its container. It is given a new goal only when the
+ * place the carried card would land in changes, never on every move.
+ */
+[data-board-place],
+[data-board-tail] {
+  translate: 0 calc(var(--room, 0) * 1px);
+}
+[data-board-tail] {
+  transition: translate var(--transition-duration-spring-glide) var(--ease-spring-glide);
+}
+/* What lies far off the screen moves at once: no layer for what nobody sees. */
+[data-board-place][data-far],
+[data-board-tail][data-far] {
+  transition: none;
+}
+/* The card the hand holds is the copy in the layer; its place stays, unseen. */
+[data-board-place][data-carried],
+[data-board-place][data-landing] {
+  opacity: 0;
+  transition: none;
+}
+/* A finger holding a card before it lifts: the card takes the highlight. */
+[data-board-place][data-pressing]::after {
+  opacity: 1;
+}
+
+/*
+ * The copy the hand carries, in a layer over the page: written on every move without a
+ * transition (the hand is the curve). It lifts on `seat`, its shadow grows on `settle`, and it
+ * leans with its speed (`--carry-tilt`, stepped by hand on `rebound` around the grabbed point).
+ */
+[data-slot="database-view-carry"] {
+  translate: calc(var(--carry-x, 0) * 1px) calc(var(--carry-y, 0) * 1px);
+}
+[data-slot="database-view-carry-card"] {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 100%;
+  isolation: isolate;
+  transform-origin: calc(var(--grab-x, 0) * 1px) calc(var(--grab-y, 0) * 1px);
+  rotate: calc(var(--carry-tilt, 0) * 1deg);
+  transition:
+    scale var(--transition-duration-spring-seat) var(--ease-spring-seat),
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave);
+}
+/* Only what moves casts a shadow: the long one of a sheet, faded in under the face. */
+[data-slot="database-view-carry-card"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-overlay);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-duration-spring-settle) var(--ease-spring-settle);
+}
+[data-slot="database-view-carry"][data-lifted] > [data-slot="database-view-carry-card"] {
+  scale: var(--motion-lift-scale);
+}
+[data-slot="database-view-carry"][data-lifted] > [data-slot="database-view-carry-card"]::after {
+  opacity: 1;
+}
+/* Several chosen cards travel as a stack under the grabbed one, a little askew. */
+[data-slot="database-view-carry-card"][data-depth="1"] {
+  translate: 5px 6px;
+  rotate: calc(var(--carry-tilt, 0) * 1deg - 2deg);
+}
+[data-slot="database-view-carry-card"][data-depth="2"] {
+  translate: -4px 10px;
+  rotate: calc(var(--carry-tilt, 0) * 1deg + 2.5deg);
+}
+/* Landing, the cards under the grabbed one merge into their places. */
+[data-slot="database-view-carry"][data-landing]
+  > [data-slot="database-view-carry-card"]:not([data-depth="0"]),
+[data-slot="database-view-carry"][data-landing] > [data-slot="database-view-carry-count"] {
+  opacity: 0;
+}
+[data-slot="database-view-carry-count"] {
+  transition:
+    scale var(--transition-duration-spring-seat) var(--ease-spring-seat),
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave);
+  @starting-style {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+/*
+ * The socket: where the carried card will land, sunken into the column. It travels with the
+ * room, on the same curve, and fades in and out.
+ */
+[data-slot="database-view-socket"] {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: calc(var(--slot-w, 0) * 1px);
+  height: calc(var(--slot-h, 0) * 1px);
+  translate: calc(var(--slot-x, 0) * 1px) calc(var(--slot-y, 0) * 1px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave);
+}
+[data-slot="database-view-socket"][data-shown] {
+  opacity: 1;
+  transition:
+    translate var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    opacity var(--transition-duration-spring-settle) var(--ease-spring-settle);
+}
+[data-slot="database-view-socket"][data-instant] {
+  transition: none;
+}
+
+/*
+ * The lane's floor: the wells stretch to the tallest column, so where a column grows with the
+ * room past the others, the floor goes down with it (the one height that eases: what is below
+ * is pushed).
+ */
+[data-slot="database-view-lane"] {
+  min-height: calc(var(--lane-floor, 0) * 1px);
+}
+[data-slot="database-view-lane"][data-floor-moving] {
+  transition: min-height var(--transition-duration-spring-glide) var(--ease-spring-glide);
+}
+
+/* While a card is carried, the whole page shows the hand that holds it and marks no text. */
+:root[data-board-dragging],
+:root[data-board-dragging] * {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-board-place],
+  [data-board-tail],
+  [data-slot="database-view-socket"],
+  [data-slot="database-view-carry-count"] {
+    transition-property: opacity;
+  }
+  [data-slot="database-view-carry-card"] {
+    rotate: none;
+  }
+}

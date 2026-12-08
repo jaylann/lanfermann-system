@@ -2,7 +2,10 @@ import type { useRender } from "@base-ui/react/use-render";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import type { ComponentProps, ReactNode } from "react";
 
+import { FirstLine } from "@/components/first-line/first-line";
 import { Icon } from "@/components/icon/icon";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { drawn } from "@/internal/drawn";
 import { renderAs } from "@/internal/render-as";
 import { ruleTop } from "@/internal/rule";
 import { cn } from "@/lib/cn";
@@ -13,8 +16,13 @@ export type StatGroupProps = ComponentProps<"div"> & {
    * `ruled` (the default) stands the figures in one row with hairlines between them. On an app's
    * page put the row in a `Card`: the figures share the one card (Justin, 2026-11-19). On the
    * ground a 2px rule opens it. `cards` puts each figure on a card of its own.
+   *
+   * `compact` is for a narrow place, a pane or a drawer, where a row would stack its figures one
+   * under the other: smaller figures, each on the well, two to a row. Set `--stat-columns` for
+   * another number (`className="[--stat-columns:3]"`). There a label or a value too long for its
+   * tile wraps; a figure that needs the whole row takes `className="col-span-2"`.
    */
-  variant?: "ruled" | "cards";
+  variant?: "ruled" | "cards" | "compact";
 };
 
 /**
@@ -39,8 +47,12 @@ export function StatGroup({ variant = "ruled", className, children, ...props }: 
           figures of the first line, falls outside it. So the dividers stand only between. */}
       <div
         className={cn(
-          "grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] max-sm:grid-cols-2",
-          variant === "ruled" ? "overflow-clip" : "gap-3",
+          "grid",
+          variant === "compact"
+            ? "grid-cols-[repeat(var(--stat-columns,2),minmax(0,1fr))] gap-2"
+            : "grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] max-sm:grid-cols-2",
+          variant === "ruled" && "overflow-clip",
+          variant === "cards" && "gap-3",
         )}
       >
         {children}
@@ -66,6 +78,8 @@ export function Stat({ className, ...props }: ComponentProps<"div">) {
         // In a ruled row: a hairline before and above, of which the grid shows only the inner.
         "group-data-[variant=ruled]/stats:-mt-px group-data-[variant=ruled]/stats:-ml-px group-data-[variant=ruled]/stats:border-t group-data-[variant=ruled]/stats:border-l group-data-[variant=ruled]/stats:border-hairline group-data-[variant=ruled]/stats:px-5 group-data-[variant=ruled]/stats:py-4 max-sm:group-data-[variant=ruled]/stats:px-4",
         "group-data-[variant=cards]/stats:rounded-xl group-data-[variant=cards]/stats:bg-surface group-data-[variant=cards]/stats:px-5 group-data-[variant=cards]/stats:py-4 group-data-[variant=cards]/stats:depth-card",
+        // Compact: each figure on the well, the recessed strip of a card's footer. Read, so flat.
+        "group-data-[variant=compact]/stats:rounded-lg group-data-[variant=compact]/stats:bg-well group-data-[variant=compact]/stats:px-3 group-data-[variant=compact]/stats:py-2.5",
         className,
       )}
       {...props}
@@ -73,40 +87,118 @@ export function Stat({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/** What the figure is, in a few words: „Umsatz im November“. */
-export function StatLabel({ className, ...props }: ComponentProps<"p">) {
+/**
+ * In a compact group's narrow tiles, words wrap rather than run out of the tile or be cut. A word
+ * longer than its tile is hyphenated where the page names its language (`lang`), and broken
+ * anywhere only where it does not.
+ */
+const compactWrap =
+  "group-data-[variant=compact]/stats:whitespace-normal group-data-[variant=compact]/stats:break-words group-data-[variant=compact]/stats:hyphens-auto";
+
+export type StatLabelProps = ComponentProps<"p"> & {
+  /**
+   * Before the words: the mark of where the figure comes from (a service's symbol, a series'
+   * colour), about 14px. It is decoration to assistive tech unless it carries a name of its own.
+   */
+  mark?: ReactNode;
+};
+
+/**
+ * What the figure is, in a few words: „Umsatz im November“. It stays on one line, cut short where
+ * the column is narrower; in a compact group, whose tiles are narrow, it wraps instead.
+ */
+export function StatLabel({ mark, className, children, ...props }: StatLabelProps) {
+  const marked = drawn(mark);
   return (
     <p
       data-slot="stat-label"
-      className={cn("truncate text-sm text-fg-muted", className)}
+      className={cn(
+        "truncate text-sm text-fg-muted",
+        compactWrap,
+        marked && "flex items-start gap-1.5",
+        className,
+      )}
       {...props}
-    />
+    >
+      {marked ? (
+        <>
+          {/* On the first line of a label that wraps. */}
+          <FirstLine data-slot="stat-label-mark">{mark}</FirstLine>
+          <span className={cn("min-w-0 truncate", compactWrap)}>{children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </p>
   );
 }
 
-/**
- * The figure, large and in tabular digits. Plain text, or a `RollingNumber`. It never breaks: a
- * figure split over two lines reads as two.
- */
-export function StatValue({
-  total,
-  className,
-  children,
-  ...props
-}: ComponentProps<"p"> & {
+export type StatValueProps = ComponentProps<"p"> & {
   /**
    * What the figure is a part of, with its word: „von 7“. It stands after the figure, smaller
    * and muted, so „2 von 7“ reads as one fact with the 2 as what counts.
    */
   total?: ReactNode;
-}) {
+  /**
+   * While the figure is on its way: a placeholder about four digits wide in the figure's own
+   * line, so the row is as tall while it waits as when the figure has come. It breathes as a
+   * `Skeleton` does (with its group, inside a `SkeletonGroup`), shows only after a fifth of a
+   * second, and assistive tech hears „Wird geladen“, unless a `SkeletonGroup` around it already
+   * says what is being waited for. The children are not drawn meanwhile.
+   */
+  loading?: boolean;
+};
+
+/**
+ * The figure, large and in tabular digits. Plain text, or a `RollingNumber`. It never breaks: a
+ * figure split over two lines reads as two. Only in a compact group's narrow tiles does a long
+ * one (words such as „keine Messwerte“) wrap, rather than run out of its tile; keep a number
+ * with its unit there by a no-break space (`184&nbsp;ms`), as `Intl` writes it. Until it is
+ * known, `loading`.
+ */
+export function StatValue({
+  total,
+  loading = false,
+  className,
+  children,
+  ...props
+}: StatValueProps) {
   return (
     <p
       data-slot="stat-value"
-      className={cn("text-xl font-medium whitespace-nowrap text-fg tabular-nums", className)}
+      data-loading={loading ? "" : undefined}
+      className={cn(
+        "text-xl font-medium whitespace-nowrap text-fg tabular-nums",
+        "group-data-[variant=compact]/stats:text-lg",
+        compactWrap,
+        className,
+      )}
       {...props}
     >
-      {children}
+      {loading ? (
+        <>
+          {/* One line of the figure's own type high (`1lh`), so nothing moves when it comes.
+              It waits a fifth of a second, as a `SkeletonGroup` does, then breathes, unless the
+              group around it already does. */}
+          <span
+            data-slot="stat-value-placeholder"
+            aria-hidden
+            className="inline-block w-[4ch] align-top transition-opacity delay-200 spring-snap starting:opacity-0"
+          >
+            <Skeleton className="animate-breathe in-data-[slot=skeleton-shapes]:animate-none" />
+          </span>
+          {/* Not inside a `SkeletonGroup`: the group says once what is being waited for, not
+              each of its figures again. */}
+          <span
+            data-slot="stat-value-loading"
+            className="sr-only in-data-[slot=skeleton-group]:hidden"
+          >
+            <Localized ns="stat" name="loading" />
+          </span>
+        </>
+      ) : (
+        children
+      )}
       {total !== undefined && (
         <span data-slot="stat-value-total" className="ms-1.5 text-base font-normal text-fg-muted">
           {total}

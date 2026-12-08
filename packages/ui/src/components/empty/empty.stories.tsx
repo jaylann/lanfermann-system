@@ -1,11 +1,16 @@
-import { NoteEditIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import {
+  Analytics01Icon,
+  Invoice01Icon,
+  NoteEditIcon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
 import { Icon } from "@/components/icon/icon";
 
-import { Empty, EmptyActions, EmptyMedia, EmptyText, EmptyTitle } from "./empty";
+import { Empty, EmptyActions, EmptyCard, EmptyMedia, EmptyText, EmptyTitle } from "./empty";
 
 const meta = {
   title: "Components/Empty",
@@ -66,5 +71,45 @@ export const Bare: Story = {
         <Button variant="primary">Erstes Angebot schreiben</Button>
       </EmptyActions>
     </Empty>
+  ),
+};
+
+/**
+ * `EmptyCard`: a report with nothing in its range, on a card of its own in place of its figures.
+ * The block's own symbol, the fact as a level 3 title under the section's heading, no button.
+ */
+export const CardReport: Story = {
+  parameters: { visual: { viewport: { width: 560, height: 280 } } },
+  render: () => (
+    <EmptyCard className="mx-auto max-w-md">
+      <EmptyMedia>
+        <Icon icon={Analytics01Icon} size={18} />
+      </EmptyMedia>
+      <EmptyTitle level={3}>Im gewählten Zeitraum gab es keine Besuche.</EmptyTitle>
+      <EmptyText>
+        Sobald Ihre Seite besucht wird, erscheinen die Besuche in diesem Bericht.
+      </EmptyText>
+    </EmptyCard>
+  ),
+};
+
+/**
+ * `EmptyCard` with the first step as its action, and a quieter second way beside it: with
+ * actions its measure widens, so the two keys stand in one row.
+ */
+export const CardFirstStep: Story = {
+  parameters: { visual: { viewport: { width: 680, height: 320 } } },
+  render: () => (
+    <EmptyCard className="mx-auto max-w-xl">
+      <EmptyMedia>
+        <Icon icon={Invoice01Icon} size={18} />
+      </EmptyMedia>
+      <EmptyTitle level={3}>Sie haben noch keine Rechnung geschrieben.</EmptyTitle>
+      <EmptyText>Jede Rechnung, die Sie schreiben, erscheint in dieser Liste.</EmptyText>
+      <EmptyActions>
+        <Button variant="primary">Erste Rechnung schreiben</Button>
+        <Button variant="secondary">Rechnungen importieren</Button>
+      </EmptyActions>
+    </EmptyCard>
   ),
 };

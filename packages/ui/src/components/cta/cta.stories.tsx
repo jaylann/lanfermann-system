@@ -75,6 +75,15 @@ function Joint({
 
 /** The last thing on a page: the ask's block, its action seated in the cut. */
 export const Default: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        // The arrow grows from a chevron while the action is pointed at.
+        { name: "point", hover: '[data-slot="cta-action"]', frames: 6 },
+        { name: "press", press: '[data-slot="cta-action"]', frames: 6 },
+      ],
+    },
+  },
   render: () => (
     <Page>
       <Joint />
@@ -198,7 +207,15 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** The letter already begun: written and sent from where it stands. */
 export const Message: Story = {
-  parameters: { visual: { viewport: { width: 800, height: 620 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 800, height: 620 },
+      // Sent with nothing written: both errors open under their fields.
+      motion: [
+        { name: "error", click: '[data-slot="cta-message-footer"] [type="submit"]', frames: 8 },
+      ],
+    },
+  },
   render: () => (
     <Page>
       <Letter action={() => wait(900)} />

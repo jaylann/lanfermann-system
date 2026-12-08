@@ -125,8 +125,14 @@ function Reloading({ takes }: { takes: number }) {
  * after a fifth of it, stay, and the rows fade in over them.
  */
 export const Arriving: Story = {
-  // No motion strip: the wait breathes for as long as it lasts, and a strip needs an end.
-  parameters: { visual: { viewport: { width: 520, height: 340 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 520, height: 340 },
+      // The strip ends with the shapes shown (200ms wait, then the fade): the breathing that
+      // follows runs on by itself. The rows come back a second after the press.
+      motion: [{ name: "reload", click: '[data-slot="button"]', frames: 8 }],
+    },
+  },
   render: () => <Reloading takes={1000} />,
 };
 

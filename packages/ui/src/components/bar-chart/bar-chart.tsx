@@ -13,11 +13,12 @@ import {
 
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { chartFormat } from "@/internal/chart/format";
+import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
+import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
-import { bands, extent, share, valueAxis } from "@/internal/chart/scale";
+import { bands, extent, linesFor, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
@@ -56,6 +57,22 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   tone?: "neutral" | "accent";
   /** How values are written, as `Intl.NumberFormat` options. */
   format?: Intl.NumberFormatOptions;
+  /**
+   * Whether the values are whole numbers (visitors, orders, requests): the axis then marks
+   * whole numbers only, so a quiet minute's top of 1 reads 0 and 1, not quarters. On where
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
+   * over it.
+   */
+  integer?: boolean;
+  /**
+   * The distance between two lines of the value axis, where the chart's own round step does
+   * not suit: `step={2}` for orders that should read in twos, `step={0.5}` for half stars. The
+   * lines stand on its multiples, from the one at or below zero (or the lowest value) to the
+   * first one at or above the highest, in the values' own unit (for shares, `step={0.1}` is
+   * lines at 10 %). It wins over `integer`. A step that is not a positive number, or one so
+   * fine that its lines would stand closer than 24px, is ignored: the chart picks its own.
+   */
+  step?: number;
   locale?: string;
   /** The height of the plot in px. */
   height?: number;
@@ -104,6 +121,8 @@ export function BarChart<Row>({
   layout = "grouped",
   tone = "neutral",
   format,
+  integer = writesWhole(format),
+  step,
   locale,
   height = 240,
   readout = true,
@@ -150,6 +169,9 @@ export function BarChart<Row>({
         ? "var(--lf-series-1)"
         : "var(--lf-text)"
       : seriesPaintOf(entry.color, series.indexOf(entry)).fill;
+  // In forced colours one series is the text colour; several keep theirs, each with an edge
+  // (a column only at its value's end, `forcedColumn`).
+  const ink = markInkOf(series.length > 1);
   const nameOf = (row: Row) => {
     if (categoryLabel) return categoryLabel(row);
     const raw = (row as Record<string, unknown>)[x];
@@ -163,9 +185,15 @@ export function BarChart<Row>({
         values.push(shown.reduce((sum, entry) => sum + Math.max(0, value(row, entry.key)), 0));
       else for (const entry of shown) values.push(value(row, entry.key));
     }
-    return valueAxis(extent(values), { zero: true, count: height < 160 ? 3 : 4 });
+    return valueAxis(extent(values), {
+      zero: true,
+      count: height < 160 ? 3 : 4,
+      integer,
+      step,
+      maxLines: linesFor(height),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, hidden, stacked, height]);
+  }, [data, series, hidden, stacked, height, integer, step]);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -185,6 +213,7 @@ export function BarChart<Row>({
       mark: "swatch",
       value: numbers.value(value(row, entry.key)),
       label: entry.label,
+      forced: ink,
     }));
     if (stacked) {
       rows.push({
@@ -271,6 +300,7 @@ export function BarChart<Row>({
     color: colorOf(entry),
     mark: "swatch",
     hidden: hidden.has(entry.key),
+    forced: ink,
   }));
   const toggle = (key: string) =>
     setHidden((old) => {
@@ -305,6 +335,7 @@ export function BarChart<Row>({
           drawIn && !negative && "chart-rise",
           // Parts of a stack are divided by a gap of the ground, not an outline.
           gap && "shadow-[0_-2px_0_0_var(--chart-gap)]",
+          forcedColumn(ink, negative),
         )}
         style={
           {
@@ -325,6 +356,8 @@ export function BarChart<Row>({
       aria-busy={pending || undefined}
       className={cn(
         "flex min-w-0 flex-col gap-4 [--chart-gap:var(--lf-ground)] in-data-[slot=card]:[--chart-gap:var(--lf-surface)]",
+        // In forced colours the gap between two parts of a stack is the system's ground.
+        "forced-colors:[--chart-gap:Canvas]",
         className,
       )}
       style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
@@ -392,7 +425,10 @@ export function BarChart<Row>({
               key={current.entry}
               aria-hidden
               data-shown={current.shown || undefined}
-              className="absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0"
+              className={cn(
+                "absolute inset-y-0 rounded-sm bg-hover opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0",
+                forcedBand,
+              )}
               style={{
                 left: `${(current.index / data.length) * 100}%`,
                 width: `${100 / data.length}%`,
@@ -440,12 +476,12 @@ export function BarChart<Row>({
                                 sum += Math.max(0, value(row, part.key));
                                 return { part, sum };
                               });
-                              return parts.map(({ part, sum: top }, step) =>
+                              return parts.map(({ part, sum: top }, place) =>
                                 column(part, top, {
-                                  top: step === parts.length - 1,
-                                  order: parts.length - step,
+                                  top: place === parts.length - 1,
+                                  order: parts.length - place,
                                   // Every part with another above it opens a gap at its top.
-                                  gap: step < parts.length - 1,
+                                  gap: place < parts.length - 1,
                                   queue: index,
                                 }),
                               );

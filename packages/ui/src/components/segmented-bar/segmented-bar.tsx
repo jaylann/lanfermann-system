@@ -2,6 +2,7 @@
 
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { chartFormat } from "@/internal/chart/format";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
@@ -145,7 +146,13 @@ export function SegmentedBar({
                 aria-hidden
                 data-quiet={active !== null && active !== part.key ? "" : undefined}
                 onPointerEnter={() => setActive(part.key)}
-                className="absolute inset-0 transition-[clip-path,opacity] spring-settle data-quiet:opacity-35"
+                // In forced colours a part keeps its colour, and the share printed on it. Its
+                // edge runs round the whole bar, which the cut leaves above and below the
+                // part; the 2px gap, the system's ground, is what divides two parts.
+                className={cn(
+                  "absolute inset-0 transition-[clip-path,opacity] spring-settle data-quiet:opacity-35",
+                  forcedBox.kept,
+                )}
                 style={{
                   backgroundColor: paintOf(part).fill,
                   clipPath: `inset(0 ${right} 0 ${left} round ${radius}px)`,
@@ -182,7 +189,7 @@ export function SegmentedBar({
               )}
             >
               <span
-                className="size-2.5 shrink-0 rounded-[3px]"
+                className={cn("size-2.5 shrink-0 rounded-[3px]", forcedBox.kept)}
                 style={{ backgroundColor: paintOf(part).fill }}
               />
               {part.item.name}

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { baseNameEnd, flattenLines, nameToTake } from "./editable-name";
+import {
+  baseNameEnd,
+  collapseSpaces,
+  flattenLines,
+  nameToTake,
+  selectionEnd,
+} from "./editable-name";
 
 describe("baseNameEnd", () => {
   it("ends the base name before the extension", () => {
@@ -68,5 +74,87 @@ describe("nameToTake", () => {
     expect(nameToTake("Herbstfest\nder Schreinerei\n", "Herbstfest", false)).toBe(
       "Herbstfest der Schreinerei",
     );
+  });
+});
+
+describe("selectionEnd", () => {
+  it("selects a file's base name, so what is typed keeps the extension", () => {
+    expect(selectionEnd("hero.webp", "base")).toBe(4);
+    expect(selectionEnd("entwürfe", "base")).toBe(8);
+  });
+
+  it("selects the whole of a title, which has no extension", () => {
+    // As a file name, „.2“ would be its extension and stay out of the selection.
+    expect(selectionEnd("Vortrag v1.2", "base")).toBe(10);
+    expect(selectionEnd("Vortrag v1.2", "all")).toBe(12);
+    expect(selectionEnd("hero.webp", "all")).toBe(9);
+  });
+
+  it("selects nothing in an empty value", () => {
+    expect(selectionEnd("", "all")).toBe(0);
+    expect(selectionEnd("", "base")).toBe(0);
+  });
+});
+
+describe("collapseSpaces", () => {
+  it("makes one space of every run of spaces", () => {
+    expect(collapseSpaces("Herbstfest   der  Schreinerei")).toBe("Herbstfest der Schreinerei");
+    expect(collapseSpaces("eins \u2009 zwei")).toBe("eins zwei");
+  });
+
+  it("keeps the no-break space of a run, which holds a number to its unit", () => {
+    expect(collapseSpaces("Umsatz 68 \u202f%")).toBe("Umsatz 68\u202f%");
+    expect(collapseSpaces("1.900\u00a0 € im Monat")).toBe("1.900\u00a0€ im Monat");
+    expect(collapseSpaces("Seite  \u2007 7")).toBe("Seite\u20077");
+  });
+
+  it("makes a space of a tab", () => {
+    expect(collapseSpaces("Herbstfest\tder Schreinerei")).toBe("Herbstfest der Schreinerei");
+  });
+
+  it("keeps a single space and a single no-break space as they are", () => {
+    expect(collapseSpaces("Umsatz 68\u202f%")).toBe("Umsatz 68\u202f%");
+    expect(collapseSpaces("1.900\u00a0€ im Monat")).toBe("1.900\u00a0€ im Monat");
+    expect(collapseSpaces("Herbst\u2009fest")).toBe("Herbst\u2009fest");
+    expect(collapseSpaces("")).toBe("");
+  });
+});
+
+describe("nameToTake for a name that wraps", () => {
+  it("collapses runs of spaces, where a file name keeps them as typed", () => {
+    expect(nameToTake("Herbstfest  der   Schreinerei", "Herbstfest", false, true)).toBe(
+      "Herbstfest der Schreinerei",
+    );
+    expect(nameToTake("Angebot  Kowalski.pdf", "Angebot.pdf", false)).toBe("Angebot  Kowalski.pdf");
+  });
+
+  it("collapses the spaces a pasted break leaves beside other spaces", () => {
+    expect(nameToTake("Herbstfest \n der  Schreinerei ", "Herbstfest", false, true)).toBe(
+      "Herbstfest der Schreinerei",
+    );
+  });
+
+  it("is nothing where the title, its spaces collapsed, is the one stored", () => {
+    expect(
+      nameToTake("Herbstfest  der Schreinerei", "Herbstfest der Schreinerei", false, true),
+    ).toBeUndefined();
+  });
+
+  it("is nothing for a title stored with runs of spaces, opened and left as it was", () => {
+    const stored = "Herbstfest  der   Schreinerei";
+    expect(nameToTake(stored, stored, false, true)).toBeUndefined();
+    expect(nameToTake(` ${stored} `, stored, true, true)).toBeUndefined();
+    expect(nameToTake("Umsatz 68 \u202f%", "Umsatz 68 \u202f%", false, true)).toBeUndefined();
+  });
+
+  it("still takes a title whose words changed, its spaces collapsed", () => {
+    expect(nameToTake("Herbstfest  im Hof", "Herbstfest  der Schreinerei", false, true)).toBe(
+      "Herbstfest im Hof",
+    );
+  });
+
+  it("keeps the old title over a field of spaces unless the value may be empty", () => {
+    expect(nameToTake("   ", "Herbstfest", false, true)).toBeUndefined();
+    expect(nameToTake("   ", "Herbstfest", true, true)).toBe("");
   });
 });

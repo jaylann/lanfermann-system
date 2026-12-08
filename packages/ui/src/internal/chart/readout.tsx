@@ -4,15 +4,32 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 
 import { cn } from "@/lib/cn";
 
+import { forcedBox, forcedEmpty, forcedKeyLine, type MarkInk } from "./forced-colors";
+
 export type ReadoutRow = {
   key: string;
-  /** The series colour, as a CSS value; it resolves inside the readout, so on Ink. */
+  /**
+   * The series colour, as a CSS value; it resolves inside the readout, so on Ink. `transparent`
+   * for a row that is no series (a sum, a remainder): its mark only keeps the column.
+   */
   color: string;
   /** A short line for a line, a swatch for what is filled, an empty square for nothing. */
   mark: "line" | "swatch" | "empty";
   value: string;
   label: string;
+  /**
+   * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
+   * colour and an edge (`kept`) unless the chart says more; a `transparent` one stays unseen.
+   */
+  forced?: MarkInk;
 };
+
+/** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */
+function forcedMark(row: ReadoutRow): string | undefined {
+  if (row.mark === "empty") return forcedEmpty;
+  if (row.color === "transparent") return undefined;
+  return (row.mark === "line" ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
+}
 
 type Content = { title: string; rows: readonly ReadoutRow[] };
 
@@ -26,13 +43,14 @@ function Body({ title, rows }: Content) {
           <li key={row.key} className="col-span-3 grid grid-cols-subgrid items-center">
             <span
               aria-hidden
-              className={
+              className={cn(
                 row.mark === "line"
                   ? "h-0.5 w-3 rounded-full"
                   : row.mark === "empty"
                     ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
-                    : "size-2.5 rounded-[3px]"
-              }
+                    : "size-2.5 rounded-[3px]",
+                forcedMark(row),
+              )}
               style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
             />
             <span className="text-right font-medium whitespace-nowrap tabular-nums">
@@ -67,12 +85,15 @@ export function Readout({
   swap,
   way = 1,
   className,
+  style,
 }: Content & {
   /** What is being read; a new value swaps the content. */
   swap?: string | number;
   /** The way the reader went to it: 1 to the right or later, −1 to the left or earlier. */
   way?: 1 | -1;
   className?: string;
+  /** For the place, where the chart moves it by `translate`. */
+  style?: CSSProperties;
 }) {
   // What stood when the last swap happened: it is what leaves at the next one.
   const [shown, setShown] = useState({ swap, title, rows, step: 0, way });
@@ -112,7 +133,7 @@ export function Readout({
   }, []);
 
   return (
-    <div className={className}>
+    <div className={className} style={style}>
       <div
         ref={sheet}
         data-slot="chart-readout"
