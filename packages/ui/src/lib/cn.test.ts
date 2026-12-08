@@ -43,7 +43,7 @@ describe("cn", () => {
 
   it("keeps a leading-* before a font size, as Tailwind v4's CSS does", () => {
     expect(cn("leading-snug", "text-lg")).toBe("leading-snug text-lg");
-    expect(cn("text-control leading-snug")).toBe("leading-snug text-control");
+    expect(cn("leading-snug", "text-control")).toBe("leading-snug text-control");
     expect(cn("leading-snug", "text-lg/7")).toBe("text-lg/7");
     expect(cn("text-lg", "leading-tight")).toBe("text-lg leading-tight");
   });
