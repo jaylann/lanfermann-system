@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
-import { SearchDock } from "./search-dock";
+import { kindOf } from "@/components/attachment/kinds";
+import { FILES, SEE_THROUGH } from "@/components/file-tile/story-files";
+
+import { SearchDock, type SearchDockItem } from "./search-dock";
 import { QuoteList, sampleFilters, sampleQuickFilters } from "./search-dock-sample";
 
 const meta = {
@@ -110,6 +113,97 @@ export const Recent: Story = {
         { name: "filter", click: '[data-slot="search-dock-quick-filter"]', frames: 6 },
       ],
     },
+  },
+};
+
+/** A file as a suggestion: its name, its folder before it, its size at the end, its picture. */
+const fileItem = (
+  file: { name: string; type?: string; src?: string },
+  folder: string,
+  size: string,
+): SearchDockItem => ({
+  value: `${folder}/${file.name}`,
+  label: file.name,
+  prefix: `${folder}/`,
+  thumb: { kind: kindOf(file), src: file.src, name: file.name, type: file.type },
+  detail: size,
+  action: "Öffnen",
+});
+
+/**
+ * What the files of a website's assets offer for „gbar“: photos, a see-through mark, a document
+ * and a video without a picture, and a picture that does not load.
+ */
+const FOUND_FILES: SearchDockItem[] = [
+  fileItem(FILES[0]!, "blogs/building-gbar", "184 KB"),
+  fileItem(SEE_THROUGH[0]!, "marke/gbar", "2 KB"),
+  fileItem(FILES[4]!, "angebote/gbar", "2,4 MB"),
+  fileItem(FILES[7]!, "blogs/building-gbar", "18,2 MB"),
+  fileItem(
+    { name: "hero_alt.webp", type: "image/webp", src: "data:image/webp;base64,AAAA" },
+    "blogs/building-gbar",
+    "96 KB",
+  ),
+];
+
+/** A search made before, so a row with a symbol stands above the rows with pictures. */
+const FILE_SEARCHES = [{ id: "logo", text: "gbar logo", tokens: [] }];
+
+/** A file browser's search: its suggestions are files, each with its own small picture. */
+function FileSearch() {
+  return (
+    <div className="relative h-dvh overflow-hidden bg-ground p-6">
+      <SearchDock
+        position="absolute"
+        defaultOpen
+        defaultValue={{ text: "gbar", tokens: [] }}
+        recent={FILE_SEARCHES}
+        items={FOUND_FILES}
+        count={FOUND_FILES.length}
+        placeholder="Dateien durchsuchen"
+      />
+    </div>
+  );
+}
+
+/**
+ * Files found, each with its picture in the symbol's place (`thumb`): a photo fills its square,
+ * a see-through mark lies on the checker, a document and a video show their kind's symbol, and
+ * a picture that does not load gives way to its kind's symbol too. The row keeps its height and
+ * its label starts where the row with a symbol above it starts.
+ */
+export const Thumbnails: Story = {
+  render: () => <FileSearch />,
+};
+
+/** As a test: the pictures are 24px, carry no mark, and leave rows and labels where they were. */
+export const ThumbnailRows: Story = {
+  render: () => <FileSearch />,
+  play: async ({ canvasElement }) => {
+    const rowOf = (kind: string) =>
+      Array.from(
+        canvasElement.querySelectorAll<HTMLElement>(
+          `[data-slot="search-dock-item"][data-kind="${kind}"]`,
+        ),
+      );
+    await waitFor(() => expect(rowOf("item")).toHaveLength(FOUND_FILES.length));
+    const [recent] = rowOf("recent");
+    if (!recent) throw new Error("the story has no search made before");
+    const labelStart = (row: HTMLElement) => row.children[1]!.getBoundingClientRect().left;
+
+    for (const row of rowOf("item")) {
+      const thumb = row.querySelector<HTMLElement>('[data-slot="file-thumb"]');
+      if (!thumb) throw new Error("a found file has no picture");
+      await expect(thumb.getBoundingClientRect().height).toBe(24);
+      await expect(row.querySelector('[data-slot="file-thumb-mark"]')).toBeNull();
+      await expect(row.getBoundingClientRect().height).toBe(recent.getBoundingClientRect().height);
+      await expect(Math.abs(labelStart(row) - labelStart(recent))).toBeLessThanOrEqual(0.5);
+    }
+
+    // The picture that does not load gives way to its kind's symbol.
+    const broken = rowOf("item").at(-1)!;
+    await waitFor(() => expect(broken.querySelector("img")).toBeNull());
+    await expect(broken.querySelector('[data-slot="file-kind-symbol"]')).not.toBeNull();
   },
 };
 

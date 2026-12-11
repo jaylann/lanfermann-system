@@ -20,6 +20,7 @@ import { flushSync } from "react-dom";
 import { Chip } from "@/components/chip/chip";
 import { chipShape } from "@/components/chip/chip-variants";
 import { dockStackRow, useDockStack } from "@/components/dock-stack/dock-stack";
+import { FileThumb } from "@/components/file-thumb/file-thumb";
 import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
@@ -1031,6 +1032,7 @@ function SuggestionRow({
   onTake: () => void;
 }) {
   const icon = rowIcon(suggestion);
+  const thumb = suggestion.kind === "item" ? suggestion.item.thumb : undefined;
   const hint = suggestion.kind === "filter" ? "tab" : "enter";
   return (
     <AutocompletePrimitive.Item
@@ -1045,7 +1047,17 @@ function SuggestionRow({
         travel && "in-data-placed:data-highlighted:bg-transparent",
       )}
     >
-      {icon ? (
+      {thumb ? (
+        <FileThumb
+          {...thumb}
+          size="sm"
+          fit="cover"
+          selectable={false}
+          // Centred on the symbols' column, over the row's padding and the gap, so its label
+          // starts where every other row's does and the row keeps its height.
+          className="-mx-1"
+        />
+      ) : icon ? (
         <Icon
           icon={icon}
           size={16}
