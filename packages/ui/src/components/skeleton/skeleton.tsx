@@ -65,7 +65,12 @@ export type SkeletonGroupProps = Omit<ComponentProps<"div">, "aria-label"> & {
 
 /**
  * A region that is loading: the `Skeleton`s of what will stand there. It is one light, not one
- * per shape: the region breathes, so every shape in it does so at the same moment.
+ * per shape: the group gives its light to every shape in it, and shapes that arrive together
+ * start it in the same frame, so they breathe (or the light passes) at the same moment.
+ *
+ * The group is the box its shapes stand in: lay them out with its `className` as on any `div`
+ * (`flex flex-col gap-4`, `grid lg:grid-cols-5 gap-3`, `p-4`, `flex-1`). Only the sentence for
+ * assistive tech stands beside them, out of the flow.
  *
  * It shows itself only after a fifth of a second. An answer that comes faster than that never
  * flashes a skeleton; the room it takes is there from the start, so nothing shifts either way.
@@ -87,20 +92,18 @@ export function SkeletonGroup({
       data-light={light}
       // It waits 200ms, then is there within a moment. Page load does not animate, but this is
       // not the page arriving: it is the page saying that part of it has not arrived.
+      // The breathing is on the shapes, not on the group: an animation of the group's opacity
+      // would hold it over the fade-in above.
       className={cn(
         "transition-opacity delay-200 spring-snap starting:opacity-0",
         Tag === "span" && "block",
+        light === "breathing" && "[&_[data-slot=skeleton]]:animate-breathe",
         className,
       )}
       {...props}
     >
       <span className="sr-only">{label}</span>
-      <Tag
-        data-slot="skeleton-shapes"
-        className={cn(Tag === "span" && "block", light === "breathing" && "animate-breathe")}
-      >
-        {children}
-      </Tag>
+      {children}
     </Tag>
   );
 }

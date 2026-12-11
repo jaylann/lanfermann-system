@@ -246,6 +246,99 @@ export const KeyboardPresets: Story = {
   },
 };
 
+/**
+ * As a test: a press into the text opens the sheet, presets and calendar, and leaves the focus
+ * in the text, so the range can still be typed; a second press keeps it open, Enter reads the
+ * text and closes it, a preset is taken and closes it, ArrowDown goes into the calendar and
+ * Escape comes back to the text.
+ */
+export const KeyboardPressIntoField: Story = {
+  render: () => <ReportedPresets />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitraum");
+    const value = canvas.getByTestId("value");
+
+    await step("A press into the text opens the sheet and leaves the focus there", async () => {
+      await userEvent.click(input);
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() =>
+        expect(within(sheet).getByRole("group", { name: "Schnellauswahl" })).toBeVisible(),
+      );
+      await expect(input).toHaveFocus();
+    });
+
+    await step("Typing goes on; Enter reads the text and the sheet makes room", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "1.-12.11.");
+      await expect(screen.getByRole("dialog", { name: "Zeitraum wählen" })).toHaveAttribute(
+        "data-open",
+      );
+      await userEvent.keyboard("{Enter}");
+      await expect(input).toHaveValue("01.11.2026 – 12.11.2026");
+      await expect(value).toHaveTextContent("2026-11-01/2026-11-12");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveFocus();
+    });
+
+    await step("A second press keeps it open; a preset is taken and closes it", async () => {
+      await userEvent.click(input);
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await userEvent.click(input);
+      await expect(sheet).toHaveAttribute("data-open");
+      await expect(input).toHaveFocus();
+      await userEvent.click(within(sheet).getByRole("button", { name: "Letzte 7 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Letzte 7 Tage");
+      await expect(value).toHaveTextContent("2026-11-08/2026-11-14");
+      await waitFor(() => expect(input).toHaveFocus());
+    });
+
+    await step("ArrowDown goes into the calendar; Escape comes back to the text", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() =>
+        expect(document.activeElement?.getAttribute("data-slot")).toBe("calendar-day"),
+      );
+      await expect(sheet.contains(document.activeElement)).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(input).toHaveFocus());
+    });
+  },
+};
+
+/** What cannot be changed opens no sheet, as a test: read-only, and disabled by its field. */
+export const Locked: Story = {
+  render: (args) => (
+    <div className="flex flex-col gap-4">
+      <Field className="w-72">
+        <FieldLabel>Leistungszeitraum</FieldLabel>
+        <DateRangeField
+          {...args}
+          readOnly
+          defaultValue={{ from: "2026-11-02", to: "2026-11-06" }}
+        />
+      </Field>
+      <Field disabled className="w-72">
+        <FieldLabel>Betriebsurlaub</FieldLabel>
+        <DateRangeField {...args} defaultValue={{ from: "2026-12-21", to: "2027-01-04" }} />
+      </Field>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const name of ["Leistungszeitraum", "Betriebsurlaub"]) {
+      const input = canvas.getByLabelText(name);
+      // A browser sends no pointer events to a disabled input; the field must not count on that.
+      input.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" }));
+    }
+    for (const button of canvas.getAllByRole("button", { name: "Kalender öffnen" })) {
+      await expect(button).toBeDisabled();
+    }
+    await expect(screen.queryByRole("dialog")).toBeNull();
+  },
+};
+
 function Reported({ time = false }: { time?: boolean }) {
   const [value, setValue] = useState<DateRange>(
     time
