@@ -55,6 +55,13 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   meta?: ReactNode;
   /** Part of the current selection: the tile wears the chosen edge and its mark closes. */
   selected?: boolean;
+  /**
+   * `false` for a grid nothing is chosen from (a trash, where each tile opens its own menu): no
+   * mark, under the pointer or anywhere else, nothing that turns up on hover and does nothing,
+   * and `selected` is not drawn. A tile that can be chosen (`useSelection`) keeps the default,
+   * `true`, as a `FileThumb` does.
+   */
+  selectable?: boolean;
   /** Done unless said otherwise. On its way it shows a bar; failed, it says why. */
   status?: FileTileStatus;
   /** How much has arrived, from 0 to 1, while it is `uploading`. Without it the bar runs through. */
@@ -182,17 +189,17 @@ function Mark({ className }: { className?: string }) {
 
 /**
  * The kind's symbol before a folder's name, which gives its place to the mark while the mark
- * shows: a folder row has no picture to carry it.
+ * shows: a folder row has no picture to carry it. Where nothing is chosen it is the symbol alone.
  */
-function SymbolOrMark({ kind }: { kind: FileSymbolKind }) {
+function SymbolOrMark({ kind, selectable }: { kind: FileSymbolKind; selectable: boolean }) {
   return (
     <span className="relative flex size-(--check-size) shrink-0 items-center justify-center">
       <FileKindSymbol
         kind={kind}
         size={16}
-        className={cn("text-fg-muted transition-opacity spring-snap", markHides)}
+        className={cn("text-fg-muted", selectable && ["transition-opacity spring-snap", markHides])}
       />
-      <Mark className="absolute" />
+      {selectable && <Mark className="absolute" />}
     </span>
   );
 }
@@ -288,7 +295,9 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * Choosing, opening and the keyboard are the caller's: spread `useSelection`'s item props on it.
  * Its menu is a `ContextMenu` whose trigger renders the tile (`render={<FileTile … />}`): the
  * tile takes the trigger's ref and handlers on its own element, and shows its mark while the
- * menu is open. Choose the tile when its menu opens, as a file manager does.
+ * menu is open. Choose the tile when its menu opens, as a file manager does. In a grid nothing is
+ * chosen from (`selectable={false}`, a trash) the tile has no mark and a press on it opens its
+ * menu: a `Menu` or `ContextMenu` whose trigger renders the tile, as above.
  * Word the facts as a file manager would: the size, then when it changed, „84 KB · gestern“.
  */
 export function FileTile({
@@ -298,7 +307,8 @@ export function FileTile({
   src,
   preview,
   meta,
-  selected,
+  selected: selectedProp,
+  selectable = true,
   status = "done",
   progress,
   error,
@@ -318,6 +328,8 @@ export function FileTile({
   const { inGrid } = useContext(FileGridContext);
   const kind = kindProp ?? (variant === "folder" ? "folder" : kindOf({ name, type }));
   const shape = variant === "folder" ? "row" : "tile";
+  // A tile nothing is chosen from is never drawn or announced as chosen.
+  const selected = selectable && selectedProp === true;
 
   // The bar is there once the file has been on its way, so it can be seen full and fade when
   // the file arrives; a file that was there all along never had one. State that follows a
@@ -383,7 +395,7 @@ export function FileTile({
       data-slot="file-tile-name"
       className={cn("flex min-w-0 items-center gap-1.5 text-fg", fileTileName)}
     >
-      {shape === "row" && <SymbolOrMark kind={kind} />}
+      {shape === "row" && <SymbolOrMark kind={kind} selectable={selectable} />}
       {spoken}
       {nameSlot ?? <MiddleTruncate text={name} />}
     </span>
@@ -464,7 +476,7 @@ export function FileTile({
             </span>
           )}
           {/* At the top left over the picture (Justin, 2026-11-23, over before the name). */}
-          <Mark className="absolute top-2 left-2" />
+          {selectable && <Mark className="absolute top-2 left-2" />}
           {carried && (
             <div
               data-slot="file-tile-progress"
@@ -541,9 +553,10 @@ export function FileTile({
       data-status={status}
       data-selected={selected ? "" : undefined}
       data-drop-over={dropOver ? "" : undefined}
-      // In a grid a tile is one of its rows, which can be chosen; alone it is a plain block.
+      // In a grid a tile is one of its rows, which can be chosen unless nothing is chosen there;
+      // alone it is a plain block.
       role={inGrid ? "row" : undefined}
-      aria-selected={inGrid ? selected : undefined}
+      aria-selected={inGrid && selectable ? selectedProp : undefined}
       className={cn(fileTile({ shape }), className)}
       {...props}
     >

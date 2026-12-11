@@ -45,7 +45,18 @@ export type FileThumbProps = Omit<ComponentProps<"span">, "children"> & {
    * (`useSelection`) keeps the default, `true`.
    */
   selectable?: boolean;
+  /**
+   * `md` (the default) is 32px, for a row of a file list. `sm` is 24px, for a row that holds one
+   * line of text at the size of a control: a suggestion in a `SearchDock`, an entry in a menu.
+   */
+  size?: "md" | "sm";
 };
+
+/** The square and its corners at each size; the corner is about a fifth of the side. */
+const square = {
+  md: { box: "size-8", corner: "rounded-sm" },
+  sm: { box: "size-6", corner: "rounded-xs" },
+} as const;
 
 /**
  * A row's small picture in a list of files (a `Table` with `useSelection`): the image itself,
@@ -67,6 +78,7 @@ export function FileThumb({
   type,
   fit = "contain",
   selectable = true,
+  size = "md",
   className,
   ...props
 }: FileThumbProps) {
@@ -75,8 +87,10 @@ export function FileThumb({
   return (
     <span
       data-slot="file-thumb"
+      data-size={size}
       className={cn(
-        "group/thumb relative flex size-8 shrink-0 items-center justify-center",
+        "group/thumb relative flex shrink-0 items-center justify-center",
+        square[size].box,
         className,
       )}
       {...props}
@@ -84,7 +98,8 @@ export function FileThumb({
       <span
         data-slot="file-thumb-picture"
         className={cn(
-          "flex size-full items-center justify-center overflow-hidden rounded-sm bg-well",
+          "flex size-full items-center justify-center overflow-hidden bg-well",
+          square[size].corner,
           selectable && ["transition-opacity spring-snap", pictureHides],
         )}
       >
@@ -116,16 +131,21 @@ export function FileThumb({
   );
 }
 
+export type FileThumbSkeletonProps = ComponentProps<"span"> & {
+  /** The size of the `FileThumb` it stands in for. */
+  size?: "md" | "sm";
+};
+
 /**
  * The shape of a `FileThumb` in a row that is still loading: the same square with the same
  * corners. Put a `Skeleton` line for the name beside it, inside a `SkeletonGroup`.
  */
-export function FileThumbSkeleton({ className, ...props }: ComponentProps<"span">) {
+export function FileThumbSkeleton({ size = "md", className, ...props }: FileThumbSkeletonProps) {
   return (
     <Skeleton
       shape="block"
       data-slot="file-thumb-skeleton"
-      className={cn("size-8 shrink-0 rounded-sm", className)}
+      className={cn("shrink-0", square[size].box, square[size].corner, className)}
       {...props}
     />
   );

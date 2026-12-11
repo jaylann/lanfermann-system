@@ -1,8 +1,16 @@
+import { Delete02Icon, RestoreBinIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/context-menu/context-menu";
+import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
+import { MenuItem } from "@/components/menu/menu";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
 import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
@@ -71,6 +79,82 @@ export const Folders: Story = {
       ))}
     </Row>
   ),
+};
+
+/** What a trash holds: two folders and four files, each with when it was deleted. */
+const TRASH: (StoryEntry & { folder?: boolean })[] = [
+  { id: "entwuerfe", name: "entwürfe", folder: true, meta: "gelöscht 26.11." },
+  { id: "archiv", name: "archiv 2024", folder: true, meta: "gelöscht 2.11." },
+  { ...FILES[0]!, meta: "184 KB · gelöscht gestern" },
+  { ...FILES[4]!, meta: "2,4 MB · gelöscht vor 3 Tagen" },
+  { ...SEE_THROUGH[0]!, meta: "2 KB · gelöscht 20.11." },
+  { ...FILES[7]!, meta: "18,2 MB · gelöscht 9.11." },
+];
+
+/** One deleted file or folder, whose menu brings it back or deletes it for good. */
+function Deleted({ entry }: { entry: (typeof TRASH)[number] }) {
+  const { id: _id, folder, ...shown } = entry;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={<FileTile variant={folder ? "folder" : "file"} selectable={false} {...shown} />}
+      />
+      <ContextMenuContent>
+        <MenuItem icon={RestoreBinIcon}>Wiederherstellen</MenuItem>
+        <MenuItem icon={Delete02Icon} tone="danger">
+          Endgültig löschen
+        </MenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/**
+ * A grid nothing is chosen from, as a trash (`selectable={false}`): no mark on any tile, not
+ * under the pointer either (the `states` capture points at the first file), and each tile opens
+ * its own menu instead.
+ */
+export const NotSelectable: Story = {
+  parameters: {
+    visual: { viewport: { width: 960, height: 420 }, target: '[data-variant="file"]' },
+  },
+  render: () => (
+    <FileGrid aria-label="Papierkorb">
+      <FileGridSection key="ordner" label="Ordner">
+        {TRASH.filter(({ folder }) => folder).map((entry) => (
+          <Deleted key={entry.id} entry={entry} />
+        ))}
+      </FileGridSection>
+      <FileGridSection key="dateien" label="Dateien">
+        {TRASH.filter(({ folder }) => !folder).map((entry) => (
+          <Deleted key={entry.id} entry={entry} />
+        ))}
+      </FileGridSection>
+    </FileGrid>
+  ),
+};
+
+/** As a test: pointed at, a tile nothing is chosen from shows no mark and no chosen edge. */
+export const NotSelectablePointed: Story = {
+  render: () => (
+    <FileGrid aria-label="Papierkorb">
+      <FileGridSection>
+        {TRASH.slice(2, 4).map((entry) => (
+          <Deleted key={entry.id} entry={entry} />
+        ))}
+      </FileGridSection>
+    </FileGrid>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    // The menu's trigger renders the tile and gives it its own slot.
+    const tile = canvasElement.querySelector<HTMLElement>('[data-variant="file"]');
+    if (!tile) throw new Error("the story has no tile");
+    await userEvent.hover(tile);
+    await expect(canvasElement.querySelector('[data-slot="file-tile-mark"]')).toBeNull();
+    await expect(canvasElement.querySelector("[data-selection-toggle]")).toBeNull();
+    await expect(tile).not.toHaveAttribute("aria-selected");
+    await expect(tile).not.toHaveAttribute("data-selected");
+  },
 };
 
 /** Files hang over a folder that would take them: it wears the field's halo. */
