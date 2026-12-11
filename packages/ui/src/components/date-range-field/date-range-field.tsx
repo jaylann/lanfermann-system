@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Calendar, type DateRange } from "@/components/calendar/calendar";
 import { InputGroup } from "@/components/input-group/input-group";
@@ -24,7 +24,13 @@ import {
   toIsoInterval,
 } from "@/internal/iso-date";
 import { ListMark } from "@/internal/list-mark";
-import { PickerButton, pickerRow, PickerSheet, PickerTime } from "@/internal/picker-sheet";
+import {
+  PickerButton,
+  pickerRow,
+  PickerSheet,
+  PickerTime,
+  usePickerSheet,
+} from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
 import { TypedInput, type TypedInputProps, useTypedValue } from "@/internal/typed-input";
 import { worded, type Wording } from "@/internal/wording";
@@ -113,6 +119,10 @@ function settle(from: End, to: End, time: boolean): DateRange {
  * day, `14.11. 9–17 Uhr`. One date alone is a range of that day. In the calendar the first press
  * sets one end and the second the other; with times, each end has a small `TimeField` under it.
  *
+ * A press into the text opens the sheet (the presets and the calendar) as well and leaves the
+ * focus in the text, so the range can be typed or picked, whichever comes first; ArrowDown goes
+ * into the calendar, Escape and Tab close it. A field that cannot be changed opens nothing.
+ *
  * Under a `LocaleProvider` with `en` it is typed and written the American way, month first:
  * `11/14 – 11/30/2026`, `11/14/2026 to 11/30/2026`, `11/14-11/30`; with times `11/14, 9:00 –
  * 11/16, 17:00` or `11/14 9 am – 5 pm`. Dates with dots are not read there.
@@ -140,6 +150,9 @@ export function DateRangeField({
   presetsLabel,
   labels,
   disabled,
+  onPointerUp,
+  onKeyDown,
+  onBlur,
   ...props
 }: DateRangeFieldProps) {
   const { locale, messages } = useLocale();
@@ -192,8 +205,9 @@ export function DateRangeField({
       return toIsoInterval(settle(read.from, read.to, time));
     },
   });
-  const [open, setOpen] = useState(false);
-  const field = useRef<HTMLDivElement>(null);
+  const picker = usePickerSheet({ disabled, readOnly: props.readOnly });
+  // On its own: a `ref` read off `picker` would make React's compiler take all of it for a ref.
+  const { setAnchor } = picker;
   const range = parseIsoInterval(typed.value);
   const from = splitIsoMoment(range.from);
   const to = splitIsoMoment(range.to);
@@ -229,7 +243,7 @@ export function DateRangeField({
         settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, time),
       ),
     );
-    setOpen(false);
+    picker.close();
   };
   /** A preset that reaches past `min` or `max`, or on a day not known yet, cannot be taken. */
   const unavailable = (preset: DateRangePreset) => {
@@ -249,8 +263,8 @@ export function DateRangeField({
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <InputGroup ref={field} data-slot="date-range-field" size={size} className={className}>
+    <Popover open={picker.open} onOpenChange={picker.onOpenChange}>
+      <InputGroup ref={setAnchor} data-slot="date-range-field" size={size} className={className}>
         <TypedInput
           placeholder={messages.dateField.example(example)}
           text={typed.text}
@@ -261,12 +275,13 @@ export function DateRangeField({
           disabled={disabled}
           className="tabular-nums"
           {...props}
+          {...picker.inputHandlers({ onPointerUp, onKeyDown, onBlur })}
           data-slot="date-range-field-input"
         />
         <PickerButton size={size} disabled={disabled || props.readOnly} label={labels?.open} />
       </InputGroup>
       <PickerSheet
-        anchor={field}
+        picker={picker}
         label={messages.dateRangeField.sheet}
         done={time}
         doneLabel={labels?.done}
@@ -290,7 +305,7 @@ export function DateRangeField({
                 ),
               );
               // Two days are the whole answer; with times there is more to set.
-              if (!time) setOpen(false);
+              if (!time) picker.close();
             }}
           />
         </div>
@@ -309,7 +324,7 @@ export function DateRangeField({
               value={clock.to}
               onValueChange={(next) => next !== "" && setClock("to", next)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") setOpen(false);
+                if (event.key === "Enter") picker.close();
               }}
             />
           </div>
