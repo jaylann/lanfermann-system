@@ -189,10 +189,10 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `Bullet`,
   `Waterfall`, `Dumbbell`, `Sankey`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
-  `SegmentedControl`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`, `SelectField`, `Kbd`,
-  `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`, `CheckboxCard`,
-  `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack` draws nothing:
-  it only stacks a `SearchDock` over an `ActionBar`.
+  `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
+  `SelectField`, `Kbd`, `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`,
+  `CheckboxCard`, `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack`
+  draws nothing: it only stacks a `SearchDock` over an `ActionBar`.
 - **Socket**, anything that takes a value: `Input`, `TextField`, `InputGroup`, `SearchField`,
   `Textarea`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,
   `SecretField`, `StoredSecretField`, `CopyField`, `ColorField`, `ColorSwatch`, `PromptInput`,
