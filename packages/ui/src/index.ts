@@ -450,6 +450,7 @@ export {
   FileThumb,
   type FileThumbProps,
   FileThumbSkeleton,
+  type FileThumbSkeletonProps,
 } from "./components/file-thumb/file-thumb";
 export {
   FileThumbStack,

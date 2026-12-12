@@ -25,4 +25,16 @@ describe("FileThumb", () => {
     expect(pictureClassOf(html)).not.toContain("opacity-0");
     expect(pictureClassOf(html)).toContain("bg-well");
   });
+
+  it("is 32px by default and 24px small, with the corners of its size", () => {
+    const thumbClassOf = (html: string) =>
+      /data-slot="file-thumb" data-size="[a-z]+" class="([^"]*)"/.exec(html)?.[1] ?? "";
+    const md = renderToStaticMarkup(<FileThumb kind="pdf" />);
+    expect(thumbClassOf(md)).toContain("size-8");
+    expect(pictureClassOf(md)).toContain("rounded-sm");
+    const sm = renderToStaticMarkup(<FileThumb kind="pdf" size="sm" />);
+    expect(thumbClassOf(sm)).toContain("size-6");
+    expect(thumbClassOf(sm)).not.toContain("size-8");
+    expect(pictureClassOf(sm)).toContain("rounded-xs");
+  });
 });

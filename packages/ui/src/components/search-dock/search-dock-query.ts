@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from "react";
 
+import type { FileSymbolKind } from "@/components/file-kind-symbol/file-kind-symbol";
 import type { IconSvgElement } from "@/components/icon/icon";
 
 /**
@@ -53,7 +54,16 @@ export type SearchDockItem = {
   label: string;
   /** What leads up to it, muted before the label: a folder. */
   prefix?: string;
+  /** A 16px symbol before the label: what kind of thing it is. */
   icon?: IconSvgElement;
+  /**
+   * A small picture in the symbol's place, for a file whose look tells it apart better than its
+   * name: an image's own address in `src`, the file's name and MIME type for the quiet checker
+   * under a picture that may be see-through. A file without a picture shows its kind's symbol on
+   * the well, and so does one whose picture does not load. Drawn as a `FileThumb` at 24px, which
+   * fills its square; with it, `icon` is not shown.
+   */
+  thumb?: { kind: FileSymbolKind; src?: string; name?: string; type?: string };
   /** A quieter fact at the row's end. */
   detail?: ReactNode;
   /** What Enter does with it, shown on the row while it is highlighted: „Öffnen“. */

@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
@@ -16,6 +18,47 @@ const tagOf = (key: string | undefined) => /<button[^>]*>/.exec(key ?? "")?.[0] 
 const classesOf = (key: string | undefined) => /class="([^"]*)"/.exec(tagOf(key))?.[1]?.split(" ");
 /** The words a key shows: whatever is left without its markup. */
 const wordsOf = (key: string | undefined) => key?.replace(/<[^>]*>/g, "");
+
+/** A tile as it stands in a `FileGrid`: one of its rows. */
+const inGrid = (tile: ReactNode) =>
+  renderToStaticMarkup(
+    <FileGridContext value={{ glide: null, inGrid: true }}>{tile}</FileGridContext>,
+  );
+/** The tile's own tag. */
+const tileTagOf = (html: string) => /<div[^>]*data-slot="file-tile"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("a tile that can be chosen", () => {
+  it("carries the mark, and says in a grid whether it is chosen", () => {
+    const html = inGrid(<FileTile name="hero.webp" selected />);
+    expect(html).toContain('data-slot="file-tile-mark"');
+    expect(html).toContain("data-selection-toggle");
+    expect(tileTagOf(html)).toContain('aria-selected="true"');
+    expect(tileTagOf(html)).toContain('data-selected=""');
+  });
+});
+
+describe("a tile nothing is chosen from", () => {
+  it("has no mark and is never chosen, even when told it is", () => {
+    for (const variant of ["file", "folder"] as const) {
+      const html = inGrid(
+        <FileTile name="hero.webp" variant={variant} selectable={false} selected />,
+      );
+      expect(html, variant).not.toContain('data-slot="file-tile-mark"');
+      expect(html, variant).not.toContain("data-selection-toggle");
+      expect(tileTagOf(html), variant).not.toContain("aria-selected");
+      expect(tileTagOf(html), variant).not.toContain('data-selected=""');
+      // Nothing gives way to a mark under the pointer.
+      expect(html, variant).not.toContain("group-hover/tile:opacity-0");
+    }
+  });
+
+  it("still offers to stop an upload", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="uploading" onCancel={stop} selectable={false} />,
+    );
+    expect(cancelKeyOf(html)).toBeDefined();
+  });
+});
 
 describe("a file tile on its way", () => {
   it("offers to stop with `onCancel`: a small x, named for whose upload it stops", () => {
