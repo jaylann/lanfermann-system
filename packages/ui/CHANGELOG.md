@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/jaylann/lanfermann-system/compare/v0.17.0...v0.18.0) (2026-12-12)
+
+
+### Features
+
+* **ui:** add SectionSelect, a card-corner select for sections and views ([#235](https://github.com/jaylann/lanfermann-system/issues/235)) ([bd2fc5d](https://github.com/jaylann/lanfermann-system/commit/bd2fc5da1ec41908b85dc8ccb55476849f1e2a70))
+
 ## [0.17.0](https://github.com/jaylann/lanfermann-system/compare/v0.16.0...v0.17.0) (2026-12-12)
 
 
