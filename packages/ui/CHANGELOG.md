@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0](https://github.com/jaylann/lanfermann-system/compare/v0.16.0...v0.17.0) (2026-12-12)
+
+
+### Features
+
+* **ui:** open a date field's sheet on a press into the field ([#232](https://github.com/jaylann/lanfermann-system/issues/232)) ([a39dce6](https://github.com/jaylann/lanfermann-system/commit/a39dce6f75eb6718c5b75c656df3623b3d0e72fd))
+
+
+### Bug Fixes
+
+* **ui:** lay out a skeleton group's shapes with its own classes ([a39dce6](https://github.com/jaylann/lanfermann-system/commit/a39dce6f75eb6718c5b75c656df3623b3d0e72fd))
+
 ## [0.16.0](https://github.com/jaylann/lanfermann-system/compare/v0.15.0...v0.16.0) (2026-12-08)
 
 
