@@ -67,7 +67,12 @@ export function FieldLabel({ className, optional = false, children, ...props }: 
  */
 function OptionalNote() {
   return (
-    <FieldPrimitive.Description data-slot="field-optional-note" className="sr-only">
+    <FieldPrimitive.Description
+      data-slot="field-optional-note"
+      className="sr-only"
+      // Phrasing content, as a label may stand where a block may not.
+      render={<span />}
+    >
       <OptionalNoteWords />
     </FieldPrimitive.Description>
   );

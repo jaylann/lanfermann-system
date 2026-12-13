@@ -15,7 +15,12 @@ export function OptionalMark({ children }: { children: ReactNode }) {
   return (
     <span data-slot="optional-label" className="flex min-w-0 items-center gap-2">
       <span className="min-w-0">{children}</span>
-      <Badge aria-hidden data-slot="optional-mark">
+      <Badge
+        aria-hidden
+        data-slot="optional-mark"
+        // Steps back with its label in a disabled field, as the label does.
+        className="in-data-disabled:text-on-disabled"
+      >
         <Localized ns="field" name="optional" />
       </Badge>
     </span>

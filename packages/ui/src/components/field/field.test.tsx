@@ -32,7 +32,7 @@ describe("an optional field's label", () => {
   });
 
   it("says „Optional.“ to assistive tech in a description of its own, outside the label", () => {
-    const note = /<p[^>]*data-slot="field-optional-note"[^>]*>([^<]*)<\/p>/.exec(optional);
+    const note = /<span[^>]*data-slot="field-optional-note"[^>]*>([^<]*)<\/span>/.exec(optional);
     expect(note?.[1]).toBe("Optional.");
     expect(note?.[0]).toContain("sr-only");
     expect(labelOf(optional)).not.toContain("Optional.");
@@ -52,7 +52,7 @@ describe("an optional field's label", () => {
       </LocaleProvider>,
     );
     expect(html).toContain(">Optional</span>");
-    expect(html).toContain(">Optional.</p>");
+    expect(html).toContain(">Optional.</span>");
   });
 
   it("stays a plain label when the field is required", () => {

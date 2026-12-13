@@ -62,7 +62,7 @@ export type SelectFieldProps = {
   error?: ReactNode;
   /**
    * The field may be left empty: a quiet „Optional“ beside the label, and „Optional.“ for
-   * assistive tech before the help (`FieldLabel optional`).
+   * assistive tech before the help (`FieldLabel optional`). A `required` field ignores it.
    */
   optional?: boolean;
   disabled?: boolean;
@@ -133,7 +133,8 @@ export function SelectField({
       <FieldLabel
         nativeLabel={false}
         render={<div />}
-        optional={optional}
+        // A required field is never marked optional, whatever the caller passed.
+        optional={optional && !required}
         className={inline ? inlineFieldLabel : undefined}
       >
         {label}

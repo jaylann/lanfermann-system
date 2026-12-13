@@ -50,7 +50,7 @@ export type TextFieldProps = {
   error?: ReactNode;
   /**
    * The field may be left empty: a quiet „Optional“ beside the label, and „Optional.“ for
-   * assistive tech before the help (`FieldLabel optional`).
+   * assistive tech before the help (`FieldLabel optional`). A `required` field ignores it.
    */
   optional?: boolean;
   /**
@@ -155,7 +155,10 @@ export function TextField({
   const message = requiredMessage ? requiredMessage : undefined;
   const labelAndInput = (
     <>
-      <FieldLabel optional={optional} className={inline ? inlineFieldLabel : undefined}>
+      <FieldLabel
+        optional={optional && !required}
+        className={inline ? inlineFieldLabel : undefined}
+      >
         {label}
       </FieldLabel>
       <Input

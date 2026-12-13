@@ -137,4 +137,10 @@ describe("a text field rendered on a server", () => {
     expect(row).toContain('data-slot="optional-mark"');
     expect(html).toContain('data-slot="field-optional-note"');
   });
+
+  it("never marks a required field optional", () => {
+    const html = renderToStaticMarkup(<TextField name="slug" label="Kürzel" required optional />);
+    expect(html).not.toContain('data-slot="optional-mark"');
+    expect(html).not.toContain("Optional.");
+  });
 });

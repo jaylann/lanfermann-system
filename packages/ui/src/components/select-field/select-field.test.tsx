@@ -144,6 +144,6 @@ describe("a select field rendered on a server", () => {
       <SelectField name="status" label="Status" items={STATES} optional />,
     );
     expect(html).toContain('data-slot="optional-mark"');
-    expect(html).toContain(">Optional.</p>");
+    expect(html).toContain(">Optional.</span>");
   });
 });
