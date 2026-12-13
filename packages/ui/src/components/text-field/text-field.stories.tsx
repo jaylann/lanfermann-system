@@ -298,3 +298,60 @@ export const BrowserSentence: Story = {
     });
   },
 };
+
+/**
+ * A message the page holds, without a kit `Form`: a form inside another's pane checks its values
+ * itself and hands the field its `error`. The field is invalid and says what to do.
+ */
+export const WithError: Story = {
+  name: "With error",
+  parameters: { visual: { viewport: { width: 380, height: 170 } } },
+  render: () => (
+    <TextField
+      className="w-72"
+      name="slug"
+      label="Kürzel"
+      defaultValue="kornprobst-website"
+      spellCheck={false}
+      error="Gib höchstens zwölf Zeichen ein."
+    />
+  ),
+};
+
+/**
+ * Optional fields among required ones, inline: a quiet „Optional“ beside the label, „Optional.“
+ * for assistive tech before the help. An error stands under its row.
+ */
+export const Optional: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 300 } } },
+  render: () => (
+    <Card className="w-[26rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Adresse
+        </Heading>
+      </CardBar>
+      <CardContent className="flex flex-col gap-2 px-5 py-4">
+        <TextField
+          name="slug"
+          label="Kürzel"
+          defaultValue="kornprobst-website"
+          spellCheck={false}
+          layout="inline"
+          error="Gib höchstens zwölf Zeichen ein."
+        />
+        <TextField
+          name="domain"
+          label="Domain"
+          placeholder="z. B. kornprobst.de"
+          inputMode="url"
+          spellCheck={false}
+          layout="inline"
+          optional
+          description="Ohne sie bleibt die Adresse bei uns."
+        />
+        <TextField name="note" label="Notiz" layout="inline" optional />
+      </CardContent>
+    </Card>
+  ),
+};
