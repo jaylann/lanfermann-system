@@ -19,7 +19,7 @@ import {
 } from "@/components/menu/menu";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
+import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
 import { holdsSeveral, NO_VALUE, placeAt, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 
@@ -77,14 +77,15 @@ export type ItemMenuEntriesProps = {
 
 /** The rows of a record's menu: open, rename, its group, duplicate, delete. */
 export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
-  const { open, groupProperty, items, look, commit } = useDatabaseView("ItemMenu");
+  const { open, groupProperty, items, look, commit, can } = useDatabaseView("ItemMenu");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const actions = useItemActions(id);
   const single = actions.targets.length === 1;
   const item = items.find((entry) => entry.id === id);
-  const groupChoices =
-    groupProperty && "options" in groupProperty
+  const groupChoices = !movesBetweenGroups(groupProperty)
+    ? []
+    : groupProperty && "options" in groupProperty
       ? groupProperty.options.map((option) => ({
           id: option.id,
           label: <OptionChip option={option} look={look.chips} />,
@@ -100,7 +101,7 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
           {words.open}
         </MenuItem>
       )}
-      {single && (
+      {single && can.rename && (
         <MenuItem icon={PencilEdit02Icon} onClick={onRename}>
           {words.rename}
         </MenuItem>
@@ -150,13 +151,19 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
           </MenuSubContent>
         </MenuSub>
       )}
-      <MenuItem icon={Copy01Icon} onClick={actions.duplicate}>
-        {words.duplicate}
-      </MenuItem>
-      <MenuSeparator />
-      <MenuItem remove onClick={actions.remove}>
-        {words.delete}
-      </MenuItem>
+      {can.duplicate && (
+        <MenuItem icon={Copy01Icon} onClick={actions.duplicate}>
+          {words.duplicate}
+        </MenuItem>
+      )}
+      {can.delete && (
+        <>
+          <MenuSeparator />
+          <MenuItem remove onClick={actions.remove}>
+            {words.delete}
+          </MenuItem>
+        </>
+      )}
     </>
   );
 }

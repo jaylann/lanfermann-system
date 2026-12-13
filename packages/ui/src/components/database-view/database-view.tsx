@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import {
+  allAbilities,
   type DatabaseDraft,
   DatabaseViewContext,
   type DatabaseViewLook,
@@ -35,6 +36,7 @@ import type {
   DatabaseItem,
   DatabaseProperty,
   DatabaseValue,
+  DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
 
@@ -89,6 +91,11 @@ export type DatabaseViewProps = Omit<
   createId?: () => string;
   /** The looks still open to choice (`DatabaseViewLook`). */
   look?: Partial<DatabaseViewLook>;
+  /**
+   * What people may do beside changing values (`DatabaseViewAbilities`), all of it unless
+   * turned off: `can={{ create: false, delete: false }}` for records made and erased elsewhere.
+   */
+  can?: DatabaseViewAbilities;
   /** The toolbar, the views, the bar of what is chosen. */
   children: ReactNode;
 };
@@ -155,6 +162,7 @@ export function DatabaseView({
   newItemValues,
   createId,
   look: lookProp,
+  can: canProp,
   className,
   children,
   ...props
@@ -339,6 +347,19 @@ export function DatabaseView({
   );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
+  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not
+  // rebuild the state on every render.
+  const { create: c, rename: r, duplicate: d, delete: x, reorder: o } = canProp ?? {};
+  const can = useMemo(
+    () => ({
+      create: c ?? allAbilities.create,
+      rename: r ?? allAbilities.rename,
+      duplicate: d ?? allAbilities.duplicate,
+      delete: x ?? allAbilities.delete,
+      reorder: o ?? allAbilities.reorder,
+    }),
+    [c, r, d, x, o],
+  );
 
   const state = useMemo<DatabaseViewState>(
     () => ({
@@ -367,6 +388,7 @@ export function DatabaseView({
       announce,
       look,
       loading,
+      can,
     }),
     [
       label,
@@ -392,6 +414,7 @@ export function DatabaseView({
       announce,
       look,
       loading,
+      can,
     ],
   );
 

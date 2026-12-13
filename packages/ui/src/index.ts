@@ -314,6 +314,7 @@ export {
   type DatabaseSort,
   type DatabaseTextProperty,
   type DatabaseValue,
+  type DatabaseViewAbilities,
   type DatabaseViewConfig,
   type DatabaseViewType,
 } from "./components/database-view/types";

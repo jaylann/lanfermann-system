@@ -1689,6 +1689,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   A page that keeps the records on a server writes a change into them with
   `applyDatabaseChange` and asks with `reflectsDatabaseChange` whether they already show it;
   `databaseOptionColors` lists the option colours in the order a picker offers them.
+  Records made elsewhere (bug reports an app sends, orders a shop takes) turn off what the page
+  cannot do with `can`: `create` („Neu“ everywhere), `rename` (F2, the menu's row, the title in
+  the details), `duplicate`, `delete` (the menu and the bar) and `reorder` (a record moves only
+  into another group; within its own it keeps the sort's place or the page's, and a card let go
+  there goes back). A property another system writes is `readOnly`: its value is read where it
+  stands, never a key, a view grouped by it moves nothing, and the details leave it out while it
+  is empty. Nothing is greyed out: what cannot be done is not offered (Claude, 2026-12-13, for
+  the hub's NeatPass reports; pending Justin).
 - **Hooks**: these are the hooks a page calls itself, beside the ones named with their parts above
   (`useTheme`, `useShortcut` and `useShortcuts`, `useActivity`, `useSelection`, `useDropTarget` and
   `useItemDrag`, `useToasterLift`, `useDatabaseView`). `useNow(every, from)` is the page's clock

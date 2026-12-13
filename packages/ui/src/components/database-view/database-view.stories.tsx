@@ -20,7 +20,13 @@ import {
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
 import { ITEMS, PROPERTIES, VIEWS } from "./story-data";
-import type { DatabaseChange, DatabaseItem, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseChange,
+  DatabaseItem,
+  DatabaseProperty,
+  DatabaseViewAbilities,
+  DatabaseViewConfig,
+} from "./types";
 
 const meta = {
   title: "Components/DatabaseView",
@@ -46,6 +52,8 @@ type DemoProps = {
   boardClassName?: string;
   /** The page's server refuses every change, after a moment. */
   refuse?: boolean;
+  properties?: DatabaseProperty[];
+  can?: DatabaseViewAbilities;
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -61,6 +69,8 @@ function Demo({
   onOpen,
   boardClassName,
   refuse = false,
+  properties = PROPERTIES,
+  can,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
@@ -68,7 +78,7 @@ function Demo({
   return (
     <DatabaseView
       aria-label={label}
-      properties={PROPERTIES}
+      properties={properties}
       items={items}
       onItemsChange={(next, change) => {
         onChange?.(change);
@@ -81,6 +91,7 @@ function Demo({
       defaultView={view}
       loading={loading}
       look={look}
+      can={can}
       onOpen={(id) => {
         setDetails(id);
         onOpen?.(id);
@@ -887,4 +898,58 @@ export const Feel: StoryObj<FeelArgs> = {
     landing: { control: "inline-radio", options: ["seat", "settle"] },
   },
   render: (args) => <Demo look={args} />,
+};
+
+/**
+ * Records that come from elsewhere: the shop takes the orders, names them and erases them, and
+ * the customer and the date are its own. Their state, people and tags still change here; there
+ * is no „Neu“, no renaming, no duplicate and no delete, and the shop's values are only read.
+ */
+const FROM_ELSEWHERE = {
+  properties: PROPERTIES.map((property) =>
+    property.id === "kunde" || property.id === "termin" || property.id === "plan"
+      ? { ...property, readOnly: true }
+      : property,
+  ),
+  can: { create: false, rename: false, duplicate: false, delete: false, reorder: false },
+} satisfies Pick<DemoProps, "properties" | "can">;
+
+/** A board of records made elsewhere, one of them open beside it. */
+export const ReadOnly: Story = {
+  render: () => <Demo {...FROM_ELSEWHERE} details="a3" />,
+};
+
+/** What a record made elsewhere offers: its menu, F2, a read-only value, a key move in its group. */
+export const ReadOnlyKeys: Story = {
+  render: () => <Demo view="liste" {...FROM_ELSEWHERE} onChange={changes} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    await step("no „Neu“ anywhere", async () => {
+      await expect(canvas.queryByRole("button", { name: "Neu" })).toBeNull();
+      await expect(canvasElement.querySelector('[data-slot="database-view-add"]')).toBeNull();
+    });
+    const row = canvas.getByRole("row", { name: "Haustür einpassen" });
+    await step("its menu opens it and moves it, nothing else", async () => {
+      await userEvent.hover(row);
+      await userEvent.click(within(row).getByRole("button", { name: "Weitere Aktionen" }));
+      const menu = await within(document.body).findByRole("menu");
+      await expect(within(menu).queryByRole("menuitem", { name: "Umbenennen" })).toBeNull();
+      await expect(within(menu).queryByRole("menuitem", { name: "Duplizieren" })).toBeNull();
+      await expect(within(menu).queryByRole("menuitem", { name: "Löschen" })).toBeNull();
+      await userEvent.keyboard("{Escape}");
+    });
+    await step("F2 renames nothing", async () => {
+      row.focus();
+      await userEvent.keyboard("{F2}");
+      await expect(within(row).queryByRole("textbox")).toBeNull();
+    });
+    await step("a read-only value is read, not pressed", async () => {
+      await expect(within(row).queryByRole("button", { name: /^Termin/ })).toBeNull();
+    });
+    await step("Alt and End within its group leave it", async () => {
+      row.focus();
+      await userEvent.keyboard("{Alt>}{End}{/Alt}");
+      await expect(changes).not.toHaveBeenCalled();
+    });
+  },
 };

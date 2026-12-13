@@ -14,7 +14,7 @@ import {
 } from "@/components/menu/menu";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
+import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
 import { useItemActions } from "./item-menu";
 import { holdsSeveral, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
@@ -38,15 +38,18 @@ export function DatabaseViewSelectionBar({
   position = "sticky",
   ground,
 }: DatabaseViewSelectionBarProps) {
-  const { selected, setSelected, groupProperty, properties, items, commit, look } = useDatabaseView(
-    "DatabaseViewSelectionBar",
-  );
+  const { selected, setSelected, groupProperty, properties, items, commit, look, can } =
+    useDatabaseView("DatabaseViewSelectionBar");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const ids = [...selected];
   const actions = useItemActions(ids[0] ?? "");
-  const person = properties.find((property) => property.type === "person");
-  const movable = groupProperty && !holdsSeveral(groupProperty) && "options" in groupProperty;
+  const person = properties.find((property) => property.type === "person" && !property.readOnly);
+  const movable =
+    groupProperty &&
+    movesBetweenGroups(groupProperty) &&
+    !holdsSeveral(groupProperty) &&
+    "options" in groupProperty;
   return (
     <ActionBar
       open={ids.length > 0}
@@ -109,7 +112,9 @@ export function DatabaseViewSelectionBar({
         </Menu>
       )}
       {children}
-      <ActionBarButton icon={Delete02Icon} label={words.delete} onClick={actions.remove} />
+      {can.delete && (
+        <ActionBarButton icon={Delete02Icon} label={words.delete} onClick={actions.remove} />
+      )}
     </ActionBar>
   );
 }
