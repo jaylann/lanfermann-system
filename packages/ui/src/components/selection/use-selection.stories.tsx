@@ -405,7 +405,7 @@ function FileMenuEntries({ onTrash }: { onTrash?: () => void }) {
       <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
       <MenuItem icon={FolderTransferIcon}>Verschieben nach…</MenuItem>
       <MenuSeparator />
-      <MenuItem tone="danger" icon={Delete02Icon} onClick={onTrash}>
+      <MenuItem remove onClick={onTrash}>
         In den Papierkorb
       </MenuItem>
     </>

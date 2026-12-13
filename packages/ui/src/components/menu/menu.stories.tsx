@@ -18,7 +18,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
-import { expect, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { ShortcutProvider } from "@/components/shortcut/shortcut";
@@ -39,6 +39,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "./menu";
+import { MenuEntries } from "./menu-entries";
 
 const meta = {
   title: "Components/Menu",
@@ -77,10 +78,8 @@ export const Default: Story = {
           <MenuItem icon={Download01Icon}>Als PDF herunterladen</MenuItem>
         </MenuGroup>
         <MenuSeparator />
-        {/* What destroys stands last, under a line, in the danger tone. */}
-        <MenuItem tone="danger" icon={Delete02Icon}>
-          Löschen
-        </MenuItem>
+        {/* What removes stands last, under a line: the trash symbol in the danger tone. */}
+        <MenuItem remove>Löschen</MenuItem>
       </MenuContent>
     </Menu>
   ),
@@ -110,9 +109,7 @@ export const Open: Story = {
           </MenuItem>
         </MenuGroup>
         <MenuSeparator />
-        <MenuItem tone="danger" icon={Delete02Icon}>
-          Löschen
-        </MenuItem>
+        <MenuItem remove>Löschen</MenuItem>
       </MenuContent>
     </Menu>
   ),
@@ -218,7 +215,8 @@ export const OptionsWithIcons: Story = {
  */
 /**
  * A row that destroys: last, under a line, in the danger tone. Its highlight is the danger wash,
- * under the pointer and from the keyboard alike, so the row warns before it is pressed.
+ * under the pointer and from the keyboard alike, so the row warns before it is pressed. Rows that
+ * remove something are `remove` rows, which bring the trash symbol with the tone.
  */
 export const Destructive: Story = {
   parameters: {
@@ -243,10 +241,8 @@ export const Destructive: Story = {
         <MenuItem icon={Copy01Icon}>Adresse kopieren</MenuItem>
         <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
         <MenuSeparator />
-        <MenuItem tone="danger" icon={Delete02Icon}>
-          In den Papierkorb
-        </MenuItem>
-        <MenuItem tone="danger" icon={Delete02Icon} disabled>
+        <MenuItem remove>In den Papierkorb</MenuItem>
+        <MenuItem remove disabled>
           Endgültig löschen
         </MenuItem>
       </MenuContent>
@@ -282,9 +278,7 @@ function PointedAt() {
         <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
         <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
         <MenuSeparator />
-        <MenuItem tone="danger" icon={Delete02Icon}>
-          In den Papierkorb
-        </MenuItem>
+        <MenuItem remove>In den Papierkorb</MenuItem>
       </MenuContent>
     </Menu>
   );
@@ -342,9 +336,7 @@ export const DestructiveKeyboard: Story = {
       <MenuContent>
         <MenuItem>Umbenennen</MenuItem>
         <MenuSeparator />
-        <MenuItem tone="danger" icon={Delete02Icon}>
-          In den Papierkorb
-        </MenuItem>
+        <MenuItem remove>In den Papierkorb</MenuItem>
       </MenuContent>
     </Menu>
   ),
@@ -359,6 +351,54 @@ export const DestructiveKeyboard: Story = {
     await expect(danger.color).not.toBe(rest.color);
     await expect(danger.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     await userEvent.keyboard("{Escape}");
+  },
+};
+
+const removed = fn();
+
+/**
+ * As a test: a remove row wears the trash symbol and the danger tone in either form, a
+ * hand-written `MenuItem` and an entry of `MenuEntries`, over an `icon` and a `tone` of its own,
+ * and draws the same symbol as a row given it by hand.
+ */
+export const Remove: Story = {
+  render: () => (
+    <Menu>
+      <MenuTrigger render={<Button>Datei</Button>} />
+      <MenuContent>
+        <MenuItem icon={Copy01Icon}>Duplizieren</MenuItem>
+        <MenuSeparator />
+        {/* A list that gives every row a symbol may: `remove` outweighs it, and the tone. */}
+        <MenuItem remove icon={Copy01Icon} tone="neutral">
+          In den Papierkorb
+        </MenuItem>
+        <MenuEntries
+          entries={[{ id: "leeren", label: "Papierkorb leeren", icon: Copy01Icon, remove: true }]}
+          onSelect={removed}
+        />
+        <MenuItem tone="danger" icon={Delete02Icon}>
+          Endgültig löschen
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    removed.mockClear();
+    await userEvent.click(canvas.getByRole("button", { name: "Datei" }));
+    const row = (name: string) => screen.getByRole("menuitem", { name });
+    const symbol = (name: string) => row(name).querySelector("svg")?.innerHTML;
+    await waitFor(() => expect(row("Endgültig löschen")).toBeVisible());
+    const trash = symbol("Endgültig löschen");
+    await expect(trash).toBeTruthy();
+    await expect(trash).not.toBe(symbol("Duplizieren"));
+    for (const name of ["In den Papierkorb", "Papierkorb leeren"]) {
+      await expect(row(name)).toHaveAttribute("data-tone", "danger");
+      await expect(row(name).querySelectorAll("svg")).toHaveLength(1);
+      await expect(symbol(name)).toBe(trash);
+    }
+    await expect(row("Duplizieren")).not.toHaveAttribute("data-tone");
+    await userEvent.click(row("Papierkorb leeren"));
+    await expect(removed).toHaveBeenCalledWith("leeren");
   },
 };
 
@@ -543,7 +583,7 @@ export const Shortcuts: Story = {
             </MenuSubContent>
           </MenuSub>
           <MenuSeparator />
-          <MenuItem tone="danger" icon={Delete02Icon} shortcut="mod+backspace">
+          <MenuItem remove shortcut="mod+backspace">
             In den Papierkorb
           </MenuItem>
         </MenuContent>

@@ -549,6 +549,12 @@ const german = {
     /** Shown in the select while nothing is chosen. */
     placeholder: "Bitte wählen",
   },
+  field: {
+    /** The quiet mark beside the label of a field that may be left empty. */
+    optional: "Optional",
+    /** What assistive tech hears with that field's help, in place of the mark it skips. */
+    optionalNote: "Optional.",
+  },
   sideNavTree: {
     /** The name of the chevron that folds a row's children. */
     toggle: "Unterordner",
@@ -1073,6 +1079,10 @@ export const en: Messages = {
   },
   selectField: {
     placeholder: "Please choose",
+  },
+  field: {
+    optional: "Optional",
+    optionalNote: "Optional.",
   },
   sideNavTree: {
     toggle: "Subfolders",

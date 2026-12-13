@@ -41,7 +41,7 @@ function startPlayer(player: AudioPlayerHandle | null) {
   start();
 }
 
-type MemoProps = Partial<Pick<AudioPlayerProps, "src" | "peaks" | "onTime">> & {
+type MemoProps = Partial<Pick<AudioPlayerProps, "src" | "peaks" | "onTime" | "reloadSrc">> & {
   /** Where it stands when the story opens, in milliseconds. */
   start?: number;
   /** It plays as the story opens. */
@@ -63,6 +63,7 @@ function Memo({
   src,
   peaks,
   onTime,
+  reloadSrc,
   start,
   autoplay = false,
   muted = false,
@@ -93,6 +94,7 @@ function Memo({
         peaks={plain ? undefined : (peaks ?? clip.peaks)}
         duration={CLIP_MS}
         onTime={onTime}
+        reloadSrc={reloadSrc}
       />
     </div>
   );
@@ -256,6 +258,52 @@ export const Handle: Story = {
       await expect(canvas.getByRole("button", { name: "Anhalten" })).toBeVisible();
       await userEvent.click(canvas.getByRole("button", { name: "Anhalten" }));
       await waitFor(() => expect(canvas.getByRole("button", { name: "Abspielen" })).toBeVisible());
+    });
+  },
+};
+
+/** The address the expiry test's player reloads: the same clip under another fragment. */
+const reloadedSrc = fn((src: string) => `${src}#neu`);
+
+/**
+ * A clip whose address expired after it had loaded, as a test: the player loads it again on the
+ * same element, from the address `reloadSrc` gives, and goes on playing where it stood, at its
+ * speed. Another error soon after says the clip cannot be played.
+ */
+export const ExpiredSource: Story = {
+  render: () => <Memo start={42_000} reloadSrc={reloadedSrc} muted />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    reloadedSrc.mockClear();
+    const audio = canvasElement.querySelector("audio");
+    if (!audio) throw new Error("no audio element");
+    const scrubber = canvas.getByRole("slider", { name: "Stelle der Wiedergabe" });
+    await waitFor(() => expect(audio.readyState).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(scrubber).toHaveAttribute("aria-valuetext", "0:42 von 1:24"));
+
+    await step("It plays at 1.25×", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "1,25×" }));
+      await userEvent.click(canvas.getByRole("button", { name: "Abspielen" }));
+      await waitFor(() => expect(canvas.getByRole("button", { name: "Anhalten" })).toBeVisible());
+    });
+
+    await step("The address expires: it loads again and goes on where it stood", async () => {
+      const at = audio.currentTime;
+      audio.dispatchEvent(new Event("error"));
+      await expect(reloadedSrc).toHaveBeenCalledOnce();
+      await expect(audio.src).toMatch(/#neu$/);
+      await waitFor(() => expect(audio.readyState).toBeGreaterThanOrEqual(1));
+      await waitFor(() => expect(audio.paused).toBe(false));
+      await expect(audio.currentTime).toBeGreaterThanOrEqual(at);
+      await expect(audio.playbackRate).toBe(1.25);
+      await expect(canvas.getByRole("button", { name: "Anhalten" })).toBeVisible();
+      await expect(canvas.queryByText(/lässt sich nicht abspielen/)).toBeNull();
+    });
+
+    await step("Another error soon after says the clip cannot be played", async () => {
+      audio.dispatchEvent(new Event("error"));
+      await expect(reloadedSrc).toHaveBeenCalledOnce();
+      await waitFor(() => expect(canvas.getByText(/lässt sich nicht abspielen/)).toBeVisible());
+      await expect(canvas.getByRole("button", { name: "Abspielen" })).toBeVisible();
     });
   },
 };

@@ -4,6 +4,7 @@ import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { ReactNode } from "react";
 
 import { FieldError } from "@/components/field/field";
+import { drawn } from "@/internal/drawn";
 
 /**
  * The one error line of a field of a form that is one part (`SelectField`, `TextField`): what
@@ -15,9 +16,29 @@ import { FieldError } from "@/components/field/field";
  * The control keeps its native `required`, so a plain `<form>` refuses an empty field too, in
  * the browser's own bubble; inside the kit's `Form` (which does not let the browser check) the
  * line says it. An empty `requiredMessage` counts as none.
+ *
+ * With `error`, the field shows that message whatever its own state, for a caller that checks
+ * the value itself and holds no kit `Form` (a form inside another's form, a pane). The line
+ * enters as every error does and leaves at once when `error` is cleared.
  */
-export function RequiredFieldError({ requiredMessage }: { requiredMessage?: ReactNode }) {
-  if (requiredMessage === undefined || requiredMessage === null || requiredMessage === "") {
+export function FieldErrorLine({
+  requiredMessage,
+  error,
+}: {
+  requiredMessage?: ReactNode;
+  /** The caller's own message: while it draws anything (`drawn`), it is the only line. */
+  error?: ReactNode;
+}) {
+  // Keyed, so it is a line of its own: cleared, it goes at once instead of closing over Base
+  // UI's own (empty) message.
+  if (drawn(error)) {
+    return (
+      <FieldError key="caller-error" match>
+        {error}
+      </FieldError>
+    );
+  }
+  if (!drawn(requiredMessage)) {
     return <FieldError />;
   }
   return (
