@@ -79,7 +79,7 @@ function fakeMedia(at: number, paused: boolean) {
 describe("reloadMedia", () => {
   it("goes on playing where it stood, from the address it had", () => {
     const { media, calls, loaded } = fakeMedia(1234.5, false);
-    reloadMedia(media, undefined);
+    reloadMedia(media, undefined, true);
     expect(calls).toEqual(["pause", "load", "play@1234.5"]);
     loaded(1234.5);
     expect(media.currentTime).toBe(1234.5);
@@ -87,13 +87,20 @@ describe("reloadMedia", () => {
 
   it("loads the address it is given in place of its own", () => {
     const { media, calls } = fakeMedia(30, false);
-    reloadMedia(media, `${FILE}?r=7`);
+    reloadMedia(media, `${FILE}?r=7`, true);
     expect(calls).toEqual(["pause", `src ${FILE}?r=7`, "play@30"]);
+  });
+
+  it("plays again when the player played, though the element already says paused", () => {
+    // Chromium reports a playing clip as paused by the time the element's error listener runs.
+    const { media, calls } = fakeMedia(42, true);
+    reloadMedia(media, `${FILE}?r=8`, true);
+    expect(calls).toEqual([`src ${FILE}?r=8`, "play@42"]);
   });
 
   it("stays paused where it stood when it was paused", () => {
     const { media, calls, loaded } = fakeMedia(60, true);
-    reloadMedia(media, undefined);
+    reloadMedia(media, undefined, false);
     expect(calls).toEqual(["load"]);
     loaded(60);
     expect(media.currentTime).toBe(60);
@@ -102,14 +109,14 @@ describe("reloadMedia", () => {
 
   it("seeks once the metadata are there when the browser dropped the start position", () => {
     const { media, loaded } = fakeMedia(90, true);
-    reloadMedia(media, undefined);
+    reloadMedia(media, undefined, false);
     loaded(0);
     expect(media.currentTime).toBe(90);
   });
 
   it("leaves a reload from the start at the start", () => {
     const { media, calls, loaded } = fakeMedia(0, true);
-    reloadMedia(media, undefined);
+    reloadMedia(media, undefined, false);
     loaded(0);
     expect(calls).toEqual(["load"]);
     expect(media.currentTime).toBe(0);
@@ -117,9 +124,9 @@ describe("reloadMedia", () => {
 
   it("drops an earlier reload's seek whose load never came", () => {
     const { media, loaded } = fakeMedia(100, true);
-    const first = reloadMedia(media, undefined);
+    const first = reloadMedia(media, undefined, false);
     media.currentTime = 300;
-    reloadMedia(media, undefined, first);
+    reloadMedia(media, undefined, false, first);
     loaded(0);
     expect(media.currentTime).toBe(300);
   });

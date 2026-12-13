@@ -42,21 +42,26 @@ export type ReloadableMedia = Pick<
 
 /**
  * Loads `media` again, from `to` when given (another address for the same clip), else from the
- * address it has, and keeps its place: the position, and playing only if it played. The speed
- * stays, since the player sets the element's default rate with it, which a load restores.
- * `seek` is the previous reload's wait for the metadata, which this one drops: its load never
- * came, and it must not move this one. Answers this reload's.
+ * address it has, and keeps its place: the position, and playing again when `playing` (whether
+ * it played when the error came). The speed stays, since the player sets the element's default
+ * rate with it, which a load restores. `seek` is the previous reload's wait for the metadata,
+ * which this one drops: its load never came, and it must not move this one. Answers this
+ * reload's.
+ *
+ * `playing` comes from the player, not from `media.paused`: by the time the `<audio>`'s own
+ * `error` listener runs, Chromium already reports a clip that was playing as paused, without a
+ * `pause` event, so the element can no longer say it played (hub#1250).
  */
 export function reloadMedia(
   media: ReloadableMedia,
   to: string | undefined,
+  playing: boolean,
   seek?: AbortController,
 ): AbortController {
   const at = media.currentTime;
-  const playing = !media.paused;
   // A load stops the element without a `pause` event; paused first, the player hears it and
   // shows play until the reloaded source plays.
-  if (playing) media.pause();
+  if (!media.paused) media.pause();
   if (to === undefined) media.load();
   else media.src = to;
   // Before the metadata this is the start position, which the browser seeks to once it has them.
