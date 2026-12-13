@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/jaylann/lanfermann-system/compare/v0.19.1...v0.20.0) (2026-12-13)
+
+
+### Features
+
+* **ui:** let a DatabaseView turn off creating, renaming, deleting and reordering ([#247](https://github.com/jaylann/lanfermann-system/issues/247)) ([5917647](https://github.com/jaylann/lanfermann-system/commit/5917647e99b6dcdeea1744986f958870fabdee33))
+
 ## [0.19.1](https://github.com/jaylann/lanfermann-system/compare/v0.19.0...v0.19.1) (2026-12-13)
 
 
