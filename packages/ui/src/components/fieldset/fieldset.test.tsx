@@ -24,6 +24,8 @@ describe("an optional fieldset's legend", () => {
     expect(html).toMatch(/data-slot="fieldset-optional-note"[^>]*>Optional\.<\/span>/);
   });
 
+  // That the note comes first in the group's `aria-describedby` needs a browser (the legend
+  // registers it in a layout effect): `Components/Fieldset/Optional names` checks it.
   it("keeps the caller's description on the group", () => {
     expect(html).toMatch(/<fieldset[^>]*aria-describedby="hilfe"/);
   });

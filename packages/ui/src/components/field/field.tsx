@@ -86,7 +86,8 @@ function OptionalNote() {
  * under the label, at the start.
  *
  * Holds a `FieldLabel` and one control after it. Another width for the control is set on the
- * row (`[--field-control:14rem]`), as the row sizes whatever control it holds. A `Switch` stays
+ * row (`[--field-control:14rem]`), as the row sizes whatever control it holds. A `Switch` or a
+ * `Checkbox` stays
  * at the end at its own size however long the label, which wraps beside it instead.
  */
 export function FieldRow({ className, ...props }: ComponentProps<"div">) {

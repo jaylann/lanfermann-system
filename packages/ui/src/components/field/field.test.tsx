@@ -42,7 +42,7 @@ describe("an optional field's label", () => {
     );
   });
 
-  it("speaks the provider's language", () => {
+  it("says the English table's words under an English provider", () => {
     const html = renderToStaticMarkup(
       <LocaleProvider locale="en">
         <Field>
@@ -82,9 +82,9 @@ describe("a field row", () => {
     expect(row).toContain("[--field-control:10rem]");
     expect(row).toContain("*:data-[slot=field-label]:flex-auto");
     expect(row).toContain(
-      "[&amp;&gt;:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[aria-hidden=true])]:w-(--field-control)",
+      "[&amp;&gt;:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:w-(--field-control)",
     );
-    // The hidden note stands between label and control, absolutely placed.
+    // The hidden note stands between label and control (`sr-only`: out of the row's flow).
     expect(html).toMatch(/data-slot="field-optional-note"[\s\S]*data-slot="input"/);
   });
 

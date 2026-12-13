@@ -29,7 +29,15 @@ export function RequiredFieldError({
   /** The caller's own message (`hasError`): while there is one, it is the only line. */
   error?: ReactNode;
 }) {
-  if (hasError(error)) return <FieldError match>{error}</FieldError>;
+  // Keyed, so it is a line of its own: cleared, it goes at once instead of closing over Base
+  // UI's own (empty) message.
+  if (hasError(error)) {
+    return (
+      <FieldError key="caller-error" match>
+        {error}
+      </FieldError>
+    );
+  }
   if (requiredMessage === undefined || requiredMessage === null || requiredMessage === "") {
     return <FieldError />;
   }
