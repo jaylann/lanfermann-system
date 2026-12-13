@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.19.0](https://github.com/jaylann/lanfermann-system/compare/v0.18.0...v0.19.0) (2026-12-13)
+
+
+### Features
+
+* **ui:** add a remove row to menus ([#242](https://github.com/jaylann/lanfermann-system/issues/242)) ([f9cf9ee](https://github.com/jaylann/lanfermann-system/commit/f9cf9ee1218c5c63abb77c230c5c932022007004))
+* **ui:** field errors outside Form, FieldRow and an optional mark ([#239](https://github.com/jaylann/lanfermann-system/issues/239)) ([9dc5f5b](https://github.com/jaylann/lanfermann-system/commit/9dc5f5b43b6fdc469230055e49e640ccb0f59f76))
+* **ui:** give a Select option a mark of its own ([#238](https://github.com/jaylann/lanfermann-system/issues/238)) ([f898b3a](https://github.com/jaylann/lanfermann-system/commit/f898b3a0b97d2f8dfbbd4669975e67429df269d8))
+* **ui:** load an AudioPlayer's expired source again in place ([#241](https://github.com/jaylann/lanfermann-system/issues/241)) ([3a2f1a7](https://github.com/jaylann/lanfermann-system/commit/3a2f1a7676102845ae45fbf94e13795d11d07a22))
+
 ## [0.18.0](https://github.com/jaylann/lanfermann-system/compare/v0.17.0...v0.18.0) (2026-12-12)
 
 
