@@ -37,10 +37,10 @@ export const inlineFieldControl = "w-40 min-w-0 max-w-full";
  * label and control as above, set from the row since it does not own its children. The label is
  * the child marked `field-label`; the control is any other child that is seen (not the label's
  * hidden „Optional.“, nor the hidden input Base UI puts after a number field or a switch), at
- * `--field-control` (10rem), which the caller changes on the row. A control of a size of its own
- * (a `Switch`, a `Checkbox`) keeps it. The width beats the control's own (an `Input` is
- * `w-full`), which is why it is a variable and not a class on the control. A `Switch` keeps its
- * own size, as a `Checkbox` does, and such a row does not wrap: the label wraps beside it instead.
+ * `--field-control` (10rem), which the caller changes on the row. The width beats the control's
+ * own (an `Input` is `w-full`), which is why it is a variable and not a class on the control. A
+ * `Switch` or a `Checkbox` keeps its own size, and its row does not wrap: the label wraps beside
+ * it instead.
  */
 export const fieldRow = [
   inlineFieldRow,

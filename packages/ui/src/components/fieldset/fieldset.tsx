@@ -3,7 +3,7 @@
 import { Fieldset as FieldsetPrimitive } from "@base-ui/react/fieldset";
 import { createContext, use, useId, useLayoutEffect, useState } from "react";
 
-import { OptionalMark, useOptionalNote } from "@/internal/optional-mark";
+import { OptionalMark, OptionalNoteWords } from "@/internal/optional-mark";
 import { mergeClassName } from "@/lib/cn";
 
 /**
@@ -28,7 +28,7 @@ export function Fieldset({
       <FieldsetPrimitive.Root
         data-slot="fieldset"
         className={mergeClassName("flex min-w-0 flex-col gap-4", className)}
-        aria-describedby={described === "" ? undefined : described}
+        aria-describedby={described || undefined}
         {...props}
       />
     </OptionalNoteContext>
@@ -79,7 +79,7 @@ function LegendNote() {
   }, [id, register]);
   return (
     <span id={id} data-slot="fieldset-optional-note" className="sr-only">
-      {useOptionalNote()}
+      <OptionalNoteWords />
     </span>
   );
 }

@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 
 import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
 import { Input, type InputProps } from "@/components/input/input";
+import { drawn } from "@/internal/drawn";
+import { FieldErrorLine } from "@/internal/field-error-line";
 import {
   type FieldLayout,
   inlineFieldControl,
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
-import { hasError } from "@/internal/field-message";
-import { RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 
 export type TextFieldProps = {
@@ -178,7 +178,7 @@ export function TextField({
     <Field
       name={name}
       disabled={disabled}
-      invalid={hasError(error) || undefined}
+      invalid={drawn(error) || undefined}
       className={className}
       // Only spaces reach this: an empty field is the browser's own `valueMissing`, which Base UI
       // answers before it asks `validate`.
@@ -198,7 +198,7 @@ export function TextField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <RequiredFieldError requiredMessage={message} error={error} />
+      <FieldErrorLine requiredMessage={message} error={error} />
     </Field>
   );
 }

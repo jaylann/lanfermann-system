@@ -4,7 +4,7 @@ import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { ReactNode } from "react";
 
 import { FieldError } from "@/components/field/field";
-import { hasError } from "@/internal/field-message";
+import { drawn } from "@/internal/drawn";
 
 /**
  * The one error line of a field of a form that is one part (`SelectField`, `TextField`): what
@@ -19,26 +19,26 @@ import { hasError } from "@/internal/field-message";
  *
  * With `error`, the field shows that message whatever its own state, for a caller that checks
  * the value itself and holds no kit `Form` (a form inside another's form, a pane). The line
- * enters as every error does and leaves at once once `error` is gone.
+ * enters as every error does and leaves at once when `error` is cleared.
  */
-export function RequiredFieldError({
+export function FieldErrorLine({
   requiredMessage,
   error,
 }: {
   requiredMessage?: ReactNode;
-  /** The caller's own message (`hasError`): while there is one, it is the only line. */
+  /** The caller's own message: while it draws anything (`drawn`), it is the only line. */
   error?: ReactNode;
 }) {
   // Keyed, so it is a line of its own: cleared, it goes at once instead of closing over Base
   // UI's own (empty) message.
-  if (hasError(error)) {
+  if (drawn(error)) {
     return (
       <FieldError key="caller-error" match>
         {error}
       </FieldError>
     );
   }
-  if (requiredMessage === undefined || requiredMessage === null || requiredMessage === "") {
+  if (!drawn(requiredMessage)) {
     return <FieldError />;
   }
   return (

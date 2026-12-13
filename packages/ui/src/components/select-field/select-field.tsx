@@ -10,14 +10,14 @@ import {
   SelectTrigger,
   type SelectTriggerProps,
 } from "@/components/select/select";
+import { drawn } from "@/internal/drawn";
+import { FieldErrorLine } from "@/internal/field-error-line";
 import {
   type FieldLayout,
   inlineFieldControl,
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
-import { hasError } from "@/internal/field-message";
-import { RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
 
@@ -163,7 +163,7 @@ export function SelectField({
     <Field
       name={name}
       disabled={disabled}
-      invalid={hasError(error) || undefined}
+      invalid={drawn(error) || undefined}
       className={className}
     >
       {inline ? (
@@ -176,7 +176,7 @@ export function SelectField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <RequiredFieldError requiredMessage={requiredMessage} error={error} />
+      <FieldErrorLine requiredMessage={requiredMessage} error={error} />
     </Field>
   );
 }

@@ -7,7 +7,7 @@ import { type ComponentProps, useRef } from "react";
 import { Icon } from "@/components/icon/icon";
 import { FieldActionsContext, FieldDisabledContext } from "@/internal/field-context";
 import { fieldRow } from "@/internal/field-layout";
-import { OptionalMark, useOptionalNote } from "@/internal/optional-mark";
+import { OptionalMark, OptionalNoteWords } from "@/internal/optional-mark";
 import { cn, mergeClassName } from "@/lib/cn";
 
 /**
@@ -44,25 +44,20 @@ export type FieldLabelProps = FieldPrimitive.Label.Props & {
 
 /** Says what goes in, in sentence case. No colon, no asterisk. */
 export function FieldLabel({ className, optional = false, children, ...props }: FieldLabelProps) {
-  const label = (
-    <FieldPrimitive.Label
-      data-slot="field-label"
-      className={mergeClassName(
-        "text-control leading-5 font-medium text-fg data-disabled:text-on-disabled",
-        className,
-      )}
-      {...props}
-    >
-      {optional ? <OptionalMark>{children}</OptionalMark> : children}
-    </FieldPrimitive.Label>
-  );
-  return optional ? (
+  return (
     <>
-      {label}
-      <OptionalNote />
+      <FieldPrimitive.Label
+        data-slot="field-label"
+        className={mergeClassName(
+          "text-control leading-5 font-medium text-fg data-disabled:text-on-disabled",
+          className,
+        )}
+        {...props}
+      >
+        {optional ? <OptionalMark>{children}</OptionalMark> : children}
+      </FieldPrimitive.Label>
+      {optional && <OptionalNote />}
     </>
-  ) : (
-    label
   );
 }
 
@@ -73,7 +68,7 @@ export function FieldLabel({ className, optional = false, children, ...props }: 
 function OptionalNote() {
   return (
     <FieldPrimitive.Description data-slot="field-optional-note" className="sr-only">
-      {useOptionalNote()}
+      <OptionalNoteWords />
     </FieldPrimitive.Description>
   );
 }
