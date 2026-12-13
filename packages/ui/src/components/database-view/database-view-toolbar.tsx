@@ -480,8 +480,9 @@ export function DatabaseViewNew({
   variant = "primary",
   className,
 }: DatabaseViewNewProps) {
-  const { sections, setDraft, view } = useDatabaseView("DatabaseViewNew");
+  const { sections, setDraft, view, can } = useDatabaseView("DatabaseViewNew");
   const { messages } = useLocale();
+  if (!can.create) return null;
   // The first group a record can be written into: on a board its first column, in a list the
   // first group that is shown (or the whole run).
   const first =
