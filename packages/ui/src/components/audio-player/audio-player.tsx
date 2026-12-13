@@ -140,7 +140,7 @@ function Player({
     const now = Date.now();
     if (loaded.current && reloads(lastReload.current, now)) {
       lastReload.current = now;
-      reloadSeek.current = reloadMedia(element, reloadSrc?.(src), reloadSeek.current);
+      reloadSeek.current = reloadMedia(element, reloadSrc?.(src), playing, reloadSeek.current);
       return;
     }
     lastReload.current = "failed";
