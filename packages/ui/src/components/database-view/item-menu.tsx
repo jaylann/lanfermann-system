@@ -2,7 +2,6 @@
 
 import {
   Copy01Icon,
-  Delete02Icon,
   MoveToIcon,
   PencilEdit02Icon,
   SidebarRight01Icon,
@@ -155,7 +154,7 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
         {words.duplicate}
       </MenuItem>
       <MenuSeparator />
-      <MenuItem icon={Delete02Icon} tone="danger" onClick={actions.remove}>
+      <MenuItem remove onClick={actions.remove}>
         {words.delete}
       </MenuItem>
     </>
