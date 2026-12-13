@@ -35,8 +35,8 @@ export type SelectFieldProps = {
   description?: ReactNode;
   /**
    * The options, in the order they are listed: a `{ value: label }` record, or `Select`'s
-   * `{ value, label, icon?, detail?, disabled? }` objects, or groups of those (a group whose
-   * label is left empty lists its options without one).
+   * `{ value, label, icon?, mark?, detail?, disabled? }` objects, or groups of those (a group
+   * whose label is left empty lists its options without one).
    */
   items: SelectFieldItems;
   /** The value chosen when the form opens: what is stored, or the usual choice. */

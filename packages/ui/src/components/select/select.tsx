@@ -11,6 +11,7 @@ import {
 } from "@/components/button-group/button-group-variants";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { drawn } from "@/internal/drawn";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
 import {
@@ -32,6 +33,16 @@ export type SelectOption<Value = string> = {
    * list where only some rows have an icon reads as broken.
    */
   icon?: IconSvgElement;
+  /**
+   * Or a picture of its own in place of the icon: a company's logo in its own colours, a site's
+   * icon. Each picture is centred in a square of the icon's size (16px, 14px in a small trigger),
+   * so draw it at 14px or 16px; several stand side by side as an array
+   * (`[<Google />, <Bing />]` for „Alle“). The pictures
+   * stand in a column as wide as the most any option carries, so every label starts in one
+   * line, also in the trigger. They are decoration: the label names the option. With both
+   * given, the mark is drawn.
+   */
+  mark?: ReactNode;
   /**
    * A second, quieter piece of information, set at the right edge in the muted text colour: a
    * price, a unit, a code ("89 € / Monat", "EUR"). It shows in the list and in the trigger.
@@ -66,6 +77,20 @@ const ItemsContext = createContext<Items | undefined>(undefined);
 /** Whether several options can be chosen: their rows then carry the tick, not the disc. */
 const MultipleContext = createContext(false);
 
+/** How many pictures wide the column before the labels is: the most any option carries. */
+const ColumnContext = createContext(0);
+
+/** An option's marks as a list: several given as an array, one, or none. */
+function marksOf(mark: ReactNode): readonly ReactNode[] {
+  if (Array.isArray(mark)) return (mark as readonly ReactNode[]).filter((entry) => drawn(entry));
+  return drawn(mark) ? [mark] : [];
+}
+
+/** How many pictures stand before an option's label: its marks, else its icon. */
+function pictureCount(mark: ReactNode, icon: IconSvgElement | undefined): number {
+  return marksOf(mark).length || (icon ? 1 : 0);
+}
+
 function isGroup(item: object): item is SelectOptionGroup<unknown> {
   return "items" in item && Array.isArray(item.items);
 }
@@ -83,8 +108,8 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
   "items"
 > & {
   /**
-   * What can be chosen: `{ value, label, icon? }` objects (or groups of them), or a
-   * `{ value: label }` record. The trigger shows the chosen option's label, and its icon. A
+   * What can be chosen: `{ value, label, icon?, mark? }` objects (or groups of them), or a
+   * `{ value: label }` record. The trigger shows the chosen option's label, and its picture. A
    * `SelectContent` without children lists them. `value` and `onValueChange` take the type of
    * the options' values, with `null` for nothing chosen where one value is chosen.
    */
@@ -105,11 +130,17 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
   ...props
 }: SelectProps<Value, Multiple>) {
   const options = useMemo(() => flattenOptions(items), [items]);
+  const column = useMemo(
+    () => Math.max(0, ...(options ?? []).map((option) => pictureCount(option.mark, option.icon))),
+    [options],
+  );
   return (
     <OptionsContext value={options}>
       <ItemsContext value={items}>
         <MultipleContext value={props.multiple === true}>
-          <SelectPrimitive.Root items={items} {...props} />
+          <ColumnContext value={column}>
+            <SelectPrimitive.Root items={items} {...props} />
+          </ColumnContext>
         </MultipleContext>
       </ItemsContext>
     </OptionsContext>
@@ -118,24 +149,76 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
 
 const iconSize = { sm: 14, md: 16, lg: 16 } as const;
 
+/** The space between two pictures of one option, in px. */
+const pictureGap = 2;
+
+/**
+ * The column before a label: the option's marks, each in a square of `size`, or its icon. It is
+ * at least as wide as `column` pictures, so the label of an option with fewer starts in the same
+ * line as the others. Nothing where no option carries a picture.
+ */
+function Pictures({
+  mark,
+  icon,
+  column,
+  size,
+  slot,
+  className,
+}: {
+  mark: ReactNode;
+  icon: IconSvgElement | undefined;
+  /** The most pictures any option of the select carries. */
+  column: number;
+  /** The side of one picture's square, in px: the icon's size. */
+  size: number;
+  slot: string;
+  /** For the icon's colour; a mark keeps its own. */
+  className?: string;
+}) {
+  const marks = marksOf(mark);
+  const count = Math.max(column, pictureCount(mark, icon));
+  if (count === 0) return null;
+  return (
+    <span
+      data-slot={slot}
+      aria-hidden
+      className="flex shrink-0 items-center"
+      style={{ gap: pictureGap, minWidth: count * size + (count - 1) * pictureGap }}
+    >
+      {marks.length > 0
+        ? marks.map((picture, index) => (
+            <span
+              key={index}
+              className="flex shrink-0 items-center justify-center"
+              style={{ width: size, height: size }}
+            >
+              {picture}
+            </span>
+          ))
+        : icon && <Icon icon={icon} size={size} className={className} />}
+    </span>
+  );
+}
+
 /** A value without a matching option still shows, if it is text. */
 function plainLabel(value: unknown): ReactNode {
   return typeof value === "string" || typeof value === "number" ? value : null;
 }
 
-/** How the trigger shows the chosen value once options carry an icon or a detail. */
+/** How the trigger shows the chosen value once options carry a picture or a detail. */
 function renderValue(
   value: unknown,
   options: Options,
   placeholder: ReactNode,
   size: keyof typeof iconSize,
+  column: number,
 ) {
   // Nothing chosen. Where several can be, that is an empty list, not `null`.
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
     return <span className="text-fg-muted italic">{placeholder}</span>;
   }
   const find = (candidate: unknown) => options.find((option) => Object.is(option.value, candidate));
-  // Several values: their labels in a row, without icons.
+  // Several values: their labels in a row, without pictures.
   if (Array.isArray(value)) {
     return value.map((entry: unknown, index) => (
       <span key={index}>
@@ -148,7 +231,14 @@ function renderValue(
   if (!option) return plainLabel(value);
   return (
     <span className="flex min-w-0 items-center gap-2">
-      {option.icon && <Icon icon={option.icon} size={iconSize[size]} className="text-fg-muted" />}
+      <Pictures
+        mark={option.mark}
+        icon={option.icon}
+        column={column}
+        size={iconSize[size]}
+        slot="select-value-pictures"
+        className="text-fg-muted"
+      />
       <span className="truncate">{option.label}</span>
       {option.detail !== undefined && (
         <span data-slot="select-value-detail" className={listItemDetail}>
@@ -187,7 +277,10 @@ export type SelectTriggerProps = Omit<SelectPrimitive.Trigger.Props, "children">
   VariantProps<typeof selectTriggerVariants> & {
     /** Shown while nothing is chosen: an example or an instruction, in italics like any placeholder. */
     placeholder?: ReactNode;
-    /** Replaces how the chosen value is rendered. By default its label, and icon, from `items`. */
+    /**
+     * Replaces how the chosen value is rendered. By default its label, and its icon or mark,
+     * from `items`.
+     */
     children?: SelectPrimitive.Value.Props["children"];
   };
 
@@ -205,13 +298,14 @@ export function SelectTrigger({
   ...props
 }: SelectTriggerProps) {
   const options = useContext(OptionsContext);
+  const column = useContext(ColumnContext);
   const group = useButtonGroup();
   const resolvedSize = group?.size ?? size ?? "md";
-  // For plain options Base UI renders the label itself. Once options carry an icon or a detail we
-  // lay the value out ourselves: icon, label, and the detail at the right edge.
+  // For plain options Base UI renders the label itself. Once options carry a picture or a detail
+  // we lay the value out ourselves: the pictures' column, label, and the detail at the right edge.
   const rich =
-    options?.some((option) => option.icon !== undefined || option.detail !== undefined) === true
-      ? (value: unknown) => renderValue(value, options, placeholder, resolvedSize)
+    options !== undefined && (column > 0 || options.some((option) => option.detail !== undefined))
+      ? (value: unknown) => renderValue(value, options, placeholder, resolvedSize, column)
       : undefined;
   return (
     <SelectPrimitive.Trigger
@@ -311,7 +405,10 @@ function isRecord(items: Items): items is Readonly<Record<string, ReactNode>> {
   return !Array.isArray(items);
 }
 
-/** One row of a list that is not written out; its icon, detail and `disabled` come from `items`. */
+/**
+ * One row of a list that is not written out; its icon or mark, detail and `disabled` come from
+ * `items`.
+ */
 function listedRow(option: SelectOption<unknown>, index: number) {
   return (
     <SelectItem key={index} value={option.value}>
@@ -351,6 +448,12 @@ function listedRows(items: Items): ReactNode {
 export type SelectItemProps = SelectPrimitive.Item.Props & {
   /** Stands before the label. Defaults to the icon of the matching option in the root's `items`. */
   icon?: IconSvgElement;
+  /**
+   * A picture of its own in place of the icon, or several as an array (see `SelectOption`'s
+   * `mark`). Defaults to the mark of the matching option in `items`; give it there, so the
+   * trigger shows it too and the column is as wide as the most pictures of any option.
+   */
+  mark?: ReactNode;
   /** Set at the right edge, muted. Defaults to the detail of the matching option in `items`. */
   detail?: ReactNode;
   /** It shows, but cannot be chosen. Defaults to `disabled` of the matching option in `items`. */
@@ -358,23 +461,28 @@ export type SelectItemProps = SelectPrimitive.Item.Props & {
 };
 
 /**
- * One option. Its label starts at the row's left edge, where the group's label does. An icon,
- * if the option has one, stands before the label; a detail stands at the right edge. Both are
- * muted. The chosen one carries the disc at the right end (the tick where several can be chosen);
- * where the options have a detail, it stands on the tint instead (`listTint`).
+ * One option. Its label starts at the row's left edge, where the group's label does. An icon or
+ * a mark, if the option has one, stands before the label, in a column as wide as the most
+ * pictures any option carries; a detail stands at the right edge. The icon and the detail are
+ * muted, a mark keeps its own colours. The chosen one carries the disc at the right end (the
+ * tick where several can be chosen); where the options have a detail, it stands on the tint
+ * instead (`listTint`).
  */
 export function SelectItem({
   className,
   children,
   icon,
+  mark,
   detail,
   disabled,
   ...props
 }: SelectItemProps) {
   const options = useContext(OptionsContext);
   const multiple = useContext(MultipleContext);
+  const column = useContext(ColumnContext);
   const option = options?.find((candidate) => Object.is(candidate.value, props.value));
   const resolvedIcon = icon ?? option?.icon;
+  const resolvedMark = mark ?? option?.mark;
   const resolvedDetail = detail ?? option?.detail;
   const tinted = resolvedDetail !== undefined;
   return (
@@ -384,9 +492,14 @@ export function SelectItem({
       className={mergeClassName(["group", listItem, tinted && listTint], className)}
       {...props}
     >
-      {resolvedIcon && (
-        <Icon icon={resolvedIcon} className="text-fg-muted group-data-highlighted:text-fg" />
-      )}
+      <Pictures
+        mark={resolvedMark}
+        icon={resolvedIcon}
+        column={column}
+        size={iconSize.md}
+        slot="select-item-pictures"
+        className="text-fg-muted group-data-highlighted:text-fg"
+      />
       <SelectPrimitive.ItemText data-slot="select-item-text" className="min-w-0 truncate">
         {children}
       </SelectPrimitive.ItemText>

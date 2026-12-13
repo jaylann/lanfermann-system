@@ -143,6 +143,112 @@ export const WithIconsClosed: Story = {
   ),
 };
 
+/** A search engine's logo, in its own colours (drawn here as a stand-in), at 14px. */
+function EngineLogo({ engine }: { engine: "google" | "bing" }) {
+  return engine === "google" ? (
+    <svg viewBox="0 0 14 14" width={14} height={14} data-engine="google">
+      <path d="M7 0a7 7 0 0 1 6.06 3.5L7 7z" fill="#ea4335" />
+      <path d="M13.06 3.5A7 7 0 0 1 7 14V7z" fill="#4285f4" />
+      <path d="M7 14A7 7 0 0 1 .94 10.5L7 7z" fill="#34a853" />
+      <path d="M.94 10.5A7 7 0 0 1 7 0v7z" fill="#fbbc05" />
+      <circle cx="7" cy="7" r="3" fill="#fff" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 14 14" width={14} height={14} data-engine="bing">
+      <path d="M2 0l3.5 1.2v9l4.6-2.6-2.2-1L6.6 3.4 12 5.3v3.1L5.5 14 2 12z" fill="#0c8484" />
+    </svg>
+  );
+}
+
+/** „Alle“ carries both engines' logos, each engine its own: one more picture than the rest. */
+const ENGINES: ReadonlyArray<SelectOption> = [
+  {
+    value: "alle",
+    label: "Alle Suchmaschinen",
+    mark: [<EngineLogo key="google" engine="google" />, <EngineLogo key="bing" engine="bing" />],
+  },
+  { value: "google", label: "Google", mark: <EngineLogo engine="google" /> },
+  { value: "bing", label: "Bing", mark: <EngineLogo engine="bing" /> },
+];
+
+/**
+ * Where a symbol of the kit will not do, an option carries a `mark` of its own: a company's logo
+ * in its own colours. Several stand side by side as an array. The pictures keep a column as wide
+ * as the most any option carries, so every label starts in one line, in the trigger as well.
+ */
+export const WithMarks: Story = {
+  render: () => (
+    <Select items={ENGINES} defaultValue="google" defaultOpen modal={false}>
+      <SelectTrigger aria-label="Suchmaschine" className="w-60" />
+      <SelectContent />
+    </Select>
+  ),
+};
+
+/** The same closed, in each size: the label stands in the same place for one logo and for two. */
+export const WithMarksClosed: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 260 }, clip: undefined } },
+  render: () => (
+    <div className="flex flex-col items-start gap-4">
+      {(["sm", "md", "lg"] as const).map((size) => (
+        <div key={size} className="flex flex-col items-start gap-2">
+          {["alle", "bing"].map((value) => (
+            <Select key={value} items={ENGINES} defaultValue={value}>
+              <SelectTrigger size={size} aria-label="Suchmaschine" className="w-60" />
+              <SelectContent />
+            </Select>
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test: the labels of the list start in one line, whether an option carries one logo or
+ * two; the logos are left to assistive tech, so an option is named by its label alone; and in
+ * the trigger the label keeps its place from one choice to the next.
+ */
+export const MarksAligned: Story = {
+  render: () => (
+    <Select items={ENGINES} defaultValue="alle" modal={false}>
+      <SelectTrigger aria-label="Suchmaschine" className="w-60" />
+      <SelectContent />
+    </Select>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const trigger = canvas.getByRole("combobox", { name: "Suchmaschine" });
+    const list = () => screen.getByRole("listbox");
+    const labelStart = (element: Element, slot: string) => {
+      const label = element.querySelector(`[data-slot="${slot}"]`)?.nextElementSibling;
+      if (!label) throw new Error(`no label after ${slot}`);
+      return Math.round(label.getBoundingClientRect().left);
+    };
+    const triggerStart = labelStart(trigger, "select-value-pictures");
+
+    await step("The labels in the list start in one line", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(list()).toBeVisible());
+      const rows = within(list()).getAllByRole("option");
+      await expect(rows.map((row) => row.textContent)).toEqual([
+        "Alle Suchmaschinen",
+        "Google",
+        "Bing",
+      ]);
+      await expect(rows[0]?.querySelectorAll("[data-engine]")).toHaveLength(2);
+      const starts = rows.map((row) => labelStart(row, "select-item-pictures"));
+      await expect(new Set(starts).size).toBe(1);
+    });
+
+    await step("In the trigger the label keeps its place for one logo", async () => {
+      await userEvent.click(within(list()).getByRole("option", { name: "Bing" }));
+      await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+      await expect(trigger).toHaveTextContent("Bing");
+      await expect(labelStart(trigger, "select-value-pictures")).toBe(triggerStart);
+    });
+  },
+};
+
 const PLANS = [
   { value: "start", label: "Start", detail: "49 € / Monat" },
   { value: "werkstatt", label: "Werkstatt", detail: "89 € / Monat" },
