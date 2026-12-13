@@ -111,4 +111,30 @@ describe("a text field rendered on a server", () => {
     expect(classesOf(input(html))).toContain("w-24");
     expect(classesOf(input(html))).not.toContain("w-40");
   });
+
+  it("shows a message the page holds, without a form, and marks the input invalid", () => {
+    const html = renderToStaticMarkup(
+      <TextField name="slug" label="Kürzel" error="Gib höchstens vier Zeichen ein." />,
+    );
+    expect(html).toContain('data-slot="field-error"');
+    expect(html).toContain("Gib höchstens vier Zeichen ein.");
+    expect(input(html)).toContain('aria-invalid="true"');
+  });
+
+  it("shows no error line for an empty message", () => {
+    for (const error of [undefined, null, false, ""]) {
+      const html = renderToStaticMarkup(<TextField name="slug" label="Kürzel" error={error} />);
+      expect(html).not.toContain('data-slot="field-error"');
+      expect(input(html)).not.toContain("aria-invalid");
+    }
+  });
+
+  it("marks an optional field beside its label", () => {
+    const html = renderToStaticMarkup(
+      <TextField name="slug" label="Kürzel" layout="inline" optional />,
+    );
+    const row = /<div data-slot="text-field-row"[\s\S]*?<input[^>]*>/.exec(html)?.[0] ?? "";
+    expect(row).toContain('data-slot="optional-mark"');
+    expect(html).toContain('data-slot="field-optional-note"');
+  });
 });

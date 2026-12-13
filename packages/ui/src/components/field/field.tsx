@@ -2,11 +2,13 @@
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { AlertCircleIcon } from "@hugeicons/core-free-icons";
-import { useRef } from "react";
+import { type ComponentProps, useRef } from "react";
 
 import { Icon } from "@/components/icon/icon";
 import { FieldActionsContext, FieldDisabledContext } from "@/internal/field-context";
-import { mergeClassName } from "@/lib/cn";
+import { fieldRow } from "@/internal/field-layout";
+import { OptionalMark, useOptionalNote } from "@/internal/optional-mark";
+import { cn, mergeClassName } from "@/lib/cn";
 
 /**
  * Groups one control with its label, description and error, and wires them for assistive tech.
@@ -30,9 +32,19 @@ export function Field({ className, actionsRef, children, ...props }: FieldPrimit
   );
 }
 
+export type FieldLabelProps = FieldPrimitive.Label.Props & {
+  /**
+   * The field may be left empty: a quiet „Optional“ stands beside the label, and assistive tech
+   * hears „Optional.“ before the field's help instead (the mark is hidden from it, so the field
+   * is named by its label alone). Mark the few optional fields of a form that is mostly
+   * required, not every field of one that is mostly optional.
+   */
+  optional?: boolean;
+};
+
 /** Says what goes in, in sentence case. No colon, no asterisk. */
-export function FieldLabel({ className, ...props }: FieldPrimitive.Label.Props) {
-  return (
+export function FieldLabel({ className, optional = false, children, ...props }: FieldLabelProps) {
+  const label = (
     <FieldPrimitive.Label
       data-slot="field-label"
       className={mergeClassName(
@@ -40,8 +52,45 @@ export function FieldLabel({ className, ...props }: FieldPrimitive.Label.Props) 
         className,
       )}
       {...props}
-    />
+    >
+      {optional ? <OptionalMark>{children}</OptionalMark> : children}
+    </FieldPrimitive.Label>
   );
+  return optional ? (
+    <>
+      {label}
+      <OptionalNote />
+    </>
+  ) : (
+    label
+  );
+}
+
+/**
+ * „Optional.“ as a description of the field nobody sees: Base UI lists it in the control's
+ * `aria-describedby` before the visible help, which follows the label in the markup.
+ */
+function OptionalNote() {
+  return (
+    <FieldPrimitive.Description data-slot="field-optional-note" className="sr-only">
+      {useOptionalNote()}
+    </FieldPrimitive.Description>
+  );
+}
+
+/**
+ * A field's label and its control on one row, for a list of settings or the few choices of a
+ * triage: the label at the start, the control at the end at 10rem, as `TextField` and
+ * `SelectField` set theirs with `layout="inline"`. Help and error stay under the row, inside
+ * the `Field`. A row too narrow for the label on one line beside the control puts the control
+ * under the label, at the start.
+ *
+ * Holds a `FieldLabel` first and one control last. Another width for the control is set on the
+ * row (`[--field-control:14rem]`), as the row sizes whatever control it holds. A `Switch` stays
+ * at the end at its own size however long the label, which wraps beside it instead.
+ */
+export function FieldRow({ className, ...props }: ComponentProps<"div">) {
+  return <div data-slot="field-row" className={cn(fieldRow, className)} {...props} />;
 }
 
 /** One line of help that stays visible. Why we ask, or what format is expected. */

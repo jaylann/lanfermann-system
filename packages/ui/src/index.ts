@@ -417,8 +417,15 @@ export {
   EmptyTitle,
   type EmptyTitleProps,
 } from "./components/empty/empty";
-export { Field, FieldDescription, FieldError, FieldLabel } from "./components/field/field";
-export { Fieldset, FieldsetLegend } from "./components/fieldset/fieldset";
+export {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  type FieldLabelProps,
+  FieldRow,
+} from "./components/field/field";
+export { Fieldset, FieldsetLegend, type FieldsetLegendProps } from "./components/fieldset/fieldset";
 export { Figure, FigureCaption, FigureFrame } from "./components/figure/figure";
 export {
   type DropTargetProps,

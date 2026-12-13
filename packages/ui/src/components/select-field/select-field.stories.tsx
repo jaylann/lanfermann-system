@@ -363,3 +363,45 @@ export const Keyboard: Story = {
     );
   },
 };
+
+/**
+ * A message the page holds, without a kit `Form`: the select is invalid and the line under it
+ * says what to do, as a `Form`'s errors do.
+ */
+export const WithError: Story = {
+  name: "With error",
+  parameters: { visual: { viewport: { width: 380, height: 170 } } },
+  render: () => (
+    <SelectField
+      className="w-72"
+      name="status"
+      label="Status"
+      items={STATES}
+      error="Wähle einen Status, bevor das Projekt live geht."
+    />
+  ),
+};
+
+/** Optional and inline, among required rows: a quiet „Optional“ beside its label. */
+export const Optional: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 220 } } },
+  render: () => (
+    <div className="flex w-[26rem] max-w-full flex-col gap-2">
+      <SelectField
+        name="status"
+        label="Status"
+        items={STATES}
+        defaultValue="building"
+        layout="inline"
+      />
+      <SelectField
+        name="notify"
+        label="Benachrichtigung"
+        items={{ now: "Sofort", daily: "Einmal am Tag", never: "Nie" }}
+        layout="inline"
+        optional
+        description="Ohne Wahl schreiben wir einmal am Tag."
+      />
+    </div>
+  ),
+};

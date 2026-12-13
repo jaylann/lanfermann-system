@@ -31,3 +31,21 @@ export const inlineFieldLabel = "min-w-0 flex-auto";
  * field.
  */
 export const inlineFieldControl = "w-40 min-w-0 max-w-full";
+
+/**
+ * The public row (`FieldRow`), for a field composed from `Field` and its parts: the same row,
+ * label and control as above, set from the row since it does not own its children. The label is
+ * the child marked `field-label`; the control is the last child, at `--field-control` (10rem),
+ * which the caller changes on the row. The width beats the control's own (an `Input` is
+ * `w-full`), which is why it is a variable and not a class on the control. A `Switch` keeps its
+ * own size, and its row does not wrap: the label wraps beside it instead.
+ */
+export const fieldRow = [
+  inlineFieldRow,
+  "[--field-control:10rem]",
+  "*:data-[slot=field-label]:min-w-0 *:data-[slot=field-label]:flex-auto",
+  "[&>:last-child:not([data-slot=field-label],[data-slot=switch])]:w-(--field-control)",
+  "[&>:last-child:not([data-slot=field-label],[data-slot=switch])]:min-w-0",
+  "[&>:last-child:not([data-slot=field-label],[data-slot=switch])]:max-w-full",
+  "has-[>[data-slot=switch]]:flex-nowrap",
+].join(" ");

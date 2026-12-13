@@ -15,8 +15,20 @@ import { FieldError } from "@/components/field/field";
  * The control keeps its native `required`, so a plain `<form>` refuses an empty field too, in
  * the browser's own bubble; inside the kit's `Form` (which does not let the browser check) the
  * line says it. An empty `requiredMessage` counts as none.
+ *
+ * With `error`, the field shows that message whatever its own state, for a caller that checks
+ * the value itself and holds no kit `Form` (a form inside another's form, a pane). The line
+ * enters as every error does and leaves at once once `error` is gone.
  */
-export function RequiredFieldError({ requiredMessage }: { requiredMessage?: ReactNode }) {
+export function RequiredFieldError({
+  requiredMessage,
+  error,
+}: {
+  requiredMessage?: ReactNode;
+  /** The caller's own message (`hasError`): while there is one, it is the only line. */
+  error?: ReactNode;
+}) {
+  if (hasError(error)) return <FieldError match>{error}</FieldError>;
   if (requiredMessage === undefined || requiredMessage === null || requiredMessage === "") {
     return <FieldError />;
   }
@@ -28,4 +40,12 @@ export function RequiredFieldError({ requiredMessage }: { requiredMessage?: Reac
       </FieldPrimitive.Validity>
     </>
   );
+}
+
+/**
+ * Whether a field was given a message of its own to show: not nothing, `false` or an empty
+ * string. The field is then invalid (`Field invalid`) and its line says the message.
+ */
+export function hasError(error: ReactNode): boolean {
+  return error !== undefined && error !== null && error !== false && error !== "";
 }

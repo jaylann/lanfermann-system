@@ -1,10 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
 import { Input } from "@/components/input/input";
 import { InputGroup, InputGroupAddon } from "@/components/input-group/input-group";
+import { NumberField, NumberFieldInput } from "@/components/number-field/number-field";
+import { Select, SelectContent, SelectTrigger } from "@/components/select/select";
+import { Switch } from "@/components/switch/switch";
 
-import { Field, FieldDescription, FieldError, FieldLabel } from "./field";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldRow } from "./field";
 
 const meta = {
   title: "Components/Field",
@@ -139,4 +144,124 @@ export const Disabled: Story = {
       <FieldDescription>Wird von uns vergeben.</FieldDescription>
     </Field>
   ),
+};
+
+/**
+ * An optional field in a form that is mostly required: a quiet „Optional“ beside the label.
+ * Assistive tech hears the label alone as the name, and „Optional.“ before the help.
+ */
+export const Optional: Story = {
+  render: () => (
+    <Field className="w-80">
+      <FieldLabel optional>Rufname</FieldLabel>
+      <Input placeholder="z. B. Max" />
+      <FieldDescription>So sprechen wir dich in Mails an.</FieldDescription>
+    </Field>
+  ),
+};
+
+/** The settings of a step, as the hub's workflow editor lists them: one `FieldRow` per field. */
+function StepSettings({ invalid = false }: { invalid?: boolean }) {
+  return (
+    <Card className="w-[26rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Antwort entwerfen
+        </Heading>
+      </CardBar>
+      <CardContent className="flex flex-col gap-2 px-5 py-4">
+        <Field invalid={invalid}>
+          <FieldRow>
+            <FieldLabel>Kürzel</FieldLabel>
+            <Input defaultValue={invalid ? "antwort-entwurf" : "antwort"} spellCheck={false} />
+          </FieldRow>
+          {invalid && <FieldError match>Gib höchstens zwölf Zeichen ein.</FieldError>}
+        </Field>
+        <Field>
+          <FieldRow>
+            <FieldLabel optional>Höchstens Wörter</FieldLabel>
+            <NumberField defaultValue={120} min={20} max={400}>
+              <NumberFieldInput />
+            </NumberField>
+          </FieldRow>
+          <FieldDescription>Längere Entwürfe werden gekürzt.</FieldDescription>
+        </Field>
+        <Field>
+          <FieldRow>
+            <FieldLabel nativeLabel={false} render={<div />}>
+              Ton
+            </FieldLabel>
+            <Select
+              items={{ formal: "Förmlich", friendly: "Freundlich", short: "Knapp" }}
+              defaultValue="friendly"
+            >
+              <SelectTrigger />
+              <SelectContent />
+            </Select>
+          </FieldRow>
+        </Field>
+        <Field>
+          <FieldRow>
+            <FieldLabel optional>
+              Vor dem Senden fragen, auch bei Antworten auf fünf Sterne
+            </FieldLabel>
+            <Switch defaultChecked />
+          </FieldRow>
+        </Field>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * A field composed from `Field` and its parts, on one row: the label at the start, the control
+ * at the end at 10rem, help and error under the row. A switch stays at the end at its own size,
+ * and a long label wraps beside it.
+ */
+export const Row: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 330 } } },
+  render: () => <StepSettings />,
+};
+
+/** A row's error stands under it, as wide as the field, as a stacked field's does. */
+export const RowInvalid: Story = {
+  name: "Row invalid",
+  parameters: { visual: { viewport: { width: 460, height: 360 } } },
+  render: () => <StepSettings invalid />,
+};
+
+/** On a phone a row too narrow for the label beside its control puts the control under it. */
+export const RowPhone: Story = {
+  name: "Row phone",
+  parameters: { visual: { viewport: { width: 320, height: 420 } } },
+  render: () => <StepSettings invalid />,
+};
+
+/**
+ * As a test: an optional field is named by its label alone, and „Optional.“ is the first thing
+ * read with its help; a required one has neither.
+ */
+export const OptionalNames: Story = {
+  name: "Optional names",
+  render: () => (
+    <div className="flex w-80 flex-col gap-4">
+      <Field>
+        <FieldLabel optional>Rufname</FieldLabel>
+        <Input />
+        <FieldDescription>So sprechen wir dich in Mails an.</FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel>Nachname</FieldLabel>
+        <Input />
+      </Field>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const optional = canvas.getByRole("textbox", { name: "Rufname" });
+    await waitFor(() =>
+      expect(optional).toHaveAccessibleDescription("Optional. So sprechen wir dich in Mails an."),
+    );
+    const required = canvas.getByRole("textbox", { name: "Nachname" });
+    await expect(required).not.toHaveAttribute("aria-describedby");
+  },
 };

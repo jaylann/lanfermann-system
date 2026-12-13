@@ -10,7 +10,7 @@ import {
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
-import { RequiredFieldError } from "@/internal/required-field-error";
+import { hasError, RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 
 export type TextFieldProps = {
@@ -40,6 +40,18 @@ export type TextFieldProps = {
    * Shown in the kit's `Form`; a plain `<form>` refuses an empty field in the browser's bubble.
    */
   requiredMessage?: string;
+  /**
+   * A message the page holds for the field, shown in its error line while it is set, with the
+   * field marked invalid: for a form that checks its values itself and has no kit `Form` (one
+   * that stands inside another's form, a pane, a dialog). It replaces the field's own line
+   * (`requiredMessage`, a `Form`'s `errors`) while set. Word it as what to do.
+   */
+  error?: ReactNode;
+  /**
+   * The field may be left empty: a quiet „Optional“ beside the label, and „Optional.“ for
+   * assistive tech before the help (`FieldLabel optional`).
+   */
+  optional?: boolean;
   /**
    * What kind of text it is. `email` and `url` are checked by the browser on submit, and a phone
    * offers its keyboard for them; the default is plain text.
@@ -124,6 +136,8 @@ export function TextField({
   placeholder,
   required = false,
   requiredMessage,
+  error,
+  optional,
   type,
   inputMode,
   autoComplete = "off",
@@ -140,7 +154,9 @@ export function TextField({
   const message = requiredMessage ? requiredMessage : undefined;
   const labelAndInput = (
     <>
-      <FieldLabel className={inline ? inlineFieldLabel : undefined}>{label}</FieldLabel>
+      <FieldLabel optional={optional} className={inline ? inlineFieldLabel : undefined}>
+        {label}
+      </FieldLabel>
       <Input
         type={type}
         defaultValue={defaultValue}
@@ -161,6 +177,7 @@ export function TextField({
     <Field
       name={name}
       disabled={disabled}
+      invalid={hasError(error) || undefined}
       className={className}
       // Only spaces reach this: an empty field is the browser's own `valueMissing`, which Base UI
       // answers before it asks `validate`.
@@ -180,7 +197,7 @@ export function TextField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <RequiredFieldError requiredMessage={message} />
+      <RequiredFieldError requiredMessage={message} error={error} />
     </Field>
   );
 }

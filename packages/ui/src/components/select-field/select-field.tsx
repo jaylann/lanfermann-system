@@ -16,7 +16,7 @@ import {
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
-import { RequiredFieldError } from "@/internal/required-field-error";
+import { hasError, RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
 
@@ -52,6 +52,18 @@ export type SelectFieldProps = {
    * Status.“ Without it the browser's own sentence shows, in the browser's language.
    */
   requiredMessage?: ReactNode;
+  /**
+   * A message the page holds for the field, shown in its error line while it is set, with the
+   * field marked invalid: for a form that checks its values itself and has no kit `Form` (one
+   * that stands inside another's form, a pane, a dialog). It replaces the field's own line
+   * (`requiredMessage`, a `Form`'s `errors`) while set. Word it as what to do.
+   */
+  error?: ReactNode;
+  /**
+   * The field may be left empty: a quiet „Optional“ beside the label, and „Optional.“ for
+   * assistive tech before the help (`FieldLabel optional`).
+   */
+  optional?: boolean;
   disabled?: boolean;
   /** Shown while nothing is chosen, in italics like any placeholder. */
   placeholder?: ReactNode;
@@ -100,6 +112,8 @@ export function SelectField({
   onValueChange,
   required,
   requiredMessage,
+  error,
+  optional,
   disabled,
   // A client leaf says it in the provider's language: this file stays server-safe.
   placeholder = <Localized ns="selectField" name="placeholder" />,
@@ -118,6 +132,7 @@ export function SelectField({
       <FieldLabel
         nativeLabel={false}
         render={<div />}
+        optional={optional}
         className={inline ? inlineFieldLabel : undefined}
       >
         {label}
@@ -144,7 +159,12 @@ export function SelectField({
   return (
     // The name and `disabled` belong to the field: the select reads both from it, and so do the
     // label (its disabled look) and the form (its errors). `required` is the control's own.
-    <Field name={name} disabled={disabled} className={className}>
+    <Field
+      name={name}
+      disabled={disabled}
+      invalid={hasError(error) || undefined}
+      className={className}
+    >
       {inline ? (
         <div data-slot="select-field-row" className={inlineFieldRow}>
           {labelAndSelect}
@@ -155,7 +175,7 @@ export function SelectField({
       {description !== undefined && description !== null && (
         <FieldDescription>{description}</FieldDescription>
       )}
-      <RequiredFieldError requiredMessage={requiredMessage} />
+      <RequiredFieldError requiredMessage={requiredMessage} error={error} />
     </Field>
   );
 }

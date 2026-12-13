@@ -129,4 +129,21 @@ describe("a select field rendered on a server", () => {
     expect(classesOf(trigger(html))).toContain("min-w-0");
     expect(classesOf(trigger(html))).not.toContain("min-w-40");
   });
+
+  it("shows a message the page holds, without a form, and marks the trigger invalid", () => {
+    const html = renderToStaticMarkup(
+      <SelectField name="status" label="Status" items={STATES} error="Wähle einen Status." />,
+    );
+    expect(html).toContain('data-slot="field-error"');
+    expect(html).toContain("Wähle einen Status.");
+    expect(trigger(html)).toContain("data-invalid");
+  });
+
+  it("marks an optional field beside its label", () => {
+    const html = renderToStaticMarkup(
+      <SelectField name="status" label="Status" items={STATES} optional />,
+    );
+    expect(html).toContain('data-slot="optional-mark"');
+    expect(html).toContain(">Optional.</p>");
+  });
 });
