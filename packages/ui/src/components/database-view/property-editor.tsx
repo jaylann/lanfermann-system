@@ -123,7 +123,8 @@ export type PropertyEditorProps = {
  * One value of a record that can be changed where it stands: a press on it opens what changes
  * it (the options, the people, a calendar, a field), and a tick toggles. Empty in a row it
  * shows a quiet „+“ under the pointer; in the details it reads what a press does
- * („Termin hinzufügen“). Each change is one `update` of this record.
+ * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
+ * value is only read.
  */
 export function PropertyEditor({ item, property, place, className }: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
@@ -133,6 +134,30 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
+
+  // A value another system writes: read where it stands, never a key. Empty, it draws nothing.
+  if (property.readOnly) {
+    if (!shows) return null;
+    return (
+      <span
+        data-slot="database-view-property"
+        data-read-only=""
+        className={cn(
+          "inline-flex max-w-full min-w-0 items-center text-sm",
+          valueKey[place],
+          className,
+        )}
+      >
+        <span className="sr-only">{`${property.label}: `}</span>
+        <DatabaseViewValue
+          property={property}
+          value={value}
+          density={place === "row" ? "compact" : "full"}
+          look={look.chips}
+        />
+      </span>
+    );
+  }
 
   if (property.type === "checkbox") {
     return (

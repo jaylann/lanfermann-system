@@ -9,6 +9,7 @@ import type {
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
 
@@ -99,7 +100,31 @@ export type DatabaseViewState = {
   announce: (text: string) => void;
   look: DatabaseViewLook;
   loading: boolean;
+  /** What people may do beside changing values, every ability spelled out. */
+  can: Required<DatabaseViewAbilities>;
 };
+
+/** Every ability allowed: a view of records the page makes, names and erases here. */
+export const allAbilities: Required<DatabaseViewAbilities> = {
+  create: true,
+  rename: true,
+  duplicate: true,
+  delete: true,
+  reorder: true,
+};
+
+/**
+ * Whether a record may change its place in a group: not where the view is sorted (the sort
+ * decides) nor where the page keeps no order.
+ */
+export function ordersByHand(view: DatabaseViewConfig, can: Required<DatabaseViewAbilities>) {
+  return !view.sort && can.reorder;
+}
+
+/** Whether records may move between the groups of a view: not where its property is read only. */
+export function movesBetweenGroups(groupProperty: DatabaseProperty | undefined): boolean {
+  return groupProperty !== undefined && !groupProperty.readOnly;
+}
 
 export const DatabaseViewContext = createContext<DatabaseViewState | null>(null);
 
