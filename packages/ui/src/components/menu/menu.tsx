@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { Delete02Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
@@ -75,12 +76,35 @@ type WithIcon = { icon?: IconSvgElement };
 
 type WithTone = {
   /**
-   * `danger` for a row that destroys something ("Löschen", "In den Papierkorb"): its words and
-   * symbol take the danger colour and its highlight the danger wash. Put it last, under a
+   * `danger` for a row that destroys something ("Veröffentlichung zurücknehmen …"; one that
+   * removes something is a `remove` row, which brings the tone itself): its words and symbol
+   * take the danger colour and its highlight the danger wash. Put it last, under a
    * `MenuSeparator`, and name what it does; the colour alone says nothing.
    */
   tone?: "neutral" | "danger";
 };
+
+type WithRemove = {
+  /**
+   * The row removes something ("Löschen", "In den Papierkorb", "Endgültig löschen"): it wears the
+   * trash symbol and the danger tone, the same in every menu, in place of `icon` and `tone`,
+   * which it outweighs. Put it last, in a group of its own, and name what it does.
+   */
+  remove?: boolean;
+};
+
+/**
+ * The symbol and tone a row is drawn with: a remove row's trash symbol and danger tone, which
+ * outweigh its own, or else its own. A list that builds every row the same way may then pass
+ * `remove` for one of them and an `icon` for all.
+ */
+export function rowLook({
+  icon,
+  tone,
+  remove,
+}: WithIcon & WithTone & WithRemove): WithIcon & WithTone {
+  return remove === true ? { icon: Delete02Icon, tone: "danger" } : { icon, tone };
+}
 
 // The danger row on top of `listItem`: the colour in every state but disabled, and the wash in
 // place of the grey highlight. Forced colours keep the system's highlight of `listItem`: the
@@ -127,23 +151,28 @@ function RowIcon({ icon }: WithIcon) {
   ) : null;
 }
 
-/** An action. A row that does what keys on the page do shows them at its end (`shortcut`). */
+/**
+ * An action. A row that does what keys on the page do shows them at its end (`shortcut`); a row
+ * that removes something is a `remove` row.
+ */
 export function MenuItem({
   className,
   icon,
   tone,
+  remove,
   shortcut,
   children,
   ...props
-}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithShortcut) {
+}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithRemove & WithShortcut) {
+  const look = rowLook({ icon, tone, remove });
   return (
     <MenuPrimitive.Item
       data-slot="menu-item"
-      data-tone={tone === "danger" ? "danger" : undefined}
+      data-tone={look.tone === "danger" ? "danger" : undefined}
       className={mergeClassName(["group", listItem, dangerRow], className)}
       {...props}
     >
-      <RowIcon icon={icon} />
+      <RowIcon icon={look.icon} />
       {children}
       <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.Item>

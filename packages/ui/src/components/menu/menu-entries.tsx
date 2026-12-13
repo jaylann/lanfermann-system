@@ -51,10 +51,17 @@ export interface MenuItemEntry<Id extends string = string> extends MenuEntryBase
    */
   shortcut?: string;
   /**
-   * `danger` for the row that destroys something ("Löschen", "In den Papierkorb"). Put it last,
-   * in a group of its own, and name what it does; the colour alone says nothing.
+   * `danger` for the row that destroys something ("Veröffentlichung zurücknehmen …"); one that
+   * removes something is a `remove` row. Put it last, in a group of its own, and name what it
+   * does; the colour alone says nothing.
    */
   tone?: "neutral" | "danger";
+  /**
+   * The row removes something ("Löschen", "In den Papierkorb"): the trash symbol and the danger
+   * tone, in place of `icon` and `tone`, as `MenuItem`'s `remove` draws it. A list that gives
+   * every entry its `icon` passes `remove: id === "delete"`. Put it last, in a group of its own.
+   */
+  remove?: boolean;
 }
 
 /**
@@ -127,8 +134,9 @@ const touchOnlyClass = "pointer-fine:hidden";
 
 /**
  * The rows of a menu from a list of entries, in order, with a rule between groups: a row ends
- * with its keys, a destructive one takes the danger tone, a refused one says why under its
- * words, and a submenu shows its current answer. Inside a `MenuContent` or a
+ * with its keys, a destructive one takes the danger tone, one that removes something the trash
+ * symbol as well, a refused one says why under its words, and a submenu shows its current
+ * answer. Inside a `MenuContent` or a
  * `ContextMenuContent`, alone or after rows of their own. `onSelect` hears the row chosen.
  *
  * When the sheet opens inside something that answers a click (a table row, a tile), spread
@@ -203,6 +211,7 @@ function EntryRow<Id extends string>({
     <MenuItem
       {...shared}
       tone={entry.tone}
+      remove={entry.remove}
       shortcut={entry.shortcut === "" ? undefined : entry.shortcut}
       onClick={shared.disabled ? undefined : () => onSelect(entry.id)}
     >
