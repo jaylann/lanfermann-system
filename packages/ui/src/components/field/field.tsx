@@ -85,7 +85,7 @@ function OptionalNote() {
  * the `Field`. A row too narrow for the label on one line beside the control puts the control
  * under the label, at the start.
  *
- * Holds a `FieldLabel` first and one control last. Another width for the control is set on the
+ * Holds a `FieldLabel` and one control after it. Another width for the control is set on the
  * row (`[--field-control:14rem]`), as the row sizes whatever control it holds. A `Switch` stays
  * at the end at its own size however long the label, which wraps beside it instead.
  */

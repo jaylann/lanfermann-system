@@ -163,7 +163,7 @@ export const Optional: Story = {
 /** The settings of a step, as the hub's workflow editor lists them: one `FieldRow` per field. */
 function StepSettings({ invalid = false }: { invalid?: boolean }) {
   return (
-    <Card className="w-[26rem] max-w-full">
+    <Card className="w-[26rem] max-w-[calc(100vw-2rem)]">
       <CardBar>
         <Heading level={2} size="label">
           Antwort entwerfen

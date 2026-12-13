@@ -16,7 +16,8 @@ import {
   inlineFieldLabel,
   inlineFieldRow,
 } from "@/internal/field-layout";
-import { hasError, RequiredFieldError } from "@/internal/required-field-error";
+import { hasError } from "@/internal/field-message";
+import { RequiredFieldError } from "@/internal/required-field-error";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
 

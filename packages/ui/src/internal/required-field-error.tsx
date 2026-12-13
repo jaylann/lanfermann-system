@@ -4,6 +4,7 @@ import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { ReactNode } from "react";
 
 import { FieldError } from "@/components/field/field";
+import { hasError } from "@/internal/field-message";
 
 /**
  * The one error line of a field of a form that is one part (`SelectField`, `TextField`): what
@@ -40,12 +41,4 @@ export function RequiredFieldError({
       </FieldPrimitive.Validity>
     </>
   );
-}
-
-/**
- * Whether a field was given a message of its own to show: not nothing, `false` or an empty
- * string. The field is then invalid (`Field invalid`) and its line says the message.
- */
-export function hasError(error: ReactNode): boolean {
-  return error !== undefined && error !== null && error !== false && error !== "";
 }

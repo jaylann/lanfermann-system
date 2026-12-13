@@ -82,10 +82,10 @@ describe("a field row", () => {
     expect(row).toContain("[--field-control:10rem]");
     expect(row).toContain("*:data-[slot=field-label]:flex-auto");
     expect(row).toContain(
-      "[&amp;&gt;:last-child:not([data-slot=field-label],[data-slot=switch])]:w-(--field-control)",
+      "[&amp;&gt;:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[aria-hidden=true])]:w-(--field-control)",
     );
-    // The control is the row's last child, after the hidden note.
-    expect(html).toMatch(/data-slot="field-optional-note"[\s\S]*data-slot="input"[^>]*>\s*<\/div>/);
+    // The hidden note stands between label and control, absolutely placed.
+    expect(html).toMatch(/data-slot="field-optional-note"[\s\S]*data-slot="input"/);
   });
 
   it("takes the caller's classes, such as another width for its control", () => {
