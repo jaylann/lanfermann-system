@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/jaylann/lanfermann-system/compare/v0.19.0...v0.19.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ui:** play an AudioPlayer on after it reloads an expired source ([#244](https://github.com/jaylann/lanfermann-system/issues/244)) ([b13035f](https://github.com/jaylann/lanfermann-system/commit/b13035f755d5ba1cad405cb5f493008fb8be0460))
+
 ## [0.19.0](https://github.com/jaylann/lanfermann-system/compare/v0.18.0...v0.19.0) (2026-12-13)
 
 
