@@ -176,6 +176,8 @@ const pairs: [string, string, number][] = [
   ["text", "surface-quiet", TEXT],
   ["text-muted", "surface-quiet", TEXT],
   ["text", "raised", TEXT],
+  // A symbol on a raised plate (a raised `IconTile`, a menu's `Tile`): decoration, a mark.
+  ["text-muted", "raised", MARK],
   ["text", "raised-pressed", TEXT],
   ["text", "sheet", TEXT],
   ["text-muted", "sheet", TEXT],
