@@ -3,14 +3,14 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
-const plate = "flex shrink-0 items-center justify-center text-fg-muted";
+const plate = "flex shrink-0 items-center justify-center";
 
 /**
  * The flat face. Its edge is a ring, which forced colours drop with every shadow: there a border
  * stands in for it, inside the plate's size.
  */
 const flat =
-  "bg-surface inset-ring inset-ring-hairline forced-colors:border forced-colors:border-[CanvasText]";
+  "bg-surface text-fg-muted inset-ring inset-ring-hairline forced-colors:border forced-colors:border-[CanvasText]";
 
 /**
  * The flat plate as class names, shared with `EmptyMedia` so the two stay one cut. No
@@ -29,7 +29,7 @@ const iconTileVariants = cva(plate, {
       // A fitting's face: the light, edge and shadow of a secondary button, in its colour on
       // every ground and in the dark. `depth-raised` keeps a `ButtonBorder` outline in forced
       // colours.
-      raised: "bg-raised depth-raised",
+      raised: "bg-raised depth-raised text-fg-muted",
     },
     size: { md: iconTile.md, sm: iconTile.sm },
   },

@@ -67,7 +67,7 @@ export const Sizes: Story = {
  * row is the plug's face, the open pick beside `depth-raised`.
  */
 export const Variants: Story = {
-  parameters: { visual: { viewport: { width: 280, height: 200 } } },
+  parameters: { visual: { viewport: { width: 320, height: 200 } } },
   render: () => (
     <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
       {(["flat", "raised"] as const).map((variant) => (
@@ -83,7 +83,7 @@ export const Variants: Story = {
       ))}
       {/* The open pick (DESIGN.md, Decisions, "Raised icon tile"): the plug's face, a raised
           part that stays put, without the ambient shadow. Gone once it is decided. */}
-      <span>Plug</span>
+      <span>Zur Wahl: Plug</span>
       <IconTile variant="raised" className="depth-plug">
         <Icon icon={GithubIcon} size={20} />
       </IconTile>
