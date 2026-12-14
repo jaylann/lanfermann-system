@@ -1,7 +1,7 @@
-import { Delete02Icon, RestoreBinIcon } from "@hugeicons/core-free-icons";
+import { RestoreBinIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import {
@@ -10,7 +10,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/context-menu/context-menu";
 import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
-import { MenuItem } from "@/components/menu/menu";
+import { MenuItem, MenuSeparator } from "@/components/menu/menu";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
 import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
@@ -91,19 +91,28 @@ const TRASH: (StoryEntry & { folder?: boolean })[] = [
   { ...FILES[7]!, meta: "18,2 MB · gelöscht 9.11." },
 ];
 
-/** One deleted file or folder, whose menu brings it back or deletes it for good. */
+/**
+ * One deleted file or folder, whose menu brings it back or deletes it for good. It takes the focus
+ * (`tabIndex={0}`), so the context-menu key or Shift+F10 opens the menu from the keyboard.
+ */
 function Deleted({ entry }: { entry: (typeof TRASH)[number] }) {
   const { id: _id, folder, ...shown } = entry;
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        render={<FileTile variant={folder ? "folder" : "file"} selectable={false} {...shown} />}
+        render={
+          <FileTile
+            variant={folder ? "folder" : "file"}
+            selectable={false}
+            tabIndex={0}
+            {...shown}
+          />
+        }
       />
       <ContextMenuContent>
         <MenuItem icon={RestoreBinIcon}>Wiederherstellen</MenuItem>
-        <MenuItem icon={Delete02Icon} tone="danger">
-          Endgültig löschen
-        </MenuItem>
+        <MenuSeparator />
+        <MenuItem remove>Endgültig löschen</MenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -134,7 +143,10 @@ export const NotSelectable: Story = {
   ),
 };
 
-/** As a test: pointed at, a tile nothing is chosen from shows no mark and no chosen edge. */
+/**
+ * As a test: pointed at, a tile nothing is chosen from shows no mark and no chosen edge; the
+ * keyboard reaches it, and a right-click on it opens its menu.
+ */
 export const NotSelectablePointed: Story = {
   render: () => (
     <FileGrid aria-label="Papierkorb">
@@ -154,6 +166,14 @@ export const NotSelectablePointed: Story = {
     await expect(canvasElement.querySelector("[data-selection-toggle]")).toBeNull();
     await expect(tile).not.toHaveAttribute("aria-selected");
     await expect(tile).not.toHaveAttribute("data-selected");
+
+    await userEvent.tab();
+    await expect(tile).toHaveFocus();
+    await userEvent.pointer({ keys: "[MouseRight]", target: tile });
+    const body = within(canvasElement.ownerDocument.body);
+    const restore = await body.findByRole("menuitem", { name: "Wiederherstellen" });
+    await waitFor(() => expect(restore).toBeVisible());
+    await userEvent.keyboard("{Escape}");
   },
 };
 

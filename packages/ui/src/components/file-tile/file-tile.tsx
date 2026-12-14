@@ -296,8 +296,10 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * Its menu is a `ContextMenu` whose trigger renders the tile (`render={<FileTile … />}`): the
  * tile takes the trigger's ref and handlers on its own element, and shows its mark while the
  * menu is open. Choose the tile when its menu opens, as a file manager does. In a grid nothing is
- * chosen from (`selectable={false}`, a trash) the tile has no mark and a press on it opens its
- * menu: a `Menu` or `ContextMenu` whose trigger renders the tile, as above.
+ * chosen from (`selectable={false}`, a trash) the tile has no mark, and a right-click or a long
+ * press opens its menu (`ContextMenu`, as above). Give it `tabIndex={0}` there, so the keyboard
+ * reaches it and opens the menu with the context-menu key or Shift+F10. Not a `Menu`: its
+ * trigger makes the tile a button, which is no row of the grid.
  * Word the facts as a file manager would: the size, then when it changed, „84 KB · gestern“.
  */
 export function FileTile({
