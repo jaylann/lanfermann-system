@@ -9,7 +9,6 @@ import {
   monthNames,
   monthNumber,
   monthOf,
-  monthOutside,
   monthsAsDays,
   monthsOf,
 } from "@/internal/iso-month";
@@ -39,19 +38,19 @@ export type MonthCalendarProps = {
   today?: string;
 };
 
+/** A year's months: four to a row, three rows from the top of the grid, rows in `--v`. */
 const MONTHS: SelectionGrid = {
   columns: MONTH_COLUMNS,
   rowPitch: "--v",
   cell: '[data-slot="calendar-month"]',
+  face: "auto-rows-(--calendar-cell) grid-cols-[repeat(4,var(--month-width))]",
+  stand: {
+    "--selection-top": "calc(-1 * var(--room))",
+    "--selection-columns": String(MONTH_COLUMNS),
+    "--selection-rows": "3",
+    "--selection-row-pitch": "var(--v)",
+  },
 };
-
-/** Where the selection stands over a year's months, which begin at the top of the grid. */
-const monthsSelection = {
-  "--selection-top": "calc(-1 * var(--room))",
-  "--selection-columns": String(MONTH_COLUMNS),
-  "--selection-rows": "3",
-  "--selection-row-pitch": "var(--v)",
-} as const;
 
 /**
  * A year of months to pick from: the year with a key back and one on, and twelve months, four
@@ -108,12 +107,17 @@ function MonthGrid({
   const root = useRef<HTMLDivElement>(null);
   const focusAfter = useRef(false);
 
-  const off = (count: number) => monthOutside(fromMonthNumber(count), min, max);
+  // The first and the last month the limits reach into: those outside them are wholly outside
+  // (`monthOutside`), and no more than two numbers to compare per month.
+  const lowest = min ? monthOf(min) : undefined;
+  const highest = max ? monthOf(max) : undefined;
+  const off = (count: number) =>
+    (lowest !== undefined && count < monthNumber(lowest)) ||
+    (highest !== undefined && count > monthNumber(highest));
   const chosen = monthsOf(value);
-  const other = aim ?? anchor;
   const selected =
-    anchor !== undefined && other !== undefined
-      ? { from: Math.min(anchor, other), to: Math.max(anchor, other) }
+    anchor !== undefined
+      ? { from: Math.min(anchor, aim ?? anchor), to: Math.max(anchor, aim ?? anchor) }
       : chosen && { from: monthNumber(chosen.from), to: monthNumber(chosen.to) };
   const place =
     selected && monthsInGrid(year, fromMonthNumber(selected.from), fromMonthNumber(selected.to));
@@ -134,12 +138,11 @@ function MonthGrid({
     root.current?.querySelector<HTMLElement>(`[data-month="${active}"]`)?.focus();
   }, [active]);
 
-  /** Moves the keys' month to `count`, into its year, and the focus with it. */
+  /** Moves the keys' month to `count`, into its year, and the focus with it (`onFocus` aims). */
   const moveTo = (count: number) => {
     focusAfter.current = true;
     setActive(count);
     setYear(fromMonthNumber(count).year);
-    if (anchor !== undefined) setAim(count);
   };
 
   /** The first month from `from` on, `step` at a time, that can be chosen; within ten years. */
@@ -174,11 +177,12 @@ function MonthGrid({
       case "End":
         target = nearest(at - column + MONTH_COLUMNS - 1, -1);
         break;
+      // A year on, or as far towards it as the limits go.
       case "PageUp":
-        target = off(at - 12) ? nearest(at - 12, 1) : at - 12;
+        target = nearest(at - 12, 1);
         break;
       case "PageDown":
-        target = off(at + 12) ? nearest(at + 12, -1) : at + 12;
+        target = nearest(at + 12, -1);
         break;
       default:
         return;
@@ -196,7 +200,6 @@ function MonthGrid({
     }
     if (anchor === undefined) {
       setAnchor(count);
-      setAim(undefined);
       onValueChange(monthsAsDays(month, month), false);
       return;
     }
@@ -205,10 +208,8 @@ function MonthGrid({
     onValueChange(monthsAsDays(fromMonthNumber(anchor), month), true);
   };
 
-  const yearBefore = first - 1;
-  const yearAfter = first + 12;
-  const noYearBefore = off(yearBefore) && nearest(yearBefore, -1) === undefined;
-  const noYearAfter = off(yearAfter) && nearest(yearAfter, 1) === undefined;
+  const noYearBefore = lowest !== undefined && first - 1 < monthNumber(lowest);
+  const noYearAfter = highest !== undefined && first + 12 > monthNumber(highest);
   const turn = (step: -1 | 1) => setYear((shown) => shown + step);
 
   return (
@@ -254,20 +255,18 @@ function MonthGrid({
         </div>
         <div className="relative">
           {/* A new year is a new grid: the selection is drawn there, it does not travel to it. */}
-          <SelectionShape key={year} place={place} grid={MONTHS} style={monthsSelection}>
-            <span className="absolute top-(--room) left-(--room) grid auto-rows-(--calendar-cell) grid-cols-[repeat(4,var(--month-width))] gap-(--calendar-gap) text-control text-on-accent select-none forced-colors:text-[HighlightText]">
-              {months.map((count) => (
-                <span
-                  key={count}
-                  className={cn(
-                    "relative flex items-center justify-center",
-                    count === current && ["font-semibold", ringOnSelection],
-                  )}
-                >
-                  {names[count - first]}
-                </span>
-              ))}
-            </span>
+          <SelectionShape key={year} place={place} grid={MONTHS}>
+            {months.map((count) => (
+              <span
+                key={count}
+                className={cn(
+                  "relative flex items-center justify-center",
+                  count === current && ["font-semibold", ringOnSelection],
+                )}
+              >
+                {names[count - first]}
+              </span>
+            ))}
           </SelectionShape>
           <div
             role="grid"

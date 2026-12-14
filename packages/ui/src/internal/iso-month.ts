@@ -8,6 +8,7 @@
  * Pure data and functions: no "use client", safe to test without a browser.
  */
 
+import { dateFormatter } from "@/lib/format";
 import { type Locale, localeTags } from "@/locale/messages";
 
 import { type IsoRange, type LimitWords, parseIsoDate, rangeCuts, toIsoDate } from "./iso-date";
@@ -31,12 +32,10 @@ export function monthOf(iso: string): YearMonth | undefined {
 }
 
 /** The first day of a month, as an ISO date. */
-export const firstDayOf = ({ year, month }: YearMonth): string =>
-  toIsoDate(new Date(year, month, 1));
+const firstDayOf = ({ year, month }: YearMonth): string => toIsoDate(new Date(year, month, 1));
 
 /** The last day of a month, as an ISO date. */
-export const lastDayOf = ({ year, month }: YearMonth): string =>
-  toIsoDate(new Date(year, month + 1, 0));
+const lastDayOf = ({ year, month }: YearMonth): string => toIsoDate(new Date(year, month + 1, 0));
 
 /** The days of the months from `from` to `to`, both whole: the value of a field of months. */
 export function monthsAsDays(from: YearMonth, to: YearMonth): IsoRange {
@@ -100,7 +99,7 @@ export function monthNames(locale: Locale): readonly string[] {
   if (known) return known;
   // Beside a year, as the field writes it: on its own a German month is written without its
   // dot („Sep“), which is not how it reads in a date.
-  const format = new Intl.DateTimeFormat(localeTags[locale], { month: "short", year: "numeric" });
+  const format = dateFormatter(localeTags[locale], { month: "short", year: "numeric" });
   const names = Array.from(
     { length: 12 },
     (_, month) =>
@@ -151,8 +150,8 @@ const typedNames = new Map<Locale, Map<string, number>>();
 function monthsByName(locale: Locale): Map<string, number> {
   const known = typedNames.get(locale);
   if (known) return known;
-  const long = new Intl.DateTimeFormat(localeTags[locale], { month: "long" });
-  const alone = new Intl.DateTimeFormat(localeTags[locale], { month: "short" });
+  const long = dateFormatter(localeTags[locale], { month: "long" });
+  const alone = dateFormatter(localeTags[locale], { month: "short" });
   const names = new Map<string, number>();
   monthNames(locale).forEach((name, month) => {
     const date = new Date(2026, month, 1);

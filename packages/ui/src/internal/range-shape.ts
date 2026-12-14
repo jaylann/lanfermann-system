@@ -26,6 +26,7 @@
  * Pure data and functions: no "use client", safe to test without a browser.
  */
 import { weekdayIndex } from "@/internal/iso-date";
+import { monthNumber, type YearMonth } from "@/internal/iso-month";
 
 /** A length as a sum: so many pitches, gaps, radii and pixels. */
 export type Length = { u: number; g: number; r: number; px: number };
@@ -336,16 +337,36 @@ export function gridDays(month: Date): Date[] {
  * before the 1st and shows six weeks; a range that begins before it or goes on after it is cut
  * at its edge. `undefined` if none of the range is in the grid.
  */
-export function rangeInGrid(
-  month: Date,
-  from: Date,
-  to: Date,
-): { first: number; last: number; top: number; rows: number } | undefined {
-  const begin = Math.max(0, daysBetween(gridStart(month), from));
-  const finish = Math.min(41, daysBetween(gridStart(month), to));
-  if (begin > finish) return undefined;
-  const top = Math.floor(begin / 7);
-  return { first: begin % 7, last: finish % 7, top, rows: Math.floor(finish / 7) - top + 1 };
+export function rangeInGrid(month: Date, from: Date, to: Date): GridPlace | undefined {
+  return placeInGrid(daysBetween(gridStart(month), from), daysBetween(gridStart(month), to), 42, 7);
+}
+
+/**
+ * Where a selection stands in a grid: the columns of its first and last cell, the row of the
+ * first, and how many rows it touches.
+ */
+export type GridPlace = { first: number; last: number; top: number; rows: number };
+
+/**
+ * The place of the cells `begin` to `finish` (counted from the grid's first cell, either may
+ * lie outside it) in a grid of `cells`, `columns` to a row, cut at its edges.
+ */
+function placeInGrid(
+  begin: number,
+  finish: number,
+  cells: number,
+  columns: number,
+): GridPlace | undefined {
+  const from = Math.max(0, begin);
+  const to = Math.min(cells - 1, finish);
+  if (from > to) return undefined;
+  const top = Math.floor(from / columns);
+  return {
+    first: from % columns,
+    last: to % columns,
+    top,
+    rows: Math.floor(to / columns) - top + 1,
+  };
 }
 
 /** The months a year's grid shows: twelve, four to a row. */
@@ -357,19 +378,7 @@ export const MONTH_COLUMNS = 4;
  * touches. A range that begins before the year or goes on after it is cut at its edge.
  * `undefined` if none of it is in that year. Months count from 0 (January) as `Date` does.
  */
-export function monthsInGrid(
-  year: number,
-  from: { year: number; month: number },
-  to: { year: number; month: number },
-): { first: number; last: number; top: number; rows: number } | undefined {
-  const begin = Math.max(0, (from.year - year) * 12 + from.month);
-  const finish = Math.min(11, (to.year - year) * 12 + to.month);
-  if (begin > finish) return undefined;
-  const top = Math.floor(begin / MONTH_COLUMNS);
-  return {
-    first: begin % MONTH_COLUMNS,
-    last: finish % MONTH_COLUMNS,
-    top,
-    rows: Math.floor(finish / MONTH_COLUMNS) - top + 1,
-  };
+export function monthsInGrid(year: number, from: YearMonth, to: YearMonth): GridPlace | undefined {
+  const january = monthNumber({ year, month: 0 });
+  return placeInGrid(monthNumber(from) - january, monthNumber(to) - january, 12, MONTH_COLUMNS);
 }

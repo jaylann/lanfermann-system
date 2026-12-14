@@ -162,6 +162,9 @@ export type DateRangeFieldProps = Omit<
 
 type End = { date: string; time: string };
 
+/** What a field's text is read as: a preset's name, one month, months, moments or days. */
+type TextKind = "preset" | "month" | "months" | "moments" | "days";
+
 /** Both ends as they are stored: with their times, in order, or as days only. */
 function settle(from: End, to: End, time: boolean): DateRange {
   if (!time) return { from: from.date, to: to.date };
@@ -247,26 +250,47 @@ export function DateRangeField({
   /** What a preset is called: as `lastDays` counts it, in the field's language, or its label. */
   const nameOf = (preset: DateRangePreset) =>
     preset.days === undefined ? preset.label : words.lastDays(preset.days);
-  const example = alone
-    ? presets?.[0]
-      ? nameOf(presets[0])
-      : ""
+  // What the text is read as, which decides the example the field gives and the message for
+  // text it cannot read.
+  const reads: TextKind = alone
+    ? "preset"
     : months
       ? singleMonth
-        ? exampleMonth(locale)
-        : exampleMonthRange(locale)
+        ? "month"
+        : "months"
       : withTime
-        ? exampleTimedRange(locale, hourCycle)
-        : exampleRange(locale);
-  const invalid = alone
-    ? (labels?.invalidPreset ?? words.invalidPreset)
-    : months
-      ? singleMonth
-        ? (labels?.invalidMonth ?? words.invalidMonth)
-        : (labels?.invalidMonths ?? words.invalidMonths)
-      : withTime
-        ? (labels?.invalidWithTime ?? words.invalidWithTime)
-        : (labels?.invalid ?? words.invalid);
+        ? "moments"
+        : "days";
+  const { example, invalid } = ((): { example: string; invalid: Wording<[string]> } => {
+    switch (reads) {
+      case "preset":
+        return {
+          example: presets?.[0] ? nameOf(presets[0]) : "",
+          invalid: labels?.invalidPreset ?? words.invalidPreset,
+        };
+      case "month":
+        return {
+          example: exampleMonth(locale),
+          invalid: labels?.invalidMonth ?? words.invalidMonth,
+        };
+      case "months":
+        return {
+          example: exampleMonthRange(locale),
+          invalid: labels?.invalidMonths ?? words.invalidMonths,
+        };
+      case "moments":
+        return {
+          example: exampleTimedRange(locale, hourCycle),
+          invalid: labels?.invalidWithTime ?? words.invalidWithTime,
+        };
+      case "days":
+        return { example: exampleRange(locale), invalid: labels?.invalid ?? words.invalid };
+      default: {
+        const never: never = reads;
+        return never;
+      }
+    }
+  })();
   // A preset is named in the field (Justin, 2026-11-21); a booking's times are not in a name.
   const named = !withTime;
   /** The range as the field writes it: a preset's name, or its two ends (its months). */

@@ -12,6 +12,7 @@ import {
 import { toIsoDate } from "@/internal/iso-date";
 import {
   gridDays,
+  type GridPlace,
   type GridSizes,
   pixelPoints,
   polygonPoints,
@@ -40,9 +41,21 @@ export type SelectionGrid = {
   rowPitch: string;
   /** The cells, as the motion measures them when it begins. */
   cell: string;
+  /** How the labels on the shape are laid out, as the cells are: the grid's tracks. */
+  face: string;
+  /**
+   * Where the shape stands, where it is not over a month's days: `--selection-top`,
+   * `--selection-columns`, `--selection-rows` and `--selection-row-pitch` (`calendar.css`).
+   */
+  stand?: Readonly<Record<`--selection-${string}`, string>>;
 };
 
-const DAYS: SelectionGrid = { columns: 7, rowPitch: "--u", cell: '[data-slot="calendar-day"]' };
+const DAYS: SelectionGrid = {
+  columns: 7,
+  rowPitch: "--u",
+  cell: '[data-slot="calendar-day"]',
+  face: "grid-cols-[repeat(7,var(--calendar-cell))]",
+};
 
 /** The shape at rest, in the calendar's own units: nothing measured, right on a server too. */
 function atRestDrawing({ top, first, bottom, last }: Span, grid: SelectionGrid): Drawing {
@@ -217,23 +230,21 @@ export function CalendarSelection({
   const place = chosen ? rangeInGrid(month, chosen.from, chosen.to) : undefined;
   return (
     <SelectionShape place={place} grid={DAYS}>
-      <span className="absolute top-(--room) left-(--room) grid grid-cols-[repeat(7,var(--calendar-cell))] gap-(--calendar-gap) text-control text-on-accent select-none forced-colors:text-[HighlightText]">
-        {gridDays(month).map((date) => {
-          const iso = toIsoDate(date);
-          return (
-            <span
-              key={iso}
-              className={cn(
-                "relative flex size-(--calendar-cell) items-center justify-center",
-                date.getMonth() !== month.getMonth() && "opacity-70",
-                iso === today && ["font-semibold", ringOnSelection],
-              )}
-            >
-              {date.getDate()}
-            </span>
-          );
-        })}
-      </span>
+      {gridDays(month).map((date) => {
+        const iso = toIsoDate(date);
+        return (
+          <span
+            key={iso}
+            className={cn(
+              "relative flex size-(--calendar-cell) items-center justify-center",
+              date.getMonth() !== month.getMonth() && "opacity-70",
+              iso === today && ["font-semibold", ringOnSelection],
+            )}
+          >
+            {date.getDate()}
+          </span>
+        );
+      })}
     </SelectionShape>
   );
 }
@@ -246,16 +257,10 @@ export function CalendarSelection({
 export function SelectionShape({
   place,
   grid,
-  style,
   children,
 }: {
-  place: { first: number; last: number; top: number; rows: number } | undefined;
+  place: GridPlace | undefined;
   grid: SelectionGrid;
-  /**
-   * Where a grid other than a month's days stands: `--selection-top`, `--selection-columns`,
-   * `--selection-rows` and `--selection-row-pitch` (`calendar.css`).
-   */
-  style?: Readonly<Record<`--selection-${string}`, string>>;
   children: ReactNode;
 }) {
   const span = place && { ...place, bottom: place.top + place.rows - 1 };
@@ -273,7 +278,7 @@ export function SelectionShape({
       className="calendar-selection z-[1] depth-tone-accent"
       style={
         {
-          ...style,
+          ...grid.stand,
           "--room": `${ROOM}px`,
           ...(initial && {
             "--shape": initial.shape,
@@ -288,7 +293,16 @@ export function SelectionShape({
       }
     >
       <span data-layer="edge" />
-      <span data-layer="face">{children}</span>
+      <span data-layer="face">
+        <span
+          className={cn(
+            "absolute top-(--room) left-(--room) grid gap-(--calendar-gap) text-control text-on-accent select-none forced-colors:text-[HighlightText]",
+            grid.face,
+          )}
+        >
+          {children}
+        </span>
+      </span>
       <span data-layer="light" />
       <span data-layer="shade" />
     </span>

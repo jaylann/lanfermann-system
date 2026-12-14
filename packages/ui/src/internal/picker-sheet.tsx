@@ -78,7 +78,7 @@ export type PickerSheetState = {
  * What the focus goes to in the sheet: the day the calendar's keys start from, else the month a
  * grid of months starts from, else the chosen preset where the presets stand alone.
  */
-const chosenDay = (sheet: HTMLElement | null) =>
+const firstFocus = (sheet: HTMLElement | null) =>
   sheet?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ??
   sheet?.querySelector<HTMLElement>('[data-slot="calendar-month"][tabindex="0"]') ??
   sheet?.querySelector<HTMLElement>('[data-slot="date-range-field-preset"][aria-pressed="true"]') ??
@@ -157,7 +157,7 @@ export function usePickerSheet({
       details.cancel();
       if (details.trigger instanceof HTMLElement) setTrigger(details.trigger);
       setOpening("button");
-      chosenDay(sheet)?.focus();
+      firstFocus(sheet)?.focus();
       return;
     }
     shut();
@@ -176,7 +176,7 @@ export function usePickerSheet({
         if (open) {
           setInput(event.currentTarget);
           setOpening("key");
-          chosenDay(sheet)?.focus();
+          firstFocus(sheet)?.focus();
         } else {
           show("key", event.currentTarget);
         }
@@ -251,7 +251,7 @@ export function PickerSheet({
       aria-label={label}
       className="w-auto p-3"
       ref={holdSheet}
-      initialFocus={() => (opening === "press" ? false : (chosenDay(popup.current) ?? true))}
+      initialFocus={() => (opening === "press" ? false : (firstFocus(popup.current) ?? true))}
       // Only while the focus is still in the sheet, or has fallen to the page: a press on
       // something else that takes the focus keeps it there.
       finalFocus={() => {
