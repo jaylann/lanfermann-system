@@ -741,6 +741,7 @@ export {
   type SearchDockOpenReason,
   type SearchDockProps,
   type SearchDockRecent,
+  type SearchDockThumb,
   type SearchDockToken,
   type SearchDockValue,
   type SearchDockWords,

@@ -67,6 +67,7 @@ export type {
   SearchDockFilterOption,
   SearchDockItem,
   SearchDockRecent,
+  SearchDockThumb,
   SearchDockToken,
   SearchDockValue,
 } from "./search-dock-query";
@@ -1049,13 +1050,19 @@ function SuggestionRow({
     >
       {thumb ? (
         <FileThumb
-          {...thumb}
+          kind={thumb.kind}
+          src={thumb.src}
+          name={thumb.name}
+          type={thumb.type}
           size="sm"
           fit="cover"
           selectable={false}
           // Centred on the symbols' column, over the row's padding and the gap, so its label
-          // starts where every other row's does and the row keeps its height.
-          className="-mx-1"
+          // starts where every other row's does and the row keeps its height. In forced colours
+          // a highlighted row paints its own colours (`listItem`) and its symbol turns
+          // HighlightText, which the well's authored colour would hide: the well goes there, so
+          // the symbol stands on Highlight as the other rows' symbols do.
+          className="-mx-1 forced-colors:in-data-highlighted:**:data-[slot=file-thumb-picture]:bg-transparent"
         />
       ) : icon ? (
         <Icon

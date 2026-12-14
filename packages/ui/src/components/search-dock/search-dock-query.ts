@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react";
 
-import type { FileSymbolKind } from "@/components/file-kind-symbol/file-kind-symbol";
+import type { FileThumbProps } from "@/components/file-thumb/file-thumb";
 import type { IconSvgElement } from "@/components/icon/icon";
 
 /**
@@ -48,6 +48,12 @@ export type SearchDockFilter = {
 /** A search that was made before, as the caller keeps it (from `onSubmit`). */
 export type SearchDockRecent = SearchDockValue & { id: string };
 
+/**
+ * The picture of a suggestion (`SearchDockItem.thumb`): what a `FileThumb` needs to draw a file.
+ * Only these four fields reach the page, so a file's own record can be passed whole.
+ */
+export type SearchDockThumb = Pick<FileThumbProps, "kind" | "src" | "name" | "type">;
+
 /** Something the search found that can be gone to at once: a row of the list. */
 export type SearchDockItem = {
   value: string;
@@ -63,7 +69,7 @@ export type SearchDockItem = {
    * the well, and so does one whose picture does not load. Drawn as a `FileThumb` at 24px, which
    * fills its square; with it, `icon` is not shown.
    */
-  thumb?: { kind: FileSymbolKind; src?: string; name?: string; type?: string };
+  thumb?: SearchDockThumb;
   /** A quieter fact at the row's end. */
   detail?: ReactNode;
   /** What Enter does with it, shown on the row while it is highlighted: „Öffnen“. */
