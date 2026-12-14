@@ -7,7 +7,7 @@ import {
   SidebarRight01Icon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import {
@@ -43,8 +43,18 @@ import {
   shownProperties,
   stepTarget,
 } from "./model";
-import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
+import {
+  DraftField,
+  GroupName,
+  ItemMark,
+  nonModal,
+  sectionName,
+  UnreadMark,
+  UnreadWord,
+  useViewSelection,
+} from "./parts";
 import { PropertyEditor } from "./property-editor";
+import { RowActionKeys } from "./row-actions";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
@@ -336,7 +346,7 @@ function ListGroup({
   left,
   onMoveKey,
 }: ListGroupProps) {
-  const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
+  const { draft, setDraft, can, marksUnread } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -370,6 +380,7 @@ function ListGroup({
         className={cn(subgrid, "min-h-(--control-lg) items-center rounded-md bg-hover px-2")}
       >
         <div role="gridcell" className="col-span-full flex min-w-0 items-center gap-2.5">
+          <UnreadMark unread={false} className="-me-1" />
           <span aria-hidden className="size-(--check-size) shrink-0" />
           <DraftField
             section={section.key}
@@ -452,7 +463,11 @@ function ListGroup({
                 <button
                   type="button"
                   onClick={onMore}
-                  className="flex h-8 w-full items-center rounded-md px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn(
+                    "flex h-8 w-full items-center rounded-md px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    // Past the unread mark's place as well (`UnreadMark`, 0.75rem with its gap).
+                    marksUnread && "ps-[calc(1.25rem+var(--check-size)+0.625rem)]",
+                  )}
                 >
                   {words.showMore(more)}
                 </button>
@@ -468,6 +483,7 @@ function ListGroup({
                   onClick={() => setDraft({ section: section.key, index: section.items.length })}
                   className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                 >
+                  <UnreadMark unread={false} className="-me-1" />
                   <span className="flex size-(--check-size) items-center justify-center">
                     <Icon icon={Add01Icon} size={14} />
                   </span>
@@ -503,6 +519,10 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
+  const unread = item.unread === true;
+  // An unread row is named by its title, which says „Ungelesen“ first (`UnreadWord`).
+  const titleId = useId();
+  const namedByTitle = unread && !renaming;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -535,7 +555,9 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        aria-label={item.title || words.untitled}
+        data-unread={unread ? "" : undefined}
+        aria-label={namedByTitle ? undefined : item.title || words.untitled}
+        aria-labelledby={namedByTitle ? titleId : undefined}
         render={<div />}
         className={cn(
           subgrid,
@@ -549,6 +571,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
       >
         <div role="gridcell" className={cn(subgrid, "items-center")}>
           <div className="flex min-w-0 items-center gap-2.5 py-1">
+            <UnreadMark unread={unread} className="-me-1" />
             <ItemMark icon={item.icon} scope="row" />
             {renaming ? (
               <EditableName
@@ -567,13 +590,16 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               />
             ) : (
               <span
+                id={titleId}
                 data-slot="database-view-title"
                 className={cn(
                   // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
                   "min-w-0 flex-1 truncate text-control",
                   item.title ? "text-fg" : "text-fg-muted",
+                  unread && "font-medium",
                 )}
               >
+                <UnreadWord unread={unread} />
                 {item.title || words.untitled}
               </span>
             )}
@@ -613,7 +639,8 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               <PropertyEditor item={item} property={property} place="row" />
             </div>
           ))}
-          <div className="flex items-center ps-2">
+          <div className="flex items-center gap-0.5 ps-2">
+            <RowActionKeys item={item} />
             <Menu {...menu} {...nonModal}>
               <MenuTrigger
                 render={

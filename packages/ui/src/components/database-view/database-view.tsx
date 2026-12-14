@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { usePlatform } from "@/components/shortcut/shortcut";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -30,11 +31,13 @@ import {
   valuesForNew,
   visibleItems,
 } from "./model";
+import { runRowShortcut } from "./row-actions";
 import type {
   DatabaseChange,
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseRowAction,
   DatabaseValue,
   DatabaseViewAbilities,
   DatabaseViewConfig,
@@ -99,6 +102,21 @@ export type DatabaseViewProps = Omit<
    * turned off: `can={{ create: false, delete: false }}` for records made and erased elsewhere.
    */
   can?: DatabaseViewAbilities;
+  /**
+   * The page's own entries in a record's menus (its ⋯ key, its context menu, a long press),
+   * before the view's own (open, rename, duplicate, delete), with a line between. `ids` are the
+   * records the menu is about: the one it was opened on, or every chosen one where it was opened
+   * on one of them. Write them as `MenuItem`s (they close the menu when pressed), with
+   * `shortcut` for a key the page binds itself.
+   */
+  itemMenu?: (ids: string[]) => ReactNode;
+  /**
+   * The page's actions on a record, as data (`DatabaseRowAction`): keys at a row's end under the
+   * pointer or the keyboard's focus, entries at the top of its menus (on a touch screen the only
+   * way to them), and single letters on a focused row. One or two, the most frequent: an inbox's
+   * „Als gelesen markieren“ and „Archivieren“.
+   */
+  rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The toolbar, the views, the bar of what is chosen. */
   children: ReactNode;
 };
@@ -115,6 +133,8 @@ const sameIds = (a: readonly string[], b: readonly string[]) =>
 
 /** What the same words said twice end in, so they are read again. */
 const NO_BREAK = String.fromCharCode(0xa0);
+
+const noActions = (): readonly DatabaseRowAction[] => [];
 
 /** The view shown where none is configured. */
 const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
@@ -166,12 +186,16 @@ export function DatabaseView({
   createId,
   look: lookProp,
   can: canProp,
+  itemMenu,
+  rowActions,
   className,
+  onKeyDown,
   children,
   ...props
 }: DatabaseViewProps) {
   const { tag, messages } = useLocale();
   const words = messages.databaseView;
+  const platform = usePlatform();
 
   // The records: the page's, with the changes it has not written in yet laid over them, or the
   // view's own.
@@ -214,7 +238,12 @@ export function DatabaseView({
 
   const [ownSelected, setOwnSelected] = useState<readonly string[]>(defaultSelected);
   const selectedIds = selectedProp ?? ownSelected;
-  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+  // Only records that are there: one the page takes away (archived by its own action) is no
+  // longer chosen, and no action is handed its id.
+  const selected = useMemo(() => {
+    const present = new Set(items.map((item) => item.id));
+    return new Set(selectedIds.filter((id) => present.has(id)));
+  }, [selectedIds, items]);
 
   // Records made here stay in sight whatever the search and the filters say, until those
   // change: a record does not vanish under the hand that wrote it.
@@ -364,6 +393,9 @@ export function DatabaseView({
     [c, r, d, x, o],
   );
 
+  const marksUnread = useMemo(() => items.some((item) => item.unread !== undefined), [items]);
+  const rowActionsOf = rowActions ?? noActions;
+
   const state = useMemo<DatabaseViewState>(
     () => ({
       label,
@@ -392,6 +424,9 @@ export function DatabaseView({
       look,
       loading,
       can,
+      marksUnread,
+      rowActions: rowActionsOf,
+      itemMenu: itemMenu ?? null,
     }),
     [
       label,
@@ -418,6 +453,9 @@ export function DatabaseView({
       look,
       loading,
       can,
+      marksUnread,
+      rowActionsOf,
+      itemMenu,
     ],
   );
 
@@ -436,6 +474,10 @@ export function DatabaseView({
         data-settle={look.landing}
         data-tilt={look.tilt ? "" : undefined}
         className={cn("group/database flex min-w-0 flex-col gap-3", className)}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          runRowShortcut(event, state, platform);
+        }}
         {...props}
       >
         {children}

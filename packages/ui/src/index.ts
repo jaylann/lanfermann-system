@@ -314,6 +314,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
   type DatabaseValue,

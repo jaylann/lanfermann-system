@@ -123,6 +123,43 @@ export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "ca
   );
 }
 
+/**
+ * The unread mark's own place, before a row's mark or a card's symbol: a small dot in the
+ * accent where the record is unread, the same room left empty where it is read, so the marks
+ * after it line up. It stands apart from the symbol and the selection's checkbox, which take
+ * turns in their place, so it stays while records are chosen. Only drawn while the view marks
+ * unread at all (`marksUnread`). The dot never says it alone: the title's weight and the word
+ * for assistive tech (`UnreadWord`) do as well.
+ */
+export function UnreadMark({ unread, className }: { unread: boolean; className?: string }) {
+  const { marksUnread } = useDatabaseView("UnreadMark");
+  if (!marksUnread) return null;
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-unread"
+      data-unread={unread ? "" : undefined}
+      className={cn("flex w-1.5 shrink-0 items-center justify-center", className)}
+    >
+      {unread && <span className="size-1.5 rounded-full bg-accent forced-colors:bg-[CanvasText]" />}
+    </span>
+  );
+}
+
+/**
+ * A card's title is medium, except a read one in a view that marks unread, which is regular, so
+ * the unread ones stand out by their weight, as rows' titles do.
+ */
+export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean): string {
+  return marksUnread && item.unread !== true ? "font-normal" : "font-medium";
+}
+
+/** „Ungelesen“ before an unread record's title, for assistive tech only. */
+export function UnreadWord({ unread }: { unread: boolean }) {
+  const { messages } = useLocale();
+  return unread ? <span className="sr-only">{`${messages.databaseView.unread}, `}</span> : null;
+}
+
 export type DraftFieldProps = {
   section: string;
   group: DatabaseGroup | null;

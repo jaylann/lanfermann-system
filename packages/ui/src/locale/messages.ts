@@ -277,6 +277,8 @@ const german = {
     noValue: "Ohne Angabe",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
+    /** Said before the title of a record that has not been seen yet. */
+    unread: "Ungelesen",
     more: "Weitere Aktionen",
     rename: "Umbenennen",
     duplicate: "Duplizieren",
@@ -853,6 +855,7 @@ export const en: Messages = {
     noValue: "Not set",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
+    unread: "Unread",
     more: "More actions",
     rename: "Rename",
     duplicate: "Duplicate",

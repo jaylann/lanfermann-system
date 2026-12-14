@@ -22,6 +22,7 @@ import { useLocale } from "@/locale/locale";
 import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
 import { holdsSeveral, NO_VALUE, placeAt, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
+import { actionTargets, RowActionEntries } from "./row-actions";
 
 /**
  * What a record's menu does: the ⋯ key's, the right click's and the long press's are one list.
@@ -32,7 +33,7 @@ export function useItemActions(id: string) {
   const state = useDatabaseView("ItemMenu");
   const { selected, items, commit, sections, groupProperty, announce } = state;
   const { messages } = useLocale();
-  const targets = selected.has(id) && selected.size > 1 ? [...selected] : [id];
+  const targets = actionTargets(id, selected);
   return {
     targets,
     remove: () => {
@@ -75,9 +76,13 @@ export type ItemMenuEntriesProps = {
   onRename: () => void;
 };
 
-/** The rows of a record's menu: open, rename, its group, duplicate, delete. */
+/**
+ * The rows of a record's menu: first the page's (its row actions, then `itemMenu`), then the
+ * view's own: open, rename, its group, duplicate, delete.
+ */
 export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
-  const { open, groupProperty, items, look, commit, can } = useDatabaseView("ItemMenu");
+  const { open, groupProperty, items, look, commit, can, rowActions, itemMenu } =
+    useDatabaseView("ItemMenu");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const actions = useItemActions(id);
@@ -94,8 +99,18 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
         ? groupProperty.people.map((person) => ({ id: person.id, label: person.name }))
         : [];
   const held = item && groupProperty ? valuesOf(item.values[groupProperty.id]) : [];
+  const pageActions = item ? rowActions(item) : [];
+  const pageEntries = itemMenu?.(actions.targets);
+  const fromPage =
+    pageActions.length > 0 ||
+    (pageEntries !== undefined && pageEntries !== null && pageEntries !== false);
+  const ownAbove =
+    (open !== null && single) || (single && can.rename) || groupChoices.length > 0 || can.duplicate;
   return (
     <>
+      <RowActionEntries actions={pageActions} targets={actions.targets} />
+      {pageEntries}
+      {fromPage && ownAbove && <MenuSeparator />}
       {open && single && (
         <MenuItem icon={SidebarRight01Icon} onClick={() => open(id)}>
           {words.open}
@@ -158,7 +173,7 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
       )}
       {can.delete && (
         <>
-          <MenuSeparator />
+          {(fromPage || ownAbove) && <MenuSeparator />}
           <MenuItem remove onClick={actions.remove}>
             {words.delete}
           </MenuItem>
