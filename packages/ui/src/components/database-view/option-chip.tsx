@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
 
 import type { DatabaseOption, DatabaseOptionColor, DatabaseOptionPhase } from "./types";
@@ -105,8 +106,10 @@ const faces: Record<OptionChipLook, string> = {
 
 /**
  * One option as a chip: a status, a select's value, one of a multi-select's. The word carries
- * it; the hue and, for a status, the mark help. Filled, the hue is said once, by the wash and the
- * word's ink: only a status's phase keeps its mark. In the dot look every option has its dot.
+ * it; the hue and, for a status, the mark help, and the option's own symbol where it has one
+ * (in the word's colour). Filled, the hue is said once, by the wash and the word's ink: only a
+ * status's phase keeps its mark, and the symbol stands first. In the dot look every option has
+ * its dot, then the symbol.
  */
 export function OptionChip({ option, look = "filled", className, ...props }: OptionChipProps) {
   const marked = look === "dot" || Boolean(option.phase);
@@ -116,7 +119,8 @@ export function OptionChip({ option, look = "filled", className, ...props }: Opt
       data-color={option.color ?? "default"}
       className={cn(
         optionChipShape,
-        marked ? "ps-1.5" : "ps-2",
+        // A mark or a symbol at the start sits closer to the edge than a word does.
+        marked || option.icon ? "ps-1.5" : "ps-2",
         faces[look],
         optionHue[option.color ?? "default"],
         className,
@@ -124,6 +128,7 @@ export function OptionChip({ option, look = "filled", className, ...props }: Opt
       {...props}
     >
       {marked && <StatusMark phase={option.phase} />}
+      {option.icon && <Icon icon={option.icon} size={14} data-slot="database-view-option-icon" />}
       <span className="truncate">{option.label}</span>
     </span>
   );
