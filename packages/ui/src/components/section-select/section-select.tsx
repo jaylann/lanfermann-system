@@ -34,6 +34,12 @@ export interface SectionOption<V extends string> {
    * section. With both given, the mark is drawn.
    */
   mark?: ReactNode;
+  /**
+   * A second, quieter fact at the row's end, in the list only, never in the trigger: „neu“,
+   * „vor 2 Tagen“, a count. Muted, with tabular digits, as a `Select`'s detail; the chosen row
+   * then stands on the tint in place of the disc.
+   */
+  detail?: ReactNode;
   /** A section holds no sections: that is a `SectionGroup`. */
   sections?: never;
 }
@@ -47,11 +53,13 @@ export interface SectionGroup<V extends string> {
   /** The heading over the group's sections in the list: a plural noun. */
   label: string;
   sections: readonly SectionOption<V>[];
-  // A group is not chosen and draws no picture or badge: what only a section carries is refused.
+  // A group is not chosen and draws no picture, badge or detail: what only a section carries is
+  // refused.
   value?: never;
   badge?: never;
   icon?: never;
   mark?: never;
+  detail?: never;
 }
 
 /** One entry of `sections`: a section, or a group of them under a heading. */
@@ -102,6 +110,11 @@ export interface SectionSelectProps<V extends string> {
   /** The end of the card's bar it sits at. */
   corner?: "start" | "end";
   disabled?: boolean;
+  /**
+   * While the page for a new choice loads (a route change in a transition): the trigger says so
+   * with `aria-busy` and stays usable, so another section can still be chosen.
+   */
+  busy?: boolean;
   /** Whether the list is open when it first shows. */
   defaultOpen?: boolean;
   /** Whether the page behind the open list is locked (the default), as `Menu`'s `modal`. */
@@ -133,6 +146,7 @@ export function SectionSelect<V extends string>({
   label,
   corner = "start",
   disabled = false,
+  busy = false,
   defaultOpen,
   modal,
   className,
@@ -160,6 +174,7 @@ export function SectionSelect<V extends string>({
           <Button
             data-slot="section-select-trigger"
             data-corner={corner}
+            aria-busy={busy || undefined}
             variant="quiet"
             size="sm"
             // The label's first ink stands where the bar's padding ends: the button's own padding
@@ -188,7 +203,14 @@ export function SectionSelect<V extends string>({
         {current?.badge}
         {atEnd ? null : chevron}
       </MenuTrigger>
-      <MenuContent align={atEnd ? "end" : "start"} aria-label={label}>
+      {/* A long list scrolls inside the sheet, at most 20rem tall and never past the window's
+          edge; the focused row is scrolled into view, its scroll padding keeps it off the edge.
+          Group headings scroll with their rows. */}
+      <MenuContent
+        align={atEnd ? "end" : "start"}
+        aria-label={label}
+        className="max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain"
+      >
         {/* One radio group per run, each with the current value: the chosen row is marked in
             whichever group holds it, and the list's keyboard order runs through them all. */}
         {runs.map((run, index) => (
@@ -201,6 +223,7 @@ export function SectionSelect<V extends string>({
                 value={section.value}
                 // Typeahead goes by the words alone, not a badge's count or a tile's letter.
                 label={section.label}
+                detail={section.detail}
                 closeOnClick
               >
                 <Pictures

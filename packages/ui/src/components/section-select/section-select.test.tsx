@@ -77,6 +77,34 @@ describe("SectionSelect", () => {
     expect(html).not.toMatch(/aria-label|aria-description/);
   });
 
+  it("says the trigger is busy while busy, and keeps it usable", () => {
+    const busy = renderToStaticMarkup(
+      <SectionSelect
+        value="details"
+        onValueChange={() => {}}
+        sections={VIEWS}
+        label="Bereich"
+        busy
+      />,
+    );
+    expect(busy).toContain('aria-busy="true"');
+    expect(busy).not.toContain('data-disabled=""');
+    expect(render()).not.toContain("aria-busy");
+  });
+
+  it("leaves a section's detail out of the trigger", () => {
+    const html = renderToStaticMarkup(
+      <SectionSelect
+        value="details"
+        onValueChange={() => {}}
+        sections={[{ value: "details", label: "Details", detail: "vor 2 Tagen" }]}
+        label="Bereich"
+      />,
+    );
+    expect(html).toContain(">Details<");
+    expect(html).not.toContain("vor 2 Tagen");
+  });
+
   it("disables the trigger when disabled", () => {
     expect(render({ disabled: true })).toContain('data-disabled=""');
     expect(render()).not.toContain('data-disabled=""');
@@ -141,8 +169,10 @@ describe("SectionSelect", () => {
         { label: "Dienste", sections: [], icon: Layers01Icon },
         // @ts-expect-error -- a group draws no mark either
         { label: "Dienste", sections: [], mark: tile("x") },
+        // @ts-expect-error -- nor a detail: that stands at a section's row
+        { label: "Dienste", sections: [], detail: "neu" },
       ];
-      expect(mixedUp).toHaveLength(3);
+      expect(mixedUp).toHaveLength(4);
     });
 
     it("reads a section whose sections key is left undefined as a section", () => {

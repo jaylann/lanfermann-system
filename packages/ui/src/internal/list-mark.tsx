@@ -63,7 +63,8 @@ export function ListMark({ kind = "single", on, className }: ListMarkProps) {
 }
 
 /**
- * A row with a detail at its right, chosen: it stands on the tint. The tint is a layer of its
+ * A row with a detail at its right, chosen: it stands on the tint (a select's, a combobox's and
+ * a menu radio row's). The tint is a layer of its
  * own under the row's words, so it can fade in and out (`settle`) while the highlight under the
  * pointer and the arrow keys stays instant. Chosen rows that touch are one shape: where a chosen
  * row meets another, both give up their corners there, so only the block's outer corners are
@@ -75,15 +76,18 @@ export const listTint = [
   "relative isolate",
   "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-tint before:opacity-0",
   "before:transition-[opacity,border-radius] before:spring-settle motion-reduce:before:transition-opacity",
-  "data-selected:before:opacity-100",
+  // Chosen is `data-selected` in a select and a combobox, `data-checked` in a menu's radio row
+  // (one at a time there, so no chosen rows touch).
+  "data-selected:before:opacity-100 data-checked:before:opacity-100",
   "data-highlighted:before:bg-[color-mix(in_srgb,var(--color-tint),var(--color-fg)_5%)]",
   "data-selected:[&:has(+[data-selected])]:before:rounded-b-none",
   "data-selected:[[data-selected]+&]:before:rounded-t-none",
-  "data-selected:[&_[data-slot$=-detail]]:text-fg-body",
+  "data-selected:[&_[data-slot$=-detail]]:text-fg-body data-checked:[&_[data-slot$=-detail]]:text-fg-body",
   // Forced colours paint the tint in the canvas colour, over the row's highlight: its words
   // stood in HighlightText on Canvas, unseen. There the tint goes and the chosen row is
   // outlined instead, written as a whole `outline` because the row's `outline-hidden` sets the
   // style of every outline utility to none.
   "forced-colors:before:hidden",
   "forced-colors:data-selected:[outline:1px_solid_CanvasText] forced-colors:data-selected:-outline-offset-1",
+  "forced-colors:data-checked:[outline:1px_solid_CanvasText] forced-colors:data-checked:-outline-offset-1",
 ].join(" ");

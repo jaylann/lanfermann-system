@@ -302,6 +302,73 @@ export const WithGroupsOpen: Story = {
   render: () => <CallsCard initial="gemini" defaultOpen modal={false} />,
 };
 
+/** An analytics page's dimensions, by kind, each with how many values it has seen. */
+const DIMENSIONS: readonly SectionEntry<string>[] = (
+  [
+    ["Inhalt", ["Seite", "Einstiegsseite", "Ausstiegsseite", "Seitentitel", "Ereignis", "Ziel"]],
+    ["Herkunft", ["Verweisquelle", "Kanal", "Kampagne", "Medium", "Suchbegriff", "UTM-Inhalt"]],
+    ["Ort", ["Land", "Region", "Stadt", "Sprache", "Zeitzone", "Kontinent"]],
+    [
+      "Technik",
+      ["Gerät", "Betriebssystem", "Browser", "Browserversion", "Bildschirm", "Verbindung"],
+    ],
+  ] as const
+).map(([group, labels], g) => ({
+  label: group,
+  sections: labels.map((label, index) => ({
+    value: label.toLowerCase(),
+    label,
+    // A count that reads as real: no two alike, some short, some long.
+    detail: `${((g * 6 + index) * 37 + 11) % 400} Werte`,
+  })),
+}));
+
+/** The visits of a site, broken down by one of 24 dimensions. */
+function DimensionsCard(props: Partial<SectionSelectProps<string>>) {
+  const [value, setValue] = useState("seite");
+  const chosen = DIMENSIONS.flatMap((entry) => entry.sections ?? []).find(
+    (each) => each.value === value,
+  );
+  return (
+    <Card className="w-full max-w-96">
+      <CardBar>
+        <Heading level={3} size="label">
+          Besuche
+        </Heading>
+        <SectionSelect
+          value={value}
+          onValueChange={setValue}
+          sections={DIMENSIONS}
+          label="Dimension"
+          corner="end"
+          {...props}
+        />
+      </CardBar>
+      <CardContent className="px-5 py-4 text-fg-body">
+        Die Besuche der letzten 30 Tage, aufgeschlüsselt nach {chosen?.label}.
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * A long list, 24 dimensions under four headings, each row with a quieter detail at its end. The
+ * trigger shows only the dimension.
+ */
+export const LongList: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 200 } } },
+  render: () => <DimensionsCard />,
+};
+
+/**
+ * The long list, held open: it scrolls inside the sheet, which stops at 20rem; the headings
+ * scroll with their rows, and the chosen row stands on the tint, as rows with a detail do.
+ */
+export const LongListOpen: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 440 } } },
+  render: () => <DimensionsCard defaultOpen modal={false} />,
+};
+
 /** While the card cannot switch (it is still loading): the label and the chevron turn grey. */
 export const Disabled: Story = {
   parameters: { visual: { viewport: { width: 460, height: 200 } } },
@@ -426,5 +493,83 @@ export const KeyboardInGroups: StoryObj<{ onValueChange: (value: Service) => voi
       await expect(trigger.querySelector('[data-logo="gemini"]')).not.toBeNull();
       await expect(canvas.getByText(/Bildbeschreibungen für die Mediathek/)).toBeVisible();
     });
+  },
+};
+
+/**
+ * The long list, as a test: the arrows run past the rows in view and the list scrolls so the
+ * focused row stays inside the sheet; End and Home reach both ends.
+ */
+export const KeyboardInLongList: Story = {
+  render: () => <DimensionsCard />,
+  play: async ({ canvas, userEvent, step }) => {
+    /** Whether the row stands wholly inside the sheet's visible box. */
+    const inView = (row: HTMLElement, sheet: HTMLElement) => {
+      const box = row.getBoundingClientRect();
+      const frame = sheet.getBoundingClientRect();
+      return box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
+    };
+
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "Dimension: Seite" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    const sheet = await screen.findByRole("menu", { name: "Dimension" });
+
+    await step("The sheet stops short of all 24 rows and scrolls", async () => {
+      await expect(screen.getAllByRole("menuitemradio")).toHaveLength(24);
+      await expect(sheet.scrollHeight).toBeGreaterThan(sheet.clientHeight);
+      await expect(sheet.scrollTop).toBe(0);
+    });
+
+    await step(
+      "ArrowDown past the rows in view keeps the focused row inside the sheet",
+      async () => {
+        const land = screen.getByRole("menuitemradio", { name: /^Land/ });
+        await expect(inView(land, sheet)).toBe(false);
+        for (let index = 0; index < 12; index += 1) await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(land).toHaveFocus());
+        await expect(sheet.scrollTop).toBeGreaterThan(0);
+        await expect(inView(land, sheet)).toBe(true);
+      },
+    );
+
+    await step("End reaches the last row, Home the first, each in view", async () => {
+      await userEvent.keyboard("{End}");
+      const last = screen.getByRole("menuitemradio", { name: /^Verbindung/ });
+      await waitFor(() => expect(last).toHaveFocus());
+      await expect(inView(last, sheet)).toBe(true);
+      await userEvent.keyboard("{Home}");
+      const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
+      await waitFor(() => expect(first).toHaveFocus());
+      await expect(inView(first, sheet)).toBe(true);
+    });
+
+    await step("A row's detail is in the list, not in the trigger", async () => {
+      await expect(screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ })).toHaveTextContent(
+        "11 Werte",
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await expect(canvas.getByRole("button", { name: "Dimension: Seite" })).not.toHaveTextContent(
+        "Werte",
+      );
+    });
+  },
+};
+
+/**
+ * While the page for a new choice loads, as a test: the trigger is busy for assistive tech,
+ * and stays usable.
+ */
+export const Busy: Story = {
+  render: () => <ReviewCard busy />,
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "Bereich: Kommentare 3" });
+    await expect(trigger).toHaveAttribute("aria-busy", "true");
+    await expect(trigger).not.toHaveAttribute("data-disabled");
+    await userEvent.click(trigger);
+    const list = await screen.findByRole("menu", { name: "Bereich" });
+    await waitFor(() => expect(list).toBeVisible());
+    await userEvent.keyboard("{Escape}");
   },
 };

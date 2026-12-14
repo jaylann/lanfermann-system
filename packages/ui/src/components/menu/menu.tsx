@@ -7,11 +7,13 @@ import type { ReactNode } from "react";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { Shortcut } from "@/components/shortcut/shortcut";
+import { drawn } from "@/internal/drawn";
 import { ChevronRightGlyph } from "@/internal/glyphs";
-import { ListMark } from "@/internal/list-mark";
+import { ListMark, listTint } from "@/internal/list-mark";
 import {
   listGroupLabel,
   listItem,
+  listItemDetail,
   listItemIcon,
   listSeparator,
   listSheet,
@@ -234,22 +236,42 @@ export function MenuCheckboxItem({
 
 export const MenuRadioGroup = MenuPrimitive.RadioGroup;
 
-/** One of several: the chosen one carries the disc at the right. */
+type WithDetail = {
+  /**
+   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
+   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
+   * disc, which would be a third column after it.
+   */
+  detail?: ReactNode;
+};
+
+/**
+ * One of several: the chosen one carries the disc at the right, or stands on the tint where the
+ * row has a `detail`.
+ */
 export function MenuRadioItem({
   className,
   icon,
+  detail,
   children,
   ...props
-}: MenuPrimitive.RadioItem.Props & WithIcon) {
+}: MenuPrimitive.RadioItem.Props & WithIcon & WithDetail) {
+  const detailed = drawn(detail);
   return (
     <MenuPrimitive.RadioItem
       data-slot="menu-radio-item"
-      className={mergeClassName(["group", listItem], className)}
+      className={mergeClassName(["group", listItem, detailed && listTint], className)}
       {...props}
     >
       <RowIcon icon={icon} />
       {children}
-      <ListMark className="ml-auto" />
+      {detailed ? (
+        <span data-slot="menu-radio-item-detail" className={listItemDetail}>
+          {detail}
+        </span>
+      ) : (
+        <ListMark className="ml-auto" />
+      )}
     </MenuPrimitive.RadioItem>
   );
 }
