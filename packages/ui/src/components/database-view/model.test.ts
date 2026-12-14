@@ -202,6 +202,12 @@ describe("layouts", () => {
     expect(layoutPatch(properties, { groupBy: "wer" }, "board")).toEqual({ type: "board" });
   });
 
+  it("takes a kept grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: "status", shown: ["status", "wer"] }, "board"),
+    ).toEqual({ type: "board", shown: ["wer"] });
+  });
+
   it("groups a board by the first property it can be grouped by, every group shown", () => {
     expect(layoutPatch(properties, { groupBy: null }, "board")).toEqual({
       type: "board",

@@ -385,6 +385,14 @@ const header = '[data-slot="database-view-header"]';
 const headerKey = '[data-slot="database-view-header-key"]';
 const BY_DUE_FALLING = { property: "termin", direction: "desc" } as const;
 
+/** Every type of property in a column of its own, for `TableEveryType` and `TableWidths`. */
+const EVERY_TYPE: DatabaseViewConfig = {
+  id: "alle",
+  label: "Alle Eigenschaften",
+  type: "table",
+  shown: PROPERTIES.map((property) => property.id),
+};
+
 /**
  * The same records as a table: each column named in the header with its symbol, a light rule
  * between the columns. A press on a name sorts by it or hides it.
@@ -409,19 +417,7 @@ export const Table: Story = {
  */
 export const TableEveryType: Story = {
   parameters: { visual: { viewport: { width: 1600, height: 860 } } },
-  render: () => (
-    <Demo
-      view="alle"
-      views={[
-        {
-          id: "alle",
-          label: "Alle Eigenschaften",
-          type: "table",
-          shown: PROPERTIES.map((property) => property.id),
-        },
-      ]}
-    />
-  ),
+  render: () => <Demo view="alle" views={[EVERY_TYPE]} />,
 };
 
 /** On a phone: the title and one column, its name over it; the others leave with their names. */
@@ -450,7 +446,19 @@ export const TableGrouped: Story = {
 
 /** A column's menu open, on a table sorted by that column: the arrow after its name. */
 export const TableHeaderOpen: Story = {
-  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 1290, height: 560 },
+      // „Aufsteigend sortieren“: the arrow after „Termin“ turns over.
+      motion: [
+        {
+          name: "flip",
+          click: '[data-slot="menu-content"] [data-slot="menu-radio-item"][data-unchecked]',
+          frames: 8,
+        },
+      ],
+    },
+  },
   render: () => (
     <Demo
       view="tabelle"
@@ -601,6 +609,28 @@ export const Layouts: Story = {
       );
       await expect(canvasElement.querySelector(header)).toBeNull();
     });
+  },
+};
+
+/**
+ * A table of every type of property in boxes from a phone's width to a wide window, as a test:
+ * columns leave before the table grows wider than its box, so nothing scrolls sideways.
+ */
+export const TableWidths: Story = {
+  render: () => (
+    <div data-testid="box">
+      <Demo view="alle" views={[EVERY_TYPE]} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    for (const rem of [20, 30, 40, 44, 50, 56, 60, 66, 72, 78]) {
+      box.style.width = `${rem}rem`;
+      const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+      await waitFor(() =>
+        expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
+      );
+    }
   },
 };
 

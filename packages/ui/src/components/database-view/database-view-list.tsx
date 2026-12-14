@@ -78,7 +78,22 @@ const KEY_STEPS: Record<string, KeyStep> = {
  * first two stay down to 42rem, the first down to 18rem (a phone keeps one), none below.
  */
 const narrowHides = ["@max-2xs/list:hidden", "@max-md/list:hidden", "@max-2xl/list:hidden"];
-const hideAt = (index: number) => narrowHides[Math.min(index, narrowHides.length - 1)] ?? "";
+/**
+ * A table's columns keep the width of a date, a figure or faces, so more of them leave, and
+ * sooner: the fourth and fifth below 56rem, the sixth and later below 72rem. The table then
+ * stays inside its box: it does not scroll sideways, which would take its header out of reach
+ * of the page's scroll.
+ */
+const tableHides = [
+  ...narrowHides,
+  "@max-4xl/list:hidden",
+  "@max-4xl/list:hidden",
+  "@max-6xl/list:hidden",
+];
+const hideAt = (index: number, table: boolean) => {
+  const steps = table ? tableHides : narrowHides;
+  return steps[Math.min(index, steps.length - 1)] ?? "";
+};
 
 /** Every part of the list lines up on the list's own columns: the title, each property, the key. */
 const subgrid = "col-span-full grid grid-cols-subgrid";
@@ -292,7 +307,7 @@ function RecordRows({
     );
   };
 
-  if (loading) return <ListSkeleton label={words.loading} className={className} />;
+  if (loading) return <ListSkeleton label={words.loading} table={table} className={className} />;
 
   if (items.length === 0 && draft === null) {
     const first = groups[0] ?? sections[0];
@@ -384,9 +399,26 @@ function RecordRows({
   );
 }
 
-function ListSkeleton({ label, className }: { label: string; className?: string }) {
+/** The rows' shapes while the records load; a table's under a strip as high as its header. */
+function ListSkeleton({
+  label,
+  table,
+  className,
+}: {
+  label: string;
+  table: boolean;
+  className?: string;
+}) {
   return (
     <SkeletonGroup label={label} className={cn("flex flex-col", className)}>
+      {table && (
+        <span
+          aria-hidden
+          className="flex min-h-(--control-md) items-center border-b border-line px-2 pointer-coarse:min-h-11"
+        >
+          <Skeleton className="w-16 text-sm" />
+        </span>
+      )}
       {[64, 48, 72, 56, 40, 60].map((width, index) => (
         <span key={index} className="flex min-h-(--control-lg) items-center gap-3 px-2">
           <Skeleton shape="block" className="size-4 rounded-xs" />
@@ -639,6 +671,9 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
         className={cn(
           subgrid,
           "group/row relative min-h-(--control-lg) cursor-default items-center rounded-md px-2 select-none",
+          // Brought into view with the keys, a table's row stops below its sticky header.
+          table &&
+            "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
           "hover:bg-hover data-popup-open:bg-hover",
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
           listTint,
@@ -710,7 +745,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
               "flex max-w-56 min-w-0 items-center",
               table ? tableCell : "ps-4",
               property.type === "number" && "justify-end",
-              hideAt(index),
+              hideAt(index, table),
             )}
           >
             <PropertyEditor item={item} property={property} place="row" />
@@ -807,7 +842,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
             updateView({ shown: hideProperty(properties, view, property.id) });
           }}
           numeric={property.type === "number"}
-          className={hideAt(index)}
+          className={hideAt(index, true)}
         />
       ))}
       {/* Over the rows' menu keys: named for a screen reader, which counts the columns. */}

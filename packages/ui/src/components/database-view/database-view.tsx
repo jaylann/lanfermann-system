@@ -324,8 +324,14 @@ export function DatabaseView({
       const next = views.map((entry) => (entry.id === view.id ? { ...entry, ...patch } : entry));
       setViews(next);
       onViewsChange?.(next);
+      // Laid out anew, the view is drawn anew, as a switch draws another: what was being written
+      // has no place to stand in it.
+      if (patch.type !== undefined && patch.type !== view.type) {
+        setDraft(null);
+        setEditing(null);
+      }
     },
-    [views, view.id, onViewsChange],
+    [views, view.id, view.type, onViewsChange],
   );
 
   const setView = useCallback(

@@ -282,7 +282,8 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   // it. A row and a card keep only the address: a second key there crowds the value.
   if (property.type === "url" && shows && place === "details") {
     return (
-      <span className="flex w-full min-w-0 items-center gap-1">
+      // The two keys stand closer than their targets reach: each keeps its own press.
+      <span className="touch-row flex w-full min-w-0 items-center gap-1">
         {editor}
         <a
           href={String(value)}
