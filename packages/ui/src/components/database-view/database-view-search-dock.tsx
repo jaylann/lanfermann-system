@@ -20,7 +20,7 @@ import type { DockPosition } from "@/internal/dock";
 import { useLocale } from "@/locale/locale";
 
 import { DatabaseSearchDockContext, useDatabaseView } from "./database-view-context";
-import { optionById, propertyById, valuesOf } from "./model";
+import { type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseItem, DatabaseOption, DatabaseProperty, DatabaseViewConfig } from "./types";
 
@@ -57,6 +57,24 @@ export function matchHint(
     if (option) return option;
   }
   return undefined;
+}
+
+/**
+ * The first `limit` records as the view shows them, group by group (a record that stands in two
+ * groups once): the matches in the dock stand in the order the eye finds them on the page.
+ */
+export function firstShown(sections: readonly DatabaseSection[], limit: number): DatabaseItem[] {
+  const seen = new Set<string>();
+  const found: DatabaseItem[] = [];
+  for (const section of sections) {
+    for (const item of section.items) {
+      if (found.length === limit) return found;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      found.push(item);
+    }
+  }
+  return found;
 }
 
 /** Whether `element` stands in the dock's place (the dock, its key), `box` being the dock. */
@@ -117,6 +135,7 @@ export function DatabaseViewSearchDock({
     query,
     setQuery,
     visible,
+    sections,
     open: openRecord,
     loading,
     properties,
@@ -174,7 +193,7 @@ export function DatabaseViewSearchDock({
 
   const items = useMemo<SearchDockItem[] | undefined>(() => {
     if (openRecord === null || query.trim() === "") return undefined;
-    return visible.slice(0, MATCHES).map((item) => {
+    return firstShown(sections, MATCHES).map((item) => {
       const hint = matchHint(item, properties, view);
       return {
         value: item.id,
@@ -183,7 +202,7 @@ export function DatabaseViewSearchDock({
         action: words.open,
       };
     });
-  }, [openRecord, query, visible, properties, view, look.chips, words]);
+  }, [openRecord, query, sections, properties, view, look.chips, words]);
 
   return (
     <SearchDock

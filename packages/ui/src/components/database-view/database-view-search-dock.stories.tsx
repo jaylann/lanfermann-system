@@ -104,6 +104,8 @@ function Demo({ query = "", open = false, selected, field }: DemoProps) {
   return (
     <DatabaseView
       aria-label="Aufträge"
+      // As a page carries it: at least the window's height, so the docks stand at its foot.
+      className="min-h-[calc(100dvh-2rem)]"
       properties={PROPERTIES}
       items={items}
       onItemsChange={(next) => setItems(next)}
@@ -137,7 +139,7 @@ const searchKey = '[data-slot="database-view-search-key"]';
 
 /**
  * The dock open over a long list with „tisch“: the list shows the seven jobs that hold it, the
- * dock counts them and offers the first five, each with its state.
+ * dock counts them and offers the first five as the list shows them, each with its state.
  */
 export const Dock: Story = {
   render: () => <Demo query="tisch" open />,
@@ -224,7 +226,8 @@ export const Keyboard: Story = {
     await step("the arrows and Enter open a match; the search stays in a chip", async () => {
       await userEvent.keyboard("{ArrowDown}");
       await userEvent.keyboard("{Enter}");
-      await expect(opened).toHaveBeenCalledWith("a1");
+      // The first match as the list shows it: „Stehtisch für die Bar“, under „Anfrage“.
+      await expect(opened).toHaveBeenCalledWith("b11");
       await waitFor(() => expect(isOpen()).toBe(false));
       await waitFor(() => expect(row).toHaveFocus());
       await expect(chip()).not.toBeNull();

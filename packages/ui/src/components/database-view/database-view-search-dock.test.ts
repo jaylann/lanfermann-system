@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_DOCK_KEYS, matchHint, searchKeys } from "./database-view-search-dock";
+import { DEFAULT_DOCK_KEYS, firstShown, matchHint, searchKeys } from "./database-view-search-dock";
+import type { DatabaseSection } from "./model";
 import { CUSTOMER, KIND, PROPERTIES, STATUS, TAGS } from "./story-data";
 import type { DatabaseItem, DatabaseViewConfig } from "./types";
 
@@ -60,5 +61,35 @@ describe("matchHint", () => {
     // An id no option has is no hint.
     const stray: DatabaseItem = { id: "a3", title: "Alt", values: { status: "weg" } };
     expect(matchHint(stray, [STATUS], view({}))).toBeUndefined();
+  });
+});
+
+describe("firstShown", () => {
+  const item = (id: string): DatabaseItem => ({ id, title: id, values: {} });
+  const section = (key: string, ids: string[]): DatabaseSection => ({
+    key,
+    group: null,
+    items: ids.map(item),
+  });
+
+  it("takes the records group by group, as the view shows them", () => {
+    const found = firstShown([section("a", ["x", "y"]), section("b", ["z"])], 5);
+    expect(found.map((each) => each.id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("stops at the limit", () => {
+    const found = firstShown([section("a", ["x", "y"]), section("b", ["z"])], 2);
+    expect(found.map((each) => each.id)).toEqual(["x", "y"]);
+    expect(firstShown([section("a", ["x"])], 0)).toEqual([]);
+  });
+
+  it("takes a record that stands in two groups once", () => {
+    const found = firstShown([section("maria", ["x", "y"]), section("jonas", ["x", "z"])], 5);
+    expect(found.map((each) => each.id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("is empty where nothing is shown", () => {
+    expect(firstShown([], 5)).toEqual([]);
+    expect(firstShown([section("a", [])], 5)).toEqual([]);
   });
 });
