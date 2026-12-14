@@ -14,7 +14,7 @@ import { Card } from "@/components/card/card";
 import { Chip } from "@/components/chip/chip";
 import { ChipGroup } from "@/components/chip/chip-group";
 import { chipFace, chipShape } from "@/components/chip/chip-variants";
-import { useGround } from "@/components/ground/ground";
+import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
 
@@ -35,8 +35,11 @@ const ITEMS: Item[] = [
   { id: "brandl", title: "Kick-off Metzgerei Brandl", meta: "Mo., 10:00 Uhr" },
 ];
 
-/** Pixels a press has to travel before it carries the row: below that it is a click. */
+/** Pixels a mouse or a pen travels before a press carries the row: below that it is a click. */
 const SLOP = 4;
+/** A finger holds this long, within `HOLD_TOLERANCE`, to lift a row; before that it scrolls. */
+const LONG_PRESS_MS = 300;
+const HOLD_TOLERANCE = 8;
 
 type Box = { x: number; y: number; width?: number; height?: number };
 
@@ -46,10 +49,10 @@ type Box = { x: number; y: number; width?: number; height?: number };
  */
 function place(element: HTMLElement | null, { x, y, width, height }: Box) {
   if (!element) return;
-  element.style.setProperty("--drag-x", x.toFixed(2));
-  element.style.setProperty("--drag-y", y.toFixed(2));
-  if (width !== undefined) element.style.setProperty("--drag-w", width.toFixed(2));
-  if (height !== undefined) element.style.setProperty("--drag-h", height.toFixed(2));
+  element.style.setProperty("--drag-x", String(x));
+  element.style.setProperty("--drag-y", String(y));
+  if (width !== undefined) element.style.setProperty("--drag-w", String(width));
+  if (height !== undefined) element.style.setProperty("--drag-h", String(height));
 }
 
 const inside = (box: DOMRect, x: number, y: number) =>
@@ -58,27 +61,37 @@ const inside = (box: DOMRect, x: number, y: number) =>
 type Press = {
   id: string;
   pointerId: number;
+  touch: boolean;
+  /** The long press that lifts the row under a finger. */
+  timer: number;
   startX: number;
   startY: number;
+  lastX: number;
+  lastY: number;
   /** Where in the row it was taken, so the copy stays under the same point of the hand. */
   grabX: number;
   grabY: number;
   carrying: boolean;
+  /**
+   * The drop target's box while it takes this row (none for a row pinned already): measured
+   * when the row is lifted and again when the page scrolls or resizes, never on a move.
+   */
+  target: DOMRect | null;
   over: boolean;
 };
-
-type Still = { id: string };
 
 /**
  * A list whose rows are pinned by dragging them onto „Angeheftet“, or by pressing them (the
  * keyboard's way, since a drag has none). The pattern an app copies: pointer events on the
- * source, a `drag-layer` with the carried copy and a `drop-layer` round the target, both in a
- * portal on `body`, placed by `place()` on every move.
+ * source (a mouse or a pen after a few pixels, a finger after a long press, so the page still
+ * scrolls under it), a `drag-layer` with the carried copy and a `drop-layer` round the target,
+ * both in a portal on `body`, placed by `place()`.
  */
-function PinList({ still }: { still?: Still }) {
+function PinList({ still }: { still?: string }) {
   const ground = useGround();
+  const groundMode = useGroundMode();
   const [pinned, setPinned] = useState<string[]>(["lanz"]);
-  const [carried, setCarried] = useState<string | null>(still?.id ?? null);
+  const [carried, setCarried] = useState<string | null>(still ?? null);
   const [over, setOver] = useState(still !== undefined);
   const press = useRef<Press | null>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -91,30 +104,77 @@ function PinList({ still }: { still?: Still }) {
   const unpin = (id: string) => setPinned((ids) => ids.filter((other) => other !== id));
 
   const end = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
     setCarried(null);
     setOver(false);
   };
 
-  // Escape lets go of a carried row without pinning it.
+  /** Shows or hides the outline when the hand comes onto the target or leaves it. */
+  const hover = (current: Press) => {
+    const box = current.target;
+    const isOver = box !== null && inside(box, current.lastX, current.lastY);
+    if (isOver === current.over) return;
+    current.over = isOver;
+    if (box && isOver) place(outline.current, box);
+    setOver(isOver);
+  };
+
+  const lift = (current: Press) => {
+    current.carrying = true;
+    carriedLast.current = true;
+    current.target = pinned.includes(current.id)
+      ? null
+      : (pins.current?.getBoundingClientRect() ?? null);
+    // Written before the layer is shown, so its first frame already stands under the hand.
+    place(layer.current, { x: current.lastX - current.grabX, y: current.lastY - current.grabY });
+    setCarried(current.id);
+    hover(current);
+  };
+
+  // A finger that holds a row blocks the page's scroll, and only then. Registered before any
+  // touch, since a listener added once the finger is down comes too late.
+  useEffect(() => {
+    const block = (event: TouchEvent) => {
+      if (press.current?.carrying) event.preventDefault();
+    };
+    window.addEventListener("touchmove", block, { passive: false });
+    return () => window.removeEventListener("touchmove", block);
+  }, []);
+
+  // While a row is carried: Escape lets go of it without pinning it, and the target is measured
+  // again when the page under it scrolls or the window changes.
   useEffect(() => {
     if (carried === null || still) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") end();
     };
+    const measure = () => {
+      const current = press.current;
+      if (!current?.target) return;
+      current.target = pins.current?.getBoundingClientRect() ?? null;
+      if (current.over && current.target) place(outline.current, current.target);
+      hover(current);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("scroll", measure, { capture: true, passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", measure, { capture: true });
+      window.removeEventListener("resize", measure);
+    };
   }, [carried, still]);
 
-  // A still picture of a drag: the copy over the middle of „Angeheftet“, which is outlined. A
-  // real drag measures on every move; this one again whenever the area or the window changes.
+  // A still picture of a drag: the copy over the middle of „Angeheftet“, which is outlined,
+  // measured again whenever the area or the window changes.
   useLayoutEffect(() => {
     const area = pins.current;
     if (!still || !area) return;
     const stand = () => {
       const box = area.getBoundingClientRect();
       place(layer.current, { x: box.left + box.width / 2 - 40, y: box.top + box.height / 2 - 4 });
-      place(outline.current, { x: box.left, y: box.top, width: box.width, height: box.height });
+      place(outline.current, box);
     };
     stand();
     const observer = new ResizeObserver(stand);
@@ -130,39 +190,45 @@ function PinList({ still }: { still?: Still }) {
     carriedLast.current = false;
     if (event.button !== 0 || !event.isPrimary || still) return;
     const box = event.currentTarget.getBoundingClientRect();
-    press.current = {
+    const touch = event.pointerType === "touch";
+    const current: Press = {
       id,
       pointerId: event.pointerId,
+      touch,
+      timer: 0,
       startX: event.clientX,
       startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
       grabX: event.clientX - box.left,
       grabY: event.clientY - box.top,
       carrying: false,
+      target: null,
       over: false,
     };
+    if (touch)
+      current.timer = window.setTimeout(() => {
+        if (press.current === current) lift(current);
+      }, LONG_PRESS_MS);
+    press.current = current;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = press.current;
     if (!current || current.pointerId !== event.pointerId) return;
-    const { clientX: x, clientY: y } = event;
+    current.lastX = event.clientX;
+    current.lastY = event.clientY;
     if (!current.carrying) {
-      if (Math.hypot(x - current.startX, y - current.startY) < SLOP) return;
-      current.carrying = true;
-      carriedLast.current = true;
-      setCarried(current.id);
+      const travel = Math.hypot(current.lastX - current.startX, current.lastY - current.startY);
+      // A finger that wanders before its long press scrolls the page instead.
+      if (current.touch) {
+        if (travel > HOLD_TOLERANCE) end();
+      } else if (travel >= SLOP) lift(current);
+      return;
     }
-    // Written before the layer is shown, so its first frame already stands under the hand.
-    place(layer.current, { x: x - current.grabX, y: y - current.grabY });
-    const box = pins.current?.getBoundingClientRect();
-    const isOver = box !== undefined && inside(box, x, y);
-    if (box && isOver)
-      place(outline.current, { x: box.left, y: box.top, width: box.width, height: box.height });
-    if (isOver !== current.over) {
-      current.over = isOver;
-      setOver(isOver);
-    }
+    place(layer.current, { x: current.lastX - current.grabX, y: current.lastY - current.grabY });
+    hover(current);
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -196,13 +262,17 @@ function PinList({ still }: { still?: Still }) {
                   onPointerDown={onPointerDown(item.id)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
-                  onPointerCancel={end}
+                  // A cancelled pointer loses its capture too: one way out for both.
                   onLostPointerCapture={() => {
                     if (press.current) end();
                   }}
+                  // A finger's long press lifts the row, not the system's menu.
+                  onContextMenu={(event) => {
+                    if (press.current?.touch) event.preventDefault();
+                  }}
                   onClick={onClick(item.id)}
                   className={cn(
-                    "flex min-h-11 w-full cursor-grab touch-none items-center gap-3 px-4 text-start text-control select-none",
+                    "flex min-h-11 w-full cursor-grab items-center gap-3 px-4 text-start text-control select-none [-webkit-touch-callout:none]",
                     "hover:bg-hover",
                     "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                   )}
@@ -250,6 +320,7 @@ function PinList({ still }: { still?: Still }) {
             aria-hidden
             hidden={!over}
             data-theme={ground}
+            data-mode={groundMode}
             data-slot="drag-story-drop"
             className="drop-layer rounded-xl shadow-field-focus"
           />
@@ -258,6 +329,7 @@ function PinList({ still }: { still?: Still }) {
             aria-hidden
             hidden={carriedItem === undefined}
             data-theme={ground}
+            data-mode={groundMode}
             data-slot="drag-story-carry"
             className="drag-layer"
           >
@@ -282,7 +354,7 @@ export const Default: Story = {
 
 /** The middle of a drag, standing still: the copy over the outlined area. */
 export const Dragging: Story = {
-  render: () => <PinList still={{ id: "huber" }} />,
+  render: () => <PinList still="huber" />,
 };
 
 const rect = (element: Element) => element.getBoundingClientRect();
@@ -290,7 +362,7 @@ const rect = (element: Element) => element.getBoundingClientRect();
 /**
  * Carried with a real pointer (Playwright's mouse): the copy stands where the hand holds it on
  * every move, the outline appears over „Angeheftet“ only, and letting go there pins the row.
- * Escape lets go without pinning.
+ * Escape lets go without pinning, and a row pinned already finds no target.
  */
 export const Pointer: Story = {
   play: async ({ canvas, step }) => {
@@ -368,6 +440,18 @@ export const Pointer: Story = {
       await waitFor(() => expect(layer()).not.toBeVisible());
       await mouse.pointer({ keys: "[/MouseLeft]" });
       await expect(other).toHaveAttribute("aria-pressed", "false");
+    });
+
+    await step("a row pinned already is carried, but „Angeheftet“ does not light up", async () => {
+      const pinnedRow = canvas.getByRole("button", { name: /^Website Bäckerei Lanz In Arbeit/ });
+      await mouse.pointer([
+        { target: pinnedRow, coords: { x: 24, y: 12 }, keys: "[MouseLeft>]" },
+        { target: pins, coords: { x: 40, y: 30 } },
+      ]);
+      await waitFor(() => expect(layer()).toBeVisible());
+      await expect(outline()).not.toBeVisible();
+      await mouse.pointer({ keys: "[/MouseLeft]" });
+      await expect(pinnedRow).toHaveAttribute("aria-pressed", "true");
     });
   },
   render: () => <PinList />,

@@ -15,8 +15,32 @@
  * finger), and reduced motion has nothing to take away. A layer that is not needed is not
  * rendered, or `hidden`. What a layer looks like (a chip, a tint, a rule) and its corners are
  * the caller's own classes; render it in a portal on `body`, where no transformed or zoomed
- * box holds the fixed position, with `data-theme={useGround()}` as a popup has it.
+ * box holds the fixed position, with `data-theme={useGround()}` and
+ * `data-mode={useGroundMode()}` as a popup has them. Measure a drop target when the drag starts
+ * (and again on scroll), not on every move.
  */
+/*
+ * The four do not inherit: a layer nested in a box that sets them (a copy inside the outline)
+ * keeps its own size. Any value is allowed, so an unset size stays unset and falls back to
+ * `auto`, as the comment in the utility says.
+ */
+@property --drag-x {
+  syntax: "*";
+  inherits: false;
+}
+@property --drag-y {
+  syntax: "*";
+  inherits: false;
+}
+@property --drag-w {
+  syntax: "*";
+  inherits: false;
+}
+@property --drag-h {
+  syntax: "*";
+  inherits: false;
+}
+
 @utility drag-layer {
   position: fixed;
   top: 0;
@@ -40,6 +64,10 @@
 /* The place a drop lands in: the same box, outlined in the colour of a selection there. */
 @utility drop-layer {
   @apply drag-layer;
+  /* Under the carried copy, whichever comes first in the page. */
+  z-index: 59;
+  /* It stands still while the hand moves: no layer of its own the size of the target. */
+  will-change: auto;
 
   @media (forced-colors: active) {
     outline: 2px solid Highlight;

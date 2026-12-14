@@ -39,8 +39,16 @@ describe("drag layers", () => {
     expect(layer).toContain("width: calc(var(--drag-w) * 1px);");
     expect(layer).toContain("height: calc(var(--drag-h) * 1px);");
     expect(layer).toContain("pointer-events: none;");
-    // Above the popups (`z-50`).
-    expect(Number(/z-index: (\d+);/.exec(layer)?.[1])).toBeGreaterThan(50);
+    // Above the popups (`z-50`), the outline under the copy.
+    const z = (block: string) => Number(/z-index: (\d+);/.exec(block)?.[1]);
+    expect(z(layer)).toBeGreaterThan(50);
+    expect(z(drop)).toBeGreaterThan(50);
+    expect(z(drop)).toBeLessThan(z(layer));
+  });
+
+  it("does not hand a layer's place or size down to a layer inside it", () => {
+    for (const name of ["x", "y", "w", "h"])
+      expect(body(drag, `@property --drag-${name}`)).toBe('syntax: "*"; inherits: false;');
   });
 
   it("never eases the place: the hand is the curve", () => {

@@ -137,13 +137,15 @@ What the app provides, and what it gets:
   carries and `drop-layer` the outline of where it will land: fixed over the page and its popups,
   no pointer events, an edge in a system colour in forced colours. Write the place on every move
   as plain numbers of pixels in the window, never lengths, and leave it without a transition;
-  render both in a portal on `body` (the pattern: `Foundations/Drag` in Storybook):
+  measure a drop target when the drag starts and when the page scrolls, not on every move. A
+  finger lifts after a long press, so the page still scrolls under it. Render both in a portal on
+  `body` with `data-theme={useGround()}` and `data-mode={useGroundMode()}`, as a popup (the
+  pattern: `Foundations/Drag` in Storybook):
 
   ```tsx
   layer.style.setProperty("--drag-x", String(event.clientX - grabX));
   layer.style.setProperty("--drag-y", String(event.clientY - grabY));
-  // `drop-layer` round a target: its box, size included.
-  const box = target.getBoundingClientRect();
+  // `drop-layer` round a target: its box, size included, measured when the drag started.
   outline.style.setProperty("--drag-x", String(box.left));
   outline.style.setProperty("--drag-y", String(box.top));
   outline.style.setProperty("--drag-w", String(box.width));
