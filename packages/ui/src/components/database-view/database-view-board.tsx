@@ -46,7 +46,7 @@ import {
   stepTarget,
 } from "./model";
 import { optionHue } from "./option-chip";
-import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -534,7 +534,7 @@ function BoardColumn({
                 <Icon icon={Add01Icon} size={16} />
               </Button>
             )}
-            <Menu>
+            <Menu {...nonModal}>
               <MenuTrigger
                 render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
               >
@@ -692,7 +692,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         <div role="gridcell">
           <CardBody item={item} shown={shown} title={title} interactive />
           <span className="absolute end-2 top-2 flex items-center gap-1">
-            <Menu {...menu}>
+            <Menu {...menu} {...nonModal}>
               <MenuTrigger
                 render={
                   <Button
