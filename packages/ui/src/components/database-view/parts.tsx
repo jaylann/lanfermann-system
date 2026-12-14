@@ -15,6 +15,20 @@ import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseGroup } from "./types";
 
+/**
+ * What the root of a `Menu` in a DatabaseView takes. A modal menu lays a backdrop over the page
+ * that takes a press only to close itself, so among the view's many menu keys the next one
+ * wanted a second press. Not modal, a press outside closes the open menu and also does what it
+ * does where it lands (DESIGN.md, DatabaseView); Escape and the focus's way back stay the same.
+ *
+ * Left out: the menus of the bar of what is chosen (`DatabaseViewSelectionBar`) stay modal. The
+ * bar is there only for what is chosen, and a press beside its menus meant to close one would
+ * throw that away (a row pressed chooses that row alone, a tap on a phone opens it) or act at
+ * once („Löschen“ in the same bar). A `ContextMenu` is always modal in Base UI and takes no such
+ * prop.
+ */
+export const nonModal = { modal: false } as const;
+
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
 export function sectionName(section: DatabaseSection, noValue: string): string {
   return section.option?.label ?? section.person?.name ?? noValue;
