@@ -1,6 +1,6 @@
 "use client";
 
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
@@ -186,7 +186,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
       <span className="sr-only">{`${property.label}: `}</span>
       {property.type === "url" ? (
         // The address as the link reads, but no link: inside the key it would be a second stop
-        // for the keyboard, nested in the first.
+        // for the keyboard, nested in the first. The details put the link beside the key.
         <span
           data-slot="database-view-value"
           data-type="url"
@@ -283,9 +283,29 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
     return <DateEditor keyClass={keyClass} face={face} value={value} save={save} />;
   }
 
-  return (
+  const editor = (
     <TextEditor property={property} keyClass={keyClass} face={face} value={value} save={save} />
   );
+  // In the details an address can be followed by a key of its own beside the one that changes
+  // it. A row and a card keep only the address: a second key there crowds the value.
+  if (property.type === "url" && shows && place === "details") {
+    return (
+      <span className="flex w-full min-w-0 items-center gap-1">
+        {editor}
+        <a
+          href={String(value)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={words.openLink}
+          data-slot="database-view-open-link"
+          className="touch-target relative flex size-7 shrink-0 items-center justify-center rounded-sm text-fg-muted transition-[background-color] spring-snap hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+        >
+          <Icon icon={LinkSquare02Icon} size={16} />
+        </a>
+      </span>
+    );
+  }
+  return editor;
 }
 
 function addDays(iso: string, days: number): string {

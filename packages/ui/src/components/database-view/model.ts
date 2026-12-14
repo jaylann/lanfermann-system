@@ -108,17 +108,24 @@ export function hideProperty(
 
 /**
  * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
- * is not grouped by anything a board can show, the first property it can be grouped by. `null`
- * where a board is asked for and no property can make its columns.
+ * is not grouped by anything a board can show, the first property it can be grouped by. A new
+ * grouping shows every group again and leaves the cards' properties without itself (the column
+ * says it). `null` where a board is asked for and no property can make its columns.
  */
 export function layoutPatch(
   properties: readonly DatabaseProperty[],
-  view: Pick<DatabaseViewConfig, "groupBy">,
+  view: Pick<DatabaseViewConfig, "groupBy" | "shown">,
   type: DatabaseViewType,
-): Pick<DatabaseViewConfig, "type" | "groupBy"> | null {
+): Partial<Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown">> | null {
   if (type !== "board" || canGroupBy(propertyById(properties, view.groupBy))) return { type };
   const first = properties.find(canGroupBy);
-  return first ? { type, groupBy: first.id } : null;
+  if (!first) return null;
+  return {
+    type,
+    groupBy: first.id,
+    hiddenGroups: [],
+    ...(view.shown ? { shown: view.shown.filter((id) => id !== first.id) } : {}),
+  };
 }
 
 /** Lower case, without accents: „Größe“ is found by „grosse“ as by „größe“. */

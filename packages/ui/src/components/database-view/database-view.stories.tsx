@@ -303,6 +303,14 @@ export const Details: Story = {
   render: () => <Demo view="liste" details="a3" />,
 };
 
+/**
+ * The details of a record with a drawing's address: the key changes the address, the one beside
+ * it opens it in a new tab.
+ */
+export const DetailsLink: Story = {
+  render: () => <Demo view="liste" details="a1" />,
+};
+
 /** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */
 export const Filtered: Story = {
   render: () => (
@@ -501,6 +509,7 @@ export const TableHeaderKeys: Story = {
         "Termin",
         "Betrag",
         "Bezahlt",
+        "Aktionen",
       ]);
     });
 

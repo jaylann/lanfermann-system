@@ -84,10 +84,14 @@ const hideAt = (index: number) => narrowHides[Math.min(index, narrowHides.length
 const subgrid = "col-span-full grid grid-cols-subgrid";
 
 /**
- * A property's cell in a row. In a table it is as high as its row, with a light rule before it:
- * the rules of the rows meet in one line, under the header's.
+ * A property's cell in a row. In a table it is as high as its row, with a light rule before it
+ * (the rules of the rows meet in one line, under the header's), and its chips stay on one line,
+ * cut where the column is narrower, so every row keeps one height.
  */
-const cellClass = (table: boolean) => (table ? "self-stretch border-s border-line px-3" : "ps-4");
+const cellClass = (table: boolean) =>
+  table
+    ? "self-stretch border-s border-line px-3 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden"
+    : "ps-4";
 
 /**
  * A table's title column keeps 16rem (or 40% of a narrow table) however many columns it shows:
@@ -95,6 +99,30 @@ const cellClass = (table: boolean) => (table ? "self-stretch border-s border-lin
  * nothing. Narrower still, columns leave as the list's do.
  */
 const TABLE_TITLE = "minmax(min(16rem,40%),1fr)";
+
+/**
+ * A table's column for a property: a date, a number, a tick or faces keep their whole width
+ * (cut, they would say something else), texts and options take the cut where space runs out.
+ */
+function tableColumn(property: DatabaseProperty): string {
+  switch (property.type) {
+    case "date":
+    case "number":
+    case "checkbox":
+    case "person":
+      return "max-content";
+    case "status":
+    case "select":
+    case "multiSelect":
+    case "text":
+    case "url":
+      return "auto";
+    default: {
+      const never: never = property;
+      return never;
+    }
+  }
+}
 
 export type DatabaseViewListProps = { className?: string };
 
@@ -315,7 +343,9 @@ function RecordRows({
       {...selection.containerProps}
       className={cn("group/view @container/list grid min-w-0 content-start", className)}
       style={{
-        gridTemplateColumns: `${table ? TABLE_TITLE : "minmax(0,1fr)"} repeat(${shown.length}, auto) auto`,
+        gridTemplateColumns: table
+          ? `${TABLE_TITLE} ${shown.map(tableColumn).join(" ")} auto`
+          : `minmax(0,1fr) repeat(${shown.length}, auto) auto`,
       }}
     >
       {table && <TableHeader shown={shown} defaultOpen={table.defaultOpenHeader} />}
@@ -755,7 +785,11 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
       data-slot="database-view-header"
       className={cn(
         subgrid,
-        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-b border-line bg-ground px-2",
+        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-b border-line px-2",
+        // The view's ground unless the page sets another (a header over a tinted region).
+        "bg-[var(--database-view-head,var(--color-ground))]",
+        // On a touch screen each key is a finger high.
+        "pointer-coarse:min-h-11",
       )}
     >
       <HeaderCell
@@ -788,8 +822,10 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
           keyClassName="px-3"
         />
       ))}
-      {/* Over the rows' menu keys: no column of values, so nothing to name. */}
-      <div aria-hidden />
+      {/* Over the rows' menu keys: named for a screen reader, which counts the columns. */}
+      <div role="columnheader">
+        <span className="sr-only">{words.actions}</span>
+      </div>
     </div>
   );
 }

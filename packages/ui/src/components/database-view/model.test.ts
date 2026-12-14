@@ -202,15 +202,23 @@ describe("layouts", () => {
     expect(layoutPatch(properties, { groupBy: "wer" }, "board")).toEqual({ type: "board" });
   });
 
-  it("groups a board by the first property it can be grouped by", () => {
+  it("groups a board by the first property it can be grouped by, every group shown", () => {
     expect(layoutPatch(properties, { groupBy: null }, "board")).toEqual({
       type: "board",
       groupBy: "status",
+      hiddenGroups: [],
     });
     expect(layoutPatch(properties, { groupBy: "fällig" }, "board")).toEqual({
       type: "board",
       groupBy: "status",
+      hiddenGroups: [],
     });
+  });
+
+  it("takes the new grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: null, shown: ["status", "wer", "fällig"] }, "board"),
+    ).toEqual({ type: "board", groupBy: "status", hiddenGroups: [], shown: ["wer", "fällig"] });
   });
 
   it("makes no board where nothing can make its columns", () => {

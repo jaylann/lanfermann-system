@@ -269,6 +269,8 @@ const german = {
     sortAscending: "Aufsteigend sortieren",
     sortDescending: "Absteigend sortieren",
     hideProperty: "Eigenschaft ausblenden",
+    /** The column of a table's rows that holds their menus, for a screen reader. */
+    actions: "Aktionen",
     options: "Ansicht",
     /** The row of „Ansicht“ that lays the view out anew, and its three layouts. */
     layout: "Darstellung",
@@ -284,6 +286,8 @@ const german = {
     noValue: "Ohne Angabe",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
+    /** The key beside an address in the details that opens it in a new tab. */
+    openLink: "Link öffnen",
     more: "Weitere Aktionen",
     rename: "Umbenennen",
     duplicate: "Duplizieren",
@@ -851,6 +855,7 @@ export const en: Messages = {
     sortAscending: "Sort ascending",
     sortDescending: "Sort descending",
     hideProperty: "Hide property",
+    actions: "Actions",
     options: "View",
     layout: "Layout",
     layouts: { list: "List", board: "Board", table: "Table" },
@@ -865,6 +870,7 @@ export const en: Messages = {
     noValue: "Not set",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
+    openLink: "Open link",
     more: "More actions",
     rename: "Rename",
     duplicate: "Duplicate",
