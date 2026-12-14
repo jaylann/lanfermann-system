@@ -147,6 +147,12 @@ export type SearchDockProps = Omit<
    * grows out of it, or at its `end`, in reach of a right thumb.
    */
   triggerAlign?: "center" | "end";
+  /**
+   * Closed while something is searched for, it leaves its pill (the default). `false` for a
+   * page that says the search elsewhere, once (a `DatabaseView`'s toolbar chip): it then rests
+   * as its round key, or not at all, as with nothing searched.
+   */
+  pill?: boolean;
   /** Where it stands, as an `ActionBar` does. In a `DockStack` the stack decides. */
   position?: DockPosition;
   /**
@@ -263,6 +269,7 @@ export function SearchDock({
   shortcut = DEFAULT_KEYS,
   trigger = "coarse",
   triggerAlign = "center",
+  pill = true,
   position = "fixed",
   ground = "paper",
   suggestions: suggestionsLook = "detached",
@@ -393,7 +400,7 @@ export function SearchDock({
   // either in sight (a desktop with nothing searched) it fades.
   const coarse = useMediaQuery("(pointer: coarse)");
   const keyShown = trigger === "always" || (trigger === "coarse" && coarse);
-  useDockMorph(cell, shell, open, isSearching(value) ? "pill" : keyShown ? "key" : null);
+  useDockMorph(cell, shell, open, pill && isSearching(value) ? "pill" : keyShown ? "key" : null);
 
   // Laid out while the dock is closed as well, unseen: it rises as one piece at its full height,
   // and only what changes while it is open grows it.
@@ -549,8 +556,8 @@ export function SearchDock({
   const countWords = `${lastCount.toLocaleString(locale ?? "de-DE")} ${words.found(lastCount)}`;
 
   const parts = summary(value, filters, words.quote);
-  const showPill = !open && searching;
-  const showKey = !open && !searching && trigger !== "none";
+  const showPill = pill && !open && searching;
+  const showKey = !open && !showPill && trigger !== "none";
 
   // A press on the dock's own surface, a group's label or the gap between rows would take the
   // focus from the field, and the dock would close as if the reader had gone elsewhere.

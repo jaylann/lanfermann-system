@@ -142,6 +142,12 @@ const searchKey = '[data-slot="database-view-search-key"]';
  * dock counts them and offers the first five as the list shows them, each with its state.
  */
 export const Dock: Story = {
+  parameters: {
+    visual: {
+      // A match taken: the dock closes with the search kept, its words staying while it fades.
+      motion: [{ name: "close", click: '[data-slot="search-dock-item"]', frames: 8 }],
+    },
+  },
   render: () => <Demo query="tisch" open />,
 };
 
@@ -265,10 +271,45 @@ export const Keyboard: Story = {
       await expect(chip()).not.toBeNull();
     });
 
-    await step("the chip's cross clears it", async () => {
+    await step("the chip's cross clears it; the toolbar's key takes the focus", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Suche aufheben" }));
       await waitFor(() => expect(rows().length).toBe(all));
       await expect(chip()).toBeNull();
+      await expect(canvasElement.querySelector(searchKey)).toHaveFocus();
+    });
+
+    await step("opened by F and closed by Escape, the focus is back on the row", async () => {
+      row.focus();
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.type(input, "tisch");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await expect(row).toHaveFocus();
+    });
+
+    await step("then raised by the toolbar's key, a pick gives the focus to the key", async () => {
+      // The dock's own memory still points at the row: the view's way wins.
+      const key = canvasElement.querySelector<HTMLElement>(searchKey)!;
+      await userEvent.click(key);
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.type(input, "esstisch");
+      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Enter}");
+      await expect(opened).toHaveBeenLastCalledWith("a1");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await expect(key).toHaveFocus();
+    });
+
+    await step("and an Escape on empty words gives it to the key as well", async () => {
+      const key = canvasElement.querySelector<HTMLElement>(searchKey)!;
+      await userEvent.click(canvas.getByRole("button", { name: "Suche aufheben" }));
+      await userEvent.click(key);
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await expect(key).toHaveFocus();
     });
   },
 };

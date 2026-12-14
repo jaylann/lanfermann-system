@@ -256,6 +256,8 @@ const german = {
     found: (count: number) => (count === 1 ? "1 Treffer" : `${count} Treffer`),
     /** The word after the number of a search dock's count. */
     hits: (_count: number) => "Treffer",
+    /** The name of the chips under the toolbar: what searches, filters and sorts the view. */
+    applied: "Suche, Filter und Sortierung",
     nothingFound: (query: string) => `Nichts gefunden für „${query}“.`,
     noMatch: "Kein Eintrag passt zu den Filtern.",
     filter: "Filter",
@@ -833,6 +835,7 @@ export const en: Messages = {
     searchPlaceholder: "Search",
     found: (count) => (count === 1 ? "1 result" : `${count} results`),
     hits: (count) => (count === 1 ? "result" : "results"),
+    applied: "Search, filters and sort",
     nothingFound: (query) => `Nothing found for “${query}”.`,
     noMatch: "No entry matches the filters.",
     filter: "Filter",

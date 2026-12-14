@@ -82,6 +82,15 @@ function inDock(box: HTMLElement | null, element: Element): boolean {
   return box?.closest('[data-slot="search-dock-place"]')?.contains(element) ?? false;
 }
 
+/** The toolbar's search key of the view the dock stands in. */
+function searchKeyOf(box: HTMLElement | null): HTMLElement | null {
+  return (
+    box
+      ?.closest('[data-slot="database-view"]')
+      ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]') ?? null
+  );
+}
+
 /** Keeps where the keyboard is, unless it is in the dock already (a second raise). */
 function remember(cameFrom: RefObject<HTMLElement | null>, box: HTMLElement | null) {
   const active = document.activeElement;
@@ -102,7 +111,10 @@ export type DatabaseViewSearchDockProps = {
   position?: DockPosition;
   /** What it is cut from (`SearchDock`): the light sheet unless given. */
   ground?: "ink" | "paper";
-  /** The round key at the foot that raises it (`SearchDock`): on a touch screen by default. */
+  /**
+   * The round key at the foot that raises it (`SearchDock`): on a touch screen by default, and
+   * `none` where a `DatabaseViewSearchKey` stands in the toolbar.
+   */
   trigger?: "coarse" | "always" | "none";
   /** Open from the start, for a still picture. */
   defaultOpen?: boolean;
@@ -120,7 +132,8 @@ export type DatabaseViewSearchDockProps = {
  *
  * Put `DatabaseViewSearchKey` in the toolbar where `DatabaseViewSearch` would stand, and this
  * inside the `DatabaseView`, after the content; with a `DatabaseViewSelectionBar`, both into a
- * `DockStack` (`position="sticky"`), the dock first. One dock on a page: two would both answer
+ * `DockStack` (`position="sticky"`), the dock first. A view searches in one form, the dock or
+ * the field (`DatabaseViewSearch`), not both; and one dock on a page, as two would both answer
  * to F.
  */
 export function DatabaseViewSearchDock({
@@ -142,7 +155,8 @@ export function DatabaseViewSearchDock({
     view,
     look,
   } = useDatabaseView("DatabaseViewSearchDock");
-  const setDock = useContext(DatabaseSearchDockContext)?.setDock;
+  const host = useContext(DatabaseSearchDockContext);
+  const setDock = host?.setDock;
   const { messages } = useLocale();
   const words = messages.databaseView;
   const [open, setOpen] = useState(defaultOpen);
@@ -151,22 +165,19 @@ export function DatabaseViewSearchDock({
   const box = useRef<HTMLDivElement>(null);
 
   // Where the keyboard was before the dock opened, by any way: its keys, its round key, the
-  // toolbar's key or chip. Escape, a search and an opened match give it back there.
+  // toolbar's key or chip. Escape, a search and an opened match give it back there, always from
+  // here: the dock's own memory is only set by its own ways of opening, and goes stale.
   const cameFrom = useRef<HTMLElement | null>(null);
   const giveBack = () => {
     const back = cameFrom.current;
     cameFrom.current = null;
-    const active = document.activeElement;
-    // Given back already, by the dock's own way (opened by its keys): it stays there.
-    if (active && active !== document.body && !inDock(box.current, active)) return;
     // Raised by the toolbar's chip, which leaves as the dock opens: the toolbar's key stands in.
-    const stand = back?.isConnected
-      ? back
-      : box.current
-          ?.closest('[data-slot="database-view"]')
-          ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]');
+    const stand = back?.isConnected ? back : searchKeyOf(box.current);
     if (stand && !stand.closest("[inert]")) stand.focus({ preventScroll: true });
-    else if (active instanceof HTMLElement && active !== document.body) active.blur();
+    else {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && inDock(box.current, active)) active.blur();
+    }
   };
 
   // Raised by the toolbar's parts: seen and in reach in this very commit, so the focus can go
@@ -184,12 +195,7 @@ export function DatabaseViewSearchDock({
   }, [setDock, keysId, open, raise]);
   useLayoutEffect(() => () => setDock?.(null), [setDock]);
 
-  // Closed, the dock holds no words: the toolbar's chip is where a kept search is said, once,
-  // and the dock rests as its plain key (on a touch screen) or not at all, never as its pill.
-  const value = useMemo<SearchDockValue>(
-    () => ({ text: open ? query : "", tokens: [] }),
-    [open, query],
-  );
+  const value = useMemo<SearchDockValue>(() => ({ text: query, tokens: [] }), [query]);
 
   const items = useMemo<SearchDockItem[] | undefined>(() => {
     if (openRecord === null || query.trim() === "") return undefined;
@@ -220,8 +226,11 @@ export function DatabaseViewSearchDock({
       onOpenChange={(next, { reason }) => {
         // Told within the dock's own opening, before the focus moves in.
         if (next) remember(cameFrom, box.current);
-        else if (reason === "focus-out") cameFrom.current = null;
-        else giveBack();
+        // A press elsewhere leaves the focus where it went. Within an Escape, a search or a pick
+        // the dock first hands it to its stale memory, which blurs the field and reports a
+        // focus-out before the real reason: the memory here outlives that, and the next opening
+        // writes it anew.
+        else if (reason !== "focus-out") giveBack();
         setOpen(next);
       }}
       items={items}
@@ -229,7 +238,10 @@ export function DatabaseViewSearchDock({
       count={visible.length}
       busy={loading}
       shortcut={keys}
-      trigger={trigger}
+      // The search is said once while the dock is closed, in the toolbar's chip: no pill, and no
+      // round key beside the toolbar's own.
+      pill={false}
+      trigger={trigger ?? (host?.keyed ? "none" : "coarse")}
       position={position}
       ground={ground}
       placeholder={words.searchPlaceholder}

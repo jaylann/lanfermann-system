@@ -354,7 +354,8 @@ export function DatabaseView({
 
   // The search dock, where the page put one: the toolbar's key and chip reach it here.
   const [dock, setDock] = useState<DatabaseSearchDock | null>(null);
-  const dockHost = useMemo(() => ({ dock, setDock }), [dock]);
+  const [keyed, setKeyed] = useState(false);
+  const dockHost = useMemo(() => ({ dock, setDock, keyed, setKeyed }), [dock, keyed]);
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not

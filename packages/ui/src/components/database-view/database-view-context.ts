@@ -169,6 +169,9 @@ export type DatabaseSearchDock = {
 export type DatabaseSearchDockHost = {
   dock: DatabaseSearchDock | null;
   setDock: (dock: DatabaseSearchDock | null) => void;
+  /** A `DatabaseViewSearchKey` stands in the toolbar: the dock needs no round key of its own. */
+  keyed: boolean;
+  setKeyed: (keyed: boolean) => void;
 };
 
 export const DatabaseSearchDockContext = createContext<DatabaseSearchDockHost | null>(null);
