@@ -28,7 +28,13 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { useBoardDrag } from "./board/use-board-drag";
-import { itemOfPlace, placeKey, useDatabaseView } from "./database-view-context";
+import {
+  itemOfPlace,
+  movesBetweenGroups,
+  ordersByHand,
+  placeKey,
+  useDatabaseView,
+} from "./database-view-context";
 import { DatabaseViewValue, showsValue } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
 import {
@@ -40,7 +46,7 @@ import {
   stepTarget,
 } from "./model";
 import { optionHue } from "./option-chip";
-import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -156,6 +162,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     label,
     look,
     updateView,
+    can,
   } = state;
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -218,6 +225,11 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     const to = columns.find((section) => section.key === toKey);
     const from = columns.find((section) => section.key === fromSection);
     if (!to) return null;
+    // Within its column a card keeps the sort's place (or the page's) where it has no own order;
+    // across columns it moves only where the column's property may change.
+    const allowed =
+      toKey === fromSection ? ordersByHand(view, can) : movesBetweenGroups(groupProperty);
+    if (!allowed) return null;
     const others = to.items.map((item) => item.id).filter((id) => !moving.includes(id));
     const place = placeAt(others, Math.min(index, others.length));
     commit({
@@ -251,7 +263,8 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       step,
       "horizontal",
     );
-    if (!target || (view.sort && target.section === entry.section)) {
+    const across = target !== null && target.section !== entry.section;
+    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
       announce(words.atEdge);
       return;
     }
@@ -270,7 +283,8 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
   const drag = useBoardDrag({
     scroller,
     lane,
-    enabled: !loading,
+    // A card is carried only where it can land somewhere else.
+    enabled: !loading && (movesBetweenGroups(groupProperty) || ordersByHand(view, can)),
     tilt: look.tilt,
     landing: look.landing,
     looks: {
@@ -441,7 +455,7 @@ function BoardColumn({
   takesTouch,
   draftIndex,
 }: BoardColumnProps) {
-  const { setDraft } = useDatabaseView("DatabaseViewBoard");
+  const { setDraft, can } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -509,16 +523,18 @@ function BoardColumn({
           <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
           {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
           <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
-            <Button
-              variant="quiet"
-              size="sm"
-              iconOnly
-              aria-label={words.newIn(name)}
-              onClick={() => setDraft({ section: section.key, index: 0 })}
-            >
-              <Icon icon={Add01Icon} size={16} />
-            </Button>
-            <Menu>
+            {can.create && (
+              <Button
+                variant="quiet"
+                size="sm"
+                iconOnly
+                aria-label={words.newIn(name)}
+                onClick={() => setDraft({ section: section.key, index: 0 })}
+              >
+                <Icon icon={Add01Icon} size={16} />
+              </Button>
+            )}
+            <Menu {...nonModal}>
               <MenuTrigger
                 render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
               >
@@ -548,19 +564,21 @@ function BoardColumn({
             </div>
           </div>
         )}
-        <div role="row" data-board-tail>
-          <div role="gridcell">
-            <button
-              type="button"
-              data-slot="database-view-add"
-              onClick={() => setDraft({ section: section.key, index: section.items.length })}
-              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-            >
-              <Icon icon={Add01Icon} size={14} />
-              {words.new}
-            </button>
+        {can.create && (
+          <div role="row" data-board-tail>
+            <div role="gridcell">
+              <button
+                type="button"
+                data-slot="database-view-add"
+                onClick={() => setDraft({ section: section.key, index: section.items.length })}
+                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              >
+                <Icon icon={Add01Icon} size={14} />
+                {words.new}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -578,7 +596,7 @@ type BoardCardProps = {
 
 /** A card: its title and values on a bevelled face, its menu, its mark. */
 function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
-  const { editing, setEditing, commit } = useDatabaseView("DatabaseViewBoard");
+  const { editing, setEditing, commit, can } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const { item } = place.item;
@@ -592,7 +610,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
-      if (event.key === "F2") {
+      if (event.key === "F2" && can.rename) {
         event.preventDefault();
         rename();
         return;
@@ -674,7 +692,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         <div role="gridcell">
           <CardBody item={item} shown={shown} title={title} interactive />
           <span className="absolute end-2 top-2 flex items-center gap-1">
-            <Menu {...menu}>
+            <Menu {...menu} {...nonModal}>
               <MenuTrigger
                 render={
                   <Button

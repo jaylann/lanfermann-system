@@ -20,6 +20,8 @@ import { clampTime, lengthOf } from "@/components/player-controls/scrub";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { type LastReload, reloadMedia, reloads } from "./reload";
+
 /** The speeds offered: a little slower, as recorded, and faster for listening through. */
 const audioSpeeds: readonly number[] = [0.75, 1, 1.25, 1.5, 2];
 
@@ -43,6 +45,18 @@ export type AudioPlayerHandle = {
 export type AudioPlayerProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
   /** Where the clip is loaded from. Another `src` starts the player afresh. */
   src: string;
+  /**
+   * The address a reload loads, given `src`, for a source the browser would not ask again at
+   * the same address. On a media error after the clip had loaded (a signed address expired), the
+   * player loads its source again on the same element, once, and goes on where it stood, at the
+   * same speed, playing only if it played; another error within 10 minutes of a reload shows
+   * the clip as failed, for good. Without `reloadSrc` it loads `src` as it is. Chromium may keep
+   * what an address led to (a redirect) for a few minutes after its last use, so a route that
+   * redirects to a new signed address is better asked under a query it ignores and that changes
+   * each time (the time of the reload, say). A source that is itself a signed URL needs a new
+   * `src` instead.
+   */
+  reloadSrc?: (src: string) => string;
   /**
    * The clip's loudness from start to end, for the waveform: each value within 0 and 1 (0 is
    * silence), any number of them, evenly spaced over the clip. About 200, worked out once when
@@ -74,7 +88,8 @@ export type AudioPlayerProps = Omit<ComponentProps<"div">, "children" | "ref"> &
  *
  * With the scrubber focused, Space plays and pauses, the arrows step five seconds and Home and
  * End go to the ends. It binds no keys of the page. A clip that cannot be loaded or played says
- * so under the bar (`failed`), in words and with a symbol.
+ * so under the bar (`failed`), in words and with a symbol. A clip whose address expired after it
+ * had loaded is loaded again, once, where it stood (`reloadSrc`).
  *
  * Name it where it stands („Sprachnotiz: Abstimmung mit dem Steuerbüro“); the bar's keys are
  * named by what a press does, in the language's words unless `words` gives them.
@@ -85,6 +100,7 @@ export function AudioPlayer(props: AudioPlayerProps) {
 
 function Player({
   src,
+  reloadSrc,
   peaks,
   duration,
   words: wordsProp,
@@ -107,11 +123,30 @@ function Player({
   const [measured, setMeasured] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const length = measured ?? lengthOf(duration);
+  /** The element had its metadata once: an error after that may be an expired address. */
+  const loaded = useRef(false);
+  /** The element's last reload, and that reload's seek still waiting for the metadata. */
+  const lastReload = useRef<LastReload | undefined>(undefined);
+  const reloadSeek = useRef<AbortController | undefined>(undefined);
 
-  // A clip that failed before the page was hydrated has sent its `error` event to no one.
+  // A clip that failed, or loaded, before the page was hydrated has sent its event to no one.
   useEffect(() => {
     if (audio.current?.error) setFailed(true);
+    if ((audio.current?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA) loaded.current = true;
   }, []);
+
+  /** An error of the element: loads it again when `reloads` lets it, else shows it failed. */
+  const takeError = (element: HTMLAudioElement) => {
+    const now = Date.now();
+    if (loaded.current && reloads(lastReload.current, now)) {
+      lastReload.current = now;
+      reloadSeek.current = reloadMedia(element, reloadSrc?.(src), playing, reloadSeek.current);
+      return;
+    }
+    lastReload.current = "failed";
+    setPlaying(false);
+    setFailed(true);
+  };
 
   /** Takes the element's position as the player's, and tells `onTime`. */
   const follow = () => {
@@ -140,11 +175,8 @@ function Player({
     }
     if (element.ended || element.currentTime * 1000 >= length) element.currentTime = 0;
     // A refused start (the browser's autoplay rule, a clip it cannot read) leaves the player
-    // paused; a clip it cannot read says so.
-    element.play().catch(() => {
-      setPlaying(false);
-      if (element.error) setFailed(true);
-    });
+    // paused. A clip it cannot read says so through its `error` event, which may load it again.
+    element.play().catch(() => setPlaying(false));
   };
 
   useImperativeHandle(ref, () => ({
@@ -180,14 +212,14 @@ function Player({
         onEnded={follow}
         onTimeUpdate={follow}
         onSeeked={follow}
+        onLoadedMetadata={() => {
+          loaded.current = true;
+        }}
         onDurationChange={(event) => {
           const seconds = event.currentTarget.duration;
           if (Number.isFinite(seconds) && seconds > 0) setMeasured(Math.round(seconds * 1000));
         }}
-        onError={() => {
-          setPlaying(false);
-          setFailed(true);
-        }}
+        onError={(event) => takeError(event.currentTarget)}
       />
       <PlayerControls
         playing={playing}

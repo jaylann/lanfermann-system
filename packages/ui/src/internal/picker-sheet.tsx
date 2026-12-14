@@ -1,7 +1,8 @@
 "use client";
 
+import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
-import { type ReactNode, type RefObject, useContext, useRef } from "react";
+import { Fragment, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { Field, FieldLabel } from "@/components/field/field";
@@ -11,6 +12,7 @@ import { PopoverClose, PopoverContent, PopoverTrigger } from "@/components/popov
 import { TimeField, type TimeFieldProps } from "@/components/time-field/time-field";
 import type { FieldSize } from "@/internal/field";
 import { FieldDisabledContext } from "@/internal/field-context";
+import type { TypedInputProps } from "@/internal/typed-input";
 import { useLocale } from "@/locale/locale";
 
 /**
@@ -41,19 +43,180 @@ export function PickerButton({
 }
 
 /**
+ * How the sheet was opened, which decides where the focus goes: `press` (a press into the
+ * field's text) leaves it in the text, to type on; `key` (ArrowDown in the text) and `button`
+ * (the calendar button) put it on the chosen day.
+ */
+type Opening = "press" | "key" | "button";
+
+type InputHandlers = Pick<TypedInputProps, "onPointerUp" | "onKeyDown" | "onBlur">;
+
+export type PickerSheetState = {
+  open: boolean;
+  /** For the field's `Popover`. */
+  onOpenChange: (open: boolean, details: PopoverPrimitive.Root.ChangeEventDetails) => void;
+  /** Closes the sheet: a day or a preset was the whole answer. */
+  close: () => void;
+  /** For the `ref` of the whole field (its `InputGroup`), which the sheet hangs from. */
+  setAnchor: (element: HTMLDivElement | null) => void;
+  /** The text's own handlers, with the caller's (`own`) run after them. */
+  inputHandlers: (own: InputHandlers) => Required<InputHandlers>;
+  /** What `PickerSheet` takes. */
+  anchor: HTMLDivElement | null;
+  setSheet: (element: HTMLDivElement | null) => void;
+  opening: Opening;
+  /** Counts the openings: each one starts the sheet's content afresh. */
+  round: number;
+  /**
+   * Where the focus goes once the sheet has gone, decided as it closes: back to what opened it
+   * (the text, or the calendar button) when the focus was in the sheet, else nowhere.
+   */
+  back: HTMLElement | boolean;
+};
+
+const chosenDay = (sheet: HTMLElement | null) =>
+  sheet?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ?? null;
+
+const within = (node: EventTarget | null, part: HTMLElement | null) =>
+  node instanceof Node && part?.contains(node) === true;
+
+/**
+ * Whether a date field's sheet is open, and how the field's text opens and closes it.
+ *
+ * - A press into the text opens it and leaves the focus there: the presets and the calendar
+ *   are at hand, and typing goes on. ArrowDown in the text opens it (or, open, goes into it)
+ *   with the focus on the chosen day, the habit of a combobox. The calendar button opens it
+ *   with the focus on that day, as before.
+ * - A press into the text while it is open, or the focus coming back to the text, does not
+ *   close it. Tab, Enter (the text is read, as always), Escape and a press anywhere else do.
+ *   Opened from the text, it gives the focus back to the text when it closes from inside.
+ * - The calendar button, pressed while the sheet stands open over the text, goes into the
+ *   calendar instead of closing it.
+ * - A field that cannot be changed (disabled, by itself or through its `Field`, or read-only)
+ *   never opens.
+ *
+ * The elements are held in state, not refs, since the field hands them on while it renders.
+ */
+export function usePickerSheet({
+  disabled,
+  readOnly,
+}: {
+  disabled?: boolean;
+  readOnly?: boolean;
+}): PickerSheetState {
+  const off = useContext(FieldDisabledContext) || Boolean(disabled) || Boolean(readOnly);
+  const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState<Opening>("button");
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
+  const [sheet, setSheet] = useState<HTMLDivElement | null>(null);
+  const [input, setInput] = useState<HTMLInputElement | null>(null);
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
+  const [round, setRound] = useState(0);
+  const [back, setBack] = useState<HTMLElement | boolean>(false);
+
+  const show = (way: Opening, from?: HTMLInputElement) => {
+    if (from) setInput(from);
+    setOpening(way);
+    setRound((count) => count + 1);
+    setOpen(true);
+  };
+
+  // Decided now, not when the sheet is gone after fading out: by then its focus may have fallen
+  // to the page. (Base UI's own choice is made once per mount, and a sheet opened again while
+  // it fades out would send the focus to whatever opened it the time before.)
+  const shut = () => {
+    const from = opening === "button" ? (trigger ?? true) : input;
+    setBack(from !== null && within(document.activeElement, sheet) ? from : false);
+    setOpen(false);
+  };
+
+  const onOpenChange: PickerSheetState["onOpenChange"] = (next, details) => {
+    if (next) {
+      if (off) return;
+      if (details.trigger instanceof HTMLElement) setTrigger(details.trigger);
+      show("button");
+      return;
+    }
+    // A press into the field, or the focus coming back to its text, is not a press elsewhere.
+    if (details.reason === "outside-press" || details.reason === "focus-out") {
+      const { event } = details;
+      const to = event instanceof globalThis.FocusEvent ? event.relatedTarget : event.target;
+      if (within(to, anchor)) {
+        details.cancel();
+        return;
+      }
+    }
+    if (details.reason === "trigger-press" && opening === "press") {
+      details.cancel();
+      if (details.trigger instanceof HTMLElement) setTrigger(details.trigger);
+      setOpening("button");
+      chosenDay(sheet)?.focus();
+      return;
+    }
+    shut();
+  };
+
+  const inputHandlers = (own: InputHandlers): Required<InputHandlers> => ({
+    onPointerUp: (event) => {
+      // `pointerup`, not `pointerdown`: a finger that scrolls the page is cancelled before it.
+      if (!off && !open && event.button === 0) show("press", event.currentTarget);
+      own.onPointerUp?.(event);
+    },
+    onKeyDown: (event) => {
+      const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+      if (event.key === "ArrowDown" && plain && !off) {
+        event.preventDefault();
+        if (open) {
+          setInput(event.currentTarget);
+          setOpening("key");
+          chosenDay(sheet)?.focus();
+        } else {
+          show("key", event.currentTarget);
+        }
+      } else if (open && (event.key === "Tab" || event.key === "Enter")) {
+        // Typing has ended: the text is read (`TypedInput`) and the sheet makes room.
+        shut();
+      }
+      own.onKeyDown?.(event);
+    },
+    onBlur: (event) => {
+      // The focus went on to something that is neither the field nor the sheet. A press
+      // elsewhere is the popover's to handle: it may move no focus at all.
+      const to = event.relatedTarget;
+      if (open && to && !within(to, anchor) && !within(to, sheet)) shut();
+      own.onBlur?.(event);
+    },
+  });
+
+  return {
+    open,
+    onOpenChange,
+    close: shut,
+    setAnchor,
+    inputHandlers,
+    anchor,
+    setSheet,
+    opening,
+    round,
+    back,
+  };
+}
+
+/**
  * The sheet a date field opens: its calendar and, with times, the boxes for them. It hangs
- * from the whole field, opens with the focus on the chosen day (or today), so the arrows move
- * from where the date is, and with `done` it carries a button to close it: a sheet that stays
- * open after a day was picked needs one, most of all on a phone.
+ * from the whole field. Opened by the calendar button or ArrowDown, the focus goes to the
+ * chosen day (or today), so the arrows move from where the date is; opened by a press into
+ * the text, it stays in the text (`usePickerSheet`). With `done` it carries a button to close
+ * it: a sheet that stays open after a day was picked needs one, most of all on a phone.
  */
 export function PickerSheet({
-  anchor,
+  picker,
   label,
   done = false,
   doneLabel,
   children,
 }: {
-  anchor: RefObject<HTMLElement | null>;
+  picker: PickerSheetState;
   /** Names the sheet for assistive tech: "Datum wählen". */
   label: string;
   done?: boolean;
@@ -62,21 +225,38 @@ export function PickerSheet({
   children: ReactNode;
 }) {
   const { messages } = useLocale();
-  const sheet = useRef<HTMLDivElement>(null);
+  const { opening, round, back, setSheet } = picker;
+  // The first focus is chosen as the sheet opens, before the field's state knows the element.
+  const popup = useRef<HTMLDivElement>(null);
+  // One function for every render: a new one would hand the field null and the element again.
+  const holdSheet = useCallback(
+    (node: HTMLDivElement | null) => {
+      popup.current = node;
+      setSheet(node);
+    },
+    [setSheet],
+  );
   return (
     <PopoverContent
-      anchor={anchor}
+      anchor={picker.anchor}
       align="start"
       sideOffset={6}
       aria-label={label}
       className="w-auto p-3"
-      ref={sheet}
-      initialFocus={() =>
-        sheet.current?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ??
-        true
-      }
+      ref={holdSheet}
+      initialFocus={() => (opening === "press" ? false : (chosenDay(popup.current) ?? true))}
+      // Only while the focus is still in the sheet, or has fallen to the page: a press on
+      // something else that takes the focus keeps it there.
+      finalFocus={() => {
+        const active = document.activeElement;
+        const fallen = active === null || active === document.body;
+        return fallen || within(active, popup.current) ? back : false;
+      }}
     >
-      {children}
+      {/* Mounted afresh on each opening, as when the sheet had gone: a calendar opens on the
+          month of the value, also when the sheet comes back while it is still fading out
+          after the text was read. */}
+      <Fragment key={round}>{children}</Fragment>
       {done && (
         <PopoverClose
           render={

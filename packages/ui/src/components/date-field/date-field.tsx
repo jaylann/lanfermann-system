@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Calendar } from "@/components/calendar/calendar";
 import { InputGroup } from "@/components/input-group/input-group";
@@ -19,7 +19,13 @@ import {
   parseMoment,
   splitIsoMoment,
 } from "@/internal/iso-date";
-import { PickerButton, pickerRow, PickerSheet, PickerTime } from "@/internal/picker-sheet";
+import {
+  PickerButton,
+  pickerRow,
+  PickerSheet,
+  PickerTime,
+  usePickerSheet,
+} from "@/internal/picker-sheet";
 import { TypedInput, type TypedInputProps, useTypedValue } from "@/internal/typed-input";
 import { worded, type Wording } from "@/internal/wording";
 import { useLocale } from "@/locale/locale";
@@ -79,6 +85,10 @@ export type DateFieldProps = Omit<
  * 09:00. The button opens our calendar, on a phone as well: it looks and works the same
  * everywhere. Under the calendar the time is a small `TimeField`, typed or picked.
  *
+ * A press into the text opens the calendar as well and leaves the focus in the text, so the
+ * date can be typed or picked, whichever comes first; ArrowDown goes into the calendar, Escape
+ * and Tab close it. A field that cannot be changed opens nothing.
+ *
  * Under a `LocaleProvider` with `en` it is typed and written the American way, month first:
  * `11/30/2026`, `11/30`, `11-30-2026`, `113026`, with a time `11/30 9:30 am`, `11/30/2026 at
  * 9:30`. A date with dots is not read there: it would have to be guessed which number is the
@@ -101,6 +111,9 @@ export function DateField({
   today,
   labels,
   disabled,
+  onPointerUp,
+  onKeyDown,
+  onBlur,
   ...props
 }: DateFieldProps) {
   const { locale, messages } = useLocale();
@@ -129,16 +142,17 @@ export function DateField({
       return time ? `${read.date}T${read.time || DEFAULT_TIME}` : read.date;
     },
   });
-  const [open, setOpen] = useState(false);
-  const field = useRef<HTMLDivElement>(null);
+  const picker = usePickerSheet({ disabled, readOnly: props.readOnly });
+  // On its own: a `ref` read off `picker` would make React's compiler take all of it for a ref.
+  const { setAnchor } = picker;
   const chosen = splitIsoMoment(typed.value);
   // A time set before a day was picked waits here.
   const [waiting, setWaiting] = useState(DEFAULT_TIME);
   const clock = chosen?.time || waiting;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <InputGroup ref={field} data-slot="date-field" size={size} className={className}>
+    <Popover open={picker.open} onOpenChange={picker.onOpenChange}>
+      <InputGroup ref={setAnchor} data-slot="date-field" size={size} className={className}>
         <TypedInput
           // Digits alone are enough for a date ("301126"); a time needs a space or a colon.
           inputMode={time ? undefined : "numeric"}
@@ -153,12 +167,13 @@ export function DateField({
           disabled={disabled}
           className="tabular-nums"
           {...props}
+          {...picker.inputHandlers({ onPointerUp, onKeyDown, onBlur })}
           data-slot="date-field-input"
         />
         <PickerButton size={size} disabled={disabled || props.readOnly} label={labels?.open} />
       </InputGroup>
       <PickerSheet
-        anchor={field}
+        picker={picker}
         label={time ? messages.dateField.sheetWithTime : messages.dateField.sheet}
         done={time}
         doneLabel={labels?.done}
@@ -171,7 +186,7 @@ export function DateField({
           onValueChange={(date) => {
             typed.set(time ? `${date}T${clock}` : date);
             // A day alone is the whole answer; with a time there is more to set.
-            if (!time) setOpen(false);
+            if (!time) picker.close();
           }}
         />
         {time && (
@@ -187,7 +202,7 @@ export function DateField({
                 if (chosen) typed.set(`${chosen.date}T${next}`);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter") setOpen(false);
+                if (event.key === "Enter") picker.close();
               }}
             />
           </div>

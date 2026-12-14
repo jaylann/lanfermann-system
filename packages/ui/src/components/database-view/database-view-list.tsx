@@ -28,7 +28,12 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { placeKey, useDatabaseView } from "./database-view-context";
+import {
+  movesBetweenGroups,
+  ordersByHand,
+  placeKey,
+  useDatabaseView,
+} from "./database-view-context";
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
@@ -38,7 +43,7 @@ import {
   shownProperties,
   stepTarget,
 } from "./model";
-import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -92,6 +97,7 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
     query,
     label,
     updateView,
+    can,
   } = state;
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -163,8 +169,10 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
       step,
       "vertical",
     );
-    // In a sorted view only a step into another group changes anything.
-    if (!target || (view.sort && target.section === entry.section)) {
+    // In a sorted view (or one without an order of its own) only a step into another group
+    // changes anything, and that only where the group's property may change.
+    const across = target !== null && target.section !== entry.section;
+    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
       announce(words.atEdge);
       return;
     }
@@ -209,7 +217,7 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
         </EmptyMedia>
         <EmptyTitle>{words.emptyTitle}</EmptyTitle>
         <EmptyText>{words.emptyText}</EmptyText>
-        {first && (
+        {first && can.create && (
           <EmptyActions>
             <Button onClick={() => setDraft({ section: first.key, index: 0 })}>
               <Icon icon={Add01Icon} size={16} />
@@ -328,7 +336,7 @@ function ListGroup({
   left,
   onMoveKey,
 }: ListGroupProps) {
-  const { draft, setDraft } = useDatabaseView("DatabaseViewList");
+  const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -400,16 +408,18 @@ function ListGroup({
             <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
             {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
             <span className="touch-row flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/header:opacity-100 pointer-coarse:opacity-100">
-              <Button
-                variant="quiet"
-                size="sm"
-                iconOnly
-                aria-label={words.newIn(name)}
-                onClick={() => setDraft({ section: section.key, index: 0 })}
-              >
-                <Icon icon={Add01Icon} size={16} />
-              </Button>
-              <Menu>
+              {can.create && (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  iconOnly
+                  aria-label={words.newIn(name)}
+                  onClick={() => setDraft({ section: section.key, index: 0 })}
+                >
+                  <Icon icon={Add01Icon} size={16} />
+                </Button>
+              )}
+              <Menu {...nonModal}>
                 <MenuTrigger
                   render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
                 >
@@ -449,21 +459,23 @@ function ListGroup({
               </div>
             </div>
           )}
-          <div role="row" className={subgrid}>
-            <div role="gridcell" className="col-span-full">
-              <button
-                type="button"
-                data-slot="database-view-add"
-                onClick={() => setDraft({ section: section.key, index: section.items.length })}
-                className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-              >
-                <span className="flex size-(--check-size) items-center justify-center">
-                  <Icon icon={Add01Icon} size={14} />
-                </span>
-                {words.new}
-              </button>
+          {can.create && (
+            <div role="row" className={subgrid}>
+              <div role="gridcell" className="col-span-full">
+                <button
+                  type="button"
+                  data-slot="database-view-add"
+                  onClick={() => setDraft({ section: section.key, index: section.items.length })}
+                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                >
+                  <span className="flex size-(--check-size) items-center justify-center">
+                    <Icon icon={Add01Icon} size={14} />
+                  </span>
+                  {words.new}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -480,7 +492,7 @@ type ListRowProps = {
 
 /** A row: its mark, its title, its properties in the list's columns, its menu. */
 function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
-  const { editing, setEditing, commit, open } = useDatabaseView("DatabaseViewList");
+  const { editing, setEditing, commit, open, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const { item } = place.item;
@@ -494,7 +506,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
-      if (event.key === "F2") {
+      if (event.key === "F2" && can.rename) {
         event.preventDefault();
         rename();
         return;
@@ -555,8 +567,10 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               />
             ) : (
               <span
+                data-slot="database-view-title"
                 className={cn(
-                  "min-w-0 truncate text-control",
+                  // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
+                  "min-w-0 flex-1 truncate text-control",
                   item.title ? "text-fg" : "text-fg-muted",
                 )}
               >
@@ -567,11 +581,17 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               <button
                 type="button"
                 data-slot="database-view-open"
+                // For the pointer only: Enter on the row opens it. As a Tab stop it would show
+                // when the row has the focus and vanish as soon as Tab left the row for it,
+                // dropping the focus on the page.
+                tabIndex={-1}
                 onClick={() => open(item.id)}
                 className={cn(
                   "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
-                  // Under the pointer only, and out of the way until then: the title keeps the room.
-                  "hidden group-hover/row:inline-flex pointer-coarse:hidden!",
+                  // At the title cell's end edge, so it has the same x in every row (and in any
+                  // layout that reuses this cell). Under the pointer or the keyboard's focus only,
+                  // and out of the way until then: the title has the whole cell.
+                  "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
                   "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                 )}
               >
@@ -594,7 +614,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
             </div>
           ))}
           <div className="flex items-center ps-2">
-            <Menu {...menu}>
+            <Menu {...menu} {...nonModal}>
               <MenuTrigger
                 render={
                   <Button

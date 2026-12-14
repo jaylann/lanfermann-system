@@ -20,7 +20,13 @@ import {
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
 import { ITEMS, PROPERTIES, VIEWS } from "./story-data";
-import type { DatabaseChange, DatabaseItem, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseChange,
+  DatabaseItem,
+  DatabaseProperty,
+  DatabaseViewAbilities,
+  DatabaseViewConfig,
+} from "./types";
 
 const meta = {
   title: "Components/DatabaseView",
@@ -46,6 +52,10 @@ type DemoProps = {
   boardClassName?: string;
   /** The page's server refuses every change, after a moment. */
   refuse?: boolean;
+  properties?: DatabaseProperty[];
+  can?: DatabaseViewAbilities;
+  /** A menu of the toolbar that stands open, for the stills. */
+  menu?: "filter" | "sort" | "options";
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -61,6 +71,9 @@ function Demo({
   onOpen,
   boardClassName,
   refuse = false,
+  properties = PROPERTIES,
+  can,
+  menu,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
@@ -68,7 +81,7 @@ function Demo({
   return (
     <DatabaseView
       aria-label={label}
-      properties={PROPERTIES}
+      properties={properties}
       items={items}
       onItemsChange={(next, change) => {
         onChange?.(change);
@@ -81,6 +94,7 @@ function Demo({
       defaultView={view}
       loading={loading}
       look={look}
+      can={can}
       onOpen={(id) => {
         setDetails(id);
         onOpen?.(id);
@@ -89,9 +103,9 @@ function Demo({
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
         <DatabaseViewToolbarSpacer />
-        <DatabaseViewFilter />
-        <DatabaseViewSort />
-        <DatabaseViewOptions />
+        <DatabaseViewFilter defaultOpen={menu === "filter"} />
+        <DatabaseViewSort defaultOpen={menu === "sort"} />
+        <DatabaseViewOptions defaultOpen={menu === "options"} />
         <DatabaseViewSearch />
         <DatabaseViewNew />
       </DatabaseViewToolbar>
@@ -179,6 +193,89 @@ export const Ungrouped: Story = {
   ),
 };
 
+/** Short titles and long ones, one after the other, for „Öffnen“ at the title cell's end. */
+const SHORT = "Regal";
+const LONG =
+  "Esstisch aus Eiche, 2,40 m, mit zwei Auszügen und Bank, geölt, Lieferung und Aufbau in der Wohnung der Familie";
+const TITLES: { id: string; title: string; long: boolean }[] = [
+  { id: "a5", title: SHORT, long: false },
+  { id: "a1", title: LONG, long: true },
+  { id: "a4", title: "Haustür", long: false },
+  {
+    id: "a3",
+    title:
+      "Treppe ölen und zwei Stufen tauschen, dazu das Geländer im Obergeschoss neu befestigen und die Wangen ausbessern",
+    long: true,
+  },
+];
+const TITLED_ITEMS = TITLES.flatMap(({ id, title }) =>
+  ITEMS.filter((item) => item.id === id).map((item) => ({ ...item, title })),
+);
+
+/**
+ * „Öffnen“ under the pointer stands at the end of the title cell, at the same place in every row,
+ * however long the title: a long one ends in an ellipsis before it, and has the whole cell again
+ * once the pointer has left. Hovered with a real pointer, since only that brings `:hover`.
+ */
+export const OpenKeyLine: Story = {
+  render: () => (
+    <Demo
+      view="alle"
+      views={[
+        { id: "alle", label: "Alle", type: "list", shown: ["status", "wer", "termin", "betrag"] },
+      ]}
+      items={TITLED_ITEMS}
+    />
+  ),
+  play: async ({ canvas, step }) => {
+    // Storybook's own `userEvent` sends events, which no stylesheet's `:hover` reads; the
+    // pointer of Vitest's browser mode moves Playwright's mouse. Outside a test run (Storybook's
+    // own page) there is no such pointer, and nothing to measure.
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { userEvent: mouse } = await import("vitest/browser");
+    const rows = TITLES.map(({ title, long }) => {
+      const row = canvas.getByRole("row", { name: title });
+      return { row, long, text: partOf(row, '[data-slot="database-view-title"]') };
+    });
+    const openKey = (row: HTMLElement) => within(row).getByRole("button", { name: "Öffnen" });
+    const lefts: number[] = [];
+    let longUnder = 0;
+    for (const { row, long, text } of rows) {
+      await step(`„Öffnen“ under the pointer on „${text.textContent?.slice(0, 20)}…“`, async () => {
+        await mouse.hover(row);
+        await waitFor(() => expect(openKey(row)).toBeVisible());
+        const left = openKey(row).getBoundingClientRect().left;
+        lefts.push(left);
+        // The title stops before the key, with an ellipsis where it is too long.
+        await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(left);
+        if (long) await expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+        if (row === rows[1]?.row) longUnder = text.clientWidth;
+      });
+    }
+    await step("the key stands at the same x in every row", async () => {
+      await expect(lefts).toHaveLength(rows.length);
+      await expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(0.5);
+    });
+    const [short, long] = rows;
+    if (!short || !long) throw new Error("OpenKeyLine needs a short and a long title");
+    await step("a long title has the whole cell again once the pointer has left", async () => {
+      await mouse.unhover(rows.at(-1)?.row ?? long.row);
+      await waitFor(() => expect(long.text.clientWidth).toBeGreaterThan(longUnder));
+      await expect(within(long.row).queryByRole("button", { name: "Öffnen" })).toBeNull();
+    });
+    await step("the keyboard sees the key on its row, and Tab goes past it", async () => {
+      short.row.focus();
+      await mouse.keyboard("{ArrowDown}");
+      await expect(long.row).toHaveFocus();
+      await waitFor(() => expect(openKey(long.row)).toBeVisible());
+      await mouse.keyboard("{Tab}");
+      await expect(within(long.row).getByRole("button", { name: /^Status/ })).toHaveFocus();
+      await mouse.keyboard("{Shift>}{Tab}{/Shift}");
+      await expect(long.row).toHaveFocus();
+    });
+  },
+};
+
 /** A record opened beside the view: every property, the empty ones too, changed in place. */
 export const Details: Story = {
   parameters: {
@@ -210,6 +307,59 @@ export const Filtered: Story = {
       ]}
     />
   ),
+};
+
+/** „Sortieren“ open: the records' own order, the title and each property, each with its symbol. */
+export const SortOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo view="liste" menu="sort" />,
+};
+
+/** „Filter“ open: the properties a record can be filtered by, each with its symbol. */
+export const FilterOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo view="liste" menu="filter" />,
+};
+
+/** „Ansicht“ open: what the records are grouped by and the properties shown, with their symbols. */
+export const OptionsOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 640 } } },
+  render: () => <Demo view="liste" menu="options" />,
+};
+
+/**
+ * Each property stands with its symbol, as a test: in „Sortieren“ (the own order and the title
+ * too), in the labels of the details, and an option that has one carries it in its chip.
+ */
+export const Symbols: Story = {
+  render: () => <Demo view="liste" details="a5" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await step("every row of the sort menu has a symbol", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Sortieren" }));
+      const menu = await within(document.body).findByRole("menu");
+      const rows = within(menu).getAllByRole("menuitemradio");
+      // The own order, the title, each property, and the two directions with their arrows.
+      await expect(rows).toHaveLength(PROPERTIES.length + 4);
+      for (const row of rows) {
+        await expect(row.querySelector('[data-slot="icon"]')).not.toBeNull();
+      }
+      await userEvent.keyboard("{Escape}");
+    });
+    await step("every label of the details stands after its symbol", async () => {
+      const details = partOf(canvasElement, '[data-slot="database-view-details"]');
+      const labels = [...details.querySelectorAll("dt")];
+      await expect(labels).toHaveLength(PROPERTIES.length);
+      for (const label of labels) {
+        await expect(label.firstElementChild?.getAttribute("data-slot")).toBe("icon");
+      }
+    });
+    await step("an option with a symbol draws it in its chip", async () => {
+      const chip = within(partOf(canvasElement, '[data-slot="database-view-details"]'))
+        .getByText("Möbel")
+        .closest('[data-slot="database-view-option"]');
+      await expect(chip?.querySelector('[data-slot="database-view-option-icon"]')).not.toBeNull();
+    });
+  },
 };
 
 /** No records yet: what will stand here, and the first step. */
@@ -605,6 +755,115 @@ export const Editing: Story = {
   },
 };
 
+/** The story's `userEvent`, as far as these helpers use it. */
+type Synthetic = {
+  click: (element: Element) => Promise<void>;
+  keyboard: (text: string) => Promise<void>;
+};
+
+/**
+ * Presses the middle of `element` through the browser's own input, so the press lands on
+ * whatever stands there (a modal menu's backdrop too; `userEvent` would dispatch on the element
+ * itself). Storybook's own page has no such input; there `synthetic` presses what stands at that
+ * point, which comes close.
+ */
+async function pressByHand(element: Element, synthetic: Synthetic) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const box = element.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  if (!("__vitest_browser__" in globalThis)) {
+    await synthetic.click(document.elementFromPoint(x, y) ?? element);
+    return;
+  }
+  const { userEvent: hand } = await import("vitest/browser");
+  const page = document.documentElement;
+  const origin = page.getBoundingClientRect();
+  // Aimed at the page, at once (`force`), so nothing but the point decides what it reaches.
+  await hand.click(page, { force: true, position: { x: x - origin.left, y: y - origin.top } });
+}
+
+/**
+ * One press by hand on `from`, then one on `to`: `to`'s menu is open and holds the focus (so the
+ * arrows go through it), and `from`'s is closed.
+ */
+async function pressFromTo(from: HTMLElement, to: HTMLElement, synthetic: Synthetic) {
+  await pressByHand(from, synthetic);
+  await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "true"));
+  await pressByHand(to, synthetic);
+  await waitFor(() => expect(to).toHaveAttribute("aria-expanded", "true"));
+  await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "false"));
+  const menu = document.getElementById(to.getAttribute("aria-controls") ?? "");
+  await waitFor(() => expect(menu?.contains(document.activeElement)).toBe(true));
+}
+
+/** Waits until no menu is open. */
+const noMenuOpen = () =>
+  waitFor(() =>
+    expect(document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')).toBeNull(),
+  );
+
+/** Escape closes the open menu, and the focus goes back to its key. */
+async function escapeTo(key: HTMLElement, synthetic: Synthetic) {
+  await synthetic.keyboard("{Escape}");
+  await noMenuOpen();
+  await waitFor(() => expect(key).toHaveFocus());
+}
+
+/**
+ * With one menu open, one press on another menu's key closes the first and opens the second: in
+ * the details, in a row and in the toolbar. A press on empty space only closes.
+ */
+export const MenuToMenu: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    // A menu opens under its key, over the values below it: the press goes to a value above.
+    await step("details: Art open, a press on Status opens Status; Escape goes back", async () => {
+      const details = within(partOf(canvasElement, '[data-slot="database-view-details"]'));
+      const status = details.getByRole("button", { name: "Status: Anfrage" });
+      await pressFromTo(details.getByRole("button", { name: "Art: Treppe" }), status, userEvent);
+      const option = await body.findByRole("menuitemradio", { name: "Abnahme" });
+      await waitFor(() => expect(option).toBeVisible());
+      await escapeTo(status, userEvent);
+    });
+    await step("rows: one row's Art open, a press on another's opens that", async () => {
+      const kind = (row: string, name: string) =>
+        within(body.getByRole("row", { name: row })).getByRole("button", { name });
+      await pressFromTo(
+        kind("Haustür einpassen", "Art: Fenster und Türen"),
+        kind("Treppe ölen und zwei Stufen tauschen", "Art: Treppe"),
+        userEvent,
+      );
+    });
+    await step("a press on empty space only closes", async () => {
+      await pressByHand(
+        partOf(canvasElement, '[data-slot="database-view-toolbar-spacer"]'),
+        userEvent,
+      );
+      await noMenuOpen();
+    });
+    await step("toolbar: Sort open, a press on Filter opens Filter; Escape goes back", async () => {
+      const tools = within(partOf(canvasElement, toolbar));
+      const filter = tools.getByRole("button", { name: "Filter" });
+      await pressFromTo(tools.getByRole("button", { name: "Sortieren" }), filter, userEvent);
+      await escapeTo(filter, userEvent);
+    });
+  },
+};
+
+/** The same on the board: one card's menu open, one press on another card's value opens that. */
+export const MenuToMenuCards: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent }) => {
+    const value = (id: string, name: string) =>
+      within(partOf(canvasElement, `[data-board-place="${id}"]`)).getByRole("button", { name });
+    const door = value("a4", "Hinweise: Montage geplant");
+    await pressFromTo(value("a3", "Hinweise: Aufmaß fehlt"), door, userEvent);
+    await escapeTo(door, userEvent);
+  },
+};
+
 /** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
 async function dragCard(root: HTMLElement, id: string, over: string) {
   const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
@@ -887,4 +1146,58 @@ export const Feel: StoryObj<FeelArgs> = {
     landing: { control: "inline-radio", options: ["seat", "settle"] },
   },
   render: (args) => <Demo look={args} />,
+};
+
+/**
+ * Records that come from elsewhere: the shop takes the orders, names them and erases them, and
+ * the customer and the date are its own. Their state, people and tags still change here; there
+ * is no „Neu“, no renaming, no duplicate and no delete, and the shop's values are only read.
+ */
+const FROM_ELSEWHERE = {
+  properties: PROPERTIES.map((property) =>
+    property.id === "kunde" || property.id === "termin" || property.id === "plan"
+      ? { ...property, readOnly: true }
+      : property,
+  ),
+  can: { create: false, rename: false, duplicate: false, delete: false, reorder: false },
+} satisfies Pick<DemoProps, "properties" | "can">;
+
+/** A board of records made elsewhere, one of them open beside it. */
+export const ReadOnly: Story = {
+  render: () => <Demo {...FROM_ELSEWHERE} details="a3" />,
+};
+
+/** What a record made elsewhere offers: its menu, F2, a read-only value, a key move in its group. */
+export const ReadOnlyKeys: Story = {
+  render: () => <Demo view="liste" {...FROM_ELSEWHERE} onChange={changes} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    await step("no „Neu“ anywhere", async () => {
+      await expect(canvas.queryByRole("button", { name: "Neu" })).toBeNull();
+      await expect(canvasElement.querySelector('[data-slot="database-view-add"]')).toBeNull();
+    });
+    const row = canvas.getByRole("row", { name: "Haustür einpassen" });
+    await step("its menu opens it and moves it, nothing else", async () => {
+      await userEvent.hover(row);
+      await userEvent.click(within(row).getByRole("button", { name: "Weitere Aktionen" }));
+      const menu = await within(document.body).findByRole("menu");
+      await expect(within(menu).queryByRole("menuitem", { name: "Umbenennen" })).toBeNull();
+      await expect(within(menu).queryByRole("menuitem", { name: "Duplizieren" })).toBeNull();
+      await expect(within(menu).queryByRole("menuitem", { name: "Löschen" })).toBeNull();
+      await userEvent.keyboard("{Escape}");
+    });
+    await step("F2 renames nothing", async () => {
+      row.focus();
+      await userEvent.keyboard("{F2}");
+      await expect(within(row).queryByRole("textbox")).toBeNull();
+    });
+    await step("a read-only value is read, not pressed", async () => {
+      await expect(within(row).queryByRole("button", { name: /^Termin/ })).toBeNull();
+    });
+    await step("Alt and End within its group leave it", async () => {
+      row.focus();
+      await userEvent.keyboard("{Alt>}{End}{/Alt}");
+      await expect(changes).not.toHaveBeenCalled();
+    });
+  },
 };

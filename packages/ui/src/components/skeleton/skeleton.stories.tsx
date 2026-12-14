@@ -96,6 +96,82 @@ export const Still: Story = {
   render: () => <Shapes light="still" />,
 };
 
+/** A page's blocks on their way: a chart, a table and a note. */
+function Blocks() {
+  return (
+    <>
+      <Skeleton shape="block" className="h-24 rounded-xl" />
+      <Skeleton shape="block" className="h-16 rounded-xl" />
+      <Skeleton shape="block" className="h-10 rounded-xl" />
+    </>
+  );
+}
+
+/**
+ * The group lays out its shapes with its own classes, as any `div` would: a column of blocks
+ * with room between them.
+ */
+export const Column: Story = {
+  render: () => (
+    <SkeletonGroup label="Der Bericht wird gerade geladen." className="flex flex-col gap-4">
+      <Blocks />
+    </SkeletonGroup>
+  ),
+};
+
+/** The same in a grid: five tiles in a row, wrapped to two on a narrow page. */
+export const Grid: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 300 } } },
+  render: () => (
+    <SkeletonGroup
+      label="Die Kennzahlen werden gerade geladen."
+      className="grid grid-cols-2 gap-3 sm:grid-cols-5"
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton key={index} shape="block" className="h-20 rounded-xl" />
+      ))}
+    </SkeletonGroup>
+  ),
+};
+
+/**
+ * The layout, as a test: the gap of the group reaches its shapes, and each of them breathes
+ * with the group's light while the group itself only fades in.
+ */
+export const ColumnLayout: Story = {
+  render: () => (
+    <SkeletonGroup label="Der Bericht wird gerade geladen." className="flex flex-col gap-4">
+      <Blocks />
+    </SkeletonGroup>
+  ),
+  play: async ({ canvas }) => {
+    const group = canvas.getByRole("status");
+    const shapes = [...group.querySelectorAll('[data-slot="skeleton"]')];
+    await expect(shapes).toHaveLength(3);
+    for (const shape of shapes) await expect(shape.parentElement).toBe(group);
+    const [first, second] = shapes;
+    if (!first || !second) throw new Error("The column has fewer than two shapes.");
+    const between = second.getBoundingClientRect().top - first.getBoundingClientRect().bottom;
+    await expect(Math.round(between)).toBe(16);
+    await expect(getComputedStyle(first).animationName).toBe("breathe");
+    await expect(getComputedStyle(group).animationName).toBe("none");
+  },
+};
+
+/** The passing light, as a test: it runs through every shape, and nothing breathes. */
+export const PassingLight: Story = {
+  render: () => <Shapes light="passing" />,
+  play: async ({ canvas }) => {
+    const group = canvas.getByRole("status");
+    const shapes = [...group.querySelectorAll('[data-slot="skeleton"]')];
+    await expect(shapes.length).toBeGreaterThan(0);
+    for (const shape of shapes) {
+      await expect(getComputedStyle(shape, "::after").animationName).toBe("indeterminate");
+      await expect(getComputedStyle(shape).animationName).toBe("none");
+    }
+  },
+};
+
 /** A list behind `Loaded`, with a button that loads it again and takes as long as it is told. */
 function Reloading({ takes }: { takes: number }) {
   const [ready, setReady] = useState(true);

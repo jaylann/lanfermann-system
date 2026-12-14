@@ -202,6 +202,13 @@ export const Locked: Story = {
       await expect(button).toBeDisabled();
       button.click();
     }
+    // A press into the text, and ArrowDown in it, open nothing either. (A browser sends no
+    // pointer events to a disabled input; the field must not count on that.)
+    for (const name of ["Angebot vom", "Gültig bis"]) {
+      const input = canvas.getByLabelText(name);
+      input.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowDown" }));
+    }
     await expect(screen.queryByRole("dialog")).toBeNull();
   },
 };
@@ -319,6 +326,97 @@ export const Keyboard: Story = {
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await expect(value).toHaveTextContent("2027-01-04");
       await waitFor(() => expect(button).toHaveFocus());
+    });
+  },
+};
+
+/**
+ * As a test: a press into the text opens the calendar and leaves the focus in the text, so the
+ * date can still be typed; a second press keeps the sheet open, Enter reads the text and closes
+ * it, ArrowDown goes to the chosen day and Escape comes back to the text, Tab closes it.
+ */
+export const KeyboardPressIntoField: Story = {
+  render: () => <Reported />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Gültig bis");
+    const value = canvas.getByTestId("value");
+
+    await step("A press into the text opens the sheet and leaves the focus there", async () => {
+      await userEvent.click(input);
+      await screen.findByRole("dialog", { name: "Datum wählen" });
+      await expect(input).toHaveFocus();
+    });
+
+    await step("A second press keeps it open", async () => {
+      await userEvent.click(input);
+      await expect(screen.getByRole("dialog", { name: "Datum wählen" })).toHaveAttribute(
+        "data-open",
+      );
+      await expect(input).toHaveFocus();
+    });
+
+    await step("Typing goes on; Enter reads the text and the sheet makes room", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "5.12.26");
+      await expect(screen.getByRole("dialog", { name: "Datum wählen" })).toHaveAttribute(
+        "data-open",
+      );
+      await userEvent.keyboard("{Enter}");
+      await expect(input).toHaveValue("05.12.2026");
+      await expect(value).toHaveTextContent("2026-12-05");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveFocus();
+    });
+
+    await step("ArrowDown goes to the chosen day; Escape comes back to the text", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      const sheet = await screen.findByRole("dialog", { name: "Datum wählen" });
+      await waitFor(() =>
+        expect(within(sheet).getByRole("button", { name: /, 5\. Dezember 2026/ })).toHaveFocus(),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(value).toHaveTextContent("2026-12-05");
+    });
+
+    await step("A day picked after a press into the text gives the focus back to it", async () => {
+      await userEvent.click(input);
+      const sheet = await screen.findByRole("dialog", { name: "Datum wählen" });
+      await userEvent.click(within(sheet).getByRole("button", { name: /, 18\. Dezember 2026/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(value).toHaveTextContent("2026-12-18");
+      await waitFor(() => expect(input).toHaveFocus());
+    });
+
+    await step("Tab leaves the text and closes the sheet", async () => {
+      await userEvent.click(input);
+      await screen.findByRole("dialog", { name: "Datum wählen" });
+      await userEvent.tab();
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(canvas.getByRole("button", { name: "Kalender öffnen" })).toHaveFocus();
+    });
+
+    await step("The calendar button, pressed over the open sheet, goes into it", async () => {
+      await userEvent.click(input);
+      const sheet = await screen.findByRole("dialog", { name: "Datum wählen" });
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      await expect(sheet).toHaveAttribute("data-open");
+      await waitFor(() =>
+        expect(within(sheet).getByRole("button", { name: /, 18\. Dezember 2026/ })).toHaveFocus(),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() =>
+        expect(canvas.getByRole("button", { name: "Kalender öffnen" })).toHaveFocus(),
+      );
+    });
+
+    await step("A press elsewhere closes it", async () => {
+      await userEvent.click(input);
+      await screen.findByRole("dialog", { name: "Datum wählen" });
+      await userEvent.click(value);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
   },
 };

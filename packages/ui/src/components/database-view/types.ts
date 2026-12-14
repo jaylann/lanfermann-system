@@ -4,6 +4,8 @@
  */
 import type { ReactNode } from "react";
 
+import type { IconSvgElement } from "@/components/icon/icon";
+
 /**
  * The colour of an option, by Notion's names, so records synced from Notion keep theirs. The
  * hues are the library's own (`options.css`): a dot or a soft wash beside the word, never the
@@ -40,6 +42,12 @@ export type DatabaseOption = {
   color?: DatabaseOptionColor;
   /** For a status: where in the work it stands. Without it the status has no mark. */
   phase?: DatabaseOptionPhase;
+  /**
+   * A symbol inside its chip, before the word, from `@hugeicons/core-free-icons`: a sofa for
+   * „Möbel“, a wrench for „Reparatur“. None by default; give all of a property's options one, or
+   * none.
+   */
+  icon?: IconSvgElement;
 };
 
 /** Someone a person property can name. */
@@ -55,6 +63,18 @@ type PropertyBase = {
   id: string;
   /** What the property is called: „Status“, „Fällig“, „Zuständig“. */
   label: string;
+  /**
+   * The symbol before its name in the menus, the filter chips and the details, from
+   * `@hugeicons/core-free-icons`: a device for „Gerät“, a file for „Dateien“. Without it, the
+   * type's own.
+   */
+  icon?: IconSvgElement;
+  /**
+   * Shown but never changed here: a value another system writes (when a report was sent, the
+   * app version it came from). Its value opens nothing, a view grouped by it moves nothing, and
+   * the details leave it out while it is empty.
+   */
+  readOnly?: boolean;
 };
 
 /** A property whose values are options: one (`status`, `select`) or several (`multiSelect`). */
@@ -115,6 +135,28 @@ export type DatabaseItem = {
 };
 
 export type DatabaseViewType = "list" | "board";
+
+/**
+ * What people may do with the records beside changing their values, each allowed unless set to
+ * `false`: for records that come from elsewhere (bug reports an app sends, orders a shop takes),
+ * whose titles are someone else's words and which are made and erased elsewhere.
+ */
+export type DatabaseViewAbilities = {
+  /** „Neu“ in the toolbar, at a group's foot and in the empty view. */
+  create?: boolean;
+  /** F2, „Umbenennen“ in a record's menu, and a press on the title in the details. */
+  rename?: boolean;
+  /** „Duplizieren“ in a record's menu. */
+  duplicate?: boolean;
+  /** „Löschen“ in a record's menu and in the bar of what is chosen. */
+  delete?: boolean;
+  /**
+   * Moving a record to another place in its own group, by hand or with Alt and the arrows. Off,
+   * a record moves only into another group, and the records keep the page's order or the view's
+   * sort: for records that have no order of their own to keep.
+   */
+  reorder?: boolean;
+};
 
 /** An order by one property (or by `title`), the empty ones last either way. */
 export type DatabaseSort = { property: string; direction: "asc" | "desc" };

@@ -273,12 +273,15 @@ export {
 } from "./components/database-view/database-view-selection-bar";
 export {
   DatabaseViewFilter,
+  type DatabaseViewFilterProps,
   DatabaseViewNew,
   type DatabaseViewNewProps,
   DatabaseViewOptions,
+  type DatabaseViewOptionsProps,
   DatabaseViewSearch,
   type DatabaseViewSearchProps,
   DatabaseViewSort,
+  type DatabaseViewSortProps,
   DatabaseViewSwitch,
   type DatabaseViewSwitchProps,
   DatabaseViewToolbar,
@@ -314,6 +317,7 @@ export {
   type DatabaseSort,
   type DatabaseTextProperty,
   type DatabaseValue,
+  type DatabaseViewAbilities,
   type DatabaseViewConfig,
   type DatabaseViewType,
 } from "./components/database-view/types";
@@ -417,8 +421,15 @@ export {
   EmptyTitle,
   type EmptyTitleProps,
 } from "./components/empty/empty";
-export { Field, FieldDescription, FieldError, FieldLabel } from "./components/field/field";
-export { Fieldset, FieldsetLegend } from "./components/fieldset/fieldset";
+export {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  type FieldLabelProps,
+  FieldRow,
+} from "./components/field/field";
+export { Fieldset, FieldsetLegend, type FieldsetLegendProps } from "./components/fieldset/fieldset";
 export { Figure, FigureCaption, FigureFrame } from "./components/figure/figure";
 export {
   type DropTargetProps,
@@ -737,6 +748,11 @@ export {
 export { SearchField, type SearchFieldProps } from "./components/search-field/search-field";
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";
 export { Section, type SectionProps } from "./components/section/section";
+export {
+  type SectionOption,
+  SectionSelect,
+  type SectionSelectProps,
+} from "./components/section-select/section-select";
 export {
   SegmentedBar,
   type SegmentedBarItem,

@@ -178,14 +178,15 @@ export function StatValue({
       {loading ? (
         <>
           {/* One line of the figure's own type high (`1lh`), so nothing moves when it comes.
-              It waits a fifth of a second, as a `SkeletonGroup` does, then breathes, unless the
-              group around it already does. */}
+              It waits a fifth of a second, as a `SkeletonGroup` does, then breathes, unless it
+              stands in a group: there it takes the group's light (a breathing group's selector
+              for its shapes outranks `animate-none`). */}
           <span
             data-slot="stat-value-placeholder"
             aria-hidden
             className="inline-block w-[4ch] align-top transition-opacity delay-200 spring-snap starting:opacity-0"
           >
-            <Skeleton className="animate-breathe in-data-[slot=skeleton-shapes]:animate-none" />
+            <Skeleton className="animate-breathe in-data-[slot=skeleton-group]:animate-none" />
           </span>
           {/* Not inside a `SkeletonGroup`: the group says once what is being waited for, not
               each of its figures again. */}
