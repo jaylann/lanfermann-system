@@ -1053,10 +1053,9 @@ export const KeyboardMonthPresets: Story = {
   },
 };
 
-/** The parts of a field with `steps`, for the picture of each under the pointer. */
+/** The arrows of a field with `steps`, for the `states` capture under the pointer. */
 const stepParts = {
   previous: '[data-slot="date-range-field-previous"]',
-  field: '[data-slot="date-range-field"]',
   next: '[data-slot="date-range-field-next"]',
 };
 

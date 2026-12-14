@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 
 import { Button, type ButtonProps } from "@/components/button/button";
-import { ButtonGroupContext } from "@/components/button-group/button-group-context";
+import { ButtonGroupContext, useButtonGroup } from "@/components/button-group/button-group-context";
 import { fieldShell, fieldShellSize, type FieldSize, focusFieldControl } from "@/internal/field";
 import { FieldShellContext } from "@/internal/field-context";
 import { cn, mergeClassName } from "@/lib/cn";
@@ -23,9 +23,10 @@ export type InputGroupProps = ComponentProps<"div"> & {
  * `aria-label`: an adornment is not a label. If a unit matters for understanding the value, say
  * it in the label too ("Betrag in Euro").
  *
- * The field stays a field inside a `ButtonGroup` (step arrows joined to it): its own buttons
- * remain quiet keys of the socket and never become keys of the group's fitting, which would lift
- * the fitting under the pointer and press in with the inner shade. A field that only opens a
+ * The field stays a field inside a `ButtonGroup`, between two of its keys (step arrows joined to
+ * it): it keeps its socket, square where it meets them, and its edge is the seam on both sides.
+ * Its own buttons remain quiet keys of the socket and never become keys of the group's fitting,
+ * which would lift the fitting under the pointer and press in with the inner shade. A field that only opens a
  * list is not a `Button` laid over the whole group either: a key's hover greys the white socket
  * and its press shrinks it inside the edge, which reads as pressed. That is a `Select`, or a
  * `DateRangeField` with `calendar={false}`.
@@ -37,12 +38,21 @@ export function InputGroup({
   children,
   ...props
 }: InputGroupProps) {
+  const joined = useButtonGroup() !== undefined;
   return (
     <FieldShellContext value={true}>
       <div
         data-slot="input-group"
         data-size={size}
-        className={cn(fieldShell, fieldShellSize[size], className)}
+        data-group-field={joined ? "" : undefined}
+        className={cn(
+          fieldShell,
+          fieldShellSize[size],
+          // Between keys: square, over their face (its edge and halo lie on top), in the
+          // field's own weight rather than the fitting's, taking the room the keys leave.
+          joined && "z-1 min-w-0 flex-1 rounded-none font-normal",
+          className,
+        )}
         // The whole field is the target, as on a plain input: a press on an icon, a unit or the
         // padding lands in the input.
         onMouseDown={(event) => {

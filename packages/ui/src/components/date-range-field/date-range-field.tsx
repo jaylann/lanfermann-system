@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { ButtonGroup } from "@/components/button-group/button-group";
@@ -428,38 +428,28 @@ export function DateRangeField({
     />
   );
 
+  // A disabled field disables its group, and with it the arrows (`Button` reads the group).
   const off = useContext(FieldDisabledContext) || Boolean(disabled);
-  /** Where an arrow takes the range; `undefined` at a limit, without a range, or when it cannot change. */
-  const stepped = (direction: StepDirection) =>
-    off || props.readOnly
-      ? undefined
-      : months
-        ? stepMonths(range, direction, min, max)
-        : stepDays(range, direction, min, max);
   // A range of one month is stepped by the month, and its arrows say so.
-  const spanned = months ? monthsOf(range) : undefined;
+  const spanned = steps && months ? monthsOf(range) : undefined;
   const oneMonth = spanned && monthNumber(spanned.from) === monthNumber(spanned.to);
-  const stepKey = (direction: StepDirection) => {
-    const next = stepped(direction);
-    const back = direction < 0;
+  /** An arrow: where it takes the range, or disabled at a limit, without a range or read-only. */
+  const stepKey = (direction: StepDirection, slot: string, label: string, glyph: ReactNode) => {
+    const next = props.readOnly
+      ? undefined
+      : (months ? stepMonths : stepDays)(range, direction, min, max);
     return (
       <Button
         iconOnly
-        data-slot={back ? "date-range-field-previous" : "date-range-field-next"}
-        aria-label={
-          back
-            ? (labels?.previous ?? (oneMonth ? words.previousMonth : words.previous))
-            : (labels?.next ?? (oneMonth ? words.nextMonth : words.next))
-        }
+        data-slot={slot}
+        aria-label={label}
         disabled={!next}
         // At a limit it stays in the Tab order with its name, and the key just pressed keeps
         // the focus when its step reached the limit.
         focusableWhenDisabled
-        // The field's edge stands between it and the field: no seam of the fitting's own.
-        className="border-s-0 focus-visible:z-2"
         onClick={() => next && typed.set(toIsoInterval(next))}
       >
-        {back ? <ChevronLeftGlyph /> : <ChevronRightGlyph />}
+        {glyph}
       </Button>
     );
   };
@@ -470,13 +460,7 @@ export function DateRangeField({
         ref={setAnchor}
         data-slot="date-range-field"
         size={size}
-        className={
-          steps
-            ? // Joined: square where it meets the arrows, over their face (its edge and halo
-              // lie on top), and set in the field's own weight, not the fitting's.
-              "z-1 min-w-0 flex-1 rounded-none font-normal"
-            : className
-        }
+        className={steps ? undefined : className}
       >
         <TypedInput
           placeholder={example ? messages.dateField.example(example) : undefined}
@@ -569,9 +553,19 @@ export function DateRangeField({
       data-slot="date-range-field-steps"
       className={cn("flex w-full min-w-0 shrink", className)}
     >
-      {stepKey(-1)}
+      {stepKey(
+        -1,
+        "date-range-field-previous",
+        labels?.previous ?? (oneMonth ? words.previousMonth : words.previous),
+        <ChevronLeftGlyph />,
+      )}
       {field}
-      {stepKey(1)}
+      {stepKey(
+        1,
+        "date-range-field-next",
+        labels?.next ?? (oneMonth ? words.nextMonth : words.next),
+        <ChevronRightGlyph />,
+      )}
     </ButtonGroup>
   );
 }
