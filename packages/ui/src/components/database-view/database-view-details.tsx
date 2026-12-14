@@ -9,6 +9,7 @@ import { useLocale } from "@/locale/locale";
 
 import { useDatabaseView } from "./database-view-context";
 import { showsValue } from "./database-view-value";
+import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
 
@@ -40,13 +41,16 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
     >
       <h2 className="text-xl leading-snug font-semibold text-balance text-fg">
         {!can.rename ? (
-          <span className={cn(!item.title && "text-fg-muted")}>{item.title || words.untitled}</span>
+          <span lang={titleLangOf(item)} className={cn(!item.title && "text-fg-muted")}>
+            {item.title || words.untitled}
+          </span>
         ) : renaming ? (
           <EditableName
             value={item.title}
             editing
             multiline
             label={words.title}
+            lang={titleLangOf(item)}
             placeholder={words.titlePlaceholder}
             onEditingChange={setRenaming}
             onRename={(title) => {
@@ -58,6 +62,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
           <button
             type="button"
             onClick={() => setRenaming(true)}
+            lang={titleLangOf(item)}
             className={cn(
               "-mx-1 cursor-text rounded-sm px-1 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
               !item.title && "text-fg-muted",

@@ -7,7 +7,7 @@ import {
   SidebarRight01Icon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import {
@@ -43,7 +43,15 @@ import {
   shownProperties,
   stepTarget,
 } from "./model";
-import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
+import {
+  DraftField,
+  GroupName,
+  ItemMark,
+  nonModal,
+  sectionName,
+  titleLangOf,
+  useViewSelection,
+} from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -503,6 +511,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
+  const titleId = useId();
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -535,7 +544,10 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        aria-label={item.title || words.untitled}
+        // Named by the title itself, which carries its language; a string here would be read in
+        // the page's. While it is renamed the field takes the title's place, so the words do.
+        aria-labelledby={renaming ? undefined : titleId}
+        aria-label={renaming ? item.title || words.untitled : undefined}
         render={<div />}
         className={cn(
           subgrid,
@@ -556,6 +568,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
                 editing
                 select="all"
                 label={words.title}
+                lang={titleLangOf(item)}
                 onEditingChange={(next) => {
                   if (!next) setEditing(null);
                 }}
@@ -567,7 +580,9 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               />
             ) : (
               <span
+                id={titleId}
                 data-slot="database-view-title"
+                lang={titleLangOf(item)}
                 className={cn(
                   // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
                   "min-w-0 flex-1 truncate text-control",

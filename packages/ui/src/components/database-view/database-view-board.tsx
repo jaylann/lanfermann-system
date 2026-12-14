@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -46,7 +47,15 @@ import {
   stepTarget,
 } from "./model";
 import { optionHue } from "./option-chip";
-import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
+import {
+  DraftField,
+  GroupName,
+  ItemMark,
+  nonModal,
+  sectionName,
+  titleLangOf,
+  useViewSelection,
+} from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -342,7 +351,10 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             shown={shown}
             interactive={false}
             title={
-              <span className="min-w-0 text-control font-medium text-pretty text-fg">
+              <span
+                lang={titleLangOf(item)}
+                className="min-w-0 text-control font-medium text-pretty text-fg"
+              >
                 {item.title || words.untitled}
               </span>
             }
@@ -624,6 +636,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
+  const titleId = useId();
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -649,6 +662,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
       editing
       multiline
       label={words.title}
+      lang={titleLangOf(item)}
       onEditingChange={(next) => {
         if (!next) setEditing(null);
       }}
@@ -660,6 +674,9 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
     />
   ) : (
     <span
+      id={titleId}
+      data-slot="database-view-title"
+      lang={titleLangOf(item)}
       className={cn(
         "min-w-0 text-control font-medium text-pretty",
         item.title ? "text-fg" : "text-fg-muted",
@@ -692,7 +709,10 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        aria-label={item.title || words.untitled}
+        // Named by the title itself, which carries its language; a string here would be read in
+        // the page's. While it is renamed the field takes the title's place, so the words do.
+        aria-labelledby={renaming ? undefined : titleId}
+        aria-label={renaming ? item.title || words.untitled : undefined}
         render={<div />}
         className={cn(
           cardFace,
