@@ -25,12 +25,13 @@ export type MonthCalendarProps = {
   /** What is chosen, as the days of whole months (`{ from: "2026-09-01", to: "2026-11-30" }`). */
   value: DateRange;
   /**
-   * Called with the days of the months chosen. `done` says the choice is whole: with `range`,
-   * the first press reports its month and waits for a second, which reports the range.
+   * Called with the days of the months chosen. `done` says the choice is whole: without
+   * `singleMonth`, the first press reports its month and waits for a second, which reports the
+   * range.
    */
   onValueChange: (value: DateRange, done: boolean) => void;
-  /** Whether a second press extends the month to a range of months. */
-  range?: boolean;
+  /** One month per press; without it a second press extends the month to a range of months. */
+  singleMonth?: boolean;
   /** The first and the last day that can be chosen: the months wholly outside are disabled. */
   min?: string;
   max?: string;
@@ -56,7 +57,7 @@ const monthsSelection = {
  * A year of months to pick from: the year with a key back and one on, and twelve months, four
  * to a row. It is the `Calendar` with months for days: the same cells, today's month in the
  * ring, what is chosen one raised shape over them that glides to a new choice. One press picks
- * a month; with `range`, a second press makes the range from it to the month pressed then, and
+ * a month; without `singleMonth`, a second press makes the range from it to the month pressed then, and
  * between the two the range follows the pointer and the arrow keys.
  *
  * The keys: the arrows go a month on or back and a row up or down (into the year before or
@@ -90,7 +91,7 @@ export function MonthCalendar({ today, ...props }: MonthCalendarProps) {
 function MonthGrid({
   value,
   onValueChange,
-  range = true,
+  singleMonth = false,
   min,
   max,
   year: opening,
@@ -189,7 +190,7 @@ function MonthGrid({
   const press = (count: number) => {
     const month = fromMonthNumber(count);
     setActive(count);
-    if (!range) {
+    if (singleMonth) {
       onValueChange(monthsAsDays(month, month), true);
       return;
     }
@@ -271,7 +272,7 @@ function MonthGrid({
           <div
             role="grid"
             aria-label={String(year)}
-            aria-multiselectable={range || undefined}
+            aria-multiselectable={!singleMonth || undefined}
             className="flex flex-col gap-(--calendar-gap)"
             onKeyDown={onKeyDown}
           >

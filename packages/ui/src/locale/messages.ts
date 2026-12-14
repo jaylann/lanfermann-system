@@ -138,8 +138,8 @@ const german = {
     lastDays: (count: number) => `Letzte ${count} Tage`,
     /** With `granularity="month"`: around an example the field would read („Sept. – Nov. 2026“). */
     invalidMonths: (example: string) =>
-      `Gib einen Monat oder einen Zeitraum aus Monaten ein, zum Beispiel ${example}.`,
-    /** With `granularity="month"` and `range={false}`: around „Nov. 2026“. */
+      `Gib einen Monat oder einen Zeitraum ein, zum Beispiel ${example}.`,
+    /** With `granularity="month"` and `singleMonth`: around „Nov. 2026“. */
     invalidMonth: (example: string) => `Gib einen Monat ein, zum Beispiel ${example}.`,
     /** With `granularity="month"`: a month outside `min` and `max`, handed months („Sept. 2026“). */
     monthLimits: {
@@ -147,11 +147,10 @@ const german = {
       from: (min: string) => `Wähle einen Monat ab ${min}.`,
       until: (max: string) => `Wähle einen Monat bis ${max}.`,
     },
-    /** With `calendar={false}`: text that is no preset's name, around the first one's. */
-    invalidPreset: (example: string) =>
-      `Wähle einen Zeitraum aus der Liste, zum Beispiel ${example}.`,
+    /** With `calendar={false}`: text that is no preset's name. */
+    invalidPreset: "Wähle einen der Zeiträume aus der Liste.",
     /** With `calendar={false}`: the key at the end of the field, which opens the list alone. */
-    openPresets: "Zeiträume zeigen",
+    openPresets: "Liste öffnen",
   },
   fileGrid: {
     loading: "Die Dateien werden geladen.",
@@ -529,8 +528,8 @@ const german = {
     today: "Heute",
     selected: "ausgewählt",
     /** The keys beside the year over a grid of months. */
-    previousYear: "Vorheriges Jahr",
-    nextYear: "Nächstes Jahr",
+    previousYear: "Zum vorherigen Jahr",
+    nextYear: "Zum nächsten Jahr",
   },
   dateField: {
     /**
@@ -748,15 +747,15 @@ export const en: Messages = {
     from: "From",
     to: "to",
     lastDays: (count) => `Last ${count} days`,
-    invalidMonths: (example) => `Enter a month or a range of months, for example ${example}.`,
+    invalidMonths: (example) => `Enter a month or a range, for example ${example}.`,
     invalidMonth: (example) => `Enter a month, for example ${example}.`,
     monthLimits: {
       between: (min, max) => `Choose a month between ${min} and ${max}.`,
       from: (min) => `Choose a month from ${min} on.`,
       until: (max) => `Choose a month up to ${max}.`,
     },
-    invalidPreset: (example) => `Choose a range from the list, for example ${example}.`,
-    openPresets: "Show ranges",
+    invalidPreset: "Choose one of the ranges in the list.",
+    openPresets: "Open list",
   },
   fileGrid: {
     loading: "The files are loading.",
@@ -1080,8 +1079,8 @@ export const en: Messages = {
   calendar: {
     today: "Today",
     selected: "selected",
-    previousYear: "Previous year",
-    nextYear: "Next year",
+    previousYear: "Go to the previous year",
+    nextYear: "Go to the next year",
   },
   dateField: {
     invalid: (example) => `Enter a date, for example ${example}.`,

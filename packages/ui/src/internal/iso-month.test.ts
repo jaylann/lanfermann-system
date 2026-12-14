@@ -17,6 +17,7 @@ import {
   outsideMonths,
   parseMonth,
   parseMonthRange,
+  wholeMonths,
 } from "./iso-month";
 
 const TODAY = new Date(2026, 10, 14);
@@ -202,5 +203,19 @@ describe("ranges of months typed", () => {
     expect(range("14.11. – 30.11.2026")).toBeUndefined();
     expect(range("nächste Woche")).toBeUndefined();
     expect(range("Nov. –")).toBeUndefined();
+  });
+});
+
+describe("whole months", () => {
+  it("widens a range of days to the months it touches", () => {
+    expect(wholeMonths({ from: "2026-12-01", to: "2026-12-14" })).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(wholeMonths({ from: "2026-11-14T09:00", to: "2027-01-04" })).toEqual({
+      from: "2026-11-01",
+      to: "2027-01-31",
+    });
+    expect(wholeMonths({ from: "", to: "" })).toEqual({ from: "", to: "" });
   });
 });

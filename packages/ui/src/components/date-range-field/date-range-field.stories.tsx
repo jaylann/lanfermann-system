@@ -75,7 +75,7 @@ export const WithTimes: Story = {
     <Field className="w-96 max-w-full">
       <FieldLabel>Hebebühne gebucht</FieldLabel>
       <DateRangeField
-        {...args}
+        today={args.today}
         time
         defaultValue={{ from: "2026-11-16T08:00", to: "2026-11-18T16:30" }}
       />
@@ -104,7 +104,7 @@ export const OpenWithTimes: Story = {
       <Field className="w-96 max-w-full">
         <FieldLabel>Hebebühne gebucht</FieldLabel>
         <DateRangeField
-          {...args}
+          today={args.today}
           time
           defaultValue={{ from: "2026-11-16T08:00", to: "2026-11-18T16:30" }}
         />
@@ -523,7 +523,7 @@ export const EnglishOpenWithTimes: Story = {
         <Field className="w-96 max-w-full">
           <FieldLabel>Booking</FieldLabel>
           <DateRangeField
-            {...args}
+            today={args.today}
             time
             hourCycle={12}
             defaultValue={{ from: "2026-11-16T08:00", to: "2026-11-18T16:30" }}
@@ -669,21 +669,29 @@ export const KeyboardOwnWords: Story = {
   },
 };
 
+/** A month in the grid, by the name it is said with („Juli 2026“). */
+const month = (name: string) => `[data-slot="calendar-month"][aria-label^="${name}"]`;
+
 /**
  * With `granularity="month"`: whole months, for costs that are only kept per month. The value
  * is still a range of days, from the 1st of September to the 30th of November.
  */
 export const Months: Story = {
-  parameters: { visual: { viewport: { width: 420, height: 170 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 170 },
+      motion: [{ name: "open", click: '[data-slot="input-group-button"]', frames: 8 }],
+    },
+  },
   render: (args) => <MonthsField {...args} />,
 };
 
-function MonthsField(args: DateRangeFieldProps) {
+function MonthsField({ today }: Pick<DateRangeFieldProps, "today">) {
   return (
     <Field className="w-72">
       <FieldLabel>Abrechnungszeitraum</FieldLabel>
       <DateRangeField
-        {...args}
+        today={today}
         granularity="month"
         min="2025-06-15"
         max="2026-11-14"
@@ -703,7 +711,12 @@ export const MonthsOpen: Story = {
     visual: {
       viewport: { width: 420, height: 300 },
       clip: "viewport",
-      motion: [{ name: "open", click: '[data-slot="input-group-button"]', frames: 8 }],
+      motion: [
+        // The first press of a range: the shape glides from September–November to July,
+        // re-formed frame by frame (stepped by hand, as the days' selection is).
+        { name: "glide", click: month("Juli 2026"), clock: 720, frames: 9 },
+        { name: "press", press: month("Aug. 2026"), frames: 6 },
+      ],
     },
   },
   render: (args) => (
@@ -747,14 +760,14 @@ export const PresetsOnlyOpen: Story = {
   ),
 };
 
-function ReportedMonths({ range = true }: { range?: boolean }) {
+function ReportedMonths({ singleMonth = false }: { singleMonth?: boolean }) {
   const [value, setValue] = useState<DateRange>({ from: "2026-09-01", to: "2026-11-30" });
   return (
     <Field className="w-96 max-w-full">
       <FieldLabel>Monate</FieldLabel>
       <DateRangeField
         granularity="month"
-        range={range}
+        singleMonth={singleMonth}
         value={value}
         onValueChange={setValue}
         today="2026-11-14"
@@ -805,7 +818,7 @@ export const KeyboardMonths: Story = {
       await waitFor(() =>
         expect(
           canvas.getByText(
-            "Gib einen Monat oder einen Zeitraum aus Monaten ein, zum Beispiel Sept. – Nov. 2026.",
+            "Gib einen Monat oder einen Zeitraum ein, zum Beispiel Sept. – Nov. 2026.",
           ),
         ).toBeVisible(),
       );
@@ -854,16 +867,14 @@ export const KeyboardMonths: Story = {
       const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
       // It opens on the year the range starts in, and there is no year before it to go to.
       await waitFor(() => expect(within(sheet).getByRole("grid", { name: "2025" })).toBeVisible());
-      await expect(within(sheet).getByRole("button", { name: "Vorheriges Jahr" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-      await userEvent.click(within(sheet).getByRole("button", { name: "Nächstes Jahr" }));
+      await expect(
+        within(sheet).getByRole("button", { name: "Zum vorherigen Jahr" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(within(sheet).getByRole("button", { name: "Zum nächsten Jahr" }));
       await waitFor(() => expect(within(sheet).getByRole("grid", { name: "2026" })).toBeVisible());
-      await expect(within(sheet).getByRole("button", { name: "Nächstes Jahr" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+      await expect(
+        within(sheet).getByRole("button", { name: "Zum nächsten Jahr" }),
+      ).toHaveAttribute("aria-disabled", "true");
       await userEvent.click(within(sheet).getByRole("button", { name: /^März 2026/ }));
       await userEvent.click(within(sheet).getByRole("button", { name: /^Jan\. 2026/ }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -883,9 +894,9 @@ export const KeyboardMonths: Story = {
   },
 };
 
-/** As a test, with `range={false}`: one press takes one month and closes; a range is flagged. */
+/** As a test, with `singleMonth`: one press takes one month and closes; a range is flagged. */
 export const KeyboardOneMonth: Story = {
-  render: () => <ReportedMonths range={false} />,
+  render: () => <ReportedMonths singleMonth />,
   play: async ({ canvas, userEvent, step }) => {
     const input = canvas.getByLabelText("Monate");
     const value = canvas.getByTestId("value");
@@ -949,7 +960,7 @@ export const KeyboardPresetsOnly: Story = {
 
     await step("The list stands alone; a preset is taken and named", async () => {
       await expect(input).toHaveAttribute("placeholder", "z. B. Letzte 7 Tage");
-      await userEvent.click(canvas.getByRole("button", { name: "Zeiträume zeigen" }));
+      await userEvent.click(canvas.getByRole("button", { name: "Liste öffnen" }));
       const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
       await expect(within(sheet).queryByRole("grid")).toBeNull();
       await userEvent.click(within(sheet).getByRole("button", { name: "Letzte 30 Tage" }));
@@ -959,7 +970,7 @@ export const KeyboardPresetsOnly: Story = {
     });
 
     await step("Opened again, the focus is on the chosen preset", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "Zeiträume zeigen" }));
+      await userEvent.click(canvas.getByRole("button", { name: "Liste öffnen" }));
       await screen.findByRole("dialog", { name: "Zeitraum wählen" });
       await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 30 Tage"));
       await expect(document.activeElement).toHaveAttribute("aria-pressed", "true");
@@ -976,9 +987,7 @@ export const KeyboardPresetsOnly: Story = {
       await expect(input).toHaveAttribute("aria-invalid", "true");
       await expect(value).toHaveTextContent("leer");
       await waitFor(() =>
-        expect(
-          canvas.getByText("Wähle einen Zeitraum aus der Liste, zum Beispiel Letzte 7 Tage."),
-        ).toBeVisible(),
+        expect(canvas.getByText("Wähle einen der Zeiträume aus der Liste.")).toBeVisible(),
       );
     });
   },

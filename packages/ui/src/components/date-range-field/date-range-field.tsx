@@ -33,6 +33,7 @@ import {
   monthsAsDays,
   outsideMonths,
   parseMonthRange,
+  wholeMonths,
 } from "@/internal/iso-month";
 import { ListMark } from "@/internal/list-mark";
 import {
@@ -62,7 +63,7 @@ export type DateRangeFieldLabels = {
   invalidWithTime: Wording<[example: string]>;
   /** With `granularity="month"`: the text is not months. Handed „Sept. – Nov. 2026“. */
   invalidMonths: Wording<[example: string]>;
-  /** With `granularity="month"` and `range={false}`: the text is not one month. Handed „Nov. 2026“. */
+  /** With `singleMonth`: the text is not one month. Handed „Nov. 2026“. */
   invalidMonth: Wording<[example: string]>;
   /** With `calendar={false}`: the text is no preset's name. Handed the first one's. */
   invalidPreset: Wording<[example: string]>;
@@ -73,73 +74,91 @@ export type DateRangeFieldLabels = {
   limits: Partial<DateLimitLabels>;
   /**
    * Names the button that opens the calendar, for assistive tech: „Kalender öffnen“; with
-   * `calendar={false}` „Zeiträume zeigen“.
+   * `calendar={false}` „Liste öffnen“.
    */
   open: string;
   /** With `time`: the button that closes the sheet, „Fertig“. */
   done: string;
 };
 
+/** Days: the default. Each end may take a time of day. */
+type DayRangeProps = {
+  /** What is picked: days (the default), or whole calendar months (`"month"`). */
+  granularity?: "day";
+  /** Each end also takes a time of day: a booking, not only a span of days. */
+  time?: boolean;
+  /** With `time`: the clock they are written on, 24 hours (the default) or 12 with AM and PM. */
+  hourCycle?: HourCycle;
+  singleMonth?: never;
+};
+
+/** Whole calendar months. */
+type MonthRangeProps = {
+  /**
+   * Whole calendar months, from a year's grid of twelve, for a figure that is only kept per
+   * month (costs, a monthly report). The value stays a range of days, from the first day of
+   * the first month to the last day of the last; a value given that is not whole months is
+   * shown and submitted as the months it touches. The field writes the months („Sept. 2026 –
+   * Nov. 2026“) and reads them typed („Sept. – Nov. 2026“, „11.2026“).
+   */
+  granularity: "month";
+  /**
+   * One month per press, for a report of one month. Without it a second press extends the
+   * month to a range of months.
+   */
+  singleMonth?: boolean;
+  time?: never;
+  hourCycle?: never;
+};
+
 export type DateRangeFieldProps = Omit<
   TypedInputProps,
   "text" | "onTextChange" | "onCommit" | "formValue" | "problem" | "size" | "min" | "max"
-> & {
-  /** Classes for the field as a whole, e.g. its width. */
-  className?: string;
-  /**
-   * The range as two ISO strings (`{ from: "2026-11-14", to: "2026-11-30" }`, with `time`
-   * `2026-11-14T09:00`), both `""` for none (controlled).
-   */
-  value?: DateRange;
-  /** The range at first (uncontrolled). */
-  defaultValue?: DateRange;
-  /** Reports the range, both ends `""` when the field is empty or cannot be read. */
-  onValueChange?: (value: DateRange) => void;
-  /** The first and the last day that can be chosen, as ISO dates. */
-  min?: string;
-  max?: string;
-  /**
-   * Each end also takes a time of day: a booking, not only a span of days. Days only: not with
-   * `granularity="month"` or `calendar={false}`.
-   */
-  time?: boolean;
-  /**
-   * What is picked: days (the default), or with `"month"` whole calendar months, from a year's
-   * grid of twelve, for a figure that is only kept per month (costs, a monthly report). The
-   * value stays a range of days, from the first day of the first month to the last day of the
-   * last; the field writes the months („Sept. 2026 – Nov. 2026“) and reads them typed („Sept. –
-   * Nov. 2026“, „11.2026“). `min` and `max` then leave out the months wholly outside them.
-   */
-  granularity?: "day" | "month";
-  /**
-   * With `granularity="month"`: whether a second press extends the month to a range of months
-   * (the default). `false` takes one month per press, for a report of one month.
-   */
-  range?: boolean;
-  /**
-   * `false` offers the `presets` alone, without a calendar: for a page that keeps a fixed set
-   * of windows and no free range. The sheet is the list, and the field says the chosen one's
-   * name and reads only names.
-   */
-  calendar?: boolean;
-  /** With `time`: the clock they are written on, 24 hours (the default) or 12 with AM and PM. */
-  hourCycle?: HourCycle;
-  /** The size of the field, from the density. */
-  size?: FieldSize;
-  /** The day that counts as today, as an ISO date. The real one unless given. */
-  today?: string;
-  /**
-   * Ranges to take with one press, worked out from today: `[lastDays(7), lastDays(28),
-   * lastDays(90)]`. They stand in a column at the left of the calendar (above it on a phone),
-   * and the one the range is carries the disc. The field then says its name („Letzte 28 Tage“)
-   * and reads the name back when it is typed; with `time` it says the dates.
-   */
-  presets?: readonly DateRangePreset[];
-  /** Names the presets for assistive tech. */
-  presetsLabel?: string;
-  /** Any of the field's other words, in place of the language's (`DateRangeFieldLabels`). */
-  labels?: Partial<DateRangeFieldLabels>;
-};
+> &
+  (DayRangeProps | MonthRangeProps) & {
+    /** Classes for the field as a whole, e.g. its width. */
+    className?: string;
+    /**
+     * The range as two ISO strings (`{ from: "2026-11-14", to: "2026-11-30" }`, with `time`
+     * `2026-11-14T09:00`), both `""` for none (controlled).
+     */
+    value?: DateRange;
+    /** The range at first (uncontrolled). */
+    defaultValue?: DateRange;
+    /** Reports the range, both ends `""` when the field is empty or cannot be read. */
+    onValueChange?: (value: DateRange) => void;
+    /**
+     * The first and the last day that can be chosen, as ISO dates. With `granularity="month"`
+     * they leave out the months wholly outside them; a month they cut can still be chosen, and
+     * the value then covers the whole month, past the limit (the running month with `max` set to
+     * today). For whole months only, pass the first day of a month as `min` and the last as `max`.
+     */
+    min?: string;
+    max?: string;
+    /**
+     * `false` offers the `presets` alone, without a calendar: for a page that keeps a fixed set
+     * of windows and no free range. The sheet is the list, and the field says the chosen one's
+     * name and reads only names. `time` does not apply then.
+     */
+    calendar?: boolean;
+    /** The size of the field, from the density. */
+    size?: FieldSize;
+    /** The day that counts as today, as an ISO date. The real one unless given. */
+    today?: string;
+    /**
+     * Ranges to take with one press, worked out from today: `[lastDays(7), lastDays(28),
+     * lastDays(90)]`. They stand in a column at the left of the calendar (above it on a phone),
+     * and the one the range is carries the disc. The field then says its name („Letzte 28 Tage“)
+     * and reads the name back when it is typed; with `time` it says the dates. A preset is told
+     * by its days: two presets with the same days on a day (a day and „Letzte 24 Stunden“ made
+     * of the same two days) are the same to the field, which names the first.
+     */
+    presets?: readonly DateRangePreset[];
+    /** Names the presets for assistive tech. */
+    presetsLabel?: string;
+    /** Any of the field's other words, in place of the language's (`DateRangeFieldLabels`). */
+    labels?: Partial<DateRangeFieldLabels>;
+  };
 
 type End = { date: string; time: string };
 
@@ -182,7 +201,7 @@ function settle(from: End, to: End, time: boolean): DateRange {
  *
  * With `granularity="month"` it picks whole months, for figures kept per month (costs, a
  * monthly report): the sheet shows a year of months, one press takes a month and a second the
- * range up to another (`range={false}`: one month per press). With `calendar={false}` it offers
+ * range up to another (`singleMonth`: one month per press). With `calendar={false}` it offers
  * the presets alone, for a page with a fixed set of windows („Letzte 24 Stunden“, 7 Tage, 30
  * Tage) and no free range.
  */
@@ -194,7 +213,7 @@ export function DateRangeField({
   max,
   time = false,
   granularity = "day",
-  range: monthRange = true,
+  singleMonth = false,
   calendar = true,
   hourCycle = 24,
   size,
@@ -233,18 +252,18 @@ export function DateRangeField({
       ? nameOf(presets[0])
       : ""
     : months
-      ? monthRange
-        ? exampleMonthRange(locale)
-        : exampleMonth(locale)
+      ? singleMonth
+        ? exampleMonth(locale)
+        : exampleMonthRange(locale)
       : withTime
         ? exampleTimedRange(locale, hourCycle)
         : exampleRange(locale);
   const invalid = alone
     ? (labels?.invalidPreset ?? words.invalidPreset)
     : months
-      ? monthRange
-        ? (labels?.invalidMonths ?? words.invalidMonths)
-        : (labels?.invalidMonth ?? words.invalidMonth)
+      ? singleMonth
+        ? (labels?.invalidMonth ?? words.invalidMonth)
+        : (labels?.invalidMonths ?? words.invalidMonths)
       : withTime
         ? (labels?.invalidWithTime ?? words.invalidWithTime)
         : (labels?.invalid ?? words.invalid);
@@ -279,7 +298,7 @@ export function DateRangeField({
       if (alone) return { problem: worded(invalid, example) };
       if (months) {
         const read = parseMonthRange(text, locale, now);
-        if (!read || (!monthRange && monthNumber(read.from) !== monthNumber(read.to))) {
+        if (!read || (singleMonth && monthNumber(read.from) !== monthNumber(read.to))) {
           return { problem: worded(invalid, example) };
         }
         const days = monthsAsDays(read.from, read.to);
@@ -361,7 +380,8 @@ export function DateRangeField({
           text={typed.text}
           onTextChange={typed.setText}
           onCommit={typed.commit}
-          formValue={typed.value}
+          // A value given that is not whole months is submitted as the months it is shown as.
+          formValue={months ? toIsoInterval(wholeMonths(range)) : typed.value}
           problem={typed.problem}
           disabled={disabled}
           className="tabular-nums"
@@ -382,7 +402,7 @@ export function DateRangeField({
           {alone ? null : months ? (
             <MonthCalendar
               value={{ from: from?.date ?? "", to: to?.date ?? "" }}
-              range={monthRange}
+              singleMonth={singleMonth}
               min={min}
               max={max}
               today={today}

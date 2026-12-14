@@ -44,6 +44,15 @@ export function monthsAsDays(from: YearMonth, to: YearMonth): IsoRange {
   return { from: firstDayOf(first), to: lastDayOf(last) };
 }
 
+/**
+ * A range of days widened to the whole months it touches: `{ 2026-12-01, 2026-12-14 }` is
+ * December. No range stays none.
+ */
+export function wholeMonths(range: IsoRange): IsoRange {
+  const months = monthsOf(range);
+  return months ? monthsAsDays(months.from, months.to) : { from: "", to: "" };
+}
+
 /** The months a range of days touches, its first and its last; `undefined` for no range. */
 export function monthsOf(range: IsoRange): { from: YearMonth; to: YearMonth } | undefined {
   const from = monthOf(range.from);

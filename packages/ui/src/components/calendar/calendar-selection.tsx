@@ -75,14 +75,18 @@ function draw(element: HTMLElement, drawing: Drawing) {
 function measure(element: HTMLElement, grid: SelectionGrid): GridSizes | undefined {
   const day = element.parentElement?.querySelector<HTMLElement>(grid.cell);
   if (!day) return undefined;
-  const cell = day.offsetWidth;
+  // The laid-out sizes, to the fraction of a pixel (a month is 57.5px wide), and without the
+  // scale of a sheet that is still growing in: `offsetWidth` rounds, a client rect is scaled.
+  const look = getComputedStyle(day);
+  const cell = Number.parseFloat(look.width);
+  const width = Number.parseFloat(getComputedStyle(element).width);
   // Seven days and six gaps make the grid; the drawing is that and its room on both sides.
-  const gap = (element.offsetWidth - 2 * ROOM - grid.columns * cell) / (grid.columns - 1);
+  const gap = (width - 2 * ROOM - grid.columns * cell) / (grid.columns - 1);
   return {
     cell,
     gap,
-    radius: Number.parseFloat(getComputedStyle(day).borderTopLeftRadius) || 0,
-    height: day.offsetHeight,
+    radius: Number.parseFloat(look.borderTopLeftRadius) || 0,
+    height: Number.parseFloat(look.height),
     columns: grid.columns,
   };
 }
