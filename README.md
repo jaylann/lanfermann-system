@@ -1,0 +1,54 @@
+# #254 property icons: pictures
+
+Each image: <before|after>-<ground>-<desktop 1290px|phone 390px touch>-<what>. Taken with ~/lead/progress/254-scripts/shots.mjs on the base and the branch builds.
+
+- `after-dark-desktop-details.png`: the Details story: the details pane beside the list
+- `after-dark-desktop-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `after-dark-desktop-filter-menu.png`: the Filter menu open
+- `after-dark-desktop-filter-submenu.png`: the Filter menu with the Status submenu
+- `after-dark-desktop-sort-menu.png`: the Sort menu open (List view)
+- `after-dark-desktop-view-options.png`: the View options (Ansicht) menu open
+- `after-dark-phone-details.png`: the Details story: the details pane beside the list
+- `after-dark-phone-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `after-dark-phone-filter-menu.png`: the Filter menu open
+- `after-dark-phone-filter-submenu.png`: the Filter menu with the Status submenu
+- `after-dark-phone-sort-menu.png`: the Sort menu open (List view)
+- `after-dark-phone-view-options.png`: the View options (Ansicht) menu open
+- `after-paper-desktop-details.png`: the Details story: the details pane beside the list
+- `after-paper-desktop-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `after-paper-desktop-filter-menu.png`: the Filter menu open
+- `after-paper-desktop-filter-submenu.png`: the Filter menu with the Status submenu
+- `after-paper-desktop-sort-menu.png`: the Sort menu open (List view)
+- `after-paper-desktop-view-options.png`: the View options (Ansicht) menu open
+- `after-paper-phone-details.png`: the Details story: the details pane beside the list
+- `after-paper-phone-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `after-paper-phone-filter-menu.png`: the Filter menu open
+- `after-paper-phone-filter-submenu.png`: the Filter menu with the Status submenu
+- `after-paper-phone-sort-menu.png`: the Sort menu open (List view)
+- `after-paper-phone-view-options.png`: the View options (Ansicht) menu open
+- `after-sheet-open-stories-desktop.png`: capture.ts sheet of the new SortOpen, FilterOpen, OptionsOpen and Details stories, paper and dark
+- `after-sheet-open-stories-phone.png`: capture.ts --touch sheet of SortOpen, OptionsOpen and Details, paper and dark
+- `before-dark-desktop-details.png`: the Details story: the details pane beside the list
+- `before-dark-desktop-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `before-dark-desktop-filter-menu.png`: the Filter menu open
+- `before-dark-desktop-filter-submenu.png`: the Filter menu with the Status submenu
+- `before-dark-desktop-sort-menu.png`: the Sort menu open (List view)
+- `before-dark-desktop-view-options.png`: the View options (Ansicht) menu open
+- `before-dark-phone-details.png`: the Details story: the details pane beside the list
+- `before-dark-phone-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `before-dark-phone-filter-menu.png`: the Filter menu open
+- `before-dark-phone-filter-submenu.png`: the Filter menu with the Status submenu
+- `before-dark-phone-sort-menu.png`: the Sort menu open (List view)
+- `before-dark-phone-view-options.png`: the View options (Ansicht) menu open
+- `before-paper-desktop-details.png`: the Details story: the details pane beside the list
+- `before-paper-desktop-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `before-paper-desktop-filter-menu.png`: the Filter menu open
+- `before-paper-desktop-filter-submenu.png`: the Filter menu with the Status submenu
+- `before-paper-desktop-sort-menu.png`: the Sort menu open (List view)
+- `before-paper-desktop-view-options.png`: the View options (Ansicht) menu open
+- `before-paper-phone-details.png`: the Details story: the details pane beside the list
+- `before-paper-phone-filter-chips.png`: the Filtered story: sort and filter chips under the toolbar
+- `before-paper-phone-filter-menu.png`: the Filter menu open
+- `before-paper-phone-filter-submenu.png`: the Filter menu with the Status submenu
+- `before-paper-phone-sort-menu.png`: the Sort menu open (List view)
+- `before-paper-phone-view-options.png`: the View options (Ansicht) menu open
