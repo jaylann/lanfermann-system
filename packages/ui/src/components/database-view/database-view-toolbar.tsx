@@ -7,6 +7,7 @@ import {
   FilterHorizontalIcon,
   KanbanIcon,
   LeftToRightListBulletIcon,
+  MinusSignCircleIcon,
   SlidersHorizontalIcon,
   SortingIcon,
 } from "@hugeicons/core-free-icons";
@@ -41,6 +42,7 @@ import { useDatabaseView } from "./database-view-context";
 import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
+import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
 import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 /** The symbol each type of view brings, where the view names none. */
@@ -57,6 +59,17 @@ function Count({ value }: { value: number }) {
     </span>
   ) : null;
 }
+
+/** What the keys of the toolbar that open a list (Filter, Sort, View) take. */
+type ToolbarListProps = {
+  className?: string;
+  /** Open from the start, for a still picture. */
+  defaultOpen?: boolean;
+};
+
+export type DatabaseViewFilterProps = ToolbarListProps;
+export type DatabaseViewSortProps = ToolbarListProps;
+export type DatabaseViewOptionsProps = ToolbarListProps;
 
 /** Whether a property can be filtered by a list of values. */
 const filterable = (property: DatabaseProperty) =>
@@ -134,7 +147,7 @@ function AppliedChips() {
         return (
           <Chip
             key={filter.property}
-            icon={FilterHorizontalIcon}
+            icon={propertyIcon(property)}
             removeName={`${property.label}: ${names}`}
             onRemove={() =>
               updateView({
@@ -263,7 +276,7 @@ function choicesOf(
  * „Filter“: for each property of options, people or a tick, the values a record must hold one
  * of. Applied, each stands as a chip under the toolbar.
  */
-export function DatabaseViewFilter({ className }: { className?: string }) {
+export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -274,7 +287,7 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
     updateView({ filters: values.length > 0 ? [...rest, { property, values }] : rest });
   };
   return (
-    <Menu {...nonModal}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={FilterHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.filter}</span>
@@ -285,7 +298,10 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
           const held = filters.find((filter) => filter.property === property.id)?.values ?? [];
           return (
             <MenuSub key={property.id}>
-              <MenuSubTrigger detail={held.length > 0 ? held.length : undefined}>
+              <MenuSubTrigger
+                icon={propertyIcon(property)}
+                detail={held.length > 0 ? held.length : undefined}
+              >
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
@@ -323,13 +339,13 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
 const MANUAL = "__manual__";
 
 /** „Sortieren“: the records' own order (which dragging changes), or by a property, either way. */
-export function DatabaseViewSort({ className }: { className?: string }) {
+export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewSort");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const sort = view.sort ?? null;
   return (
-    <Menu {...nonModal}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SortingIcon} size={16} />
         <span className="max-sm:sr-only">{words.sort}</span>
@@ -344,10 +360,14 @@ export function DatabaseViewSort({ className }: { className?: string }) {
             })
           }
         >
-          <MenuRadioItem value={MANUAL}>{words.manual}</MenuRadioItem>
-          <MenuRadioItem value="title">{words.title}</MenuRadioItem>
+          <MenuRadioItem value={MANUAL} icon={ownOrderIcon}>
+            {words.manual}
+          </MenuRadioItem>
+          <MenuRadioItem value="title" icon={titleIcon}>
+            {words.title}
+          </MenuRadioItem>
           {properties.map((property) => (
-            <MenuRadioItem key={property.id} value={property.id}>
+            <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
               {property.label}
             </MenuRadioItem>
           ))}
@@ -377,7 +397,7 @@ const NO_GROUPS = "__none__";
  * „Ansicht“: what the records are grouped by (a board's columns), which properties a row or a
  * card shows, and the groups that are hidden.
  */
-export function DatabaseViewOptions({ className }: { className?: string }) {
+export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOptionsProps) {
   const { view, properties, updateView, hiddenSections } = useDatabaseView("DatabaseViewOptions");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -390,7 +410,7 @@ export function DatabaseViewOptions({ className }: { className?: string }) {
     return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
   };
   return (
-    <Menu {...nonModal}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SlidersHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.options}</span>
@@ -405,10 +425,12 @@ export function DatabaseViewOptions({ className }: { className?: string }) {
             }
           >
             {view.type === "list" && (
-              <MenuRadioItem value={NO_GROUPS}>{words.noGroups}</MenuRadioItem>
+              <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
+                {words.noGroups}
+              </MenuRadioItem>
             )}
             {groupable.map((property) => (
-              <MenuRadioItem key={property.id} value={property.id}>
+              <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
                 {property.label}
               </MenuRadioItem>
             ))}
@@ -420,6 +442,7 @@ export function DatabaseViewOptions({ className }: { className?: string }) {
           {properties.map((property) => (
             <MenuCheckboxItem
               key={property.id}
+              icon={propertyIcon(property)}
               checked={shown.includes(property.id)}
               onCheckedChange={(checked) =>
                 updateView({

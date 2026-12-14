@@ -2,6 +2,16 @@
  * The records the stories of a `DatabaseView` show: the jobs of a joinery, Schreinerei Huber,
  * from the first enquiry to the paid invoice. Story code only; not exported.
  */
+import {
+  CookingPotIcon,
+  Door01Icon,
+  DrawingCompassIcon,
+  Sofa01Icon,
+  Stairs01Icon,
+  Tree06Icon,
+  Wrench01Icon,
+} from "@hugeicons/core-free-icons";
+
 import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 export const STATUS: DatabaseProperty = {
@@ -22,12 +32,12 @@ export const KIND: DatabaseProperty = {
   label: "Art",
   type: "select",
   options: [
-    { id: "moebel", label: "Möbel", color: "brown" },
-    { id: "kueche", label: "Küche", color: "yellow" },
-    { id: "treppe", label: "Treppe", color: "purple" },
-    { id: "tueren", label: "Fenster und Türen", color: "blue" },
-    { id: "aussen", label: "Außen", color: "green" },
-    { id: "reparatur", label: "Reparatur", color: "red" },
+    { id: "moebel", label: "Möbel", color: "brown", icon: Sofa01Icon },
+    { id: "kueche", label: "Küche", color: "yellow", icon: CookingPotIcon },
+    { id: "treppe", label: "Treppe", color: "purple", icon: Stairs01Icon },
+    { id: "tueren", label: "Fenster und Türen", color: "blue", icon: Door01Icon },
+    { id: "aussen", label: "Außen", color: "green", icon: Tree06Icon },
+    { id: "reparatur", label: "Reparatur", color: "red", icon: Wrench01Icon },
   ],
 };
 
@@ -65,7 +75,12 @@ export const AMOUNT: DatabaseProperty = {
   format: "money",
 };
 export const PAID: DatabaseProperty = { id: "bezahlt", label: "Bezahlt", type: "checkbox" };
-export const PLAN: DatabaseProperty = { id: "plan", label: "Zeichnung", type: "url" };
+export const PLAN: DatabaseProperty = {
+  id: "plan",
+  label: "Zeichnung",
+  type: "url",
+  icon: DrawingCompassIcon,
+};
 
 export const PROPERTIES: DatabaseProperty[] = [
   STATUS,
