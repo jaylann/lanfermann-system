@@ -1594,7 +1594,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   muted, as the key that begins the change. A title that wraps (`multiline`) is the text itself
   made editable, so no word moves as changing begins; a line break cannot get into it, and runs
   of spaces are made one as it is taken, a no-break space among them kept (a file name keeps its
-  spaces as typed); a title left as it was is not renamed.
+  spaces as typed); a title left as it was is not renamed. A name in another language than the page's
+  takes `lang`: it lands on the name and on its field, not on the refusal or the placeholder.
 - **MediaFrame** is a picture of something larger at a fixed ratio on the well (16:9 unless
   `ratio` says otherwise): a deck's cover in a gallery, a slide in a filmstrip. The picture
   fills it, cropped where it must be, and fades in on `settle` once loaded; one that was
@@ -1730,6 +1731,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   stands, never a key, a view grouped by it moves nothing, and the details leave it out while it
   is empty. Nothing is greyed out: what cannot be done is not offered (Claude, 2026-12-13, for
   the hub's NeatPass reports; pending Justin).
+  A record's title may carry its own language (`titleLang`, „de“ for an entry written before
+  the app turned English, hub#1338): it is set as `lang` on every element that draws the title
+  (the row's, the card's and its carried copy's, the details' heading) and on the field that
+  renames it, and a row or a card is named by its title element, so a screen reader speaks it
+  in that language. Only the title: values are the page's words. The look does not change.
 - **Hooks**: these are the hooks a page calls itself, beside the ones named with their parts above
   (`useTheme`, `useShortcut` and `useShortcuts`, `useActivity`, `useSelection`, `useDropTarget` and
   `useItemDrag`, `useToasterLift`, `useDatabaseView`). `useNow(every, from)` is the page's clock
