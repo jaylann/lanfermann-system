@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
 
 import type { DatabaseOption, DatabaseOptionColor, DatabaseOptionPhase } from "./types";
@@ -78,7 +79,8 @@ const faces: Record<OptionChipLook, string> = {
 
 /**
  * One option as a chip: a status, a select's value, one of a multi-select's. The word carries
- * it; the hue and, for a status, the mark help.
+ * it; the hue and, for a status, the mark help, and the option's own symbol where it has one
+ * (after the mark, in the word's colour).
  */
 export function OptionChip({ option, look = "dot", className, ...props }: OptionChipProps) {
   return (
@@ -89,6 +91,7 @@ export function OptionChip({ option, look = "dot", className, ...props }: Option
       {...props}
     >
       <StatusMark phase={option.phase} />
+      {option.icon && <Icon icon={option.icon} size={14} data-slot="database-view-option-icon" />}
       <span className="truncate">{option.label}</span>
     </span>
   );
