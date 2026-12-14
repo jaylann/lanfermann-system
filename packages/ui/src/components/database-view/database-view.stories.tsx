@@ -616,6 +616,115 @@ export const Editing: Story = {
   },
 };
 
+/** The story's `userEvent`, as far as these helpers use it. */
+type Synthetic = {
+  click: (element: Element) => Promise<void>;
+  keyboard: (text: string) => Promise<void>;
+};
+
+/**
+ * Presses the middle of `element` through the browser's own input, so the press lands on
+ * whatever stands there (a modal menu's backdrop too; `userEvent` would dispatch on the element
+ * itself). Storybook's own page has no such input; there `synthetic` presses what stands at that
+ * point, which comes close.
+ */
+async function pressByHand(element: Element, synthetic: Synthetic) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const box = element.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  if (!("__vitest_browser__" in globalThis)) {
+    await synthetic.click(document.elementFromPoint(x, y) ?? element);
+    return;
+  }
+  const { userEvent: hand } = await import("vitest/browser");
+  const page = document.documentElement;
+  const origin = page.getBoundingClientRect();
+  // Aimed at the page, at once (`force`), so nothing but the point decides what it reaches.
+  await hand.click(page, { force: true, position: { x: x - origin.left, y: y - origin.top } });
+}
+
+/**
+ * One press by hand on `from`, then one on `to`: `to`'s menu is open and holds the focus (so the
+ * arrows go through it), and `from`'s is closed.
+ */
+async function pressFromTo(from: HTMLElement, to: HTMLElement, synthetic: Synthetic) {
+  await pressByHand(from, synthetic);
+  await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "true"));
+  await pressByHand(to, synthetic);
+  await waitFor(() => expect(to).toHaveAttribute("aria-expanded", "true"));
+  await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "false"));
+  const menu = document.getElementById(to.getAttribute("aria-controls") ?? "");
+  await waitFor(() => expect(menu?.contains(document.activeElement)).toBe(true));
+}
+
+/** Waits until no menu is open. */
+const noMenuOpen = () =>
+  waitFor(() =>
+    expect(document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')).toBeNull(),
+  );
+
+/** Escape closes the open menu, and the focus goes back to its key. */
+async function escapeTo(key: HTMLElement, synthetic: Synthetic) {
+  await synthetic.keyboard("{Escape}");
+  await noMenuOpen();
+  await waitFor(() => expect(key).toHaveFocus());
+}
+
+/**
+ * With one menu open, one press on another menu's key closes the first and opens the second: in
+ * the details, in a row and in the toolbar. A press on empty space only closes.
+ */
+export const MenuToMenu: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    // A menu opens under its key, over the values below it: the press goes to a value above.
+    await step("details: Art open, a press on Status opens Status; Escape goes back", async () => {
+      const details = within(partOf(canvasElement, '[data-slot="database-view-details"]'));
+      const status = details.getByRole("button", { name: "Status: Anfrage" });
+      await pressFromTo(details.getByRole("button", { name: "Art: Treppe" }), status, userEvent);
+      const option = await body.findByRole("menuitemradio", { name: "Abnahme" });
+      await waitFor(() => expect(option).toBeVisible());
+      await escapeTo(status, userEvent);
+    });
+    await step("rows: one row's Art open, a press on another's opens that", async () => {
+      const kind = (row: string, name: string) =>
+        within(body.getByRole("row", { name: row })).getByRole("button", { name });
+      await pressFromTo(
+        kind("Haustür einpassen", "Art: Fenster und Türen"),
+        kind("Treppe ölen und zwei Stufen tauschen", "Art: Treppe"),
+        userEvent,
+      );
+    });
+    await step("a press on empty space only closes", async () => {
+      await pressByHand(
+        partOf(canvasElement, '[data-slot="database-view-toolbar-spacer"]'),
+        userEvent,
+      );
+      await noMenuOpen();
+    });
+    await step("toolbar: Sort open, a press on Filter opens Filter; Escape goes back", async () => {
+      const tools = within(partOf(canvasElement, toolbar));
+      const filter = tools.getByRole("button", { name: "Filter" });
+      await pressFromTo(tools.getByRole("button", { name: "Sortieren" }), filter, userEvent);
+      await escapeTo(filter, userEvent);
+    });
+  },
+};
+
+/** The same on the board: one card's menu open, one press on another card's value opens that. */
+export const MenuToMenuCards: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent }) => {
+    const value = (id: string, name: string) =>
+      within(partOf(canvasElement, `[data-board-place="${id}"]`)).getByRole("button", { name });
+    const door = value("a4", "Hinweise: Montage geplant");
+    await pressFromTo(value("a3", "Hinweise: Aufmaß fehlt"), door, userEvent);
+    await escapeTo(door, userEvent);
+  },
+};
+
 /** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
 async function dragCard(root: HTMLElement, id: string, over: string) {
   const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
