@@ -20,6 +20,7 @@ import { flushSync } from "react-dom";
 import { Chip } from "@/components/chip/chip";
 import { chipShape } from "@/components/chip/chip-variants";
 import { dockStackRow, useDockStack } from "@/components/dock-stack/dock-stack";
+import { FileThumb } from "@/components/file-thumb/file-thumb";
 import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
@@ -66,6 +67,7 @@ export type {
   SearchDockFilterOption,
   SearchDockItem,
   SearchDockRecent,
+  SearchDockThumb,
   SearchDockToken,
   SearchDockValue,
 } from "./search-dock-query";
@@ -1038,6 +1040,7 @@ function SuggestionRow({
   onTake: () => void;
 }) {
   const icon = rowIcon(suggestion);
+  const thumb = suggestion.kind === "item" ? suggestion.item.thumb : undefined;
   const hint = suggestion.kind === "filter" ? "tab" : "enter";
   return (
     <AutocompletePrimitive.Item
@@ -1052,7 +1055,23 @@ function SuggestionRow({
         travel && "in-data-placed:data-highlighted:bg-transparent",
       )}
     >
-      {icon ? (
+      {thumb ? (
+        <FileThumb
+          kind={thumb.kind}
+          src={thumb.src}
+          name={thumb.name}
+          type={thumb.type}
+          size="sm"
+          fit="cover"
+          selectable={false}
+          // Centred on the symbols' column, over the row's padding and the gap, so its label
+          // starts where every other row's does and the row keeps its height. In forced colours
+          // a highlighted row paints its own colours (`listItem`) and its symbol turns
+          // HighlightText, which the well's authored colour would hide: the well goes there, so
+          // the symbol stands on Highlight as the other rows' symbols do.
+          className="-mx-1 forced-colors:in-data-highlighted:**:data-[slot=file-thumb-picture]:bg-transparent"
+        />
+      ) : icon ? (
         <Icon
           icon={icon}
           size={16}

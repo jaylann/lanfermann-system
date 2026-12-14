@@ -146,6 +146,12 @@ export type TypedValueOptions = {
    * would be in a format the field no longer reads.
    */
   writtenIn?: string;
+  /**
+   * Text that is the value as `show` writes it is that value, without reading it. For a field
+   * that writes more than it reads (a field of presets alone writes a range given from outside
+   * as two dates): left to `read`, leaving the field would empty it.
+   */
+  keepsShown?: boolean;
 };
 
 /**
@@ -159,6 +165,7 @@ export function useTypedValue({
   read,
   show,
   writtenIn,
+  keepsShown = false,
 }: TypedValueOptions) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const current = value ?? inner;
@@ -220,6 +227,10 @@ export function useTypedValue({
       if (text.trim() === "") {
         setProblem("");
         change("");
+        return undefined;
+      }
+      if (keepsShown && text === show(current)) {
+        setProblem("");
         return undefined;
       }
       const result = read(text);
