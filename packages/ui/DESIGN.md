@@ -40,7 +40,10 @@ Fase is the Clerk recipe re-cut with the brand's violet light:
   ambient layer; press removes both, drops the gloss and adds an inner shade.
 - **Text fields** are white with a hairline edge and a faint shadow. Focus is a 1px Indigo edge
   with a 4px Indigo halo at about 18%. Invalid is the same in danger: at rest a 1px danger edge
-  alone, and the 4px danger halo comes with the focus, as the Indigo one does.
+  alone, and the 4px danger halo comes with the focus, as the Indigo one does. A field's hover
+  lightens or tints, never presses: it adds no inner shade, no darker top edge and no grey wash
+  over the white socket, and it never shrinks inside its edge. The kit's fields stay as they
+  are under the pointer; the quiet keys inside them (a calendar, a clear) take their own wash.
 - **Checkbox, radio and switch** are sockets (inner shade, visible edge) that fill with Indigo
   when checked or on.
 - **Cards** are softly raised white sheets with a tinted footer strip. What is handled (a
@@ -888,7 +891,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   and time fields) are one socket: the wrapper wears the field and the input inside goes bare.
   A press anywhere on it lands in the input. In a row too narrow for it, it gives way as a plain
   `Input` does: the bare input claims no width of its own, so two such fields side by side share
-  a phone's row instead of holding it open.
+  a phone's row instead of holding it open. Inside a `ButtonGroup` (step arrows joined to it)
+  it stays a field: its own keys belong to the socket and do not become keys of the fitting,
+  which would lift it under the pointer and press in. A field that only opens a list is not a
+  quiet `Button` laid over an `InputGroup`: its hover greys the socket and its press shrinks it
+  inside the edge, which reads as pressed (the hub's period field, #282). It is a `Select`, or
+  a `DateRangeField` with `calendar={false}`.
 - **Link** keeps link semantics and an underline; `quiet` takes the colour around it. A link is
   never drawn as a button: style an `<a>` with `buttonVariants()` for that. `row` is a row's name
   in a list or a table, the link that opens the row: in the text colour, underlined only under
