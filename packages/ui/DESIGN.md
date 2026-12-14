@@ -287,7 +287,7 @@ story `Patterns/Specimen`.
 | Select pictures           | An option of a `Select` may carry a `mark` of its own (a company's logo in its own colours) in place of its `icon`, several as an array. Each picture stands in a square of the icon's size, 16px (14 in a small trigger), 2px apart, and the pictures keep a column as wide as the most any option carries, so every label starts in one line, in the list and in the trigger (`With marks` in `Components/Select`; hub#1143, where Search lined up „Alle“ with two engines' logos by hand). Chosen over a width the caller sets (one more thing to get right per select) and over measuring the pictures (a frame late, and a closed list cannot be measured for the trigger).                                                                                                                                                                          | Claude, 2026-12-13; pending Justin                     |
 | Remove rows               | A menu row that removes something („Löschen“, „In den Papierkorb“) is a `remove` row, on a `MenuItem` and on an entry of `MenuEntries`: the trash symbol (`Delete02Icon`) and the danger tone, the same in every menu, last and in a group of its own. It outweighs an `icon` and a `tone` given with it, so a list that takes every entry's symbol from one map marks that entry with `remove: id === "delete"`. A row that destroys without removing („Veröffentlichung zurücknehmen“) keeps `tone="danger"` and a symbol of its own. From the hub's `REMOVE_ROW` (hub#1247). Not taken: a `kind: "remove"` beside `kind: "submenu"`, which a `MenuItem` could not take; a preset to spread, which each caller has to spread after the row's own symbol; and a type that refuses an `icon` beside `remove`, which such a map could not satisfy.         | Claude, 2026-12-13; pending Justin                     |
 | Property symbols          | Every property of a `DatabaseView` stands with a 16px muted symbol where it is listed: the Sort menu (own order and title too), the Filter menu and its chips, the View options, the labels of the details. Each type brings one as Notion's do (status a half disc; select a chevron in a ring; multi-select tags; person a face; date a calendar; text lines; URL a link; checkbox a ticked box; number a hash; title „Aa“; own order a drag handle); a page may give its own (`icon`). An option may carry one in its chip after the mark, in the word's colour; none by default. A board's column keeps its option's chip. Open pick: status is a filled half disc among outline symbols (echoes the ring-to-disc mark; runner-up `Loading03Icon`, Notion's, reads as loading).                                                                       | Claude, 2026-12-14; pending Justin                     |
-| Table layout              | A `DatabaseView`'s third layout, `table`: the list's rows (columns, menus, keys, „Öffnen“) under a header row that names each column with its symbol, „Titel“ over the titles. It sticks to the top of what scrolls, on the view's ground (`--database-view-stuck` moves it under a page's bar). A press on a name sorts either way or hides the column (the title only sorts); the sorted one carries Table's arrow. A 1px `border-line` rule stands between the columns, as in Notion; the list keeps none. The title keeps 16rem (40% when narrow), the other columns share the rest and cut their values. „Darstellung“ in „Ansicht“ changes a view's layout. Not taken: resizing or reordering columns.                                                                                                                                              | Claude, 2026-12-14; pending Justin                     |
+| Table layout              | A `DatabaseView`'s third layout, `table`: the list's rows under a header row naming each column with its symbol, „Titel“ over the titles. It sticks to the top of what scrolls (`--database-view-stuck` moves it, `--database-view-head` colours it; the view's ground by default). A press on a name sorts either way or hides the column (the title only sorts); the sorted one carries Table's arrow. A 1px `border-line` rule stands between the columns, as in Notion; the list keeps none. The title keeps 16rem (40% when narrow); dates, numbers, ticks and faces keep their width, texts and options take the cut, and chips stay on one line, so rows keep one height. Not taken: resizing or reordering columns.                                                                                                                               | Claude, 2026-12-14; pending Justin                     |
 
 ## Colour
 
@@ -1697,16 +1697,20 @@ Every component belongs to one of the four matters, and takes its treatment from
   A table is the list's rows under a header row that names each column with its property's
   symbol („Titel“ after „Aa“ over the titles), a light rule (`border-line`) between the columns
   from the header down, and no rule in the list. The header sticks to the top of what scrolls,
-  on the view's ground (`--database-view-stuck` moves it under a bar of the page's own), and
-  narrows with the rows: a column leaves with its name. A press on a name opens its menu: sort
+  on the view's ground (`--database-view-stuck` moves it under a bar of the page's own,
+  `--database-view-head` gives it another colour), and narrows with the rows: a column leaves with its name. A press on a name opens its menu: sort
   ascending, sort descending, hide (the title only sorts), written into the view's `sort` and
   `shown` as the toolbar writes them; the sorted column carries an arrow after its name and
   `aria-sort`. Every row's title, values and keys are cells of their own, so a column's name
-  belongs to its cells. The title keeps 16rem (or 40% of a narrow table): where many columns
-  are shown they share the rest and cut their values. „Darstellung“ in „Ansicht“ lays the shown
-  view out anew as a list, a board or a table; a board without a grouping takes the first
-  property it can be grouped by. A URL's key reads the address without a link inside it
-  (Claude, 2026-12-14, #251; pending Justin).
+  belongs to its cells; the column of the rows' menus is named „Aktionen“ for a screen reader.
+  On a touch screen the header's keys are a finger high. The title keeps 16rem (or 40% of a
+  narrow table); dates, numbers, ticks and faces keep their width, texts and options share the
+  rest and cut their values, and chips stay on one line, so every row keeps one height.
+  „Darstellung“ in „Ansicht“ lays the shown view out anew as a list, a board or a table; a board
+  without a grouping takes the first property it can be grouped by, shows every group, and its
+  cards leave that property out. A URL's key reads the address without a link inside it; in the
+  details „Link öffnen“ beside it opens the address in a new tab (rows and cards keep only the
+  address) (Claude, 2026-12-14, #251; pending Justin).
   `DatabaseViewValue` draws one value as the view reads it, for a page of the app's own about a
   record, and a part of the page's own inside the view reads its state with `useDatabaseView`.
   A page that keeps the records on a server writes a change into them with
