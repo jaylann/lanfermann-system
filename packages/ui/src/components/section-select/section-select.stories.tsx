@@ -1,4 +1,4 @@
-import { GridViewIcon, ListViewIcon } from "@hugeicons/core-free-icons";
+import { GridViewIcon, Layers01Icon, ListViewIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
@@ -7,7 +7,12 @@ import { Badge } from "@/components/badge/badge";
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 
-import { type SectionOption, SectionSelect, type SectionSelectProps } from "./section-select";
+import {
+  type SectionEntry,
+  type SectionOption,
+  SectionSelect,
+  type SectionSelectProps,
+} from "./section-select";
 
 const meta = {
   title: "Components/SectionSelect",
@@ -173,6 +178,123 @@ export const WithIconsOpen: Story = {
   render: () => <FilesCard open />,
 };
 
+type Service = "alle" | "claude" | "gemini" | "elevenlabs" | "github" | "searchconsole" | "stripe";
+
+/**
+ * Stand-ins for the services' logo chips: a tile in the company's colour with a plain sign. They
+ * fill the square they are given (16px in the list, 14px in the trigger).
+ */
+function Logo({ service }: { service: Exclude<Service, "alle"> }) {
+  const tile = {
+    claude: "#d97757",
+    gemini: "#3c6df0",
+    elevenlabs: "#121212",
+    github: "#24292f",
+    searchconsole: "#1e8e3e",
+    stripe: "#635bff",
+  }[service];
+  return (
+    <svg viewBox="0 0 16 16" className="size-full" data-logo={service}>
+      <rect width="16" height="16" rx="4" fill={tile} />
+      <g fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round">
+        {service === "claude" && <path d="M8 3.5v9M3.5 8h9M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" />}
+        {service === "gemini" && (
+          <path
+            d="M8 3c.4 2.9 2.1 4.6 5 5-2.9.4-4.6 2.1-5 5-.4-2.9-2.1-4.6-5-5 2.9-.4 4.6-2.1 5-5z"
+            fill="#fff"
+            strokeWidth="0.6"
+          />
+        )}
+        {service === "elevenlabs" && <path d="M6.2 4v8M9.8 4v8" strokeLinecap="butt" />}
+        {service === "github" && <circle cx="8" cy="8" r="4" />}
+        {service === "searchconsole" && <path d="M4.5 11.5v-2M8 11.5v-5M11.5 11.5v-7" />}
+        {service === "stripe" && (
+          <path d="M10.5 5.2c-1-.6-4.5-1-4.5 1s4.5 1.2 4.5 3.4-3.6 1.8-5 1" />
+        )}
+      </g>
+    </svg>
+  );
+}
+
+/** Every call first, without a heading; then the services and the integrations under theirs. */
+const CALLS: readonly SectionEntry<Service>[] = [
+  { value: "alle", label: "Alle Aufrufe", icon: Layers01Icon },
+  {
+    label: "Dienste",
+    sections: [
+      { value: "claude", label: "Claude", mark: <Logo service="claude" /> },
+      { value: "gemini", label: "Gemini", mark: <Logo service="gemini" /> },
+      { value: "elevenlabs", label: "ElevenLabs", mark: <Logo service="elevenlabs" /> },
+    ],
+  },
+  {
+    label: "Integrationen",
+    sections: [
+      { value: "github", label: "GitHub", mark: <Logo service="github" /> },
+      { value: "searchconsole", label: "Search Console", mark: <Logo service="searchconsole" /> },
+      { value: "stripe", label: "Stripe", mark: <Logo service="stripe" /> },
+    ],
+  },
+];
+
+const CALLS_BODY: Record<Service, string> = {
+  alle: "1.284 Aufrufe in den letzten 7 Tagen, zusammen 36,82\u00a0€.",
+  claude: "612 Aufrufe für 24,10\u00a0€, vor allem Zusammenfassungen von Angeboten.",
+  gemini: "318 Aufrufe für 6,92\u00a0€, vor allem Bildbeschreibungen für die Mediathek.",
+  elevenlabs: "41 Aufrufe für 5,80\u00a0€, die Sprachausgabe der Lernkarten.",
+  github: "203 Aufrufe, kostenlos: der Abgleich der offenen Pull Requests.",
+  searchconsole: "96 Aufrufe, kostenlos: die Suchanfragen der Website.",
+  stripe: "14 Aufrufe, kostenlos: der Abgleich der Zahlungen.",
+};
+
+type CallsCardProps = Partial<Omit<SectionSelectProps<Service>, "value" | "sections" | "label">>;
+
+/** The calls of a costs page, filtered by the service that answered them. */
+function CallsCard({
+  initial = "alle",
+  onValueChange,
+  ...props
+}: CallsCardProps & { initial?: Service }) {
+  const [value, setValue] = useState<Service>(initial);
+  return (
+    <Card className="w-full max-w-96">
+      <CardBar>
+        <Heading level={3} size="label">
+          Aufrufe
+        </Heading>
+        <SectionSelect
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            onValueChange?.(next);
+          }}
+          sections={CALLS}
+          label="Dienst"
+          corner="end"
+          {...props}
+        />
+      </CardBar>
+      <CardContent className="px-5 py-4 text-fg-body">{CALLS_BODY[value]}</CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Sections of two kinds, each under its heading, with every call on its own above them. The
+ * services show their logo chips, „Alle Aufrufe“ a symbol: the labels start in one line all
+ * the same. The trigger shows the chosen section's picture at its own size.
+ */
+export const WithGroups: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 200 } } },
+  render: () => <CallsCard initial="claude" />,
+};
+
+/** With groups, held open: the headings are not rows, and the chosen row has the disc. */
+export const WithGroupsOpen: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 380 } } },
+  render: () => <CallsCard initial="gemini" defaultOpen modal={false} />,
+};
+
 /** While the card cannot switch (it is still loading): the label and the chevron turn grey. */
 export const Disabled: Story = {
   parameters: { visual: { viewport: { width: 460, height: 200 } } },
@@ -227,6 +349,75 @@ export const Keyboard: StoryObj<{ onValueChange: (value: Review) => void }> = {
       await userEvent.keyboard("{ArrowDown}{Escape}");
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       await expect(args.onValueChange).toHaveBeenCalledTimes(1);
+    });
+  },
+};
+
+/**
+ * The keyboard path through groups, as a test: the arrows run from one group into the next and
+ * pass over the heading, typeahead finds a section in another group by its first letter, and
+ * every label starts in one line, after a symbol or a logo alike.
+ */
+export const KeyboardInGroups: StoryObj<{ onValueChange: (value: Service) => void }> = {
+  args: { onValueChange: fn() },
+  render: (args) => <CallsCard {...args} />,
+  play: async ({ args, canvas, userEvent, step }) => {
+    const row = (name: string) => screen.getByRole("menuitemradio", { name });
+
+    await step("Enter opens the list on the current section", async () => {
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Dienst: Alle Aufrufe" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await screen.findByRole("menu", { name: "Dienst" });
+      await waitFor(() => expect(row("Alle Aufrufe")).toHaveFocus());
+      await expect(row("Alle Aufrufe")).toHaveAttribute("aria-checked", "true");
+    });
+
+    await step("Each group is named by its heading, which is not a row", async () => {
+      const services = screen.getByRole("group", { name: "Dienste" });
+      await expect(services).toContainElement(row("Claude"));
+      await expect(screen.getByRole("group", { name: "Integrationen" })).toContainElement(
+        row("GitHub"),
+      );
+      await expect(screen.getAllByRole("menuitemradio")).toHaveLength(7);
+      await expect(screen.getByText("Dienste").closest('[role="menuitemradio"]')).toBeNull();
+      await expect(screen.getByText("Dienste")).not.toHaveAttribute("tabindex");
+    });
+
+    await step("Every label starts in one line, after a symbol or a logo", async () => {
+      const starts = screen
+        .getAllByRole("menuitemradio")
+        .map((each) => each.querySelector(".truncate")?.getBoundingClientRect().left);
+      await expect(new Set(starts).size).toBe(1);
+    });
+
+    await step(
+      "The arrows run from the last service over the heading to the first integration",
+      async () => {
+        await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+        await waitFor(() => expect(row("ElevenLabs")).toHaveFocus());
+        await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(row("GitHub")).toHaveFocus());
+        await userEvent.keyboard("{ArrowUp}");
+        await waitFor(() => expect(row("ElevenLabs")).toHaveFocus());
+        await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(row("GitHub")).toHaveFocus());
+      },
+    );
+
+    await step("Typeahead finds a section in another group by its words", async () => {
+      await userEvent.keyboard("g");
+      await waitFor(() => expect(row("Gemini")).toHaveFocus());
+      await userEvent.keyboard("{Enter}");
+      await expect(args.onValueChange).toHaveBeenLastCalledWith("gemini");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
+
+    await step("The trigger reads the chosen section and shows its logo", async () => {
+      const trigger = canvas.getByRole("button", { name: "Dienst: Gemini" });
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await expect(trigger.querySelector('[data-logo="gemini"]')).not.toBeNull();
+      await expect(canvas.getByText(/Bildbeschreibungen für die Mediathek/)).toBeVisible();
     });
   },
 };
