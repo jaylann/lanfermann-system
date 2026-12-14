@@ -18,6 +18,7 @@ import {
   type DatabaseDraft,
   type DatabaseSearchDock,
   DatabaseSearchDockContext,
+  type DatabaseSearchDockPart,
   DatabaseViewContext,
   type DatabaseViewLook,
   type DatabaseViewState,
@@ -354,8 +355,16 @@ export function DatabaseView({
 
   // The search dock, where the page put one: the toolbar's key and chip reach it here.
   const [dock, setDock] = useState<DatabaseSearchDock | null>(null);
-  const [keyed, setKeyed] = useState(false);
-  const dockHost = useMemo(() => ({ dock, setDock, keyed, setKeyed }), [dock, keyed]);
+  // Counted, not flagged: a page may hold two keys (one per breakpoint) and drop one.
+  const [parts, setParts] = useState({ key: 0, chips: 0 });
+  const attach = useCallback((part: DatabaseSearchDockPart) => {
+    setParts((now) => ({ ...now, [part]: now[part] + 1 }));
+    return () => setParts((now) => ({ ...now, [part]: now[part] - 1 }));
+  }, []);
+  const dockHost = useMemo(
+    () => ({ dock, setDock, keyed: parts.key > 0, chipped: parts.chips > 0, attach }),
+    [dock, parts, attach],
+  );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not

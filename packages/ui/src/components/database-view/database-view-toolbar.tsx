@@ -132,7 +132,11 @@ function valueName(
 
 function AppliedChips() {
   const { view, properties, updateView, query, setQuery } = useDatabaseView("DatabaseViewToolbar");
-  const dock = useSearchDock();
+  const host = useContext(DatabaseSearchDockContext);
+  const dock = host?.dock ?? null;
+  const attach = host?.attach;
+  // Here a kept search is said: the dock leaves out its pill.
+  useLayoutEffect(() => attach?.("chips"), [attach]);
   const { messages } = useLocale();
   const words = messages.databaseView;
   // A search kept while its dock is closed is said here, once.
@@ -304,7 +308,8 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
   const [focused, setFocused] = useState(false);
   const docked = useSearchDock() !== null;
   useEffect(() => {
-    if (docked && process.env.NODE_ENV !== "production") {
+    // Guarded: a page loaded without a bundler has no `process`.
+    if (docked && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
       console.warn(
         "A DatabaseView holds both <DatabaseViewSearch> and <DatabaseViewSearchDock>. Use one form of the search; with the dock, put <DatabaseViewSearchKey> in the toolbar.",
       );
@@ -357,12 +362,9 @@ export type DatabaseViewSearchKeyProps = {
 export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps) {
   const host = useContext(DatabaseSearchDockContext);
   const dock = host?.dock ?? null;
-  const setKeyed = host?.setKeyed;
+  const attach = host?.attach;
   const { messages } = useLocale();
-  useLayoutEffect(() => {
-    setKeyed?.(true);
-    return () => setKeyed?.(false);
-  }, [setKeyed]);
+  useLayoutEffect(() => attach?.("key"), [attach]);
   const hydrated = useSyncExternalStore(subscribeNever, isClient, isServer);
   if (dock === null && hydrated) return null;
   // Before the dock has said its keys (on the server), its default.
@@ -374,6 +376,9 @@ export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps)
       data-slot="database-view-search-key"
       aria-label={messages.databaseView.search}
       data-popup-open={dock?.open ? "" : undefined}
+      // While the dock is open the press keeps the focus in its field: taken away, the dock
+      // would close and the press open it again, the search's chip flashing between.
+      onMouseDown={dock?.open ? (event) => event.preventDefault() : undefined}
       onClick={dock?.raise}
       className={cn(toolKey, className)}
     >

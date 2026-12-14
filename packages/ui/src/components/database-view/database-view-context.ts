@@ -183,8 +183,14 @@ export type DatabaseSearchDockHost = {
   setDock: (dock: DatabaseSearchDock | null) => void;
   /** A `DatabaseViewSearchKey` stands in the toolbar: the dock needs no round key of its own. */
   keyed: boolean;
-  setKeyed: (keyed: boolean) => void;
+  /** A toolbar's chips stand there to say a kept search: the dock needs no pill of its own. */
+  chipped: boolean;
+  /** Says a part is there while it is mounted; the returned function says it has gone. */
+  attach: (part: DatabaseSearchDockPart) => () => void;
 };
+
+/** The parts of a toolbar that stand in for the dock's own closed forms. */
+export type DatabaseSearchDockPart = "key" | "chips";
 
 export const DatabaseSearchDockContext = createContext<DatabaseSearchDockHost | null>(null);
 

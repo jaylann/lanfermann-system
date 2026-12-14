@@ -1719,7 +1719,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   (`SearchDock`'s `pill={false}`) nor, beside the toolbar's key, its round key.
   `DatabaseViewSearchKey` stands in the toolbar in place of the field: a view searches in one
   form, the field or the dock, never both. With the bar of what is chosen both docks stand in a
-  `DockStack`. `DatabaseViewSearch` takes one key or several (Claude, 2026-12-14; pending
+  `DockStack`. A view without a toolbar keeps the dock's pill. `DatabaseViewSearch` takes one
+  key or several. New words, pending Justin: „Treffer“ after the dock's count, and „Suche, Filter
+  und Sortierung“ as the name of the chips under the toolbar (Claude, 2026-12-14; pending
   Justin).
 - **Hooks**: these are the hooks a page calls itself, beside the ones named with their parts above
   (`useTheme`, `useShortcut` and `useShortcuts`, `useActivity`, `useSelection`, `useDropTarget` and
