@@ -41,6 +41,7 @@ import { useLocale } from "@/locale/locale";
 import { useDatabaseView } from "./database-view-context";
 import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip } from "./option-chip";
+import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
 import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
 
@@ -286,7 +287,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
     updateView({ filters: values.length > 0 ? [...rest, { property, values }] : rest });
   };
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={FilterHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.filter}</span>
@@ -344,7 +345,7 @@ export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortPro
   const words = messages.databaseView;
   const sort = view.sort ?? null;
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SortingIcon} size={16} />
         <span className="max-sm:sr-only">{words.sort}</span>
@@ -409,7 +410,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
     return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
   };
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SlidersHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.options}</span>
