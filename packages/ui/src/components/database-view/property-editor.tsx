@@ -184,13 +184,25 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   const face: ReactNode = shows ? (
     <>
       <span className="sr-only">{`${property.label}: `}</span>
-      <DatabaseViewValue
-        property={property}
-        value={value}
-        density={place === "row" ? "compact" : "full"}
-        look={look.chips}
-        className="pointer-events-none"
-      />
+      {property.type === "url" ? (
+        // The address as the link reads, but no link: inside the key it would be a second stop
+        // for the keyboard, nested in the first.
+        <span
+          data-slot="database-view-value"
+          data-type="url"
+          className="truncate text-sm text-fg-body underline decoration-hairline decoration-1 underline-offset-[0.25em]"
+        >
+          {hostOf(String(value))}
+        </span>
+      ) : (
+        <DatabaseViewValue
+          property={property}
+          value={value}
+          density={place === "row" ? "compact" : "full"}
+          look={look.chips}
+          className="pointer-events-none"
+        />
+      )}
     </>
   ) : place === "details" ? (
     <span className="text-fg-muted">{words.add(property.label)}</span>
