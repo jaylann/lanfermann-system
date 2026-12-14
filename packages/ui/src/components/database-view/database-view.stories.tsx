@@ -193,6 +193,89 @@ export const Ungrouped: Story = {
   ),
 };
 
+/** Short titles and long ones, one after the other, for „Öffnen“ at the title cell's end. */
+const SHORT = "Regal";
+const LONG =
+  "Esstisch aus Eiche, 2,40 m, mit zwei Auszügen und Bank, geölt, Lieferung und Aufbau in der Wohnung der Familie";
+const TITLES: { id: string; title: string; long: boolean }[] = [
+  { id: "a5", title: SHORT, long: false },
+  { id: "a1", title: LONG, long: true },
+  { id: "a4", title: "Haustür", long: false },
+  {
+    id: "a3",
+    title:
+      "Treppe ölen und zwei Stufen tauschen, dazu das Geländer im Obergeschoss neu befestigen und die Wangen ausbessern",
+    long: true,
+  },
+];
+const TITLED_ITEMS = TITLES.flatMap(({ id, title }) =>
+  ITEMS.filter((item) => item.id === id).map((item) => ({ ...item, title })),
+);
+
+/**
+ * „Öffnen“ under the pointer stands at the end of the title cell, at the same place in every row,
+ * however long the title: a long one ends in an ellipsis before it, and has the whole cell again
+ * once the pointer has left. Hovered with a real pointer, since only that brings `:hover`.
+ */
+export const OpenKeyLine: Story = {
+  render: () => (
+    <Demo
+      view="alle"
+      views={[
+        { id: "alle", label: "Alle", type: "list", shown: ["status", "wer", "termin", "betrag"] },
+      ]}
+      items={TITLED_ITEMS}
+    />
+  ),
+  play: async ({ canvas, step }) => {
+    // Storybook's own `userEvent` sends events, which no stylesheet's `:hover` reads; the
+    // pointer of Vitest's browser mode moves Playwright's mouse. Outside a test run (Storybook's
+    // own page) there is no such pointer, and nothing to measure.
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { userEvent: mouse } = await import("vitest/browser");
+    const rows = TITLES.map(({ title, long }) => {
+      const row = canvas.getByRole("row", { name: title });
+      return { row, long, text: partOf(row, '[data-slot="database-view-title"]') };
+    });
+    const openKey = (row: HTMLElement) => within(row).getByRole("button", { name: "Öffnen" });
+    const lefts: number[] = [];
+    let longUnder = 0;
+    for (const { row, long, text } of rows) {
+      await step(`„Öffnen“ under the pointer on „${text.textContent?.slice(0, 20)}…“`, async () => {
+        await mouse.hover(row);
+        await waitFor(() => expect(openKey(row)).toBeVisible());
+        const left = openKey(row).getBoundingClientRect().left;
+        lefts.push(left);
+        // The title stops before the key, with an ellipsis where it is too long.
+        await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(left);
+        if (long) await expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+        if (row === rows[1]?.row) longUnder = text.clientWidth;
+      });
+    }
+    await step("the key stands at the same x in every row", async () => {
+      await expect(lefts).toHaveLength(rows.length);
+      await expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(0.5);
+    });
+    const [short, long] = rows;
+    if (!short || !long) throw new Error("OpenKeyLine needs a short and a long title");
+    await step("a long title has the whole cell again once the pointer has left", async () => {
+      await mouse.unhover(rows.at(-1)?.row ?? long.row);
+      await waitFor(() => expect(long.text.clientWidth).toBeGreaterThan(longUnder));
+      await expect(within(long.row).queryByRole("button", { name: "Öffnen" })).toBeNull();
+    });
+    await step("the keyboard sees the key on its row, and Tab goes past it", async () => {
+      short.row.focus();
+      await mouse.keyboard("{ArrowDown}");
+      await expect(long.row).toHaveFocus();
+      await waitFor(() => expect(openKey(long.row)).toBeVisible());
+      await mouse.keyboard("{Tab}");
+      await expect(within(long.row).getByRole("button", { name: /^Status/ })).toHaveFocus();
+      await mouse.keyboard("{Shift>}{Tab}{/Shift}");
+      await expect(long.row).toHaveFocus();
+    });
+  },
+};
+
 /** A record opened beside the view: every property, the empty ones too, changed in place. */
 export const Details: Story = {
   parameters: {

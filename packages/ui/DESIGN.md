@@ -1674,7 +1674,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   a double click or „Öffnen“ under the pointer opens one (`DatabaseViewDetails` beside the view,
   every value changed in place, the empty ones reading what a press does). F2 renames in place, a
   value's chip opens what changes it, „Neu“ writes a record where it will stand and Enter starts
-  the next. Alt and the arrows move a record, also into the next group or column, and its menu
+  the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
+  shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a
+  long title ends in an ellipsis before it and has the whole cell again when it goes (Claude,
+  2026-12-14, #252; pending Justin).
+  Alt and the arrows move a record, also into the next group or column, and its menu
   moves it to the top of another. Every change shows at once and is handed to the page with its
   neighbours, for a server's rank; it stays laid over the page's records until they show it, and
   one the page refuses goes back and is said so. In a phone's window the search keeps at least
