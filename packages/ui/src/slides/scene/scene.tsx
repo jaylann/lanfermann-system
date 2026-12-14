@@ -318,6 +318,8 @@ function SceneGroupView({
 }) {
   const { group, rect } = placed;
   const lit = state.highlight.has(placed.id);
+  const dim = state.focus && !lit ? "" : undefined;
+  const edge = onScreen(lit ? 2 : 1);
   return (
     <div
       data-slot="slide-scene-group"
@@ -334,25 +336,34 @@ function SceneGroupView({
       }
     >
       <div
-        data-dim={state.focus && !lit ? "" : undefined}
+        data-dim={dim}
         className={cn(
           "absolute inset-0 data-dim:opacity-50",
           lit ? "border-accent" : "border-line",
           CHANGE,
         )}
-        style={{ borderWidth: onScreen(lit ? 2 : 1), borderRadius: onScreen(4) }}
+        style={{ borderWidth: edge, borderRadius: onScreen(4) }}
+      />
+      {/* The label stands above the frame's corner (inside its edge, as it always stood), 24px on
+          screen, 8px above the edge. It dims on its own, beside the frame and not inside it: an
+          opacity around this transformed label made Chromium split the world into composited
+          layers, whose raster then depended on timing (issue #268). */}
+      <p
+        data-dim={dim}
+        className={cn(
+          "absolute flex origin-bottom-left items-baseline gap-3 pb-2 text-slide-meta whitespace-nowrap data-dim:opacity-50",
+          CHANGE,
+        )}
+        style={{
+          top: edge,
+          left: edge,
+          translate: "0 -100%",
+          scale: "calc(1 / var(--scene-z))",
+        }}
       >
-        {/* The label stands above the frame's corner, 24px on screen, 8px above the edge. */}
-        <p
-          className="absolute top-0 left-0 flex origin-bottom-left items-baseline gap-3 pb-2 text-slide-meta whitespace-nowrap"
-          style={{ translate: "0 -100%", scale: "calc(1 / var(--scene-z))" }}
-        >
-          <span className="font-semibold text-fg">{group.label}</span>
-          {group.detail !== undefined ? (
-            <span className="text-fg-muted">{group.detail}</span>
-          ) : null}
-        </p>
-      </div>
+        <span className="font-semibold text-fg">{group.label}</span>
+        {group.detail !== undefined ? <span className="text-fg-muted">{group.detail}</span> : null}
+      </p>
     </div>
   );
 }
