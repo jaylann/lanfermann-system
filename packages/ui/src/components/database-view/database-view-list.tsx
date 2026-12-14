@@ -7,7 +7,7 @@ import {
   SidebarRight01Icon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
-import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import {
@@ -48,9 +48,11 @@ import {
   GroupName,
   ItemMark,
   nonModal,
+  rowKeyShown,
   sectionName,
   UnreadMark,
   UnreadWord,
+  useRecordName,
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
@@ -346,7 +348,7 @@ function ListGroup({
   left,
   onMoveKey,
 }: ListGroupProps) {
-  const { draft, setDraft, can, marksUnread } = useDatabaseView("DatabaseViewList");
+  const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -380,7 +382,7 @@ function ListGroup({
         className={cn(subgrid, "min-h-(--control-lg) items-center rounded-md bg-hover px-2")}
       >
         <div role="gridcell" className="col-span-full flex min-w-0 items-center gap-2.5">
-          <UnreadMark unread={false} className="-me-1" />
+          <UnreadMark unread={false} />
           <span aria-hidden className="size-(--check-size) shrink-0" />
           <DraftField
             section={section.key}
@@ -463,12 +465,11 @@ function ListGroup({
                 <button
                   type="button"
                   onClick={onMore}
-                  className={cn(
-                    "flex h-8 w-full items-center rounded-md px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-                    // Past the unread mark's place as well (`UnreadMark`, 0.75rem with its gap).
-                    marksUnread && "ps-[calc(1.25rem+var(--check-size)+0.625rem)]",
-                  )}
+                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                 >
+                  {/* Its words start where the titles do. */}
+                  <UnreadMark unread={false} />
+                  <span aria-hidden className="size-(--check-size) shrink-0" />
                   {words.showMore(more)}
                 </button>
               </div>
@@ -483,7 +484,7 @@ function ListGroup({
                   onClick={() => setDraft({ section: section.key, index: section.items.length })}
                   className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                 >
-                  <UnreadMark unread={false} className="-me-1" />
+                  <UnreadMark unread={false} />
                   <span className="flex size-(--check-size) items-center justify-center">
                     <Icon icon={Add01Icon} size={14} />
                   </span>
@@ -519,10 +520,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const unread = item.unread === true;
-  // An unread row is named by its title, which says „Ungelesen“ first (`UnreadWord`).
-  const titleId = useId();
-  const namedByTitle = unread && !renaming;
+  const { unread, titleId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -555,9 +553,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        data-unread={unread ? "" : undefined}
-        aria-label={namedByTitle ? undefined : item.title || words.untitled}
-        aria-labelledby={namedByTitle ? titleId : undefined}
+        {...nameProps}
         render={<div />}
         className={cn(
           subgrid,
@@ -571,7 +567,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
       >
         <div role="gridcell" className={cn(subgrid, "items-center")}>
           <div className="flex min-w-0 items-center gap-2.5 py-1">
-            <UnreadMark unread={unread} className="-me-1" />
+            <UnreadMark unread={unread} />
             <ItemMark icon={item.icon} scope="row" />
             {renaming ? (
               <EditableName
@@ -650,7 +646,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
                     size="sm"
                     iconOnly
                     aria-label={words.more}
-                    className="opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                    className={cn(rowKeyShown, "pointer-coarse:opacity-100")}
                   />
                 }
               >

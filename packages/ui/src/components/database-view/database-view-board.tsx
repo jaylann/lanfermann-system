@@ -5,7 +5,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -56,6 +55,7 @@ import {
   sectionName,
   UnreadDot,
   UnreadWord,
+  useRecordName,
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
@@ -653,10 +653,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const unread = item.unread === true;
-  // An unread card is named by its title, which says „Ungelesen“ first (`UnreadWord`).
-  const titleId = useId();
-  const namedByTitle = unread && !renaming;
+  const { unread, titleId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -728,9 +725,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        data-unread={unread ? "" : undefined}
-        aria-label={namedByTitle ? undefined : item.title || words.untitled}
-        aria-labelledby={namedByTitle ? titleId : undefined}
+        {...nameProps}
         render={<div />}
         className={cn(
           cardFace,

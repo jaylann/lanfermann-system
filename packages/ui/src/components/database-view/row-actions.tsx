@@ -5,11 +5,11 @@ import type { KeyboardEvent } from "react";
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
 import { MenuItem } from "@/components/menu/menu";
-import { Shortcut } from "@/components/shortcut/shortcut";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
+import { KeyTip } from "@/internal/key-tip";
 import { type Platform, pressedEntry, shortcutRests } from "@/lib/shortcut";
 
 import { type DatabaseViewState, itemOfPlace, useDatabaseView } from "./database-view-context";
+import { rowKeyShown } from "./parts";
 import type { DatabaseItem, DatabaseRowAction } from "./types";
 
 /**
@@ -38,32 +38,27 @@ export function RowActionKeys({ item }: { item: DatabaseItem }) {
       className="flex items-center gap-0.5 pointer-coarse:hidden"
     >
       {quick.map((action) => (
-        <Tooltip key={action.id}>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="quiet"
-                size="sm"
-                iconOnly
-                aria-label={action.label}
-                // As „Öffnen“: a Tab stop that shows only while its row has the focus would
-                // vanish as Tab reached it.
-                tabIndex={-1}
-                data-slot="database-view-row-action"
-                onClick={() => action.onAction([item.id])}
-                className="opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-data-popup-open/row:opacity-100 focus-visible:opacity-100"
-              />
-            }
-          >
-            <Icon icon={action.icon} size={16} />
-          </TooltipTrigger>
-          <TooltipContent>
-            <span className="flex items-center gap-2">
-              {action.label}
-              {action.shortcut !== undefined && <Shortcut keys={action.shortcut} />}
-            </span>
-          </TooltipContent>
-        </Tooltip>
+        <KeyTip
+          key={action.id}
+          label={action.label}
+          shortcut={action.shortcut}
+          trigger={
+            <Button
+              variant="quiet"
+              size="sm"
+              iconOnly
+              aria-label={action.label}
+              // As „Öffnen“: a Tab stop that shows only while its row has the focus would vanish
+              // as Tab reached it.
+              tabIndex={-1}
+              data-slot="database-view-row-action"
+              onClick={() => action.onAction([item.id])}
+              className={rowKeyShown}
+            >
+              <Icon icon={action.icon} size={16} />
+            </Button>
+          }
+        />
       ))}
     </span>
   );
@@ -118,7 +113,9 @@ export function runRowShortcut(
     );
   if (bindings.length === 0) return;
   const pressed = pressedEntry(event.nativeEvent, bindings, platform);
-  if (!pressed || shortcutRests(target, pressed.keys)) return;
+  // The view is the part that listens: in a drawer or a dialog of its own its letters answer,
+  // while a menu opened over it still holds them back.
+  if (!pressed || shortcutRests(target, pressed.keys, { owner: event.currentTarget })) return;
   event.preventDefault();
   if (event.repeat) return;
   pressed.entry.action.onAction(actionTargets(id, state.selected));

@@ -249,10 +249,15 @@ export function DatabaseView({
   const selectedIds = selectedProp ?? ownSelected;
   // Only records that are there: one the page takes away (archived by its own action) is no
   // longer chosen, and no action is handed its id.
+  const chosen = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selected = useMemo(() => {
+    if (chosen.size === 0) return chosen;
     const present = new Set(items.map((item) => item.id));
-    return new Set(selectedIds.filter((id) => present.has(id)));
-  }, [selectedIds, items]);
+    // The same set while nothing chosen has gone, so what reads it is not recomputed.
+    return selectedIds.every((id) => present.has(id))
+      ? chosen
+      : new Set(selectedIds.filter((id) => present.has(id)));
+  }, [chosen, selectedIds, items]);
 
   // Records made here stay in sight whatever the search and the filters say, until those
   // change: a record does not vanish under the hand that wrote it.
