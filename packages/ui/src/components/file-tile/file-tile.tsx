@@ -156,6 +156,12 @@ const markShown =
 const markHides =
   "group-hover/tile:opacity-0 group-focus-visible/tile:opacity-0 group-data-popup-open/tile:opacity-0 group-data-selected/tile:opacity-0 group-has-[[data-selected]]/files:opacity-0";
 
+/** A failure's symbol and reason: one above the other, or side by side in a short well. */
+const failureLine =
+  "flex min-w-0 flex-col items-center gap-1 [@container_(height<=7rem)]:flex-row [@container_(height<=7rem)]:items-start [@container_(height<=7rem)]:text-left";
+const failureReason =
+  "line-clamp-3 text-sm font-semibold text-pretty text-danger [@container_(5rem<height<=7rem)]:line-clamp-2 [@container_(height<=5rem)]:line-clamp-1";
+
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
  * an x that reads on any picture. It keeps out of the picture's way until it is wanted and shows
@@ -339,8 +345,8 @@ export function FileTile({
 }: FileTileProps) {
   const { messages } = useLocale();
   const { inGrid, previewRatio: gridRatio } = useContext(FileGridContext);
-  // The tile's own shape wins over its grid's.
-  const ratioStyle = previewRatioStyle(previewRatio ?? gridRatio);
+  // The tile's own shape wins over its grid's, unless it is no shape at all.
+  const ratioStyle = previewRatioStyle(previewRatio) ?? previewRatioStyle(gridRatio);
   const kind = kindProp ?? (variant === "folder" ? "folder" : kindOf({ name, type }));
   const shape = variant === "folder" ? "row" : "tile";
   // A tile nothing is chosen from is never drawn or announced as chosen.
@@ -528,14 +534,19 @@ export function FileTile({
               inert={!failed}
               className={cn(
                 "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-surface px-3 text-center",
+                // Its height is the well's, whatever it holds, so what it holds can ask for it: a
+                // short well (a 16:9 one, or a small grid's) says the same in less room.
+                "[container-type:size]",
                 "transition-opacity spring-settle",
                 // A failure that is there on load stands still; one that happens later fades in.
                 failed ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
               )}
             >
-              <Icon icon={Alert02Icon} size={18} className="text-danger" />
-              <span className="line-clamp-3 text-sm font-semibold text-pretty text-danger">
-                {said.error ?? words.error}
+              {/* Under 7rem the symbol stands before the reason, which takes two lines at most;
+                  under 5rem one, so the reason and the key always stay in the well. */}
+              <span className={failureLine}>
+                <Icon icon={Alert02Icon} size={18} className="shrink-0 text-danger" />
+                <span className={failureReason}>{said.error ?? words.error}</span>
               </span>
               {said.retry && (
                 <button

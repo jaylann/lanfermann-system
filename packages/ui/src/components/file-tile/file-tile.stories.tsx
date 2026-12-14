@@ -11,6 +11,7 @@ import {
 } from "@/components/context-menu/context-menu";
 import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { MenuItem, MenuSeparator } from "@/components/menu/menu";
+import { SkeletonGroup } from "@/components/skeleton/skeleton";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
 import { FileTileSkeleton } from "./file-tile-skeleton";
@@ -207,7 +208,9 @@ function RatioRow({ label, ratio }: { label: string; ratio?: number }) {
           previewRatio={ratio}
           selected
         />
-        <FileTileSkeleton previewRatio={ratio} nameWidth="60%" metaWidth="40%" />
+        <SkeletonGroup label="Eine Präsentation wird geladen.">
+          <FileTileSkeleton previewRatio={ratio} nameWidth="60%" metaWidth="40%" />
+        </SkeletonGroup>
       </div>
     </section>
   );
@@ -412,6 +415,63 @@ export const Failed: Story = {
   },
   render: () => <Arriving start="error" />,
 };
+
+/**
+ * A failed upload at the narrowest tiles of a grid (10rem, and 8rem in the small grid), in both
+ * shapes of the well: the reason and the key that tries again stay inside the well, also in a
+ * short 16:9 one.
+ */
+export const FailedInShapes: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 520 } } },
+  render: () => <FailedTiles />,
+};
+
+/** As a test: in every shape and width the reason shows at least a line, and nothing leaves the well. */
+export const FailedInShapesFit: Story = {
+  render: () => <FailedTiles />,
+  play: async ({ canvasElement }) => {
+    const wells = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile-error"]');
+    await expect(wells).toHaveLength(4);
+    for (const well of wells) {
+      const box = well.getBoundingClientRect();
+      const reason = well.querySelector<HTMLElement>("span > span");
+      const retry = well.querySelector<HTMLElement>('[data-slot="file-tile-retry"]');
+      if (!reason || !retry) throw new Error("a failed tile has no reason or no key");
+      for (const part of [reason, retry]) {
+        const rect = part.getBoundingClientRect();
+        await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
+        await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+      }
+      await expect(reason.getBoundingClientRect().height).toBeGreaterThanOrEqual(16);
+    }
+  },
+};
+
+/** Failed tiles at the two narrowest widths, in both shapes of the well. */
+function FailedTiles() {
+  return (
+    <div className="flex flex-col gap-6">
+      {[undefined, 16 / 9].map((ratio) => (
+        <div key={String(ratio)} className="flex items-start gap-3">
+          {["w-40", "w-32"].map((width) => (
+            <FileTile
+              key={width}
+              className={width}
+              name={ARRIVING.name}
+              type={ARRIVING.type}
+              src={ARRIVING.src}
+              meta="Nicht hochgeladen"
+              previewRatio={ratio}
+              status="error"
+              error="Die Verbindung wurde unterbrochen."
+              onRetry={() => {}}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** An upload that can be stopped. Stopped, it says so and offers to start again. */
 function Stoppable({ file, progress }: { file: StoryEntry; progress?: number }) {

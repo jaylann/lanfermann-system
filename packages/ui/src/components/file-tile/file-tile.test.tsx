@@ -187,8 +187,17 @@ describe("the shape of a tile's picture", () => {
       ([tag]) => tag,
     );
     expect(wells).toHaveLength(2);
-    expect(wells[0]).toContain(`aspect-ratio:${16 / 9}`);
-    expect(wells[1]).toContain("aspect-ratio:1");
+    expect(wells[0]).toContain(`style="aspect-ratio:${16 / 9}"`);
+    expect(wells[1]).toContain('style="aspect-ratio:1"');
+  });
+
+  it("keeps its grid's ratio where its own is no shape (a cover not measured yet)", () => {
+    const html = renderToStaticMarkup(
+      <FileGridContext value={{ glide: null, inGrid: true, previewRatio: 16 / 9 }}>
+        <FileTile name="cover.png" previewRatio={Number.NaN} />
+      </FileGridContext>,
+    );
+    expect(wellTagOf(html)).toContain(`style="aspect-ratio:${16 / 9}"`);
   });
 
   it("ignores a ratio that is no positive finite number", () => {
