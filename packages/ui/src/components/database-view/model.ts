@@ -15,6 +15,7 @@ import type {
   DatabaseSort,
   DatabaseValue,
   DatabaseViewConfig,
+  DatabaseViewType,
 } from "./types";
 
 /** The key of the group of records whose property is empty („Ohne Status“). */
@@ -89,6 +90,35 @@ export function shownProperties(
     });
   }
   return properties.filter((property) => property.id !== view.groupBy);
+}
+
+/**
+ * The `shown` of a view once one property is hidden from it (a table's header menu): what it
+ * shows now, in its order, without that one. Ids of properties that no longer exist drop out.
+ */
+export function hideProperty(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+  id: string,
+): string[] {
+  return shownProperties(properties, view)
+    .map((property) => property.id)
+    .filter((other) => other !== id);
+}
+
+/**
+ * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
+ * is not grouped by anything a board can show, the first property it can be grouped by. `null`
+ * where a board is asked for and no property can make its columns.
+ */
+export function layoutPatch(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "groupBy">,
+  type: DatabaseViewType,
+): Pick<DatabaseViewConfig, "type" | "groupBy"> | null {
+  if (type !== "board" || canGroupBy(propertyById(properties, view.groupBy))) return { type };
+  const first = properties.find(canGroupBy);
+  return first ? { type, groupBy: first.id } : null;
 }
 
 /** Lower case, without accents: „Größe“ is found by „grosse“ as by „größe“. */

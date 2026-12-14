@@ -266,6 +266,8 @@ export {
 export {
   DatabaseViewList,
   type DatabaseViewListProps,
+  DatabaseViewTable,
+  type DatabaseViewTableProps,
 } from "./components/database-view/database-view-list";
 export {
   DatabaseViewSelectionBar,

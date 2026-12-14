@@ -134,7 +134,12 @@ export type DatabaseItem = {
   values: Readonly<Record<string, DatabaseValue>>;
 };
 
-export type DatabaseViewType = "list" | "board";
+/**
+ * How a view lays its records out: `list` (rows, the properties lined up at their end), `board`
+ * (a column of cards for each group) or `table` (the list's rows under a header row that names
+ * each column, with a light rule between the columns).
+ */
+export type DatabaseViewType = "list" | "board" | "table";
 
 /**
  * What people may do with the records beside changing their values, each allowed unless set to
@@ -180,7 +185,7 @@ export type DatabaseViewConfig = {
   icon?: ReactNode;
   /**
    * The property its groups (a board's columns) are made of: a status, select, multi-select or
-   * person. A board needs one; a list without it is one run of rows.
+   * person. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
   /** The properties a row or a card shows, in order. All but `groupBy` when not given. */
