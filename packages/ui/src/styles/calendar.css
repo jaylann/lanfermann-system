@@ -36,7 +36,7 @@
   pointer-events: none;
   /*
    * Over the six weeks of days: below the row of weekdays, which is as tall as a small control.
-   * A year's months set the three `--selection-*` properties on the shape (and `--v`, the pitch
+   * A year's months set the four `--selection-*` properties on the shape (and `--v`, the pitch
    * of their rows, on the grid): four to a row, three rows, from the top of the grid.
    */
   top: var(--selection-top, calc(var(--control-sm) + var(--g) - var(--room)));

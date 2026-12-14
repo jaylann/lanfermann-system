@@ -323,10 +323,15 @@ export const Locked: Story = {
         <FieldLabel>Betriebsurlaub</FieldLabel>
         <DateRangeField {...args} defaultValue={{ from: "2026-12-21", to: "2027-01-04" }} />
       </Field>
+      <Field className="w-72">
+        <FieldLabel>Zeitfenster</FieldLabel>
+        {/* The presets alone, and none (yet): nothing to open. */}
+        <DateRangeField {...args} calendar={false} presets={[]} />
+      </Field>
     </div>
   ),
   play: async ({ canvas }) => {
-    for (const name of ["Leistungszeitraum", "Betriebsurlaub"]) {
+    for (const name of ["Leistungszeitraum", "Betriebsurlaub", "Zeitfenster"]) {
       const input = canvas.getByLabelText(name);
       // A browser sends no pointer events to a disabled input; the field must not count on that.
       input.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
@@ -335,6 +340,7 @@ export const Locked: Story = {
     for (const button of canvas.getAllByRole("button", { name: "Kalender öffnen" })) {
       await expect(button).toBeDisabled();
     }
+    await expect(canvas.getByRole("button", { name: "Liste öffnen" })).toBeDisabled();
     await expect(screen.queryByRole("dialog")).toBeNull();
   },
 };
@@ -760,7 +766,13 @@ export const PresetsOnlyOpen: Story = {
   ),
 };
 
-function ReportedMonths({ singleMonth = false }: { singleMonth?: boolean }) {
+function ReportedMonths({
+  singleMonth = false,
+  presets,
+}: {
+  singleMonth?: boolean;
+  presets?: DateRangeFieldProps["presets"];
+}) {
   const [value, setValue] = useState<DateRange>({ from: "2026-09-01", to: "2026-11-30" });
   return (
     <Field className="w-96 max-w-full">
@@ -768,6 +780,7 @@ function ReportedMonths({ singleMonth = false }: { singleMonth?: boolean }) {
       <DateRangeField
         granularity="month"
         singleMonth={singleMonth}
+        presets={presets}
         value={value}
         onValueChange={setValue}
         today="2026-11-14"
@@ -901,6 +914,15 @@ export const KeyboardOneMonth: Story = {
     const input = canvas.getByLabelText("Monate");
     const value = canvas.getByTestId("value");
 
+    await step("A range of months given is kept when the field is passed through", async () => {
+      await userEvent.click(input);
+      await userEvent.tab();
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Sept. 2026 – Nov. 2026");
+      await expect(input).not.toHaveAttribute("aria-invalid");
+      await expect(value).toHaveTextContent("2026-09-01/2026-11-30");
+    });
+
     await step("One press is the answer", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
       const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
@@ -989,6 +1011,44 @@ export const KeyboardPresetsOnly: Story = {
       await waitFor(() =>
         expect(canvas.getByText("Wähle einen der Zeiträume aus der Liste.")).toBeVisible(),
       );
+    });
+  },
+};
+
+/**
+ * As a test, with months and presets: a preset is taken as the whole months its days touch,
+ * named in the field, and found again when the sheet opens.
+ */
+export const KeyboardMonthPresets: Story = {
+  render: () => <ReportedMonths presets={[lastDays(28)]} />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Monate");
+    const value = canvas.getByTestId("value");
+
+    await step("A preset is whole months", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      // 18 October to 14 November: October and November.
+      await userEvent.click(within(sheet).getByRole("button", { name: "Letzte 28 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(value).toHaveTextContent("2026-10-01/2026-11-30");
+      await expect(input).toHaveValue("Letzte 28 Tage");
+    });
+
+    await step("It is found again, and its name typed is the same months", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(within(sheet).getByRole("button", { name: "Letzte 28 Tage" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await userEvent.clear(input);
+      await userEvent.type(input, "Sept. 2026{Enter}");
+      await userEvent.clear(input);
+      await userEvent.type(input, "letzte 28 tage{Enter}");
+      await expect(value).toHaveTextContent("2026-10-01/2026-11-30");
     });
   },
 };

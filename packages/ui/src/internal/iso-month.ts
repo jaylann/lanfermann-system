@@ -176,7 +176,13 @@ const year = (typed: string | undefined, today: Date) =>
       ? 2000 + Number(typed)
       : Number(typed);
 
+/** A month typed, with a year of four digits that is one (not „0026“, which `Date` puts in 1926). */
 function readMonth(text: string, locale: Locale, today: Date): TypedMonth | undefined {
+  const read = readAnyMonth(text, locale, today);
+  return read && read.year >= 1000 ? read : undefined;
+}
+
+function readAnyMonth(text: string, locale: Locale, today: Date): TypedMonth | undefined {
   const typed = text.trim();
   const iso = /^(\d{4})-(\d{1,2})$/.exec(typed);
   if (iso) {
@@ -214,7 +220,9 @@ export function parseMonth(
 /**
  * Reads typed months: one, or a range with a dash, a hyphen, „bis“ or "to": „Sept. – Nov.
  * 2026“, „11.2026 bis 2.2027“. A start without a year takes the end's, or the year before where
- * it would then come after the end („Nov. – Feb. 2027“). The two ends come back in order, one
+ * it would then come after the end („Nov. – Feb. 2027“); an end without a year after a start
+ * with one takes the start's, or the year after („Nov. 2026 – Feb.“). The two ends come back in
+ * order, one
  * month as a range of itself; `undefined` if the text is not months.
  */
 export function parseMonthRange(
@@ -235,7 +243,10 @@ export function parseMonthRange(
       !start.yearGiven && start.month > end.month
         ? { year: end.year - 1, month: start.month }
         : { year: start.year, month: start.month };
-    const to = { year: end.year, month: end.month };
+    const to =
+      start.yearGiven && !end.yearGiven
+        ? { year: start.year + (end.month < start.month ? 1 : 0), month: end.month }
+        : { year: end.year, month: end.month };
     return monthNumber(from) <= monthNumber(to) ? { from, to } : { from: to, to: from };
   }
   return undefined;

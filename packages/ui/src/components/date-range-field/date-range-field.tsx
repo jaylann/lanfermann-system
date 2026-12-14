@@ -293,10 +293,13 @@ export function DateRangeField({
   })();
   // A preset is named in the field (Justin, 2026-11-21); a booking's times are not in a name.
   const named = !withTime;
+  /** A preset's days on a day; with months, the whole months they touch, as the field holds. */
+  const widen = months ? wholeMonths : (days: DateRange) => days;
+  const daysOf = (preset: DateRangePreset, on: string) => widen(preset.range(on));
   /** The range as the field writes it: a preset's name, or its two ends (its months). */
   const showOn = (on: string) => (interval: string) => {
     const range = parseIsoInterval(interval);
-    const preset = named ? presetOf(presets, range, on) : undefined;
+    const preset = named ? presetOf(presets, range, on, widen) : undefined;
     if (preset) return nameOf(preset);
     return months ? formatMonthRange(range, locale) : formatRange(range, locale, hourCycle);
   };
@@ -307,6 +310,9 @@ export function DateRangeField({
     onValueChange: onValueChange && ((interval) => onValueChange(parseIsoInterval(interval))),
     show: showOn(todayIso),
     writtenIn: locale,
+    // The presets alone and one month at a time read less than they write (a range given from
+    // outside): what the field shows of the value stays the value.
+    keepsShown: alone || singleMonth,
     read: (text) => {
       // A preset's name, typed, is that preset.
       const preset =
@@ -314,7 +320,7 @@ export function DateRangeField({
           ? presets?.find((each) => nameOf(each).toLowerCase() === text.trim().toLowerCase())
           : undefined;
       if (preset) {
-        const range = preset.range(todayIso);
+        const range = daysOf(preset, todayIso);
         const problem = outside(range.from) ?? outside(range.to);
         if (problem) return { problem };
         return toIsoInterval(range);
@@ -338,7 +344,9 @@ export function DateRangeField({
       return toIsoInterval(settle(read.from, read.to, withTime));
     },
   });
-  const picker = usePickerSheet({ disabled, readOnly: props.readOnly });
+  // The presets alone, and none given: there is nothing to open.
+  const nothingToOpen = alone && !(presets && presets.length > 0);
+  const picker = usePickerSheet({ disabled: disabled || nothingToOpen, readOnly: props.readOnly });
   // On its own: a `ref` read off `picker` would make React's compiler take all of it for a ref.
   const { setAnchor } = picker;
   const range = parseIsoInterval(typed.value);
@@ -367,10 +375,10 @@ export function DateRangeField({
     if (typed.text === showOn(knownDay)(typed.value)) typed.setText(showOn(todayIso)(typed.value));
   }
 
-  const chosen = presetOf(presets, range, todayIso);
+  const chosen = presetOf(presets, range, todayIso, widen);
   /** A preset is the whole answer: its days, with the times the sheet holds, and the sheet goes. */
   const pick = (preset: DateRangePreset) => {
-    const days = preset.range(todayIso);
+    const days = daysOf(preset, todayIso);
     typed.set(
       toIsoInterval(
         settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, withTime),
@@ -380,7 +388,7 @@ export function DateRangeField({
   };
   /** A preset that reaches past `min` or `max`, or on a day not known yet, cannot be taken. */
   const unavailable = (preset: DateRangePreset) => {
-    const days = preset.range(todayIso);
+    const days = daysOf(preset, todayIso);
     if (days.from === "") return true;
     return (outside(days.from) ?? outside(days.to)) !== undefined;
   };
@@ -415,8 +423,7 @@ export function DateRangeField({
         />
         <PickerButton
           size={size}
-          // The presets alone, and none given: there is nothing to open.
-          disabled={disabled || props.readOnly || (alone && !presetList)}
+          disabled={disabled || props.readOnly || nothingToOpen}
           label={labels?.open ?? (alone ? words.openPresets : undefined)}
         />
       </InputGroup>

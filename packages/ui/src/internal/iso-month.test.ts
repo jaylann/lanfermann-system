@@ -161,12 +161,18 @@ describe("months typed", () => {
     expect(parseMonth(text, "en", TODAY)).toEqual(month);
   });
 
-  it.each(["13.2026", "2026-13", "Movember", "14.11.2026", "", "Nov. 2026 Dez."])(
-    "does not read %s",
-    (text) => {
-      expect(parseMonth(text, "de", TODAY)).toBeUndefined();
-    },
-  );
+  it.each([
+    "13.2026",
+    "2026-13",
+    "11.0026",
+    "0026-11",
+    "Movember",
+    "14.11.2026",
+    "",
+    "Nov. 2026 Dez.",
+  ])("does not read %s", (text) => {
+    expect(parseMonth(text, "de", TODAY)).toBeUndefined();
+  });
 
   it("does not read the other language's names", () => {
     expect(parseMonth("Mai 2026", "en", TODAY)).toBeUndefined();
@@ -193,6 +199,14 @@ describe("ranges of months typed", () => {
 
   it("takes the year before for a start without a year that would come after the end", () => {
     expect(range("Nov. – Feb. 2027")).toEqual({ from: nov, to: { year: 2027, month: 1 } });
+  });
+
+  it("gives an end without a year the start's, or the year after", () => {
+    expect(range("Nov. 2026 – Feb.")).toEqual({ from: nov, to: { year: 2027, month: 1 } });
+    expect(range("Feb. 2027 – Nov.")).toEqual({
+      from: { year: 2027, month: 1 },
+      to: { year: 2027, month: 10 },
+    });
   });
 
   it("puts ends with years in order", () => {

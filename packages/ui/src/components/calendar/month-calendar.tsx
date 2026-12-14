@@ -127,7 +127,7 @@ function MonthGrid({
   const enabled = months.filter((count) => !off(count));
   // The one month of the year that Tab reaches: where the keys are, else what is chosen, else
   // this month, else the first that can be chosen.
-  const firstChosen = selected && Math.max(selected.from, first);
+  const firstChosen = selected && selected.to >= first ? Math.max(selected.from, first) : undefined;
   const tabStop = [active, firstChosen, current, enabled[0]].find(
     (count) => count !== undefined && count >= first && count < first + 12 && !off(count),
   );
@@ -154,6 +154,8 @@ function MonthGrid({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // A key held with another is a shortcut of the browser's or a screen reader's.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const at = active ?? tabStop;
     if (at === undefined) return;
     const column = fromMonthNumber(at).month % MONTH_COLUMNS;
@@ -228,6 +230,7 @@ function MonthGrid({
       <div data-slot="calendar-nav" className="touch-row absolute top-0 right-0 z-10 flex gap-0.5">
         <button
           type="button"
+          data-slot="calendar-previous-year"
           aria-label={messages.calendar.previousYear}
           aria-disabled={noYearBefore || undefined}
           tabIndex={noYearBefore ? -1 : undefined}
@@ -238,6 +241,7 @@ function MonthGrid({
         </button>
         <button
           type="button"
+          data-slot="calendar-next-year"
           aria-label={messages.calendar.nextYear}
           aria-disabled={noYearAfter || undefined}
           tabIndex={noYearAfter ? -1 : undefined}
@@ -249,7 +253,12 @@ function MonthGrid({
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex h-(--control-sm) items-center pl-2">
-          <span role="status" aria-live="polite" className="text-control font-medium text-fg">
+          <span
+            data-slot="calendar-caption"
+            role="status"
+            aria-live="polite"
+            className="text-control font-medium text-fg"
+          >
             {year}
           </span>
         </div>
@@ -270,20 +279,31 @@ function MonthGrid({
           </SelectionShape>
           <div
             role="grid"
+            data-slot="calendar-grid"
             aria-label={String(year)}
             aria-multiselectable={!singleMonth || undefined}
             className="flex flex-col gap-(--calendar-gap)"
             onKeyDown={onKeyDown}
           >
             {[0, 1, 2].map((row) => (
-              <div role="row" key={row} className="flex gap-(--calendar-gap)">
+              <div
+                role="row"
+                key={row}
+                data-slot="calendar-row"
+                className="flex gap-(--calendar-gap)"
+              >
                 {months.slice(row * MONTH_COLUMNS, (row + 1) * MONTH_COLUMNS).map((count) => {
                   const isSelected =
                     selected !== undefined && selected.from <= count && count <= selected.to;
                   const disabled = off(count);
                   const name = formatMonth(fromMonthNumber(count), locale);
                   return (
-                    <div role="gridcell" key={count} aria-selected={isSelected || undefined}>
+                    <div
+                      role="gridcell"
+                      key={count}
+                      data-slot="calendar-cell"
+                      aria-selected={isSelected || undefined}
+                    >
                       <button
                         type="button"
                         data-slot="calendar-month"
