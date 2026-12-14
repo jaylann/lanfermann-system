@@ -156,11 +156,19 @@ const markShown =
 const markHides =
   "group-hover/tile:opacity-0 group-focus-visible/tile:opacity-0 group-data-popup-open/tile:opacity-0 group-data-selected/tile:opacity-0 group-has-[[data-selected]]/files:opacity-0";
 
-/** A failure's symbol and reason: one above the other, or side by side in a short well. */
-const failureLine =
-  "flex min-w-0 flex-col items-center gap-1 [@container_(height<=7rem)]:flex-row [@container_(height<=7rem)]:items-start [@container_(height<=7rem)]:text-left";
+/**
+ * A failure's symbol and reason: one above the other, or in a short well (under 7rem) the symbol
+ * at the start of the reason's first line, centred as the key under it is, the lines cut to two
+ * at most, and under 5rem to one.
+ */
+const failureLine = [
+  "flex min-w-0 flex-col items-center gap-1 text-sm",
+  "[@container_(5rem<height<=7rem)]:line-clamp-2 [@container_(height<=5rem)]:line-clamp-1",
+].join(" ");
+const failureSymbol =
+  "shrink-0 text-danger [@container_(height<=7rem)]:mr-1 [@container_(height<=7rem)]:inline [@container_(height<=7rem)]:align-[-0.2em]";
 const failureReason =
-  "line-clamp-3 text-sm font-semibold text-pretty text-danger [@container_(5rem<height<=7rem)]:line-clamp-2 [@container_(height<=5rem)]:line-clamp-1";
+  "line-clamp-3 font-semibold text-pretty text-danger [@container_(height<=7rem)]:inline";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -542,10 +550,9 @@ export function FileTile({
                 failed ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
               )}
             >
-              {/* Under 7rem the symbol stands before the reason, which takes two lines at most;
-                  under 5rem one, so the reason and the key always stay in the well. */}
+              {/* In a short well the reason and the key still stay in the well. */}
               <span className={failureLine}>
-                <Icon icon={Alert02Icon} size={18} className="shrink-0 text-danger" />
+                <Icon icon={Alert02Icon} size={18} className={failureSymbol} />
                 <span className={failureReason}>{said.error ?? words.error}</span>
               </span>
               {said.retry && (

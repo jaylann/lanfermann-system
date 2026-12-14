@@ -434,7 +434,8 @@ export const FailedInShapesFit: Story = {
     await expect(wells).toHaveLength(4);
     for (const well of wells) {
       const box = well.getBoundingClientRect();
-      const reason = well.querySelector<HTMLElement>("span > span");
+      // The symbol and the reason's lines, as far as they are shown.
+      const reason = well.querySelector<HTMLElement>(":scope > span");
       const retry = well.querySelector<HTMLElement>('[data-slot="file-tile-retry"]');
       if (!reason || !retry) throw new Error("a failed tile has no reason or no key");
       for (const part of [reason, retry]) {
