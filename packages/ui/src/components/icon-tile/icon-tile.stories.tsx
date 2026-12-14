@@ -66,7 +66,7 @@ export const Sizes: Story = {
 export const Variants: Story = {
   parameters: { visual: { viewport: { width: 520, height: 200 } } },
   render: () => (
-    <div className="grid grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
+    <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
       {(["flat", "raised"] as const).map((variant) => (
         <div key={variant} className="contents">
           <span>{variant === "flat" ? "Flach" : "Erhaben"}</span>
