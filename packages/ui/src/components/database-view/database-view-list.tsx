@@ -581,13 +581,17 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               <button
                 type="button"
                 data-slot="database-view-open"
+                // For the pointer only: Enter on the row opens it. As a Tab stop it would show
+                // when the row has the focus and vanish as soon as Tab left the row for it,
+                // dropping the focus on the page.
+                tabIndex={-1}
                 onClick={() => open(item.id)}
                 className={cn(
                   "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
-                  // At the title cell's end edge, so it has the same x in every row (and in a
-                  // table's title column). Under the pointer or the keyboard's focus only, and out
-                  // of the way until then: the title has the whole cell.
-                  "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex group-has-focus-visible/row:inline-flex pointer-coarse:hidden!",
+                  // At the title cell's end edge, so it has the same x in every row (and in any
+                  // layout that reuses this cell). Under the pointer or the keyboard's focus only,
+                  // and out of the way until then: the title has the whole cell.
+                  "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
                   "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                 )}
               >
