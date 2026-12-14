@@ -13,4 +13,27 @@ describe("an icon tile", () => {
     expect(classes).toContain("forced-colors:border");
     expect(classes).toContain("forced-colors:border-[CanvasText]");
   });
+
+  it("is flat unless asked to be raised", () => {
+    const classes = classesOf(renderToStaticMarkup(<IconTile />));
+    expect(classes).toContain("bg-surface");
+    expect(classes).not.toContain("depth-raised");
+  });
+
+  it("wears a fitting's face when raised, at both sizes, with no ring or border of its own", () => {
+    for (const size of ["md", "sm"] as const) {
+      const html = renderToStaticMarkup(<IconTile variant="raised" size={size} />);
+      const classes = classesOf(html);
+      expect(html).toContain('data-variant="raised"');
+      expect(classes).toEqual(expect.arrayContaining(["bg-raised", "depth-raised"]));
+      // `depth-raised` draws the forced-colours outline itself.
+      for (const flat of [
+        "bg-surface",
+        "inset-ring",
+        "inset-ring-hairline",
+        "forced-colors:border",
+      ])
+        expect(classes).not.toContain(flat);
+    }
+  });
 });

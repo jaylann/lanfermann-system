@@ -61,3 +61,23 @@ export const Sizes: Story = {
     </div>
   ),
 };
+
+/** Flat beside raised, at both sizes: raised where the plate stands among raised parts. */
+export const Variants: Story = {
+  parameters: { visual: { viewport: { width: 520, height: 200 } } },
+  render: () => (
+    <div className="grid grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
+      {(["flat", "raised"] as const).map((variant) => (
+        <div key={variant} className="contents">
+          <span>{variant === "flat" ? "Flach" : "Erhaben"}</span>
+          <IconTile variant={variant}>
+            <Icon icon={GithubIcon} size={20} />
+          </IconTile>
+          <IconTile variant={variant} size="sm">
+            <Icon icon={Mail01Icon} size={18} />
+          </IconTile>
+        </div>
+      ))}
+    </div>
+  ),
+};
