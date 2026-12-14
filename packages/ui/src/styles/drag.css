@@ -9,12 +9,16 @@
  *
  * Numbers, not lengths (`120`, not `120px`), as the board's carried card writes them (see
  * DESIGN.md, Motion): a length here makes the place invalid and the layer stands in the corner.
+ * Under a CSS `zoom` on an ancestor, divide the window's numbers by it. Inside a transformed
+ * surface (e.g. xyflow's `ViewportPortal`) the layer is placed in that surface's coordinates:
+ * write those there, and its z-index counts only inside it.
  *
  * The place is never eased: the hand is the curve, so it is written on every move with no
  * transition (a transition retargeted on every move stalls on an iPhone and lurches after the
  * finger), and reduced motion has nothing to take away. A layer that is not needed is not
  * rendered, or `hidden`. What a layer looks like (a chip, a tint, a rule) and its corners are
- * the caller's own classes; render it in a portal on `body`, where no transformed or zoomed
+ * the caller's own classes: give the layer the corners of what it holds, so the forced-colours
+ * edge follows them; render it in a portal on `body`, where no transformed or zoomed
  * box holds the fixed position, with `data-theme={useGround()}` and
  * `data-mode={useGroundMode()}` as a popup has them. Measure a drop target when the drag starts
  * (and again on scroll), not on every move.

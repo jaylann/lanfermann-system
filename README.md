@@ -140,7 +140,10 @@ What the app provides, and what it gets:
   measure a drop target when the drag starts and when the page scrolls, not on every move. A
   finger lifts after a long press, so the page still scrolls under it. Render both in a portal on
   `body` with `data-theme={useGround()}` and `data-mode={useGroundMode()}`, as a popup (the
-  pattern: `Foundations/Drag` in Storybook):
+  pattern: `Foundations/Drag` in Storybook). A drag to a target in the page (a row onto the pins)
+  maps onto this directly. Inside a transformed surface (e.g. xyflow's `ViewportPortal`, a
+  canvas's drop outline) the layer is placed in that surface's coordinates: write those there,
+  and its z-index counts only inside it. Under a CSS `zoom` on an ancestor, divide by it.
 
   ```tsx
   layer.style.setProperty("--drag-x", String(event.clientX - grabX));

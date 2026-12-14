@@ -97,6 +97,7 @@ function PinList({ still }: { still?: string }) {
   const layer = useRef<HTMLDivElement>(null);
   const outline = useRef<HTMLDivElement>(null);
   const pins = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   /** A press that carried its row (let go, or called off by Escape) does not also click it. */
   const carriedLast = useRef(false);
 
@@ -132,22 +133,32 @@ function PinList({ still }: { still?: string }) {
     hover(current);
   };
 
-  // A finger that holds a row blocks the page's scroll, and only then. Registered before any
-  // touch, since a listener added once the finger is down comes too late.
+  // A finger that holds a row blocks the page's scroll, and only then. Registered on the list's
+  // own box before any touch, since a listener added once the finger is down comes too late.
   useEffect(() => {
+    const box = list.current;
+    if (!box) return;
     const block = (event: TouchEvent) => {
       if (press.current?.carrying) event.preventDefault();
     };
-    window.addEventListener("touchmove", block, { passive: false });
-    return () => window.removeEventListener("touchmove", block);
+    box.addEventListener("touchmove", block, { passive: false });
+    return () => box.removeEventListener("touchmove", block);
   }, []);
 
-  // While a row is carried: Escape lets go of it without pinning it, and the target is measured
-  // again when the page under it scrolls or the window changes.
+  // While a row is carried: Escape lets go of it without pinning it (first, before anything on
+  // the page that also listens for it, as a dialog would), so does a window that loses the focus
+  // or a page that is hidden, where the release never arrives; and the target is measured again
+  // when the page under it scrolls or the window changes.
   useEffect(() => {
     if (carried === null || still) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") end();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      end();
+    };
+    const onHidden = () => {
+      if (document.hidden) end();
     };
     const measure = () => {
       const current = press.current;
@@ -156,11 +167,15 @@ function PinList({ still }: { still?: string }) {
       if (current.over && current.target) place(outline.current, current.target);
       hover(current);
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("blur", end);
+    document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("scroll", measure, { capture: true, passive: true });
     window.addEventListener("resize", measure);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("blur", end);
+      document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("scroll", measure, { capture: true });
       window.removeEventListener("resize", measure);
     };
@@ -217,6 +232,11 @@ function PinList({ still }: { still?: string }) {
   const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = press.current;
     if (!current || current.pointerId !== event.pointerId) return;
+    // A mouse or a pen whose release was lost (let go outside the window) moves with no button.
+    if (!current.touch && event.buttons === 0) {
+      end();
+      return;
+    }
     current.lastX = event.clientX;
     current.lastY = event.clientY;
     if (!current.carrying) {
@@ -251,7 +271,7 @@ function PinList({ still }: { still?: string }) {
     <div className="grid w-full max-w-3xl gap-4 sm:grid-cols-[3fr_2fr]">
       <Card className="py-2">
         <h3 className="px-4 pt-2 pb-1 text-sm font-medium text-fg-muted">Offene Vorgänge</h3>
-        <ul className="flex flex-col">
+        <ul ref={list} className="flex flex-col">
           {ITEMS.map((item) => {
             const isPinned = pinned.includes(item.id);
             return (
@@ -331,7 +351,7 @@ function PinList({ still }: { still?: string }) {
             data-theme={ground}
             data-mode={groundMode}
             data-slot="drag-story-carry"
-            className="drag-layer"
+            className="drag-layer rounded-sm"
           >
             <span className={cn(chipShape, "flex", chipFace.plug, "shadow-overlay")}>
               {carriedItem?.title}
