@@ -1,0 +1,48 @@
+/*
+ * Layers of a drag made with pointer events: the copy the hand carries (`drag-layer`) and the
+ * outline of where it will land (`drop-layer`). The caller writes the place on every pointer
+ * move, as plain numbers of layout pixels in the window (a pointer's `clientX`, a target's
+ * `getBoundingClientRect()`), and this utility turns them into a box moved by `translate`:
+ *
+ *   --drag-x, --drag-y   where the layer's top left corner stands in the window
+ *   --drag-w, --drag-h   how large it is (unset: as large as its content)
+ *
+ * Numbers, not lengths (`120`, not `120px`), as the board's carried card writes them (see
+ * DESIGN.md, Motion): a length here makes the place invalid and the layer stands in the corner.
+ *
+ * The place is never eased: the hand is the curve, so it is written on every move with no
+ * transition (a transition retargeted on every move stalls on an iPhone and lurches after the
+ * finger), and reduced motion has nothing to take away. A layer that is not needed is not
+ * rendered, or `hidden`. What a layer looks like (a chip, a tint, a rule) and its corners are
+ * the caller's own classes; render it in a portal on `body`, where no transformed or zoomed
+ * box holds the fixed position, with `data-theme={useGround()}` as a popup has it.
+ */
+@utility drag-layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* Above the popups (z-50), as a board's carried card: a drag may start in a popover. */
+  z-index: 60;
+  /* Unset, these are invalid at computed-value time and fall back to `auto`. */
+  width: calc(var(--drag-w) * 1px);
+  height: calc(var(--drag-h) * 1px);
+  translate: calc(var(--drag-x, 0) * 1px) calc(var(--drag-y, 0) * 1px);
+  pointer-events: none;
+  will-change: translate;
+
+  /* Forced colours drop the copy's fill and shadow: an edge in the colour of text keeps it. */
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+/* The place a drop lands in: the same box, outlined in the colour of a selection there. */
+@utility drop-layer {
+  @apply drag-layer;
+
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

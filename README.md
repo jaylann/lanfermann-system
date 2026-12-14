@@ -133,6 +133,23 @@ What the app provides, and what it gets:
   `text-fg-muted`, `border-line`, `bg-accent`, the status colours, `depth-*`, `spring-*`, …) and
   registers the library's compiled output as a Tailwind source. App code styles with these, not
   with raw palette colours.
+- **Drag layers:** for a drag made with pointer events, `drag-layer` places the copy the pointer
+  carries and `drop-layer` the outline of where it will land: fixed over the page and its popups,
+  no pointer events, an edge in a system colour in forced colours. Write the place on every move
+  as plain numbers of pixels in the window, never lengths, and leave it without a transition;
+  render both in a portal on `body` (the pattern: `Foundations/Drag` in Storybook):
+
+  ```tsx
+  layer.style.setProperty("--drag-x", String(event.clientX - grabX));
+  layer.style.setProperty("--drag-y", String(event.clientY - grabY));
+  // `drop-layer` round a target: its box, size included.
+  const box = target.getBoundingClientRect();
+  outline.style.setProperty("--drag-x", String(box.left));
+  outline.style.setProperty("--drag-y", String(box.top));
+  outline.style.setProperty("--drag-w", String(box.width));
+  outline.style.setProperty("--drag-h", String(box.height));
+  ```
+
 - **Grounds:** `data-theme="paper | tint | ink | indigo"` on `<html>` or on any element switches
   the colour scope; `.dark` is an alias for Ink. For a nested region that opens popups, use
   `<Ground ground="ink">` so they keep that ground.
