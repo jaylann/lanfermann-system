@@ -1528,7 +1528,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   pointer, with the keyboard and on a touch screen; the two keys fade where they stand as the
   state changes, and one pressed while it has the focus (from the keyboard, or with a click in
   Chrome and Firefox) hands the focus to the other when it comes. Nothing changes a tile's
-  size. A folder that would take what hangs over it wears the field's halo.
+  size. A folder that would take what hangs over it wears the field's halo. The picture's well
+  is four to three; `previewRatio` (width over height, on a tile, or once on the grid, whose
+  tiles and loading shapes take it) gives it another shape: `16 / 9` for a gallery of deck
+  covers, where a `MediaFrame` cover fills the well edge to edge and the well's edge runs round
+  it, mark and keys in their corners. A file's own picture stays contained in every shape.
   For assistive tech the grid is a grid whose rows are the tiles. A tile's menu is a
   `ContextMenu` whose trigger renders the tile; while it is open the tile shows its mark, as
   under the pointer, and a row of a table stays washed.
