@@ -171,14 +171,16 @@ export function StoredSecretField({
   const entry = useRef<HTMLInputElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   // Where the focus goes once a change the reader asked for has been drawn: into the new field,
-  // or back to the key when the stored secret returns.
-  const focusAfter = useRef<"entry" | "key" | null>(null);
+  // or back to the key when the stored secret returns. State, set in the same update as the
+  // change, so only the commit that draws it acts on it: a ref read by an effect after every
+  // render was taken by the pending effect of an earlier commit, which React runs before the
+  // next update, while the old part still stood, and the focus fell to the page. A new object
+  // per request, so the same target twice moves the focus twice.
+  const [focusAfter, setFocusAfter] = useState<{ target: "entry" | "key" } | null>(null);
   useEffect(() => {
-    const target = focusAfter.current;
-    if (!target) return;
-    focusAfter.current = null;
-    (target === "entry" ? entry : key).current?.focus();
-  });
+    if (!focusAfter) return;
+    (focusAfter.target === "entry" ? entry : key).current?.focus();
+  }, [focusAfter]);
 
   // `focus: false` when the reader has already put the focus elsewhere (left the field).
   const setReplacing = (next: boolean, { focus = true } = {}) =>
@@ -187,7 +189,7 @@ export function StoredSecretField({
       setRevealed(false);
       setFilled(false);
       onReplacingChange?.(next);
-      if (focus) focusAfter.current = next ? "entry" : "key";
+      if (focus) setFocusAfter({ target: next ? "entry" : "key" });
     });
 
   // The hold is over: the Save key leaves and the field turns back to what is stored now. The
@@ -201,7 +203,7 @@ export function StoredSecretField({
       setRevealed(false);
       setFilled(false);
       if (replacing) onReplacingChange?.(false);
-      if (within && stored) focusAfter.current = "key";
+      if (within && stored) setFocusAfter({ target: "key" });
     });
   });
   useEffect(() => {

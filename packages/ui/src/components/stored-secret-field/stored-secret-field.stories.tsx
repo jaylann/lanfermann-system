@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -282,6 +282,42 @@ export const Keyboard: Story = {
         ),
       );
     });
+  },
+};
+
+/**
+ * Presses „Ersetzen“ from its effect as the story mounts, before the field's own effects of the
+ * same commit have run: as a press does that comes while an earlier render is still finishing
+ * (a swap settling, the field noting its focus), which a busy machine makes likely.
+ */
+function PressBeforeTheFieldsEffects({ within }: { within: RefObject<HTMLElement | null> }) {
+  useEffect(() => {
+    within.current?.querySelector<HTMLButtonElement>('[data-secret-key="replace"]')?.click();
+  }, [within]);
+  return null;
+}
+
+function PressedMidRender() {
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={box}>
+      <PressBeforeTheFieldsEffects within={box} />
+      <Stored />
+    </div>
+  );
+}
+
+/**
+ * As a test: „Ersetzen“ pressed while an earlier render's effects are still pending moves the
+ * focus into the new field all the same, instead of dropping it on the page.
+ */
+export const ReplacePressedMidRender: Story = {
+  render: () => <PressedMidRender />,
+  play: async ({ canvas }) => {
+    await waitFor(() =>
+      expect(canvas.getByRole("textbox", { name: "Signatur-Secret" })).toHaveFocus(),
+    );
+    await expect(canvas.getByRole("textbox", { name: "Signatur-Secret" })).toHaveValue("");
   },
 };
 
