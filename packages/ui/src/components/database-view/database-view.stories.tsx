@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -1201,6 +1202,124 @@ export const ReadOnlyKeys: Story = {
       row.focus();
       await userEvent.keyboard("{Alt>}{End}{/Alt}");
       await expect(changes).not.toHaveBeenCalled();
+    });
+  },
+};
+
+/**
+ * An English page that kept its older German records (hub#1338): those carry `titleLang: "de"`,
+ * the one written since does not. The German titles are spoken in German; nothing looks
+ * different.
+ */
+const MIXED_LANGUAGES: DatabaseItem[] = ITEMS.map((item) =>
+  item.id === "a1" ? { ...item, title: "Oak dining table, 2.40 m" } : { ...item, titleLang: "de" },
+);
+
+const inEnglish = (story: () => ReactNode) => (
+  <LocaleProvider locale="en">{story()}</LocaleProvider>
+);
+
+/** The element a record's row or card is named by. */
+const titleOf = (place: HTMLElement) => {
+  const id = place.getAttribute("aria-labelledby");
+  const title = id ? document.getElementById(id) : null;
+  if (!title) throw new Error("the record is not named by its title");
+  return title;
+};
+
+/**
+ * Titles in their own language, in a list with the details open: the row is named by its title
+ * element, which carries `lang`, and so do the details' heading and the field that renames it.
+ */
+export const TitleLanguage: Story = {
+  decorators: [inEnglish],
+  render: () => <Demo view="liste" details="a3" items={MIXED_LANGUAGES} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const rowOf = (name: string | RegExp) => canvas.getByRole("row", { name });
+    await step("a German row is named by its title, which is German", async () => {
+      const german = rowOf("Treppe ölen und zwei Stufen tauschen");
+      await expect(titleOf(german)).toHaveAttribute("lang", "de");
+      await expect(titleOf(german)).toHaveAttribute("data-slot", "database-view-title");
+      await expect(german).not.toHaveAttribute("aria-label");
+    });
+    await step("a title without a language of its own has no lang", async () => {
+      await expect(titleOf(rowOf("Oak dining table, 2.40 m"))).not.toHaveAttribute("lang");
+    });
+    await step("the details' heading carries it", async () => {
+      const details = canvasElement.querySelector('[data-slot="database-view-details"]');
+      const heading = details?.querySelector("h2 button");
+      await expect(heading).toHaveAttribute("lang", "de");
+      await expect(heading).toHaveTextContent("Treppe ölen und zwei Stufen tauschen");
+    });
+    await step("renamed, the field carries it, and the row is named by the words", async () => {
+      const german = rowOf("Treppe ölen und zwei Stufen tauschen");
+      german.focus();
+      await userEvent.keyboard("{F2}");
+      const field = await waitFor(() => {
+        const found = german.querySelector('[data-slot="editable-name-field"]');
+        if (!found) throw new Error("no rename field");
+        return found;
+      });
+      await expect(field).toHaveAttribute("lang", "de");
+      await expect(german).toHaveAttribute("aria-label", "Treppe ölen und zwei Stufen tauschen");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(titleOf(german)).toHaveAttribute("lang", "de"));
+    });
+  },
+};
+
+/** The same on a board: the card's title, the field that renames it, and the carried copy. */
+export const TitleLanguageBoard: Story = {
+  decorators: [inEnglish],
+  render: () => <Demo items={MIXED_LANGUAGES} onChange={changes} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    const card = () => canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]')!;
+    await step("a card is named by its title, which carries the language", async () => {
+      await expect(titleOf(card())).toHaveAttribute("lang", "de");
+      const english = canvasElement.querySelector<HTMLElement>('[data-board-place="a1"]')!;
+      await expect(titleOf(english)).not.toHaveAttribute("lang");
+    });
+    await step("renamed, the field carries it", async () => {
+      card().focus();
+      await userEvent.keyboard("{F2}");
+      const field = await waitFor(() => {
+        const found = card().querySelector('[data-slot="editable-name-field"]');
+        if (!found) throw new Error("no rename field");
+        return found;
+      });
+      await expect(field).toHaveAttribute("lang", "de");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(card()).toHaveAttribute("aria-labelledby"));
+    });
+    await step("the copy the hand carries keeps it", async () => {
+      const from = card().getBoundingClientRect();
+      const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+      await fireEvent.pointerDown(card(), start);
+      await fireEvent.pointerMove(card(), { ...start, clientX: start.clientX + 12 });
+      const copy = await waitFor(() => {
+        const found = document.querySelector('[data-slot="database-view-carry"] [lang]');
+        if (!found) throw new Error("no carried title");
+        return found;
+      });
+      await expect(copy).toHaveAttribute("lang", "de");
+      await userEvent.keyboard("{Escape}");
+      await fireEvent.pointerUp(card(), { ...start, buttons: 0 });
+      await waitFor(
+        () => expect(document.querySelector('[data-slot="database-view-carry"]')).toBeNull(),
+        { timeout: 2500 },
+      );
+    });
+    await step("a duplicate keeps the title's language", async () => {
+      await userEvent.click(within(card()).getByRole("button", { name: "More actions" }));
+      // The menu stands in a portal on the page's body, outside the story's canvas.
+      await userEvent.click(
+        await within(document.body).findByRole("menuitem", { name: "Duplicate" }),
+      );
+      await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+      const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+      await expect(change.type).toBe("create");
+      if (change.type === "create") await expect(change.item.titleLang).toBe("de");
     });
   },
 };
