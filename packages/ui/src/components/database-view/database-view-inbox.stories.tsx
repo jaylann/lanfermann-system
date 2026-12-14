@@ -335,6 +335,25 @@ export const Keyboard: Story = {
       const key = within(next).getByRole("button", { name: "Archivieren" });
       await waitFor(() => expect(getComputedStyle(key).opacity).toBe("1"));
       await expect(key).toHaveAttribute("tabindex", "-1");
+      await waitFor(() =>
+        expect(
+          getComputedStyle(within(next).getByRole("button", { name: "Weitere Aktionen" })).opacity,
+        ).toBe("1"),
+      );
+    });
+    await step("a letter leaves out chosen records the search hides", async () => {
+      acted.mockClear();
+      await userEvent.click(rowOf(canvasElement, "m1"));
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(rowOf(canvasElement, "m4"));
+      await userEvent.keyboard("{/Meta}");
+      await userEvent.type(canvas.getByRole("searchbox"), "Maria");
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-selection-item="m4"]')).toBeNull(),
+      );
+      rowOf(canvasElement, "m1").focus();
+      await userEvent.keyboard("u");
+      await expect(acted).toHaveBeenLastCalledWith("read", ["m1"]);
     });
   },
 };
