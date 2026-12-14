@@ -17,28 +17,21 @@ import {
   type SearchDockValue,
 } from "@/components/search-dock/search-dock";
 import type { DockPosition } from "@/internal/dock";
+import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
-import { DatabaseSearchDockContext, useDatabaseView } from "./database-view-context";
+import {
+  DatabaseSearchDockContext,
+  DEFAULT_DOCK_KEYS,
+  searchKeyOf,
+  useDatabaseView,
+} from "./database-view-context";
 import { type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseItem, DatabaseOption, DatabaseProperty, DatabaseViewConfig } from "./types";
 
-/** The keys that raise the dock unless the page names others: F, and `/` as a search's key. */
-export const DEFAULT_DOCK_KEYS: readonly string[] = ["f", "/"];
-
 /** The matches the dock lists at most; the count says how many there are in all. */
 const MATCHES = 5;
-
-/** A `shortcut` prop as a list of keys: one, several, none (`false`), or `fallback` unless given. */
-export function searchKeys(
-  shortcut: string | readonly string[] | false | undefined,
-  fallback: readonly string[],
-): readonly string[] {
-  if (shortcut === false) return [];
-  if (shortcut === undefined) return fallback;
-  return typeof shortcut === "string" ? [shortcut] : shortcut;
-}
 
 /**
  * The option a match in the dock shows as its hint: its value of the property the view is
@@ -80,15 +73,6 @@ export function firstShown(sections: readonly DatabaseSection[], limit: number):
 /** Whether `element` stands in the dock's place (the dock, its key), `box` being the dock. */
 function inDock(box: HTMLElement | null, element: Element): boolean {
   return box?.closest('[data-slot="search-dock-place"]')?.contains(element) ?? false;
-}
-
-/** The toolbar's search key of the view the dock stands in. */
-function searchKeyOf(box: HTMLElement | null): HTMLElement | null {
-  return (
-    box
-      ?.closest('[data-slot="database-view"]')
-      ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]') ?? null
-  );
 }
 
 /** Keeps where the keyboard is, unless it is in the dock already (a second raise). */
@@ -160,7 +144,7 @@ export function DatabaseViewSearchDock({
   const { messages } = useLocale();
   const words = messages.databaseView;
   const [open, setOpen] = useState(defaultOpen);
-  const keys = searchKeys(shortcut, DEFAULT_DOCK_KEYS);
+  const keys = shortcut === false ? [] : alternatives(shortcut ?? DEFAULT_DOCK_KEYS);
   const keysId = keys.join(" ");
   const box = useRef<HTMLDivElement>(null);
 

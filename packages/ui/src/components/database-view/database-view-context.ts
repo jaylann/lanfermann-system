@@ -165,6 +165,18 @@ export type DatabaseSearchDock = {
   raise: () => void;
 };
 
+/** The keys that raise the dock unless the page names others: F, and `/` as a search's key. */
+export const DEFAULT_DOCK_KEYS: readonly string[] = ["f", "/"];
+
+/** The toolbar's search key (`DatabaseViewSearchKey`) of the view `element` stands in. */
+export function searchKeyOf(element: Element | null): HTMLElement | null {
+  return (
+    element
+      ?.closest('[data-slot="database-view"]')
+      ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]') ?? null
+  );
+}
+
 /** Where a dock says it is there, and the toolbar finds it. One per `DatabaseView`. */
 export type DatabaseSearchDockHost = {
   dock: DatabaseSearchDock | null;

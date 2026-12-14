@@ -1,26 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_DOCK_KEYS, firstShown, matchHint, searchKeys } from "./database-view-search-dock";
+import { firstShown, matchHint } from "./database-view-search-dock";
 import type { DatabaseSection } from "./model";
 import { CUSTOMER, KIND, PROPERTIES, STATUS, TAGS } from "./story-data";
 import type { DatabaseItem, DatabaseViewConfig } from "./types";
-
-describe("searchKeys", () => {
-  it("takes the fallback when nothing is given", () => {
-    expect(searchKeys(undefined, DEFAULT_DOCK_KEYS)).toEqual(["f", "/"]);
-    expect(searchKeys(undefined, [])).toEqual([]);
-  });
-
-  it("takes one key as a list of one, and several as they are", () => {
-    expect(searchKeys("/", DEFAULT_DOCK_KEYS)).toEqual(["/"]);
-    expect(searchKeys(["/", "mod+k"], DEFAULT_DOCK_KEYS)).toEqual(["/", "mod+k"]);
-  });
-
-  it("turns every key off with false, and an empty list stays empty", () => {
-    expect(searchKeys(false, DEFAULT_DOCK_KEYS)).toEqual([]);
-    expect(searchKeys([], DEFAULT_DOCK_KEYS)).toEqual([]);
-  });
-});
 
 describe("matchHint", () => {
   const item: DatabaseItem = {

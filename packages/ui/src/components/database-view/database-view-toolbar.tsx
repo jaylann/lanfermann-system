@@ -49,10 +49,16 @@ import { Segment, SegmentedControl } from "@/components/segmented-control/segmen
 import { Shortcut, useShortcuts } from "@/components/shortcut/shortcut";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
+import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
-import { DatabaseSearchDockContext, useDatabaseView, useSearchDock } from "./database-view-context";
-import { DEFAULT_DOCK_KEYS, searchKeys } from "./database-view-search-dock";
+import {
+  DatabaseSearchDockContext,
+  DEFAULT_DOCK_KEYS,
+  searchKeyOf,
+  useDatabaseView,
+  useSearchDock,
+} from "./database-view-context";
 import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip } from "./option-chip";
 import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
@@ -130,7 +136,7 @@ function AppliedChips() {
   const { messages } = useLocale();
   const words = messages.databaseView;
   // A search kept while its dock is closed is said here, once.
-  const searched = dock !== null && !dock.open ? query.trim() : "";
+  const kept = dock !== null && !dock.open && query.trim() !== "" ? dock : null;
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
   const sortProperty =
     view.sort && view.sort.property !== "title"
@@ -141,14 +147,14 @@ function AppliedChips() {
       ? words.title
       : sortProperty?.label
     : undefined;
-  if (filters.length === 0 && !sortName && !searched) return null;
+  if (filters.length === 0 && !sortName && !kept) return null;
   return (
     <ChipGroup aria-label={words.applied} className="flex flex-wrap items-center gap-1.5">
-      {searched && dock && (
+      {kept && (
         <SearchChip
           key="search"
-          query={searched}
-          onRaise={dock.raise}
+          query={query.trim()}
+          onRaise={kept.raise}
           onClear={() => setQuery("")}
         />
       )}
@@ -228,10 +234,7 @@ function SearchChip({
         onClick={(event) => {
           // The chip leaves: the keyboard goes to the toolbar's key, where the search lives on.
           if (event.currentTarget === document.activeElement) {
-            event.currentTarget
-              .closest('[data-slot="database-view"]')
-              ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]')
-              ?.focus();
+            searchKeyOf(event.currentTarget)?.focus();
           }
           onClear();
         }}
@@ -309,7 +312,7 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
   }, [docked]);
   // The field binds and shows the first key; the others are bound here, and rest as its own
   // does while it has the focus.
-  const [first, ...more] = searchKeys(shortcut, []);
+  const [first, ...more] = shortcut === undefined ? [] : alternatives(shortcut);
   useShortcuts(
     [
       {
