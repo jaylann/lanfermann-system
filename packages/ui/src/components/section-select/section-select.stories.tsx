@@ -630,3 +630,38 @@ export const ChosenInView: Story = {
     await userEvent.keyboard("{Escape}");
   },
 };
+
+/**
+ * The same list opened by the keyboard, as a test: Base UI puts the keyboard on the first row,
+ * so the list stays at the top with it, even with a section deep in it chosen.
+ */
+export const KeyboardOpensAtTop: Story = {
+  render: () => <DimensionsCard initial="Verbindung" />,
+  play: async ({ canvas, userEvent }) => {
+    // The sheet's scroll at every frame while it opens: it must not jump to the chosen row and
+    // back, which the focus moving to the first row would hide by the end.
+    let furthest = 0;
+    let watching = true;
+    const watch = () => {
+      const sheet = document.querySelector<HTMLElement>('[role="menu"]');
+      if (sheet) furthest = Math.max(furthest, sheet.scrollTop);
+      if (watching) requestAnimationFrame(watch);
+    };
+    await userEvent.tab();
+    await expect(canvas.getByRole("button", { name: "Dimension: Verbindung" })).toHaveFocus();
+    requestAnimationFrame(watch);
+    await userEvent.keyboard("{Enter}");
+    const sheet = await screen.findByRole("menu", { name: "Dimension" });
+    const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
+    await waitFor(() => expect(first).toHaveFocus());
+    // Two more frames: whatever runs once the sheet has opened has run.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    watching = false;
+    await expect(furthest).toBeLessThan(1);
+    await expect(sheet.scrollTop).toBeLessThan(1);
+    const box = first.getBoundingClientRect();
+    const frame = sheet.getBoundingClientRect();
+    await expect(box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1).toBe(true);
+    await userEvent.keyboard("{Escape}");
+  },
+};

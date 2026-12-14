@@ -94,16 +94,16 @@ function runsOf<V extends string>(entries: readonly SectionEntry<V>[]): Run<V>[]
 
 /**
  * Brings the chosen row into the middle of a list that scrolls, once it opens: deep in a long
- * list it would otherwise stand out of sight. Not where the keyboard opened it: Base UI has
- * then put the focus on the first row, and the list stays at the top with it. A frame late, so
- * the sheet has its height from the positioner.
+ * list it would otherwise stand out of sight. A frame late, so the sheet has its height from the
+ * positioner. Not where the keyboard opened it: Base UI has then highlighted the first row (its
+ * focus follows a frame later and scrolls the list back to it), and the list stays at the top
+ * with it. A pointer opens it with no row highlighted.
  */
 function showChosen(sheet: HTMLElement | null): (() => void) | undefined {
   if (!sheet) return undefined;
   const frame = requestAnimationFrame(() => {
     const row = sheet.querySelector<HTMLElement>("[data-checked]");
-    const focus = document.activeElement;
-    const byKeyboard = focus !== sheet && sheet.contains(focus);
+    const byKeyboard = sheet.querySelector("[data-highlighted]") !== null;
     if (!row || byKeyboard) return;
     sheet.scrollTop = row.offsetTop - (sheet.clientHeight - row.offsetHeight) / 2;
   });
@@ -131,7 +131,8 @@ export interface SectionSelectProps<V extends string> {
   disabled?: boolean;
   /**
    * While the page for a new choice loads (a route change in a transition): the trigger says so
-   * with `aria-busy` and stays usable, so another section can still be chosen.
+   * with `aria-busy` and stays usable, so another section can still be chosen. Screen readers
+   * say little of it on a button: give the area being loaded `aria-busy` too.
    */
   busy?: boolean;
   /** Whether the list is open when it first shows. */

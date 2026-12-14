@@ -48,7 +48,8 @@ export const listItemIcon =
  * (Base UI's `--available-height`); the focused row is scrolled into view, the scroll padding
  * keeps it off the edge, and the page behind does not scroll on when the list ends. The first
  * row under a group's label keeps the label's height above it, so the label comes into view
- * with it.
+ * with it: `scroll-mt-8` is 32px, the height of `listGroupLabel` below (8px above, a 20px line
+ * of `text-sm`, 4px under). Change the two together.
  */
 export const listScroll = [
   "max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain",
