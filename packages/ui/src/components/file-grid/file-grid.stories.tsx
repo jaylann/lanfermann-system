@@ -4,6 +4,7 @@ import { expect, fn, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { FileTile } from "@/components/file-tile/file-tile";
+import { DeckCover, DECKS } from "@/components/file-tile/story-decks";
 import {
   ARRIVING,
   FILES,
@@ -103,6 +104,47 @@ export const Logos: Story = {
       </FileGridSection>
     </FileGrid>
   ),
+};
+
+/** A gallery of decks: every tile's well is 16:9, set once on the grid. */
+function Decks({ chosen = [] }: { chosen?: string[] }) {
+  return (
+    <FileGrid aria-label="Präsentationen" previewRatio={16 / 9}>
+      <FileGridSection>
+        {DECKS.map((deck) => (
+          <FileTile
+            key={deck.id}
+            name={deck.name}
+            meta={deck.meta}
+            preview={<DeckCover deck={deck} />}
+            selected={chosen.includes(deck.id)}
+          />
+        ))}
+      </FileGridSection>
+    </FileGrid>
+  );
+}
+
+/**
+ * A gallery of decks (`previewRatio={16 / 9}` on the grid, which its tiles take): each cover
+ * fills its well edge to edge, a deck without one has its title on the same well, and every
+ * row is as tall.
+ */
+export const DeckGallery: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: () => <Decks chosen={["zahlen"]} />,
+};
+
+/** On a phone two covers stand side by side. */
+export const DeckGalleryPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 760 } } },
+  render: () => <Decks />,
+};
+
+/** The gallery while it loads: the shapes take the grid's 16:9 too. */
+export const DeckGalleryLoading: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 480 } } },
+  render: () => <FileGrid aria-label="Präsentationen" loading previewRatio={16 / 9} />,
 };
 
 const SORTED = FILES.slice(0, 6).sort(byName);
