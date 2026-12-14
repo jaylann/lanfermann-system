@@ -839,11 +839,14 @@ const threeColumns: DatabaseViewConfig[] = [
   VIEWS[1]!,
 ];
 
-/** A pick: how an option's chip is drawn. A: a quiet pill with a dot, as a `Badge`. B: the hue's wash. */
+/**
+ * How an option's chip is drawn. A: filled, the default (Justin, #253): the hue's wash, the word
+ * in its ink. B: the dot, for a page that wants its options quiet (`look={{ chips: "dot" }}`).
+ */
 export const LookChips: Story = {
   parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
   render: () => (
-    <Pair view="liste" a={["Punkt", { chips: "dot" }]} b={["Fläche", { chips: "wash" }]} />
+    <Pair view="liste" a={["Gefüllt", { chips: "filled" }]} b={["Punkt", { chips: "dot" }]} />
   ),
 };
 
@@ -855,7 +858,7 @@ export const LookColumns: Story = {
       view="board"
       views={threeColumns}
       a={["Ruhig", { columns: "plain" }]}
-      b={["Getönt", { columns: "tinted", chips: "wash" }]}
+      b={["Getönt", { columns: "tinted" }]}
     />
   ),
 };

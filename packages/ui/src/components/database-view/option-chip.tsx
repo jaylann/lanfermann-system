@@ -5,33 +5,51 @@ import { cn } from "@/lib/cn";
 import type { DatabaseOption, DatabaseOptionColor, DatabaseOptionPhase } from "./types";
 
 /**
- * The hue of an option as two variables, `--option` (its mark) and `--option-soft` (its wash),
- * for whatever is drawn in it: a chip, a column. Static class names, so they are found at build.
+ * The hue of an option as three variables, `--option` (its mark), `--option-soft` (its wash) and
+ * `--option-ink` (a word on the wash), for whatever is drawn in it: a chip, a column. Static
+ * class names, so they are found at build. They name the `--lf-option-*` tokens, not their
+ * `--color-*` aliases: an alias resolves on `:root`, and a chip inside a nested ground (or in a
+ * menu that keeps the ground it was opened on) must take that ground's colours.
  */
 export const optionHue: Record<DatabaseOptionColor, string> = {
   default:
-    "[--option:var(--color-option-default)] [--option-soft:var(--color-option-default-soft)]",
-  gray: "[--option:var(--color-option-gray)] [--option-soft:var(--color-option-gray-soft)]",
-  brown: "[--option:var(--color-option-brown)] [--option-soft:var(--color-option-brown-soft)]",
-  orange: "[--option:var(--color-option-orange)] [--option-soft:var(--color-option-orange-soft)]",
-  yellow: "[--option:var(--color-option-yellow)] [--option-soft:var(--color-option-yellow-soft)]",
-  green: "[--option:var(--color-option-green)] [--option-soft:var(--color-option-green-soft)]",
-  blue: "[--option:var(--color-option-blue)] [--option-soft:var(--color-option-blue-soft)]",
-  purple: "[--option:var(--color-option-purple)] [--option-soft:var(--color-option-purple-soft)]",
-  pink: "[--option:var(--color-option-pink)] [--option-soft:var(--color-option-pink-soft)]",
-  red: "[--option:var(--color-option-red)] [--option-soft:var(--color-option-red-soft)]",
+    "[--option:var(--lf-option-default)] [--option-soft:var(--lf-option-default-soft)] [--option-ink:var(--lf-option-default-ink)]",
+  gray: "[--option:var(--lf-option-gray)] [--option-soft:var(--lf-option-gray-soft)] [--option-ink:var(--lf-option-gray-ink)]",
+  brown:
+    "[--option:var(--lf-option-brown)] [--option-soft:var(--lf-option-brown-soft)] [--option-ink:var(--lf-option-brown-ink)]",
+  orange:
+    "[--option:var(--lf-option-orange)] [--option-soft:var(--lf-option-orange-soft)] [--option-ink:var(--lf-option-orange-ink)]",
+  yellow:
+    "[--option:var(--lf-option-yellow)] [--option-soft:var(--lf-option-yellow-soft)] [--option-ink:var(--lf-option-yellow-ink)]",
+  green:
+    "[--option:var(--lf-option-green)] [--option-soft:var(--lf-option-green-soft)] [--option-ink:var(--lf-option-green-ink)]",
+  blue: "[--option:var(--lf-option-blue)] [--option-soft:var(--lf-option-blue-soft)] [--option-ink:var(--lf-option-blue-ink)]",
+  purple:
+    "[--option:var(--lf-option-purple)] [--option-soft:var(--lf-option-purple-soft)] [--option-ink:var(--lf-option-purple-ink)]",
+  pink: "[--option:var(--lf-option-pink)] [--option-soft:var(--lf-option-pink-soft)] [--option-ink:var(--lf-option-pink-ink)]",
+  red: "[--option:var(--lf-option-red)] [--option-soft:var(--lf-option-red-soft)] [--option-ink:var(--lf-option-red-ink)]",
 };
 
 /**
- * How an option's chip is drawn. `dot`: a quiet pill with the hue as a dot before the word, as
- * a `Badge` with `dot`. `wash`: the pill takes the hue's soft wash, as Notion's chips do.
+ * How an option's chip is drawn. `filled` (the default): the pill takes the hue's wash and the
+ * word the hue's ink, as Notion's chips do, so a column can be scanned by colour; no dot, only a
+ * status's phase keeps its mark. `dot`: a quiet pill with the word in the text colour and the
+ * hue as a dot before it, as a `Badge` with `dot`, for a page that wants its options quiet.
+ *
+ * `wash` is deprecated: the name `filled` had before the word took the hue. It draws `filled`.
+ * (TypeScript cannot strike out one value of a union, so the tag stands on the value only.)
  */
-export type OptionChipLook = "dot" | "wash";
+export type OptionChipLook =
+  | "filled"
+  | "dot"
+  /** @deprecated Use `"filled"`, which it draws; accepted until the next minor release. */
+  | "wash";
 
 /**
  * Where a state stands, in the system's own mark (ring to disc): an open ring for what has not
  * begun, a heavier ring for what is under way, the closed disc for what is done. A plain option
- * is the disc. Drawn in the option's hue, so a change of state closes the ring where it stands.
+ * is the disc. Drawn in the option's hue (in a filled chip its ink, `--option-mark`), so a
+ * change of state closes the ring where it stands.
  */
 const phaseMark: Record<DatabaseOptionPhase | "none", string> = {
   todo: "mark",
@@ -54,7 +72,7 @@ export function StatusMark({ phase, className }: StatusMarkProps) {
       data-phase={phase}
       className={cn(
         phaseMark[phase ?? "none"],
-        "[--mark-fill:var(--option)] [--mark-ring:var(--option)]",
+        "[--mark-fill:var(--option-mark,var(--option))] [--mark-ring:var(--option-mark,var(--option))]",
         className,
       )}
     />
@@ -66,29 +84,46 @@ export type OptionChipProps = Omit<ComponentProps<"span">, "children"> & {
   look?: OptionChipLook;
 };
 
-/** The pill of an option („In Arbeit“): its mark and its word, the word in the text colour. */
-export const optionChipShape =
-  "inline-flex h-[1.375rem] max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-sm ps-1.5 pe-2 text-sm font-medium whitespace-nowrap text-fg-body inset-ring inset-ring-current/12 forced-colors:outline";
+/**
+ * The pill of an option („In Arbeit“): its mark, if it has one, and its word. The look gives its
+ * colours; the start's padding depends on the mark.
+ */
+const optionChipShape =
+  "inline-flex h-[1.375rem] max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-sm pe-2 text-sm font-medium whitespace-nowrap inset-ring inset-ring-current/12 forced-colors:outline";
 
-/** Each look's face. The wash eases when an option changes, as a status does on a card. */
+/**
+ * Each look's face. A filled chip's wash and word ease when an option changes, as a status does
+ * on a card; its mark is drawn in the ink.
+ */
+const filled =
+  "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)] transition-[background-color,color] spring-settle";
 const faces: Record<OptionChipLook, string> = {
-  dot: "bg-surface-quiet",
-  wash: "bg-(--option-soft) transition-[background-color] spring-settle",
+  filled,
+  dot: "bg-surface-quiet text-fg-body",
+  wash: filled,
 };
 
 /**
  * One option as a chip: a status, a select's value, one of a multi-select's. The word carries
- * it; the hue and, for a status, the mark help.
+ * it; the hue and, for a status, the mark help. Filled, the hue is said once, by the wash and the
+ * word's ink: only a status's phase keeps its mark. In the dot look every option has its dot.
  */
-export function OptionChip({ option, look = "dot", className, ...props }: OptionChipProps) {
+export function OptionChip({ option, look = "filled", className, ...props }: OptionChipProps) {
+  const marked = look === "dot" || Boolean(option.phase);
   return (
     <span
       data-slot="database-view-option"
       data-color={option.color ?? "default"}
-      className={cn(optionChipShape, faces[look], optionHue[option.color ?? "default"], className)}
+      className={cn(
+        optionChipShape,
+        marked ? "ps-1.5" : "ps-2",
+        faces[look],
+        optionHue[option.color ?? "default"],
+        className,
+      )}
       {...props}
     >
-      <StatusMark phase={option.phase} />
+      {marked && <StatusMark phase={option.phase} />}
       <span className="truncate">{option.label}</span>
     </span>
   );
