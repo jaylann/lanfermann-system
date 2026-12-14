@@ -151,6 +151,14 @@ const german = {
     invalidPreset: "Wähle einen der Zeiträume aus der Liste.",
     /** With `calendar={false}`: the key at the end of the field, which opens the list alone. */
     openPresets: "Liste öffnen",
+    /** With `steps`: the group of the arrows and the field, for assistive tech. */
+    steps: "Zeitraum",
+    /** With `steps`: the arrows, which move the range by its own length. */
+    previous: "Vorheriger Zeitraum",
+    next: "Nächster Zeitraum",
+    /** With `steps` and `granularity="month"`, while the range is one month. */
+    previousMonth: "Vorheriger Monat",
+    nextMonth: "Nächster Monat",
   },
   fileGrid: {
     loading: "Die Dateien werden geladen.",
@@ -756,6 +764,11 @@ export const en: Messages = {
     },
     invalidPreset: "Choose one of the ranges in the list.",
     openPresets: "Open list",
+    steps: "Date range",
+    previous: "Previous period",
+    next: "Next period",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
   },
   fileGrid: {
     loading: "The files are loading.",

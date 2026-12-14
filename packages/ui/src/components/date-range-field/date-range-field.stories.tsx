@@ -1052,3 +1052,171 @@ export const KeyboardMonthPresets: Story = {
     });
   },
 };
+
+/** The parts of a field with `steps`, for the picture of each under the pointer. */
+const stepParts = {
+  previous: '[data-slot="date-range-field-previous"]',
+  field: '[data-slot="date-range-field"]',
+  next: '[data-slot="date-range-field-next"]',
+};
+
+/**
+ * With `steps`: arrows joined to the field move the range by its own length, a week to the week
+ * before or after. The field keeps its socket; the arrows share the fitting's face.
+ */
+export const Steps: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.next } },
+  render: (args) => (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+      />
+    </Field>
+  ),
+};
+
+/** The days of this month so far, which a field of months takes as the whole month. */
+const thisMonth = {
+  label: "Dieser Monat",
+  range: (today: string) => ({ from: `${today.slice(0, 8)}01`, to: today }),
+};
+
+/** Costs per month: one month at a time, and the arrows go a month back or on. */
+export const StepsMonths: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 170 }, target: stepParts.previous } },
+  render: (args) => (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Kosten im Monat</FieldLabel>
+      <DateRangeField
+        today={args.today}
+        steps
+        granularity="month"
+        singleMonth
+        presets={[thisMonth]}
+        min="2025-01-01"
+        max="2026-11-14"
+        defaultValue={{ from: "2026-10-01", to: "2026-10-31" }}
+      />
+      <FieldDescription>Kosten werden je Kalendermonat abgerechnet.</FieldDescription>
+    </Field>
+  ),
+};
+
+/**
+ * The presets alone, with steps: „Letzte 30 Tage“ steps to the 30 days before, which the field
+ * then writes as dates.
+ */
+export const StepsPresetsOnly: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.previous } },
+  render: (args) => (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Zeitfenster</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        calendar={false}
+        presets={windows}
+        defaultValue={{ from: "2026-10-16", to: "2026-11-14" }}
+      />
+    </Field>
+  ),
+};
+
+/** At `max`: the range runs up to today, so the arrow after it cannot be pressed. */
+export const StepsAtBound: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.previous } },
+  render: (args) => (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-08", to: "2026-11-14" }}
+      />
+    </Field>
+  ),
+};
+
+function ReportedSteps() {
+  const [value, setValue] = useState<DateRange>({ from: "2026-11-01", to: "2026-11-07" });
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField
+        steps
+        name="zeitraum"
+        value={value}
+        onValueChange={setValue}
+        today="2026-11-14"
+        max="2026-11-14"
+        presets={lookBack}
+      />
+      <FieldDescription>
+        Wert: <span data-testid="value">{iso(value)}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * As a test: Tab goes from the arrow before the field to the field and on to the arrow after
+ * it, each arrow moves the range by its length through the field's own change, and the arrow
+ * at `max` cannot be pressed but stays in the Tab order with its name.
+ */
+export const KeyboardSteps: Story = {
+  render: () => <ReportedSteps />,
+  play: async ({ canvas, userEvent, step }) => {
+    // The group of the arrows is named „Zeitraum“ as well.
+    const input = canvas.getByRole("textbox", { name: "Zeitraum" });
+    const value = canvas.getByTestId("value");
+    const previous = canvas.getByRole("button", { name: "Vorheriger Zeitraum" });
+    const next = canvas.getByRole("button", { name: "Nächster Zeitraum" });
+    // The hidden input a form reads the range from.
+    const submitted = () => input.parentElement?.querySelector('input[name="zeitraum"]');
+
+    await step("Tab goes previous, field, next", async () => {
+      await expect(canvas.getByRole("group", { name: "Zeitraum" })).toContainElement(input);
+      await userEvent.tab();
+      await expect(previous).toHaveFocus();
+      await userEvent.tab();
+      await expect(input).toHaveFocus();
+      // The field's own key stands inside it, before the arrow after it.
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Kalender öffnen" })).toHaveFocus();
+      await userEvent.tab();
+      await expect(next).toHaveFocus();
+    });
+
+    await step("An arrow moves the range by its length", async () => {
+      await userEvent.keyboard("{Enter}");
+      await expect(value).toHaveTextContent("2026-11-08/2026-11-14");
+      // That is „Letzte 7 Tage“, and the field names it.
+      await expect(input).toHaveValue("Letzte 7 Tage");
+      await expect(submitted()).toHaveValue("2026-11-08/2026-11-14");
+    });
+
+    await step("At max the arrow after it cannot be pressed, and keeps the focus", async () => {
+      await expect(next).toHaveAttribute("aria-disabled", "true");
+      await expect(next).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await expect(value).toHaveTextContent("2026-11-08/2026-11-14");
+    });
+
+    await step(
+      "The arrow before it steps a preset to the span before, written as dates",
+      async () => {
+        await userEvent.click(previous);
+        await expect(value).toHaveTextContent("2026-11-01/2026-11-07");
+        await expect(input).toHaveValue("01.11.2026 – 07.11.2026");
+        await expect(next).not.toHaveAttribute("data-disabled");
+      },
+    );
+  },
+};
