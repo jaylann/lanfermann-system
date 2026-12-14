@@ -181,6 +181,8 @@ export const NotSelectablePointed: Story = {
 
 /** A deck with a cover, one without, and one with a photo as its cover. */
 const [COVERED, BARE, PHOTO_DECK] = [DECKS[0]!, DECKS[3]!, DECKS[4]!];
+/** A 16:9 photo, a file's own picture. */
+const { id: _heroId, ...HERO_FILE } = FILES[0]!;
 
 /** One shape of the well in a row: a cover, a deck without one, a photo, chosen, loading. */
 function RatioRow({ label, ratio }: { label: string; ratio?: number }) {
@@ -197,13 +199,7 @@ function RatioRow({ label, ratio }: { label: string; ratio?: number }) {
             previewRatio={ratio}
           />
         ))}
-        <FileTile
-          name={FILES[0]!.name}
-          type={FILES[0]!.type}
-          src={FILES[0]!.src}
-          meta={FILES[0]!.meta}
-          previewRatio={ratio}
-        />
+        <FileTile {...HERO_FILE} previewRatio={ratio} />
         <FileTile
           name={PHOTO_DECK.name}
           meta={PHOTO_DECK.meta}

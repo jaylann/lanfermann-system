@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
@@ -172,19 +173,22 @@ describe("the shape of a tile's picture", () => {
     expect(well).toContain(`aspect-ratio:${16 / 9}`);
   });
 
-  it("takes its grid's ratio, and the tile's own wins over it", () => {
-    const inWideGrid = (tile: ReactNode) =>
-      renderToStaticMarkup(
-        <FileGridContext value={{ glide: null, inGrid: true, previewRatio: 16 / 9 }}>
-          {tile}
-        </FileGridContext>,
-      );
-    expect(wellTagOf(inWideGrid(<FileTile name="cover.png" />))).toContain(
-      `aspect-ratio:${16 / 9}`,
+  it("takes its FileGrid's ratio, and the tile's own wins over it", () => {
+    const html = renderToStaticMarkup(
+      <FileGrid aria-label="Folien" previewRatio={16 / 9}>
+        <FileGridSection key="folien" label="Folien">
+          <FileTile key="a" name="Angebot.pdf" />
+          <FileTile key="b" name="Logo.png" previewRatio={1} />
+        </FileGridSection>
+      </FileGrid>,
     );
-    expect(wellTagOf(inWideGrid(<FileTile name="cover.png" previewRatio={1} />))).toContain(
-      "aspect-ratio:1",
+    const wells = Array.from(
+      html.matchAll(/<div[^>]*data-slot="file-tile-preview"[^>]*>/g),
+      ([tag]) => tag,
     );
+    expect(wells).toHaveLength(2);
+    expect(wells[0]).toContain(`aspect-ratio:${16 / 9}`);
+    expect(wells[1]).toContain("aspect-ratio:1");
   });
 
   it("ignores a ratio that is no positive finite number", () => {

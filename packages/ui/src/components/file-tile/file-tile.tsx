@@ -338,10 +338,9 @@ export function FileTile({
   ...props
 }: FileTileProps) {
   const { messages } = useLocale();
-  const grid = useContext(FileGridContext);
-  const { inGrid } = grid;
+  const { inGrid, previewRatio: gridRatio } = useContext(FileGridContext);
   // The tile's own shape wins over its grid's.
-  const ratioStyle = previewRatioStyle(previewRatio ?? grid.previewRatio);
+  const ratioStyle = previewRatioStyle(previewRatio ?? gridRatio);
   const kind = kindProp ?? (variant === "folder" ? "folder" : kindOf({ name, type }));
   const shape = variant === "folder" ? "row" : "tile";
   // A tile nothing is chosen from is never drawn or announced as chosen.
