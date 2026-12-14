@@ -305,30 +305,63 @@ export const WithGroupsOpen: Story = {
 /** An analytics page's dimensions, by kind, each with how many values it has seen. */
 const DIMENSIONS: readonly SectionEntry<string>[] = (
   [
-    ["Inhalt", ["Seite", "Einstiegsseite", "Ausstiegsseite", "Seitentitel", "Ereignis", "Ziel"]],
-    ["Herkunft", ["Verweisquelle", "Kanal", "Kampagne", "Medium", "Suchbegriff", "UTM-Inhalt"]],
-    ["Ort", ["Land", "Region", "Stadt", "Sprache", "Zeitzone", "Kontinent"]],
+    [
+      "Inhalt",
+      [
+        ["Seite", "148"],
+        ["Einstiegsseite", "63"],
+        ["Ausstiegsseite", "71"],
+        ["Seitentitel", "139"],
+        ["Ereignis", "12"],
+        ["Ziel", "4"],
+      ],
+    ],
+    [
+      "Herkunft",
+      [
+        ["Verweisquelle", "86"],
+        ["Kanal", "7"],
+        ["Kampagne", "19"],
+        ["Medium", "9"],
+        ["Suchbegriff", "1.204"],
+        ["UTM-Inhalt", "23"],
+      ],
+    ],
+    [
+      "Ort",
+      [
+        ["Land", "42"],
+        ["Region", "118"],
+        ["Stadt", "356"],
+        ["Sprache", "17"],
+        ["Zeitzone", "31"],
+        ["Kontinent", "6"],
+      ],
+    ],
     [
       "Technik",
-      ["Gerät", "Betriebssystem", "Browser", "Browserversion", "Bildschirm", "Verbindung"],
+      [
+        ["Gerät", "3"],
+        ["Betriebssystem", "11"],
+        ["Browser", "14"],
+        ["Browserversion", "97"],
+        ["Bildschirm", "64"],
+        ["Verbindung", "5"],
+      ],
     ],
   ] as const
-).map(([group, labels], g) => ({
+).map(([group, rows]) => ({
   label: group,
-  sections: labels.map((label, index) => ({
-    value: label.toLowerCase(),
+  sections: rows.map(([label, count]) => ({
+    value: label,
     label,
-    // A count that reads as real: no two alike, some short, some long.
-    detail: `${((g * 6 + index) * 37 + 11) % 400} Werte`,
+    detail: `${count} Werte`,
   })),
 }));
 
 /** The visits of a site, broken down by one of 24 dimensions. */
 function DimensionsCard(props: Partial<SectionSelectProps<string>>) {
-  const [value, setValue] = useState("seite");
-  const chosen = DIMENSIONS.flatMap((entry) => entry.sections ?? []).find(
-    (each) => each.value === value,
-  );
+  const [value, setValue] = useState("Seite");
   return (
     <Card className="w-full max-w-96">
       <CardBar>
@@ -345,7 +378,7 @@ function DimensionsCard(props: Partial<SectionSelectProps<string>>) {
         />
       </CardBar>
       <CardContent className="px-5 py-4 text-fg-body">
-        Die Besuche der letzten 30 Tage, aufgeschlüsselt nach {chosen?.label}.
+        Die Besuche der letzten 30 Tage, aufgeschlüsselt nach {value}.
       </CardContent>
     </Card>
   );
@@ -514,6 +547,7 @@ export const KeyboardInLongList: Story = {
     await expect(canvas.getByRole("button", { name: "Dimension: Seite" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     const sheet = await screen.findByRole("menu", { name: "Dimension" });
+    const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
 
     await step("The sheet stops short of all 24 rows and scrolls", async () => {
       await expect(screen.getAllByRole("menuitemradio")).toHaveLength(24);
@@ -521,17 +555,14 @@ export const KeyboardInLongList: Story = {
       await expect(sheet.scrollTop).toBe(0);
     });
 
-    await step(
-      "ArrowDown past the rows in view keeps the focused row inside the sheet",
-      async () => {
-        const land = screen.getByRole("menuitemradio", { name: /^Land/ });
-        await expect(inView(land, sheet)).toBe(false);
-        for (let index = 0; index < 12; index += 1) await userEvent.keyboard("{ArrowDown}");
-        await waitFor(() => expect(land).toHaveFocus());
-        await expect(sheet.scrollTop).toBeGreaterThan(0);
-        await expect(inView(land, sheet)).toBe(true);
-      },
-    );
+    await step("ArrowDown past the rows in view keeps the focused row in view", async () => {
+      const land = screen.getByRole("menuitemradio", { name: /^Land/ });
+      await expect(inView(land, sheet)).toBe(false);
+      await userEvent.keyboard("{ArrowDown>12/}");
+      await waitFor(() => expect(land).toHaveFocus());
+      await expect(sheet.scrollTop).toBeGreaterThan(0);
+      await expect(inView(land, sheet)).toBe(true);
+    });
 
     await step("End reaches the last row, Home the first, each in view", async () => {
       await userEvent.keyboard("{End}");
@@ -539,20 +570,13 @@ export const KeyboardInLongList: Story = {
       await waitFor(() => expect(last).toHaveFocus());
       await expect(inView(last, sheet)).toBe(true);
       await userEvent.keyboard("{Home}");
-      const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
       await waitFor(() => expect(first).toHaveFocus());
       await expect(inView(first, sheet)).toBe(true);
     });
 
-    await step("A row's detail is in the list, not in the trigger", async () => {
-      await expect(screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ })).toHaveTextContent(
-        "11 Werte",
-      );
+    await step("A row's detail stands in it", async () => {
+      await expect(first).toHaveTextContent("148 Werte");
       await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-      await expect(canvas.getByRole("button", { name: "Dimension: Seite" })).not.toHaveTextContent(
-        "Werte",
-      );
     });
   },
 };

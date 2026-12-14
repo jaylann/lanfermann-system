@@ -14,7 +14,7 @@ import {
 } from "@/components/menu/menu";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { pictureColumn, Pictures } from "@/internal/list-pictures";
-import { listItemIcon } from "@/internal/popup";
+import { listItemIcon, listScroll } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 
 /** One section or view a `SectionSelect` switches to. */
@@ -203,14 +203,8 @@ export function SectionSelect<V extends string>({
         {current?.badge}
         {atEnd ? null : chevron}
       </MenuTrigger>
-      {/* A long list scrolls inside the sheet, at most 20rem tall and never past the window's
-          edge; the focused row is scrolled into view, its scroll padding keeps it off the edge.
-          Group headings scroll with their rows. */}
-      <MenuContent
-        align={atEnd ? "end" : "start"}
-        aria-label={label}
-        className="max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain"
-      >
+      {/* A long list scrolls inside the sheet, group headings with their rows. */}
+      <MenuContent align={atEnd ? "end" : "start"} aria-label={label} className={listScroll}>
         {/* One radio group per run, each with the current value: the chosen row is marked in
             whichever group holds it, and the list's keyboard order runs through them all. */}
         {runs.map((run, index) => (

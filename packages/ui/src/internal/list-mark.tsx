@@ -64,9 +64,8 @@ export function ListMark({ kind = "single", on, className }: ListMarkProps) {
 
 /**
  * A row with a detail at its right, chosen: it stands on the tint (a select's, a combobox's and
- * a menu radio row's). The tint is a layer of its
- * own under the row's words, so it can fade in and out (`settle`) while the highlight under the
- * pointer and the arrow keys stays instant. Chosen rows that touch are one shape: where a chosen
+ * a menu radio row's). The tint is a layer of its own under the row's words, so it can fade in
+ * and out (`settle`) while the highlight under the pointer and the arrow keys stays instant. Chosen rows that touch are one shape: where a chosen
  * row meets another, both give up their corners there, so only the block's outer corners are
  * round, and a corner eases square or round as a neighbour is taken or given up. Under the
  * pointer a chosen row's tint deepens at once. The muted detail reads below 4.5:1 on the tint,
