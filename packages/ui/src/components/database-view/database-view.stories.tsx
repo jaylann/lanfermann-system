@@ -462,24 +462,25 @@ export const TableHeaderOpen: Story = {
   ),
 };
 
-/** Walks the menu of the focused element's popup to an entry by its name, with the arrows. */
-async function chooseByKeys(
-  keyboard: (text: string) => Promise<void>,
-  name: string,
-): Promise<void> {
+/** Walks the open menu to an entry with the arrows, and chooses it with Enter. */
+async function enterByKeys(keyboard: (text: string) => Promise<void>, entry: HTMLElement) {
+  for (let tries = 0; tries < 4 && document.activeElement !== entry; tries += 1) {
+    await keyboard("{ArrowDown}");
+  }
+  await expect(entry).toHaveFocus();
+  await keyboard("{Enter}");
+}
+
+/** Chooses an entry of the open menu by its name, with the keys, and waits until it has closed. */
+async function chooseByKeys(keyboard: (text: string) => Promise<void>, name: string) {
   const menu = await within(document.body).findByRole("menu");
   const entry = [
     ...within(menu).queryAllByRole("menuitem", { name }),
     ...within(menu).queryAllByRole("menuitemradio", { name }),
   ][0];
   if (!entry) throw new Error(`No entry „${name}“ in the menu`);
-  for (let tries = 0; tries < 4 && document.activeElement !== entry; tries += 1) {
-    await keyboard("{ArrowDown}");
-  }
-  await expect(entry).toHaveFocus();
-  await keyboard("{Enter}");
-  // The next menu opens once this one has gone.
-  await waitFor(() => expect(within(document.body).queryByRole("menu")).toBeNull());
+  await enterByKeys(keyboard, entry);
+  await noMenuOpen();
 }
 
 /**
@@ -493,9 +494,7 @@ export const TableHeaderKeys: Story = {
     const head = partOf(canvasElement, header);
     const keyOf = (name: string) => within(head).getByRole("button", { name });
     const titles = () =>
-      [...canvasElement.querySelectorAll('[data-slot="database-view-row"]')].map((each) =>
-        each.getAttribute("aria-label"),
-      );
+      [...canvasElement.querySelectorAll(row)].map((each) => each.getAttribute("aria-label"));
 
     await step("the header names the title's column and each shown property's", async () => {
       const names = within(head)
@@ -546,8 +545,7 @@ export const TableHeaderKeys: Story = {
       await expect(
         within(menu).queryByRole("menuitem", { name: "Eigenschaft ausblenden" }),
       ).toBeNull();
-      await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(keyOf("Titel")).toHaveFocus());
+      await escapeTo(keyOf("Titel"), userEvent);
     });
   },
 };
@@ -573,15 +571,11 @@ export const Layouts: Story = {
       await waitFor(() => expect(trigger).toHaveFocus());
       await userEvent.keyboard("{ArrowRight}");
       const entry = await within(document.body).findByRole("menuitemradio", { name: layout });
-      for (let tries = 0; tries < 4 && document.activeElement !== entry; tries += 1) {
-        await userEvent.keyboard("{ArrowDown}");
-      }
-      await expect(entry).toHaveFocus();
-      await userEvent.keyboard("{Enter}");
+      await enterByKeys(userEvent.keyboard, entry);
       // A choice in the toolbar's menus leaves them open: Escape closes the submenu, then „Ansicht“.
       await userEvent.keyboard("{Escape}");
       await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(within(document.body).queryByRole("menu")).toBeNull());
+      await noMenuOpen();
     };
 
     await step("it names the layout the view has", async () => {
@@ -591,7 +585,7 @@ export const Layouts: Story = {
         "Liste",
       );
       await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(within(document.body).queryByRole("menu")).toBeNull());
+      await noMenuOpen();
     });
 
     await step("„Tabelle“: the rows under a header", async () => {

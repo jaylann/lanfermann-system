@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
+import { buttonVariants } from "@/components/button/button-variants";
 import { Calendar } from "@/components/calendar/calendar";
 import { Checkbox } from "@/components/checkbox/checkbox";
 import { Icon } from "@/components/icon/icon";
@@ -185,25 +186,15 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   const face: ReactNode = shows ? (
     <>
       <span className="sr-only">{`${property.label}: `}</span>
-      {property.type === "url" ? (
-        // The address as the link reads, but no link: inside the key it would be a second stop
-        // for the keyboard, nested in the first. The details put the link beside the key.
-        <span
-          data-slot="database-view-value"
-          data-type="url"
-          className="truncate text-sm text-fg-body underline decoration-hairline decoration-1 underline-offset-[0.25em]"
-        >
-          {hostOf(String(value))}
-        </span>
-      ) : (
-        <DatabaseViewValue
-          property={property}
-          value={value}
-          density={place === "row" ? "compact" : "full"}
-          look={look.chips}
-          className="pointer-events-none"
-        />
-      )}
+      <DatabaseViewValue
+        property={property}
+        value={value}
+        density={place === "row" ? "compact" : "full"}
+        look={look.chips}
+        // No link inside the key: the details put one beside it.
+        link={false}
+        className="pointer-events-none"
+      />
     </>
   ) : place === "details" ? (
     <span className="text-fg-muted">{words.add(property.label)}</span>
@@ -299,7 +290,10 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
           rel="noreferrer"
           aria-label={words.openLink}
           data-slot="database-view-open-link"
-          className="touch-target relative flex size-7 shrink-0 items-center justify-center rounded-sm text-fg-muted transition-[background-color] spring-snap hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          className={cn(
+            buttonVariants({ variant: "quiet", size: "sm", iconOnly: true }),
+            "text-fg-muted",
+          )}
         >
           <Icon icon={LinkSquare02Icon} size={16} />
         </a>

@@ -23,6 +23,11 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
   density?: "full" | "compact";
   /** How option chips are drawn (`OptionChipLook`). */
   look?: OptionChipLook;
+  /**
+   * An address is a link (the default). `false` draws it the same, as text: for a value that
+   * stands on a key of its own, where a link inside would be a second stop nested in the first.
+   */
+  link?: boolean;
 };
 
 /** An address as it is read: its host without „www.“, „huber-holz.de“. */
@@ -76,6 +81,7 @@ export function DatabaseViewValue({
   value,
   density = "full",
   look = "dot",
+  link = true,
   className,
   ...props
 }: DatabaseViewValueProps) {
@@ -160,17 +166,27 @@ export function DatabaseViewValue({
         : null;
     case "text":
       return shell(<span className="truncate text-sm text-fg-body">{String(value)}</span>);
-    case "url":
+    case "url": {
+      const address =
+        "truncate text-sm text-fg-body underline decoration-hairline decoration-1 underline-offset-[0.25em]";
       return shell(
-        <a
-          href={String(value)}
-          target="_blank"
-          rel="noreferrer"
-          className="truncate rounded-xs text-sm text-fg-body underline decoration-hairline decoration-1 underline-offset-[0.25em] hover:text-fg hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {hostOf(String(value))}
-        </a>,
+        link ? (
+          <a
+            href={String(value)}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              address,
+              "rounded-xs hover:text-fg hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+            )}
+          >
+            {hostOf(String(value))}
+          </a>
+        ) : (
+          <span className={address}>{hostOf(String(value))}</span>
+        ),
       );
+    }
     case "checkbox":
       return shell(
         <>

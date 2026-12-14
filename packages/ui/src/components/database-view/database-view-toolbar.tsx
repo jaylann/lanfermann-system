@@ -448,7 +448,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
                   value={type}
                   icon={viewIcons[type]}
                   // A board needs a property to make its columns of.
-                  disabled={layoutPatch(properties, view, type) === null}
+                  disabled={type === "board" && !properties.some(canGroupBy)}
                 >
                   {words.layouts[type]}
                 </MenuRadioItem>

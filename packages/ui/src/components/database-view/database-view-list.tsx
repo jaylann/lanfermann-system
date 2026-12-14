@@ -58,7 +58,7 @@ import {
 import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
-import type { DatabaseItem, DatabaseProperty, DatabaseSort } from "./types";
+import type { DatabaseItem, DatabaseProperty } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -88,10 +88,8 @@ const subgrid = "col-span-full grid grid-cols-subgrid";
  * (the rules of the rows meet in one line, under the header's), and its chips stay on one line,
  * cut where the column is narrower, so every row keeps one height.
  */
-const cellClass = (table: boolean) =>
-  table
-    ? "self-stretch border-s border-line px-3 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden"
-    : "ps-4";
+const tableCell =
+  "self-stretch border-s border-line px-3 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden";
 
 /**
  * A table's title column keeps 16rem (or 40% of a narrow table) however many columns it shows:
@@ -155,16 +153,18 @@ export type DatabaseViewTableProps = {
  * with the rows: their columns leave together.
  */
 export function DatabaseViewTable({ className, defaultOpenHeader }: DatabaseViewTableProps) {
-  return <RecordRows className={className} table={{ defaultOpenHeader }} />;
+  return <RecordRows className={className} table defaultOpenHeader={defaultOpenHeader} />;
 }
 
 /** The rows of a list, and of a table with its header (`table`). */
 function RecordRows({
   className,
-  table,
+  table = false,
+  defaultOpenHeader,
 }: {
   className?: string;
-  table?: { defaultOpenHeader?: string };
+  table?: boolean;
+  defaultOpenHeader?: string;
 }) {
   const state = useDatabaseView(table ? "DatabaseViewTable" : "DatabaseViewList");
   const {
@@ -348,7 +348,7 @@ function RecordRows({
           : `minmax(0,1fr) repeat(${shown.length}, auto) auto`,
       }}
     >
-      {table && <TableHeader shown={shown} defaultOpen={table.defaultOpenHeader} />}
+      {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} />}
       {groups.map((section) => (
         <ListGroup
           key={section.key}
@@ -373,7 +373,7 @@ function RecordRows({
           selection={selection}
           left={left}
           onMoveKey={moveByKey}
-          table={table !== undefined}
+          table={table}
         />
       ))}
       <GlideFrame
@@ -708,7 +708,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             data-slot="database-view-cell"
             className={cn(
               "flex max-w-56 min-w-0 items-center",
-              cellClass(table),
+              table ? tableCell : "ps-4",
               property.type === "number" && "justify-end",
               hideAt(index),
             )}
@@ -758,7 +758,6 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const sort = view.sort ?? null;
   const row = useRef<HTMLDivElement>(null);
 
   // A hidden column takes its key with it: the focus goes to the key that now stands in its
@@ -774,9 +773,6 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
     ].filter((key) => key.offsetParent !== null);
     keys[Math.min(at, keys.length - 1)]?.focus();
   });
-
-  const sortBy = (property: string, direction: DatabaseSort["direction"]) =>
-    updateView({ sort: { property, direction } });
 
   return (
     <div
@@ -796,12 +792,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         id="title"
         label={words.title}
         icon={titleIcon}
-        sort={sort}
         defaultOpen={defaultOpen === "title"}
-        onSort={sortBy}
-        className="-ms-2"
-        keyClassName="ps-2 pe-3"
-        lead
       />
       {shown.map((property, index) => (
         <HeaderCell
@@ -809,17 +800,14 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
           id={property.id}
           label={property.label}
           icon={propertyIcon(property)}
-          sort={sort}
           defaultOpen={defaultOpen === property.id}
-          onSort={sortBy}
           onHide={() => {
             // The title's key is the first; this column's is the one after its place.
             refocus.current = index + 1;
             updateView({ shown: hideProperty(properties, view, property.id) });
           }}
           numeric={property.type === "number"}
-          className={cn("max-w-56 border-s border-line", hideAt(index))}
-          keyClassName="px-3"
+          className={hideAt(index)}
         />
       ))}
       {/* Over the rows' menu keys: named for a screen reader, which counts the columns. */}
@@ -835,40 +823,33 @@ type HeaderCellProps = {
   id: string;
   label: string;
   icon: IconSvgElement;
-  sort: DatabaseSort | null;
   defaultOpen: boolean;
-  onSort: (property: string, direction: DatabaseSort["direction"]) => void;
-  /** Hides the column; none for the title, which every row has. */
+  /** Hides the column. None for the title, which every row has. */
   onHide?: () => void;
   numeric?: boolean;
-  /** The title's: its symbol stands where the rows' marks do, its name over their titles. */
-  lead?: boolean;
   className?: string;
-  keyClassName?: string;
 };
 
-/** A column's name, a key that opens its menu: sort either way, or hide it. */
-function HeaderCell({
-  id,
-  label,
-  icon,
-  sort,
-  defaultOpen,
-  onSort,
-  onHide,
-  numeric,
-  lead,
-  className,
-  keyClassName,
-}: HeaderCellProps) {
+/**
+ * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
+ * without `onHide`) puts its symbol where the rows' marks stand and its name over their titles.
+ */
+function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }: HeaderCellProps) {
+  const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const direction = sort?.property === id ? sort.direction : null;
+  const title = onHide === undefined;
+  const direction = view.sort?.property === id ? view.sort.direction : null;
   return (
     <div
       role="columnheader"
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
-      className={cn("flex min-w-0", className)}
+      className={cn(
+        "flex min-w-0",
+        // The title's key reaches over the row's padding to its edge.
+        title ? "-ms-2" : "max-w-56 border-s border-line",
+        className,
+      )}
     >
       <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger
@@ -878,16 +859,15 @@ function HeaderCell({
               data-slot="database-view-header-key"
               className={cn(
                 "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
-                lead ? "gap-2.5" : "gap-1.5",
+                title ? "gap-2.5 ps-2 pe-3" : "gap-1.5 px-3",
                 numeric && "justify-end",
                 "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-                keyClassName,
               )}
             />
           }
         >
-          {lead ? (
+          {title ? (
             <span className="flex size-(--check-size) shrink-0 items-center justify-center">
               <Icon icon={icon} size={16} />
             </span>
@@ -908,7 +888,9 @@ function HeaderCell({
           {/* A choice here is done at once, as an action is: the menu closes on it. */}
           <MenuRadioGroup
             value={direction}
-            onValueChange={(value: string) => onSort(id, value === "desc" ? "desc" : "asc")}
+            onValueChange={(value: string) =>
+              updateView({ sort: { property: id, direction: value === "desc" ? "desc" : "asc" } })
+            }
           >
             <MenuRadioItem value="asc" closeOnClick icon={ArrowUp01Icon}>
               {words.sortAscending}
