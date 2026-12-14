@@ -30,6 +30,7 @@ import {
   listGroupLabel,
   listItem,
   listItemDetail,
+  listScroll,
   listSeparator,
   listSheet,
   popupMotion,
@@ -551,7 +552,7 @@ export function ComboboxContent({
           <ComboboxPrimitive.List
             data-slot="combobox-list"
             aria-label={listLabel ?? messages.combobox.list}
-            className="max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain outline-none"
+            className={`${listScroll} outline-none`}
           >
             {children}
           </ComboboxPrimitive.List>
