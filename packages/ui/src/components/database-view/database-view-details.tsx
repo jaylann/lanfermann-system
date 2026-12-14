@@ -33,6 +33,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
   const [renaming, setRenaming] = useState(false);
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;
+  const titleLang = titleLangOf(item);
   return (
     <div
       data-slot="database-view-details"
@@ -41,7 +42,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
     >
       <h2 className="text-xl leading-snug font-semibold text-balance text-fg">
         {!can.rename ? (
-          <span lang={titleLangOf(item)} className={cn(!item.title && "text-fg-muted")}>
+          <span lang={titleLang} className={cn(!item.title && "text-fg-muted")}>
             {item.title || words.untitled}
           </span>
         ) : renaming ? (
@@ -50,7 +51,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
             editing
             multiline
             label={words.title}
-            lang={titleLangOf(item)}
+            lang={item.titleLang}
             placeholder={words.titlePlaceholder}
             onEditingChange={setRenaming}
             onRename={(title) => {
@@ -62,7 +63,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
           <button
             type="button"
             onClick={() => setRenaming(true)}
-            lang={titleLangOf(item)}
+            lang={titleLang}
             className={cn(
               "-mx-1 cursor-text rounded-sm px-1 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
               !item.title && "text-fg-muted",

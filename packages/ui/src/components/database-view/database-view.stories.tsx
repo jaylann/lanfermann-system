@@ -1256,11 +1256,7 @@ export const TitleLanguage: Story = {
       const german = rowOf("Treppe ölen und zwei Stufen tauschen");
       german.focus();
       await userEvent.keyboard("{F2}");
-      const field = await waitFor(() => {
-        const found = german.querySelector('[data-slot="editable-name-field"]');
-        if (!found) throw new Error("no rename field");
-        return found;
-      });
+      const field = await within(german).findByRole("textbox");
       await expect(field).toHaveAttribute("lang", "de");
       await expect(german).toHaveAttribute("aria-label", "Treppe ölen und zwei Stufen tauschen");
       await userEvent.keyboard("{Escape}");
@@ -1284,11 +1280,7 @@ export const TitleLanguageBoard: Story = {
     await step("renamed, the field carries it", async () => {
       card().focus();
       await userEvent.keyboard("{F2}");
-      const field = await waitFor(() => {
-        const found = card().querySelector('[data-slot="editable-name-field"]');
-        if (!found) throw new Error("no rename field");
-        return found;
-      });
+      const field = await within(card()).findByRole("textbox");
       await expect(field).toHaveAttribute("lang", "de");
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(card()).toHaveAttribute("aria-labelledby"));

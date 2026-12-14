@@ -5,7 +5,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -54,6 +53,7 @@ import {
   nonModal,
   sectionName,
   titleLangOf,
+  useTitleName,
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
@@ -636,7 +636,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const titleId = useId();
+  const { titleId, name } = useTitleName(item, renaming, words.untitled);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -662,7 +662,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
       editing
       multiline
       label={words.title}
-      lang={titleLangOf(item)}
+      lang={item.titleLang}
       onEditingChange={(next) => {
         if (!next) setEditing(null);
       }}
@@ -709,10 +709,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        // Named by the title itself, which carries its language; a string here would be read in
-        // the page's. While it is renamed the field takes the title's place, so the words do.
-        aria-labelledby={renaming ? undefined : titleId}
-        aria-label={renaming ? item.title || words.untitled : undefined}
+        {...name}
         render={<div />}
         className={cn(
           cardFace,

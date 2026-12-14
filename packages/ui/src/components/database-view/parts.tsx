@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useId, useMemo, useRef } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
@@ -30,11 +30,23 @@ import type { DatabaseGroup, DatabaseItem } from "./types";
 export const nonModal = { modal: false } as const;
 
 /**
- * The `lang` of a record's title wherever it is drawn or changed: its own language, or nothing
- * while it has no title (the stand-in „Ohne Titel“ is the page's word).
+ * The `lang` of a record's title wherever it is drawn: its own language, or nothing while it has
+ * no title (the stand-in „Ohne Titel“ is the page's word). The field that renames it takes
+ * `titleLang` as it is: `EditableName` leaves an empty field in the page's language itself.
  */
 export function titleLangOf(item: DatabaseItem): string | undefined {
   return item.title === "" ? undefined : item.titleLang;
+}
+
+/**
+ * How a row or a card is named: by its title element (`titleId`), which carries the title's
+ * language, since a string would be read in the page's. While it is renamed the field takes the
+ * title's place, so the words do. Spread `name` on the row or card.
+ */
+export function useTitleName(item: DatabaseItem, renaming: boolean, untitled: string) {
+  const titleId = useId();
+  const name = renaming ? { "aria-label": item.title || untitled } : { "aria-labelledby": titleId };
+  return { titleId, name };
 }
 
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */

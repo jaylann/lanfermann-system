@@ -10,19 +10,14 @@ const tagOf = (html: string, slot: string) =>
   new RegExp(`<[a-z]+[^>]*data-slot="${slot}"[^>]*>`).exec(html)?.[0] ?? "";
 
 describe("an editable name in a language of its own", () => {
-  it("puts `lang` on the field that changes it, not around it", () => {
-    const html = renderToStaticMarkup(
-      <EditableName value="Treppe ölen" editing onEditingChange={noop} onRename={noop} lang="de" />,
-    );
-    expect(tagOf(html, "editable-name-field")).toContain('lang="de"');
-    expect(tagOf(html, "editable-name")).not.toContain("lang=");
-  });
-
-  it("names the field from an element outside it, in the page's language", () => {
+  it("puts `lang` on the field that changes it, which is named from outside it", () => {
     const html = renderToStaticMarkup(
       <EditableName value="Treppe ölen" editing onEditingChange={noop} onRename={noop} lang="de" />,
     );
     const field = tagOf(html, "editable-name-field");
+    expect(field).toContain('lang="de"');
+    expect(tagOf(html, "editable-name")).not.toContain("lang=");
+    // Its own name is the page's word, so it is read from an element without `lang`.
     expect(field).not.toContain("aria-label=");
     const id = /aria-labelledby="([^"]+)"/.exec(field)?.[1];
     expect(html).toMatch(new RegExp(`<span id="${id}" hidden="">Name</span>`));
