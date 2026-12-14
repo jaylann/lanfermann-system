@@ -27,14 +27,14 @@ import { actionTargets, RowActionEntries } from "./row-actions";
 
 /**
  * What a record's menu does: the ⋯ key's, the right click's and the long press's are one list.
- * A menu on a chosen record acts on everything chosen (`useSelection` chooses a record alone
+ * A menu on a chosen record acts on everything chosen in sight (`useSelection` chooses a record alone
  * as its menu opens on it), so „Status“ and „Löschen“ apply to all of them, as in a file manager.
  */
 export function useItemActions(id: string) {
   const state = useDatabaseView("ItemMenu");
-  const { selected, items, commit, sections, groupProperty, announce } = state;
+  const { selected, items, visible, commit, sections, groupProperty, announce } = state;
   const { messages } = useLocale();
-  const targets = actionTargets(id, selected);
+  const targets = actionTargets(id, selected, visible);
   return {
     targets,
     remove: () => {

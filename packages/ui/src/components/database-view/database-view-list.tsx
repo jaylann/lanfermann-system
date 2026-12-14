@@ -636,7 +636,8 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
             </div>
           ))}
           {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
-          <div className="flex items-center justify-end gap-0.5 ps-2">
+          {/* 2px apart: where their targets grow (a coarse pointer), each keeps its own press. */}
+          <div className="touch-row flex items-center justify-end gap-0.5 ps-2">
             <RowActionKeys item={item} />
             <Menu {...menu} {...nonModal}>
               <MenuTrigger

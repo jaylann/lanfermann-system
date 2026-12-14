@@ -76,8 +76,9 @@ export type DatabaseViewProps = Omit<
   /**
    * The chosen records' ids, where the page keeps them (with `onSelectedChange`). Ids that are
    * not among the records count as not chosen, without a call to `onSelectedChange`: a record the
-   * page takes away (archived) drops out of what is chosen, and one that comes back (an undo) is
-   * chosen again.
+   * page takes away (archived) drops out of what is chosen, and one that comes back (an undo)
+   * is chosen again, until the selection next changes. A page that keeps them and takes records
+   * away takes their ids out of `selected` itself, or its own count stays as it was.
    */
   selected?: readonly string[];
   /** The chosen records' ids at first, where the view keeps them; the same rule as `selected`. */
@@ -113,8 +114,9 @@ export type DatabaseViewProps = Omit<
    * before the view's own (open, rename, duplicate, delete), with a line between. `ids` are the
    * records the menu is about: the one it was opened on, or every chosen one where it was opened
    * on one of them. Write them as `MenuItem`s (they close the menu when pressed), with
-   * `shortcut` for a key the page binds itself. Return `null` where there are none for these
-   * records (an empty fragment counts as none as well).
+   * `shortcut` for a key the page binds itself. Return them directly, or `null` where there are
+   * none for these records (an empty fragment counts as none as well): a component of the page's
+   * that draws nothing would leave the line before the view's own entries standing alone.
    */
   itemMenu?: (ids: string[]) => ReactNode;
   /**

@@ -13,11 +13,18 @@ import { rowKeyShown } from "./parts";
 import type { DatabaseItem, DatabaseRowAction } from "./types";
 
 /**
- * The records an action on a record acts on: every chosen one where the record is one of
- * several chosen, else the record alone. A menu and a letter count the same way.
+ * The records an action on a record acts on: every chosen one in sight where the record is one
+ * of several chosen, else the record alone. A chosen record the search or a filter hides is left
+ * out: one key must not act on records nobody sees. A menu and a letter count the same way.
  */
-export function actionTargets(id: string, selected: ReadonlySet<string>): string[] {
-  return selected.has(id) && selected.size > 1 ? [...selected] : [id];
+export function actionTargets(
+  id: string,
+  selected: ReadonlySet<string>,
+  visible: readonly { id: string }[],
+): string[] {
+  if (!selected.has(id) || selected.size < 2) return [id];
+  const shown = new Set(visible.map((item) => item.id));
+  return [...selected].filter((other) => shown.has(other));
 }
 
 /**
@@ -95,7 +102,7 @@ export function RowActionEntries({
  */
 export function runRowShortcut(
   event: KeyboardEvent<HTMLElement>,
-  state: Pick<DatabaseViewState, "items" | "selected" | "rowActions">,
+  state: Pick<DatabaseViewState, "items" | "visible" | "selected" | "rowActions">,
   platform: Platform,
 ): void {
   if (event.defaultPrevented || event.nativeEvent.isComposing) return;
@@ -118,5 +125,5 @@ export function runRowShortcut(
   if (!pressed || shortcutRests(target, pressed.keys, { owner: event.currentTarget })) return;
   event.preventDefault();
   if (event.repeat) return;
-  pressed.entry.action.onAction(actionTargets(id, state.selected));
+  pressed.entry.action.onAction(actionTargets(id, state.selected, state.visible));
 }

@@ -686,7 +686,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         commit({ type: "update", ids: [item.id], patch: { title: next } });
         return undefined;
       }}
-      className="min-w-0 flex-1 text-control font-medium text-fg"
+      className={cn("min-w-0 flex-1 text-control text-fg", cardTitleWeight(item, marksUnread))}
     />
   ) : (
     <span
