@@ -360,8 +360,11 @@ const DIMENSIONS: readonly SectionEntry<string>[] = (
 }));
 
 /** The visits of a site, broken down by one of 24 dimensions. */
-function DimensionsCard(props: Partial<SectionSelectProps<string>>) {
-  const [value, setValue] = useState("Seite");
+function DimensionsCard({
+  initial = "Seite",
+  ...props
+}: Partial<SectionSelectProps<string>> & { initial?: string }) {
+  const [value, setValue] = useState(initial);
   return (
     <Card className="w-full max-w-96">
       <CardBar>
@@ -395,11 +398,12 @@ export const LongList: Story = {
 
 /**
  * The long list, held open: it scrolls inside the sheet, which stops at 20rem; the headings
- * scroll with their rows, and the chosen row stands on the tint, as rows with a detail do.
+ * scroll with their rows. The chosen row, deep in the list, opens in the middle of the sheet, on
+ * the tint, as rows with a detail do.
  */
 export const LongListOpen: Story = {
   parameters: { visual: { viewport: { width: 460, height: 440 } } },
-  render: () => <DimensionsCard defaultOpen modal={false} />,
+  render: () => <DimensionsCard initial="Stadt" defaultOpen modal={false} />,
 };
 
 /** While the card cannot switch (it is still loading): the label and the chevron turn grey. */
@@ -564,6 +568,14 @@ export const KeyboardInLongList: Story = {
       await expect(inView(land, sheet)).toBe(true);
     });
 
+    await step("ArrowUp onto a group's first row brings its heading into view", async () => {
+      // From the bottom up to „Land“: the list scrolls up to it, and „Ort“ comes along.
+      await userEvent.keyboard("{End}{ArrowUp>11/}");
+      const land = screen.getByRole("menuitemradio", { name: /^Land/ });
+      await waitFor(() => expect(land).toHaveFocus());
+      await expect(inView(screen.getByText("Ort"), sheet)).toBe(true);
+    });
+
     await step("End reaches the last row, Home the first, each in view", async () => {
       await userEvent.keyboard("{End}");
       const last = screen.getByRole("menuitemradio", { name: /^Verbindung/ });
@@ -571,7 +583,9 @@ export const KeyboardInLongList: Story = {
       await expect(inView(last, sheet)).toBe(true);
       await userEvent.keyboard("{Home}");
       await waitFor(() => expect(first).toHaveFocus());
-      await expect(inView(first, sheet)).toBe(true);
+      // Back at the top, with the first group's heading over the row.
+      await expect(sheet.scrollTop).toBeLessThan(1);
+      await expect(inView(screen.getByText("Inhalt"), sheet)).toBe(true);
     });
 
     await step("A row's detail stands in it", async () => {
@@ -594,6 +608,25 @@ export const Busy: Story = {
     await userEvent.click(trigger);
     const list = await screen.findByRole("menu", { name: "Bereich" });
     await waitFor(() => expect(list).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
+/**
+ * A long list opened by the pointer with a section deep in it chosen, as a test: the chosen row
+ * stands in view, not the top of the list.
+ */
+export const ChosenInView: Story = {
+  render: () => <DimensionsCard initial="Verbindung" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Dimension: Verbindung" }));
+    const sheet = await screen.findByRole("menu", { name: "Dimension" });
+    const chosen = screen.getByRole("menuitemradio", { name: /^Verbindung/ });
+    await expect(chosen).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(sheet.scrollTop).toBeGreaterThan(0));
+    const box = chosen.getBoundingClientRect();
+    const frame = sheet.getBoundingClientRect();
+    await expect(box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1).toBe(true);
     await userEvent.keyboard("{Escape}");
   },
 };

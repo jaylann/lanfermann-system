@@ -46,10 +46,14 @@ export const listItemIcon =
 /**
  * A long list that scrolls inside its sheet: at most 20rem tall and never past the window's edge
  * (Base UI's `--available-height`); the focused row is scrolled into view, the scroll padding
- * keeps it off the edge, and the page behind does not scroll on when the list ends.
+ * keeps it off the edge, and the page behind does not scroll on when the list ends. The first
+ * row under a group's label keeps the label's height above it, so the label comes into view
+ * with it.
  */
-export const listScroll =
-  "max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain";
+export const listScroll = [
+  "max-h-[min(20rem,calc(var(--available-height)-0.5rem))] scroll-py-1 overflow-y-auto overscroll-contain",
+  "[&_[data-slot$=group-label]+*]:scroll-mt-8",
+].join(" ");
 
 export const listGroupLabel = "px-2.5 pt-2 pb-1 text-sm text-fg-muted";
 

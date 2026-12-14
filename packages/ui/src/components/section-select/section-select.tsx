@@ -37,7 +37,8 @@ export interface SectionOption<V extends string> {
   /**
    * A second, quieter fact at the row's end, in the list only, never in the trigger: „neu“,
    * „vor 2 Tagen“, a count. Muted, with tabular digits, as a `Select`'s detail; the chosen row
-   * then stands on the tint in place of the disc.
+   * then stands on the tint in place of the disc. Give every section of a list one or none, so
+   * the chosen one is marked the same way whichever it is.
    */
   detail?: ReactNode;
   /** A section holds no sections: that is a `SectionGroup`. */
@@ -89,6 +90,24 @@ function runsOf<V extends string>(entries: readonly SectionEntry<V>[]): Run<V>[]
     }
   }
   return runs;
+}
+
+/**
+ * Brings the chosen row into the middle of a list that scrolls, once it opens: deep in a long
+ * list it would otherwise stand out of sight. Not where the keyboard opened it: Base UI has
+ * then put the focus on the first row, and the list stays at the top with it. A frame late, so
+ * the sheet has its height from the positioner.
+ */
+function showChosen(sheet: HTMLElement | null): (() => void) | undefined {
+  if (!sheet) return undefined;
+  const frame = requestAnimationFrame(() => {
+    const row = sheet.querySelector<HTMLElement>("[data-checked]");
+    const focus = document.activeElement;
+    const byKeyboard = focus !== sheet && sheet.contains(focus);
+    if (!row || byKeyboard) return;
+    sheet.scrollTop = row.offsetTop - (sheet.clientHeight - row.offsetHeight) / 2;
+  });
+  return () => cancelAnimationFrame(frame);
 }
 
 export interface SectionSelectProps<V extends string> {
@@ -204,7 +223,12 @@ export function SectionSelect<V extends string>({
         {atEnd ? null : chevron}
       </MenuTrigger>
       {/* A long list scrolls inside the sheet, group headings with their rows. */}
-      <MenuContent align={atEnd ? "end" : "start"} aria-label={label} className={listScroll}>
+      <MenuContent
+        ref={showChosen}
+        align={atEnd ? "end" : "start"}
+        aria-label={label}
+        className={listScroll}
+      >
         {/* One radio group per run, each with the current value: the chosen row is marked in
             whichever group holds it, and the list's keyboard order runs through them all. */}
         {runs.map((run, index) => (
