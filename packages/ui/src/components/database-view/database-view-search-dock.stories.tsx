@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
+import { kindOf } from "@/components/attachment/kinds";
 import { DockStack } from "@/components/dock-stack/dock-stack";
+import { HERO } from "@/components/file-tile/story-files";
+import type { SearchDockThumb } from "@/components/search-dock/search-dock";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -96,10 +99,12 @@ type DemoProps = {
   selected?: string[];
   /** The toolbar's search field instead of the dock, with these keys. */
   field?: string | readonly string[];
+  /** The pictures of the matches (`DatabaseViewSearchDock`'s `thumb`). */
+  thumb?: (item: DatabaseItem) => SearchDockThumb | undefined;
 };
 
 /** A long list of jobs that searches in a dock, as a page would compose it. */
-function Demo({ query = "", open = false, selected, field }: DemoProps) {
+function Demo({ query = "", open = false, selected, field, thumb }: DemoProps) {
   const [items, setItems] = useState(LONG);
   return (
     <DatabaseView
@@ -126,7 +131,7 @@ function Demo({ query = "", open = false, selected, field }: DemoProps) {
       <DatabaseViewContent />
       {field === undefined && (
         <DockStack position="sticky">
-          <DatabaseViewSearchDock defaultOpen={open} />
+          <DatabaseViewSearchDock defaultOpen={open} thumb={thumb} />
           <DatabaseViewSelectionBar />
         </DockStack>
       )}
@@ -180,6 +185,46 @@ export const Resting: Story = {
     },
   },
   render: () => <Demo />,
+};
+
+/** What some jobs carry: a photo of the site, or the quote as a document. */
+const ATTACHED: Record<string, { name: string; type: string; src?: string }> = {
+  b11: { name: "Bar_Abendlicht.webp", type: "image/webp", src: HERO },
+  a1: { name: "Angebot_Esstisch_Eiche.pdf", type: "application/pdf" },
+};
+
+const pictureOf = (item: DatabaseItem): SearchDockThumb | undefined => {
+  const file = ATTACHED[item.id];
+  return file && { kind: kindOf(file), ...file };
+};
+
+/**
+ * Matches with pictures (`thumb`): the bar's job shows its photo, the dining table its quote's
+ * symbol, and the rest keep the empty place, so every label starts at the same line.
+ */
+export const Pictures: Story = {
+  render: () => <Demo query="tisch" open thumb={pictureOf} />,
+};
+
+/** As a test: a picture is 24px, and its row keeps the height and the label line of the rest. */
+export const PictureRows: Story = {
+  render: () => <Demo query="tisch" open thumb={pictureOf} />,
+  play: async ({ canvasElement }) => {
+    const rows = () =>
+      Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-slot="search-dock-item"]'));
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    const pictured = rows().filter((row) => row.querySelector('[data-slot="file-thumb"]'));
+    const plain = rows().find((row) => !row.querySelector('[data-slot="file-thumb"]'));
+    await expect(pictured).toHaveLength(2);
+    if (!plain) throw new Error("every match has a picture");
+    const labelStart = (row: HTMLElement) => row.children[1]!.getBoundingClientRect().left;
+    for (const row of pictured) {
+      const picture = row.querySelector<HTMLElement>('[data-slot="file-thumb"]')!;
+      await expect(picture.getBoundingClientRect().height).toBe(24);
+      await expect(row.getBoundingClientRect().height).toBe(plain.getBoundingClientRect().height);
+      await expect(Math.abs(labelStart(row) - labelStart(plain))).toBeLessThanOrEqual(0.5);
+    }
+  },
 };
 
 /** Two jobs chosen while the dock is open: the dock stands above the bar, both in one stack. */

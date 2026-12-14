@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import {
   SearchDock,
   type SearchDockItem,
+  type SearchDockThumb,
   type SearchDockValue,
 } from "@/components/search-dock/search-dock";
 import type { DockPosition } from "@/internal/dock";
@@ -106,6 +107,12 @@ export type DatabaseViewSearchDockProps = {
    * `none` where a `DatabaseViewSearchKey` stands in the toolbar.
    */
   trigger?: "coarse" | "always" | "none";
+  /**
+   * The small picture a match shows in its symbol's place (`SearchDockItem.thumb`), for records
+   * whose look tells them apart better than their names: a file, a photo of the job. A record it
+   * gives nothing for keeps the empty place, so every label starts at the same line.
+   */
+  thumb?: (item: DatabaseItem) => SearchDockThumb | undefined;
   /** Open from the start, for a still picture. */
   defaultOpen?: boolean;
   className?: string;
@@ -131,6 +138,7 @@ export function DatabaseViewSearchDock({
   position = "sticky",
   ground,
   trigger,
+  thumb,
   defaultOpen = false,
   className,
 }: DatabaseViewSearchDockProps) {
@@ -200,11 +208,12 @@ export function DatabaseViewSearchDock({
       return {
         value: item.id,
         label: item.title.trim() || words.untitled,
+        thumb: thumb?.(item),
         detail: hint ? <OptionChip option={hint} look={look.chips} /> : undefined,
         action: words.open,
       };
     });
-  }, [openRecord, query, sections, properties, view, look.chips, words]);
+  }, [openRecord, query, sections, properties, view, look.chips, words, thumb]);
 
   return (
     <SearchDock
