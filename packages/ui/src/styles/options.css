@@ -3,14 +3,22 @@
  * („In Arbeit“, „Dringend“). A UI-only extension, like the chart colours. The names are Notion's,
  * so records synced from Notion keep theirs; the hues are ours.
  *
- * Each hue is two tokens. `--lf-option-<hue>` is the mark: the dot before an option's word, the
- * edge of its column. It stands at 3:1 on every ground and surface of its block, the mark contrast
- * of WCAG 1.4.11, except `default`, which is the quiet grey of an option given no colour.
- * `--lf-option-<hue>-soft` is the wash under a chip or a column: the mark laid at 12 % over the
- * surface (20 % in the dark, 16 % on Indigo), so the text colours keep 4.5:1 on it
- * (`tokens.test.ts`).
+ * Each hue is three tokens. `--lf-option-<hue>` is the mark: the dot before an option's word in
+ * the dot style, the edge of its column. It stands at 3:1 on every ground and surface of its
+ * block, the mark contrast of WCAG 1.4.11, except `default`, which is the quiet grey of an option
+ * given no colour. `--lf-option-<hue>-soft` is the wash under a filled chip or a tinted column:
+ * the mark mixed in OKLab at 22 % into white (30 % into the dark surface). On Indigo each wash is
+ * a dark shade of its own hue (OKLCH), not mixed into the Indigo, so the warm hues stay apart
+ * under the pale marks. A wash is opaque, the same on every surface a chip stands on, and the text
+ * colours keep 4.5:1 on it (`tokens.test.ts`). `default` is a light neutral near the ground and
+ * `gray` a visibly deeper one, as Notion has them. `--lf-option-<hue>-ink` is the word on that
+ * wash: the mark's hue made darker in OKLCH (lighter in the dark; on Indigo the pale mark itself)
+ * until it reads at 4.5:1 on its wash. `default` and `gray` have the body text colour as their
+ * ink, so no colour still reads as no colour.
  *
- * The word never wears the hue: it stands in the text colour, and the colour beside it.
+ * The filled chip (the default) is a clearly tinted ground with the word in the hue's ink; only a
+ * status's phase keeps a mark (ring, half ring, disc), in the ink, so the hue is said once. The
+ * dot style keeps the word in the text colour on a quiet pill and the hue in the dot before it.
  */
 
 :root,
@@ -21,25 +29,35 @@
 [data-mode="dark"] [data-mode="light"][data-theme="tint"],
 [data-mode="dark"] [data-mode="light"] [data-theme="tint"] {
   --lf-option-default: #a5a4b1;
-  --lf-option-default-soft: #f4f4f6;
+  --lf-option-default-soft: #efeff2;
+  --lf-option-default-ink: var(--lf-text-body);
   --lf-option-gray: #7d7c89;
-  --lf-option-gray-soft: #efeff1;
+  --lf-option-gray-soft: #d6d6dd;
+  --lf-option-gray-ink: var(--lf-text-body);
   --lf-option-brown: #9a6b4f;
-  --lf-option-brown-soft: #f3edea;
+  --lf-option-brown-soft: #e9ddd6;
+  --lf-option-brown-ink: #825539;
   --lf-option-orange: #c8620c;
-  --lf-option-orange-soft: #f8ece2;
+  --lf-option-orange-soft: #f6ddcf;
+  --lf-option-orange-ink: #9c4a01;
   --lf-option-yellow: #9c7600;
-  --lf-option-yellow-soft: #f3efe0;
+  --lf-option-yellow-soft: #e9e0ce;
+  --lf-option-yellow-ink: #7a5c01;
   --lf-option-green: #139948;
-  --lf-option-green-soft: #e3f3e9;
+  --lf-option-green-soft: #d2e9d6;
+  --lf-option-green-ink: #017131;
   --lf-option-blue: #0486d3;
-  --lf-option-blue-soft: #e1f0fa;
+  --lf-option-blue-soft: #d0e5f7;
+  --lf-option-blue-ink: #0065a2;
   --lf-option-purple: #8b5cc0;
-  --lf-option-purple-soft: #f1ebf7;
+  --lf-option-purple-soft: #e4dbf3;
+  --lf-option-purple-ink: #7848aa;
   --lf-option-pink: #c2478f;
-  --lf-option-pink-soft: #f8e9f2;
+  --lf-option-pink-soft: #f6d7e6;
+  --lf-option-pink-ink: #a72d78;
   --lf-option-red: #d03d43;
-  --lf-option-red-soft: #f9e8e8;
+  --lf-option-red-soft: #fad7d4;
+  --lf-option-red-ink: #b8222f;
 }
 
 /* Ink's, and in dark mode every ground's but Indigo's. */
@@ -55,74 +73,107 @@
 [data-mode="dark"][data-theme="ink"],
 [data-mode="dark"] [data-theme="ink"] {
   --lf-option-default: #6f6e7d;
-  --lf-option-default-soft: #34333f;
+  --lf-option-default-soft: #33323d;
+  --lf-option-default-ink: var(--lf-text-body);
   --lf-option-gray: #9b9aa8;
-  --lf-option-gray-soft: #3d3c47;
+  --lf-option-gray-soft: #4a4956;
+  --lf-option-gray-ink: var(--lf-text-body);
   --lf-option-brown: #b98a6c;
-  --lf-option-brown-soft: #43383b;
+  --lf-option-brown-soft: #4d4142;
+  --lf-option-brown-ink: #dcab8c;
   --lf-option-orange: #e38a3a;
-  --lf-option-orange-soft: #4b3831;
+  --lf-option-orange-soft: #594239;
+  --lf-option-orange-ink: #ffa559;
   --lf-option-yellow: #d6b04a;
-  --lf-option-yellow-soft: #484034;
+  --lf-option-yellow-soft: #544b3d;
+  --lf-option-yellow-ink: #e4bd58;
   --lf-option-green: #47aa62;
-  --lf-option-green-soft: #2c3f39;
+  --lf-option-green-soft: #334940;
+  --lf-option-green-ink: #68ca80;
   --lf-option-blue: #3d9be0;
-  --lf-option-blue-soft: #2a3c52;
+  --lf-option-blue-soft: #31455f;
+  --lf-option-blue-ink: #69bcfe;
   --lf-option-purple: #a585e6;
-  --lf-option-purple-soft: #3f3754;
+  --lf-option-purple-soft: #483f61;
+  --lf-option-purple-ink: #c3a9fe;
   --lf-option-pink: #d877b9;
-  --lf-option-pink-soft: #49354b;
+  --lf-option-pink-soft: #563c55;
+  --lf-option-pink-ink: #fa96d9;
   --lf-option-red: #e8676b;
-  --lf-option-red-soft: #4c313b;
+  --lf-option-red-soft: #5b3941;
+  --lf-option-red-ink: #fe9797;
 }
 
-/* On Indigo the marks are pale and the washes a lighter Indigo, under its white words. */
+/*
+ * On Indigo the marks are pale, and each wash a dark shade of its own hue, so the pale inks and
+ * the white words read on them. These washes are pending Justin's look (DESIGN.md).
+ */
 [data-theme="indigo"],
 [data-mode="dark"] [data-mode="light"][data-theme="indigo"],
 [data-mode="dark"] [data-mode="light"] [data-theme="indigo"],
 [data-mode="dark"][data-theme="indigo"],
 [data-mode="dark"] [data-theme="indigo"] {
   --lf-option-default: #9a8fe8;
-  --lf-option-default-soft: #5e50c8;
+  --lf-option-default-soft: #545378;
+  --lf-option-default-ink: var(--lf-text-body);
   --lf-option-gray: #d9d5f7;
-  --lf-option-gray-soft: #685bca;
+  --lf-option-gray-soft: #494a51;
+  --lf-option-gray-ink: var(--lf-text-body);
   --lf-option-brown: #f0c9ae;
-  --lf-option-brown-soft: #6b59bf;
+  --lf-option-brown-soft: #654431;
+  --lf-option-brown-ink: #f0c9ae;
   --lf-option-orange: #ffc38f;
-  --lf-option-orange-soft: #6e58ba;
+  --lf-option-orange-soft: #804318;
+  --lf-option-orange-ink: #ffc38f;
   --lf-option-yellow: #ffe08a;
-  --lf-option-yellow-soft: #6e5db9;
+  --lf-option-yellow-soft: #71560f;
+  --lf-option-yellow-ink: #ffe08a;
   --lf-option-green: #a8ebb5;
-  --lf-option-green-soft: #605fc0;
+  --lf-option-green-soft: #225a31;
+  --lf-option-green-ink: #a8ebb5;
   --lf-option-blue: #b6ddfe;
-  --lf-option-blue-soft: #625ccc;
+  --lf-option-blue-soft: #004b7a;
+  --lf-option-blue-ink: #b6ddfe;
   --lf-option-purple: #e3d2fe;
-  --lf-option-purple-soft: #695bcc;
+  --lf-option-purple-soft: #5d3270;
+  --lf-option-purple-ink: #e3d2fe;
   --lf-option-pink: #fec1f0;
-  --lf-option-pink-soft: #6e58c9;
+  --lf-option-pink-soft: #792c59;
+  --lf-option-pink-ink: #fec1f0;
   --lf-option-red: #ffb8ba;
-  --lf-option-red-soft: #6e57c1;
+  --lf-option-red-soft: #862629;
+  --lf-option-red-ink: #ffb8ba;
 }
 
 @theme inline {
   --color-option-default: var(--lf-option-default);
   --color-option-default-soft: var(--lf-option-default-soft);
+  --color-option-default-ink: var(--lf-option-default-ink);
   --color-option-gray: var(--lf-option-gray);
   --color-option-gray-soft: var(--lf-option-gray-soft);
+  --color-option-gray-ink: var(--lf-option-gray-ink);
   --color-option-brown: var(--lf-option-brown);
   --color-option-brown-soft: var(--lf-option-brown-soft);
+  --color-option-brown-ink: var(--lf-option-brown-ink);
   --color-option-orange: var(--lf-option-orange);
   --color-option-orange-soft: var(--lf-option-orange-soft);
+  --color-option-orange-ink: var(--lf-option-orange-ink);
   --color-option-yellow: var(--lf-option-yellow);
   --color-option-yellow-soft: var(--lf-option-yellow-soft);
+  --color-option-yellow-ink: var(--lf-option-yellow-ink);
   --color-option-green: var(--lf-option-green);
   --color-option-green-soft: var(--lf-option-green-soft);
+  --color-option-green-ink: var(--lf-option-green-ink);
   --color-option-blue: var(--lf-option-blue);
   --color-option-blue-soft: var(--lf-option-blue-soft);
+  --color-option-blue-ink: var(--lf-option-blue-ink);
   --color-option-purple: var(--lf-option-purple);
   --color-option-purple-soft: var(--lf-option-purple-soft);
+  --color-option-purple-ink: var(--lf-option-purple-ink);
   --color-option-pink: var(--lf-option-pink);
   --color-option-pink-soft: var(--lf-option-pink-soft);
+  --color-option-pink-ink: var(--lf-option-pink-ink);
   --color-option-red: var(--lf-option-red);
   --color-option-red-soft: var(--lf-option-red-soft);
+  --color-option-red-ink: var(--lf-option-red-ink);
 }
