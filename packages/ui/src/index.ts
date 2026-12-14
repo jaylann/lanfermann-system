@@ -463,6 +463,7 @@ export {
   FileThumb,
   type FileThumbProps,
   FileThumbSkeleton,
+  type FileThumbSkeletonProps,
 } from "./components/file-thumb/file-thumb";
 export {
   FileThumbStack,
@@ -742,6 +743,7 @@ export {
   type SearchDockOpenReason,
   type SearchDockProps,
   type SearchDockRecent,
+  type SearchDockThumb,
   type SearchDockToken,
   type SearchDockValue,
   type SearchDockWords,
