@@ -427,6 +427,13 @@ function BoardSkeleton({ label, className }: { label: string; className?: string
   );
 }
 
+/**
+ * Quiet words in a column (its count, „N weitere anzeigen“, „Neu“) take the body text on a
+ * tinted column: the muted text does not keep 4.5:1 on a hue's wash, and the body text does on
+ * the wash and on the well, so on the column's mix of the two (`tokens.test.ts`).
+ */
+const onWash = "group-data-[columns=tinted]/database:text-fg-body";
+
 type BoardColumnProps = {
   section: DatabaseSection;
   places: Place<Entry>[];
@@ -513,14 +520,18 @@ function BoardColumn({
       className={cn(
         "group/column relative flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
         "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-well",
-        "group-data-[columns=tinted]/database:before:bg-(--option-soft)",
+        // A tinted column takes half its hue's wash, so the filled chip at its head still
+        // stands out as a pill (the ground's own token: an alias would resolve on `:root`).
+        "group-data-[columns=tinted]/database:before:bg-[color-mix(in_oklab,var(--option-soft)_50%,var(--lf-well))]",
         hue,
       )}
     >
       <div role="row" className="group/header sticky top-0 z-2 rounded-t-xl">
         <div role="gridcell" className="flex min-h-11 items-center gap-2 px-3">
           <GroupName section={section} />
-          <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
+          <span className={cn("text-sm text-fg-muted tabular-nums", onWash)}>
+            {section.items.length}
+          </span>
           {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
           <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
             {can.create && (
@@ -557,7 +568,10 @@ function BoardColumn({
               <button
                 type="button"
                 onClick={onMore}
-                className="flex h-8 w-full items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className={cn(
+                  "flex h-8 w-full items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                  onWash,
+                )}
               >
                 {words.showMore(more)}
               </button>
@@ -571,7 +585,10 @@ function BoardColumn({
                 type="button"
                 data-slot="database-view-add"
                 onClick={() => setDraft({ section: section.key, index: section.items.length })}
-                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className={cn(
+                  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                  onWash,
+                )}
               >
                 <Icon icon={Add01Icon} size={14} />
                 {words.new}
