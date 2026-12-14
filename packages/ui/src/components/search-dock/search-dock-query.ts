@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from "react";
 
+import type { FileThumbProps } from "@/components/file-thumb/file-thumb";
 import type { IconSvgElement } from "@/components/icon/icon";
 
 /**
@@ -47,13 +48,28 @@ export type SearchDockFilter = {
 /** A search that was made before, as the caller keeps it (from `onSubmit`). */
 export type SearchDockRecent = SearchDockValue & { id: string };
 
+/**
+ * The picture of a suggestion (`SearchDockItem.thumb`): what a `FileThumb` needs to draw a file.
+ * Only these four fields reach the page, so a file's own record can be passed whole.
+ */
+export type SearchDockThumb = Pick<FileThumbProps, "kind" | "src" | "name" | "type">;
+
 /** Something the search found that can be gone to at once: a row of the list. */
 export type SearchDockItem = {
   value: string;
   label: string;
   /** What leads up to it, muted before the label: a folder. */
   prefix?: string;
+  /** A 16px symbol before the label: what kind of thing it is. */
   icon?: IconSvgElement;
+  /**
+   * A small picture in the symbol's place, for a file whose look tells it apart better than its
+   * name: an image's own address in `src`, the file's name and MIME type for the quiet checker
+   * under a picture that may be see-through. A file without a picture shows its kind's symbol on
+   * the well, and so does one whose picture does not load. Drawn as a `FileThumb` at 24px, which
+   * fills its square; with it, `icon` is not shown.
+   */
+  thumb?: SearchDockThumb;
   /** A quieter fact at the row's end. */
   detail?: ReactNode;
   /** What Enter does with it, shown on the row while it is highlighted: „Öffnen“. */
