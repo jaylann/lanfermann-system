@@ -14,11 +14,16 @@ import type {
 } from "./types";
 
 /**
- * The looks a `DatabaseView` can take where Justin has not chosen yet: each is a switch the
- * stories turn, side by side. What he picks becomes the default (DESIGN.md).
+ * The looks a `DatabaseView` can take: switches the stories turn, side by side, where Justin has
+ * not chosen yet, and options a page may still set where he has. What he picks becomes the
+ * default (DESIGN.md).
  */
 export type DatabaseViewLook = {
-  /** How an option's chip is drawn: a dot before the word, or the hue's soft wash. */
+  /**
+   * How an option's chip is drawn. `filled` (the default, Justin in #253): the hue's wash, the
+   * word in the hue's ink. `dot`: a quiet pill, the word in the text colour, a dot in the hue
+   * before it. `wash` is deprecated and draws `filled`.
+   */
   chips: OptionChipLook;
   /** A board's columns: a quiet well, or one tinted with its option's hue (Notion). */
   columns: "plain" | "tinted";
@@ -35,7 +40,7 @@ export type DatabaseViewLook = {
 };
 
 export const defaultLook: DatabaseViewLook = {
-  chips: "dot",
+  chips: "filled",
   columns: "plain",
   cards: "bevel",
   tilt: true,

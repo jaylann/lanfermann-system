@@ -60,7 +60,8 @@ import {
   useSearchDock,
 } from "./database-view-context";
 import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
-import { OptionChip } from "./option-chip";
+import { OptionChip, type OptionChipLook } from "./option-chip";
+import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
 import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
 
@@ -405,6 +406,7 @@ function Face({ name, src }: { name: string; src?: string }) {
 function choicesOf(
   property: DatabaseProperty,
   words: { yes: string; no: string; noValue: string },
+  look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
   if (property.type === "checkbox") {
     return [
@@ -417,7 +419,7 @@ function choicesOf(
     return [
       ...property.options.map((option) => ({
         value: option.id,
-        label: <OptionChip option={option} />,
+        label: <OptionChip option={option} look={look} />,
       })),
       empty,
     ];
@@ -444,7 +446,7 @@ function choicesOf(
  * of. Applied, each stands as a chip under the toolbar.
  */
 export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewFilter");
+  const { view, properties, updateView, look } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const filters = view.filters ?? [];
@@ -454,7 +456,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
     updateView({ filters: values.length > 0 ? [...rest, { property, values }] : rest });
   };
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={FilterHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.filter}</span>
@@ -472,7 +474,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
-                {choicesOf(property, words).map((choice) => (
+                {choicesOf(property, words, look.chips).map((choice) => (
                   <MenuCheckboxItem
                     key={String(choice.value)}
                     checked={held.includes(choice.value)}
@@ -512,7 +514,7 @@ export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortPro
   const words = messages.databaseView;
   const sort = view.sort ?? null;
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SortingIcon} size={16} />
         <span className="max-sm:sr-only">{words.sort}</span>
@@ -577,7 +579,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
     return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
   };
   return (
-    <Menu defaultOpen={defaultOpen}>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SlidersHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.options}</span>
