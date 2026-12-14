@@ -41,7 +41,7 @@ import { useLocale } from "@/locale/locale";
 
 import { useDatabaseView } from "./database-view-context";
 import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
-import { OptionChip } from "./option-chip";
+import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
 import type {
@@ -251,6 +251,7 @@ function Face({ name, src }: { name: string; src?: string }) {
 function choicesOf(
   property: DatabaseProperty,
   words: { yes: string; no: string; noValue: string },
+  look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
   if (property.type === "checkbox") {
     return [
@@ -263,7 +264,7 @@ function choicesOf(
     return [
       ...property.options.map((option) => ({
         value: option.id,
-        label: <OptionChip option={option} />,
+        label: <OptionChip option={option} look={look} />,
       })),
       empty,
     ];
@@ -290,7 +291,7 @@ function choicesOf(
  * of. Applied, each stands as a chip under the toolbar.
  */
 export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewFilter");
+  const { view, properties, updateView, look } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const filters = view.filters ?? [];
@@ -318,7 +319,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
-                {choicesOf(property, words).map((choice) => (
+                {choicesOf(property, words, look.chips).map((choice) => (
                   <MenuCheckboxItem
                     key={String(choice.value)}
                     checked={held.includes(choice.value)}

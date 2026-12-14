@@ -54,15 +54,17 @@ function Row({ look, label }: { look: OptionChipLook; label: string }) {
 }
 
 /**
- * Every hue in both looks: the quiet pill with a dot (`dot`) and the soft wash (`wash`). A
- * status shows where it stands in the ring: open, under way, done.
+ * Every hue in both looks: filled, the default (the hue's wash, the word in its ink), and the
+ * quiet pill with a dot (`dot`). A status shows where it stands in the ring: open, under way,
+ * done, drawn in the ink when filled.
  */
 export const Options: Story = {
   args: { property: STATUS, value: null },
+  parameters: { visual: { viewport: { width: 720, height: 360 } } },
   render: () => (
     <div className="flex flex-col gap-6">
+      <Row look="filled" label="Gefüllt" />
       <Row look="dot" label="Punkt" />
-      <Row look="wash" label="Fläche" />
     </div>
   ),
 };

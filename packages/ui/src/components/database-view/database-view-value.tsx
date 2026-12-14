@@ -21,7 +21,10 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
    * people as a stack of faces, for a row where the names would crowd the title.
    */
   density?: "full" | "compact";
-  /** How option chips are drawn (`OptionChipLook`). */
+  /**
+   * How option chips are drawn: `filled` (the default), the hue's wash with the word in its ink,
+   * or `dot`, the word in the text colour beside a dot in the hue (`DatabaseViewLook`'s `chips`).
+   */
   look?: OptionChipLook;
   /**
    * An address is a link (the default). `false` draws it the same, as text: for a value that
@@ -80,7 +83,7 @@ export function DatabaseViewValue({
   property,
   value,
   density = "full",
-  look = "dot",
+  look,
   link = true,
   className,
   ...props

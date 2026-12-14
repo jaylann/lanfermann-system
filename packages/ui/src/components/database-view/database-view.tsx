@@ -89,7 +89,10 @@ export type DatabaseViewProps = Omit<
   newItemValues?: Readonly<Record<string, DatabaseValue>>;
   /** Makes the id of a new record. A random one unless given. */
   createId?: () => string;
-  /** The looks still open to choice (`DatabaseViewLook`). */
+  /**
+   * The looks a page may set (`DatabaseViewLook`): `{ chips: "dot" }` for quiet option chips;
+   * the others are switches still open to choice.
+   */
   look?: Partial<DatabaseViewLook>;
   /**
    * What people may do beside changing values (`DatabaseViewAbilities`), all of it unless
