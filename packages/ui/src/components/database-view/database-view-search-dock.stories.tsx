@@ -158,7 +158,7 @@ export const Dock: Story = {
 export const Closed: Story = {
   parameters: {
     visual: {
-      target: '[data-slot="database-view-search-chip"]',
+      target: '[data-slot="database-view-search-chip-open"]',
       motion: [{ name: "raise", click: '[data-slot="database-view-search-chip"]', frames: 8 }],
     },
   },
