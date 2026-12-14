@@ -34,11 +34,17 @@
 
   position: absolute;
   pointer-events: none;
-  /* Over the six weeks of days: below the row of weekdays, which is as tall as a small control. */
-  top: calc(var(--control-sm) + var(--g) - var(--room));
+  /*
+   * Over the six weeks of days: below the row of weekdays, which is as tall as a small control.
+   * A year's months set the four `--selection-*` properties on the shape (and `--v`, the pitch
+   * of their rows, on the grid): four to a row, three rows, from the top of the grid.
+   */
+  top: var(--selection-top, calc(var(--control-sm) + var(--g) - var(--room)));
   inset-inline-start: calc(-1 * var(--room));
-  width: calc(7 * var(--u) - var(--g) + 2 * var(--room));
-  height: calc(6 * var(--u) - var(--g) + 2 * var(--room));
+  width: calc(var(--selection-columns, 7) * var(--u) - var(--g) + 2 * var(--room));
+  height: calc(
+    var(--selection-rows, 6) * var(--selection-row-pitch, var(--u)) - var(--g) + 2 * var(--room)
+  );
   /* The contact shadow follows the shape, whatever it is. */
   filter: drop-shadow(0 1px 2px var(--d-contact, var(--depth-surface-contact)));
 

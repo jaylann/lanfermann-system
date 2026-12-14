@@ -461,6 +461,7 @@ export {
   FileThumb,
   type FileThumbProps,
   FileThumbSkeleton,
+  type FileThumbSkeletonProps,
 } from "./components/file-thumb/file-thumb";
 export {
   FileThumbStack,
@@ -740,6 +741,7 @@ export {
   type SearchDockOpenReason,
   type SearchDockProps,
   type SearchDockRecent,
+  type SearchDockThumb,
   type SearchDockToken,
   type SearchDockValue,
   type SearchDockWords,
@@ -748,6 +750,8 @@ export { SearchField, type SearchFieldProps } from "./components/search-field/se
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";
 export { Section, type SectionProps } from "./components/section/section";
 export {
+  type SectionEntry,
+  type SectionGroup,
   type SectionOption,
   SectionSelect,
   type SectionSelectProps,

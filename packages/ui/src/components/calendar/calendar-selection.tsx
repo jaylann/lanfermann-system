@@ -1,10 +1,18 @@
 "use client";
 
-import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { toIsoDate } from "@/internal/iso-date";
 import {
   gridDays,
+  type GridPlace,
   type GridSizes,
   pixelPoints,
   polygonPoints,
@@ -23,14 +31,40 @@ const ROOM = 4;
 /** The shape as the three custom properties the stylesheet draws it from. */
 type Drawing = { shape: string; edge: string; start: string };
 
+/**
+ * The grid a selection is drawn over: the days of a month, or the months of a year.
+ */
+export type SelectionGrid = {
+  /** Cells to a row: 7 days, 4 months. */
+  columns: number;
+  /** The custom property a row's pitch is in: `--u` where the cells are square. */
+  rowPitch: string;
+  /** The cells, as the motion measures them when it begins. */
+  cell: string;
+  /** How the labels on the shape are laid out, as the cells are: the grid's tracks. */
+  face: string;
+  /**
+   * Where the shape stands, where it is not over a month's days: `--selection-top`,
+   * `--selection-columns`, `--selection-rows` and `--selection-row-pitch` (`calendar.css`).
+   */
+  stand?: Readonly<Record<`--selection-${string}`, string>>;
+};
+
+const DAYS: SelectionGrid = {
+  columns: 7,
+  rowPitch: "--u",
+  cell: '[data-slot="calendar-day"]',
+  face: "grid-cols-[repeat(7,var(--calendar-cell))]",
+};
+
 /** The shape at rest, in the calendar's own units: nothing measured, right on a server too. */
-function atRestDrawing({ top, first, bottom, last }: Span): Drawing {
+function atRestDrawing({ top, first, bottom, last }: Span, grid: SelectionGrid): Drawing {
   const rows = bottom - top + 1;
-  const outline = rangeOutline(first, last, rows, 0, top);
+  const outline = rangeOutline(first, last, rows, 0, top, grid.columns);
   return {
-    shape: polygonPoints(outline, ROOM),
-    edge: polygonPoints(rangeOutline(first, last, rows, 1, top), ROOM),
-    start: polygonPoints(outline.slice(0, 1), ROOM),
+    shape: polygonPoints(outline, ROOM, grid.rowPitch),
+    edge: polygonPoints(rangeOutline(first, last, rows, 1, top, grid.columns), ROOM, grid.rowPitch),
+    start: polygonPoints(outline.slice(0, 1), ROOM, grid.rowPitch),
   };
 }
 
@@ -51,13 +85,23 @@ function draw(element: HTMLElement, drawing: Drawing) {
 }
 
 /** The sizes of the grid as it stands, read once when a motion begins. */
-function measure(element: HTMLElement): GridSizes | undefined {
-  const day = element.parentElement?.querySelector<HTMLElement>('[data-slot="calendar-day"]');
+function measure(element: HTMLElement, grid: SelectionGrid): GridSizes | undefined {
+  const day = element.parentElement?.querySelector<HTMLElement>(grid.cell);
   if (!day) return undefined;
-  const cell = day.offsetWidth;
+  // The laid-out sizes, to the fraction of a pixel (a month is 57.5px wide), and without the
+  // scale of a sheet that is still growing in: `offsetWidth` rounds, a client rect is scaled.
+  const look = getComputedStyle(day);
+  const cell = Number.parseFloat(look.width);
+  const width = Number.parseFloat(getComputedStyle(element).width);
   // Seven days and six gaps make the grid; the drawing is that and its room on both sides.
-  const gap = (element.offsetWidth - 2 * ROOM - 7 * cell) / 6;
-  return { cell, gap, radius: Number.parseFloat(getComputedStyle(day).borderTopLeftRadius) || 0 };
+  const gap = (width - 2 * ROOM - grid.columns * cell) / (grid.columns - 1);
+  return {
+    cell,
+    gap,
+    radius: Number.parseFloat(look.borderTopLeftRadius) || 0,
+    height: Number.parseFloat(look.height),
+    columns: grid.columns,
+  };
 }
 
 const force = springForce(springs.seat);
@@ -73,7 +117,7 @@ const KEYS = ["top", "first", "bottom", "last"] as const;
  * What it does not do: move on the first drawing (a page that loads does not animate), or under
  * reduced motion. A selection made where there was none seats instead: it grows out of its day.
  */
-function useGlide(span: Span | undefined): RefObject<HTMLSpanElement | null> {
+function useGlide(span: Span | undefined, grid: SelectionGrid): RefObject<HTMLSpanElement | null> {
   const element = useRef<HTMLSpanElement>(null);
   const moving = useRef<Record<(typeof KEYS)[number], Moving>>(undefined);
   const drawn = useRef(false);
@@ -94,7 +138,7 @@ function useGlide(span: Span | undefined): RefObject<HTMLSpanElement | null> {
     }
     const target: Span = { top, first, bottom, last };
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const sizes = had && !still ? measure(node) : undefined;
+    const sizes = had && !still ? measure(node, grid) : undefined;
 
     if (!had || !sizes) {
       moving.current = {
@@ -103,7 +147,7 @@ function useGlide(span: Span | undefined): RefObject<HTMLSpanElement | null> {
         bottom: { value: bottom, velocity: 0 },
         last: { value: last, velocity: 0 },
       };
-      draw(node, atRestDrawing(target));
+      draw(node, atRestDrawing(target, grid));
       if (before && !had && !still) {
         // Chosen where nothing was: it seats. The transition is the stylesheet's.
         node.style.transition = "none";
@@ -129,7 +173,7 @@ function useGlide(span: Span | undefined): RefObject<HTMLSpanElement | null> {
       }
       if (arrived) {
         for (const key of KEYS) had[key] = { value: target[key], velocity: 0 };
-        draw(node, atRestDrawing(target));
+        draw(node, atRestDrawing(target, grid));
         return;
       }
       draw(
@@ -148,12 +192,13 @@ function useGlide(span: Span | undefined): RefObject<HTMLSpanElement | null> {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [top, first, bottom, last]);
+    // The grid is a constant of its calendar: it never changes under a shape.
+  }, [top, first, bottom, last, grid]);
   return element;
 }
 
 /** Today's ring where the day stands on the selection: inside, in the colour that reads there. */
-const ringOnSelection =
+export const ringOnSelection =
   "after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[calc(var(--radius-md)-3px)] after:inset-ring-[1.5px] after:inset-ring-on-accent/60";
 
 /**
@@ -183,12 +228,47 @@ export function CalendarSelection({
   today: string;
 }) {
   const place = chosen ? rangeInGrid(month, chosen.from, chosen.to) : undefined;
+  return (
+    <SelectionShape place={place} grid={DAYS}>
+      {gridDays(month).map((date) => {
+        const iso = toIsoDate(date);
+        return (
+          <span
+            key={iso}
+            className={cn(
+              "relative flex size-(--calendar-cell) items-center justify-center",
+              date.getMonth() !== month.getMonth() && "opacity-70",
+              iso === today && ["font-semibold", ringOnSelection],
+            )}
+          >
+            {date.getDate()}
+          </span>
+        );
+      })}
+    </SelectionShape>
+  );
+}
+
+/**
+ * The raised shape itself, over any grid: the days of a month (`CalendarSelection`) or the
+ * months of a year. `place` is where the selection stands in the grid; `children` is the face:
+ * the grid's labels in the colour that reads on the shape, laid out as the cells are.
+ */
+export function SelectionShape({
+  place,
+  grid,
+  children,
+}: {
+  place: GridPlace | undefined;
+  grid: SelectionGrid;
+  children: ReactNode;
+}) {
   const span = place && { ...place, bottom: place.top + place.rows - 1 };
-  const element = useGlide(span);
+  const element = useGlide(span, grid);
 
   // What React draws is the first shape only; from then on the motion owns the drawing, and a
   // style that never changes is never written again.
-  const [initial] = useState(() => span && atRestDrawing(span));
+  const [initial] = useState(() => span && atRestDrawing(span, grid));
   return (
     <span
       ref={element}
@@ -198,37 +278,29 @@ export function CalendarSelection({
       className="calendar-selection z-[1] depth-tone-accent"
       style={
         {
+          ...grid.stand,
           "--room": `${ROOM}px`,
           ...(initial && {
             "--shape": initial.shape,
             "--shape-edge": initial.edge,
             "--shape-start": initial.start,
           }),
-          // Where it grows from when it seats: the middle of its first day.
+          // Where it grows from when it seats: the middle of its first cell.
           ...(span && {
-            transformOrigin: `calc(${span.first + 0.5} * var(--u) + ${ROOM}px) calc(${span.top + 0.5} * var(--u) + ${ROOM}px)`,
+            transformOrigin: `calc(${span.first + 0.5} * var(--u) + ${ROOM}px) calc(${span.top + 0.5} * var(${grid.rowPitch}) + ${ROOM}px)`,
           }),
         } as CSSProperties
       }
     >
       <span data-layer="edge" />
       <span data-layer="face">
-        <span className="absolute top-(--room) left-(--room) grid grid-cols-[repeat(7,var(--calendar-cell))] gap-(--calendar-gap) text-control text-on-accent select-none forced-colors:text-[HighlightText]">
-          {gridDays(month).map((date) => {
-            const iso = toIsoDate(date);
-            return (
-              <span
-                key={iso}
-                className={cn(
-                  "relative flex size-(--calendar-cell) items-center justify-center",
-                  date.getMonth() !== month.getMonth() && "opacity-70",
-                  iso === today && ["font-semibold", ringOnSelection],
-                )}
-              >
-                {date.getDate()}
-              </span>
-            );
-          })}
+        <span
+          className={cn(
+            "absolute top-(--room) left-(--room) grid gap-(--calendar-gap) text-control text-on-accent select-none forced-colors:text-[HighlightText]",
+            grid.face,
+          )}
+        >
+          {children}
         </span>
       </span>
       <span data-layer="light" />

@@ -217,6 +217,38 @@ export const NotSelectable: Story = {
   ),
 };
 
+/** A photo, a see-through mark, a document and a video: what each size has to tell apart. */
+const SIZED = [FILES[0], SEE_THROUGH[0], FILES[4], FILES[7]].filter((entry) => entry !== undefined);
+
+/**
+ * The two sizes, each with its loading shape last: `md` (32px) for a row of a file list, `sm`
+ * (24px, smaller corners) for a row of one line, a suggestion in a `SearchDock` or a menu entry.
+ */
+export const Sizes: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 220 }, motion: [] } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {(["md", "sm"] as const).map((size) => (
+        <div key={size} className="flex items-center gap-4">
+          <span className="w-8 text-sm text-fg-muted">{size}</span>
+          {SIZED.map((entry) => (
+            <FileThumb
+              key={entry.id}
+              size={size}
+              selectable={false}
+              kind={kindOf(entry)}
+              src={entry.src}
+              name={entry.name}
+              type={entry.type}
+            />
+          ))}
+          <FileThumbSkeleton size={size} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 const WIDTHS = ["w-44", "w-32", "w-52", "w-36", "w-40"];
 
 /** The list while it loads: a row's picture, its name and its facts, as shapes. */

@@ -2,6 +2,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Calendar } from "./calendar";
+import { MonthCalendar } from "./month-calendar";
 
 /**
  * A page that is rendered ahead of time has no "now": Next refuses to prerender a component that
@@ -52,5 +53,40 @@ describe("a calendar rendered on a server", () => {
     const html = renderToString(<Calendar today="2026-11-14" />);
     expect(html).toContain("November 2026");
     expect(html).not.toContain("invisible");
+  });
+
+  it("shows a year of months on the year of what is chosen, without asking what day it is", () => {
+    withoutAClock();
+    const html = renderToString(
+      <MonthCalendar value={{ from: "2027-03-01", to: "2027-05-31" }} onValueChange={() => {}} />,
+    );
+    expect(html).toContain(">2027<");
+    expect(html).toContain("Apr. 2027, ausgewählt");
+    expect(html).not.toContain("invisible");
+  });
+
+  it("keeps a year of months blank when nothing says which year", () => {
+    withoutAClock();
+    const html = renderToString(
+      <MonthCalendar value={{ from: "", to: "" }} onValueChange={() => {}} />,
+    );
+    expect(html).toContain("invisible");
+  });
+
+  it("leaves out the months wholly outside the limits, not the ones they cut", () => {
+    withoutAClock();
+    const html = renderToString(
+      <MonthCalendar
+        value={{ from: "", to: "" }}
+        onValueChange={() => {}}
+        today="2026-11-14"
+        min="2026-03-15"
+        max="2026-11-14"
+      />,
+    );
+    const disabled = [...html.matchAll(/aria-label="([^"]+)"[^>]*disabled=""/g)].map(
+      (match) => match[1],
+    );
+    expect(disabled).toEqual(["Jan. 2026", "Feb. 2026", "Dez. 2026"]);
   });
 });
