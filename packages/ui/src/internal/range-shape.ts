@@ -20,6 +20,9 @@
  *
  * A quarter circle is drawn as a few short lines; at this size the eye cannot tell.
  *
+ * The same shape marks a range of months in a year's grid of four columns and three rows
+ * (`columns`, and a row pitch of its own: a month is wider than it is tall).
+ *
  * Pure data and functions: no "use client", safe to test without a browser.
  */
 import { weekdayIndex } from "@/internal/iso-date";
@@ -56,25 +59,32 @@ function bar(row: number, from: number, to: number): Corner[] {
 
 /**
  * The corners of the range, clockwise, as one or two pieces. `first` and `last` are the columns
- * (0 to 6) of its first and last day, `rows` how many weeks it touches, `top` the row of the
- * first of them.
+ * (0 to 6 in a week) of its first and last day, `rows` how many weeks it touches, `top` the row
+ * of the first of them.
  */
-function corners(first: number, last: number, rows: number, top: number): Corner[][] {
+function corners(
+  first: number,
+  last: number,
+  rows: number,
+  top: number,
+  columns: number,
+): Corner[][] {
   const bottom = top + rows - 1;
+  const edge = columns - 1;
   if (rows === 1) return [bar(top, first, last)];
   // Two weeks with no column in common: two bars.
-  if (rows === 2 && last < first) return [bar(top, first, 6), bar(bottom, 0, last)];
+  if (rows === 2 && last < first) return [bar(top, first, edge), bar(bottom, 0, last)];
 
   const outline: Corner[] = [
     { x: start(first), y: start(top), in: UP, out: RIGHT },
-    { x: end(6), y: start(top), in: RIGHT, out: DOWN },
+    { x: end(edge), y: start(top), in: RIGHT, out: DOWN },
   ];
-  if (last === 6) {
-    outline.push({ x: end(6), y: end(bottom), in: DOWN, out: LEFT });
+  if (last === edge) {
+    outline.push({ x: end(edge), y: end(bottom), in: DOWN, out: LEFT });
   } else {
     // The step at the end: in along the bottom of the week before, down to the last day.
     outline.push(
-      { x: end(6), y: end(bottom - 1), in: DOWN, out: LEFT },
+      { x: end(edge), y: end(bottom - 1), in: DOWN, out: LEFT },
       { x: end(last), y: end(bottom - 1), in: LEFT, out: DOWN },
       { x: end(last), y: end(bottom), in: DOWN, out: LEFT },
     );
@@ -126,16 +136,22 @@ function joined<P>(pieces: P[][]): P[] {
   return pieces.flatMap((piece) => [...piece, piece[0]!]);
 }
 
-/** The outline of a range at rest as points, clockwise from the top left of its first day. */
+/**
+ * The outline of a range at rest as points, clockwise from the top left of its first day.
+ * `columns` is the width of the grid: 7 days, or 4 months.
+ */
 export function rangeOutline(
   first: number,
   last: number,
   rows: number,
   grow = 0,
   top = 0,
+  columns = 7,
 ): Point[] {
   return joined(
-    corners(first, last, rows, top).map((piece) => piece.flatMap((corner) => arc(corner, grow))),
+    corners(first, last, rows, top, columns).map((piece) =>
+      piece.flatMap((corner) => arc(corner, grow)),
+    ),
   );
 }
 
@@ -144,19 +160,27 @@ const term = (factor: number, unit: string) => {
   return rounded === 0 ? "" : ` + ${rounded}${unit}`;
 };
 
-/** A length as CSS. `pad` is added to every one: the room the drawing keeps around the grid. */
-function css(value: Length, pad: number) {
+/**
+ * A length as CSS. `pad` is added to every one: the room the drawing keeps around the grid.
+ * `pitch` names the property its pitches are counted in.
+ */
+function css(value: Length, pad: number, pitch: string) {
   const sum =
-    term(value.u, "*var(--u)") +
+    term(value.u, `*var(${pitch})`) +
     term(value.g, "*var(--g)") +
     term(value.r, "*var(--r)") +
     term(value.px + pad, "px");
   return sum === "" ? "0px" : `calc(${sum.slice(3)})`;
 }
 
-/** Points as the list a `polygon()` takes. */
-export function polygonPoints(points: Point[], pad = 0): string {
-  return points.map((point) => `${css(point.x, pad)} ${css(point.y, pad)}`).join(", ");
+/**
+ * Points as the list a `polygon()` takes. Across, a pitch is `--u`; down, it is `rowPitch`,
+ * which is `--u` too where the cells are square (the days).
+ */
+export function polygonPoints(points: Point[], pad = 0, rowPitch = "--u"): string {
+  return points
+    .map((point) => `${css(point.x, pad, "--u")} ${css(point.y, pad, rowPitch)}`)
+    .join(", ");
 }
 
 /** A length in pixels, for given sizes of the units. */
@@ -168,8 +192,17 @@ export function resolve(value: Length, sizes: { u: number; g: number; r: number 
 
 /** What is chosen, as rows and columns of the grid. On the way they need not be whole numbers. */
 export type Span = { top: number; first: number; bottom: number; last: number };
-/** The sizes of a grid in pixels: a day, the gap between two, the corner. */
-export type GridSizes = { cell: number; gap: number; radius: number };
+/**
+ * The sizes of a grid in pixels: a day, the gap between two, the corner. `height` is a cell's
+ * height where it is not square (a month); `columns` the width of the grid, 7 unless given.
+ */
+export type GridSizes = {
+  cell: number;
+  gap: number;
+  radius: number;
+  height?: number;
+  columns?: number;
+};
 type Pixel = [number, number];
 
 /** A piece never gets thinner than this, in px: thinner, its corners could not be drawn. */
@@ -234,15 +267,17 @@ function rounded(corners: Pixel[], radius: number, grow: number): Pixel[] {
  */
 export function spanOutline(span: Span, sizes: GridSizes, grow = 0): Pixel[] {
   const pitch = sizes.cell + sizes.gap;
-  const width = 7 * pitch - sizes.gap;
+  const height = sizes.height ?? sizes.cell;
+  const rowPitch = height + sizes.gap;
+  const width = (sizes.columns ?? 7) * pitch - sizes.gap;
   const left = Math.min(span.first * pitch, width - THINNEST);
   const right = Math.max((span.last + 1) * pitch - sizes.gap, THINNEST);
   // The first week reaches down to the top of the next, the last week up to the bottom of the
   // one before: where the two bands overlap, both ends hold.
-  const top = span.top * pitch;
-  const firstEnds = top + pitch;
-  const lastBegins = span.bottom * pitch - sizes.gap;
-  const bottom = span.bottom * pitch + sizes.cell;
+  const top = span.top * rowPitch;
+  const firstEnds = top + rowPitch;
+  const lastBegins = span.bottom * rowPitch - sizes.gap;
+  const bottom = span.bottom * rowPitch + height;
   const round = (corners: Pixel[]) => rounded(corners, sizes.radius, grow);
 
   // One week: between the two marks.
@@ -311,4 +346,30 @@ export function rangeInGrid(
   if (begin > finish) return undefined;
   const top = Math.floor(begin / 7);
   return { first: begin % 7, last: finish % 7, top, rows: Math.floor(finish / 7) - top + 1 };
+}
+
+/** The months a year's grid shows: twelve, four to a row. */
+export const MONTH_COLUMNS = 4;
+
+/**
+ * Where a range of months stands in the grid of one year, as `rangeInGrid` says it for days:
+ * the columns of its first and last month there, the row of the first, and how many rows it
+ * touches. A range that begins before the year or goes on after it is cut at its edge.
+ * `undefined` if none of it is in that year. Months count from 0 (January) as `Date` does.
+ */
+export function monthsInGrid(
+  year: number,
+  from: { year: number; month: number },
+  to: { year: number; month: number },
+): { first: number; last: number; top: number; rows: number } | undefined {
+  const begin = Math.max(0, (from.year - year) * 12 + from.month);
+  const finish = Math.min(11, (to.year - year) * 12 + to.month);
+  if (begin > finish) return undefined;
+  const top = Math.floor(begin / MONTH_COLUMNS);
+  return {
+    first: begin % MONTH_COLUMNS,
+    last: finish % MONTH_COLUMNS,
+    top,
+    rows: Math.floor(finish / MONTH_COLUMNS) - top + 1,
+  };
 }

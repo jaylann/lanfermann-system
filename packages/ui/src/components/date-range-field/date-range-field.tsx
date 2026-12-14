@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Calendar, type DateRange } from "@/components/calendar/calendar";
+import { MonthCalendar } from "@/components/calendar/month-calendar";
 import { InputGroup } from "@/components/input-group/input-group";
 import { Popover } from "@/components/popover/popover";
 import type { FieldSize } from "@/internal/field";
@@ -23,6 +24,16 @@ import {
   splitIsoMoment,
   toIsoInterval,
 } from "@/internal/iso-date";
+import {
+  exampleMonth,
+  exampleMonthRange,
+  formatMonthRange,
+  monthNumber,
+  monthOf,
+  monthsAsDays,
+  outsideMonths,
+  parseMonthRange,
+} from "@/internal/iso-month";
 import { ListMark } from "@/internal/list-mark";
 import {
   PickerButton,
@@ -49,9 +60,21 @@ export type DateRangeFieldLabels = {
   invalid: Wording<[example: string]>;
   /** With `time`: handed "14.11., 09:00 – 16.11., 17:00", on the field's clock. */
   invalidWithTime: Wording<[example: string]>;
-  /** A day lies outside `min` and `max`. Handed the limits as the field writes them. */
+  /** With `granularity="month"`: the text is not months. Handed „Sept. – Nov. 2026“. */
+  invalidMonths: Wording<[example: string]>;
+  /** With `granularity="month"` and `range={false}`: the text is not one month. Handed „Nov. 2026“. */
+  invalidMonth: Wording<[example: string]>;
+  /** With `calendar={false}`: the text is no preset's name. Handed the first one's. */
+  invalidPreset: Wording<[example: string]>;
+  /**
+   * A day lies outside `min` and `max`. Handed the limits as the field writes them: as days, and
+   * with `granularity="month"` as months („Sept. 2026“).
+   */
   limits: Partial<DateLimitLabels>;
-  /** Names the button that opens the calendar, for assistive tech: „Kalender öffnen“. */
+  /**
+   * Names the button that opens the calendar, for assistive tech: „Kalender öffnen“; with
+   * `calendar={false}` „Zeiträume zeigen“.
+   */
   open: string;
   /** With `time`: the button that closes the sheet, „Fertig“. */
   done: string;
@@ -75,8 +98,30 @@ export type DateRangeFieldProps = Omit<
   /** The first and the last day that can be chosen, as ISO dates. */
   min?: string;
   max?: string;
-  /** Each end also takes a time of day: a booking, not only a span of days. */
+  /**
+   * Each end also takes a time of day: a booking, not only a span of days. Days only: not with
+   * `granularity="month"` or `calendar={false}`.
+   */
   time?: boolean;
+  /**
+   * What is picked: days (the default), or with `"month"` whole calendar months, from a year's
+   * grid of twelve, for a figure that is only kept per month (costs, a monthly report). The
+   * value stays a range of days, from the first day of the first month to the last day of the
+   * last; the field writes the months („Sept. 2026 – Nov. 2026“) and reads them typed („Sept. –
+   * Nov. 2026“, „11.2026“). `min` and `max` then leave out the months wholly outside them.
+   */
+  granularity?: "day" | "month";
+  /**
+   * With `granularity="month"`: whether a second press extends the month to a range of months
+   * (the default). `false` takes one month per press, for a report of one month.
+   */
+  range?: boolean;
+  /**
+   * `false` offers the `presets` alone, without a calendar: for a page that keeps a fixed set
+   * of windows and no free range. The sheet is the list, and the field says the chosen one's
+   * name and reads only names.
+   */
+  calendar?: boolean;
   /** With `time`: the clock they are written on, 24 hours (the default) or 12 with AM and PM. */
   hourCycle?: HourCycle;
   /** The size of the field, from the density. */
@@ -134,6 +179,12 @@ function settle(from: End, to: End, time: boolean): DateRange {
  * press. They are worked out from today, which the browser knows and a server does not: pass
  * `today` where the page is rendered ahead of time, so the field reads the same before and
  * after it has started.
+ *
+ * With `granularity="month"` it picks whole months, for figures kept per month (costs, a
+ * monthly report): the sheet shows a year of months, one press takes a month and a second the
+ * range up to another (`range={false}`: one month per press). With `calendar={false}` it offers
+ * the presets alone, for a page with a fixed set of windows („Letzte 24 Stunden“, 7 Tage, 30
+ * Tage) and no free range.
  */
 export function DateRangeField({
   value,
@@ -142,6 +193,9 @@ export function DateRangeField({
   min,
   max,
   time = false,
+  granularity = "day",
+  range: monthRange = true,
+  calendar = true,
   hourCycle = 24,
   size,
   className,
@@ -156,21 +210,52 @@ export function DateRangeField({
   ...props
 }: DateRangeFieldProps) {
   const { locale, messages } = useLocale();
+  const words = messages.dateRangeField;
+  const months = granularity === "month";
+  // The presets alone: the sheet is their list.
+  const alone = !calendar;
+  const withTime = time && !months && !alone;
   const limits = limitWords(labels?.limits, messages.dateField.limits);
-  const outside = (date: string) => outsideLimits(date, min, max, limits, locale);
+  const monthLimits = limitWords(labels?.limits, words.monthLimits);
+  /** Why a day cannot be chosen; with months, why its month cannot. */
+  const outside = (date: string) => {
+    if (!months) return outsideLimits(date, min, max, limits, locale);
+    const month = monthOf(date);
+    return month && outsideMonths(month, min, max, monthLimits, locale);
+  };
   const todayIso = useToday(today);
   const now = parseIsoDate(todayIso);
-  const example = time ? exampleTimedRange(locale, hourCycle) : exampleRange(locale);
-  // A preset is named in the field (Justin, 2026-11-21); a booking's times are not in a name.
-  const named = !time;
   /** What a preset is called: as `lastDays` counts it, in the field's language, or its label. */
   const nameOf = (preset: DateRangePreset) =>
-    preset.days === undefined ? preset.label : messages.dateRangeField.lastDays(preset.days);
-  /** The range as the field writes it: a preset's name, or its two ends. */
+    preset.days === undefined ? preset.label : words.lastDays(preset.days);
+  const example = alone
+    ? presets?.[0]
+      ? nameOf(presets[0])
+      : ""
+    : months
+      ? monthRange
+        ? exampleMonthRange(locale)
+        : exampleMonth(locale)
+      : withTime
+        ? exampleTimedRange(locale, hourCycle)
+        : exampleRange(locale);
+  const invalid = alone
+    ? (labels?.invalidPreset ?? words.invalidPreset)
+    : months
+      ? monthRange
+        ? (labels?.invalidMonths ?? words.invalidMonths)
+        : (labels?.invalidMonth ?? words.invalidMonth)
+      : withTime
+        ? (labels?.invalidWithTime ?? words.invalidWithTime)
+        : (labels?.invalid ?? words.invalid);
+  // A preset is named in the field (Justin, 2026-11-21); a booking's times are not in a name.
+  const named = !withTime;
+  /** The range as the field writes it: a preset's name, or its two ends (its months). */
   const showOn = (on: string) => (interval: string) => {
     const range = parseIsoInterval(interval);
     const preset = named ? presetOf(presets, range, on) : undefined;
-    return preset ? nameOf(preset) : formatRange(range, locale, hourCycle);
+    if (preset) return nameOf(preset);
+    return months ? formatMonthRange(range, locale) : formatRange(range, locale, hourCycle);
   };
   const typed = useTypedValue({
     // Inside, the range is its interval string: one value to compare and to submit.
@@ -191,18 +276,23 @@ export function DateRangeField({
         if (problem) return { problem };
         return toIsoInterval(range);
       }
+      if (alone) return { problem: worded(invalid, example) };
+      if (months) {
+        const read = parseMonthRange(text, locale, now);
+        if (!read || (!monthRange && monthNumber(read.from) !== monthNumber(read.to))) {
+          return { problem: worded(invalid, example) };
+        }
+        const days = monthsAsDays(read.from, read.to);
+        const problem = outside(days.from) ?? outside(days.to);
+        if (problem) return { problem };
+        return toIsoInterval(days);
+      }
       const day = parseMoment(text, locale, now);
       const read = parseRange(text, locale, now) ?? (day && { from: day, to: day });
-      if (!read) {
-        return {
-          problem: time
-            ? worded(labels?.invalidWithTime ?? messages.dateRangeField.invalidWithTime, example)
-            : worded(labels?.invalid ?? messages.dateRangeField.invalid, example),
-        };
-      }
+      if (!read) return { problem: worded(invalid, example) };
       const problem = outside(read.from.date) ?? outside(read.to.date);
       if (problem) return { problem };
-      return toIsoInterval(settle(read.from, read.to, time));
+      return toIsoInterval(settle(read.from, read.to, withTime));
     },
   });
   const picker = usePickerSheet({ disabled, readOnly: props.readOnly });
@@ -240,7 +330,7 @@ export function DateRangeField({
     const days = preset.range(todayIso);
     typed.set(
       toIsoInterval(
-        settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, time),
+        settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, withTime),
       ),
     );
     picker.close();
@@ -254,8 +344,9 @@ export function DateRangeField({
   const presetList = presets && presets.length > 0 && (
     <PresetList
       presets={presets}
+      alone={alone}
       chosen={chosen}
-      label={presetsLabel ?? messages.dateRangeField.presets}
+      label={presetsLabel ?? words.presets}
       nameOf={nameOf}
       unavailable={unavailable}
       onPick={pick}
@@ -266,7 +357,7 @@ export function DateRangeField({
     <Popover open={picker.open} onOpenChange={picker.onOpenChange}>
       <InputGroup ref={setAnchor} data-slot="date-range-field" size={size} className={className}>
         <TypedInput
-          placeholder={messages.dateField.example(example)}
+          placeholder={example ? messages.dateField.example(example) : undefined}
           text={typed.text}
           onTextChange={typed.setText}
           onCommit={typed.commit}
@@ -278,38 +369,53 @@ export function DateRangeField({
           {...picker.inputHandlers({ onPointerUp, onKeyDown, onBlur })}
           data-slot="date-range-field-input"
         />
-        <PickerButton size={size} disabled={disabled || props.readOnly} label={labels?.open} />
+        <PickerButton
+          size={size}
+          // The presets alone, and none given: there is nothing to open.
+          disabled={disabled || props.readOnly || (alone && !presetList)}
+          label={labels?.open ?? (alone ? words.openPresets : undefined)}
+        />
       </InputGroup>
-      <PickerSheet
-        picker={picker}
-        label={messages.dateRangeField.sheet}
-        done={time}
-        doneLabel={labels?.done}
-      >
+      <PickerSheet picker={picker} label={words.sheet} done={withTime} doneLabel={labels?.done}>
         <div className="flex flex-col gap-3 sm:flex-row">
           {presetList}
-          <Calendar
-            mode="range"
-            value={{ from: from?.date ?? "", to: to?.date ?? "" }}
-            min={min}
-            max={max}
-            today={today}
-            onValueChange={(days) => {
-              typed.set(
-                toIsoInterval(
-                  settle(
-                    { date: days.from, time: clock.from },
-                    { date: days.to, time: clock.to },
-                    time,
+          {alone ? null : months ? (
+            <MonthCalendar
+              value={{ from: from?.date ?? "", to: to?.date ?? "" }}
+              range={monthRange}
+              min={min}
+              max={max}
+              today={today}
+              onValueChange={(days, done) => {
+                typed.set(toIsoInterval(days));
+                // A month waits for a second press, which makes the range and is the answer.
+                if (done) picker.close();
+              }}
+            />
+          ) : (
+            <Calendar
+              mode="range"
+              value={{ from: from?.date ?? "", to: to?.date ?? "" }}
+              min={min}
+              max={max}
+              today={today}
+              onValueChange={(days) => {
+                typed.set(
+                  toIsoInterval(
+                    settle(
+                      { date: days.from, time: clock.from },
+                      { date: days.to, time: clock.to },
+                      withTime,
+                    ),
                   ),
-                ),
-              );
-              // Two days are the whole answer; with times there is more to set.
-              if (!time) picker.close();
-            }}
-          />
+                );
+                // Two days are the whole answer; with times there is more to set.
+                if (!withTime) picker.close();
+              }}
+            />
+          )}
         </div>
-        {time && (
+        {withTime && (
           <div className={pickerRow}>
             <PickerTime
               label={messages.dateRangeField.from}
@@ -342,6 +448,7 @@ export function DateRangeField({
  */
 function PresetList({
   presets,
+  alone,
   chosen,
   label,
   nameOf,
@@ -349,6 +456,8 @@ function PresetList({
   onPick,
 }: {
   presets: readonly DateRangePreset[];
+  /** Without a calendar beside it: no hairline, and at least as wide as the field. */
+  alone: boolean;
   chosen: DateRangePreset | undefined;
   label: string;
   nameOf: (preset: DateRangePreset) => string;
@@ -360,7 +469,13 @@ function PresetList({
       role="group"
       aria-label={label}
       data-slot="date-range-field-presets"
-      className="flex flex-col gap-0.5 border-b border-hairline pb-3 sm:w-40 sm:border-r sm:border-b-0 sm:pr-3 sm:pb-0"
+      className={cn(
+        "flex flex-col gap-0.5",
+        alone
+          ? // The sheet's padding is taken off the field's width.
+            "min-w-[calc(var(--anchor-width)-1.5rem)]"
+          : "border-b border-hairline pb-3 sm:w-40 sm:border-r sm:border-b-0 sm:pr-3 sm:pb-0",
+      )}
     >
       {presets.map((preset) => {
         const on = preset === chosen;

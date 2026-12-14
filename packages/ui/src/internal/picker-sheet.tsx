@@ -74,8 +74,15 @@ export type PickerSheetState = {
   back: HTMLElement | boolean;
 };
 
+/**
+ * What the focus goes to in the sheet: the day the calendar's keys start from, else the month a
+ * grid of months starts from, else the chosen preset where the presets stand alone.
+ */
 const chosenDay = (sheet: HTMLElement | null) =>
-  sheet?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ?? null;
+  sheet?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ??
+  sheet?.querySelector<HTMLElement>('[data-slot="calendar-month"][tabindex="0"]') ??
+  sheet?.querySelector<HTMLElement>('[data-slot="date-range-field-preset"][aria-pressed="true"]') ??
+  null;
 
 const within = (node: EventTarget | null, part: HTMLElement | null) =>
   node instanceof Node && part?.contains(node) === true;

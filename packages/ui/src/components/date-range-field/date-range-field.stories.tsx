@@ -6,7 +6,7 @@ import type { DateRange } from "@/components/calendar/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 import { LocaleProvider } from "@/locale/locale";
 
-import { DateRangeField } from "./date-range-field";
+import { DateRangeField, type DateRangeFieldProps } from "./date-range-field";
 import { lastDays } from "./presets";
 
 const meta = {
@@ -665,6 +665,321 @@ export const KeyboardOwnWords: Story = {
       await userEvent.type(input, "28.12. – 3.1.2027{Enter}");
       await waitFor(() => expect(canvas.getByText("Dieses Jahr endet am 31.12.")).toBeVisible());
       await expect(canvas.getByRole("button", { name: "Kalender zeigen" })).toBeVisible();
+    });
+  },
+};
+
+/**
+ * With `granularity="month"`: whole months, for costs that are only kept per month. The value
+ * is still a range of days, from the 1st of September to the 30th of November.
+ */
+export const Months: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 170 } } },
+  render: (args) => <MonthsField {...args} />,
+};
+
+function MonthsField(args: DateRangeFieldProps) {
+  return (
+    <Field className="w-72">
+      <FieldLabel>Abrechnungszeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        granularity="month"
+        min="2025-06-15"
+        max="2026-11-14"
+        defaultValue={{ from: "2026-09-01", to: "2026-11-30" }}
+      />
+      <FieldDescription>Kosten werden je Kalendermonat abgerechnet.</FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * The year of months, open: the range is the calendar's raised shape over them, this month
+ * wears the ring, and the months past `max` cannot be chosen.
+ */
+export const MonthsOpen: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 300 },
+      clip: "viewport",
+      motion: [{ name: "open", click: '[data-slot="input-group-button"]', frames: 8 }],
+    },
+  },
+  render: (args) => (
+    <Opened>
+      <MonthsField {...args} />
+    </Opened>
+  ),
+};
+
+const windows = [lastDays(7), lastDays(30), lastDays(90)];
+
+/**
+ * With `calendar={false}`: the presets alone, for a page that keeps a fixed set of windows and
+ * no free range. The field says the chosen one's name.
+ */
+export const PresetsOnly: Story = {
+  render: (args) => <WindowsField {...args} />,
+};
+
+function WindowsField(args: DateRangeFieldProps) {
+  return (
+    <Field className="w-72">
+      <FieldLabel>Zeitfenster</FieldLabel>
+      <DateRangeField
+        {...args}
+        calendar={false}
+        presets={windows}
+        defaultValue={{ from: "2026-10-16", to: "2026-11-14" }}
+      />
+    </Field>
+  );
+}
+
+/** The list alone, as wide as the field, the disc by the window the range is. */
+export const PresetsOnlyOpen: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 240 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <WindowsField {...args} />
+    </Opened>
+  ),
+};
+
+function ReportedMonths({ range = true }: { range?: boolean }) {
+  const [value, setValue] = useState<DateRange>({ from: "2026-09-01", to: "2026-11-30" });
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Monate</FieldLabel>
+      <DateRangeField
+        granularity="month"
+        range={range}
+        value={value}
+        onValueChange={setValue}
+        today="2026-11-14"
+        min="2025-06-15"
+        max="2026-11-14"
+      />
+      <FieldError />
+      <FieldDescription>
+        Wert: <span data-testid="value">{iso(value)}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+const focusedName = () => document.activeElement?.getAttribute("aria-label");
+
+/**
+ * As a test: months are written and typed as months and reported as whole days; in the grid the
+ * arrows move across the months and into the next year, Enter picks a month and a second Enter
+ * the range, the months past the limits are passed over, and Escape after one press keeps that
+ * month.
+ */
+export const KeyboardMonths: Story = {
+  render: () => <ReportedMonths />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Monate");
+    const value = canvas.getByTestId("value");
+
+    await step("The months are shown; typed months are read as whole days", async () => {
+      await expect(input).toHaveValue("Sept. 2026 – Nov. 2026");
+      await userEvent.clear(input);
+      await userEvent.type(input, "Okt. – Dez. 2025{Enter}");
+      await expect(input).toHaveValue("Okt. 2025 – Dez. 2025");
+      await expect(value).toHaveTextContent("2025-10-01/2025-12-31");
+    });
+
+    await step("A month past the limits and what is no month are flagged", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "Dez. 2026{Enter}");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await waitFor(() =>
+        expect(
+          canvas.getByText("Wähle einen Monat zwischen Juni 2025 und Nov. 2026."),
+        ).toBeVisible(),
+      );
+      await userEvent.clear(input);
+      await userEvent.type(input, "nächste Woche{Enter}");
+      await waitFor(() =>
+        expect(
+          canvas.getByText(
+            "Gib einen Monat oder einen Zeitraum aus Monaten ein, zum Beispiel Sept. – Nov. 2026.",
+          ),
+        ).toBeVisible(),
+      );
+      await userEvent.clear(input);
+      await userEvent.type(input, "9.2026 bis 11.2026{Enter}");
+      await expect(value).toHaveTextContent("2026-09-01/2026-11-30");
+    });
+
+    await step("The keys start on the first chosen month and go round the grid", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() => expect(within(sheet).getByRole("grid", { name: "2026" })).toBeVisible());
+      await waitFor(() => expect(focusedName()).toBe("Sept. 2026, ausgewählt"));
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(focusedName()).toBe("Okt. 2026, ausgewählt");
+      // Below October is February of the next year, past `max`: the keys stay.
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(focusedName()).toBe("Okt. 2026, ausgewählt");
+      await userEvent.keyboard("{ArrowUp}{End}");
+      await expect(focusedName()).toBe("Aug. 2026");
+      await userEvent.keyboard("{Home}");
+      await expect(focusedName()).toBe("Mai 2026");
+    });
+
+    await step("Enter picks a month; Page Up goes a year back; Enter makes the range", async () => {
+      await userEvent.keyboard("{ArrowRight}{Enter}");
+      await expect(value).toHaveTextContent("2026-06-01/2026-06-30");
+      await expect(input).toHaveValue("Juni 2026");
+      await expect(screen.getByRole("dialog", { name: "Zeitraum wählen" })).toHaveAttribute(
+        "data-open",
+      );
+      await userEvent.keyboard("{PageUp}");
+      await expect(focusedName()).toBe("Juni 2025, ausgewählt");
+      await expect(screen.getByRole("grid", { name: "2025" })).toBeVisible();
+      // Before June 2025 everything lies before `min`.
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect(focusedName()).toBe("Juni 2025, ausgewählt");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Juni 2025 – Juni 2026");
+      await expect(value).toHaveTextContent("2025-06-01/2026-06-30");
+    });
+
+    await step("The year keys turn the year; two presses make a range", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      // It opens on the year the range starts in, and there is no year before it to go to.
+      await waitFor(() => expect(within(sheet).getByRole("grid", { name: "2025" })).toBeVisible());
+      await expect(within(sheet).getByRole("button", { name: "Vorheriges Jahr" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await userEvent.click(within(sheet).getByRole("button", { name: "Nächstes Jahr" }));
+      await waitFor(() => expect(within(sheet).getByRole("grid", { name: "2026" })).toBeVisible());
+      await expect(within(sheet).getByRole("button", { name: "Nächstes Jahr" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await userEvent.click(within(sheet).getByRole("button", { name: /^März 2026/ }));
+      await userEvent.click(within(sheet).getByRole("button", { name: /^Jan\. 2026/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(value).toHaveTextContent("2026-01-01/2026-03-31");
+    });
+
+    await step("One press and Escape keep that month", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(within(sheet).getByRole("button", { name: /^Dez\. 2026/ })).toBeDisabled();
+      await userEvent.click(within(sheet).getByRole("button", { name: /^Juli 2026/ }));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Juli 2026");
+      await expect(value).toHaveTextContent("2026-07-01/2026-07-31");
+    });
+  },
+};
+
+/** As a test, with `range={false}`: one press takes one month and closes; a range is flagged. */
+export const KeyboardOneMonth: Story = {
+  render: () => <ReportedMonths range={false} />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Monate");
+    const value = canvas.getByTestId("value");
+
+    await step("One press is the answer", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(within(sheet).getByRole("grid", { name: "2026" })).not.toHaveAttribute(
+        "aria-multiselectable",
+      );
+      await userEvent.click(within(sheet).getByRole("button", { name: /^Apr\. 2026/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Apr. 2026");
+      await expect(value).toHaveTextContent("2026-04-01/2026-04-30");
+    });
+
+    await step("A range typed is not one month", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "Sept. – Nov. 2026{Enter}");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await waitFor(() =>
+        expect(canvas.getByText("Gib einen Monat ein, zum Beispiel Nov. 2026.")).toBeVisible(),
+      );
+      await userEvent.clear(input);
+      await userEvent.type(input, "august{Enter}");
+      await expect(input).toHaveValue("Aug. 2026");
+      await expect(value).toHaveTextContent("2026-08-01/2026-08-31");
+    });
+  },
+};
+
+function ReportedWindows() {
+  const [value, setValue] = useState<DateRange>({ from: "", to: "" });
+  return (
+    <Field className="w-72">
+      <FieldLabel>Zeitfenster</FieldLabel>
+      <DateRangeField
+        calendar={false}
+        presets={windows}
+        value={value}
+        onValueChange={setValue}
+        today="2026-11-14"
+      />
+      <FieldError />
+      <FieldDescription>
+        Wert: <span data-testid="value">{iso(value)}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * As a test, with `calendar={false}`: the key opens the list alone, a preset is taken with one
+ * press and named, the focus goes to the chosen one, and only a preset's name is read.
+ */
+export const KeyboardPresetsOnly: Story = {
+  render: () => <ReportedWindows />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitfenster");
+    const value = canvas.getByTestId("value");
+
+    await step("The list stands alone; a preset is taken and named", async () => {
+      await expect(input).toHaveAttribute("placeholder", "z. B. Letzte 7 Tage");
+      await userEvent.click(canvas.getByRole("button", { name: "Zeiträume zeigen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(within(sheet).queryByRole("grid")).toBeNull();
+      await userEvent.click(within(sheet).getByRole("button", { name: "Letzte 30 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(input).toHaveValue("Letzte 30 Tage");
+      await expect(value).toHaveTextContent("2026-10-16/2026-11-14");
+    });
+
+    await step("Opened again, the focus is on the chosen preset", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Zeiträume zeigen" }));
+      await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 30 Tage"));
+      await expect(document.activeElement).toHaveAttribute("aria-pressed", "true");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("A preset's name is read; dates are not", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "letzte 90 tage{Enter}");
+      await expect(value).toHaveTextContent("2026-08-17/2026-11-14");
+      await userEvent.clear(input);
+      await userEvent.type(input, "1.-12.11.{Enter}");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(value).toHaveTextContent("leer");
+      await waitFor(() =>
+        expect(
+          canvas.getByText("Wähle einen Zeitraum aus der Liste, zum Beispiel Letzte 7 Tage."),
+        ).toBeVisible(),
+      );
     });
   },
 };
