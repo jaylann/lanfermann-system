@@ -18,6 +18,26 @@ describe("an editable name in a language of its own", () => {
     expect(tagOf(html, "editable-name")).not.toContain("lang=");
   });
 
+  it("names the field from an element outside it, in the page's language", () => {
+    const html = renderToStaticMarkup(
+      <EditableName value="Treppe ölen" editing onEditingChange={noop} onRename={noop} lang="de" />,
+    );
+    const field = tagOf(html, "editable-name-field");
+    expect(field).not.toContain("aria-label=");
+    const id = /aria-labelledby="([^"]+)"/.exec(field)?.[1];
+    expect(html).toMatch(new RegExp(`<span id="${id}" hidden="">Name</span>`));
+  });
+
+  it("leaves a cleared field, which shows the placeholder, in the page's language", () => {
+    const props = { value: "", onEditingChange: noop, onRename: noop, lang: "de", editing: true };
+    for (const multiline of [false, true]) {
+      const html = renderToStaticMarkup(
+        <EditableName {...props} multiline={multiline} allowEmpty placeholder="Add title" />,
+      );
+      expect(html).not.toContain("lang=");
+    }
+  });
+
   it("puts it on the textbox of a name that wraps, and on its text at rest", () => {
     const props = { value: "Treppe ölen", onEditingChange: noop, onRename: noop, lang: "de" };
     const open = renderToStaticMarkup(<EditableName {...props} editing multiline />);

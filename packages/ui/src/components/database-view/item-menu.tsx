@@ -47,7 +47,7 @@ export function useItemActions(id: string) {
         const section = sections.find((entry) => entry.items.some((other) => other.id === target));
         const ids = section?.items.map((other) => other.id) ?? [];
         // The copy takes every value of the original and stands right after it.
-        state.create(item.title, null, ids, ids.indexOf(target) + 1, item);
+        state.create(item.title, null, ids, ids.indexOf(target) + 1, item.values, item.titleLang);
       }
     },
     /** Puts the records into another group at its top (a board's column), or takes them out. */

@@ -160,8 +160,9 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
   /**
    * The language of the name, as a BCP 47 tag („de“), where it may differ from the page's: a
    * title written before the app changed its language. It goes on the name and on the field
-   * that changes it (so input methods follow it), not around them: the reason a name is
-   * refused and the placeholder are the page's words.
+   * that changes it (so input methods follow it), not around them: the field's own name, the
+   * reason a name is refused and the placeholder are the page's words. A cleared field, which
+   * shows the placeholder, takes no `lang` until something is typed.
    */
   lang?: string;
 };
@@ -208,9 +209,21 @@ export function EditableName({
   // What had the focus before the change began (the tile, the key that began it).
   const before = useRef<Element | null>(null);
   const reasonId = useId();
+  const nameId = useId();
   const [draft, setDraft] = useState(value);
   const [reason, setReason] = useState<ReactNode>(null);
   const [busy, setBusy] = useState(false);
+  const fieldName = label ?? messages.editableName.label;
+  // A field in the name's language is named from outside it: its own name is the page's word.
+  const naming = lang === undefined ? { "aria-label": fieldName } : { "aria-labelledby": nameId };
+  const nameNode =
+    lang === undefined ? null : (
+      <span id={nameId} hidden>
+        {fieldName}
+      </span>
+    );
+  // Empty, the field shows the placeholder, which is the page's word.
+  const fieldLang = draft === "" ? undefined : lang;
   // The text a name that wraps opened with. It is rendered once: while it is typed the text is
   // the browser's, and a render that wrote it again would take the caret with it.
   const [opened, setOpened] = useState(value);
@@ -327,8 +340,8 @@ export function EditableName({
                 key="open"
                 ref={lines}
                 role="textbox"
-                lang={lang}
-                aria-label={label ?? messages.editableName.label}
+                lang={fieldLang}
+                {...naming}
                 aria-placeholder={placeholder}
                 aria-invalid={reason !== null ? true : undefined}
                 aria-describedby={reason !== null ? reasonId : undefined}
@@ -402,6 +415,7 @@ export function EditableName({
             ))
           )}
         </span>
+        {editing && nameNode}
         {editing && refusal}
       </span>
     );
@@ -429,8 +443,8 @@ export function EditableName({
       <input
         ref={field}
         value={draft}
-        lang={lang}
-        aria-label={label ?? messages.editableName.label}
+        lang={fieldLang}
+        {...naming}
         aria-invalid={reason !== null ? true : undefined}
         aria-describedby={reason !== null ? reasonId : undefined}
         aria-busy={busy ? true : undefined}
@@ -474,6 +488,7 @@ export function EditableName({
           refusedLine,
         )}
       />
+      {nameNode}
       {refusal}
     </span>
   );

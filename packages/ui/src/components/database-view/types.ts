@@ -134,8 +134,9 @@ export type DatabaseItem = {
    * that draws the title and on the field that renames it, so a screen reader pronounces it in
    * its own language. Given, it is set even where it equals the page's (which a server render
    * cannot know), and that is harmless. Only the title: the values are options, dates and
-   * numbers in the page's language. A renamed title keeps it; a page that knows better sends a
-   * new one with the record.
+   * numbers in the page's language, and so are the sentences that quote the title (an
+   * announced move, the details' name). A renamed title keeps it, and so does a duplicate; a
+   * page that knows better sends a new one with the record.
    */
   titleLang?: string;
   /** A symbol before the title (a 16px `Icon`, an emoji). */

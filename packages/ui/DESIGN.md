@@ -1735,7 +1735,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   the app turned English, hub#1338): it is set as `lang` on every element that draws the title
   (the row's, the card's and its carried copy's, the details' heading) and on the field that
   renames it, and a row or a card is named by its title element, so a screen reader speaks it
-  in that language. Only the title: values are the page's words. The look does not change.
+  in that language. Only the title: values are the page's words, and so are sentences that
+  quote a title (a move announced, the details' name, a row's name while it is renamed). The
+  look does not change.
 - **Hooks**: these are the hooks a page calls itself, beside the ones named with their parts above
   (`useTheme`, `useShortcut` and `useShortcuts`, `useActivity`, `useSelection`, `useDropTarget` and
   `useItemDrag`, `useToasterLift`, `useDatabaseView`). `useNow(every, from)` is the page's clock

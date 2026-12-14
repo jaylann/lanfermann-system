@@ -85,15 +85,16 @@ export type DatabaseViewState = {
   commit: (change: DatabaseChange) => void;
   /**
    * Makes a record with a title in a group, at a place among its records, and returns its id.
-   * It starts with the group's values, or with `copied`'s (a duplicate, which also keeps the
-   * title's language).
+   * It starts with the group's values, or with `copied` (a duplicate). `titleLang` is the
+   * title's language, which a duplicate keeps.
    */
   create: (
     title: string,
     group: DatabaseGroup | null,
     sectionIds: readonly string[],
     index: number,
-    copied?: Pick<DatabaseItem, "values" | "titleLang">,
+    copied?: DatabaseItem["values"],
+    titleLang?: string,
   ) => string;
   /** Opens a record (`onOpen`); `null` where the page opens nothing. */
   open: ((id: string) => void) | null;

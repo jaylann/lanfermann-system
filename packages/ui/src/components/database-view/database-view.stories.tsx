@@ -1209,7 +1209,8 @@ export const ReadOnlyKeys: Story = {
 /**
  * An English page that kept its older German records (hub#1338): those carry `titleLang: "de"`,
  * the one written since does not. The German titles are spoken in German; nothing looks
- * different.
+ * different. That one English title is the point of the story, the exception to German sample
+ * copy.
  */
 const MIXED_LANGUAGES: DatabaseItem[] = ITEMS.map((item) =>
   item.id === "a1" ? { ...item, title: "Oak dining table, 2.40 m" } : { ...item, titleLang: "de" },
