@@ -28,6 +28,7 @@ import { useDatabaseView } from "./database-view-context";
 import { DatabaseViewValue, formatValueNumber, hostOf, showsValue } from "./database-view-value";
 import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
+import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
@@ -237,7 +238,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
             ),
           }));
     return (
-      <Menu>
+      <Menu {...nonModal}>
         <MenuTrigger
           data-slot="database-view-property"
           className={keyClass}

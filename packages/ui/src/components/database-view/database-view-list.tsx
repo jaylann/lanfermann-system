@@ -55,7 +55,7 @@ import {
   shownProperties,
   stepTarget,
 } from "./model";
-import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import type { DatabaseItem, DatabaseProperty, DatabaseSort } from "./types";
@@ -514,7 +514,7 @@ function ListGroup({
                   <Icon icon={Add01Icon} size={16} />
                 </Button>
               )}
-              <Menu>
+              <Menu {...nonModal}>
                 <MenuTrigger
                   render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
                 >
@@ -717,7 +717,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
           </div>
         ))}
         <div role="gridcell" className="flex items-center ps-2">
-          <Menu {...menu}>
+          <Menu {...menu} {...nonModal}>
             <MenuTrigger
               render={
                 <Button
@@ -870,7 +870,7 @@ function HeaderCell({
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
       className={cn("flex min-w-0", className)}
     >
-      <Menu defaultOpen={defaultOpen}>
+      <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger
           render={
             <button
