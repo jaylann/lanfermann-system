@@ -54,7 +54,7 @@ import {
   ItemMark,
   nonModal,
   sectionName,
-  UnreadMark,
+  UnreadDot,
   UnreadWord,
   useViewSelection,
 } from "./parts";
@@ -110,9 +110,19 @@ export function CardBody({
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-start gap-2 pe-6">
-        {/* Centred on the title's first line. */}
-        <UnreadMark unread={item.unread === true} className="-me-0.5 h-lh text-control" />
+      <div className="relative flex min-w-0 items-start gap-2 pe-6">
+        {/* In the card's padding, centred on the title's first line: no title is pushed in. */}
+        {item.unread === true && (
+          <span
+            aria-hidden
+            data-slot="database-view-unread"
+            data-unread=""
+            // 9px out from the title: the dot's middle in the middle of the card's 12px padding.
+            className="absolute -start-2.25 top-0 flex h-lh items-center text-control"
+          >
+            <UnreadDot />
+          </span>
+        )}
         {item.icon !== undefined && (
           <span aria-hidden className="mt-0.5 flex shrink-0 text-fg-muted">
             {item.icon}

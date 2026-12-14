@@ -73,8 +73,14 @@ export type DatabaseViewProps = Omit<
   view?: string;
   defaultView?: string;
   onViewChange?: (id: string) => void;
-  /** The chosen records' ids, where the page keeps them (with `onSelectedChange`). */
+  /**
+   * The chosen records' ids, where the page keeps them (with `onSelectedChange`). Ids that are
+   * not among the records count as not chosen, without a call to `onSelectedChange`: a record the
+   * page takes away (archived) drops out of what is chosen, and one that comes back (an undo) is
+   * chosen again.
+   */
   selected?: readonly string[];
+  /** The chosen records' ids at first, where the view keeps them; the same rule as `selected`. */
   defaultSelected?: readonly string[];
   onSelectedChange?: (ids: string[]) => void;
   /** What is typed into the search, where the page keeps it (with `onQueryChange`). */
@@ -107,14 +113,17 @@ export type DatabaseViewProps = Omit<
    * before the view's own (open, rename, duplicate, delete), with a line between. `ids` are the
    * records the menu is about: the one it was opened on, or every chosen one where it was opened
    * on one of them. Write them as `MenuItem`s (they close the menu when pressed), with
-   * `shortcut` for a key the page binds itself.
+   * `shortcut` for a key the page binds itself. Return `null` where there are none for these
+   * records (an empty fragment counts as none as well).
    */
   itemMenu?: (ids: string[]) => ReactNode;
   /**
    * The page's actions on a record, as data (`DatabaseRowAction`): keys at a row's end under the
    * pointer or the keyboard's focus, entries at the top of its menus (on a touch screen the only
    * way to them), and single letters on a focused row. One or two, the most frequent: an inbox's
-   * „Als gelesen markieren“ and „Archivieren“.
+   * „Als gelesen markieren“ and „Archivieren“. With several records chosen, a menu or a letter
+   * offers the actions of the record it is on and hands each the ids of all that are chosen
+   * (`DatabaseRowAction.onAction`).
    */
   rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The toolbar, the views, the bar of what is chosen. */

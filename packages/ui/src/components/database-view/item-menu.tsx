@@ -6,6 +6,7 @@ import {
   PencilEdit02Icon,
   SidebarRight01Icon,
 } from "@hugeicons/core-free-icons";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 
 import {
   MenuCheckboxItem,
@@ -69,6 +70,18 @@ export function useItemActions(id: string) {
   };
 }
 
+/**
+ * Whether what a page gave for a menu holds anything: not `null`, `false`, nor a fragment (or a
+ * list) of only those, which would leave its line standing alone.
+ */
+export function holdsEntries(node: ReactNode): boolean {
+  return Children.toArray(node).some((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? holdsEntries(child.props.children)
+      : true,
+  );
+}
+
 export type ItemMenuEntriesProps = {
   /** The record the menu is about. */
   id: string;
@@ -101,9 +114,7 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
   const held = item && groupProperty ? valuesOf(item.values[groupProperty.id]) : [];
   const pageActions = item ? rowActions(item) : [];
   const pageEntries = itemMenu?.(actions.targets);
-  const fromPage =
-    pageActions.length > 0 ||
-    (pageEntries !== undefined && pageEntries !== null && pageEntries !== false);
+  const fromPage = pageActions.length > 0 || holdsEntries(pageEntries);
   const ownAbove =
     (open !== null && single) || (single && can.rename) || groupChoices.length > 0 || can.duplicate;
   return (

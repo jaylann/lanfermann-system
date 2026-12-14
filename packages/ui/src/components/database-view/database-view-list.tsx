@@ -639,7 +639,8 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
               <PropertyEditor item={item} property={property} place="row" />
             </div>
           ))}
-          <div className="flex items-center gap-0.5 ps-2">
+          {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
+          <div className="flex items-center justify-end gap-0.5 ps-2">
             <RowActionKeys item={item} />
             <Menu {...menu} {...nonModal}>
               <MenuTrigger
@@ -649,7 +650,7 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
                     size="sm"
                     iconOnly
                     aria-label={words.more}
-                    className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                    className="opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
                   />
                 }
               >

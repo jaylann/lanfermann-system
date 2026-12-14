@@ -105,6 +105,9 @@ const MESSAGES: DatabaseItem[] = [
   message("m7", "Hausverwaltung Kern", "mail", "Haustür in der Gartenstraße", "2026-12-09", false),
 ];
 
+/** Kept for good (the property manager's thread): it can be marked, but not archived. */
+const KEPT = new Set(["m7"]);
+
 /** What the page was asked to do, by action and records, for the tests. */
 const acted = fn<(action: string, ids: string[]) => void>();
 
@@ -142,16 +145,22 @@ function Inbox({ view = "eingang", defaultSelected, menuOn }: InboxProps) {
             mark(ids, true);
           },
         },
-    {
-      id: "archive",
-      label: "Archivieren",
-      icon: Archive02Icon,
-      shortcut: "e",
-      onAction: (ids) => {
-        acted("archive", ids);
-        setItems((old) => old.filter((entry) => !ids.includes(entry.id)));
-      },
-    },
+    ...(KEPT.has(item.id)
+      ? []
+      : [
+          {
+            id: "archive",
+            label: "Archivieren",
+            icon: Archive02Icon,
+            shortcut: "e",
+            onAction: (ids: string[]) => {
+              acted("archive", ids);
+              // Every chosen id comes, a kept one among them too: it stays.
+              const gone = ids.filter((id) => !KEPT.has(id));
+              setItems((old) => old.filter((entry) => !gone.includes(entry.id)));
+            },
+          },
+        ]),
   ];
 
   useEffect(() => {
@@ -198,7 +207,8 @@ function Inbox({ view = "eingang", defaultSelected, menuOn }: InboxProps) {
 
 /**
  * Unread messages: the title in medium weight after a dot in the accent; read ones in regular
- * weight, the dot's place kept. Under the pointer a row shows its quick keys before ⋯.
+ * weight, the dot's place kept. Under the pointer a row shows its quick keys before ⋯; the last
+ * one, which is kept, has one key only, and its ⋯ stands where every other row's does.
  */
 export const List: Story = {
   parameters: { visual: { target: '[data-selection-item="m2"]' } },
@@ -239,6 +249,16 @@ export const Keyboard: Story = {
     await step("an unread row says so before its name", async () => {
       await expect(canvas.getByRole("row", { name: "Ungelesen, Maria Huber" })).toBeVisible();
       await expect(canvas.getByRole("row", { name: "Paul Brandt" })).toBeVisible();
+    });
+    await step("⋯ stands at one x in a row with two keys and in one with one", async () => {
+      const more = (id: string) =>
+        within(rowOf(canvasElement, id))
+          .getByRole("button", { name: "Weitere Aktionen" })
+          .getBoundingClientRect().left;
+      await expect(
+        within(rowOf(canvasElement, "m7")).queryByRole("button", { name: "Archivieren" }),
+      ).toBeNull();
+      await expect(Math.abs(more("m1") - more("m7"))).toBeLessThanOrEqual(0.5);
     });
     await step("u on a focused read row marks it unread, and again read", async () => {
       rowOf(canvasElement, "m6").focus();
@@ -284,6 +304,8 @@ export const Keyboard: Story = {
         expect(canvasElement.querySelector('[data-selection-item="m3"]')).toBeNull(),
       );
       await expect(canvasElement.querySelector('[data-selection-item="m4"]')).not.toBeNull();
+      // The focus goes on to the row after the one that left.
+      await waitFor(() => expect(rowOf(canvasElement, "m6")).toHaveFocus());
       // What the page took away is no longer chosen.
       await waitFor(() =>
         expect(canvasElement.querySelector('[data-slot="database-view-list"]')).not.toHaveAttribute(

@@ -156,8 +156,10 @@ export type DatabaseRowAction = {
   /** Its symbol, from `@hugeicons/core-free-icons`: on the key and before the menu entry. */
   icon: IconSvgElement;
   /**
-   * Does it, to the records it is about: the row's own from its key, all that are chosen from
-   * a menu or a letter on one of the chosen rows.
+   * Does it, to the records it is about: the row's own from its key, every chosen one from a
+   * menu or a letter on one of several chosen rows. Those offer the actions of the record they
+   * are on („Als gelesen markieren“ on an unread one), yet hand over every chosen id, read ones
+   * too: handle each record, and skip the ones it does not apply to.
    */
   onAction: (ids: string[]) => void;
   /**
