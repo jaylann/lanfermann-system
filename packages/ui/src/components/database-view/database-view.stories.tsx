@@ -54,6 +54,8 @@ type DemoProps = {
   refuse?: boolean;
   properties?: DatabaseProperty[];
   can?: DatabaseViewAbilities;
+  /** A menu of the toolbar that stands open, for the stills. */
+  menu?: "filter" | "sort" | "options";
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -71,6 +73,7 @@ function Demo({
   refuse = false,
   properties = PROPERTIES,
   can,
+  menu,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
@@ -100,9 +103,9 @@ function Demo({
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
         <DatabaseViewToolbarSpacer />
-        <DatabaseViewFilter />
-        <DatabaseViewSort />
-        <DatabaseViewOptions />
+        <DatabaseViewFilter defaultOpen={menu === "filter"} />
+        <DatabaseViewSort defaultOpen={menu === "sort"} />
+        <DatabaseViewOptions defaultOpen={menu === "options"} />
         <DatabaseViewSearch />
         <DatabaseViewNew />
       </DatabaseViewToolbar>
@@ -304,6 +307,59 @@ export const Filtered: Story = {
       ]}
     />
   ),
+};
+
+/** „Sortieren“ open: the records' own order, the title and each property, each with its symbol. */
+export const SortOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo view="liste" menu="sort" />,
+};
+
+/** „Filter“ open: the properties a record can be filtered by, each with its symbol. */
+export const FilterOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo view="liste" menu="filter" />,
+};
+
+/** „Ansicht“ open: what the records are grouped by and the properties shown, with their symbols. */
+export const OptionsOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 640 } } },
+  render: () => <Demo view="liste" menu="options" />,
+};
+
+/**
+ * Each property stands with its symbol, as a test: in „Sortieren“ (the own order and the title
+ * too), in the labels of the details, and an option that has one carries it in its chip.
+ */
+export const Symbols: Story = {
+  render: () => <Demo view="liste" details="a5" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await step("every row of the sort menu has a symbol", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Sortieren" }));
+      const menu = await within(document.body).findByRole("menu");
+      const rows = within(menu).getAllByRole("menuitemradio");
+      // The own order, the title, each property, and the two directions with their arrows.
+      await expect(rows).toHaveLength(PROPERTIES.length + 4);
+      for (const row of rows) {
+        await expect(row.querySelector('[data-slot="icon"]')).not.toBeNull();
+      }
+      await userEvent.keyboard("{Escape}");
+    });
+    await step("every label of the details stands after its symbol", async () => {
+      const details = partOf(canvasElement, '[data-slot="database-view-details"]');
+      const labels = [...details.querySelectorAll("dt")];
+      await expect(labels).toHaveLength(PROPERTIES.length);
+      for (const label of labels) {
+        await expect(label.firstElementChild?.getAttribute("data-slot")).toBe("icon");
+      }
+    });
+    await step("an option with a symbol draws it in its chip", async () => {
+      const chip = within(partOf(canvasElement, '[data-slot="database-view-details"]'))
+        .getByText("Möbel")
+        .closest('[data-slot="database-view-option"]');
+      await expect(chip?.querySelector('[data-slot="database-view-option-icon"]')).not.toBeNull();
+    });
+  },
 };
 
 /** No records yet: what will stand here, and the first step. */

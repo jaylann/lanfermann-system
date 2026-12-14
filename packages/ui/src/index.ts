@@ -273,12 +273,15 @@ export {
 } from "./components/database-view/database-view-selection-bar";
 export {
   DatabaseViewFilter,
+  type DatabaseViewFilterProps,
   DatabaseViewNew,
   type DatabaseViewNewProps,
   DatabaseViewOptions,
+  type DatabaseViewOptionsProps,
   DatabaseViewSearch,
   type DatabaseViewSearchProps,
   DatabaseViewSort,
+  type DatabaseViewSortProps,
   DatabaseViewSwitch,
   type DatabaseViewSwitchProps,
   DatabaseViewToolbar,
