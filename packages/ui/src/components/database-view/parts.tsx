@@ -13,7 +13,7 @@ import { useLocale } from "@/locale/locale";
 import { itemOfPlace, useDatabaseView } from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
-import type { DatabaseGroup } from "./types";
+import type { DatabaseGroup, DatabaseItem } from "./types";
 
 /**
  * What the root of a `Menu` in a DatabaseView takes. A modal menu lays a backdrop over the page
@@ -28,6 +28,14 @@ import type { DatabaseGroup } from "./types";
  * prop.
  */
 export const nonModal = { modal: false } as const;
+
+/**
+ * The `lang` of a record's title wherever it is drawn or changed: its own language, or nothing
+ * while it has no title (the stand-in „Ohne Titel“ is the page's word).
+ */
+export function titleLangOf(item: DatabaseItem): string | undefined {
+  return item.title === "" ? undefined : item.titleLang;
+}
 
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
 export function sectionName(section: DatabaseSection, noValue: string): string {

@@ -311,11 +311,15 @@ export function DatabaseView({
       group: DatabaseGroup | null,
       sectionIds: readonly string[],
       index: number,
-      copied?: DatabaseItem["values"],
+      copied?: Pick<DatabaseItem, "values" | "titleLang">,
     ) => {
       const id = createId?.() ?? randomId();
-      const values = copied ? { ...copied } : valuesForNew(properties, view, group, newItemValues);
-      commit({ type: "create", item: { id, title, values }, place: placeAt(sectionIds, index) });
+      const values = copied
+        ? { ...copied.values }
+        : valuesForNew(properties, view, group, newItemValues);
+      const item: DatabaseItem = { id, title, values };
+      if (copied?.titleLang !== undefined) item.titleLang = copied.titleLang;
+      commit({ type: "create", item, place: placeAt(sectionIds, index) });
       setKept((old) => new Set(old).add(id));
       return id;
     },

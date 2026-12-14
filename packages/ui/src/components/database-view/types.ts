@@ -128,6 +128,16 @@ export type DatabaseItem = {
   id: string;
   /** Its name, in sentence case: „Esstisch abschleifen“. Empty while it has none. */
   title: string;
+  /**
+   * The language of the title as a BCP 47 tag („de“), where it may differ from the page's: an
+   * entry written before the app changed its language. It is set as `lang` on every element
+   * that draws the title and on the field that renames it, so a screen reader pronounces it in
+   * its own language. Given, it is set even where it equals the page's (which a server render
+   * cannot know), and that is harmless. Only the title: the values are options, dates and
+   * numbers in the page's language. A renamed title keeps it; a page that knows better sends a
+   * new one with the record.
+   */
+  titleLang?: string;
   /** A symbol before the title (a 16px `Icon`, an emoji). */
   icon?: ReactNode;
   /** Its values by property id. */

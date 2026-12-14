@@ -157,6 +157,13 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
    * `multiline`: the whole value, for a title, where „Vortrag v1.2“ has no extension.
    */
   select?: EditableNameSelect;
+  /**
+   * The language of the name, as a BCP 47 tag („de“), where it may differ from the page's: a
+   * title written before the app changed its language. It goes on the name and on the field
+   * that changes it (so input methods follow it), not around them: the reason a name is
+   * refused and the placeholder are the page's words.
+   */
+  lang?: string;
 };
 
 /**
@@ -190,6 +197,7 @@ export function EditableName({
   allowEmpty = false,
   multiline = false,
   select = multiline ? "all" : "base",
+  lang,
   className,
   ...props
 }: EditableNameProps) {
@@ -319,6 +327,7 @@ export function EditableName({
                 key="open"
                 ref={lines}
                 role="textbox"
+                lang={lang}
                 aria-label={label ?? messages.editableName.label}
                 aria-placeholder={placeholder}
                 aria-invalid={reason !== null ? true : undefined}
@@ -387,7 +396,7 @@ export function EditableName({
             </>
           ) : (
             (addKey ?? (
-              <span key="closed" data-slot="editable-name-text" className={wrapped}>
+              <span key="closed" data-slot="editable-name-text" lang={lang} className={wrapped}>
                 {value}
               </span>
             ))
@@ -400,7 +409,12 @@ export function EditableName({
 
   if (!editing) {
     return (
-      <span data-slot="editable-name" className={cn("min-w-0", className)} {...props}>
+      <span
+        data-slot="editable-name"
+        lang={addKey ? undefined : lang}
+        className={cn("min-w-0", className)}
+        {...props}
+      >
         {addKey ?? <MiddleTruncate text={value} />}
       </span>
     );
@@ -415,6 +429,7 @@ export function EditableName({
       <input
         ref={field}
         value={draft}
+        lang={lang}
         aria-label={label ?? messages.editableName.label}
         aria-invalid={reason !== null ? true : undefined}
         aria-describedby={reason !== null ? reasonId : undefined}
