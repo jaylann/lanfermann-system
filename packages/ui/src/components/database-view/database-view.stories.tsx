@@ -190,6 +190,79 @@ export const Ungrouped: Story = {
   ),
 };
 
+/** Short titles and long ones, one after the other, for „Öffnen“ at the title cell's end. */
+const SHORT = "Regal";
+const LONG =
+  "Esstisch aus Eiche, 2,40 m, mit zwei Auszügen und Bank, geölt, Lieferung und Aufbau in der Wohnung der Familie";
+const TITLES: [id: string, title: string][] = [
+  ["a5", SHORT],
+  ["a1", LONG],
+  ["a4", "Haustür"],
+  [
+    "a3",
+    "Treppe ölen und zwei Stufen tauschen, dazu das Geländer im Obergeschoss neu befestigen und die Wangen ausbessern",
+  ],
+];
+
+/**
+ * „Öffnen“ under the pointer stands at the end of the title cell, at the same place in every row,
+ * however long the title: a long one ends in an ellipsis before it, and has the whole cell again
+ * once the pointer has left. Hovered with a real pointer, since only that brings `:hover`.
+ */
+export const OpenKeyLine: Story = {
+  render: () => (
+    <Demo
+      view="alle"
+      views={[
+        { id: "alle", label: "Alle", type: "list", shown: ["status", "wer", "termin", "betrag"] },
+      ]}
+      items={TITLES.flatMap(([id, title]) =>
+        ITEMS.filter((item) => item.id === id).map((item) => ({ ...item, title })),
+      )}
+    />
+  ),
+  play: async ({ canvas, step }) => {
+    // Storybook's own `userEvent` sends events, which no stylesheet's `:hover` reads; the
+    // pointer of Vitest's browser mode moves Playwright's mouse. Outside a test run (Storybook's
+    // own page) there is no such pointer, and nothing to measure.
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { userEvent: pointer } = await import("vitest/browser");
+    const parts = (title: string) => {
+      const row = canvas.getByRole("row", { name: title });
+      const text = row.querySelector<HTMLElement>('[data-slot="database-view-title"]');
+      if (!text) throw new Error(`no title in the row „${title}“`);
+      return { row, text };
+    };
+    const lefts: number[] = [];
+    for (const [, title] of TITLES) {
+      await step(`„Öffnen“ under the pointer on „${title.slice(0, 20)}…“`, async () => {
+        const { row, text } = parts(title);
+        await pointer.hover(row);
+        const key = () => within(row).getByRole("button", { name: "Öffnen" });
+        await waitFor(() => expect(key()).toBeVisible());
+        const left = key().getBoundingClientRect().left;
+        lefts.push(left);
+        // The title stops before the key, with an ellipsis where it is too long.
+        await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(left);
+        if (title.length > 40) await expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+      });
+    }
+    await step("the key stands at the same x in every row", async () => {
+      const [first = Number.NaN] = lefts;
+      await expect(lefts).toHaveLength(TITLES.length);
+      for (const left of lefts) await expect(Math.abs(left - first)).toBeLessThanOrEqual(0.5);
+    });
+    await step("a long title has the whole cell again once the pointer has left", async () => {
+      const { row, text } = parts(LONG);
+      await pointer.hover(row);
+      const under = text.clientWidth;
+      await pointer.hover(parts(SHORT).row);
+      await waitFor(() => expect(text.clientWidth).toBeGreaterThan(under));
+      await expect(within(row).queryByRole("button", { name: "Öffnen" })).toBeNull();
+    });
+  },
+};
+
 /** A record opened beside the view: every property, the empty ones too, changed in place. */
 export const Details: Story = {
   parameters: {
