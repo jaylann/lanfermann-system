@@ -36,6 +36,22 @@ describe("Scene", () => {
     expect(html).toMatch(/data-state="away"[^]*?data-node="google"/);
   });
 
+  it("dims a group's frame and its label apart, never the label inside the frame's opacity", () => {
+    const html = renderToStaticMarkup(
+      <SlideStepProvider step={1} steps={2}>
+        <SceneExample />
+      </SlideStepProvider>,
+    );
+    // An opacity around the transformed label made Chromium composite parts of the world into
+    // layers of their own, whose raster then varied from run to run (issue #268).
+    const dimmed = html.match(
+      /<div data-dim="" class="absolute inset-0[^"]*"[^>]*><\/div><p data-dim=""[^>]*>(?:<span[^>]*>[^<]*<\/span>)+<\/p>/g,
+    );
+    expect(dimmed?.join("")).toContain("Abschluss");
+    // Two nodes stand out at this beat, so all three groups are dimmed.
+    expect(dimmed).toHaveLength(3);
+  });
+
   it("opens a presented slide one frame before its first beat, with nothing there yet", () => {
     const html = renderToStaticMarkup(
       <SlideStepProvider step={0} steps={2} live>
