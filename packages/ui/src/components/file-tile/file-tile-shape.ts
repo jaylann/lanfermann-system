@@ -6,8 +6,22 @@
 
 /** The tile's own padding around its picture and words. */
 export const fileTilePad = "p-1";
-/** The picture's well: four to three, its corners the tile's minus that padding. */
+/**
+ * The picture's well: four to three unless it is given a ratio of its own
+ * (`previewRatioStyle`), its corners the tile's minus that padding.
+ */
 export const fileTileWell = "aspect-[4/3] rounded-md";
+
+/**
+ * The well's shape where a tile or a grid names one (`previewRatio`, width over height): an
+ * inline `aspect-ratio` over the four to three of `fileTileWell`. Nothing for no ratio, or for
+ * one that is no positive finite number, so a tile without one keeps the markup it always had.
+ */
+export function previewRatioStyle(ratio: number | undefined): { aspectRatio: string } | undefined {
+  return ratio !== undefined && Number.isFinite(ratio) && ratio > 0
+    ? { aspectRatio: String(ratio) }
+    : undefined;
+}
 /** The block of words under the picture. */
 export const fileTileText = "flex min-w-0 flex-col px-1.5 pt-2 pb-1";
 /** The name's line. */

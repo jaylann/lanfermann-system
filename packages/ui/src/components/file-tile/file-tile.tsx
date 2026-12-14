@@ -31,6 +31,7 @@ import {
   fileTilePad,
   fileTileText,
   fileTileWell,
+  previewRatioStyle,
 } from "./file-tile-shape";
 
 /** Where a file stands: on its way, arrived, or failed. */
@@ -51,6 +52,15 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   src?: string;
   /** What stands in the picture's place instead of the picture or the symbol. */
   preview?: ReactNode;
+  /**
+   * The shape of the picture's well, its width over its height: `16 / 9` for the covers of
+   * decks or videos, so a cover fills the well edge to edge and the well's edge runs round the
+   * picture. Without it four to three, or what the `FileGrid` it stands in says; give every tile
+   * of a grid the same, best on the grid, so its rows stay as tall. A `MediaFrame` as `preview`
+   * takes the same `ratio`. A file's own picture (`src`) of another shape stays contained in the
+   * well, as it is in every shape.
+   */
+  previewRatio?: number;
   /** The facts under the name, in one short line: „84 KB · gestern“. */
   meta?: ReactNode;
   /** Part of the current selection: the tile wears the chosen edge and its mark closes. */
@@ -308,6 +318,7 @@ export function FileTile({
   kind: kindProp,
   src,
   preview,
+  previewRatio,
   meta,
   selected: selectedProp,
   selectable = true,
@@ -327,7 +338,10 @@ export function FileTile({
   ...props
 }: FileTileProps) {
   const { messages } = useLocale();
-  const { inGrid } = useContext(FileGridContext);
+  const grid = useContext(FileGridContext);
+  const { inGrid } = grid;
+  // The tile's own shape wins over its grid's.
+  const ratioStyle = previewRatioStyle(previewRatio ?? grid.previewRatio);
   const kind = kindProp ?? (variant === "folder" ? "folder" : kindOf({ name, type }));
   const shape = variant === "folder" ? "row" : "tile";
   // A tile nothing is chosen from is never drawn or announced as chosen.
@@ -432,6 +446,7 @@ export function FileTile({
       <>
         <div
           data-slot="file-tile-preview"
+          style={ratioStyle}
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,

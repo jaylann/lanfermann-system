@@ -153,3 +153,53 @@ describe("a file tile on its way", () => {
     expect(cancelKeyOf(html)).toBeUndefined();
   });
 });
+
+/** The tag of a tile's picture well. */
+const wellTagOf = (html: string) =>
+  /<div[^>]*data-slot="file-tile-preview"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("the shape of a tile's picture", () => {
+  it("is four to three by default, with the markup it always had", () => {
+    const well = wellTagOf(renderToStaticMarkup(<FileTile name="hero.webp" />));
+    expect(well).toContain("aspect-[4/3]");
+    expect(well).not.toContain("style=");
+  });
+
+  it("takes the tile's own ratio, width over height", () => {
+    const well = wellTagOf(
+      renderToStaticMarkup(<FileTile name="cover.png" previewRatio={16 / 9} />),
+    );
+    expect(well).toContain(`aspect-ratio:${16 / 9}`);
+  });
+
+  it("takes its grid's ratio, and the tile's own wins over it", () => {
+    const inWideGrid = (tile: ReactNode) =>
+      renderToStaticMarkup(
+        <FileGridContext value={{ glide: null, inGrid: true, previewRatio: 16 / 9 }}>
+          {tile}
+        </FileGridContext>,
+      );
+    expect(wellTagOf(inWideGrid(<FileTile name="cover.png" />))).toContain(
+      `aspect-ratio:${16 / 9}`,
+    );
+    expect(wellTagOf(inWideGrid(<FileTile name="cover.png" previewRatio={1} />))).toContain(
+      "aspect-ratio:1",
+    );
+  });
+
+  it("ignores a ratio that is no positive finite number", () => {
+    for (const ratio of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const well = wellTagOf(
+        renderToStaticMarkup(<FileTile name="hero.webp" previewRatio={ratio} />),
+      );
+      expect(well, String(ratio)).not.toContain("style=");
+    }
+  });
+
+  it("leaves a folder, which has no picture, as it is", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="badges" variant="folder" previewRatio={16 / 9} />,
+    );
+    expect(html).not.toContain("aspect-ratio");
+  });
+});

@@ -69,6 +69,12 @@ export type FileGridProps = Omit<ComponentProps<"div">, "aria-label" | "aria-lab
     loading?: boolean | string;
     /** How many rows of shapes a loading grid shows. */
     loadingRows?: number;
+    /**
+     * The shape of every tile's picture, width over height (`FileTile`'s `previewRatio`), set
+     * once for the grid: `16 / 9` for a gallery of deck covers. A tile's own ratio wins; leave
+     * it out there, so the rows stay as tall. The loading shapes take it too.
+     */
+    previewRatio?: number;
   };
 
 /**
@@ -95,6 +101,7 @@ export function FileGrid({ loading = false, loadingRows, ...props }: FileGridPro
       <FileGridSkeleton
         size={props.size}
         rows={loadingRows}
+        previewRatio={props.previewRatio}
         label={typeof loading === "string" ? loading : messages.fileGrid.loading}
         className={props.className}
       />
@@ -106,6 +113,7 @@ export function FileGrid({ loading = false, loadingRows, ...props }: FileGridPro
 function LoadedFileGrid({
   size = "md",
   onColumnsChange,
+  previewRatio,
   className,
   children,
   ref,
@@ -150,7 +158,7 @@ function LoadedFileGrid({
   const sections = Children.toArray(children)
     .map((child) => (isValidElement(child) ? String(child.key) : ""))
     .join("\n");
-  const context = useMemo(() => ({ glide, inGrid: true }), [glide]);
+  const context = useMemo(() => ({ glide, inGrid: true, previewRatio }), [glide, previewRatio]);
   return (
     <FileGridContext value={context}>
       <div
