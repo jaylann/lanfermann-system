@@ -638,26 +638,36 @@ export const ChosenInView: Story = {
 export const KeyboardOpensAtTop: Story = {
   render: () => <DimensionsCard initial="Verbindung" />,
   play: async ({ canvas, userEvent }) => {
-    // The sheet's scroll at every frame while it opens: it must not jump to the chosen row and
-    // back, which the focus moving to the first row would hide by the end.
-    let furthest = 0;
-    let watching = true;
-    const watch = () => {
-      const sheet = document.querySelector<HTMLElement>('[role="menu"]');
-      if (sheet) furthest = Math.max(furthest, sheet.scrollTop);
-      if (watching) requestAnimationFrame(watch);
-    };
-    await userEvent.tab();
-    await expect(canvas.getByRole("button", { name: "Dimension: Verbindung" })).toHaveFocus();
-    requestAnimationFrame(watch);
-    await userEvent.keyboard("{Enter}");
-    const sheet = await screen.findByRole("menu", { name: "Dimension" });
+    // Every scroll written by script while the list opens. The focus moving to the first row
+    // would scroll a jump back before it shows, so the writes are what tells one.
+    const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+    const written: number[] = [];
+    Object.defineProperty(Element.prototype, "scrollTop", {
+      configurable: true,
+      get(this: Element): number {
+        const top: unknown = scrollTop?.get?.call(this);
+        return typeof top === "number" ? top : 0;
+      },
+      set(this: Element, top: number) {
+        if (this.getAttribute("role") === "menu") written.push(top);
+        scrollTop?.set?.call(this, top);
+      },
+    });
+    try {
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Dimension: Verbindung" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() =>
+        expect(screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ })).toHaveFocus(),
+      );
+      // Two more frames: whatever runs once the sheet has opened has run.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    } finally {
+      if (scrollTop) Object.defineProperty(Element.prototype, "scrollTop", scrollTop);
+    }
+    const sheet = screen.getByRole("menu", { name: "Dimension" });
     const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
-    await waitFor(() => expect(first).toHaveFocus());
-    // Two more frames: whatever runs once the sheet has opened has run.
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    watching = false;
-    await expect(furthest).toBeLessThan(1);
+    await expect(written.filter((top) => top >= 1)).toEqual([]);
     await expect(sheet.scrollTop).toBeLessThan(1);
     const box = first.getBoundingClientRect();
     const frame = sheet.getBoundingClientRect();
