@@ -21,7 +21,7 @@ function marksOf(mark: ReactNode): readonly ReactNode[] {
 }
 
 /** How many pictures stand before an option's label: its marks, else its icon. */
-export function pictureCount(mark: ReactNode, icon: IconSvgElement | undefined): number {
+function pictureCount(mark: ReactNode, icon: IconSvgElement | undefined): number {
   return marksOf(mark).length || (icon ? 1 : 0);
 }
 
@@ -57,7 +57,7 @@ export function Pictures({
   className?: string;
 }): ReactNode {
   const marks = marksOf(mark);
-  const count = Math.max(column, pictureCount(mark, icon));
+  const count = Math.max(column, marks.length || (icon ? 1 : 0));
   if (count === 0) return null;
   return (
     <span

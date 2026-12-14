@@ -216,23 +216,30 @@ function Logo({ service }: { service: Exclude<Service, "alle"> }) {
   );
 }
 
+/** A service as a section, with its logo chip. */
+const service = (value: Exclude<Service, "alle">, label: string): SectionOption<Service> => ({
+  value,
+  label,
+  mark: <Logo service={value} />,
+});
+
 /** Every call first, without a heading; then the services and the integrations under theirs. */
 const CALLS: readonly SectionEntry<Service>[] = [
   { value: "alle", label: "Alle Aufrufe", icon: Layers01Icon },
   {
     label: "Dienste",
     sections: [
-      { value: "claude", label: "Claude", mark: <Logo service="claude" /> },
-      { value: "gemini", label: "Gemini", mark: <Logo service="gemini" /> },
-      { value: "elevenlabs", label: "ElevenLabs", mark: <Logo service="elevenlabs" /> },
+      service("claude", "Claude"),
+      service("gemini", "Gemini"),
+      service("elevenlabs", "ElevenLabs"),
     ],
   },
   {
     label: "Integrationen",
     sections: [
-      { value: "github", label: "GitHub", mark: <Logo service="github" /> },
-      { value: "searchconsole", label: "Search Console", mark: <Logo service="searchconsole" /> },
-      { value: "stripe", label: "Stripe", mark: <Logo service="stripe" /> },
+      service("github", "GitHub"),
+      service("searchconsole", "Search Console"),
+      service("stripe", "Stripe"),
     ],
   },
 ];

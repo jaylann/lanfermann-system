@@ -1,3 +1,4 @@
+import { Layers01Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
@@ -130,6 +131,24 @@ describe("SectionSelect", () => {
       const html = renderCalls("alle", CALLS.slice(1));
       expect(html).toContain(">Claude<");
       expect(html).toContain('data-tile="claude"');
+    });
+
+    it("refuses an entry that is half section, half group", () => {
+      const mixedUp: readonly SectionEntry<Service>[] = [
+        // @ts-expect-error -- a section with sections would be drawn as a heading and vanish
+        { value: "claude", label: "Claude", sections: [] },
+        // @ts-expect-error -- a group draws no symbol: the icon would be dropped silently
+        { label: "Dienste", sections: [], icon: Layers01Icon },
+        // @ts-expect-error -- a group draws no mark either
+        { label: "Dienste", sections: [], mark: tile("x") },
+      ];
+      expect(mixedUp).toHaveLength(3);
+    });
+
+    it("reads a section whose sections key is left undefined as a section", () => {
+      // A record spread into a section may carry the key with nothing in it.
+      const loose = { value: "github", label: "GitHub", sections: undefined } as const;
+      expect(renderCalls("github", [loose])).toContain(">GitHub<");
     });
 
     it("tells the chosen value as the sections' own type through groups", () => {

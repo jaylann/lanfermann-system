@@ -14,6 +14,7 @@ import {
 } from "@/components/menu/menu";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { pictureColumn, Pictures } from "@/internal/list-pictures";
+import { listItemIcon } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 
 /** One section or view a `SectionSelect` switches to. */
@@ -33,6 +34,8 @@ export interface SectionOption<V extends string> {
    * section. With both given, the mark is drawn.
    */
   mark?: ReactNode;
+  /** A section holds no sections: that is a `SectionGroup`. */
+  sections?: never;
 }
 
 /**
@@ -44,34 +47,37 @@ export interface SectionGroup<V extends string> {
   /** The heading over the group's sections in the list: a plural noun. */
   label: string;
   sections: readonly SectionOption<V>[];
+  // A group is not chosen and draws no picture or badge: what only a section carries is refused.
+  value?: never;
+  badge?: never;
+  icon?: never;
+  mark?: never;
 }
 
 /** One entry of `sections`: a section, or a group of them under a heading. */
 export type SectionEntry<V extends string> = SectionOption<V> | SectionGroup<V>;
 
 function isGroup<V extends string>(entry: SectionEntry<V>): entry is SectionGroup<V> {
-  return "sections" in entry;
+  return "sections" in entry && Array.isArray(entry.sections);
 }
 
 /** A run of the list drawn as one radio group: a heading's sections, or sections without one. */
 interface Run<V extends string> {
   label?: string;
-  sections: readonly SectionOption<V>[];
+  sections: SectionOption<V>[];
 }
 
 /** The list as runs: each group, and each stretch of sections between groups, in order. */
 function runsOf<V extends string>(entries: readonly SectionEntry<V>[]): Run<V>[] {
   const runs: Run<V>[] = [];
   for (const entry of entries) {
-    if (isGroup(entry)) {
-      runs.push({ label: entry.label, sections: entry.sections });
-      continue;
-    }
     const last = runs.at(-1);
-    if (last && last.label === undefined) {
-      runs[runs.length - 1] = { sections: [...last.sections, entry] };
-    } else {
-      runs.push({ sections: [entry] });
+    if (!isGroup(entry)) {
+      if (last && last.label === undefined) last.sections.push(entry);
+      else runs.push({ sections: [entry] });
+    } else if (entry.sections.length > 0) {
+      // A group left empty (every section filtered away) draws no heading over nothing.
+      runs.push({ label: entry.label, sections: [...entry.sections] });
     }
   }
   return runs;
@@ -83,7 +89,8 @@ export interface SectionSelectProps<V extends string> {
   /**
    * The sections, in the order of the list. Group them under headings where there are kinds of
    * them (`{ label: "Dienste", sections: [...] }`); sections given before the groups stand at the
-   * top without one.
+   * top without one. Put such sections first: one after a group reads as part of it. Each value
+   * stands once in the whole list.
    */
   sections: readonly SectionEntry<V>[];
   /**
@@ -130,7 +137,8 @@ export function SectionSelect<V extends string>({
   modal,
   className,
 }: SectionSelectProps<V>): ReactElement {
-  const flat = sections.flatMap((entry) => (isGroup(entry) ? entry.sections : [entry]));
+  const runs = runsOf(sections);
+  const flat = runs.flatMap((run) => run.sections);
   const current = flat.find((section) => section.value === value) ?? flat[0];
   const column = pictureColumn(flat);
   const choose = (next: unknown) => {
@@ -183,8 +191,9 @@ export function SectionSelect<V extends string>({
       <MenuContent align={atEnd ? "end" : "start"} aria-label={label}>
         {/* One radio group per run, each with the current value: the chosen row is marked in
             whichever group holds it, and the list's keyboard order runs through them all. */}
-        {runsOf(sections).map((run, index) => (
-          <MenuRadioGroup key={index} value={value} onValueChange={choose}>
+        {runs.map((run, index) => (
+          // The section the trigger shows is the one marked, also when `value` is none of them.
+          <MenuRadioGroup key={index} value={current?.value ?? value} onValueChange={choose}>
             {run.label === undefined ? null : <MenuGroupLabel>{run.label}</MenuGroupLabel>}
             {run.sections.map((section) => (
               <MenuRadioItem
@@ -200,8 +209,7 @@ export function SectionSelect<V extends string>({
                   column={column}
                   size={16}
                   slot="section-select-item-pictures"
-                  // As a menu row's symbol: muted, darkening with the row's highlight.
-                  className="text-fg-muted group-data-disabled:text-on-disabled group-data-highlighted:text-fg"
+                  className={listItemIcon}
                 />
                 <span className="flex min-w-0 flex-1 items-center gap-1.5">
                   <span className="truncate">{section.label}</span>

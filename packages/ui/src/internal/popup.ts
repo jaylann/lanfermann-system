@@ -39,6 +39,10 @@ export const listItem = [
   "data-disabled:text-on-disabled",
 ].join(" ");
 
+/** The symbol before a row's words: muted, darker in the row's highlight, grey when disabled. */
+export const listItemIcon =
+  "text-fg-muted group-data-disabled:text-on-disabled group-data-highlighted:text-fg";
+
 export const listGroupLabel = "px-2.5 pt-2 pb-1 text-sm text-fg-muted";
 
 export const listSeparator = "mx-2.5 my-1 h-px bg-hairline forced-colors:bg-[color:GrayText]";

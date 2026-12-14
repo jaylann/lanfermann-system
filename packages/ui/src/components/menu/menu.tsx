@@ -9,7 +9,14 @@ import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { Shortcut } from "@/components/shortcut/shortcut";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { ListMark } from "@/internal/list-mark";
-import { listGroupLabel, listItem, listSeparator, listSheet, popupMotion } from "@/internal/popup";
+import {
+  listGroupLabel,
+  listItem,
+  listItemIcon,
+  listSeparator,
+  listSheet,
+  popupMotion,
+} from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
 /** A list of actions or places behind one trigger. */
@@ -146,7 +153,7 @@ function RowIcon({ icon }: WithIcon) {
     <Icon
       icon={icon}
       size={16}
-      className="text-fg-muted group-data-disabled:text-on-disabled group-data-highlighted:text-fg group-data-[tone=danger]:not-group-data-disabled:text-danger"
+      className={`${listItemIcon} group-data-[tone=danger]:not-group-data-disabled:text-danger`}
     />
   ) : null;
 }
