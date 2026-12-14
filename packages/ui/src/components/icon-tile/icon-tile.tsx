@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
@@ -36,17 +36,16 @@ const iconTileVariants = cva(plate, {
   defaultVariants: { variant: "flat", size: "md" },
 });
 
-export type IconTileProps = ComponentProps<"span"> &
-  VariantProps<typeof iconTileVariants> & {
-    /** `md` (the default) is 40px with an `Icon` at 20; `sm` is 36px with one at 18. */
-    size?: "md" | "sm";
-    /**
-     * `flat` (the default): a hairline on the surface, for a symbol that is only looked at.
-     * `raised`: the face of a fitting, for a mark that stands beside raised parts, such as the
-     * logo of an integration among the company's raised chips.
-     */
-    variant?: "flat" | "raised";
-  };
+export type IconTileProps = ComponentProps<"span"> & {
+  /** `md` (the default) is 40px with an `Icon` at 20; `sm` is 36px with one at 18. */
+  size?: "md" | "sm";
+  /**
+   * `flat` (the default): a hairline on the surface, for a symbol that is only looked at.
+   * `raised`: the face of a fitting, for a mark that stands beside raised parts, such as the
+   * logo of an integration among the company's raised chips.
+   */
+  variant?: "flat" | "raised";
+};
 
 /**
  * A small plate for a symbol: the mark of an integration in a list, a kind of thing beside its
