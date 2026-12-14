@@ -268,6 +268,10 @@ export {
   type DatabaseViewListProps,
 } from "./components/database-view/database-view-list";
 export {
+  DatabaseViewSearchDock,
+  type DatabaseViewSearchDockProps,
+} from "./components/database-view/database-view-search-dock";
+export {
   DatabaseViewSelectionBar,
   type DatabaseViewSelectionBarProps,
 } from "./components/database-view/database-view-selection-bar";
@@ -277,6 +281,8 @@ export {
   type DatabaseViewNewProps,
   DatabaseViewOptions,
   DatabaseViewSearch,
+  DatabaseViewSearchKey,
+  type DatabaseViewSearchKeyProps,
   type DatabaseViewSearchProps,
   DatabaseViewSort,
   DatabaseViewSwitch,

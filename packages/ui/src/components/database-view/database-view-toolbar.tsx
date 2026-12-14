@@ -7,10 +7,11 @@ import {
   FilterHorizontalIcon,
   KanbanIcon,
   LeftToRightListBulletIcon,
+  Search01Icon,
   SlidersHorizontalIcon,
   SortingIcon,
 } from "@hugeicons/core-free-icons";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
@@ -34,10 +35,12 @@ import {
 } from "@/components/menu/menu";
 import { SearchField } from "@/components/search-field/search-field";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
+import { Shortcut, useShortcuts } from "@/components/shortcut/shortcut";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
+import { useDatabaseView, useSearchDock } from "./database-view-context";
+import { DEFAULT_DOCK_KEYS, searchKeys } from "./database-view-search-dock";
 import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
@@ -98,9 +101,12 @@ function valueName(
 }
 
 function AppliedChips() {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewToolbar");
+  const { view, properties, updateView, query, setQuery } = useDatabaseView("DatabaseViewToolbar");
+  const dock = useSearchDock();
   const { messages } = useLocale();
   const words = messages.databaseView;
+  // A search kept while its dock is closed is said here, once.
+  const searched = dock !== null && !dock.open ? query.trim() : "";
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
   const sortProperty =
     view.sort && view.sort.property !== "title"
@@ -111,12 +117,30 @@ function AppliedChips() {
       ? words.title
       : sortProperty?.label
     : undefined;
-  if (filters.length === 0 && !sortName) return null;
+  if (filters.length === 0 && !sortName && !searched) return null;
   return (
     <ChipGroup
       aria-label={`${words.filter}, ${words.sort}`}
       className="flex flex-wrap items-center gap-1.5"
     >
+      {searched && dock && (
+        <Chip
+          key="search"
+          icon={Search01Icon}
+          removeName={messages.searchDock.clearAll}
+          onRemove={() => setQuery("")}
+        >
+          <button
+            type="button"
+            data-slot="database-view-search-chip"
+            aria-description={messages.searchDock.open}
+            onClick={dock.raise}
+            className="touch-target relative rounded-xs focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          >
+            <span className="text-fg-muted">{messages.searchDock.label}:</span> {searched}
+          </button>
+        </Chip>
+      )}
       {view.sort && sortName && (
         <Chip
           key="sort"
@@ -181,8 +205,11 @@ export function DatabaseViewSwitch({ className }: DatabaseViewSwitchProps) {
 
 export type DatabaseViewSearchProps = {
   className?: string;
-  /** The keys that reach the field from anywhere on the page, as a `Shortcut`'s. */
-  shortcut?: string;
+  /**
+   * The keys that reach the field from anywhere on the page, as a `Shortcut`'s: one (`"/"`) or
+   * several (`["/", "mod+k"]`). The field shows the first.
+   */
+  shortcut?: string | readonly string[];
 };
 
 /**
@@ -197,17 +224,67 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
   const { query, setQuery, visible } = useDatabaseView("DatabaseViewSearch");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const field = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  // The field binds and shows the first key; the others are bound here, and rest as its own
+  // does while it has the focus.
+  const [first, ...more] = searchKeys(shortcut, []);
+  useShortcuts(
+    [
+      {
+        keys: more,
+        onPress: () => {
+          field.current?.focus();
+          field.current?.select();
+        },
+      },
+    ],
+    { enabled: more.length > 0 && !focused, owner: field },
+  );
   return (
     <SearchField
+      ref={field}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       size="sm"
       value={query}
       onValueChange={setQuery}
       aria-label={words.search}
       placeholder={words.searchPlaceholder}
-      shortcut={shortcut}
+      shortcut={first}
       count={query.trim() ? words.found(visible.length) : undefined}
       className={cn("w-44 max-sm:w-auto max-sm:min-w-[min(100%,11rem)] max-sm:flex-1", className)}
     />
+  );
+}
+
+export type DatabaseViewSearchKeyProps = {
+  className?: string;
+};
+
+/**
+ * The search's key in the toolbar, where the view searches in a dock (`DatabaseViewSearchDock`):
+ * the magnifier and the key that raises the dock from anywhere (F). A press raises it. Put it
+ * where `DatabaseViewSearch` would stand.
+ */
+export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps) {
+  const dock = useSearchDock();
+  const { messages } = useLocale();
+  // Before the dock has said its keys (on the server), its default.
+  const first = dock ? dock.keys[0] : DEFAULT_DOCK_KEYS[0];
+  return (
+    <Button
+      variant="quiet"
+      size="sm"
+      data-slot="database-view-search-key"
+      aria-label={messages.databaseView.search}
+      data-popup-open={dock?.open ? "" : undefined}
+      onClick={() => dock?.raise()}
+      className={cn(toolKey, className)}
+    >
+      <Icon icon={Search01Icon} size={16} />
+      {first !== undefined && <Shortcut keys={first} className="pointer-coarse:hidden" />}
+    </Button>
   );
 }
 

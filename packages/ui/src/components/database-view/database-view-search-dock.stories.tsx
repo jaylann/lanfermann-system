@@ -1,0 +1,301 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, fn, waitFor, within } from "storybook/test";
+
+import { DockStack } from "@/components/dock-stack/dock-stack";
+
+import { DatabaseView } from "./database-view";
+import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewSearchDock } from "./database-view-search-dock";
+import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
+import {
+  DatabaseViewFilter,
+  DatabaseViewNew,
+  DatabaseViewOptions,
+  DatabaseViewSearch,
+  DatabaseViewSearchKey,
+  DatabaseViewSort,
+  DatabaseViewSwitch,
+  DatabaseViewToolbar,
+  DatabaseViewToolbarSpacer,
+} from "./database-view-toolbar";
+import { ITEMS, PROPERTIES } from "./story-data";
+import type { DatabaseItem, DatabaseValue, DatabaseViewConfig } from "./types";
+
+// `//` above the meta: a doc comment there becomes a second `parameters` key in Storybook.
+// The search of a DatabaseView in a dock at the foot: F or `/` raises it, the records filter
+// as it is typed into, and the first matches open with the arrows and Enter.
+const meta = {
+  title: "Components/DatabaseViewSearchDock",
+  parameters: {
+    layout: "padded",
+    visual: { viewport: { width: 1290, height: 860 } },
+  },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+/** More jobs of the joinery, so the list is longer than a window. */
+const MORE: [string, string, string, string, string, number][] = [
+  ["b1", "Bettgestell aus Buche", "arbeit", "Familie Weber", "moebel", 2100],
+  ["b2", "Couchtisch aus Nussbaum", "angebot", "Familie Kaya", "moebel", 1450],
+  ["b3", "Dachfenster abdichten", "anfrage", "Familie Roth", "reparatur", 380],
+  ["b4", "Einbauschrank unter der Schräge", "angebot", "Familie Lindner", "moebel", 3900],
+  ["b5", "Werktisch für die Lehrwerkstatt", "arbeit", "Berufsschule Rosenheim", "moebel", 1800],
+  ["b6", "Kellertreppe erneuern", "anfrage", "Familie Öztürk", "treppe", 4600],
+  ["b7", "Nachttische in Kirsche", "abnahme", "Familie Brandl", "moebel", 960],
+  ["b8", "Gartentor aus Douglasie", "fertig", "Familie Seidl", "aussen", 1250],
+  ["b9", "Sitzbank für den Wartebereich", "arbeit", "Praxis Dr. Sommer", "moebel", 1100],
+  ["b10", "Zimmertüren lackieren", "angebot", "Gasthof zur Post", "tueren", 2700],
+  ["b11", "Stehtisch für die Bar", "anfrage", "Café Kornblume", "moebel", 640],
+  ["b12", "Hochbeet aus Lärche", "fertig", "Kindergarten Sonnenschein", "aussen", 520],
+  ["b13", "Wandvertäfelung im Gastraum", "arbeit", "Gasthof zur Post", "moebel", 6800],
+  ["b14", "Kratzer im Eichenparkett", "anfrage", "Familie Huber", "reparatur", 290],
+  ["b15", "Vitrine für Fundstücke", "angebot", "Heimatmuseum Prien", "moebel", 2300],
+  ["b16", "Handlauf an der Außentreppe", "abnahme", "Familie Kaya", "treppe", 780],
+  ["b17", "Küchenzeile im Ferienhaus", "arbeit", "Familie Weber", "kueche", 8900],
+  ["b18", "Fensterbänke aus Eiche", "fertig", "Praxis Dr. Sommer", "tueren", 610],
+];
+
+const PEOPLE = ["maria", "jonas", "lena", "tobias"];
+
+const LONG: DatabaseItem[] = [
+  ...ITEMS,
+  ...MORE.map(([id, title, status, customer, kind, amount], index): DatabaseItem => {
+    const values: Record<string, DatabaseValue> = {
+      status,
+      kunde: customer,
+      wer: [PEOPLE[index % PEOPLE.length] ?? "maria"],
+      termin: `2026-12-${String(10 + (index % 18)).padStart(2, "0")}`,
+      art: kind,
+      hinweise: [],
+      betrag: amount,
+      bezahlt: status === "fertig",
+    };
+    return { id, title, values };
+  }),
+];
+
+/** The view of these stories, its own, so another story's views do not change its pictures. */
+const LIST: DatabaseViewConfig[] = [
+  {
+    id: "liste",
+    label: "Liste",
+    type: "list",
+    groupBy: "status",
+    shown: ["art", "wer", "termin", "betrag"],
+  },
+];
+
+const opened = fn();
+
+type DemoProps = {
+  query?: string;
+  open?: boolean;
+  selected?: string[];
+  /** The toolbar's search field instead of the dock, with these keys. */
+  field?: string | readonly string[];
+};
+
+/** A long list of jobs that searches in a dock, as a page would compose it. */
+function Demo({ query = "", open = false, selected, field }: DemoProps) {
+  const [items, setItems] = useState(LONG);
+  return (
+    <DatabaseView
+      aria-label="Aufträge"
+      properties={PROPERTIES}
+      items={items}
+      onItemsChange={(next) => setItems(next)}
+      views={LIST}
+      defaultQuery={query}
+      defaultSelected={selected}
+      onOpen={opened}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewFilter />
+        <DatabaseViewSort />
+        <DatabaseViewOptions />
+        {field === undefined ? <DatabaseViewSearchKey /> : <DatabaseViewSearch shortcut={field} />}
+        <DatabaseViewNew />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+      {field === undefined && (
+        <DockStack position="sticky">
+          <DatabaseViewSearchDock defaultOpen={open} />
+          <DatabaseViewSelectionBar />
+        </DockStack>
+      )}
+    </DatabaseView>
+  );
+}
+
+const dock = '[data-slot="search-dock"]';
+const searchKey = '[data-slot="database-view-search-key"]';
+
+/**
+ * The dock open over a long list with „tisch“: the list shows the seven jobs that hold it, the
+ * dock counts them and offers the first five, each with its state.
+ */
+export const Dock: Story = {
+  render: () => <Demo query="tisch" open />,
+};
+
+/**
+ * Closed with the search kept: the toolbar says it once, in its chip, which raises the dock
+ * again; its cross clears the search.
+ */
+export const Closed: Story = {
+  parameters: {
+    visual: {
+      target: '[data-slot="database-view-search-chip"]',
+      motion: [{ name: "raise", click: '[data-slot="database-view-search-chip"]', frames: 8 }],
+    },
+  },
+  render: () => <Demo query="tisch" />,
+};
+
+/** Nothing holds the words: the list says so, and the dock counts none. */
+export const NothingFound: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo query="Wintergarten" open />,
+};
+
+/** Nothing searched: the toolbar's quiet key with the F that raises the dock from anywhere. */
+export const Resting: Story = {
+  parameters: {
+    visual: {
+      target: searchKey,
+      motion: [{ name: "raise", click: searchKey, frames: 8 }],
+    },
+  },
+  render: () => <Demo />,
+};
+
+/** Two jobs chosen while the dock is open: the dock stands above the bar, both in one stack. */
+export const WithSelection: Story = {
+  render: () => <Demo query="tisch" open selected={["a1", "b2"]} />,
+};
+
+/** On a phone, the dock open with a search: it rises above the keyboard when typed into. */
+export const Narrow: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo query="tisch" open />,
+};
+
+/**
+ * The keyboard's way, as a test: F raises the dock, typing filters the list and the count
+ * follows, the arrows and Enter open a match, the chip raises it again, one Escape clears and
+ * closes, `/` raises it too, and the chip's cross clears a search that was kept.
+ */
+export const Keyboard: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    opened.mockClear();
+    const canvas = within(canvasElement);
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const rows = () => [...canvasElement.querySelectorAll('[data-slot="database-view-row"]')];
+    const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+    const chip = () => canvas.queryByRole("button", { name: "Suche: tisch" });
+    const all = rows().length;
+    // A row that holds the words, so it stays while the list is filtered.
+    const row = canvasElement.querySelector<HTMLElement>('[data-key="a1"]')!;
+    row.focus();
+
+    await step("F raises the dock with the focus in its field, the F not typed", async () => {
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("");
+      await expect(isOpen()).toBe(true);
+    });
+
+    await step("typing filters the list, and the count says how many", async () => {
+      await userEvent.type(input, "tisch");
+      await waitFor(() => expect(rows().length).toBe(7));
+      for (const each of rows()) await expect(each.textContent?.toLowerCase()).toContain("tisch");
+      const count = canvasElement.querySelector('[data-slot="search-dock-count"]');
+      await waitFor(() => expect(count).toHaveTextContent(/7.*Treffer/));
+      // At most five matches, the count telling the rest.
+      await expect(canvas.getAllByRole("option")).toHaveLength(5);
+    });
+
+    await step("the arrows and Enter open a match; the search stays in a chip", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Enter}");
+      await expect(opened).toHaveBeenCalledWith("a1");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await waitFor(() => expect(row).toHaveFocus());
+      await expect(chip()).not.toBeNull();
+      await expect(rows().length).toBe(7);
+      // Said once: the dock leaves no pill of its own.
+      await expect(
+        canvasElement.querySelector('[data-slot="search-dock-pill"][data-open]'),
+      ).toBeNull();
+    });
+
+    await step("the chip raises the dock again, with the search in its field", async () => {
+      await userEvent.click(chip()!);
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("tisch");
+      await expect(chip()).toBeNull();
+    });
+
+    await step("one Escape clears the search and closes the dock", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await waitFor(() => expect(rows().length).toBe(all));
+      await expect(chip()).toBeNull();
+      // The chip it was raised from is gone: the toolbar's key takes the focus.
+      await expect(canvasElement.querySelector(searchKey)).toHaveFocus();
+    });
+
+    await step("`/` raises it as well; a press elsewhere keeps the search", async () => {
+      row.focus();
+      await userEvent.keyboard("/");
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.type(input, "tisch");
+      // The focus goes to a row, as a press on one takes it.
+      row.focus();
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await expect(chip()).not.toBeNull();
+    });
+
+    await step("the chip's cross clears it", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Suche aufheben" }));
+      await waitFor(() => expect(rows().length).toBe(all));
+      await expect(chip()).toBeNull();
+    });
+  },
+};
+
+/**
+ * The toolbar's field with two keys, as a test: each brings the focus to it, and the field
+ * shows the first.
+ */
+export const FieldKeys: Story = {
+  render: () => <Demo field={["/", "mod+k"]} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const field = canvas.getByRole("searchbox", { name: "Einträge durchsuchen" });
+    const row = canvasElement.querySelector<HTMLElement>('[data-slot="database-view-row"]')!;
+
+    await step("the field shows its first key", async () => {
+      const shown = canvasElement.querySelector('[data-slot="search-field-shortcut"]');
+      await expect(shown).toHaveTextContent("/");
+      await expect(shown).not.toHaveTextContent(/K/);
+    });
+
+    await step("`/` brings the focus to it", async () => {
+      row.focus();
+      await userEvent.keyboard("/");
+      await expect(field).toHaveFocus();
+    });
+
+    await step("so does the second key", async () => {
+      row.focus();
+      await userEvent.keyboard("{Control>}k{/Control}");
+      await expect(field).toHaveFocus();
+    });
+  },
+};

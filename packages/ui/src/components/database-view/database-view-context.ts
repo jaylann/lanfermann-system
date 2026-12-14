@@ -148,3 +148,32 @@ export function itemOfPlace(key: string): string {
   const at = key.indexOf(SEPARATOR);
   return at === -1 ? key : key.slice(at + 1);
 }
+
+/**
+ * The view's search dock (`DatabaseViewSearchDock`), as the toolbar's parts reach it: its key
+ * (`DatabaseViewSearchKey`) shows the dock's first key and raises it, and the chip of a search
+ * that is kept while the dock is closed raises it again.
+ */
+export type DatabaseSearchDock = {
+  /** The keys that raise it from anywhere on the page; empty where they are turned off. */
+  keys: readonly string[];
+  open: boolean;
+  /**
+   * Opens it with the focus in its field. Call it within the press, so a phone raises its
+   * keyboard; the focus comes back to where it was when the dock is done with.
+   */
+  raise: () => void;
+};
+
+/** Where a dock says it is there, and the toolbar finds it. One per `DatabaseView`. */
+export type DatabaseSearchDockHost = {
+  dock: DatabaseSearchDock | null;
+  setDock: (dock: DatabaseSearchDock | null) => void;
+};
+
+export const DatabaseSearchDockContext = createContext<DatabaseSearchDockHost | null>(null);
+
+/** The view's search dock, or `null` where it has none (the toolbar shows the field). */
+export function useSearchDock(): DatabaseSearchDock | null {
+  return useContext(DatabaseSearchDockContext)?.dock ?? null;
+}

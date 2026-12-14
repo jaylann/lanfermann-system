@@ -1,0 +1,222 @@
+"use client";
+
+import {
+  type RefObject,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+
+import {
+  SearchDock,
+  type SearchDockItem,
+  type SearchDockValue,
+} from "@/components/search-dock/search-dock";
+import type { DockPosition } from "@/internal/dock";
+import { useLocale } from "@/locale/locale";
+
+import { DatabaseSearchDockContext, useDatabaseView } from "./database-view-context";
+import { optionById, propertyById, valuesOf } from "./model";
+import { OptionChip } from "./option-chip";
+import type { DatabaseItem, DatabaseOption, DatabaseProperty, DatabaseViewConfig } from "./types";
+
+/** The keys that raise the dock unless the page names others: F, and `/` as a search's key. */
+export const DEFAULT_DOCK_KEYS: readonly string[] = ["f", "/"];
+
+/** The matches the dock lists at most; the count says how many there are in all. */
+const MATCHES = 5;
+
+/** A `shortcut` prop as a list of keys: one, several, none (`false`), or `fallback` unless given. */
+export function searchKeys(
+  shortcut: string | readonly string[] | false | undefined,
+  fallback: readonly string[],
+): readonly string[] {
+  if (shortcut === false) return [];
+  if (shortcut === undefined) return fallback;
+  return typeof shortcut === "string" ? [shortcut] : shortcut;
+}
+
+/**
+ * The option a match in the dock shows as its hint: its value of the property the view is
+ * grouped by, or else of the first shown status or select that holds one.
+ */
+export function matchHint(
+  item: DatabaseItem,
+  properties: readonly DatabaseProperty[],
+  view: DatabaseViewConfig,
+): DatabaseOption | undefined {
+  const order = [view.groupBy, ...(view.shown ?? properties.map((property) => property.id))];
+  for (const id of order) {
+    const property = propertyById(properties, id);
+    if (property?.type !== "status" && property?.type !== "select") continue;
+    const option = optionById(property, valuesOf(item.values[property.id])[0]);
+    if (option) return option;
+  }
+  return undefined;
+}
+
+/** Whether `element` stands in the dock's place (the dock, its key), `box` being the dock. */
+function inDock(box: HTMLElement | null, element: Element): boolean {
+  return box?.closest('[data-slot="search-dock-place"]')?.contains(element) ?? false;
+}
+
+/** Keeps where the keyboard is, unless it is in the dock already (a second raise). */
+function remember(cameFrom: RefObject<HTMLElement | null>, box: HTMLElement | null) {
+  const active = document.activeElement;
+  if (active && inDock(box, active)) return;
+  cameFrom.current = active instanceof HTMLElement ? active : null;
+}
+
+export type DatabaseViewSearchDockProps = {
+  /**
+   * The keys that raise it from anywhere on the page: F and `/` unless given. One (`"/"`) or
+   * several; `false` turns them off, for a page whose readers need single keys free.
+   */
+  shortcut?: string | readonly string[] | false;
+  /**
+   * Where it stands (`SearchDock`): `sticky` at the foot of the view by default, as the bar of
+   * what is chosen. With that bar, put both into a `DockStack`, which then decides.
+   */
+  position?: DockPosition;
+  /** What it is cut from (`SearchDock`): the light sheet unless given. */
+  ground?: "ink" | "paper";
+  /** The round key at the foot that raises it (`SearchDock`): on a touch screen by default. */
+  trigger?: "coarse" | "always" | "none";
+  /** Open from the start, for a still picture. */
+  defaultOpen?: boolean;
+  className?: string;
+};
+
+/**
+ * The view's search as a dock at the foot of the window, for a list too long to scroll back to
+ * the toolbar: F (or `/`) raises it from anywhere, and the records filter as it is typed into,
+ * the dock counting them. Where the view opens records (`onOpen`), it lists the first matches
+ * as a quick finder: the arrows move through them and Enter opens one. Escape clears the search
+ * and closes the dock. Closed some other way (a press elsewhere, an opened match) it keeps the
+ * search, and the toolbar says so in a chip („Suche: tisch“) that raises the dock again or
+ * clears it.
+ *
+ * Put `DatabaseViewSearchKey` in the toolbar where `DatabaseViewSearch` would stand, and this
+ * inside the `DatabaseView`, after the content; with a `DatabaseViewSelectionBar`, both into a
+ * `DockStack` (`position="sticky"`), the dock first. One dock on a page: two would both answer
+ * to F.
+ */
+export function DatabaseViewSearchDock({
+  shortcut,
+  position = "sticky",
+  ground,
+  trigger,
+  defaultOpen = false,
+  className,
+}: DatabaseViewSearchDockProps) {
+  const {
+    query,
+    setQuery,
+    visible,
+    open: openRecord,
+    loading,
+    properties,
+    view,
+    look,
+  } = useDatabaseView("DatabaseViewSearchDock");
+  const setDock = useContext(DatabaseSearchDockContext)?.setDock;
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const [open, setOpen] = useState(defaultOpen);
+  const keys = searchKeys(shortcut, DEFAULT_DOCK_KEYS);
+  const keysId = keys.join(" ");
+  const box = useRef<HTMLDivElement>(null);
+
+  // Where the keyboard was before the dock opened, by any way: its keys, its round key, the
+  // toolbar's key or chip. Escape, a search and an opened match give it back there.
+  const cameFrom = useRef<HTMLElement | null>(null);
+  const giveBack = () => {
+    const back = cameFrom.current;
+    cameFrom.current = null;
+    const active = document.activeElement;
+    // Given back already, by the dock's own way (opened by its keys): it stays there.
+    if (active && active !== document.body && !inDock(box.current, active)) return;
+    // Raised by the toolbar's chip, which leaves as the dock opens: the toolbar's key stands in.
+    const stand = back?.isConnected
+      ? back
+      : box.current
+          ?.closest('[data-slot="database-view"]')
+          ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]');
+    if (stand && !stand.closest("[inert]")) stand.focus({ preventScroll: true });
+    else if (active instanceof HTMLElement && active !== document.body) active.blur();
+  };
+
+  // Raised by the toolbar's parts: seen and in reach in this very commit, so the focus can go
+  // in within the press and a phone raises its keyboard. Reads only refs: one function for good.
+  const raise = useCallback(() => {
+    remember(cameFrom, box.current);
+    flushSync(() => setOpen(true));
+    box.current
+      ?.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')
+      ?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    setDock?.({ keys: keysId === "" ? [] : keysId.split(" "), open, raise });
+  }, [setDock, keysId, open, raise]);
+  useLayoutEffect(() => () => setDock?.(null), [setDock]);
+
+  // Closed, the dock holds no words: the toolbar's chip is where a kept search is said, once,
+  // and the dock rests as its plain key (on a touch screen) or not at all, never as its pill.
+  const value = useMemo<SearchDockValue>(
+    () => ({ text: open ? query : "", tokens: [] }),
+    [open, query],
+  );
+
+  const items = useMemo<SearchDockItem[] | undefined>(() => {
+    if (openRecord === null || query.trim() === "") return undefined;
+    return visible.slice(0, MATCHES).map((item) => {
+      const hint = matchHint(item, properties, view);
+      return {
+        value: item.id,
+        label: item.title.trim() || words.untitled,
+        detail: hint ? <OptionChip option={hint} look={look.chips} /> : undefined,
+        action: words.open,
+      };
+    });
+  }, [openRecord, query, visible, properties, view, look.chips, words]);
+
+  return (
+    <SearchDock
+      ref={box}
+      value={value}
+      onValueChange={(next, { reason }) => {
+        setQuery(next.text);
+        // One Escape clears the search and closes the dock (the dock alone would only clear).
+        if (reason === "escape") {
+          giveBack();
+          setOpen(false);
+        }
+      }}
+      open={open}
+      onOpenChange={(next, { reason }) => {
+        // Told within the dock's own opening, before the focus moves in.
+        if (next) remember(cameFrom, box.current);
+        else if (reason === "focus-out") cameFrom.current = null;
+        else giveBack();
+        setOpen(next);
+      }}
+      items={items}
+      onItemPick={(item) => openRecord?.(item.value)}
+      count={visible.length}
+      busy={loading}
+      shortcut={keys}
+      trigger={trigger}
+      position={position}
+      ground={ground}
+      placeholder={words.searchPlaceholder}
+      words={{ found: words.hits }}
+      aria-label={words.search}
+      className={className}
+    />
+  );
+}
