@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { parseIsoDate, toIsoDate } from "./iso-date";
 import {
   gridDays,
+  MONTH_COLUMNS,
+  monthsInGrid,
   pixelPoints,
   polygonPoints,
   rangeInGrid,
@@ -248,5 +250,93 @@ describe("a range in the grid of a month", () => {
       top: 3,
       rows: 2,
     });
+  });
+});
+
+describe("a range in the grid of a year's months", () => {
+  // A month 58px wide and 32px tall, 2px apart, corners of 6px.
+  const MONTH = { width: 58, height: 32, gap: 2, radius: 6 };
+  const across = { u: MONTH.width + MONTH.gap, g: MONTH.gap, r: MONTH.radius };
+  const down = { u: MONTH.height + MONTH.gap, g: MONTH.gap, r: MONTH.radius };
+  const resting = (first: number, last: number, rows: number, top = 0, grow = 0) =>
+    rangeOutline(first, last, rows, grow, top, MONTH_COLUMNS).map(
+      (point) => [resolve(point.x, across), resolve(point.y, down)] as const,
+    );
+  const sizes = {
+    cell: MONTH.width,
+    height: MONTH.height,
+    gap: MONTH.gap,
+    radius: MONTH.radius,
+    columns: MONTH_COLUMNS,
+  };
+
+  it("is a stair four months wide: October of one row to February two rows on", () => {
+    // Over a year from June: Oct.–Dec. are the last three of the third row.
+    const points = resting(1, 0, 3, 0);
+    expect(bounds(points)).toEqual({
+      left: 0,
+      right: 4 * MONTH.width + 3 * MONTH.gap,
+      top: 0,
+      bottom: 3 * MONTH.height + 2 * MONTH.gap,
+    });
+  });
+
+  it("fills the row to its fourth month, not to a seventh", () => {
+    const points = resting(2, 1, 2, 1); // Jul. and Aug., then May and Jun. (a neck-less pair)
+    expect(Math.max(...points.map(([x]) => x))).toBe(4 * MONTH.width + 3 * MONTH.gap);
+  });
+
+  it("is the same shape on its way for whole rows and columns", () => {
+    const cases: [number, number, number, number][] = [
+      [1, 1, 1, 2], // one month
+      [0, 3, 3, 0], // the whole year
+      [3, 1, 3, 0], // a stair
+      [2, 0, 2, 1], // two bars
+    ];
+    for (const [first, last, rows, top] of cases) {
+      const at: Span = { top, first, bottom: top + rows - 1, last };
+      const moving = spanOutline(at, sizes);
+      const still = resting(first, last, rows, top);
+      expect(bounds(moving), `${first}-${last} over ${rows}`).toEqual(bounds(still));
+      near(area(moving), area(still));
+      near(area(spanOutline(at, sizes, 1)), area(resting(first, last, rows, top, 1)));
+    }
+  });
+
+  it("counts its rows in a pitch of their own", () => {
+    const [first] = polygonPoints(rangeOutline(1, 1, 1, 0, 2, MONTH_COLUMNS), 4, "--v").split(", ");
+    expect(first).toBe("calc(1*var(--u) + 4px) calc(2*var(--v) + 1*var(--r) + 4px)");
+  });
+
+  it("finds the months of a range in a year, cut at its edges", () => {
+    const month = (year: number, index: number) => ({ year, month: index });
+    // September to November: the first of the third row to the third of it.
+    expect(monthsInGrid(2026, month(2026, 8), month(2026, 10))).toEqual({
+      first: 0,
+      last: 2,
+      top: 2,
+      rows: 1,
+    });
+    // November to February: cut at December in 2026, from January in 2027.
+    expect(monthsInGrid(2026, month(2026, 10), month(2027, 1))).toEqual({
+      first: 2,
+      last: 3,
+      top: 2,
+      rows: 1,
+    });
+    expect(monthsInGrid(2027, month(2026, 10), month(2027, 1))).toEqual({
+      first: 0,
+      last: 1,
+      top: 0,
+      rows: 1,
+    });
+    // March to June: a stair over two rows.
+    expect(monthsInGrid(2026, month(2026, 2), month(2026, 5))).toEqual({
+      first: 2,
+      last: 1,
+      top: 0,
+      rows: 2,
+    });
+    expect(monthsInGrid(2028, month(2026, 2), month(2026, 5))).toBeUndefined();
   });
 });
