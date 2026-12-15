@@ -13,7 +13,7 @@ import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { MenuItem, MenuSeparator } from "@/components/menu/menu";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
-import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
+import { ARRIVING, FILES, FOLDERS, PORTRAIT, SEE_THROUGH, type StoryEntry } from "./story-files";
 
 const meta = {
   title: "Components/FileTile",
@@ -191,7 +191,8 @@ export const DropTarget: Story = {
 /**
  * A picture that may be see-through (here an SVG for a light page, its `_dark` twin, a PNG
  * badge and a 32px favicon) lies on the quiet checker, behind the picture only, so the black
- * mark shows in the dark and the white one in the light. The favicon keeps its own size.
+ * mark shows in the dark and the white one in the light. The favicon keeps its own size, in the
+ * middle of the full well.
  */
 export const Transparent: Story = {
   render: () => (
@@ -273,6 +274,77 @@ export const PictureBox: Story = {
     const hero = await drawnSize(wide);
     await expect(Math.abs(hero.width - hero.wellWidth)).toBeLessThanOrEqual(1);
     await expect(hero.height).toBeLessThan(hero.wellHeight - 10);
+  },
+};
+
+/** Pictures smaller than the well both ways: a 32px favicon and a 64px portrait. */
+const SMALL: StoryEntry[] = [
+  SEE_THROUGH[3]!,
+  {
+    id: "portrait",
+    name: "gast_bewertung.jpg",
+    type: "image/jpeg",
+    src: PORTRAIT,
+    meta: "4 KB · 30.11.",
+  },
+];
+
+/**
+ * A picture smaller than the well both ways (a 32px favicon, a 64px portrait) is no frame of its
+ * own: it stands at its own size in the middle of the full well, which keeps its colour, corners
+ * and hairline, as a symbol does, at a tile's width and at the small grid's. Beside them a
+ * picture that fills the well, which stays its own frame.
+ */
+export const SmallPicture: Story = {
+  parameters: { visual: { viewport: { width: 920, height: 300 } } },
+  render: () => (
+    <div className="grid grid-cols-[repeat(3,11rem)_repeat(2,8rem)] items-start gap-3">
+      {[...SMALL, SEE_THROUGH[2]!].map(({ id, ...file }) => (
+        <FileTile key={id} {...file} />
+      ))}
+      {SMALL.map(({ id, ...file }) => (
+        <FileTile key={`${id}-small`} {...file} />
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test: a picture smaller than the well leaves the well its colour and hairline and draws
+ * no frame of its own; one that fills the well is its own frame, and the well gives way.
+ */
+export const SmallPictureWell: Story = {
+  render: () => (
+    <Row>
+      {[SEE_THROUGH[3]!, SEE_THROUGH[2]!].map(({ id, ...file }) => (
+        <FileTile key={id} {...file} />
+      ))}
+    </Row>
+  ),
+  play: async ({ canvasElement }) => {
+    const [favicon, badge] = canvasElement.querySelectorAll('[data-slot="file-tile"]');
+    const small = pictureOf(favicon);
+    const large = pictureOf(badge);
+    if (!small || !large) throw new Error("a tile has no picture");
+    await waitFor(() => expect(small).toHaveAttribute("data-small"));
+    await waitFor(() => expect(large).toHaveAttribute("data-loaded"));
+    await expect(large).not.toHaveAttribute("data-small");
+
+    const smallWell = small.parentElement;
+    const largeWell = large.parentElement;
+    if (!smallWell || !largeWell) throw new Error("a picture has no well");
+    // The full well keeps its colour and its edge; the small picture draws none of its own.
+    await waitFor(() =>
+      expect(getComputedStyle(smallWell).backgroundColor).not.toBe("rgba(0, 0, 0, 0)"),
+    );
+    await expect(getComputedStyle(smallWell, "::after").display).not.toBe("none");
+    await expect(getComputedStyle(small).outlineStyle).toBe("none");
+    // The picture that fills its well is the frame instead.
+    await waitFor(() =>
+      expect(getComputedStyle(largeWell).backgroundColor).toBe("rgba(0, 0, 0, 0)"),
+    );
+    await expect(getComputedStyle(largeWell, "::after").display).toBe("none");
+    await expect(getComputedStyle(large).outlineStyle).toBe("solid");
   },
 };
 
@@ -364,10 +436,16 @@ export const Failed: Story = {
 /**
  * A failed upload at the narrowest tiles of a grid (10rem, and 8rem in the small grid), in both
  * shapes of the well: the reason and the key that tries again stay inside the well, also in a
- * short 16:9 one.
+ * short 16:9 one. Where the reason does not fit (8rem), symbol and key stay, and the reason
+ * shows in the kit's tooltip while the pointer is over the tile or the keyboard on its key.
  */
 export const FailedInShapes: Story = {
-  parameters: { visual: { viewport: { width: 760, height: 520 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 520 },
+      target: '[data-slot="file-tile"].w-32 [data-slot="file-tile-retry"]',
+    },
+  },
   render: () => <FailedTiles />,
 };
 
@@ -388,18 +466,175 @@ export const FailedInShapesFit: Story = {
       const rect = content.getBoundingClientRect();
       await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
       await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
-      if (well.hasAttribute("data-tight")) {
-        // Where the reason does not fit, it is not cut: it is shown under the pointer.
-        await expect(well).toHaveAttribute("title", "Die Verbindung wurde unterbrochen.");
-      } else {
-        whole += 1;
-        await expect(well).not.toHaveAttribute("title");
-      }
+      // Where the reason does not fit, it is not cut: it is read out (and shown in the tile's
+      // tooltip), never the browser's own `title` hint.
+      await expect(well).not.toHaveAttribute("title");
+      if (!well.hasAttribute("data-tight")) whole += 1;
     }
     // The tiles at 10rem have room for the whole reason, in both shapes.
     await expect(whole).toBe(2);
   },
 };
+
+/** The tile's tooltip, once it shows: the popup the kit's `Tooltip` portals to the page. */
+async function tooltipOf(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  return body.findByText("Die Verbindung wurde unterbrochen.", {
+    selector: '[data-slot="file-tile-tooltip"]',
+  });
+}
+
+/** Whether a tooltip of a tile is open on the page. */
+function tooltipShown(canvasElement: HTMLElement) {
+  return canvasElement.ownerDocument.querySelector('[data-slot="file-tile-tooltip"]') !== null;
+}
+
+/**
+ * As a test: on a small failed tile the reason is the kit's tooltip, which opens under the
+ * pointer anywhere on the tile, also over its name and facts, and closes when the pointer
+ * leaves. A tile with room for the reason opens none. The reason is still read out in the well.
+ */
+export const FailedReasonOnHover: Story = {
+  render: () => <FailedTiles />,
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const tiles = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]');
+    const [roomy, small] = tiles;
+    if (!roomy || !small) throw new Error("the story has too few tiles");
+    await waitFor(() =>
+      expect(small.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    // Read out where it stands, as on a tile with room for it.
+    await expect(small.querySelector('[data-slot="file-tile-reason"]')).toHaveTextContent(
+      "Die Verbindung wurde unterbrochen.",
+    );
+
+    const name = small.querySelector('[data-slot="file-tile-name"]');
+    if (!name) throw new Error("the tile has no name");
+    await userEvent.hover(name);
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+    await userEvent.unhover(name);
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+
+    // A tile that shows the whole reason has nothing to add.
+    await userEvent.hover(roomy);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await expect(tooltipShown(canvasElement)).toBe(false);
+    await userEvent.unhover(roomy);
+  },
+};
+
+/**
+ * As a test: the keyboard reaches the small failed tile's retry key, which keeps its own name,
+ * and its focus opens the tile's tooltip with the reason. The tile itself adds no stop: the
+ * next Tab leaves it. A press on the key still tries again.
+ */
+export const FailedReasonOnFocus: Story = {
+  render: () => <FailedReasonTile />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const tile = canvasElement.querySelector('[data-slot="file-tile"]');
+    await waitFor(() =>
+      expect(tile?.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    await userEvent.tab();
+    const retry = canvas.getByRole("button", { name: "Noch einmal versuchen" });
+    await expect(retry).toHaveFocus();
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+    await expect(tile).not.toHaveAttribute("tabindex");
+    // The tooltip is no menu of the tile's: the mark stays hidden while it shows.
+    await expect(tile).not.toHaveAttribute("data-popup-open");
+    const mark = tile?.querySelector('[data-slot="file-tile-mark"]');
+    if (!mark) throw new Error("the tile has no mark");
+    await expect(getComputedStyle(mark).opacity).toBe("0");
+
+    await userEvent.tab();
+    await expect(retry).not.toHaveFocus();
+    await expect(tile?.contains(document.activeElement)).toBe(false);
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+
+    await userEvent.tab({ shift: true });
+    await expect(retry).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+  },
+};
+
+/**
+ * As a test: a right-click on a small failed tile whose tooltip shows opens its menu and closes
+ * the tooltip, so the two never stand over each other.
+ */
+export const FailedReasonAndMenu: Story = {
+  render: () => (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <FileTile
+            className="w-32"
+            name={ARRIVING.name}
+            type={ARRIVING.type}
+            src={ARRIVING.src}
+            meta="Nicht hochgeladen"
+            status="error"
+            error="Die Verbindung wurde unterbrochen."
+            onRetry={() => {}}
+          />
+        }
+      />
+      <ContextMenuContent>
+        <MenuItem>Noch einmal versuchen</MenuItem>
+        <MenuSeparator />
+        <MenuItem remove>Entfernen</MenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    // The menu's trigger renders the tile and gives it its own slot.
+    const tile = canvasElement.querySelector<HTMLElement>('[data-variant="file"]');
+    if (!tile) throw new Error("the story has no tile");
+    await waitFor(() =>
+      expect(tile.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    const name = tile.querySelector('[data-slot="file-tile-name"]');
+    if (!name) throw new Error("the tile has no name");
+    await userEvent.hover(name);
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+
+    await userEvent.pointer({ keys: "[MouseRight]", target: name });
+    const body = within(canvasElement.ownerDocument.body);
+    const remove = await body.findByRole("menuitem", { name: "Entfernen" });
+    await waitFor(() => expect(remove).toBeVisible());
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+    // The menu's own mark shows; the tooltip had none.
+    await expect(tile).toHaveAttribute("data-popup-open");
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
+/** A failed tile of the small grid that tries again when asked, then a key after it. */
+function FailedReasonTile() {
+  const [status, setStatus] = useState<FileTileStatus>("error");
+  return (
+    <div className="flex items-start gap-3">
+      <FileTile
+        className="w-32"
+        name={ARRIVING.name}
+        type={ARRIVING.type}
+        src={ARRIVING.src}
+        meta="Nicht hochgeladen"
+        status={status}
+        error="Die Verbindung wurde unterbrochen."
+        onRetry={() => setStatus("uploading")}
+      />
+      <Button size="sm">Weiter</Button>
+    </div>
+  );
+}
 
 /** Failed tiles at the two narrowest widths, in both shapes of the well. */
 function FailedTiles() {
