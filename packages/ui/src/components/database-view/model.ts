@@ -15,6 +15,7 @@ import type {
   DatabaseSort,
   DatabaseValue,
   DatabaseViewConfig,
+  DatabaseViewType,
 } from "./types";
 
 /** The key of the group of records whose property is empty („Ohne Status“). */
@@ -89,6 +90,48 @@ export function shownProperties(
     });
   }
   return properties.filter((property) => property.id !== view.groupBy);
+}
+
+/**
+ * The `shown` of a view once one property is hidden from it (a table's header menu): what it
+ * shows now, in its order, without that one. Ids of properties that no longer exist drop out.
+ */
+export function hideProperty(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+  id: string,
+): string[] {
+  return shownProperties(properties, view)
+    .map((property) => property.id)
+    .filter((other) => other !== id);
+}
+
+/**
+ * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
+ * is not grouped by anything a board can show, the first property it can be grouped by. A new
+ * grouping shows every group again; on a board the cards' properties leave out the grouping (the
+ * column says it). `null` where a board is asked for and no property can make its columns.
+ */
+export function layoutPatch(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "groupBy" | "shown">,
+  type: DatabaseViewType,
+): Partial<Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown">> | null {
+  if (type !== "board") return { type };
+  const kept = view.groupBy;
+  if (canGroupBy(propertyById(properties, kept))) {
+    return view.shown?.includes(kept ?? "")
+      ? { type, shown: view.shown.filter((id) => id !== kept) }
+      : { type };
+  }
+  const first = properties.find(canGroupBy);
+  if (!first) return null;
+  return {
+    type,
+    groupBy: first.id,
+    hiddenGroups: [],
+    ...(view.shown ? { shown: view.shown.filter((id) => id !== first.id) } : {}),
+  };
 }
 
 /** Lower case, without accents: „Größe“ is found by „grosse“ as by „größe“. */

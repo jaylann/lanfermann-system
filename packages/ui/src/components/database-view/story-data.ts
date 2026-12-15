@@ -299,4 +299,10 @@ export const VIEWS: DatabaseViewConfig[] = [
     groupBy: "status",
     shown: ["art", "wer", "termin", "betrag"],
   },
+  {
+    id: "tabelle",
+    label: "Tabelle",
+    type: "table",
+    shown: ["status", "art", "wer", "termin", "betrag", "bezahlt"],
+  },
 ];
