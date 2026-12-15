@@ -252,20 +252,26 @@ export function useBoardDrag({
         "[data-slot='database-view-carry-card'][data-depth='0']",
       ) ?? null;
 
+    /** The place a key stands for, not one that is on its way out under the same key. */
     const placeOf = (key: string) =>
-      row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(key)}"]`);
+      row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(key)}"]:not([data-leaving])`);
 
     /**
      * Shows carried places again, at once, and lets them glide again. The copy that stood in for
      * them goes in the same frame: a place that faded in on its own `settle` was see-through for
      * a moment just where the copy had landed, a blink. `data-instant` holds the place's
-     * transitions off for this one change.
+     * transitions off for this one change. `joined` are new places that stand in for copies too
+     * (on a board of values a record holds several of, a card moved to another column is a new
+     * place): their fade in from nothing is cut as well.
      */
-    const reveal = (elements: Iterable<HTMLElement>) => {
-      const hidden = [...elements].filter(
-        (element) => element.hasAttribute("data-carried") || element.hasAttribute("data-landing"),
+    const reveal = (elements: Iterable<HTMLElement>, joined: Iterable<HTMLElement> = []) => {
+      const hidden = new Set(
+        [...elements].filter(
+          (element) => element.hasAttribute("data-carried") || element.hasAttribute("data-landing"),
+        ),
       );
-      if (hidden.length === 0) return;
+      for (const element of joined) hidden.add(element);
+      if (hidden.size === 0) return;
       for (const element of hidden) {
         element.setAttribute("data-instant", "");
         element.removeAttribute("data-carried");
@@ -596,11 +602,12 @@ export function useBoardDrag({
       s.phase = "landing";
       s.landed = home ? [] : [...landed];
       cancelAnimationFrame(s.frame);
-      const key = landed[0];
-      if (!copy || key === undefined || !placeOf(key) || reduced()) {
+      const first = landed[0];
+      if (!copy || first === undefined || !placeOf(first) || reduced()) {
         finish(s.landed);
         return;
       }
+      let key = first;
       copy.removeAttribute("data-lifted");
       copy.setAttribute("data-landing", "");
       const now = performance.now();
@@ -617,8 +624,13 @@ export function useBoardDrag({
         last = time;
         // The card's place is read anew each frame: the page may still be scrolling, and a save
         // the page refuses draws the card anew where it stood. Drawn anew, it stays unseen until
-        // the copy is there.
-        const target = placeOf(key);
+        // the copy is there. Where its new place has gone with that (on a board of values a
+        // record holds several of, a place's key names its column), the copy flies home.
+        let target = placeOf(key);
+        if (!target && key !== s.key) {
+          key = s.key;
+          target = placeOf(key);
+        }
         if (!target) {
           finish(s.landed);
           return;
@@ -700,18 +712,16 @@ export function useBoardDrag({
       }
       // The copy flies into the grabbed card's place, which stays unseen until it lands there.
       // The cards under it in the stack, whose copies fade as it flies, stand in their places at
-      // once, and so does a card that stays; one that leaves (a second person's column) stays
-      // unseen.
+      // once, new places too, and so does a card that stays; one that leaves (a second person's
+      // column) stays unseen.
       const top = placeOf(grabbed);
       top?.setAttribute("data-landing", "");
       top?.removeAttribute("data-glide");
       reveal(
-        [
-          ...under.flatMap((key) => placeOf(key) ?? []),
-          ...[...s.elements.values()].filter(
-            (element) => element.isConnected && !("leaving" in element.dataset),
-          ),
-        ].filter((element) => element !== top),
+        [...s.elements.values()].filter(
+          (element) => element.isConnected && !("leaving" in element.dataset) && element !== top,
+        ),
+        under.flatMap((key) => placeOf(key) ?? []).filter((element) => element !== top),
       );
       land(landed, false);
     };
