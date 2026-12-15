@@ -162,6 +162,14 @@ export const cardFace = [
   "depth-bevel group-data-[cards=flat]/database:depth-none group-data-[cards=flat]/database:inset-ring group-data-[cards=flat]/database:inset-ring-hairline",
 ].join(" ");
 
+/**
+ * The edge of a chosen card (`data-selected`): the accent around a bevelled face, a 2px ring
+ * inside a flat one. The card wears it and so does the copy a hand carries of it, so nothing
+ * changes when the copy hands over to the card (Justin, 2026-12-16, #339).
+ */
+const cardChosenEdge =
+  "data-selected:depth-bevel-chosen group-data-[cards=flat]/database:data-selected:inset-ring-2 group-data-[cards=flat]/database:data-selected:inset-ring-accent";
+
 export type DatabaseViewBoardProps = {
   className?: string;
 };
@@ -366,7 +374,11 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       const item = items.find((entry) => entry.id === itemOfPlace(key));
       if (!item) return null;
       return (
-        <div className={cardFace}>
+        <div
+          data-slot="database-view-carry-face"
+          data-selected={selected.has(item.id) ? "" : undefined}
+          className={cn(cardFace, cardChosenEdge)}
+        >
           <CardBody
             item={item}
             shown={shown}
@@ -745,7 +757,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
           cardFace,
           "group/card cursor-default touch-manipulation select-none [-webkit-touch-callout:none]",
           // The chosen edge eases in on `settle` and what is given up leaves on `leave`.
-          "data-selected:depth-bevel-chosen group-data-[cards=flat]/database:data-selected:inset-ring-2 group-data-[cards=flat]/database:data-selected:inset-ring-accent",
+          cardChosenEdge,
           // Under the pointer the face takes the highlight, laid over it.
           "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover after:opacity-0 after:transition-opacity after:spring-snap hover:after:opacity-100 data-popup-open:after:opacity-100",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",

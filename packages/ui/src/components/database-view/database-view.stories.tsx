@@ -51,6 +51,8 @@ type DemoProps = {
   items?: DatabaseItem[];
   loading?: boolean;
   details?: string | null;
+  /** The records chosen at first. */
+  selected?: readonly string[];
   look?: Partial<DatabaseViewLook>;
   onChange?: (change: DatabaseChange) => void;
   onOpen?: (id: string) => void;
@@ -73,6 +75,7 @@ function Demo({
   items: initial = ITEMS,
   loading,
   details: initialDetails = null,
+  selected,
   look,
   onChange,
   onOpen,
@@ -105,6 +108,7 @@ function Demo({
       }}
       views={views}
       defaultView={view}
+      defaultSelected={selected}
       loading={loading}
       look={look}
       can={can}
@@ -701,9 +705,11 @@ export const Tall: Story = {
   render: () => <Demo boardClassName="h-[30rem]" />,
 };
 
+type HeldArgs = Pick<DemoProps, "selected" | "look">;
+
 /** A finger or a hand on a card, as the stills show it: lifted over the second column. */
-export const Held: Story = {
-  render: function Render() {
+export const Held: StoryObj<HeldArgs> = {
+  render: function Render({ selected, look }) {
     const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
       const root = box.current;
@@ -737,10 +743,25 @@ export const Held: Story = {
     }, []);
     return (
       <div ref={box}>
-        <Demo />
+        <Demo selected={selected} look={look} />
       </div>
     );
   },
+};
+
+/**
+ * The same with the card chosen: the copy the hand carries wears the chosen edge as the card
+ * does, so nothing changes where it hands over to the card.
+ */
+export const HeldChosen: StoryObj<HeldArgs> = {
+  ...Held,
+  args: { selected: ["a3"] },
+};
+
+/** A chosen card carried on a board of flat cards: the copy keeps the 2px ring inside it. */
+export const HeldChosenFlat: StoryObj<HeldArgs> = {
+  ...Held,
+  args: { selected: ["a3"], look: { cards: "flat" } },
 };
 
 const pointer = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, isPrimary: true };
@@ -1501,6 +1522,55 @@ export const Stack: Story = {
     const change = changes.mock.calls[0]?.[0] as DatabaseChange;
     await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
     await expect(change.type === "move" && change.group?.value).toBe("abnahme");
+  },
+};
+
+/**
+ * The copy of a chosen card wears the chosen edge, as the card does: the accent is there while
+ * it is carried, not only from the hand-over on. The copy of a card that is not chosen has none.
+ */
+export const CarriedChosen: Story = {
+  render: () => <Demo selected={["a3"]} onChange={changes} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    const face = '[data-slot="database-view-carry"] [data-slot="database-view-carry-face"]';
+    /** Lifts the card of `id`, hands its copy's face to `check`, and sends the card home. */
+    const carry = async (id: string, check: (copy: HTMLElement) => Promise<void>) => {
+      const card = partOf(canvasElement, `[data-board-place="${id}"]`);
+      const from = card.getBoundingClientRect();
+      const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+      await fireEvent.pointerDown(card, start);
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 12 });
+      await waitFor(() => expect(document.querySelector(face)).not.toBeNull());
+      await check(partOf(document.body, face));
+      await userEvent.keyboard("{Escape}");
+      await fireEvent.pointerUp(card, { ...start, buttons: 0 });
+      await waitFor(
+        () => expect(document.querySelector('[data-slot="database-view-carry"]')).toBeNull(),
+        { timeout: 2500 },
+      );
+    };
+    const chosen = partOf(canvasElement, '[data-board-place="a3"]');
+    const plain = partOf(canvasElement, '[data-board-place="a1"]');
+    await expect(chosen).toHaveAttribute("data-selected");
+    await expect(plain).not.toHaveAttribute("data-selected");
+
+    await step("the copy of a chosen card has the chosen edge", async () => {
+      await carry("a3", async (copy) => {
+        await expect(copy).toHaveAttribute("data-selected");
+        await expect(copy).toHaveClass("data-selected:depth-bevel-chosen");
+        // Drawn, not only named: its shadows are not those of a card that is not chosen.
+        await expect(getComputedStyle(copy).boxShadow).not.toBe(getComputedStyle(plain).boxShadow);
+      });
+    });
+
+    await step("the copy of a card that is not chosen has none", async () => {
+      await carry("a1", async (copy) => {
+        await expect(copy).not.toHaveAttribute("data-selected");
+        await expect(getComputedStyle(copy).boxShadow).toBe(getComputedStyle(plain).boxShadow);
+      });
+    });
+    await expect(changes).not.toHaveBeenCalled();
   },
 };
 
