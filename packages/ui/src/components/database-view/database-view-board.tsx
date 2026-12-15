@@ -46,7 +46,18 @@ import {
   stepTarget,
 } from "./model";
 import { optionHue } from "./option-chip";
-import { DraftField, GroupName, ItemMark, nonModal, sectionName, useViewSelection } from "./parts";
+import {
+  cardTitleWeight,
+  DraftField,
+  GroupName,
+  ItemMark,
+  nonModal,
+  sectionName,
+  UnreadDot,
+  UnreadWord,
+  useRecordName,
+  useViewSelection,
+} from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -99,7 +110,19 @@ export function CardBody({
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-start gap-2 pe-6">
+      <div className="relative flex min-w-0 items-start gap-2 pe-6">
+        {/* In the card's padding, centred on the title's first line: no title is pushed in. */}
+        {item.unread === true && (
+          <span
+            aria-hidden
+            data-slot="database-view-unread"
+            data-unread=""
+            // 9px out from the title: the dot's middle in the middle of the card's 12px padding.
+            className="absolute -start-2.25 top-0 flex h-lh items-center text-control"
+          >
+            <UnreadDot />
+          </span>
+        )}
         {item.icon !== undefined && (
           <span aria-hidden className="mt-0.5 flex shrink-0 text-fg-muted">
             {item.icon}
@@ -163,6 +186,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     look,
     updateView,
     can,
+    marksUnread,
   } = state;
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -342,7 +366,12 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             shown={shown}
             interactive={false}
             title={
-              <span className="min-w-0 text-control font-medium text-pretty text-fg">
+              <span
+                className={cn(
+                  "min-w-0 text-control text-pretty text-fg",
+                  cardTitleWeight(item, marksUnread),
+                )}
+              >
                 {item.title || words.untitled}
               </span>
             }
@@ -613,7 +642,7 @@ type BoardCardProps = {
 
 /** A card: its title and values on a bevelled face, its menu, its mark. */
 function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
-  const { editing, setEditing, commit, can } = useDatabaseView("DatabaseViewBoard");
+  const { editing, setEditing, commit, can, marksUnread } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const { item } = place.item;
@@ -624,6 +653,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
+  const { unread, titleId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -656,15 +686,18 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         commit({ type: "update", ids: [item.id], patch: { title: next } });
         return undefined;
       }}
-      className="min-w-0 flex-1 text-control font-medium text-fg"
+      className={cn("min-w-0 flex-1 text-control text-fg", cardTitleWeight(item, marksUnread))}
     />
   ) : (
     <span
+      id={titleId}
       className={cn(
-        "min-w-0 text-control font-medium text-pretty",
+        "min-w-0 text-control text-pretty",
+        cardTitleWeight(item, marksUnread),
         item.title ? "text-fg" : "text-fg-muted",
       )}
     >
+      <UnreadWord unread={unread} />
       {item.title || words.untitled}
     </span>
   );
@@ -692,7 +725,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        aria-label={item.title || words.untitled}
+        {...nameProps}
         render={<div />}
         className={cn(
           cardFace,
