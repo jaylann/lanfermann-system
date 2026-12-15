@@ -17,7 +17,7 @@ import { ShortcutProvider } from "@/components/shortcut/shortcut";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./menu";
-import { MenuEntries, type MenuEntry, menuSheetProps } from "./menu-entries";
+import { MenuEntries, type MenuEntriesProps, type MenuEntry, menuSheetProps } from "./menu-entries";
 
 const meta = {
   title: "Components/MenuEntries",
@@ -56,7 +56,13 @@ const chosen = fn();
  * A deck's menu as a page builds it: one list of entries, the project's submenu holding its
  * answer in the page's state, and deleting refused while a version is online.
  */
-function DeckMenu({ open = false }: { open?: boolean }) {
+function DeckMenu({
+  open = false,
+  reasons,
+}: {
+  open?: boolean;
+  reasons?: MenuEntriesProps["reasons"];
+}) {
   const [project, setProject] = useState("vertrieb");
   const entries: MenuEntry<DeckAction>[] = [
     {
@@ -126,7 +132,7 @@ function DeckMenu({ open = false }: { open?: boolean }) {
           }
         />
         <MenuContent>
-          <MenuEntries entries={entries} onSelect={chosen} />
+          <MenuEntries entries={entries} onSelect={chosen} reasons={reasons} />
         </MenuContent>
       </Menu>
     </ShortcutProvider>
@@ -228,6 +234,53 @@ export const Keyboard: Story = {
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
       await expect(trigger).toHaveFocus();
     });
+  },
+};
+
+/**
+ * The same menu with `reasons="tooltip"`: the refused row keeps the height of the others, and
+ * says why in a tooltip beside it while the pointer or the keyboard is on it. A touch screen
+ * never shows a tooltip, so a menu used on phones keeps the reason under the words.
+ */
+export const RefusedTooltip: Story = {
+  name: "Refused tooltip",
+  parameters: {
+    visual: {
+      viewport: { width: 640, height: 500 },
+      target: '[data-slot="menu-item"][data-disabled]',
+    },
+  },
+  render: () => <DeckMenu open reasons="tooltip" />,
+};
+
+/**
+ * As a test: with the reason in a tooltip, the refused row is still reached by the arrows, read
+ * as before (its words, then why), and reached, it shows the reason beside it.
+ */
+export const RefusedTooltipKeyboard: Story = {
+  name: "Refused tooltip keyboard",
+  render: () => <DeckMenu reasons="tooltip" />,
+  play: async ({ canvas, userEvent }) => {
+    chosen.mockClear();
+    const trigger = canvas.getByRole("button", { name: "Angebot Stadtwerke" });
+    await userEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("menu")).toBeVisible());
+    // From the menu itself, the first ArrowUp wraps to the last row.
+    await userEvent.keyboard("{ArrowDown}{ArrowUp}");
+    const refused = screen.getByRole("menuitem", { name: /^Löschen/ });
+    await waitFor(() => expect(refused).toHaveFocus());
+    await expect(refused).toHaveAttribute("aria-disabled", "true");
+    await expect(refused).toHaveAccessibleName(/^Löschen\s*Nimm zuerst/);
+    // Still drawn as a row of the menu, not as the tooltip's trigger.
+    await expect(refused).toHaveAttribute("data-slot", "menu-item");
+    const tip = await screen.findByText(REFUSAL, {
+      selector: '[data-slot="menu-entries-reason-tip"]',
+    });
+    await waitFor(() => expect(tip).toBeVisible());
+    await userEvent.keyboard("{Enter}");
+    await expect(chosen).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   },
 };
 
