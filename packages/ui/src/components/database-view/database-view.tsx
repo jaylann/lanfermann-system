@@ -125,9 +125,10 @@ export type DatabaseViewProps = Omit<
    */
   itemMenu?: (ids: string[]) => ReactNode;
   /**
-   * The page's actions on a record, as data (`DatabaseRowAction`): keys at a row's end under the
-   * pointer or the keyboard's focus, entries at the top of its menus (on a touch screen the only
-   * way to them), and single letters on a focused row. One or two, the most frequent: an inbox's
+   * The page's actions on a record, as data (`DatabaseRowAction`): keys before a row's ⋯ under
+   * the pointer or the keyboard's focus, laid over its last value (the date), which fades out
+   * under them, entries at the top of its menus (on a touch screen the only way to them), and
+   * single letters on a focused row. One or two, the most frequent: an inbox's
    * „Als gelesen markieren“ and „Archivieren“. With several records chosen, a menu or a letter
    * offers the actions of the record it is on and hands each the ids of all that are chosen
    * (`DatabaseRowAction.onAction`).

@@ -194,11 +194,19 @@ export function useRecordName(item: { title: string; unread?: boolean }, renamin
 }
 
 /**
- * The keys of a row that show with it: under the pointer, while it has the keyboard's focus, and
- * while one of its menus is open (the ⋯ key, the quick keys before it).
+ * The keys of a row that show with it (the ⋯ key, the quick keys before it): their opacity is
+ * the row's `--row-keys`, which goes to 1 on `snap` under the pointer, while the row has the
+ * keyboard's focus and while one of its menus is open (`row-keys.css`), and a key the keyboard
+ * reached shows at once.
  */
-export const rowKeyShown =
-  "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-data-popup-open/row:opacity-100 focus-visible:opacity-100";
+export const rowKeyShown = "opacity-(--row-keys) focus-visible:opacity-100";
+
+/**
+ * A quick key's opacity, on the same `--row-keys` as ⋯: it comes in the movement's second half,
+ * once what lies under it has gone (its mask takes the first half), and leaves in the first, so
+ * the key and the date under it never stand over each other (`row-keys.css`).
+ */
+export const rowQuickKeyShown = "opacity-[calc(2*var(--row-keys)-1)] focus-visible:opacity-100";
 
 /**
  * „Ungelesen“ right before an unread record's title, for assistive tech only. It stands beside
