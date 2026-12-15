@@ -9,7 +9,7 @@ import {
   WorkflowSquare03Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Badge } from "@/components/badge/badge";
 import { Icon } from "@/components/icon/icon";
@@ -162,77 +162,11 @@ export const Logos: Story = {
 };
 
 /**
- * A secondary button's cut, for the first column of the board below: every knob a tone sets is
- * handed back, so `depth-raised` reads the ground's own (the `--d-*` knobs do not inherit, and
- * `initial` makes each fall back).
- */
-const buttonCut = {
-  "--d-edge": "initial",
-  "--d-hi": "initial",
-  "--d-lo": "initial",
-  "--d-contact": "initial",
-  "--d-ambient": "initial",
-  "--d-face": "initial",
-} as CSSProperties;
-
-/** The three strengths of a raised tile's cut that are to be picked from. */
-const CUTS: ReadonlyArray<{
-  label: string;
-  note: string;
-  className?: string;
-  style?: CSSProperties;
-}> = [
-  { label: "Wie ein Button", note: "bisher", style: buttonCut },
-  { label: "Klare Fase", note: "jetzt", className: "depth-tone-tile" },
-  { label: "Fase mit Auflage", note: "stärker", className: "depth-tone-tile-deep" },
-];
-
-/**
- * The open pick of the raised tile, side by side at real size (DESIGN.md, Decisions, "Small
- * icon tile"): how clearly it is cut. Each column shows a grey tile with a logo and an accent
- * tile with a symbol at 22, 36 and 40px, so a cut can be judged across the sizes. The middle
- * one is what a 22px tile and an accent tile draw now; the first is a secondary button's cut,
- * which read as flat at this size and on the wash. Gone once it is decided.
- */
-export const Picks: Story = {
-  parameters: { visual: { viewport: { width: 620, height: 260 } } },
-  render: () => (
-    <div className="grid w-fit grid-cols-3 gap-x-12 text-sm text-fg-muted">
-      {CUTS.map((cut) => (
-        <div key={cut.label} className="flex flex-col gap-4">
-          <span>
-            <span className="text-fg">{cut.label}</span>, {cut.note}
-          </span>
-          {(["xs", "sm", "md"] as const).map((size) => (
-            <div key={size} className="flex items-center gap-3">
-              <IconTile size={size} variant="raised" className={cut.className} style={cut.style}>
-                <IconTileImage>
-                  <StoryLogo provider="lumen" />
-                </IconTileImage>
-              </IconTile>
-              <IconTile
-                size={size}
-                variant="raised"
-                tone="accent"
-                className={cut.className}
-                style={cut.style}
-              >
-                <Icon icon={Image01Icon} size={SYMBOL[size]} />
-              </IconTile>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  ),
-};
-
-/**
- * Flat beside raised, at both sizes: raised where the plate stands among raised parts. The third
- * row is the plug's face, the open pick beside `depth-raised`.
+ * Flat beside raised, at two sizes: raised where the plate stands among raised parts, with a
+ * clear bevel (a lit top edge, a darker foot).
  */
 export const Variants: Story = {
-  parameters: { visual: { viewport: { width: 320, height: 200 } } },
+  parameters: { visual: { viewport: { width: 320, height: 150 } } },
   render: () => (
     <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
       {(["flat", "raised"] as const).map((variant) => (
@@ -246,15 +180,6 @@ export const Variants: Story = {
           </IconTile>
         </div>
       ))}
-      {/* The open pick (DESIGN.md, Decisions, "Raised icon tile"): the plug's face, a raised
-          part that stays put, without the ambient shadow. Gone once it is decided. */}
-      <span>Zur Wahl: Plug</span>
-      <IconTile variant="raised" className="depth-plug">
-        <Icon icon={GithubIcon} size={20} />
-      </IconTile>
-      <IconTile variant="raised" size="sm" className="depth-plug">
-        <Icon icon={Mail01Icon} size={18} />
-      </IconTile>
     </div>
   ),
 };

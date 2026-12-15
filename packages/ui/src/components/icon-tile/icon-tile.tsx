@@ -33,10 +33,12 @@ const iconTileVariants = cva(
     variants: {
       variant: {
         flat,
-        // A fitting's face: the light, edge and shadow of a secondary button, in its colour on
-        // every ground and in the dark. `depth-raised` keeps a `ButtonBorder` outline in forced
-        // colours.
-        raised: "bg-raised depth-raised",
+        // A fitting's face in a secondary button's colour, on every ground and in the dark, cut
+        // more clearly than a button (`depth-tone-tile`: a white top light, a darker foot, edge
+        // and contact shadow). A button's quiet cut read as flat on a plate this small, and on
+        // the accent wash a neutral fitting has no top light at all (Justin, 2026-12-15).
+        // `depth-raised` keeps a `ButtonBorder` outline in forced colours.
+        raised: "bg-raised depth-raised depth-tone-tile",
       },
       // `--icon-tile-symbol` is the side of the symbol each size is made for; an
       // `IconTileImage` takes it, so a logo keeps the inset a symbol has.
@@ -55,14 +57,6 @@ const iconTileVariants = cva(
         accent: "bg-tint text-accent",
       },
     },
-    // Where a secondary button's quiet cut reads as flat, the raised plate wears the tile's
-    // clearer one (`depth-tone-tile`: a white top light, a darker foot, edge and contact): at
-    // the smallest size, and on the accent wash, where a neutral fitting has no top light at
-    // all. A grey plate of 36 or 40px keeps the button's cut it stands beside.
-    compoundVariants: [
-      { variant: "raised", size: "xs", class: "depth-tone-tile" },
-      { variant: "raised", tone: "accent", class: "depth-tone-tile" },
-    ],
     defaultVariants: { variant: "flat", size: "md", tone: "muted" },
   },
 );
@@ -75,8 +69,8 @@ export type IconTileProps = ComponentProps<"span"> & {
   size?: "md" | "sm" | "xs";
   /**
    * `flat` (the default): a hairline on the surface, for a symbol that is only looked at.
-   * `raised`: the face of a fitting, for a mark that stands beside raised parts, such as the
-   * logo of an integration among the company's raised chips.
+   * `raised`: the face of a fitting with a clear bevel, for a mark that stands beside raised
+   * parts, such as the logo of an integration among the company's raised chips.
    */
   variant?: "flat" | "raised";
   /**

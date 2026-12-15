@@ -143,9 +143,10 @@
   --depth-thumb-press: rgb(19 18 28 / 0.12);
 
   /* a small plate that is looked at (a raised `IconTile`): a fitting's cut drawn more clearly,
-     since on 22px a button's quiet edge and foot read as flat. The face is lit in its upper
-     half and shaded at its foot, and the top light is white: nothing on a white face, a lit
-     edge on a tinted one (the accent wash), where a neutral fitting's has none. */
+     since on a plate as small as 22px a button's quiet edge and foot read as flat (Justin,
+     2026-12-15). The face is lit in its upper half and shaded at its foot, and the top light
+     is white: nothing on a white face, a lit edge on a tinted one (the accent wash), where a
+     neutral fitting's has none. */
   --depth-tile-face: linear-gradient(
     rgb(255 255 255 / 0.5),
     rgb(255 255 255 / 0) 45%,
@@ -156,17 +157,6 @@
   --depth-tile-lo: rgb(42 37 82 / 0.16);
   --depth-tile-contact: rgb(19 18 28 / 0.14);
   --depth-tile-ambient: rgb(42 37 82 / 0.16);
-  /* the same cut with a heavier foot and contact shadow (the open pick beside it) */
-  --depth-tile-deep-face: linear-gradient(
-    rgb(255 255 255 / 0.5),
-    rgb(255 255 255 / 0) 45%,
-    rgb(42 37 82 / 0.14)
-  );
-  --depth-tile-deep-edge: rgb(19 18 28 / 0.2);
-  --depth-tile-deep-hi: rgb(255 255 255 / 0.9);
-  --depth-tile-deep-lo: rgb(42 37 82 / 0.24);
-  --depth-tile-deep-contact: rgb(19 18 28 / 0.26);
-  --depth-tile-deep-ambient: rgb(42 37 82 / 0.24);
 
   --depth-socket-rim: rgb(19 18 28 / 0.24);
   --depth-socket-shade: rgb(19 18 28 / 0.1);
@@ -292,12 +282,6 @@
   --depth-tile-lo: rgb(0 0 0 / 0.25);
   --depth-tile-contact: rgb(8 7 12 / 0.6);
   --depth-tile-ambient: rgb(8 7 12 / 0.35);
-  --depth-tile-deep-face: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0));
-  --depth-tile-deep-edge: rgb(8 7 12 / 0.85);
-  --depth-tile-deep-hi: rgb(255 255 255 / 0.28);
-  --depth-tile-deep-lo: rgb(0 0 0 / 0.35);
-  --depth-tile-deep-contact: rgb(8 7 12 / 0.8);
-  --depth-tile-deep-ambient: rgb(8 7 12 / 0.5);
 
   --depth-socket-rim: rgb(255 255 255 / 0.22);
   --depth-socket-shade: rgb(8 7 12 / 0.5);
@@ -453,12 +437,6 @@
   --depth-tile-lo: rgb(19 18 28 / 0.2);
   --depth-tile-contact: rgb(19 18 28 / 0.26);
   --depth-tile-ambient: rgb(19 18 28 / 0.22);
-  --depth-tile-deep-face: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0));
-  --depth-tile-deep-edge: rgb(19 18 28 / 0.4);
-  --depth-tile-deep-hi: rgb(255 255 255 / 0.4);
-  --depth-tile-deep-lo: rgb(19 18 28 / 0.28);
-  --depth-tile-deep-contact: rgb(19 18 28 / 0.4);
-  --depth-tile-deep-ambient: rgb(19 18 28 / 0.32);
 
   --depth-socket-rim: rgb(255 255 255 / 0.5);
   --depth-socket-shade: rgb(19 18 28 / 0.25);
@@ -929,8 +907,7 @@
   --d-press: var(--depth-thumb-press);
   --d-face: var(--depth-thumb-face);
 }
-/* A small raised plate (`IconTile`): never pressed, so it names no press. `-deep` is the open
-   pick beside it (DESIGN.md, Decisions, "Small icon tile"), gone once that is decided. */
+/* A raised plate that is looked at (`IconTile`): never pressed, so it names no press. */
 @utility depth-tone-tile {
   --d-edge: var(--depth-tile-edge);
   --d-hi: var(--depth-tile-hi);
@@ -938,14 +915,6 @@
   --d-contact: var(--depth-tile-contact);
   --d-ambient: var(--depth-tile-ambient);
   --d-face: var(--depth-tile-face);
-}
-@utility depth-tone-tile-deep {
-  --d-edge: var(--depth-tile-deep-edge);
-  --d-hi: var(--depth-tile-deep-hi);
-  --d-lo: var(--depth-tile-deep-lo);
-  --d-contact: var(--depth-tile-deep-contact);
-  --d-ambient: var(--depth-tile-deep-ambient);
-  --d-face: var(--depth-tile-deep-face);
 }
 
 /* A fitting in a colour the caller brings (`--swatch`, a `ColorSwatch`): the lights of a coloured

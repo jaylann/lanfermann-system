@@ -48,22 +48,20 @@ describe("an icon tile", () => {
     expect(xs).not.toContain("size-10");
   });
 
-  it("wears the tile's clearer cut where a button's reads flat: smallest, or on the wash", () => {
+  it("wears the tile's clear cut whenever it is raised, in either tone and at every size", () => {
     const tone = (props: Parameters<typeof IconTile>[0]) =>
       classesOf(renderToStaticMarkup(<IconTile {...props} />)).filter((name) =>
         name.startsWith("depth-tone-"),
       );
-    expect(tone({ variant: "raised", size: "xs" })).toEqual(["depth-tone-tile"]);
     for (const size of ["md", "sm", "xs"] as const)
-      expect(tone({ variant: "raised", tone: "accent", size })).toEqual(["depth-tone-tile"]);
-    // A grey plate of 36 or 40px keeps the cut of the buttons beside it, and a flat one has none.
-    expect(tone({ variant: "raised" })).toEqual([]);
-    expect(tone({ variant: "raised", size: "sm" })).toEqual([]);
+      for (const shade of ["muted", "accent"] as const)
+        expect(tone({ variant: "raised", tone: shade, size })).toEqual(["depth-tone-tile"]);
+    // A flat plate has no cut to tone.
     expect(tone({ size: "xs" })).toEqual([]);
     expect(tone({ tone: "accent" })).toEqual([]);
     // A caller's tone replaces it.
-    expect(tone({ variant: "raised", size: "xs", className: "depth-tone-tile-deep" })).toEqual([
-      "depth-tone-tile-deep",
+    expect(tone({ variant: "raised", className: "depth-tone-thumb" })).toEqual([
+      "depth-tone-thumb",
     ]);
   });
 

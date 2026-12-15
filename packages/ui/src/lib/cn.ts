@@ -47,7 +47,6 @@ export const depthToneNames = [
   "danger",
   "thumb",
   "tile",
-  "tile-deep",
   "swatch",
 ] as const;
 
