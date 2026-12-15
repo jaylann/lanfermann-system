@@ -769,6 +769,63 @@ export const PresetsOnlyOpen: Story = {
   ),
 };
 
+function PreviewField({
+  previewMonths,
+  today,
+}: Pick<DateRangeFieldProps, "previewMonths" | "today">) {
+  return (
+    <Field className="w-72">
+      <FieldLabel>Zeitfenster</FieldLabel>
+      <DateRangeField
+        today={today}
+        calendar="preview"
+        previewMonths={previewMonths}
+        presets={windows}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-10-16", to: "2026-11-14" }}
+      />
+      <FieldDescription>Die Auswertung kennt nur diese drei Fenster.</FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * With `calendar="preview"`: the presets alone, and beside them a calendar that only shows the
+ * days of the window one looks at (under the pointer or with the keyboard focus), else of the
+ * chosen one. No day can be pressed. It stands on the month the window starts in: the last 30
+ * days begin in October.
+ */
+export const PresetsPreviewOpen: Story = {
+  // No motion to declare: a window that starts in another month is a new grid, drawn at once,
+  // as when a month key turns the month.
+  parameters: { visual: { viewport: { width: 560, height: 470 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} />
+    </Opened>
+  ),
+};
+
+/** `previewMonths={2}`: the window is seen whole, from the month it starts in to today's. */
+export const PresetsPreviewTwoMonths: Story = {
+  parameters: { visual: { viewport: { width: 840, height: 470 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} previewMonths={2} />
+    </Opened>
+  ),
+};
+
+/** On a phone the list stands above the calendar. */
+export const PresetsPreviewPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 640 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} />
+    </Opened>
+  ),
+};
+
 function ReportedMonths({
   singleMonth = false,
   presets,
@@ -953,13 +1010,19 @@ export const KeyboardOneMonth: Story = {
   },
 };
 
-function ReportedWindows() {
-  const [value, setValue] = useState<DateRange>({ from: "", to: "" });
+function ReportedWindows({
+  calendar = false,
+  first = { from: "", to: "" },
+}: {
+  calendar?: false | "preview";
+  first?: DateRange;
+}) {
+  const [value, setValue] = useState<DateRange>(first);
   return (
     <Field className="w-72">
       <FieldLabel>Zeitfenster</FieldLabel>
       <DateRangeField
-        calendar={false}
+        calendar={calendar}
         presets={windows}
         value={value}
         onValueChange={setValue}
@@ -1014,6 +1077,103 @@ export const KeyboardPresetsOnly: Story = {
       await waitFor(() =>
         expect(canvas.getByText("Wähle einen der Zeiträume aus der Liste.")).toBeVisible(),
       );
+    });
+  },
+};
+
+/**
+ * As a test, with `calendar="preview"`: the focus stays in the list, the calendar shows the
+ * window that is looked at (with the keyboard focus, or under the pointer, which counts first)
+ * and goes back to the chosen one, its month keys turn the months, and only a press on a preset
+ * takes anything.
+ */
+export const KeyboardPresetsPreview: Story = {
+  render: () => (
+    <ReportedWindows calendar="preview" first={{ from: "2026-10-16", to: "2026-11-14" }} />
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitfenster");
+    const value = canvas.getByTestId("value");
+    const open = async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Liste öffnen" }));
+      return within(await screen.findByRole("dialog", { name: "Zeitraum wählen" }));
+    };
+    /** The month the calendar stands on, as its grid is named. */
+    const month = () =>
+      within(screen.getByRole("dialog", { name: "Zeitraum wählen" }))
+        .getByRole("grid")
+        .getAttribute("aria-label");
+    const untouched = async () => {
+      await expect(value).toHaveTextContent("2026-10-16/2026-11-14");
+      await expect(input).toHaveValue("Letzte 30 Tage");
+    };
+
+    await step("The focus is on the chosen window, the calendar on where it starts", async () => {
+      const sheet = await open();
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 30 Tage"));
+      await expect(month()).toBe("Oktober 2026, Vorschau");
+      await expect(sheet.getByRole("grid").querySelectorAll("button, [tabindex]")).toHaveLength(0);
+      await expect(
+        sheet.getByRole("gridcell", { name: "Freitag, 16. Oktober 2026, im Zeitraum" }),
+      ).toBeVisible();
+      await expect(
+        sheet.getByRole("gridcell", { name: "Donnerstag, 15. Oktober 2026" }),
+      ).toBeVisible();
+    });
+
+    await step("Tab stays in the list, and the calendar shows the window it lands on", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      await userEvent.tab();
+      await expect(sheet.getByRole("button", { name: "Letzte 90 Tage" })).toHaveFocus();
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await userEvent.tab({ shift: true });
+      await userEvent.tab({ shift: true });
+      await expect(sheet.getByRole("button", { name: "Letzte 7 Tage" })).toHaveFocus();
+      await waitFor(() => expect(month()).toBe("November 2026, Vorschau"));
+      await untouched();
+    });
+
+    await step("The pointer counts before the focus, and gives way to it again", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      const quarter = sheet.getByRole("button", { name: "Letzte 90 Tage" });
+      await userEvent.hover(quarter);
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await userEvent.unhover(quarter);
+      await waitFor(() => expect(month()).toBe("November 2026, Vorschau"));
+      await untouched();
+    });
+
+    await step("The month keys turn the months and take nothing", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      // With the focus off the list, the calendar is back on the chosen window.
+      sheet.getByRole("button", { name: "Zum vorherigen Monat" }).focus();
+      await waitFor(() => expect(month()).toBe("Oktober 2026, Vorschau"));
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(month()).toBe("September 2026, Vorschau"));
+      await expect(sheet.queryAllByRole("gridcell", { name: /im Zeitraum$/ })).toHaveLength(0);
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await expect(screen.getByRole("dialog", { name: "Zeitraum wählen" })).toBeVisible();
+      await untouched();
+    });
+
+    await step("A press on a day takes nothing; a press on a window takes it", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      await userEvent.click(sheet.getByRole("gridcell", { name: "Montag, 17. August 2026" }));
+      await untouched();
+      await userEvent.click(sheet.getByRole("button", { name: "Letzte 7 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(value).toHaveTextContent("2026-11-08/2026-11-14");
+      await expect(input).toHaveValue("Letzte 7 Tage");
+    });
+
+    await step("Opened again, it starts on the window that was taken", async () => {
+      const sheet = await open();
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 7 Tage"));
+      await expect(month()).toBe("November 2026, Vorschau");
+      await expect(sheet.queryAllByRole("gridcell", { name: /im Zeitraum$/ })).toHaveLength(7);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
   },
 };

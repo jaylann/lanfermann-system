@@ -567,6 +567,13 @@ const german = {
     /** What a day's name carries for assistive tech: "Heute, Samstag, 14. November 2026". */
     today: "Heute",
     selected: "ausgewählt",
+    /**
+     * A calendar that only shows a range (`readOnly`): the name of a month's grid, around the
+     * month („November 2026, Vorschau“), and what a day in the range carries after its name
+     * („Mittwoch, 18. November 2026, im Zeitraum“).
+     */
+    preview: (month: string) => `${month}, Vorschau`,
+    shown: "im Zeitraum",
     /** The keys beside the year over a grid of months. */
     previousYear: "Zum vorherigen Jahr",
     nextYear: "Zum nächsten Jahr",
@@ -1143,6 +1150,8 @@ export const en: Messages = {
   calendar: {
     today: "Today",
     selected: "selected",
+    preview: (month) => `${month}, preview`,
+    shown: "in the range",
     previousYear: "Go to the previous year",
     nextYear: "Go to the next year",
   },

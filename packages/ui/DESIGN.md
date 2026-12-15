@@ -1052,22 +1052,32 @@ Every component belongs to one of the four matters, and takes its treatment from
   – Nov. 2026“ (the year once; „Nov. 2026 – Jan. 2027“ across years) and reads months typed
   („Sept. – Nov. 2026“, „11.2026“), and `min` and `max` leave out the months wholly outside
   them. With `calendar={false}` the sheet is the
-  presets alone, a list as wide as the field, and the field reads only their names.
+  presets alone, a list as wide as the field, and the field reads only their names. With
+  `calendar="preview"` the presets are still all there is to take, and a calendar beside the
+  list shows the days of the window one looks at (under the pointer first, else with the
+  keyboard focus), else of the chosen one; `previewMonths={2}` shows two months. Looking takes
+  nothing, and the keyboard stays in the list.
   With `steps` two arrows join the field's edges (`‹ [ Letzte 7 Tage ] ›`), one `ButtonGroup`
   with it and one raised face: the field gives up its socket there, a seam divides it from
   each arrow, and with the focus in its text the accent's edge and the halo stand around the
-  whole fitting. Each arrow moves the range by its own length (days by their number, seven days to the
-  seven before; with `granularity="month"` months by theirs, a month to the month before; a
-  preset by its length too, a rolling window to the window before, a plain range from then on),
-  stops at `min` or `max` (give `max`, today as a rule) keeping the length, and at a limit
-  stands flat and muted but stays in the Tab order with its name. On a touch screen each
-  arrow's target reaches 12px outward, to 44px. Tab goes from the arrow before to the field
-  and on to the arrow after; the field's own calendar key stays a quiet key of the field, and keeps its
-  place while the sheet is open.
+  whole fitting. Each arrow moves the range by its own length (days by their number, seven
+  days to the seven before; with `granularity="month"` months by theirs, a month to the month
+  before; a preset by its length too, a rolling window to the window before, a plain range
+  from then on), stops at `min` or `max` (give `max`, today as a rule) keeping the length, and
+  at a limit stands flat and muted but stays in the Tab order with its name. On a touch screen
+  each arrow's target reaches 12px outward, to 44px. Tab goes from the arrow before to the
+  field and on to the arrow after; the field's own calendar key stays a quiet key of the
+  field, and keeps its place while the sheet is open.
 - **Calendar**: today wears the ring, what is chosen is one raised Indigo shape. A range is
   filled through and joined where it runs on into the next week; two weeks that share no column
   stay two pieces. The days stand 2px apart and today's ring is drawn inside the day, so a ring
-  never touches the selection beside it.
+  never touches the selection beside it. `readOnly` shows a day or a range that is chosen
+  elsewhere: the shape as ever, the days as text that take no press and no focus, the month
+  keys still turning the months, and a grid that says it is a preview. It opens on the month
+  the range starts in (a calendar to choose from opens on today's month when the range runs
+  through today) and goes there again when the range starts elsewhere; that is a new grid,
+  drawn at once. `months={2}` puts two months side by side from `sm` up, one under the other
+  below: each grid then shows its own month's days only, so no day of a range is drawn twice.
 - **Slider** is a long switch: a raised thumb in a trough that fills up to it and ends in a round
   cap. It follows one finger at a time. `inertia={false}` takes the thumb's weight away, for a
   value that moves by itself (a player's position while it plays).
