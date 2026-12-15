@@ -8,8 +8,8 @@ import { MenuItem } from "@/components/menu/menu";
 import { KeyTip } from "@/internal/key-tip";
 import { type Platform, pressedEntry, shortcutRests } from "@/lib/shortcut";
 
-import { type DatabaseViewState, itemOfPlace, useDatabaseView } from "./database-view-context";
-import { rowKeyShown } from "./parts";
+import { type DatabaseViewState, itemOfPlace } from "./database-view-context";
+import { rowQuickKeyShown } from "./parts";
 import type { DatabaseItem, DatabaseRowAction } from "./types";
 
 /**
@@ -27,24 +27,39 @@ export function actionTargets(
   return [...selected].filter((other) => shown.has(other));
 }
 
+/** The actions a row shows as keys: those not marked `quick: false`. */
+export function quickActions(actions: readonly DatabaseRowAction[]): DatabaseRowAction[] {
+  return actions.filter((action) => action.quick !== false);
+}
+
 /**
- * The page's actions at a row's end (`rowActions` with `quick` not `false`), right before its ⋯
- * key: they show with it, under the pointer, and while the row has the keyboard's focus. Each
- * acts on its own row only. Out of the Tab order as „Öffnen“ is (Enter, the menu and the
- * letters reach the same), and left out on a touch screen, where the menu holds them. Hidden,
- * they keep their place, so the row's columns stay where they are when the pointer comes.
+ * The page's quick actions on a row (`quickActions`), as quiet keys right before its ⋯ key. They
+ * keep no column of their own: they lie over the end of what stands before ⋯, mostly a date,
+ * which fades out under them (`row-keys.css`), as Gmail's keys lie over its dates. They come
+ * with ⋯, under the pointer, while the row has the keyboard's focus and while one of its menus
+ * is open, and only their paint changes: no cell moves. Hidden, they take no press, so what
+ * they cover stays pressable. Each acts on its own row only. Out of the Tab order as „Öffnen“
+ * is (Enter, the menu and the letters reach the same), and left out on a touch screen, where the
+ * menu holds them.
+ *
+ * Put it in a positioned box with ⋯ at its end: the keys stand 2px before that box. The row's
+ * body says how many there are (`--row-quick`), so its mask covers them.
  */
-export function RowActionKeys({ item }: { item: DatabaseItem }) {
-  const { rowActions } = useDatabaseView("RowActionKeys");
-  const quick = rowActions(item).filter((action) => action.quick !== false);
-  if (quick.length === 0) return null;
+export function RowActionKeys({
+  item,
+  actions,
+}: {
+  item: DatabaseItem;
+  actions: readonly DatabaseRowAction[];
+}) {
+  if (actions.length === 0) return null;
   return (
     // Never on a touch screen, so their targets cannot reach into each other (touch.css).
     <span
       data-slot="database-view-row-actions"
-      className="flex items-center gap-0.5 pointer-coarse:hidden"
+      className="absolute inset-y-0 end-full me-0.5 flex items-center gap-0.5 pointer-coarse:hidden"
     >
-      {quick.map((action) => (
+      {actions.map((action) => (
         <KeyTip
           key={action.id}
           label={action.label}
@@ -60,7 +75,7 @@ export function RowActionKeys({ item }: { item: DatabaseItem }) {
               tabIndex={-1}
               data-slot="database-view-row-action"
               onClick={() => action.onAction([item.id])}
-              className={rowKeyShown}
+              className={rowQuickKeyShown}
             >
               <Icon icon={action.icon} size={16} />
             </Button>

@@ -2,7 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
-import { popupMotion } from "@/internal/popup";
+import { popupInstant, popupMotion } from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
 /**
@@ -25,7 +25,11 @@ export function TooltipTrigger(props: TooltipPrimitive.Trigger.Props) {
 export type TooltipContentProps = TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset">;
 
-/** The system's own voice: it speaks on Ink, on every ground. A few words, no full stop. */
+/**
+ * The system's own voice: it speaks on Ink, on every ground. A few words, no full stop. The one
+ * exception is a refused menu row's reason (`MenuEntries` with `reasons="tooltip"`), a sentence
+ * that the row also says to assistive tech (`DESIGN.md`, "Refused menu rows").
+ */
 export function TooltipContent({
   className,
   side = "top",
@@ -51,6 +55,7 @@ export function TooltipContent({
             [
               "max-w-64 rounded-sm bg-sheet px-2 py-1 text-sm font-medium text-fg depth-floating",
               popupMotion,
+              popupInstant,
             ],
             className,
           )}

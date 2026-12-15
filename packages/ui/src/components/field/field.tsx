@@ -152,9 +152,13 @@ export function FieldError({ className, ...props }: FieldPrimitive.Error.Props) 
       // Base UI supplies the validation message as `children` when the caller passes none.
       render={({ children, ...rest }) => (
         <div {...rest}>
-          <div className="flex min-h-0 items-start gap-1.5 overflow-hidden pt-1.5">
-            <Icon icon={AlertCircleIcon} size={14} className="mt-[0.2rem]" />
-            <span>{children}</span>
+          {/* The gap is padding inside the clipped row, so a closed line takes no room at all and
+              its mount and unmount move nothing below it. */}
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex items-start gap-1.5 pt-1.5">
+              <Icon icon={AlertCircleIcon} size={14} className="mt-[0.2rem]" />
+              <span>{children}</span>
+            </div>
           </div>
         </div>
       )}

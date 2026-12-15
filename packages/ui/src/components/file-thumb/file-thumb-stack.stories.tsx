@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
 import { Button } from "@/components/button/button";
@@ -90,6 +90,45 @@ export const Joining: Story = {
     visual: { motion: [{ name: "join", click: '[data-testid="more"]', frames: 8 }] },
   },
   render: () => <Growing />,
+};
+
+/** The stack appears with the page's part it heads: a key stands in for the page opening. */
+function Opening() {
+  const [open, setOpen] = useState(false);
+  return open ? <Growing /> : <Button onClick={() => setOpen(true)}>Auswahl zeigen</Button>;
+}
+
+/**
+ * As a test: what is there when the stack first shows stands still, and a file that joins
+ * afterwards seats in.
+ */
+export const StandsOnLoad: Story = {
+  name: "Stands on load",
+  render: () => <Opening />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const seated: string[] = [];
+    canvasElement.addEventListener("transitionrun", (event) => {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.dataset.slot === "file-thumb-stack-card"
+      )
+        seated.push(event.propertyName);
+    });
+
+    await step("Shown, its picture stands in place", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Auswahl zeigen" }));
+      await expect(
+        canvasElement.querySelectorAll('[data-slot="file-thumb-stack-card"]'),
+      ).toHaveLength(1);
+      await new Promise((settled) => setTimeout(settled, 300));
+      await expect(seated).toEqual([]);
+    });
+
+    await step("A file that joins seats in", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Noch eine wählen" }));
+      await waitFor(() => expect(seated).toContain("opacity"));
+    });
+  },
 };
 
 /** As a test: the stack is one picture named by its count, and shows no more than `max`. */

@@ -11,6 +11,7 @@ import {
   fromMonthNumber,
   monthNames,
   monthNumber,
+  monthOf,
   monthOutside,
   monthsAsDays,
   monthsOf,
@@ -102,15 +103,35 @@ describe("months written", () => {
     expect(formatMonth(nov, "en")).toBe("Nov 2026");
   });
 
-  it("one month once, a range with both years", () => {
+  it("one month once, a range in one year with its year once, across years both", () => {
     expect(formatMonthRange({ from: "2026-11-01", to: "2026-11-30" }, "de")).toBe("Nov. 2026");
+    expect(formatMonthRange({ from: "2026-09-01", to: "2026-11-30" }, "de")).toBe(
+      "Sept. – Nov. 2026",
+    );
     expect(formatMonthRange({ from: "2026-11-01", to: "2027-01-31" }, "de")).toBe(
       "Nov. 2026 – Jan. 2027",
     );
-    expect(formatMonthRange({ from: "2026-09-01", to: "2026-11-30" }, "en")).toBe(
-      "Sep 2026 – Nov 2026",
+    expect(formatMonthRange({ from: "2026-09-01", to: "2026-11-30" }, "en")).toBe("Sep – Nov 2026");
+    expect(formatMonthRange({ from: "2026-12-01", to: "2027-02-28" }, "en")).toBe(
+      "Dec 2026 – Feb 2027",
+    );
+    // Given the wrong way round, both years, so it is not read as starting a year earlier.
+    expect(formatMonthRange({ from: "2026-11-01", to: "2026-09-30" }, "de")).toBe(
+      "Nov. 2026 – Sept. 2026",
     );
     expect(formatMonthRange({ from: "", to: "" }, "de")).toBe("");
+  });
+
+  it.each([
+    ["de", "2026-09-01", "2026-11-30"],
+    ["de", "2026-11-01", "2027-01-31"],
+    ["en", "2026-09-01", "2026-11-30"],
+    ["en", "2026-11-01", "2027-01-31"],
+  ] as const)("reads back the months it writes (%s, %s to %s)", (locale, from, to) => {
+    expect(parseMonthRange(formatMonthRange({ from, to }, locale), locale, TODAY)).toEqual({
+      from: monthOf(from),
+      to: monthOf(to),
+    });
   });
 
   it("gives examples the field reads back", () => {
