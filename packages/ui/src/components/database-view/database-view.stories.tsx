@@ -505,7 +505,9 @@ export const TableHeaderKeys: Story = {
     const head = partOf(canvasElement, header);
     const keyOf = (name: string) => within(head).getByRole("button", { name });
     const titles = () =>
-      [...canvasElement.querySelectorAll(row)].map((each) => each.getAttribute("aria-label"));
+      [...canvasElement.querySelectorAll<HTMLElement>(row)].map(
+        (each) => titleOf(each).textContent,
+      );
 
     await step("the header names the title's column and each shown property's", async () => {
       const names = within(head)
