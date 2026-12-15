@@ -21,7 +21,8 @@
  * back at once. The body's box reaches `--row-bleed` past its cells on every side (a negative
  * margin and as much padding, which leaves the columns and the row's height as they are), so
  * what a cell draws past them (the mark's rim, a value's focus ring) stays inside the mask's
- * picture and is never cut by its edge.
+ * picture and is never cut by its edge. That reach takes no pointer: the rows beside it keep
+ * their own edges for the pointer and for a press.
  *
  * Hidden, the keys take no press: what they cover stays pressable. They take presses from the
  * middle of the movement on, as they start to show, until its middle on the way back, as they
@@ -131,6 +132,12 @@
       margin: calc(-1 * var(--row-bleed));
       padding: var(--row-bleed);
       mask-image: var(--row-keys-mask);
+      /* What the box reaches past its cells lies over the rows beside it: it takes no pointer,
+         so a point there is the row it is in. The cells take it again (it inherits). */
+      pointer-events: none;
+      & > * {
+        pointer-events: auto;
+      }
     }
   }
 }

@@ -387,6 +387,27 @@ export const Keyboard: Story = {
       // The mask stays, opaque all over: `--row-keys` 0 leaves nothing under the keys.
       await expect(getComputedStyle(bodyOf(row)).getPropertyValue("--row-keys").trim()).toBe("0");
     });
+    await step("a point at a row's edge is that row's, not the next one's", async () => {
+      const m1 = rowOf(canvasElement, "m1");
+      const m2 = rowOf(canvasElement, "m2");
+      const above = m1.getBoundingClientRect();
+      const below = m2.getBoundingClientRect();
+      // The next row's body reaches over this row's last few px (`--row-bleed`).
+      await expect(bodyOf(m2).getBoundingClientRect().top).toBeLessThan(above.bottom - 4);
+      const rowAt = (x: number, y: number) =>
+        document.elementFromPoint(x, y)?.closest("[data-selection-item]");
+      for (const x of [above.left + 12, above.left + above.width / 2, above.right - 12]) {
+        await expect(rowAt(x, above.bottom - 2)).toBe(m1);
+        await expect(rowAt(x, above.bottom - 4)).toBe(m1);
+        await expect(rowAt(x, below.top + 2)).toBe(m2);
+      }
+      // And the box still holds what a cell draws past its edge: the mark's rim and shadow.
+      const mark = partOf(m2, '[data-slot="database-view-mark-toggle"]').getBoundingClientRect();
+      const box = bodyOf(m2).getBoundingClientRect();
+      await expect(box.left).toBeLessThanOrEqual(mark.left - 4);
+      await expect(box.top).toBeLessThanOrEqual(mark.top - 4);
+      await expect(box.bottom).toBeGreaterThanOrEqual(mark.bottom + 4);
+    });
     await step("an unread row says so before its name", async () => {
       await expect(canvas.getByRole("row", { name: "Ungelesen, Maria Huber" })).toBeVisible();
       await expect(canvas.getByRole("row", { name: "Paul Brandt" })).toBeVisible();
