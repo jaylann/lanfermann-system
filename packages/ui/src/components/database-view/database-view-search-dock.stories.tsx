@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
 import { DockStack } from "@/components/dock-stack/dock-stack";
 import { HERO } from "@/components/file-tile/story-files";
 import type { SearchDockThumb } from "@/components/search-dock/search-dock";
+import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -101,11 +102,13 @@ type DemoProps = {
   field?: string | readonly string[];
   /** The pictures of the matches (`DatabaseViewSearchDock`'s `thumb`). */
   thumb?: (item: DatabaseItem) => SearchDockThumb | undefined;
+  /** Other records than the long list of jobs. */
+  records?: DatabaseItem[];
 };
 
 /** A long list of jobs that searches in a dock, as a page would compose it. */
-function Demo({ query = "", open = false, selected, field, thumb }: DemoProps) {
-  const [items, setItems] = useState(LONG);
+function Demo({ query = "", open = false, selected, field, thumb, records = LONG }: DemoProps) {
+  const [items, setItems] = useState(records);
   return (
     <DatabaseView
       aria-label="Aufträge"
@@ -386,5 +389,37 @@ export const FieldKeys: Story = {
       await userEvent.keyboard("{Control>}k{/Control}");
       await expect(field).toHaveFocus();
     });
+  },
+};
+
+/**
+ * An English page that kept its German records (hub#1338): they carry `titleLang: "de"`, except
+ * „Stehtisch für die Bar“, which the page did not tag.
+ */
+const TAGGED: DatabaseItem[] = LONG.map((item) =>
+  item.id === "b11" ? item : { ...item, titleLang: "de" },
+);
+
+/**
+ * As a test: a match's title carries its language on the label alone, not on the row (its state
+ * and its action are the page's words), and a record without one gets none.
+ */
+export const TitleLanguage: Story = {
+  decorators: [(story: () => ReactNode) => <LocaleProvider locale="en">{story()}</LocaleProvider>],
+  render: () => <Demo query="tisch" open records={TAGGED} />,
+  play: async ({ canvasElement }) => {
+    const rows = () =>
+      Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-slot="search-dock-item"]'));
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    const untagged = rows().find((row) => row.textContent?.includes("Stehtisch für die Bar"));
+    if (!untagged) throw new Error("„Stehtisch für die Bar“ is not among the matches");
+    await expect(untagged.querySelector("[lang]")).toBeNull();
+    for (const row of rows().filter((each) => each !== untagged)) {
+      await expect(row).not.toHaveAttribute("lang");
+      const labels = row.querySelectorAll("[lang]");
+      await expect(labels).toHaveLength(1);
+      await expect(labels[0]).toHaveAttribute("lang", "de");
+      await expect(labels[0]?.textContent).toMatch(/tisch/i);
+    }
   },
 };

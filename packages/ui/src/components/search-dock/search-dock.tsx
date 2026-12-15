@@ -1087,7 +1087,10 @@ function SuggestionRow({
         {suggestion.kind === "item" && suggestion.item.prefix && (
           <span className="min-w-0 truncate text-fg-muted">{suggestion.item.prefix}</span>
         )}
-        <span className="min-w-0 truncate">
+        <span
+          lang={suggestion.kind === "item" ? suggestion.item.lang : undefined}
+          className="min-w-0 truncate"
+        >
           <Marked text={suggestion.label} query={query} m={m} />
           {suggestion.kind === "filter" && <span className="text-fg-muted">:</span>}
         </span>
