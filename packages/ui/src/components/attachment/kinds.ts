@@ -40,7 +40,7 @@ export const kindSymbols: Record<FileKind, IconSvgElement> = {
 
 /**
  * The symbol of a kind in a chip (14px): a sheet with what it holds, without letters. At 14px
- * the stroke is pinned to 1.5px, and the letters of „PDF“ or „XLS“ ran together into blots
+ * the stroke was then pinned to 1.5px, and the letters of „PDF“ or „XLS“ ran together into blots
  * (Justin, 2026-11-20: "the icons look too thick, they kinda explode"). The extension stands in
  * the name beside it anyway.
  */
