@@ -271,6 +271,13 @@ export const Squeezed: Story = {
   ),
 };
 
+/** The first element `selector` finds in `root`; a test fails where there is none. */
+function find(root: ParentNode, selector: string) {
+  const element = root.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`nothing matches ${selector}`);
+  return element;
+}
+
 /** The four figures' rows: how many distinct tops their tabs have. */
 function rowsOf(list: HTMLElement) {
   const tabs = list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]');
@@ -305,7 +312,7 @@ function spilled(list: HTMLElement) {
  * `rows` rows, after the card around it took `width`.
  */
 function coversOnceIn(card: HTMLElement, width: string, rows: number) {
-  const list = card.querySelector<HTMLElement>('[data-slot="stat-tabs-list"]')!;
+  const list = find(card, '[data-slot="stat-tabs-list"]');
   card.style.width = width;
   return new Promise<boolean>((done) => {
     const frame = () => {
@@ -318,10 +325,8 @@ function coversOnceIn(card: HTMLElement, width: string, rows: number) {
 
 /** Whether the highlight covers the chosen tab, to the pixel. */
 function covers(list: HTMLElement) {
-  const chosen = list.querySelector('[data-slot="stat-tab"][data-active]')!.getBoundingClientRect();
-  const highlight = list
-    .querySelector('[data-slot="stat-tabs-indicator"]')!
-    .getBoundingClientRect();
+  const chosen = find(list, '[data-slot="stat-tab"][data-active]').getBoundingClientRect();
+  const highlight = find(list, '[data-slot="stat-tabs-indicator"]').getBoundingClientRect();
   return (["left", "top", "width", "height"] as const).every(
     (side) => Math.abs(chosen[side] - highlight[side]) <= 1,
   );
@@ -350,10 +355,8 @@ export const ByTheFigures: Story = {
     </div>
   ),
   play: async ({ canvasElement, step }) => {
-    const card = (name: string | number) =>
-      canvasElement.querySelector<HTMLElement>(`[data-card="${name}"]`)!;
-    const list = (name: string | number) =>
-      card(name).querySelector<HTMLElement>('[data-slot="stat-tabs-list"]')!;
+    const card = (name: string | number) => find(canvasElement, `[data-card="${name}"]`);
+    const list = (name: string | number) => find(card(name), '[data-slot="stat-tabs-list"]');
 
     await step("cards of 20, 24 and 28rem: two abreast, every figure in its tab", async () => {
       for (const width of [20, 24, 28]) {
