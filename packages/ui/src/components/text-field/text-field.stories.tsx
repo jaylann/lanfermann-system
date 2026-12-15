@@ -322,8 +322,8 @@ export const WithError: Story = {
 
 /**
  * A pane that checks the slug itself and hands the field its `error`: the key „Kürzel prüfen“
- * sets the message while it is on and clears it when it goes off. The line grows in as every error does and closes as it came, the
- * field below gliding up with it.
+ * sets the message while it is on and clears it when it goes off. The line grows in as every
+ * error does and closes as it came, the field below gliding up with it.
  */
 function SlugPane() {
   const [checked, setChecked] = useState(false);

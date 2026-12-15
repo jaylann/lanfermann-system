@@ -2,7 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
-import { popupMotion } from "@/internal/popup";
+import { popupInstant, popupMotion } from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
 /**
@@ -51,6 +51,7 @@ export function TooltipContent({
             [
               "max-w-64 rounded-sm bg-sheet px-2 py-1 text-sm font-medium text-fg depth-floating",
               popupMotion,
+              popupInstant,
             ],
             className,
           )}

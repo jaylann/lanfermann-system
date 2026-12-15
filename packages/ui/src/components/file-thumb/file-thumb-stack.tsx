@@ -106,9 +106,9 @@ export function FileThumbStack({
               className={cn(
                 "flex size-16 shrink-0 rounded-lg bg-surface depth-bevel p-0.5",
                 "translate-x-(--stack-x) translate-y-(--stack-y) rotate-(--stack-turn)",
-                // Joining, it seats into its place (under reduced motion it only fades in); a change
-                // of the hand turns the others over. What is there when the stack first shows
-                // stands still (`LiveContents`).
+                // Joining, it seats into its place (under reduced motion it only fades in); a
+                // change of the hand turns the others over. What is there when the stack first
+                // shows stands still (`LiveContents`).
                 "transition-[translate,rotate,scale,opacity] spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-0 in-data-live:motion-reduce:starting:scale-100",
                 look === "pile"
                   ? "not-first:-ms-16"

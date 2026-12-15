@@ -60,13 +60,33 @@ const family = (utility: string) => {
 };
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-/** Whether reduced motion takes back the transform of `move`, given the file's guards. */
-function guarded(move: Class, reduce: Class[]) {
+/** A `--motion-*` term of a `calc()`, with the operator before it. */
+const MOTION_TERM = /[-+*]?var\(--motion-[\w-]+\)/g;
+
+/**
+ * Whether the part of `move` that the pointer adds is only a `--motion-*` term: without its
+ * terms the value is one the file also writes at rest, under the same variants less the
+ * pointer's (`data-checked:translate-x-[calc(var(--w)-var(--h))]` beside
+ * `data-checked:group-active:translate-x-[calc(var(--w)-var(--h)-var(--motion-press-stretch))]`).
+ * Reduced motion sets the term to nothing, so the part stays where it rests. A term beside a
+ * length of its own (`+4px`) leaves a value the file does not rest at: that still moves.
+ */
+function restsWithoutMotionTerm(move: Class, all: Class[]) {
+  const still = move.utility.replace(MOTION_TERM, "");
+  if (still === move.utility) return false;
+  const resting = move.variants.filter((variant) => !POINTER.test(variant));
+  return all.some(
+    (other) => other.utility === still && !other.important && same(other.variants, resting),
+  );
+}
+
+/** Whether reduced motion takes back the transform of `move`, given the file's classes. */
+function guarded(move: Class, reduce: Class[], all: Class[]) {
   if (move.variants.includes("motion-safe")) return true;
-  // The amount, or the part of it that moves, is a `--motion-*` variable, which reduced motion
-  // sets to nothing (`calc(var(--switch-w) - var(--motion-press-stretch))`).
-  if (/--motion-[\w-]+/.test(move.utility)) return true;
   const amount = /--[\w-]+/.exec(move.utility)?.[0];
+  // The whole amount is a `--motion-*` variable, which reduced motion sets to nothing.
+  if (amount?.startsWith("--motion-")) return true;
+  if (restsWithoutMotionTerm(move, all)) return true;
   return reduce.some(({ variants, utility, important }) => {
     const rest = variants.filter((variant) => variant !== "motion-reduce");
     // The amount is a custom property that reduced motion sets.
@@ -82,12 +102,13 @@ function guarded(move: Class, reduce: Class[]) {
 /** The transforms under a pointer variant that reduced motion keeps, with their line. */
 function unguarded(source: string) {
   const lines = source.split("\n").map((line) => line.split(/[\s"'`]+/).map(parse));
-  const reduce = lines.flat().filter((c) => c.variants.includes("motion-reduce"));
+  const all = lines.flat();
+  const reduce = all.filter((c) => c.variants.includes("motion-reduce"));
   return lines.flatMap((classes, index) =>
     classes
       .filter((c) => family(c.utility) && c.variants.some((variant) => POINTER.test(variant)))
       // A class under `motion-reduce:` is a guard itself.
-      .filter((c) => !c.variants.includes("motion-reduce") && !guarded(c, reduce))
+      .filter((c) => !c.variants.includes("motion-reduce") && !guarded(c, reduce, all))
       .map((c) => ({ line: index + 1, token: c.token })),
   );
 }
@@ -105,13 +126,23 @@ describe("a transform under the pointer", () => {
     expect(found(`"in-[a:hover]:-translate-y-px peer-hover:rotate-12"`)).toHaveLength(2);
     expect(found(`"hover:[translate:0_-2px] group-active:[transform:scale(0.9)]"`)).toHaveLength(2);
     expect(found(`"group-data-dragging/zone:-translate-y-0.5"`)).toHaveLength(1);
+    // A `--motion-*` term beside a length of its own: without the term it still moves 4px.
+    expect(
+      found(
+        `"translate-x-(--x) translate-x-[calc(var(--x))] group-active:translate-x-[calc(var(--x)+4px-var(--motion-press-stretch))]"`,
+      ),
+    ).toHaveLength(1);
+    // Only the term, but the file never rests at what is left.
+    expect(
+      found(`"group-active:translate-x-[calc(var(--x)-var(--motion-press-stretch))]"`),
+    ).toHaveLength(1);
   });
 
   it("passes when it is guarded, and is not looked for outside a pointer state", () => {
     for (const source of [
       `"motion-safe:group-active/row:scale-90"`,
       `"active:scale-(--motion-press-scale)"`,
-      `"group-active:translate-x-[calc(var(--switch-w)-var(--motion-press-stretch))]"`,
+      `"data-checked:translate-x-[calc(var(--w)-var(--h))] data-checked:group-active:translate-x-[calc(var(--w)-var(--h)-var(--motion-press-stretch))]"`,
       `"active:scale-[0.92] motion-reduce:active:scale-100"`,
       `"[--lift:1.1] motion-reduce:[--lift:1]", "group-hover:scale-(--lift)"`,
       `"in-[a:hover]:translate-x-px motion-reduce:translate-none!"`,
