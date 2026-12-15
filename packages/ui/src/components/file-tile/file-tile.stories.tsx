@@ -544,6 +544,11 @@ export const FailedReasonOnFocus: Story = {
     const tooltip = await tooltipOf(canvasElement);
     await waitFor(() => expect(tooltip).toBeVisible());
     await expect(tile).not.toHaveAttribute("tabindex");
+    // The tooltip is no menu of the tile's: the mark stays hidden while it shows.
+    await expect(tile).not.toHaveAttribute("data-popup-open");
+    const mark = tile?.querySelector('[data-slot="file-tile-mark"]');
+    if (!mark) throw new Error("the tile has no mark");
+    await expect(getComputedStyle(mark).opacity).toBe("0");
 
     await userEvent.tab();
     await expect(retry).not.toHaveFocus();
@@ -555,6 +560,59 @@ export const FailedReasonOnFocus: Story = {
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
     await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+  },
+};
+
+/**
+ * As a test: a right-click on a small failed tile whose tooltip shows opens its menu and closes
+ * the tooltip, so the two never stand over each other.
+ */
+export const FailedReasonAndMenu: Story = {
+  render: () => (
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <FileTile
+            className="w-32"
+            name={ARRIVING.name}
+            type={ARRIVING.type}
+            src={ARRIVING.src}
+            meta="Nicht hochgeladen"
+            status="error"
+            error="Die Verbindung wurde unterbrochen."
+            onRetry={() => {}}
+          />
+        }
+      />
+      <ContextMenuContent>
+        <MenuItem>Noch einmal versuchen</MenuItem>
+        <MenuSeparator />
+        <MenuItem remove>Entfernen</MenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    // The menu's trigger renders the tile and gives it its own slot.
+    const tile = canvasElement.querySelector<HTMLElement>('[data-variant="file"]');
+    if (!tile) throw new Error("the story has no tile");
+    await waitFor(() =>
+      expect(tile.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    const name = tile.querySelector('[data-slot="file-tile-name"]');
+    if (!name) throw new Error("the tile has no name");
+    await userEvent.hover(name);
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+
+    await userEvent.pointer({ keys: "[MouseRight]", target: name });
+    const body = within(canvasElement.ownerDocument.body);
+    const remove = await body.findByRole("menuitem", { name: "Entfernen" });
+    await waitFor(() => expect(remove).toBeVisible());
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+    // The menu's own mark shows; the tooltip had none.
+    await expect(tile).toHaveAttribute("data-popup-open");
+    await userEvent.keyboard("{Escape}");
   },
 };
 

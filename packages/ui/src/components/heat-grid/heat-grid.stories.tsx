@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
-import { Card, CardBar } from "@/components/card/card";
+import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { LocaleProvider } from "@/locale/locale";
 
@@ -58,7 +58,7 @@ export const InACard: Story = {
         </Heading>
         <span className="text-sm text-fg-muted">Letzte vier Wochen</span>
       </CardBar>
-      <div className="px-5 py-4">
+      <CardContent>
         <HeatGrid
           label="Besucher nach Wochentag und Uhrzeit, letzte vier Wochen"
           rows={week.rows}
@@ -67,7 +67,7 @@ export const InACard: Story = {
           cellValues={false}
           scaleLabels={["Ruhig", "Viel los"]}
         />
-      </div>
+      </CardContent>
     </Card>
   ),
 };

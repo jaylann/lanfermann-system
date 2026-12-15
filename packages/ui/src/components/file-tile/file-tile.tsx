@@ -688,6 +688,11 @@ export function FileTile({
       // alone it is a plain block.
       role={inGrid ? "row" : undefined}
       aria-selected={inGrid && selectable ? selectedProp : undefined}
+      // `data-popup-open` says the tile's own menu is open (its `ContextMenuTrigger` passes it in
+      // `props`, below), which shows the mark. The tooltip's trigger sets the same attribute
+      // while the reason shows; named here, even as nothing, it is the tile's own and wins over
+      // the trigger's, so the tooltip never turns the mark on.
+      data-popup-open={undefined}
       className={cn(fileTile({ shape }), className)}
       {...props}
     >

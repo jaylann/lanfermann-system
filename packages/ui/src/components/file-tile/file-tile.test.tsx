@@ -258,9 +258,9 @@ describe("a file's picture in a tile", () => {
     const html = renderToStaticMarkup(
       <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,
     );
-    // The tile itself is the tooltip's trigger (the whole tile, not the picture area), and
-    // it gets no stop of its own for Tab.
-    expect(tileTagOf(html)).toContain("data-base-ui-tooltip-trigger");
+    // The tile keeps its own slot and gets no stop of its own for Tab, and no browser hint is
+    // left anywhere; when the tooltip opens is the stories' to test, in a browser.
+    expect(tileTagOf(html)).toContain('data-slot="file-tile"');
     expect(tileTagOf(html)).not.toContain("tabindex");
     expect(html).not.toContain("title=");
   });
