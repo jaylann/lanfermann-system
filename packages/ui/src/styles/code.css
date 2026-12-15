@@ -97,7 +97,7 @@
  * step above the kit's Ink: the slab stays below it and its header lifts with the page's surface.
  * The hues are evened out to about the same weight, as in light, where each sits at half the body
  * text's contrast: on Ink's values the keyword was the dimmest and strings and types nearly as
- * bright as the text. The line washes sit as far off the slab as light's do off the sheet.
+ * bright as the text. The line washes stay Ink's, twice as loud as light's (Justin, 2026-12-15).
  */
 :root[data-mode="dark"]:not([data-theme]),
 [data-mode="dark"][data-theme="paper"],
@@ -116,10 +116,6 @@
 
   --lf-code-face: #15141d;
   --lf-code-head: #25242f;
-
-  --lf-code-mark: #24203f;
-  --lf-code-added: #162a1c;
-  --lf-code-removed: #3a1a1e;
 }
 
 /* On the dark Tint the header lifts with Tint's surface. */

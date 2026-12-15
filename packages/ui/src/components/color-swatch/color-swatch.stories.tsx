@@ -117,12 +117,12 @@ export const CustomProperties: Story = {
   parameters: { visual: { motion: [] } },
   render: (args) => (
     <ColorSwatchGroup aria-label="Farbe der Linie" defaultValue="accent" {...args}>
-      <ColorSwatch value="accent" color="var(--color-accent)" label="Akzent" />
-      <ColorSwatch value="text" color="var(--color-fg)" label="Text" />
-      <ColorSwatch value="success" color="var(--color-success-solid)" label="Erfolg" />
-      <ColorSwatch value="warning" color="var(--color-warning-solid)" label="Warnung" />
-      <ColorSwatch value="danger" color="var(--color-danger-solid)" label="Gefahr" tone="dark" />
-      <ColorSwatch value="ground" color="var(--color-ground)" label="Grund" />
+      <ColorSwatch value="accent" color="var(--lf-accent)" label="Akzent" />
+      <ColorSwatch value="text" color="var(--lf-text)" label="Text" />
+      <ColorSwatch value="success" color="var(--lf-success-solid)" label="Erfolg" />
+      <ColorSwatch value="warning" color="var(--lf-warning-solid)" label="Warnung" />
+      <ColorSwatch value="danger" color="var(--lf-danger-solid)" label="Gefahr" tone="dark" />
+      <ColorSwatch value="ground" color="var(--lf-ground)" label="Grund" />
     </ColorSwatchGroup>
   ),
 };

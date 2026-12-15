@@ -148,7 +148,8 @@ type Place = { row: number; column: number };
  * stretch of days in weeks use a `Heatmap`; for amounts over time a `TimeSeriesChart`.
  *
  * The line above reads the cell under the pointer or the keyboard, and names the cell with the
- * most while nothing is read (or says `summary`). A cell that cannot be counted yet is blank
+ * most while nothing is read (or says `summary`); the scale stands at its end, or under it on a
+ * phone, and the figure ends with the grid's last row. A cell that cannot be counted yet is blank
  * with a dashed edge, apart from nought. Keyboard: the grid is one stop, the arrows move by row
  * and column, Home and End go to the ends of the row, Ctrl+Home and Ctrl+End to the first and
  * the last cell, Escape leaves the cell; each cell is said aloud, and a hidden table carries
@@ -328,36 +329,48 @@ export function HeatGrid({
       className={cn("flex min-w-0 flex-col gap-3", className)}
       {...props}
     >
-      {/* The line above: the cell being read, else the one with the most or the summary. */}
-      <p
-        aria-hidden
-        data-slot="heat-grid-readout"
-        className="flex min-h-5 min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
-      >
-        {read ? (
-          <>
-            <span
-              className={cn(
-                "size-2.5 shrink-0 rounded-[3px]",
-                readValue === null ? "border border-dashed border-line" : forcedBox.kept,
-              )}
-              style={
-                readValue === null
-                  ? undefined
-                  : { backgroundColor: heatStepColor(heatStepOf(readValue, bounds), tone) }
-              }
-            />
-            {/* One line on any width: the place gives way, the value stays. */}
-            <span className="min-w-0 truncate text-fg">
-              {active ? "" : `${words.most}: `}
-              {rowName(read.row)}, {columnName(read.column)}
-            </span>
-            <span className="shrink-0 text-fg-muted tabular-nums">· {valueSaid(readValue)}</span>
-          </>
-        ) : (
-          <span className="min-w-0 truncate text-fg-muted">{summary}</span>
-        )}
-      </p>
+      {/* The line above: the readout, and the scale at its end (the hub's). Where the two do not
+          fit one line (a head narrower than 32rem, a phone), the scale stands on a line of its
+          own under the readout, at its start. Decided by the head's width, never by what the
+          readout says, so reading a longer cell never moves the grid. */}
+      <div data-slot="heat-grid-head" className="@container min-w-0">
+        <div className="flex flex-col items-start gap-x-4 gap-y-1 @lg:flex-row @lg:items-center @lg:justify-between">
+          {/* The cell being read, else the one with the most or the summary. */}
+          <p
+            aria-hidden
+            data-slot="heat-grid-readout"
+            className="flex min-h-5 max-w-full min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
+          >
+            {read ? (
+              <>
+                <span
+                  className={cn(
+                    "size-2.5 shrink-0 rounded-[3px]",
+                    readValue === null ? "border border-dashed border-line" : forcedBox.kept,
+                  )}
+                  style={
+                    readValue === null
+                      ? undefined
+                      : { backgroundColor: heatStepColor(heatStepOf(readValue, bounds), tone) }
+                  }
+                />
+                {/* One line on any width: the place gives way, the value stays. */}
+                <span className="min-w-0 truncate text-fg">
+                  {active ? "" : `${words.most}: `}
+                  {rowName(read.row)}, {columnName(read.column)}
+                </span>
+                <span className="shrink-0 text-fg-muted tabular-nums">
+                  · {valueSaid(readValue)}
+                </span>
+              </>
+            ) : (
+              <span className="min-w-0 truncate text-fg-muted">{summary}</span>
+            )}
+          </p>
+          {/* The scale: from nothing to the busiest quarter. */}
+          <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
+        </div>
+      </div>
 
       <div
         ref={grid}
@@ -450,9 +463,6 @@ export function HeatGrid({
           </Fragment>
         ))}
       </div>
-
-      {/* The scale: from nothing to the busiest quarter. */}
-      <HeatLegend className="justify-end" labels={scaleLabels} tone={tone} />
 
       {/* Hidden by a box around it, as a table's caption would leak in Safari. */}
       <div className="sr-only">
