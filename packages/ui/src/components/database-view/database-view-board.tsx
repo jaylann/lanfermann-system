@@ -553,7 +553,9 @@ function BoardColumn({
       data-slot="database-view-column"
       data-board-column={section.key}
       className={cn(
-        "group/column relative flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
+        // `isolate`: the well (`before:-z-1`) stays behind the cards but in front of an
+        // ancestor's own background (a card, a `Ground` region), which would cover it.
+        "group/column relative isolate flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
         "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-well",
         // A tinted column takes half its hue's wash, so the filled chip at its head still
         // stands out as a pill (the ground's own token: an alias would resolve on `:root`).

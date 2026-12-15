@@ -26,12 +26,12 @@ export const buttonGroupVariants = cva(
       variant: {
         /** The neutral fitting. The default. */
         secondary:
-          "bg-raised depth-raised text-fg [--key-hover:var(--color-hover)] [--key-pressed:var(--color-raised-pressed)]",
+          "bg-raised depth-raised text-fg [--key-hover:var(--lf-hover)] [--key-pressed:var(--lf-raised-pressed)]",
         /** The committed action with a second way beside it: the dark key, split. */
         primary:
-          "bg-key depth-raised text-on-key depth-tone-key [--key-hover:color-mix(in_srgb,currentColor_9%,transparent)] [--key-pressed:var(--color-key-pressed)]",
+          "bg-key depth-raised text-on-key depth-tone-key [--key-hover:color-mix(in_srgb,currentColor_9%,transparent)] [--key-pressed:var(--lf-key-pressed)]",
         /** The ask, split. Indigo, at most once per view. */
-        ask: "bg-accent depth-raised text-on-accent depth-tone-accent [--key-hover:color-mix(in_srgb,currentColor_12%,transparent)] [--key-pressed:var(--color-accent-pressed)]",
+        ask: "bg-accent depth-raised text-on-accent depth-tone-accent [--key-hover:color-mix(in_srgb,currentColor_12%,transparent)] [--key-pressed:var(--lf-accent-pressed)]",
       },
       size: {
         sm: "rounded-sm text-sm",

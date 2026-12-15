@@ -19,6 +19,13 @@ export type AppFramePreviewProps = Omit<
   /** The sidebar open, with its names (the default), or collapsed to its rail of symbols. */
   sidebar?: "open" | "rail";
   /**
+   * What the sidebar stands on. `ground` (the default): the page's own ground behind a hairline,
+   * as the kit's `Sidebar` stands. `quiet`: a quieter surface of its own (`surface-quiet`), still
+   * behind the hairline, for an app whose sidebar is set apart from its page. Its current row
+   * then stands on the page's ground instead of the tint.
+   */
+  sidebarSurface?: "ground" | "quiet";
+  /**
    * The brand in the open sidebar's header, as the real header draws it: a `Wordmark` at 20, or
    * a project's icon beside its name. It is drawn at the sidebar's real size and shrunk with the
    * rest of the picture. A bar stands in its place when it draws nothing (left out, `null`,
@@ -66,7 +73,13 @@ const quiet = "bg-line forced-colors:bg-[GrayText]";
 const row = "flex h-[4cqw] shrink-0 items-center gap-[1cqw] rounded-[1cqw] ps-[1cqw]";
 
 /** The current place: a tint, and an edge in forced colours, as on the `Sidebar`'s own entry. */
-const current = "bg-tint forced-colors:outline forced-colors:-outline-offset-1";
+const current = "forced-colors:outline forced-colors:-outline-offset-1";
+/**
+ * The current place's wash, by what the sidebar stands on. On the quiet surface the tint is no
+ * wash at all on Tint and Indigo, where the two are the same colour, so there the place takes
+ * the page's own ground.
+ */
+const currentWash = { ground: "bg-tint", quiet: "bg-ground" } as const;
 
 /** The names of the entries, by width: three places, then a group of two. */
 const entries = [
@@ -125,7 +138,8 @@ function HeaderBrand({ open, brand, mark }: { open: boolean; brand: ReactNode; m
 
 /**
  * A picture of an app on a ground: a sidebar, open or on its rail, with the brand in its header,
- * and beside it a page with its title and a card. Bars stand for the text, so nothing needs to
+ * on the page's ground or on a quieter surface of its own (`sidebarSurface`), and beside it a
+ * page with its title and a card. Bars stand for the text, so nothing needs to
  * be read. For where a choice is shown rather than described: the thumbnails of an appearance
  * setting (one per ground and mode), a brand seen in the sidebar it will stand in.
  *
@@ -143,6 +157,7 @@ export function AppFramePreview({
   ground = "paper",
   mode,
   sidebar = "open",
+  sidebarSurface = "ground",
   brand,
   mark,
   label,
@@ -158,6 +173,7 @@ export function AppFramePreview({
       data-theme={ground}
       data-mode={mode}
       data-sidebar={sidebar}
+      data-sidebar-surface={sidebarSurface}
       role={label ? "img" : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
@@ -171,7 +187,8 @@ export function AppFramePreview({
         // A caller's brand or mark can never be reached, whatever it is.
         inert
         className={cn(
-          "flex shrink-0 flex-col overflow-hidden border-r border-hairline bg-ground px-[1cqw]",
+          "flex shrink-0 flex-col overflow-hidden border-r border-hairline px-[1cqw]",
+          sidebarSurface === "quiet" ? "bg-surface-quiet" : "bg-ground",
           open ? "w-[30cqw]" : "w-[6cqw]",
         )}
       >
@@ -190,7 +207,7 @@ export function AppFramePreview({
                   className={cn(
                     row,
                     open ? "w-full" : "w-[4cqw]",
-                    groupIndex === 0 && index === 0 && current,
+                    groupIndex === 0 && index === 0 && [current, currentWash[sidebarSurface]],
                   )}
                 >
                   <span className={cn("block size-[2cqw] shrink-0 rounded-[0.5cqw]", quiet)} />

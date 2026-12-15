@@ -75,6 +75,13 @@ export const FAVICON = svg(
   '<rect width="32" height="32" rx="7" fill="#5f50d0"/><path d="M9 23L16 9L23 23Z" fill="#ffffff"/>',
 );
 
+/** A guest's small portrait for a review, 64px, opaque. */
+export const PORTRAIT = svg(
+  64,
+  64,
+  '<rect width="64" height="64" fill="#d9cbb8"/><circle cx="32" cy="26" r="12" fill="#6b4a36"/><path d="M10 64 Q32 36 54 64Z" fill="#5f50d0"/>',
+);
+
 /** One entry of a folder as a story shows it. */
 export type StoryEntry = {
   id: string;

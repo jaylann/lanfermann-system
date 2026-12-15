@@ -141,3 +141,34 @@ describe("a heat grid's cells", () => {
     expect(html).not.toContain("tabindex");
   });
 });
+
+describe("a heat grid's scale", () => {
+  const html = renderToString(
+    <HeatGrid label="Besucher" rows={rows} columns={columns} scaleLabels={["Ruhig", "Viel los"]} />,
+  );
+
+  it("stands at the end of the readout's line, above the grid", () => {
+    const head = html.indexOf('data-slot="heat-grid-head"');
+    const readout = html.indexOf('data-slot="heat-grid-readout"');
+    const legend = html.indexOf('data-slot="heat-legend"');
+    const grid = html.indexOf('data-slot="heat-grid-grid"');
+    expect(head).toBeGreaterThan(-1);
+    expect(head).toBeLessThan(readout);
+    expect(readout).toBeLessThan(legend);
+    expect(legend).toBeLessThan(grid);
+    expect(html).toContain("Viel los");
+  });
+
+  it("leaves nothing seen under the grid, so the figure ends with its last row", () => {
+    expect(html.match(/data-slot="heat-legend"/g)).toHaveLength(1);
+    // After the grid only the hidden table and the hidden live line follow.
+    const after = html.slice(html.lastIndexOf("</table>"));
+    expect(after).not.toContain("data-slot=");
+  });
+
+  it("goes under the readout by the head's width alone, never by what it reads", () => {
+    const row = /<div class="([^"]*@lg:flex-row[^"]*)"/.exec(html)?.[1] ?? "";
+    expect(row).toContain("flex-col");
+    expect(row).toContain("@lg:justify-between");
+  });
+});

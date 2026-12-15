@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
 import { LocaleProvider } from "@/locale/locale";
 
 import { HeatGrid } from "./heat-grid";
@@ -40,6 +42,116 @@ export const Week: Story = {
       scaleLabels={["Ruhig", "Viel los"]}
     />
   ),
+};
+
+/**
+ * In a card, as a dashboard sets it: the scale at the end of the readout's line, and the card
+ * ending close to the grid's last row, with nothing under it.
+ */
+export const InACard: Story = {
+  parameters: { visual: { viewport: { width: 860, height: 440 } } },
+  render: () => (
+    <Card className="w-[50rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Wann Besucher kommen
+        </Heading>
+        <span className="text-sm text-fg-muted">Letzte vier Wochen</span>
+      </CardBar>
+      <CardContent>
+        <HeatGrid
+          label="Besucher nach Wochentag und Uhrzeit, letzte vier Wochen"
+          rows={week.rows}
+          columns={week.columns}
+          unit={visitors}
+          cellValues={false}
+          scaleLabels={["Ruhig", "Viel los"]}
+        />
+      </CardContent>
+    </Card>
+  ),
+};
+
+/**
+ * On a phone the scale does not fit beside the readout: it stands on a line of its own under it,
+ * at its start, whatever the readout says.
+ */
+export const WeekPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 440 } } },
+  render: () => (
+    <HeatGrid
+      className="w-full"
+      label="Besucher nach Wochentag und Uhrzeit, letzte vier Wochen"
+      rows={week.rows}
+      columns={week.columns}
+      unit={visitors}
+      cellValues={false}
+      scaleLabels={["Ruhig", "Viel los"]}
+    />
+  ),
+};
+
+/**
+ * As a test: the scale stands at the end of the readout's line on a wide grid and under it on a
+ * narrow one, and reading a cell never moves the grid, whichever line the scale is on.
+ */
+export const ScaleInHead: Story = {
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {["w-[50rem]", "w-[22rem]"].map((width) => (
+        <HeatGrid
+          key={width}
+          className={width}
+          label="Besucher nach Wochentag und Uhrzeit, letzte vier Wochen"
+          rows={week.rows}
+          columns={week.columns}
+          unit={visitors}
+          cellValues={false}
+          scaleLabels={["Ruhig", "Viel los"]}
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const figures = canvasElement.querySelectorAll<HTMLElement>('[data-slot="heat-grid"]');
+    await expect(figures).toHaveLength(2);
+    for (const [index, figure] of [...figures].entries()) {
+      const part = (slot: string) => {
+        const found = figure.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+        if (!found) throw new Error(`the grid has no ${slot}`);
+        return found;
+      };
+      const readout = part("heat-grid-readout").getBoundingClientRect();
+      const legend = part("heat-legend").getBoundingClientRect();
+      const grid = part("heat-grid-grid");
+      const wide = index === 0;
+      if (wide) {
+        // One line: the scale at its end, the figure no taller than head and grid.
+        await expect(
+          Math.abs(legend.top + legend.height / 2 - (readout.top + readout.height / 2)),
+        ).toBeLessThanOrEqual(1);
+        await expect(legend.right).toBeCloseTo(figure.getBoundingClientRect().right, 0);
+      } else {
+        // Two lines: the scale under the readout, at its start.
+        await expect(legend.top).toBeGreaterThanOrEqual(readout.bottom);
+        await expect(legend.left).toBeCloseTo(readout.left, 0);
+      }
+      await expect(legend.bottom).toBeLessThan(grid.getBoundingClientRect().top);
+      // Nothing seen under the last row.
+      await expect(figure.getBoundingClientRect().bottom).toBeCloseTo(
+        grid.getBoundingClientRect().bottom,
+        0,
+      );
+
+      const top = grid.getBoundingClientRect().top;
+      const cell = grid.querySelector('[data-row="6"][data-column="23"]');
+      if (!cell) throw new Error("the grid has no last cell");
+      await userEvent.hover(cell);
+      await waitFor(() => expect(part("heat-grid-readout")).not.toHaveTextContent(/^Am meisten/));
+      await expect(grid.getBoundingClientRect().top).toBe(top);
+      await userEvent.unhover(cell);
+    }
+  },
 };
 
 /**

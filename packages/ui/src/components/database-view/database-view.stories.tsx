@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { Card } from "@/components/card/card";
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { Ground } from "@/components/ground/ground";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
@@ -661,6 +663,18 @@ export const TableSticky: Story = {
     const first = partOf(canvasElement, row);
     await expect(first.getBoundingClientRect().top).toBeLessThan(head.getBoundingClientRect().top);
   },
+};
+
+/**
+ * A table in a dark region of a light page (`<Ground mode="dark">`): the header takes the dark
+ * ground, as the rows do, with no light band across the top.
+ */
+export const TableInADarkScope: Story = {
+  render: () => (
+    <Ground ground="paper" mode="dark" className="rounded-xl bg-ground p-6 text-fg">
+      <Demo view="tabelle" />
+    </Ground>
+  ),
 };
 
 /** No records yet: what will stand here, and the first step. */
@@ -1409,6 +1423,29 @@ export const LookColumns: Story = {
       a={["Ruhig", { columns: "plain" }]}
       b={["Getönt", { columns: "tinted" }]}
     />
+  ),
+};
+
+/**
+ * A board in a card, both looks of its columns: each column keeps its well, quiet or tinted, in
+ * front of the card's own surface.
+ */
+export const BoardInACard: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1640 } } },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {(
+        [
+          ["Ruhig", "plain"],
+          ["Getönt", "tinted"],
+        ] as const
+      ).map(([name, columns]) => (
+        <Card key={columns} className="gap-3 p-6">
+          <p className="text-sm font-medium text-fg-muted">{name}</p>
+          <Demo label={`Aufträge, ${name.toLowerCase()}`} views={threeColumns} look={{ columns }} />
+        </Card>
+      ))}
+    </div>
   ),
 };
 
