@@ -371,25 +371,33 @@ export const FailedInShapes: Story = {
   render: () => <FailedTiles />,
 };
 
-/** As a test: in every shape and width the reason shows at least a line, and nothing leaves the well. */
+/** As a test: in every shape and width the failure stays in the well, and its reason is never cut. */
 export const FailedInShapesFit: Story = {
   render: () => <FailedTiles />,
   play: async ({ canvasElement }) => {
+    await document.fonts.ready;
     const wells = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile-error"]');
     await expect(wells).toHaveLength(4);
+    let whole = 0;
     for (const well of wells) {
       const box = well.getBoundingClientRect();
-      // The symbol and the reason's lines, as far as they are shown.
-      const reason = well.querySelector<HTMLElement>(":scope > span");
-      const retry = well.querySelector<HTMLElement>('[data-slot="file-tile-retry"]');
-      if (!reason || !retry) throw new Error("a failed tile has no reason or no key");
-      for (const part of [reason, retry]) {
-        const rect = part.getBoundingClientRect();
-        await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
-        await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+      // The symbol and the reason's lines, and the key under them.
+      const content = well.firstElementChild;
+      const reason = well.querySelector<HTMLElement>('[data-slot="file-tile-reason"]');
+      if (!(content instanceof HTMLElement) || !reason) throw new Error("a failed tile is empty");
+      const rect = content.getBoundingClientRect();
+      await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
+      await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+      if (well.hasAttribute("data-tight")) {
+        // Where the reason does not fit, it is not cut: it is shown under the pointer.
+        await expect(well).toHaveAttribute("title", "Die Verbindung wurde unterbrochen.");
+      } else {
+        whole += 1;
+        await expect(well).not.toHaveAttribute("title");
       }
-      await expect(reason.getBoundingClientRect().height).toBeGreaterThanOrEqual(16);
     }
+    // The tiles at 10rem have room for the whole reason, in both shapes.
+    await expect(whole).toBe(2);
   },
 };
 

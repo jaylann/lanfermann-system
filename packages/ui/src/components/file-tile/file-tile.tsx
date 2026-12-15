@@ -434,9 +434,17 @@ export function FileTile({
       else box.removeAttribute("title");
     };
     fit();
+    // Text set before the font has loaded is wider; measure again once it has.
+    let live = true;
+    void document.fonts.ready.then(() => {
+      if (live) fit();
+    });
     const observer = new ResizeObserver(fit);
     observer.observe(box);
-    return () => observer.disconnect();
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
   }, [reasonShown, said.error, said.retry]);
 
   const fraction = Math.min(1, Math.max(0, progress ?? 0));

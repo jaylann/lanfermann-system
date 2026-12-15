@@ -216,3 +216,32 @@ describe("the shape of a tile's picture", () => {
     expect(html).not.toContain("aspect-ratio");
   });
 });
+
+describe("a file's picture in a tile", () => {
+  const imgTagOf = (html: string) =>
+    /<img[^>]*data-slot="file-tile-picture"[^>]*>/.exec(html)?.[0] ?? "";
+
+  it("is its own frame, and the well gives way to it", () => {
+    const html = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
+    expect(imgTagOf(html)).toContain("rounded-md");
+    expect(imgTagOf(html)).toContain("bg-well");
+    expect(imgTagOf(html)).toContain("outline-hairline");
+    expect(wellTagOf(html)).toContain("has-data-[slot=file-tile-picture]:bg-transparent");
+    expect(wellTagOf(html)).toContain("has-data-[slot=file-tile-picture]:items-start");
+  });
+
+  it("leaves the whole well to a failure", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" src="/hero.webp" status="error" error="Abgebrochen." />,
+    );
+    expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]");
+  });
+
+  it("never cuts a failure's reason", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,
+    );
+    expect(html).toContain("Die Verbindung wurde unterbrochen.");
+    expect(html).not.toMatch(/line-clamp-\d/);
+  });
+});
