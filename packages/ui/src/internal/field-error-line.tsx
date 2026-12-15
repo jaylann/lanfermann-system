@@ -1,7 +1,7 @@
 "use client";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { FieldError } from "@/components/field/field";
 import { drawn } from "@/internal/drawn";
@@ -18,8 +18,9 @@ import { drawn } from "@/internal/drawn";
  * line says it. An empty `requiredMessage` counts as none.
  *
  * With `error`, the field shows that message whatever its own state, for a caller that checks
- * the value itself and holds no kit `Form` (a form inside another's form, a pane). The line
- * enters as every error does and leaves at once when `error` is cleared.
+ * the value itself and holds no kit `Form` (a form inside another's form, a pane). The message
+ * stands in the general line, which stays mounted: set, it grows in as every error does; cleared,
+ * it closes as it came, over the same words, unless the field has a message of its own to show.
  */
 export function FieldErrorLine({
   requiredMessage,
@@ -29,24 +30,47 @@ export function FieldErrorLine({
   /** The caller's own message: while it draws anything (`drawn`), it is the only line. */
   error?: ReactNode;
 }) {
-  // Keyed, so it is a line of its own: cleared, it goes at once instead of closing over Base
-  // UI's own (empty) message.
-  if (drawn(error)) {
-    return (
-      <FieldError key="caller-error" match>
-        {error}
-      </FieldError>
-    );
-  }
-  if (!drawn(requiredMessage)) {
-    return <FieldError />;
-  }
+  const required = drawn(requiredMessage) && !drawn(error);
   return (
     <>
-      <FieldError match="valueMissing">{requiredMessage}</FieldError>
+      {required ? (
+        <FieldError key="value-missing" match="valueMissing">
+          {requiredMessage}
+        </FieldError>
+      ) : null}
       <FieldPrimitive.Validity>
-        {(state) => (state.validity.valueMissing ? null : <FieldError />)}
+        {(state) =>
+          required && state.validity.valueMissing ? null : (
+            <GeneralLine key="general" error={error} ownInvalid={state.validity.valid === false} />
+          )
+        }
       </FieldPrimitive.Validity>
     </>
   );
+}
+
+/**
+ * The field's general line, which says the caller's `error` while it is set (`match`, so Base
+ * UI shows it whatever the field's validity) and the field's own message otherwise.
+ *
+ * Base UI animates a line only when its `match` turns it on or off while mounted: a line mounted
+ * already open never runs its `data-starting-style`. So the caller's message toggles `match` on
+ * this one line instead of mounting a line of its own.
+ *
+ * Cleared, the line closes over Base UI's last message of its own, which is empty when only the
+ * caller had spoken. So the caller's words are held and given as the text while the line closes;
+ * once the field is invalid by itself (`ownInvalid`: its own validity, or a `Form`'s error), the
+ * line says the field's message and the held words are dropped.
+ */
+function GeneralLine({ error, ownInvalid }: { error: ReactNode; ownInvalid: boolean }) {
+  const shown = drawn(error);
+  const [held, setHeld] = useState<ReactNode>(undefined);
+  const words = shown ? error : ownInvalid ? undefined : held;
+  // Stored during render (React's pattern for information from earlier renders): the line must
+  // close over these words in the very commit that clears them.
+  if (words !== held) setHeld(words);
+  // No `children` key at all for the field's own message: an explicit `undefined` would replace
+  // the message Base UI supplies.
+  const text = drawn(words) ? { children: words } : {};
+  return <FieldError match={shown || undefined} {...text} />;
 }

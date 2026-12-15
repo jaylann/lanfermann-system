@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { Ground } from "@/components/ground/ground";
 import { LocaleProvider } from "@/locale/locale";
 
 import { Calendar } from "./calendar";
@@ -109,6 +110,23 @@ export const RangeOfOneDay: Story = {
       mode="range"
       defaultValue={{ from: "2026-11-19", to: "2026-11-19" }}
     />
+  ),
+};
+
+/**
+ * A range in a dark region of a light page (`<Ground mode="dark">`): the shape takes the dark
+ * ground's selection colour, as on a dark page.
+ */
+export const RangeInADarkScope: Story = {
+  parameters: { visual: { viewport: { width: 360, height: 380 } } },
+  render: (args) => (
+    <Ground ground="paper" mode="dark" className="rounded-xl bg-ground p-5 text-fg">
+      <Calendar
+        today={args.today}
+        mode="range"
+        defaultValue={{ from: "2026-11-16", to: "2026-11-27" }}
+      />
+    </Ground>
   ),
 };
 

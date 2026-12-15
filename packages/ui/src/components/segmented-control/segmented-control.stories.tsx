@@ -437,11 +437,32 @@ function RangeChoice() {
 /**
  * Filled from `items`: the control writes the segments out, and `value` and `onValueChange` take
  * the page's own type (`Range`), so the page hands its setter over as it is. The last entry is
- * marked `disabled`: its label stands in the disabled colour and does not answer the pointer.
+ * marked `disabled`: it fades, keeps its place, and does not answer the pointer.
  */
 export const Items: Story = {
   parameters: { visual: { target: '[data-slot="segment"][data-disabled]' } },
   render: () => <RangeChoice />,
+};
+
+/** A round segment that cannot be chosen fades as a whole, its mark with its label. */
+export const RoundDisabled: Story = {
+  name: "Round disabled",
+  parameters: {
+    visual: {
+      viewport: { width: 560, height: 140 },
+      target: '[data-slot="segment"][data-disabled]',
+    },
+  },
+  render: () => (
+    <SegmentedControl shape="round" defaultValue="monat" aria-label="Abrechnung">
+      <Segment value="monat">Monatlich</Segment>
+      <Segment value="jahr">Jährlich</Segment>
+      {/* Only with a contract, which this account does not have. */}
+      <Segment value="rechnung" disabled>
+        Auf Rechnung
+      </Segment>
+    </SegmentedControl>
+  ),
 };
 
 /**

@@ -55,4 +55,12 @@ export const Default: Story = {
   render: () => <RenamePopover />,
 };
 
-export const Open: Story = { render: () => <RenamePopover defaultOpen /> };
+/** Open. Escape closes it with the fade every close has. */
+export const Open: Story = {
+  parameters: {
+    visual: {
+      motion: [{ name: "escape", focus: '[data-slot="popover-content"] input', key: "Escape" }],
+    },
+  },
+  render: () => <RenamePopover defaultOpen />,
+};

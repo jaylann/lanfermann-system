@@ -1,6 +1,14 @@
 "use client";
 
-import { type RefObject, type TransitionEvent, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type RefObject,
+  type TransitionEvent,
+  useEffect,
+  useState,
+} from "react";
+
+import { cn } from "@/lib/cn";
 
 /**
  * Whether a list has stood for a frame. Page load does not animate: what is there when a list
@@ -14,6 +22,19 @@ export function useLive(): boolean {
     return () => cancelAnimationFrame(frame);
   }, []);
   return live;
+}
+
+/**
+ * `useLive` for a part that must stay server-safe (it takes functions as props, so it cannot be
+ * a client component itself): a box of `display: contents` around its parts that turns
+ * `data-live` a frame after it first showed. The parts gate their entrance with
+ * `in-data-live:starting:*`, so what stands there when the page opens stands still and only
+ * what joins later comes in. Being `contents`, it adds no box: the parts stay the items of the
+ * part's own flex or grid, and `first:` counts among them.
+ */
+export function LiveContents({ className, ...props }: ComponentProps<"span">) {
+  const live = useLive();
+  return <span data-live={live || undefined} className={cn("contents", className)} {...props} />;
 }
 
 /** One place of a row or a list: what stands in it, and whether that is on its way out. */

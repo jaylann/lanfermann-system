@@ -136,12 +136,14 @@ function AppliedChips() {
   const host = useContext(DatabaseSearchDockContext);
   const dock = host?.dock ?? null;
   const attach = host?.attach;
-  // Here a kept search is said: the dock leaves out its pill.
+  // Here a kept search can be said: a dock that asks for the chip leaves out its pill.
   useLayoutEffect(() => attach?.("chips"), [attach]);
   const { messages } = useLocale();
   const words = messages.databaseView;
-  // A search kept while its dock is closed is said here, once.
-  const kept = dock !== null && !dock.open && query.trim() !== "" ? dock : null;
+  // A search kept while its dock is closed is said here, once, where the dock asks for the chip
+  // (`keptSearch`); by default its own pill says it.
+  const kept =
+    dock !== null && dock.keptSearch === "chip" && !dock.open && query.trim() !== "" ? dock : null;
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
   const sortProperty =
     view.sort && view.sort.property !== "title"
@@ -196,7 +198,7 @@ function AppliedChips() {
 }
 
 /**
- * The chip of a search kept while its dock is closed: „Suche: tisch“. Drawn from the chip's
+ * The chip of a search kept while its dock is closed (`keptSearch="chip"`): „Suche: tisch“. Drawn from the chip's
  * recipe rather than as a `Chip`, whose label clips: here the whole face is a key that raises
  * the dock (its focus ring, its hover, a finger's full target), and the cross beside it clears
  * the search. The two stand in a `touch-row`, so each keeps its own press.
@@ -348,7 +350,7 @@ export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps)
       aria-label={messages.databaseView.search}
       data-popup-open={dock?.open ? "" : undefined}
       // While the dock is open the press keeps the focus in its field: taken away, the dock
-      // would close and the press open it again, the search's chip flashing between.
+      // would close and the press open it again, the search's pill or chip flashing between.
       onMouseDown={dock?.open ? (event) => event.preventDefault() : undefined}
       onClick={dock?.raise}
       className={cn(toolKey, className)}

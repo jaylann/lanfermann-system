@@ -147,7 +147,8 @@ export const Disabled: Story = {
 };
 
 /**
- * An optional field in a form that is mostly required: a quiet „Optional“ beside the label.
+ * An optional field in a form that is mostly required: „Optional“ beside the label, a plain word
+ * in the muted colour.
  * Assistive tech hears the label alone as the name, and „Optional.“ before the help.
  */
 export const Optional: Story = {
@@ -239,7 +240,8 @@ export const RowPhone: Story = {
 
 /**
  * As a test: an optional field is named by its label alone, and „Optional.“ is the first thing
- * read with its help; a required one has neither.
+ * read with its help; a required one has neither. The mark is part of the label: a press on it
+ * focuses the field.
  */
 export const OptionalNames: Story = {
   name: "Optional names",
@@ -256,12 +258,14 @@ export const OptionalNames: Story = {
       </Field>
     </div>
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     const optional = canvas.getByRole("textbox", { name: "Rufname" });
     await waitFor(() =>
       expect(optional).toHaveAccessibleDescription("Optional. So sprechen wir dich in Mails an."),
     );
     const required = canvas.getByRole("textbox", { name: "Nachname" });
     await expect(required).not.toHaveAttribute("aria-describedby");
+    await userEvent.click(canvas.getByText("Optional"));
+    await expect(optional).toHaveFocus();
   },
 };

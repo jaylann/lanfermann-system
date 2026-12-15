@@ -52,6 +52,13 @@ export type SaveBarProps = Omit<ComponentProps<"div">, "children"> & {
    * `CardContent`).
    */
   variant?: "dock" | "band";
+  /**
+   * What the dock is cut from, as an `ActionBar`'s `ground`. `ink` (the default): a dark sheet,
+   * the way an `ActionBar` and a toast speak. `paper`: a light one, for a form on a dark part of
+   * a light page, where the dark sheet would not stand apart. In dark mode both are a sheet of
+   * the page. Not read by the band, which is the card's own foot.
+   */
+  ground?: "ink" | "paper";
 };
 
 const saveBarVariants = cva(
@@ -108,7 +115,9 @@ function rowsMoving(place: HTMLElement): boolean {
 
 /**
  * The bar at the foot of a form or a pane while what is typed differs from what is stored:
- * „Ungespeicherte Änderungen“, Discard and Save. It stays in reach while the form scrolls
+ * „Ungespeicherte Änderungen“, Discard and Save. By default it floats on Ink, as an `ActionBar`
+ * and a toast speak: the system speaking about the form (`ground="paper"` for the light sheet,
+ * `variant="band"` for a flat strip across the foot). It stays in reach while the form scrolls
  * (`sticky` at the foot of the box that scrolls) and is there only while `dirty`: it rises and
  * fades in with the first change and fades out once the form is saved or put back. Unseen it is
  * out of reach of the keyboard and of assistive tech, and takes no room.
@@ -138,6 +147,7 @@ export function SaveBar({
   saveLabel,
   discardLabel,
   variant = "dock",
+  ground = "ink",
   className,
   ref,
   onFocus,
@@ -240,6 +250,8 @@ export function SaveBar({
           ref={mergeRefs(bar, ref)}
           data-slot="save-bar"
           data-variant={variant}
+          // The dock speaks on its own ground, as an `ActionBar` does; the band is the card's.
+          data-theme={variant === "dock" ? ground : undefined}
           data-open={dirty ? "" : undefined}
           role="group"
           aria-labelledby={messageId}

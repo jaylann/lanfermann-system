@@ -374,6 +374,12 @@ export function SearchDock({
       (document.activeElement as HTMLElement | null)?.blur();
     }
   };
+  // The memory is one opening's: once the dock is closed, by any way (a press elsewhere, or a
+  // page that holds `open`), it is gone, so a later press on the pill's cross does not send the
+  // focus to where an earlier opening began.
+  useEffect(() => {
+    if (!open) cameFrom.current = null;
+  }, [open]);
   const close = (reason: SearchDockOpenReason, returnFocus: boolean) => {
     if (!open) return;
     if (returnFocus) giveBack();
