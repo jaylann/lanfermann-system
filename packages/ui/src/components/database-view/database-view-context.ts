@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
@@ -9,6 +9,7 @@ import type {
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseRowAction,
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
@@ -117,6 +118,12 @@ export type DatabaseViewState = {
   loading: boolean;
   /** What people may do beside changing values, every ability spelled out. */
   can: Required<DatabaseViewAbilities>;
+  /** Some record says whether it is read: rows and cards keep the unread dot's place. */
+  marksUnread: boolean;
+  /** The page's actions on a record (`rowActions`), none where it gives none. */
+  rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
+  /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
+  itemMenu: ((ids: string[]) => ReactNode) | null;
 };
 
 /** Every ability allowed: a view of records the page makes, names and erases here. */

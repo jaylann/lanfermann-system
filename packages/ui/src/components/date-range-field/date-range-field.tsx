@@ -9,7 +9,7 @@ import { MonthCalendar } from "@/components/calendar/month-calendar";
 import { InputGroup } from "@/components/input-group/input-group";
 import { Popover } from "@/components/popover/popover";
 import type { FieldSize } from "@/internal/field";
-import { FieldDisabledContext } from "@/internal/field-context";
+import { FieldDisabledContext, FieldJoinContext } from "@/internal/field-context";
 import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import {
   type DateLimitLabels,
@@ -165,11 +165,13 @@ export type DateRangeFieldProps = Omit<
      * Arrows joined to the field's edges, one fitting with it (`‹ [ Letzte 7 Tage ] ›`), that
      * move the range by its own length: a range of days by its number of days (seven days to the
      * seven before or after; a whole month too, by its days), and with `granularity="month"`
-     * months by their number (a month to the month before or after). A preset steps to the same
-     * span before it, and is a plain range from then on. A step stops at `min` or `max`, keeping the length where
-     * there is room; the arrow at a limit, and both without a range, cannot be pressed but stay
-     * in the Tab order and keep their names. For a page that reads one period after another
-     * (costs per month, a week of sales).
+     * months by their number (a month to the month before or after). A preset steps by its own
+     * length too (a rolling window to the window before; „Dieser Monat“ in a field of days by its
+     * days) and is a plain range from then on. A step stops at `min` or `max`, keeping the length
+     * where there is room: give `max` (today, as a rule), or a rolling window steps on into the
+     * future. The arrow at a limit, and both without a range, cannot be pressed but stay in the
+     * Tab order and keep their names. For a page that reads one period after another (costs per
+     * month, a week of sales).
      */
     steps?: boolean;
     /** The day that counts as today, as an ISO date. The real one unless given. */
@@ -453,6 +455,9 @@ export function DateRangeField({
         // At a limit it stays in the Tab order with its name, and the key just pressed keeps
         // the focus when its step reached the limit. A disabled field takes its arrows out too.
         focusableWhenDisabled={!off}
+        // Its target reaches 12px outward on a touch screen, to 44px; nothing stands there,
+        // and the field's target on the inner side keeps its own.
+        className={direction < 0 ? "pointer-coarse:after:-start-3" : "pointer-coarse:after:-end-3"}
         onClick={() => next && typed.set(toIsoInterval(next))}
       >
         {glyph}
@@ -462,32 +467,34 @@ export function DateRangeField({
 
   const field = (
     <Popover open={picker.open} onOpenChange={picker.onOpenChange}>
-      <InputGroup
-        ref={setAnchor}
-        data-slot="date-range-field"
-        size={size}
-        className={steps ? undefined : className}
-      >
-        <TypedInput
-          placeholder={example ? messages.dateField.example(example) : undefined}
-          text={typed.text}
-          onTextChange={typed.setText}
-          onCommit={typed.commit}
-          // A value given that is not whole months is submitted as the months it is shown as.
-          formValue={months ? toIsoInterval(wholeMonths(range)) : typed.value}
-          problem={typed.problem}
-          disabled={disabled}
-          className="tabular-nums"
-          {...props}
-          {...picker.inputHandlers({ onPointerUp, onKeyDown, onBlur })}
-          data-slot="date-range-field-input"
-        />
-        <PickerButton
+      <FieldJoinContext value={steps}>
+        <InputGroup
+          ref={setAnchor}
+          data-slot="date-range-field"
           size={size}
-          disabled={disabled || props.readOnly || nothingToOpen}
-          label={labels?.open ?? (alone ? words.openPresets : undefined)}
-        />
-      </InputGroup>
+          className={steps ? undefined : className}
+        >
+          <TypedInput
+            placeholder={example ? messages.dateField.example(example) : undefined}
+            text={typed.text}
+            onTextChange={typed.setText}
+            onCommit={typed.commit}
+            // A value given that is not whole months is submitted as the months it is shown as.
+            formValue={months ? toIsoInterval(wholeMonths(range)) : typed.value}
+            problem={typed.problem}
+            disabled={disabled}
+            className="tabular-nums"
+            {...props}
+            {...picker.inputHandlers({ onPointerUp, onKeyDown, onBlur })}
+            data-slot="date-range-field-input"
+          />
+          <PickerButton
+            size={size}
+            disabled={disabled || props.readOnly || nothingToOpen}
+            label={labels?.open ?? (alone ? words.openPresets : undefined)}
+          />
+        </InputGroup>
+      </FieldJoinContext>
       <PickerSheet picker={picker} label={words.sheet} done={withTime} doneLabel={labels?.done}>
         <div className="flex flex-col gap-3 sm:flex-row">
           {presetList}

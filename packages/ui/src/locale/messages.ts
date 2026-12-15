@@ -313,6 +313,8 @@ const german = {
     noValue: "Ohne Angabe",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
+    /** Said before the title of a record that has not been seen yet. */
+    unread: "Ungelesen",
     /** The key beside an address in the details that opens it in a new tab. */
     openLink: "Link öffnen",
     more: "Weitere Aktionen",
@@ -931,6 +933,7 @@ export const en: Messages = {
     noValue: "Not set",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
+    unread: "Unread",
     openLink: "Open link",
     more: "More actions",
     rename: "Rename",

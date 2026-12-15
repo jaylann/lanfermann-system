@@ -31,8 +31,8 @@ export type ButtonGroupProps = Omit<ComponentProps<"div">, "aria-label" | "aria-
  * press moves only the key that was pressed, which takes the inner shade and goes down while the
  * fitting stays where it is.
  *
- * Put `Button`s inside, or a `SelectTrigger`; an `InputGroup` may stand between two keys (step
- * arrows joined to a field) and keeps its socket. A key that opens a popup is its trigger rendered
+ * Put `Button`s inside, or a `SelectTrigger`. A field between two keys is a `DateRangeField`
+ * with `steps`, which keeps its socket. A key that opens a popup is its trigger rendered
  * as a button (`<MenuTrigger render={<Button iconOnly aria-label="…" />}>`). The keys take the
  * group's `variant` and `size`; their own are not read. Keep the keys direct children.
  *
