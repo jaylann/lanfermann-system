@@ -28,10 +28,12 @@ export type StatTabsListProps = TabsPrimitive.List.Props & {
  * Put it into `Tabs` in a `TabsList`'s place, with a `StatTab` per figure, two to five. The
  * figures share the width in equal columns; on a phone they stand two abreast and the highlight
  * travels down as well as across. Where the row has no room for a figure or its change on one
- * line, as in a narrow card in a wide window, they stand two abreast too: a label may be cut
- * short, a figure never. Beside other content in a box as wide as what it holds, the row keeps
- * its figures' width. Name the row („Kennzahl“). For figures that choose nothing, a `StatGroup`
- * is the part.
+ * line, as in a narrow card in a wide window, they stand two abreast too; a label may be cut
+ * short there, a figure is not. Two abreast is as narrow as it goes: where half the width is too
+ * little for a figure (a card narrower than on a phone, a figure as long as „1.234.567 €“), it
+ * still runs past its tab, so write it short („1,2 Mio. €“). Beside other content in a box as
+ * wide as what it holds, the row keeps its figures' width. Name the row („Kennzahl“). For
+ * figures that choose nothing, a `StatGroup` is the part.
  *
  * In a card whose width is not the window's (a pane beside it narrows it), mark the card's
  * content `@container` and set `layout="container"`: the figures then go by the card.
@@ -44,29 +46,50 @@ export function StatTabsList({
   ...props
 }: StatTabsListProps) {
   const list = useRef<HTMLDivElement>(null);
-  // Measured after every render, before it is painted, so a render never shows a figure past
-  // its tab. A new width, a font that arrives or a figure that grows (each figure's box is as
-  // wide as the figure) is measured in the next frame: a layout changed while the observer
-  // reports would size the list anew inside the report, which Base UI's own observer of the
-  // list cannot take ("ResizeObserver loop"). Until the script runs, a list drawn on the
-  // server stands as its classes say.
+  const observer = useRef<ResizeObserver | null>(null);
+  const watched = useRef(new Set<Element>());
+  // One observer for the list's life. A new width, a font that arrives or a figure that grows
+  // (each figure's box is as wide as the figure) is measured in the next frame: a layout changed
+  // while the observer reports would size the list anew inside the report, which Base UI's own
+  // observer of the list cannot take ("ResizeObserver loop").
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    let frame = 0;
+    const resized = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fitStatTabs(element));
+    });
+    resized.observe(element);
+    observer.current = resized;
+    const seen = watched.current;
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+      observer.current = null;
+      seen.clear();
+    };
+  }, []);
+  // Measured after every render, before it is painted, so a render does not show a figure past
+  // its tab where two abreast has room for it; the figures it brought are watched from now on. Until the script runs, a list
+  // drawn on the server stands as its classes say.
   useLayoutEffect(() => {
     const element = list.current;
     if (!element) return;
     fitStatTabs(element);
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => fitStatTabs(element));
-    });
-    observer.observe(element);
-    for (const value of element.querySelectorAll('[data-slot="stat-tab-value"]')) {
-      observer.observe(value);
+    const resized = observer.current;
+    if (!resized) return;
+    const values = new Set(element.querySelectorAll('[data-slot="stat-tab-value"]'));
+    for (const value of values) {
+      if (watched.current.has(value)) continue;
+      resized.observe(value);
+      watched.current.add(value);
     }
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
+    for (const value of watched.current) {
+      if (values.has(value)) continue;
+      resized.unobserve(value);
+      watched.current.delete(value);
+    }
   });
   return (
     <TabsPrimitive.List

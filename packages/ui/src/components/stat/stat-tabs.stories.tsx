@@ -251,8 +251,8 @@ const CARD_WIDTHS = [20, 24, 28, 32, 40];
 /**
  * Cards narrower than the window, without `layout="container"`, in a wide window: the figures go
  * by the window, which has room for one row. Where a card has no room for each figure and its
- * change on one line, they stand two abreast instead, as on a phone; a label may still be cut, a
- * figure never.
+ * change on one line, they stand two abreast instead, as on a phone; a label may still be cut,
+ * but no figure runs past its tab.
  */
 export const Squeezed: Story = {
   parameters: { visual: { viewport: { width: 1100, height: 2400 } } },
@@ -307,29 +307,35 @@ function spilled(list: HTMLElement) {
   return out;
 }
 
+/** How far, in px, the highlight's box stands from the chosen tab's at most. */
+function offBy(list: HTMLElement) {
+  const chosen = find(list, '[data-slot="stat-tab"][data-active]').getBoundingClientRect();
+  const highlight = find(list, '[data-slot="stat-tabs-indicator"]').getBoundingClientRect();
+  return Math.max(
+    ...(["left", "top", "width", "height"] as const).map((side) =>
+      Math.abs(chosen[side] - highlight[side]),
+    ),
+  );
+}
+
 /**
- * Whether the highlight covers the chosen tab in the first frame in which the list stands in
- * `rows` rows, after the card around it took `width`.
+ * Gives the card `width` and watches its list frame by frame, for ten frames at most, until it
+ * stands in `rows` rows. Says the rows it stands in then, and how far the highlight is from the
+ * chosen tab in that frame.
  */
-function coversOnceIn(card: HTMLElement, width: string, rows: number) {
+function afterResize(card: HTMLElement, width: string, rows: number) {
   const list = find(card, '[data-slot="stat-tabs-list"]');
   card.style.width = width;
-  return new Promise<boolean>((done) => {
+  return new Promise<{ rows: number; off: number }>((done) => {
+    let frames = 10;
     const frame = () => {
-      if (rowsOf(list) === rows) done(covers(list));
+      const now = rowsOf(list);
+      frames -= 1;
+      if (now === rows || frames === 0) done({ rows: now, off: offBy(list) });
       else requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   });
-}
-
-/** Whether the highlight covers the chosen tab, to the pixel. */
-function covers(list: HTMLElement) {
-  const chosen = find(list, '[data-slot="stat-tab"][data-active]').getBoundingClientRect();
-  const highlight = find(list, '[data-slot="stat-tabs-indicator"]').getBoundingClientRect();
-  return (["left", "top", "width", "height"] as const).every(
-    (side) => Math.abs(chosen[side] - highlight[side]) <= 1,
-  );
 }
 
 /**
@@ -381,15 +387,24 @@ export const ByTheFigures: Story = {
       }
     });
 
-    // The highlight goes with the chosen figure in the frame the layout changes: it does not
-    // glide after it from where the figure stood, outside a card that has just narrowed.
+    // The highlight goes with the chosen figure in the frame the list goes two abreast or back:
+    // it does not glide after it from where the figure stood, outside a card just narrowed.
+    // A width that is no whole number of pixels, so the tabs are not either: once Base UI has
+    // placed the highlight again, it stands on the chosen tab to a 64th of a pixel (as layout
+    // rounds), with nothing left of a place rounded to whole pixels in between.
     await step("narrowed, two abreast, the highlight on the chosen figure at once", async () => {
-      await expect(await coversOnceIn(card("resized"), "24rem", 2)).toBe(true);
+      const narrowed = await afterResize(card("resized"), "24.03rem", 2);
+      await expect(narrowed.rows).toBe(2);
+      await expect(narrowed.off).toBeLessThanOrEqual(1);
       await expect(spilled(list("resized"))).toEqual([]);
+      await waitFor(() => expect(offBy(list("resized"))).toBeLessThan(0.03));
     });
 
     await step("widened again, one row, the highlight on the chosen figure at once", async () => {
-      await expect(await coversOnceIn(card("resized"), "44rem", 1)).toBe(true);
+      const widened = await afterResize(card("resized"), "44.03rem", 1);
+      await expect(widened.rows).toBe(1);
+      await expect(widened.off).toBeLessThanOrEqual(1);
+      await waitFor(() => expect(offBy(list("resized"))).toBeLessThan(0.03));
     });
   },
 };
