@@ -32,8 +32,9 @@ export type ButtonProps = ButtonPrimitive.Props &
     done?: boolean;
     /**
      * The label changes while the button is on screen („Vorjahr zeigen“, then „Dieses Jahr
-     * zeigen“): the button eases to its new width instead of jumping, and what stands beside it
-     * moves along. Off by default; most labels never change.
+     * zeigen“): the button eases to its new width instead of jumping, what stands beside it
+     * moves along, and the words give way smoothly: what both labels share travels to its new
+     * place while the rest fades. Off by default; most labels never change.
      */
     resize?: boolean;
   } & (

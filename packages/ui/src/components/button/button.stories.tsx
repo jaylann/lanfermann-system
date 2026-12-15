@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 
 import { Icon } from "@/components/icon/icon";
+import { WordChangeContext } from "@/internal/ease-width";
+import type { WordChange as WordChangeWay } from "@/internal/word-change";
 
 import { Button } from "./button";
 import { buttonVariants } from "./button-variants";
@@ -124,7 +126,8 @@ export const Done: Story = {
 
 /**
  * A label that changes while the button is on screen: with `resize` the button eases to its new
- * width instead of jumping, and the button beside it moves along.
+ * width instead of jumping, the button beside it moves along, and „ zeigen“, which both labels
+ * share, travels to its new place while the other words fade.
  */
 export const Resize: Story = {
   parameters: {
@@ -141,6 +144,61 @@ export const Resize: Story = {
           {all ? "Nur offene Angebote zeigen" : "Alle zeigen"}
         </Button>
         <Button variant="quiet">Abbrechen</Button>
+      </div>
+    );
+  },
+};
+
+const WORD_CHANGES: { way: WordChangeWay; name: string }[] = [
+  { way: "letters", name: "Buchstaben wandern" },
+  { way: "shift", name: "Überblenden und anheben" },
+  { way: "blur", name: "Überblenden mit Unschärfe" },
+];
+
+/**
+ * Three ways for the words of a `resize` button to change, while Justin picks one: the letters
+ * both labels share travel to their new places and the others fade (the default), a cross-fade
+ * in which the new words rise into place, and a cross-fade through a blur. „Noch einmal
+ * abspielen“ changes every label at once; each button does too.
+ */
+export const WordChange: Story = {
+  name: "Word change",
+  parameters: {
+    visual: {
+      viewport: { width: 640, height: 300 },
+      motion: [
+        { name: "words", click: '[data-step="replay"]' },
+        {
+          name: "turn",
+          click: '[data-step="replay"]',
+          then: { click: '[data-step="replay"]', at: 120 },
+        },
+      ],
+    },
+  },
+  render: function Render() {
+    const [flipped, setFlipped] = useState(false);
+    const flip = () => setFlipped(!flipped);
+    return (
+      <div className="flex flex-col items-start gap-6">
+        <div className="grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-4 max-sm:grid-cols-1">
+          {WORD_CHANGES.map(({ way, name }) => (
+            <WordChangeContext key={way} value={way}>
+              <span className="text-sm text-fg-muted max-sm:-mb-2">{name}</span>
+              <div className="flex items-center gap-3">
+                <Button resize onClick={flip}>
+                  {flipped ? "Als CSV laden" : "Dieses Jahr zeigen"}
+                </Button>
+                <Button resize variant="quiet" onClick={flip}>
+                  {flipped ? "Dieses Jahr zeigen" : "Vorjahr zeigen"}
+                </Button>
+              </div>
+            </WordChangeContext>
+          ))}
+        </div>
+        <Button variant="primary" data-step="replay" onClick={flip}>
+          Noch einmal abspielen
+        </Button>
       </div>
     );
   },
