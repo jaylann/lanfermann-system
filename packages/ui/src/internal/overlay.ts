@@ -22,11 +22,14 @@ export const overlayViewport =
 /**
  * The sheet rises 8px into place on `sheet` (twice `--motion-enter-offset`, so reduced motion
  * keeps it still) and leaves by fading, without travel. Behind a nested dialog it steps back a
- * little (`--nested-dialogs` is 0 otherwise).
+ * little (`--nested-dialogs` is 0 otherwise); under reduced motion it stays in place and darkens
+ * instead, under a layer of the scrim (Base UI draws no backdrop for the nested one).
  */
 export const overlayPopup = [
   "relative flex max-h-full w-full max-w-md flex-col gap-5 rounded-2xl bg-sheet p-6 text-base text-fg-body depth-overlay outline-hidden",
-  "translate-y-[calc(-0.75rem*var(--nested-dialogs,0))] scale-[calc(1-0.04*var(--nested-dialogs,0))]",
+  "motion-safe:translate-y-[calc(-0.75rem*var(--nested-dialogs,0))] motion-safe:scale-[calc(1-0.04*var(--nested-dialogs,0))]",
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-scrim after:opacity-0 after:transition-opacity after:spring-snap",
+  "motion-reduce:data-nested-dialog-open:after:opacity-100",
   "transition-[opacity,scale,translate] spring-sheet",
   "data-starting-style:translate-y-[calc(var(--motion-enter-offset)*2)] data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
   "data-ending-style:opacity-0 data-ending-style:spring-leave",

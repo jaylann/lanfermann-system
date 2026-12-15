@@ -155,3 +155,67 @@ export const Keyboard: Story = {
     });
   },
 };
+
+/** A dialog that asks before it lets a written message go: the question stands on the dialog. */
+function DiscardDialog(props: { nestedOpen?: boolean }) {
+  return (
+    <div className="flex min-h-[560px] items-center justify-center">
+      <Dialog defaultOpen>
+        <DialogTrigger render={<Button variant="primary" />}>Angebot senden</DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Angebot senden.</DialogTitle>
+            <DialogDescription>
+              Die Schreinerei Mustermann erhält das Angebot als PDF und einen Link zum Annehmen.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <Field>
+              <FieldLabel>Nachricht</FieldLabel>
+              <Textarea defaultValue="Guten Tag Herr Mustermann, anbei unser Angebot für Ihre neue Website." />
+            </Field>
+          </DialogBody>
+          <DialogFooter>
+            <Dialog defaultOpen={props.nestedOpen}>
+              <DialogTrigger render={<Button variant="quiet" />}>Abbrechen</DialogTrigger>
+              <DialogContent hideClose className="max-w-sm">
+                <DialogHeader>
+                  <DialogTitle>Nachricht verwerfen?</DialogTitle>
+                  <DialogDescription>
+                    Was Sie an Herrn Mustermann geschrieben haben, geht verloren.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose render={<Button variant="quiet" />}>Weiter schreiben</DialogClose>
+                  <DialogClose render={<Button variant="primary" />}>Verwerfen</DialogClose>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            <DialogClose render={<Button variant="primary" />}>Jetzt senden</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * A dialog opened on a dialog: the one below steps back a little, up and smaller. Under reduced
+ * motion it stays in place and darkens.
+ */
+export const Nested: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "open-nested", click: '[data-slot="dialog-content"] [data-slot="dialog-trigger"]' },
+      ],
+    },
+  },
+  render: () => <DiscardDialog />,
+};
+
+/** The question open on the dialog, as it stands. */
+export const NestedOpen: Story = {
+  name: "Nested open",
+  render: () => <DiscardDialog nestedOpen />,
+};

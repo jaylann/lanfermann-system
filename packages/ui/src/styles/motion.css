@@ -17,6 +17,8 @@
   --motion-lift-scale: 1.03;
   /* How far a disclosure's chevron leans the way it points while its row is pointed at. */
   --motion-lean: 1.5px;
+  /* How much longer a knob grows while it is held (a switch's thumb, a slider's). */
+  --motion-press-stretch: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -26,6 +28,7 @@
     --motion-press-scale: 1;
     --motion-lift-scale: 1;
     --motion-lean: 0px;
+    --motion-press-stretch: 0px;
   }
 }
 

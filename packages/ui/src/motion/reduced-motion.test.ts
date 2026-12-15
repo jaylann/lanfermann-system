@@ -26,21 +26,6 @@ const TRANSFORM = /^-?(scale|translate|rotate)(?:-|$)|^\[(transform|translate|sc
 /** Left on purpose: the file (from `src/`), the class, and why. */
 const ALLOWED = [
   {
-    file: "components/switch/switch.tsx",
-    token: "data-checked:group-active:translate-x-[calc(var(--switch-w)-var(--switch-h)-3px)]",
-    why:
-      "pending: switch press stretch, issue to Justin. The thumb widens 3px under a press and a " +
-      "chosen one moves back as far to stay in its track: the move belongs to the width.",
-  },
-  {
-    file: "components/file-upload/file-upload.tsx",
-    token: "group-data-dragging/zone:-translate-y-0.5",
-    why:
-      "pending Justin: the icon rises 2px while a file hangs over the zone. The baseline of " +
-      "FileUpload HangingOver (taken under reduced motion) shows it risen; keeping it still " +
-      "there changes that picture, so it is his call.",
-  },
-  {
     file: "internal/disclosure.ts",
     token: "group-hover:[translate:var(--lean)]",
     why:
@@ -78,8 +63,10 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, 
 /** Whether reduced motion takes back the transform of `move`, given the file's guards. */
 function guarded(move: Class, reduce: Class[]) {
   if (move.variants.includes("motion-safe")) return true;
+  // The amount, or the part of it that moves, is a `--motion-*` variable, which reduced motion
+  // sets to nothing (`calc(var(--switch-w) - var(--motion-press-stretch))`).
+  if (/--motion-[\w-]+/.test(move.utility)) return true;
   const amount = /--[\w-]+/.exec(move.utility)?.[0];
-  if (amount?.startsWith("--motion-")) return true;
   return reduce.some(({ variants, utility, important }) => {
     const rest = variants.filter((variant) => variant !== "motion-reduce");
     // The amount is a custom property that reduced motion sets.
@@ -124,6 +111,7 @@ describe("a transform under the pointer", () => {
     for (const source of [
       `"motion-safe:group-active/row:scale-90"`,
       `"active:scale-(--motion-press-scale)"`,
+      `"group-active:translate-x-[calc(var(--switch-w)-var(--motion-press-stretch))]"`,
       `"active:scale-[0.92] motion-reduce:active:scale-100"`,
       `"[--lift:1.1] motion-reduce:[--lift:1]", "group-hover:scale-(--lift)"`,
       `"in-[a:hover]:translate-x-px motion-reduce:translate-none!"`,

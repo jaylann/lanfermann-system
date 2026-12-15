@@ -15,7 +15,13 @@ type Story = StoryObj<typeof meta>;
 /** Off. Click it: the thumb travels and seats, the track fills. */
 export const Default: Story = {
   parameters: {
-    visual: { motion: [{ name: "switch-on", click: '[data-slot="switch"]', frames: 8 }] },
+    visual: {
+      motion: [
+        { name: "switch-on", click: '[data-slot="switch"]', frames: 8 },
+        // Held: the thumb grows a little (it stays as it is under reduced motion).
+        { name: "press", press: '[data-slot="switch"]', frames: 6 },
+      ],
+    },
   },
 };
 
