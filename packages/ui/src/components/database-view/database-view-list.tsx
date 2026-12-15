@@ -915,7 +915,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         subgrid,
         "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-hairline",
         // The view's ground unless the page sets another (a header over a tinted region).
-        "bg-[var(--database-view-head,var(--color-ground))]",
+        "bg-[var(--database-view-head,var(--lf-ground))]",
         // On a touch screen each key is a finger high.
         "pointer-coarse:min-h-11",
       )}

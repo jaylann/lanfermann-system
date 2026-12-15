@@ -78,7 +78,7 @@ export const listTint = [
   // Chosen is `data-selected` in a select and a combobox, `data-checked` in a menu's radio row
   // (one at a time there, so no chosen rows touch).
   "data-selected:before:opacity-100 data-checked:before:opacity-100",
-  "data-highlighted:before:bg-[color-mix(in_srgb,var(--color-tint),var(--color-fg)_5%)]",
+  "data-highlighted:before:bg-[color-mix(in_srgb,var(--lf-tint),var(--lf-text)_5%)]",
   "data-selected:[&:has(+[data-selected])]:before:rounded-b-none",
   "data-selected:[[data-selected]+&]:before:rounded-t-none",
   "data-selected:[&_[data-slot$=-detail]]:text-fg-body data-checked:[&_[data-slot$=-detail]]:text-fg-body",
