@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/jaylann/lanfermann-system/compare/v0.21.0...v0.22.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** draw an icon's stroke as 7.5% of its size ([#302](https://github.com/jaylann/lanfermann-system/issues/302)) ([b6adc8a](https://github.com/jaylann/lanfermann-system/commit/b6adc8a93b0617323beb13219cb533f14d6934ff))
+
+
+### Bug Fixes
+
+* **ui:** keep a file's picture in the middle of its tile ([#301](https://github.com/jaylann/lanfermann-system/issues/301)) ([25aa912](https://github.com/jaylann/lanfermann-system/commit/25aa9127b9d690517389543c8f2ffcbea64a8aa5))
+
 ## [0.21.0](https://github.com/jaylann/lanfermann-system/compare/v0.20.0...v0.21.0) (2026-12-15)
 
 
