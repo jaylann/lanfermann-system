@@ -158,17 +158,24 @@ const markHides =
 
 /**
  * A failure's symbol and reason: one above the other, or in a short well (under 7rem) the symbol
- * at the start of the reason's first line, centred as the key under it is, the lines cut to two
- * at most, and under 5rem to one.
+ * at the start of the reason's first line, the lines centred as the key under them is. The
+ * reason is never cut: where it and the key do not fit the well (`data-tight`, measured), the
+ * symbol and the key stay, and the reason is said to assistive tech and shown under the pointer.
  */
-const failureLine = [
-  "flex min-w-0 flex-col items-center gap-1 text-sm",
-  "[@container_(5rem<height<=7rem)]:line-clamp-2 [@container_(height<=5rem)]:line-clamp-1",
-].join(" ");
+const failureLine =
+  "flex min-w-0 flex-col items-center gap-1 text-sm [@container_(height<=7rem)]:block";
 const failureSymbol =
   "shrink-0 text-danger [@container_(height<=7rem)]:mr-1 [@container_(height<=7rem)]:inline [@container_(height<=7rem)]:align-[-0.2em]";
 const failureReason =
-  "line-clamp-3 font-semibold text-pretty text-danger [@container_(height<=7rem)]:inline";
+  "font-semibold text-pretty text-danger in-data-tight:sr-only [@container_(height<=7rem)]:inline";
+
+/**
+ * A file's picture is its own frame (`Picture`): the well gives up its colour and edge to it and
+ * holds it at the top, so no band of the well shows beside a tall picture or under a wide one.
+ * A tile without a picture, one whose picture cannot be loaded, and a failure keep the well.
+ */
+const pictureFrames =
+  "has-data-[slot=file-tile-picture]:items-start has-data-[slot=file-tile-picture]:bg-transparent has-data-[slot=file-tile-picture]:after:hidden";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -234,10 +241,11 @@ function SymbolOrMark({ kind, selectable }: { kind: FileSymbolKind; selectable: 
  * its place to the kind's symbol.
  *
  * Its box is the picture as it is drawn: contained in the well and never larger than its own
- * size, so a 32px favicon stays sharp and is not blown up to the tile. One that may be
- * see-through has the `checker` as that box's background, so the checker lies only behind the
- * picture and never in the well beside it; it fades in with the picture and goes with it when
- * the symbol takes its place.
+ * size, so a 32px favicon stays sharp and is not blown up to the tile. That box is the frame:
+ * the well's colour, corners and edge on the picture itself, at the top of the well and in the
+ * middle across, so the edge runs round the picture with no band of the well beside it. One that
+ * may be see-through has the `checker` as that box's background, so the checker lies only behind
+ * the picture; it fades in with the picture and goes with it when the symbol takes its place.
  */
 function Picture({
   src,
@@ -283,6 +291,8 @@ function Picture({
         // Sized by the picture (the well centres it and its aspect ratio gives `max-h-full` a
         // height to resolve against), not stretched to the well.
         "h-auto max-h-full w-auto max-w-full opacity-0 transition-opacity spring-settle data-loaded:opacity-100",
+        // The frame: the well's colour and corners, and its hairline drawn over the picture.
+        "rounded-md bg-well outline-1 -outline-offset-1 outline-hairline",
         seeThrough && "checker",
       )}
     />
@@ -405,6 +415,30 @@ export function FileTile({
     if (handOff.current === key && !key.closest("[inert]")) handOff.current = null;
   };
 
+  // Whether the failure's reason and key fit its well, measured before the browser paints and
+  // again whenever the well changes size: where they do not, the reason gives its place to the
+  // key (`data-tight`) and is shown under the pointer instead. Written on the element itself, so
+  // a resize does not render the tile.
+  const failure = useRef<HTMLDivElement>(null);
+  const reasonShown = said.error !== undefined || said.retry;
+  useLayoutEffect(() => {
+    const box = failure.current;
+    const content = box?.firstElementChild;
+    if (!box || !(content instanceof HTMLElement)) return;
+    const fit = () => {
+      delete box.dataset.tight;
+      const tight = content.offsetHeight > box.clientHeight;
+      if (tight) box.dataset.tight = "";
+      const reason = content.querySelector('[data-slot="file-tile-reason"]')?.textContent ?? "";
+      if (tight) box.title = reason;
+      else box.removeAttribute("title");
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [reasonShown, said.error, said.retry]);
+
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const words = { ...messages.fileTile.status, ...statusLabels };
 
@@ -463,8 +497,9 @@ export function FileTile({
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,
-            // Its edge: a hairline drawn inside it, over the picture.
+            // Its edge: a hairline drawn inside it, over what it holds.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
+            !failed && pictureFrames,
           )}
         >
           {preview ??
@@ -537,11 +572,12 @@ export function FileTile({
           )}
           {(said.error !== undefined || said.retry) && (
             <div
+              ref={failure}
               data-slot="file-tile-error"
               aria-hidden={failed ? undefined : true}
               inert={!failed}
               className={cn(
-                "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-surface px-3 text-center",
+                "absolute inset-0 flex flex-col items-center justify-center bg-surface px-3 text-center",
                 // Its height is the well's, whatever it holds, so what it holds can ask for it: a
                 // short well (a 16:9 one, or a small grid's) says the same in less room.
                 "[container-type:size]",
@@ -550,26 +586,29 @@ export function FileTile({
                 failed ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
               )}
             >
-              {/* In a short well the reason and the key still stay in the well. */}
-              <span className={failureLine}>
-                <Icon icon={Alert02Icon} size={18} className={failureSymbol} />
-                <span className={failureReason}>{said.error ?? words.error}</span>
-              </span>
-              {said.retry && (
-                <button
-                  ref={retryKey}
-                  type="button"
-                  data-slot="file-tile-retry"
-                  onClick={(event) => {
-                    pressed(event.currentTarget);
-                    onRetry?.();
-                  }}
-                  onBlur={(event) => blurred(event.currentTarget)}
-                  className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  {retryLabel === undefined ? messages.fileTile.retry : retryLabel}
-                </button>
-              )}
+              <div className="flex shrink-0 flex-col items-center gap-1">
+                <span className={failureLine}>
+                  <Icon icon={Alert02Icon} size={18} className={failureSymbol} />
+                  <span data-slot="file-tile-reason" className={failureReason}>
+                    {said.error ?? words.error}
+                  </span>
+                </span>
+                {said.retry && (
+                  <button
+                    ref={retryKey}
+                    type="button"
+                    data-slot="file-tile-retry"
+                    onClick={(event) => {
+                      pressed(event.currentTarget);
+                      onRetry?.();
+                    }}
+                    onBlur={(event) => blurred(event.currentTarget)}
+                    className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {retryLabel === undefined ? messages.fileTile.retry : retryLabel}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

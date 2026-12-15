@@ -11,11 +11,8 @@ import {
 } from "@/components/context-menu/context-menu";
 import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { MenuItem, MenuSeparator } from "@/components/menu/menu";
-import { SkeletonGroup } from "@/components/skeleton/skeleton";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
-import { FileTileSkeleton } from "./file-tile-skeleton";
-import { DeckCover, DECKS } from "./story-decks";
 import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
 
 const meta = {
@@ -178,58 +175,6 @@ export const NotSelectablePointed: Story = {
     await waitFor(() => expect(restore).toBeVisible());
     await userEvent.keyboard("{Escape}");
   },
-};
-
-/** A deck with a cover, one without, and one with a photo as its cover. */
-const [COVERED, BARE, PHOTO_DECK] = [DECKS[0]!, DECKS[3]!, DECKS[4]!];
-/** A 16:9 photo, a file's own picture. */
-const { id: _heroId, ...HERO_FILE } = FILES[0]!;
-
-/** One shape of the well in a row: a cover, a deck without one, a photo, chosen, loading. */
-function RatioRow({ label, ratio }: { label: string; ratio?: number }) {
-  return (
-    <section aria-label={label} className="flex flex-col gap-2">
-      <span className="text-sm text-fg-muted">{label}</span>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
-        {[COVERED, BARE].map((deck) => (
-          <FileTile
-            key={deck.id}
-            name={deck.name}
-            meta={deck.meta}
-            preview={<DeckCover deck={deck} />}
-            previewRatio={ratio}
-          />
-        ))}
-        <FileTile {...HERO_FILE} previewRatio={ratio} />
-        <FileTile
-          name={PHOTO_DECK.name}
-          meta={PHOTO_DECK.meta}
-          preview={<DeckCover deck={PHOTO_DECK} />}
-          previewRatio={ratio}
-          selected
-        />
-        <SkeletonGroup label="Eine Präsentation wird geladen.">
-          <FileTileSkeleton previewRatio={ratio} nameWidth="60%" metaWidth="40%" />
-        </SkeletonGroup>
-      </div>
-    </section>
-  );
-}
-
-/**
- * The well's shape (`previewRatio`). Above, four to three, as a tile has it by default: a deck's
- * 16:9 cover lies in a band of the well. Below, `16 / 9`: the cover fills the well edge to edge
- * and the well's edge runs round it; a deck without a cover has its title on the same well, a
- * photo stays contained, the mark keeps its corner, and the loading shape takes the shape too.
- */
-export const PreviewRatios: Story = {
-  parameters: { visual: { viewport: { width: 1000, height: 640 } } },
-  render: () => (
-    <div className="flex flex-col gap-6">
-      <RatioRow label="4:3, wie bisher" />
-      <RatioRow label="16:9, für Folien und Videos" ratio={16 / 9} />
-    </div>
-  ),
 };
 
 /** Files hang over a folder that would take them: it wears the field's halo. */
