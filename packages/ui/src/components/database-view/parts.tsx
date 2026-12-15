@@ -38,17 +38,6 @@ export function titleLangOf(item: DatabaseItem): string | undefined {
   return item.title === "" ? undefined : item.titleLang;
 }
 
-/**
- * How a row or a card is named: by its title element (`titleId`), which carries the title's
- * language, since a string would be read in the page's. While it is renamed the field takes the
- * title's place, so the words do. Spread `name` on the row or card.
- */
-export function useTitleName(item: DatabaseItem, renaming: boolean, untitled: string) {
-  const titleId = useId();
-  const name = renaming ? { "aria-label": item.title || untitled } : { "aria-labelledby": titleId };
-  return { titleId, name };
-}
-
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
 export function sectionName(section: DatabaseSection, noValue: string): string {
   return section.option?.label ?? section.person?.name ?? noValue;
@@ -141,6 +130,85 @@ export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "ca
       </span>
     </span>
   );
+}
+
+/**
+ * The unread mark's own place, before a row's mark (a card hangs its dot in its padding): a
+ * small dot in the accent where the record is unread, the same room left empty where it is read,
+ * so the marks after it line up. It stands apart from the symbol and the selection's checkbox, which take
+ * turns in their place, so it stays while records are chosen. Only drawn while the view marks
+ * unread at all (`marksUnread`). The dot never says it alone: the title's weight and the word
+ * for assistive tech (`UnreadWord`) do as well.
+ */
+export function UnreadMark({ unread }: { unread: boolean }) {
+  const { marksUnread } = useDatabaseView("UnreadMark");
+  if (!marksUnread) return null;
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-unread"
+      data-unread={unread ? "" : undefined}
+      // 6px, and 6px to what follows in a row's 10px gap.
+      className="-me-1 flex w-1.5 shrink-0 items-center justify-center"
+    >
+      {unread && <UnreadDot />}
+    </span>
+  );
+}
+
+/** The unread dot itself: 6px in the accent, the text's colour in forced colours. */
+export function UnreadDot() {
+  return <span className="size-1.5 rounded-full bg-accent forced-colors:bg-[CanvasText]" />;
+}
+
+/**
+ * A card's title is medium, except a read one in a view that marks unread, which is regular, so
+ * the unread ones stand out by their weight, as rows' titles do.
+ */
+export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean): string {
+  return marksUnread && item.unread !== true ? "font-normal" : "font-medium";
+}
+
+/**
+ * How a row or a card is named: by its title element (`titleId`), which carries the title's
+ * language (a string would be read in the page's), and an unread one by „Ungelesen“ first
+ * (`UnreadWord` with `unreadId`, beside the title, so the title's `lang` does not take it in).
+ * While the title is being changed the field takes its place, and the record is named by its
+ * title as written. Spread `nameProps` on the row or card.
+ */
+export function useRecordName(item: { title: string; unread?: boolean }, renaming: boolean) {
+  const { messages } = useLocale();
+  const titleId = useId();
+  const unreadId = useId();
+  const unread = item.unread === true;
+  return {
+    unread,
+    titleId,
+    unreadId,
+    nameProps: {
+      "data-unread": unread ? "" : undefined,
+      "aria-label": renaming ? item.title || messages.databaseView.untitled : undefined,
+      "aria-labelledby": renaming ? undefined : unread ? `${unreadId} ${titleId}` : titleId,
+    },
+  };
+}
+
+/**
+ * The keys of a row that show with it: under the pointer, while it has the keyboard's focus, and
+ * while one of its menus is open (the ⋯ key, the quick keys before it).
+ */
+export const rowKeyShown =
+  "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-data-popup-open/row:opacity-100 focus-visible:opacity-100";
+
+/**
+ * „Ungelesen“ right before an unread record's title, for assistive tech only. It stands beside
+ * the title's element, not in it, since the title may carry a `lang` of its own.
+ */
+export function UnreadWord({ unread, id }: { unread: boolean; id: string }) {
+  const { messages } = useLocale();
+  return unread ? (
+    <span id={id} className="sr-only">{`${messages.databaseView.unread}, `}</span>
+  ) : null;
 }
 
 export type DraftFieldProps = {

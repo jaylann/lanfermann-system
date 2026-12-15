@@ -60,13 +60,17 @@ import {
   GroupName,
   ItemMark,
   nonModal,
+  rowKeyShown,
   sectionName,
   titleLangOf,
-  useTitleName,
+  UnreadMark,
+  UnreadWord,
+  useRecordName,
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
+import { RowActionKeys } from "./row-actions";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
@@ -538,6 +542,7 @@ function ListGroup({
         )}
       >
         <div role="gridcell" className="col-span-full flex min-w-0 items-center gap-2.5">
+          <UnreadMark unread={false} />
           <span aria-hidden className="size-(--check-size) shrink-0" />
           <DraftField
             section={section.key}
@@ -623,12 +628,15 @@ function ListGroup({
                   type="button"
                   onClick={onMore}
                   className={cn(
-                    "flex w-full items-center px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    "flex w-full items-center gap-2.5 px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                     table
                       ? "h-(--control-md) border-b border-hairline pointer-coarse:h-11"
                       : "h-8 rounded-md",
                   )}
                 >
+                  {/* Its words start where the titles do. */}
+                  <UnreadMark unread={false} />
+                  <span aria-hidden className="size-(--check-size) shrink-0" />
                   {words.showMore(more)}
                 </button>
               </div>
@@ -647,6 +655,7 @@ function ListGroup({
                     table ? "h-(--control-md) pointer-coarse:h-11" : "h-8 rounded-md",
                   )}
                 >
+                  <UnreadMark unread={false} />
                   <span className="flex size-(--check-size) items-center justify-center">
                     <Icon icon={Add01Icon} size={14} />
                   </span>
@@ -686,7 +695,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const { titleId, name } = useTitleName(item, renaming, words.untitled);
+  const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -719,7 +728,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        {...name}
+        {...nameProps}
         render={<div />}
         className={cn(
           subgrid,
@@ -747,6 +756,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             table ? cn(tableRule, "px-2") : "py-1",
           )}
         >
+          <UnreadMark unread={unread} />
           <ItemMark icon={item.icon} scope="row" />
           {renaming ? (
             <EditableName
@@ -765,18 +775,22 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
               className="min-w-0 flex-1 text-control text-fg"
             />
           ) : (
-            <span
-              id={titleId}
-              data-slot="database-view-title"
-              lang={titleLangOf(item)}
-              className={cn(
-                // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
-                "min-w-0 flex-1 truncate text-control",
-                item.title ? "text-fg" : "text-fg-muted",
-              )}
-            >
-              {item.title || words.untitled}
-            </span>
+            <>
+              <UnreadWord unread={unread} id={unreadId} />
+              <span
+                id={titleId}
+                data-slot="database-view-title"
+                lang={titleLangOf(item)}
+                className={cn(
+                  // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
+                  "min-w-0 flex-1 truncate text-control",
+                  item.title ? "text-fg" : "text-fg-muted",
+                  unread && "font-medium",
+                )}
+              >
+                {item.title || words.untitled}
+              </span>
+            </>
           )}
           {open && !renaming && (
             <button
@@ -827,7 +841,13 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             />
           </div>
         ))}
-        <div role="gridcell" className={cn("flex items-center", table ? "px-1" : "ps-2")}>
+        {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
+        {/* 2px apart: where their targets grow (a coarse pointer), each keeps its own press. */}
+        <div
+          role="gridcell"
+          className={cn("touch-row flex items-center justify-end gap-0.5", table ? "px-1" : "ps-2")}
+        >
+          <RowActionKeys item={item} />
           <Menu {...menu} {...nonModal}>
             <MenuTrigger
               render={
@@ -836,7 +856,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
                   size="sm"
                   iconOnly
                   aria-label={words.more}
-                  className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
+                  className={cn(rowKeyShown, "pointer-coarse:opacity-100")}
                 />
               }
             >
@@ -972,6 +992,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
             />
           }
         >
+          {/* The title's column names it past the unread mark's place, over the rows' titles. */}
+          {title && <UnreadMark unread={false} />}
           {title ? (
             <span className="flex size-(--check-size) shrink-0 items-center justify-center">
               <Icon icon={icon} size={16} />
