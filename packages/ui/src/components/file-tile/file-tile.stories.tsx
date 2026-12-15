@@ -361,6 +361,72 @@ export const Failed: Story = {
   render: () => <Arriving start="error" />,
 };
 
+/**
+ * A failed upload at the narrowest tiles of a grid (10rem, and 8rem in the small grid), in both
+ * shapes of the well: the reason and the key that tries again stay inside the well, also in a
+ * short 16:9 one.
+ */
+export const FailedInShapes: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 520 } } },
+  render: () => <FailedTiles />,
+};
+
+/** As a test: in every shape and width the failure stays in the well, and its reason is never cut. */
+export const FailedInShapesFit: Story = {
+  render: () => <FailedTiles />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const wells = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile-error"]');
+    await expect(wells).toHaveLength(4);
+    let whole = 0;
+    for (const well of wells) {
+      const box = well.getBoundingClientRect();
+      // The symbol and the reason's lines, and the key under them.
+      const content = well.firstElementChild;
+      const reason = well.querySelector<HTMLElement>('[data-slot="file-tile-reason"]');
+      if (!(content instanceof HTMLElement) || !reason) throw new Error("a failed tile is empty");
+      const rect = content.getBoundingClientRect();
+      await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
+      await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+      if (well.hasAttribute("data-tight")) {
+        // Where the reason does not fit, it is not cut: it is shown under the pointer.
+        await expect(well).toHaveAttribute("title", "Die Verbindung wurde unterbrochen.");
+      } else {
+        whole += 1;
+        await expect(well).not.toHaveAttribute("title");
+      }
+    }
+    // The tiles at 10rem have room for the whole reason, in both shapes.
+    await expect(whole).toBe(2);
+  },
+};
+
+/** Failed tiles at the two narrowest widths, in both shapes of the well. */
+function FailedTiles() {
+  return (
+    <div className="flex flex-col gap-6">
+      {[undefined, 16 / 9].map((ratio) => (
+        <div key={String(ratio)} className="flex items-start gap-3">
+          {["w-40", "w-32"].map((width) => (
+            <FileTile
+              key={width}
+              className={width}
+              name={ARRIVING.name}
+              type={ARRIVING.type}
+              src={ARRIVING.src}
+              meta="Nicht hochgeladen"
+              previewRatio={ratio}
+              status="error"
+              error="Die Verbindung wurde unterbrochen."
+              onRetry={() => {}}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** An upload that can be stopped. Stopped, it says so and offers to start again. */
 function Stoppable({ file, progress }: { file: StoryEntry; progress?: number }) {
   const [status, setStatus] = useState<FileTileStatus>("uploading");

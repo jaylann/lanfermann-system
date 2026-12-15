@@ -9,6 +9,7 @@ import {
   fileTilePad,
   fileTileText,
   fileTileWell,
+  previewRatioStyle,
 } from "./file-tile-shape";
 
 export type FileTileSkeletonProps = Omit<ComponentProps<"div">, "children"> & {
@@ -22,6 +23,8 @@ export type FileTileSkeletonProps = Omit<ComponentProps<"div">, "children"> & {
    * where the face would stand out more than the tiles that come.
    */
   face?: "none" | "flat";
+  /** The shape of the tile's picture, width over height, as on the `FileTile` it stands in for. */
+  previewRatio?: number;
 };
 
 /**
@@ -36,6 +39,7 @@ export function FileTileSkeleton({
   nameWidth = "68%",
   metaWidth = "42%",
   face = "flat",
+  previewRatio,
   className,
   ...props
 }: FileTileSkeletonProps) {
@@ -52,7 +56,11 @@ export function FileTileSkeleton({
       )}
       {...props}
     >
-      <Skeleton shape="block" className={cn("w-full", fileTileWell)} />
+      <Skeleton
+        shape="block"
+        className={cn("w-full", fileTileWell)}
+        style={previewRatioStyle(previewRatio)}
+      />
       <div className={fileTileText}>
         <Skeleton className={fileTileName} style={{ width: nameWidth }} />
         <Skeleton className={fileTileMeta} style={{ width: metaWidth }} />
