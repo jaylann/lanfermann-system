@@ -184,10 +184,46 @@ const failureReason =
  * the well both ways (`data-small`: a 32px favicon) stands in the middle of the full well, which
  * keeps its colour, corners and hairline, as a symbol does (Justin, 2026-12-15). Until it has
  * loaded (a lazy picture off screen, a slow network) the well stands as the picture's place. A
- * tile without a picture, one whose picture cannot be loaded, and a failure keep the well.
+ * tile without a picture and one whose picture cannot be loaded keep the well.
+ *
+ * A failure does not take the frame back: it lies over the whole well and wears the well's
+ * corners and hairline itself (`failureEdge`), so it looks as it would on the full well, and
+ * the picture under it keeps its frame while the failure fades in and out. Switched off with
+ * the failure, the well's colour and edge came back at once under a failure that was still
+ * half see-through, and went as suddenly when the file was tried again (#290).
  */
 const pictureFrames =
-  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:after:hidden";
+  "group/well transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:after:hidden";
+
+/**
+ * The well's hairline on a failure, only where the well has given its own to the picture: on a
+ * well that kept it, a second one over it would darken the edge.
+ */
+const failureEdge =
+  "rounded-[inherit] group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring-hairline";
+
+/**
+ * Where the upload bar, the cancel key and the selection mark stand: 8px in from the corners of
+ * the picture's own frame (Justin, 2026-12-15, over the corners of the picture area, where a wide
+ * photo's bar lay on the tile's bare surface under it and an upright photo's mark beside it).
+ * The picture says how far its frame stands in from the well (`--frame-x`, `--frame-y`, written
+ * by `Picture`); without them (no picture, a small one, one still loading) the well is the
+ * frame and the marks stand on its corners. The cancel key's middle lies on the mark's middle,
+ * across from it.
+ *
+ * The mark and the key never come closer than their finger targets allow: on a narrow frame (an
+ * upright photo in an 8rem tile) both stop where their middles are 44px apart (`--mark-x`), a
+ * few pixels nearer the frame's edges than 8px, so a press meant for one never reaches the
+ * other. The percentage is the well's width, wherever the property is used.
+ */
+const markInset =
+  "[--mark-x:max(0px,min(var(--frame-x,0px),calc((100%_-_3.75rem_-_var(--check-size))_/_2)))]";
+const markPlace =
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem)] left-[calc(var(--mark-x)+0.5rem)]";
+const cancelPlace =
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem+var(--check-size)/2-0.75rem)] right-[calc(var(--mark-x)+0.5rem+var(--check-size)/2-0.75rem)] flex";
+const barPlace =
+  "absolute inset-x-[calc(var(--frame-x,0px)+0.5rem)] bottom-[calc(var(--frame-y,0px)+0.5rem)]";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -292,15 +328,30 @@ function Picture({
       setState(element.naturalWidth > 0 ? "loaded" : "failed");
     }
   }, [src]);
-  // A grid that is narrowed or widened can make a picture fill its well, or no longer.
+  // A grid that is narrowed or widened can make a picture fill its well, or no longer, and
+  // moves the picture's frame in its well. Where the frame stands is written on the well as two
+  // custom properties, which the marks are placed by (`markPlace`): straight to the element, so
+  // a grid that is resized lays its marks out again and renders nothing.
   const loaded = state === "loaded";
   useLayoutEffect(() => {
     const element = picture.current;
     const well = element?.parentElement;
     if (!loaded || !element || !well) return;
-    const observer = new ResizeObserver(() => setSmall(smallInWell(element)));
+    const measure = () => {
+      const inFullWell = smallInWell(element);
+      setSmall(inFullWell);
+      writeFrame(well, inFullWell ? null : element);
+    };
+    // Before the loaded picture is first painted, so the marks are on its frame in the frame it
+    // starts to fade in; the observer answers only after that paint.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(well);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      // Loading again, failed or gone: the well is the frame once more.
+      writeFrame(well, null);
+    };
   }, [loaded]);
   if (state === "failed") return <PreviewSymbol kind={kind} />;
   return (
@@ -341,6 +392,24 @@ function smallInWell(element: HTMLImageElement): boolean {
     { width: element.naturalWidth, height: element.naturalHeight },
     { width: well.clientWidth, height: well.clientHeight },
   );
+}
+
+/**
+ * Writes on the well how far a picture's frame stands in from its left and top edges, in whole
+ * CSS pixels, or takes that away where the well itself is the frame (`null`). The picture
+ * stands in the well's middle, so its frame is as far in at the other two edges. Only a changed
+ * value is written, so a resize that moves nothing touches no style.
+ */
+function writeFrame(well: HTMLElement, picture: HTMLImageElement | null): void {
+  const next = picture ? { x: `${picture.offsetLeft}px`, y: `${picture.offsetTop}px` } : null;
+  for (const [name, value] of [
+    ["--frame-x", next?.x ?? ""],
+    ["--frame-y", next?.y ?? ""],
+  ] as const) {
+    if (well.style.getPropertyValue(name) === value) continue;
+    if (value === "") well.style.removeProperty(name);
+    else well.style.setProperty(name, value);
+  }
 }
 
 /** The kind's symbol, large, where there is no picture. */
@@ -551,13 +620,16 @@ export function FileTile({
       <>
         <div
           data-slot="file-tile-preview"
+          // `Picture` writes `--frame-x` and `--frame-y` here itself; this style never names them,
+          // so React leaves them alone.
           style={ratioStyle}
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,
             // Its edge: a hairline drawn inside it, over what it holds.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
-            !failed && pictureFrames,
+            pictureFrames,
+            markInset,
           )}
         >
           {preview ??
@@ -573,7 +645,7 @@ export function FileTile({
               className={cn(
                 // Across from the mark, its middle on the mark's middle, clear of the symbol in
                 // the middle of the well and of the bar.
-                "absolute top-[calc(0.5rem+var(--check-size)/2-0.75rem)] right-[calc(0.5rem+var(--check-size)/2-0.75rem)] flex",
+                cancelPlace,
                 // It comes and goes as the failure does: in on `settle`, out on `leave`. The key
                 // inside shows and hides under the pointer on its own.
                 "transition-opacity spring-settle",
@@ -599,13 +671,13 @@ export function FileTile({
             </span>
           )}
           {/* At the top left over the picture (Justin, 2026-11-23, over before the name). */}
-          {selectable && <Mark className="absolute top-2 left-2" />}
+          {selectable && <Mark className={markPlace} />}
           {carried && (
             <div
               data-slot="file-tile-progress"
               aria-hidden={status === "uploading" ? undefined : true}
               className={cn(
-                "absolute inset-x-2 bottom-2",
+                barPlace,
                 status === "uploading"
                   ? "transition-opacity spring-settle"
                   : // Arrived: seen full for a moment (its fill glides there), then gone.
@@ -636,6 +708,7 @@ export function FileTile({
               inert={!failed}
               className={cn(
                 "absolute inset-0 flex flex-col items-center justify-center bg-surface px-3 text-center",
+                failureEdge,
                 // Its height is the well's, whatever it holds, so what it holds can ask for it: a
                 // short well (a 16:9 one, or a small grid's) says the same in less room.
                 "[container-type:size]",

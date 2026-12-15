@@ -663,8 +663,16 @@ function FailedTiles() {
 }
 
 /** An upload that can be stopped. Stopped, it says so and offers to start again. */
-function Stoppable({ file, progress }: { file: StoryEntry; progress?: number }) {
-  const [status, setStatus] = useState<FileTileStatus>("uploading");
+function Stoppable({
+  file,
+  progress,
+  start = "uploading",
+}: {
+  file: StoryEntry;
+  progress?: number;
+  start?: FileTileStatus;
+}) {
+  const [status, setStatus] = useState<FileTileStatus>(start);
   const { id: _id, ...shown } = file;
   return (
     <FileTile
@@ -796,6 +804,286 @@ export const CancelShown: Story = {
       <Stoppable file={OFFER} />
     </div>
   ),
+};
+
+/** A wide photo (16:9) and an upright one (3:4) on their way: each its own frame in the area. */
+const WIDE: StoryEntry = { ...FILES[0]!, meta: "0,8 von 1,9 MB" };
+const UPRIGHT: StoryEntry = {
+  id: "ofen",
+  name: "backstube_ofen.jpg",
+  type: "image/jpeg",
+  src: FILES[6]!.src,
+  meta: "2,0 von 4,8 MB",
+};
+
+/**
+ * A wide photo and an upright one, each its own frame, on their way and failed. The failure lies
+ * over the whole picture area with the well's corners and hairline, and the picture under it
+ * keeps its frame: as the upload fails (the x) or is tried again, the failure only fades, and
+ * no well comes back or goes under it at once.
+ */
+export const FailedFramed: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 820, height: 280 },
+      motion: [
+        {
+          name: "fail-wide",
+          click: '[data-status="uploading"] [data-slot="file-tile-cancel"]',
+          frames: 8,
+        },
+        {
+          name: "retry-wide",
+          click: '[data-status="error"] [data-slot="file-tile-retry"]',
+          frames: 8,
+        },
+      ],
+    },
+  },
+  render: () => (
+    <Row>
+      <Stoppable file={WIDE} progress={0.42} />
+      <Stoppable file={WIDE} start="error" />
+      <Stoppable file={UPRIGHT} progress={0.42} />
+      <Stoppable file={UPRIGHT} start="error" />
+    </Row>
+  ),
+};
+
+/**
+ * As a test: a failure leaves the frame on a picture that is its own frame and draws the well's
+ * hairline itself, at once, so nothing changes under it while it fades; tried again, the frame
+ * is still there. On a tile without a picture the well keeps its own hairline and the failure
+ * adds none.
+ */
+export const FailedKeepsFrame: Story = {
+  render: () => (
+    <Row>
+      <Stoppable file={WIDE} progress={0.42} />
+      <Stoppable file={OFFER} />
+    </Row>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const [wide, plain] = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]');
+    const picture = pictureOf(wide);
+    const well = picture?.parentElement;
+    if (!wide || !plain || !picture || !well) throw new Error("the story has too few tiles");
+    await waitFor(() => expect(picture).toHaveAttribute("data-loaded"));
+    const framed = async () => {
+      await expect(getComputedStyle(well, "::after").display).toBe("none");
+      await expect(getComputedStyle(picture).outlineStyle).toBe("solid");
+      await expect(picture).not.toHaveAttribute("data-small");
+    };
+    await framed();
+    const box = () => picture.getBoundingClientRect();
+    const before = box();
+
+    const stopOf = (tile: HTMLElement) =>
+      tile.querySelector<HTMLElement>('[data-slot="file-tile-cancel"]');
+    const failureOf = (tile: HTMLElement) =>
+      tile.querySelector<HTMLElement>('[data-slot="file-tile-error"]');
+    const stop = stopOf(wide);
+    if (!stop) throw new Error("the tile has no stop");
+    await userEvent.click(stop);
+    await waitFor(() => expect(wide).toHaveAttribute("data-status", "error"));
+    // In the frame the failure starts in: the picture has not moved and keeps its frame.
+    await framed();
+    await expect(box().top).toBe(before.top);
+    await expect(box().left).toBe(before.left);
+    const failure = failureOf(wide);
+    if (!failure) throw new Error("the tile says no failure");
+    // The failure's own edge, with the well's corners.
+    await expect(getComputedStyle(failure).boxShadow).not.toBe("none");
+    await expect(getComputedStyle(failure).borderTopLeftRadius).toBe(
+      getComputedStyle(well).borderTopLeftRadius,
+    );
+
+    const retry = wide.querySelector<HTMLElement>('[data-slot="file-tile-retry"]');
+    if (!retry) throw new Error("the tile has no key that tries again");
+    await userEvent.click(retry);
+    await waitFor(() => expect(wide).toHaveAttribute("data-status", "uploading"));
+    await framed();
+    await expect(box().top).toBe(before.top);
+
+    // Without a picture the well is the frame: it keeps its hairline, the failure adds none.
+    const plainStop = stopOf(plain);
+    if (!plainStop) throw new Error("the second tile has no stop");
+    await userEvent.click(plainStop);
+    await waitFor(() => expect(plain).toHaveAttribute("data-status", "error"));
+    const plainFailure = failureOf(plain);
+    const plainWell = plainFailure?.parentElement;
+    if (!plainFailure || !plainWell) throw new Error("the second tile says no failure");
+    await expect(getComputedStyle(plainWell, "::after").display).not.toBe("none");
+    await expect(getComputedStyle(plainFailure).boxShadow).toBe("none");
+  },
+};
+
+/** The marks held shown on every tile, as a tile shows them under the pointer (for a picture). */
+const marksShown =
+  "[&_[data-slot=file-tile-cancel]]:opacity-100 [&_[data-slot=file-tile-mark]]:opacity-100";
+
+/**
+ * A wide and an upright photo on their way and chosen at a tile's width, then at the small
+ * grid's the upright photo on its way and a picture that fills its area.
+ */
+function FramedMarks() {
+  return (
+    <div
+      className={`grid grid-cols-[repeat(4,11rem)_repeat(2,8rem)] items-start gap-3 ${marksShown}`}
+    >
+      <Stoppable file={WIDE} progress={0.42} />
+      <Stoppable file={UPRIGHT} progress={0.42} />
+      <FileTile {...FILES[0]!} selected />
+      <FileTile {...FILES[6]!} selected />
+      <Stoppable file={UPRIGHT} progress={0.42} />
+      <Stoppable file={ARRIVING} progress={0.42} />
+    </div>
+  );
+}
+
+/**
+ * The upload bar, the cancel key and the selection mark stand on the picture's own frame: 8px in
+ * from the corners of a wide photo and of an upright one, on their way and chosen, never on the
+ * tile's bare surface beside the picture. In the small grid the upright photo's frame is too
+ * narrow for mark and key at 8px: they keep a finger's target between their middles and stand a
+ * little nearer its edges. The last tile's picture fills its area, where nothing has changed.
+ * The marks are held shown on every tile for the picture (only in this story).
+ */
+export const MarksOnPicture: Story = {
+  parameters: { visual: { viewport: { width: 1060, height: 280 } } },
+  render: () => <FramedMarks />,
+};
+
+/**
+ * As a test: the mark, the key and the bar lie inside the picture's box, 8px in from its
+ * corners; on a picture that fills its area they stand where they always stood. On the narrow
+ * frame of the small grid the finger targets of mark and key do not meet, and both still lie on
+ * the picture.
+ */
+export const MarksOnPictureFit: Story = {
+  render: () => <FramedMarks />,
+  play: async ({ canvasElement }) => {
+    const partsOf = async (index: number) => {
+      const tile = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]')[index];
+      const picture = pictureOf(tile);
+      await waitFor(() => expect(picture).toHaveAttribute("data-loaded"));
+      const well = picture?.parentElement;
+      const mark = tile?.querySelector('[data-slot="file-tile-mark"]');
+      const stop = tile?.querySelector('[data-slot="file-tile-cancel"]');
+      const bar = tile?.querySelector(
+        '[data-slot="file-tile-progress"] [data-slot="progress-track"]',
+      );
+      if (!picture || !well || !mark) throw new Error("a tile misses a part");
+      // The frame is written before the loaded picture is painted.
+      await expect(well.style.getPropertyValue("--frame-x")).toMatch(/^\d+px$/);
+      await expect(well.style.getPropertyValue("--frame-y")).toMatch(/^\d+px$/);
+      return {
+        picture: picture.getBoundingClientRect(),
+        area: well.getBoundingClientRect(),
+        mark,
+        stop,
+        bar,
+      };
+    };
+    const inside = async (part: Element | null | undefined, box: DOMRect) => {
+      if (!part) throw new Error("a tile misses a part");
+      const rect = part.getBoundingClientRect();
+      await expect(rect.left).toBeGreaterThanOrEqual(box.left - 0.5);
+      await expect(rect.right).toBeLessThanOrEqual(box.right + 0.5);
+      await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
+      await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+      return rect;
+    };
+
+    // The wide photo, then the upright one, on their way, at a tile's width.
+    for (const index of [0, 1]) {
+      const { picture, mark, stop, bar } = await partsOf(index);
+      const markBox = await inside(mark, picture);
+      await inside(stop, picture);
+      const barBox = await inside(bar, picture);
+      await expect(Math.abs(markBox.left - picture.left - 8)).toBeLessThanOrEqual(1);
+      await expect(Math.abs(markBox.top - picture.top - 8)).toBeLessThanOrEqual(1);
+      await expect(Math.abs(picture.bottom - barBox.bottom - 8)).toBeLessThanOrEqual(1);
+    }
+    // Chosen: the mark alone, on the frame as well.
+    for (const index of [2, 3]) {
+      const { picture, mark } = await partsOf(index);
+      const markBox = await inside(mark, picture);
+      await expect(Math.abs(markBox.left - picture.left - 8)).toBeLessThanOrEqual(1);
+    }
+    // The frames differ: the wide one stands in from the top, the upright one from the side.
+    const wide = await partsOf(0);
+    const upright = await partsOf(1);
+    await expect(wide.picture.top).toBeGreaterThan(wide.area.top + 10);
+    await expect(upright.picture.left).toBeGreaterThan(upright.area.left + 10);
+
+    // The small grid's upright photo: too narrow for both at 8px. Their targets do not meet,
+    // and both still lie on the picture.
+    const narrow = await partsOf(4);
+    if (!narrow.stop) throw new Error("the narrow tile has no stop");
+    const markTarget = fingerTarget(narrow.mark);
+    const stopTarget = fingerTarget(narrow.stop);
+    await expect(stopTarget.left).toBeGreaterThanOrEqual(markTarget.right - 0.5);
+    const markBox = await inside(narrow.mark, narrow.picture);
+    await inside(narrow.stop, narrow.picture);
+    // Nearer the frame's edge than 8px, which is what keeps them apart.
+    await expect(markBox.left - narrow.picture.left).toBeLessThan(7);
+
+    // A picture that fills its area: the marks 8px in from the area's corners, as before.
+    const full = await partsOf(5);
+    const fullMark = full.mark.getBoundingClientRect();
+    await expect(Math.abs(fullMark.left - full.area.left - 8)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(fullMark.top - full.area.top - 8)).toBeLessThanOrEqual(0.5);
+    if (!full.bar) throw new Error("the last tile has no bar");
+    const fullBar = full.bar.getBoundingClientRect();
+    await expect(Math.abs(full.area.bottom - fullBar.bottom - 8)).toBeLessThanOrEqual(0.5);
+  },
+};
+
+/** An upright photo whose picture comes only when asked for: on its way, and chosen. */
+function PictureArrives() {
+  const [src, setSrc] = useState<string | undefined>(undefined);
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <Button size="sm" data-step="load" onClick={() => setSrc(UPRIGHT.src)}>
+        Bild laden
+      </Button>
+      <div className={`grid grid-cols-[repeat(2,11rem)] gap-3 ${marksShown}`}>
+        <FileTile
+          name={UPRIGHT.name}
+          type={UPRIGHT.type}
+          meta={UPRIGHT.meta}
+          src={src}
+          status="uploading"
+          progress={0.42}
+          onCancel={() => {}}
+        />
+        <FileTile
+          name={UPRIGHT.name}
+          type={UPRIGHT.type}
+          meta="4,8 MB · 9.11."
+          src={src}
+          selected
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A tile before its picture is there and as it comes („Bild laden“): until then the well is the
+ * frame and the marks stand on its corners; in the frame the picture starts to fade in they are
+ * on the picture's frame, in one step, with no travel of their own. The marks are held shown
+ * (only in this story).
+ */
+export const MarksAsPictureArrives: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 460, height: 320 },
+      motion: [{ name: "arrive", click: '[data-step="load"]', frames: 8 }],
+    },
+  },
+  render: () => <PictureArrives />,
 };
 
 /**

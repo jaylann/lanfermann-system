@@ -149,9 +149,6 @@ type WithShortcut = {
 const rowShortcut = [
   "ml-auto pl-6 pointer-coarse:hidden group-data-highlighted:[&_kbd]:text-fg",
   "group-data-[tone=danger]:not-group-data-disabled:[&_kbd]:text-danger",
-  // In forced colours a highlighted row draws its own colours, and its words, the caps' too,
-  // turn HighlightText: the caps' face steps aside, or they would stand blank on it.
-  "forced-colors:group-data-highlighted:[&_kbd]:bg-transparent",
   "group-data-disabled:[&_kbd]:bg-transparent group-data-disabled:[&_kbd]:depth-flat group-data-disabled:[&_kbd]:text-on-disabled",
 ].join(" ");
 
