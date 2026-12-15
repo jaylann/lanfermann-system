@@ -3,9 +3,18 @@ import { expect, screen, waitFor } from "storybook/test";
 
 import { Badge } from "@/components/badge/badge";
 import { Button } from "@/components/button/button";
+import { ButtonGroup } from "@/components/button-group/button-group";
 import { Ground } from "@/components/ground/ground";
 import { Input } from "@/components/input/input";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/menu/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/menu/menu";
+import { Slider, SliderControl, SliderLabel, SliderValue } from "@/components/slider/slider";
 import { Switch } from "@/components/switch/switch";
 
 const meta = {
@@ -108,6 +117,56 @@ export const NestedGrounds: Story = {
           </Button>
         </Ground>
       ))}
+    </Ground>
+  ),
+};
+
+/**
+ * Parts that set a colour of their own, in a dark region of a light page: the slider's thumb on
+ * its fill, the group's hovered and pressed key, and a menu's chosen row under the pointer take
+ * the dark ground's colours.
+ */
+export const PartsInADarkScope: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 900, height: 320 },
+      target: "[data-group-key]:nth-of-type(2)",
+    },
+  },
+  render: () => (
+    <Ground
+      ground="paper"
+      mode="dark"
+      className="flex flex-wrap items-start gap-8 rounded-xl bg-ground p-6 text-fg"
+    >
+      <div className="flex flex-col gap-6">
+        <Slider defaultValue={0.15} max={0.5} step={0.01} locale="de-DE" className="w-64">
+          <SliderLabel>Rabatt</SliderLabel>
+          <SliderValue />
+          <SliderControl />
+        </Slider>
+        <ButtonGroup aria-label="Angebot A-2026-041">
+          <Button>Duplizieren</Button>
+          <Button>Als PDF</Button>
+          <Button>Archivieren</Button>
+        </ButtonGroup>
+      </div>
+      <Menu modal={false} defaultOpen>
+        <MenuTrigger render={<Button>Ansicht</Button>} />
+        <MenuContent align="start">
+          <MenuRadioGroup defaultValue="offen">
+            <MenuRadioItem value="alle" detail="148">
+              Alle Aufträge
+            </MenuRadioItem>
+            <MenuRadioItem value="offen" detail="12">
+              Offen
+            </MenuRadioItem>
+            <MenuRadioItem value="erledigt" detail="136">
+              Erledigt
+            </MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>
     </Ground>
   ),
 };

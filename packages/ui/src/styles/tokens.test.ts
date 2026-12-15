@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -316,6 +316,25 @@ describe("ground tokens", () => {
       }
     }
     expect(blocks).toBeGreaterThan(12);
+  });
+
+  // The `--color-*` aliases live in `@theme inline`: Tailwind writes their values into its own
+  // classes (`bg-ground`), where they follow the scope. Read by hand (`var(--color-ground)` in an
+  // arbitrary value, a style or a stylesheet, or `bg-(--color-ground)`), an alias is the value
+  // resolved on `:root`, so a `<Ground mode="dark">` on a light page keeps the light colour.
+  // A hand-written read takes the ground's token instead: `var(--lf-ground)`.
+  it("no source reads a --color-* alias by hand", () => {
+    const src = new URL("..", import.meta.url);
+    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+      (file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    const reads = files.flatMap((file) =>
+      readFileSync(new URL(file, src), "utf8")
+        .split("\n")
+        .flatMap((line, index) => (line.includes("(--color-") ? [`${file}:${index + 1}`] : [])),
+    );
+    expect(reads).toEqual([]);
   });
 
   // A highlighted destructive row of a menu: the usual highlight lies over the danger wash, so

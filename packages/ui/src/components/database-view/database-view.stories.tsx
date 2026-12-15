@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { Ground } from "@/components/ground/ground";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
@@ -661,6 +662,18 @@ export const TableSticky: Story = {
     const first = partOf(canvasElement, row);
     await expect(first.getBoundingClientRect().top).toBeLessThan(head.getBoundingClientRect().top);
   },
+};
+
+/**
+ * A table in a dark region of a light page (`<Ground mode="dark">`): the header takes the dark
+ * ground, as the rows do, with no light band across the top.
+ */
+export const TableInADarkScope: Story = {
+  render: () => (
+    <Ground ground="paper" mode="dark" className="rounded-xl bg-ground p-6 text-fg">
+      <Demo view="tabelle" />
+    </Ground>
+  ),
 };
 
 /** No records yet: what will stand here, and the first step. */
