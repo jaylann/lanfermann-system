@@ -153,7 +153,7 @@ const lastThirtyDays = { from: "2026-10-16", to: "2026-11-14" };
  * the end of a month is seen whole. Each grid shows its own month's days only.
  */
 export const ReadOnlyTwoMonths: Story = {
-  parameters: { visual: { viewport: { width: 620, height: 340 } } },
+  parameters: { visual: { viewport: { width: 700, height: 340 } } },
   render: (args) => (
     <Calendar today={args.today} mode="range" readOnly months={2} value={lastThirtyDays} />
   ),
@@ -167,7 +167,7 @@ export const ReadOnlyTwoMonthsPhone: Story = {
 
 /** Two months to choose from: a range is begun in one and ended in the other. */
 export const RangeTwoMonths: Story = {
-  parameters: { visual: { viewport: { width: 620, height: 340 } } },
+  parameters: { visual: { viewport: { width: 700, height: 340 } } },
   render: (args) => (
     <Calendar today={args.today} mode="range" months={2} defaultValue={lastThirtyDays} />
   ),

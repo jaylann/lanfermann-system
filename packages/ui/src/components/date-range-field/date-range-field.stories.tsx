@@ -1113,9 +1113,12 @@ export const KeyboardPresetsPreview: Story = {
       await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 30 Tage"));
       await expect(month()).toBe("Oktober 2026, Vorschau");
       await expect(sheet.getByRole("grid").querySelectorAll("button, [tabindex]")).toHaveLength(0);
-      await expect(
-        sheet.getByRole("gridcell", { name: "Freitag, 16. Oktober 2026, im Zeitraum" }),
-      ).toBeVisible();
+      // The sheet fades in: it is seen once it has arrived.
+      await waitFor(() =>
+        expect(
+          sheet.getByRole("gridcell", { name: "Freitag, 16. Oktober 2026, im Zeitraum" }),
+        ).toBeVisible(),
+      );
       await expect(
         sheet.getByRole("gridcell", { name: "Donnerstag, 15. Oktober 2026" }),
       ).toBeVisible();
@@ -1366,7 +1369,7 @@ export const StepsFocused: Story = {
 
 /** The sheet, open under a stepped field: the calendar key keeps its place in the field. */
 export const StepsOpen: Story = {
-  parameters: { visual: { viewport: { width: 520, height: 470 }, clip: "viewport" } },
+  parameters: { visual: { viewport: { width: 520, height: 530 }, clip: "viewport" } },
   render: (args) => (
     <Opened>
       <WeekOfSales {...args} />
