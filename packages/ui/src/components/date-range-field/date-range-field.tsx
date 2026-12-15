@@ -92,6 +92,11 @@ export type DateRangeFieldLabels = {
   previous: string;
   /** With `steps`: the arrow after the field, „Nächster Zeitraum“ or „Nächster Monat“. */
   next: string;
+  /**
+   * With `steps`: names the arrows and the field together, „Zeitraum“. Two stepped fields on a
+   * page each say what they show („Umsatz im Zeitraum“).
+   */
+  steps: string;
 };
 
 /** Days: the default. Each end may take a time of day. */
@@ -158,9 +163,10 @@ export type DateRangeFieldProps = Omit<
     size?: FieldSize;
     /**
      * Arrows joined to the field's edges, one fitting with it (`‹ [ Letzte 7 Tage ] ›`), that
-     * move the range by its own length: seven days to the seven before or after, a month to the
-     * month before or after, months by their number. A preset steps to the same span before it,
-     * and is a plain range from then on. A step stops at `min` or `max`, keeping the length where
+     * move the range by its own length: a range of days by its number of days (seven days to the
+     * seven before or after; a whole month too, by its days), and with `granularity="month"`
+     * months by their number (a month to the month before or after). A preset steps to the same
+     * span before it, and is a plain range from then on. A step stops at `min` or `max`, keeping the length where
      * there is room; the arrow at a limit, and both without a range, cannot be pressed but stay
      * in the Tab order and keep their names. For a page that reads one period after another
      * (costs per month, a week of sales).
@@ -445,8 +451,8 @@ export function DateRangeField({
         aria-label={label}
         disabled={!next}
         // At a limit it stays in the Tab order with its name, and the key just pressed keeps
-        // the focus when its step reached the limit.
-        focusableWhenDisabled
+        // the focus when its step reached the limit. A disabled field takes its arrows out too.
+        focusableWhenDisabled={!off}
         onClick={() => next && typed.set(toIsoInterval(next))}
       >
         {glyph}
@@ -547,7 +553,7 @@ export function DateRangeField({
   if (!steps) return field;
   return (
     <ButtonGroup
-      aria-label={words.steps}
+      aria-label={labels?.steps ?? words.steps}
       size={size}
       disabled={off}
       data-slot="date-range-field-steps"

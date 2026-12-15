@@ -60,6 +60,12 @@ describe("a step through days", () => {
     );
   });
 
+  it("steps a range given backwards as the span it covers", () => {
+    expect(stepDays(range("2026-11-07", "2026-11-01"), 1)).toEqual(
+      range("2026-11-08", "2026-11-14"),
+    );
+  });
+
   it("has nothing to step from without a range", () => {
     expect(stepDays(range("", ""), 1)).toBeUndefined();
   });

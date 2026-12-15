@@ -952,8 +952,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   `max` leave out the months wholly outside them. With `calendar={false}` the sheet is the
   presets alone, a list as wide as the field, and the field reads only their names.
   With `steps` two arrows join the field's edges (`‹ [ Letzte 7 Tage ] ›`), one `ButtonGroup`
-  with it: each moves the range by its own length (seven days to the seven before, a month to
-  the month before, months by their number; a preset to the same span before it, a plain range
+  with it: each moves the range by its own length (days by their number, seven days to the
+  seven before; with `granularity="month"` months by theirs, a month to the month before; a preset to the same span before it, a plain range
   from then on), stops at `min` or `max` keeping the length, and at a limit stands flat and
   muted but stays in the Tab order with its name. Tab goes from the arrow before to the field
   and on to the arrow after; the field's own calendar key stays a quiet key of its socket.

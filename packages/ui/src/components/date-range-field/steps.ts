@@ -21,12 +21,14 @@ export type StepDirection = -1 | 1;
  * where they leave room for it. `undefined` where the span already stands at the limit.
  */
 function shiftWithin(
-  first: number,
-  last: number,
+  start: number,
+  end: number,
   direction: StepDirection,
   lowest = -Infinity,
   highest = Infinity,
 ): [number, number] | undefined {
+  // A range given from outside may run backwards: it is stepped as the span it covers.
+  const [first, last] = start <= end ? [start, end] : [end, start];
   const length = last - first + 1;
   let from = first + direction * length;
   let to = last + direction * length;

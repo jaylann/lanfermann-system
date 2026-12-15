@@ -1064,7 +1064,14 @@ const stepParts = {
  * before or after. The field keeps its socket; the arrows share the fitting's face.
  */
 export const Steps: Story = {
-  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.next } },
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 150 },
+      target: stepParts.next,
+      // A press on an arrow: the key goes down in the fitting; the field's text changes.
+      motion: [{ name: "press", press: stepParts.previous, frames: 6 }],
+    },
+  },
   render: (args) => (
     <Field className="w-80 max-w-full">
       <FieldLabel>Umsatz im Zeitraum</FieldLabel>

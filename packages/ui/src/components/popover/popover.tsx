@@ -2,6 +2,7 @@
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
+import { ButtonGroupContext } from "@/components/button-group/button-group-context";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { popupMotion } from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
@@ -36,31 +37,35 @@ export function PopoverContent({
   const groundMode = useGroundMode();
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner
-        data-slot="popover-positioner"
-        side={side}
-        align={align}
-        sideOffset={sideOffset}
-        alignOffset={alignOffset}
-        // Where the sheet should hang from something other than its trigger: a whole field.
-        anchor={anchor}
-        className="z-50 max-w-(--available-width)"
-      >
-        <PopoverPrimitive.Popup
-          data-slot="popover-content"
-          data-theme={ground}
-          data-mode={groundMode}
-          className={mergeClassName(
-            [
-              "flex w-72 flex-col gap-3 rounded-xl bg-sheet p-4 text-control text-fg-body depth-floating",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              popupMotion,
-            ],
-            className,
-          )}
-          {...props}
-        />
-      </PopoverPrimitive.Positioner>
+      {/* A sheet opened from a key of a ButtonGroup is not part of the group: its buttons and
+          fields keep their own look, though React's context reaches through the portal. */}
+      <ButtonGroupContext value={undefined}>
+        <PopoverPrimitive.Positioner
+          data-slot="popover-positioner"
+          side={side}
+          align={align}
+          sideOffset={sideOffset}
+          alignOffset={alignOffset}
+          // Where the sheet should hang from something other than its trigger: a whole field.
+          anchor={anchor}
+          className="z-50 max-w-(--available-width)"
+        >
+          <PopoverPrimitive.Popup
+            data-slot="popover-content"
+            data-theme={ground}
+            data-mode={groundMode}
+            className={mergeClassName(
+              [
+                "flex w-72 flex-col gap-3 rounded-xl bg-sheet p-4 text-control text-fg-body depth-floating",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                popupMotion,
+              ],
+              className,
+            )}
+            {...props}
+          />
+        </PopoverPrimitive.Positioner>
+      </ButtonGroupContext>
     </PopoverPrimitive.Portal>
   );
 }
