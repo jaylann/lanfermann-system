@@ -204,6 +204,10 @@ const german = {
   drawer: {
     close: "Schließen",
   },
+  detailPane: {
+    /** The title of the sheet a pane without a name of its own is drawn as on a narrow window. */
+    label: "Details",
+  },
   secretField: {
     reveal: "Anzeigen",
     hide: "Verbergen",
@@ -844,6 +848,9 @@ export const en: Messages = {
   },
   drawer: {
     close: "Close",
+  },
+  detailPane: {
+    label: "Details",
   },
   secretField: {
     reveal: "Show",

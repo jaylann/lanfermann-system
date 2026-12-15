@@ -123,9 +123,16 @@ function Demo({
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       {initialDetails !== null ? (
-        <DetailPaneLayout open={details !== null}>
+        // Closed by the page: on a phone the layout draws the pane as a sheet, which asks for it.
+        <DetailPaneLayout
+          open={details !== null}
+          onOpenChange={(open) => {
+            if (!open) setDetails(null);
+          }}
+        >
           {content}
-          <StickyDetailPane label="Auftrag">
+          {/* The details bring no spacing of their own: the pane gives them the card's. */}
+          <StickyDetailPane label="Auftrag" padded>
             {details !== null && <DatabaseViewDetails id={details} />}
           </StickyDetailPane>
         </DetailPaneLayout>
@@ -312,6 +319,112 @@ export const Details: Story = {
  */
 export const DetailsLink: Story = {
   render: () => <Demo view="liste" details="a1" />,
+};
+
+/**
+ * The details' spacing, as a test: the pane gives them the card's inner spacing (`padded`), so
+ * the title and every property's symbol stand 24px from the card's sides and 20px from its top.
+ */
+export const DetailsPadded: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+  play: async ({ canvasElement }) => {
+    const pane = partOf(canvasElement, '[data-slot="detail-pane"]');
+    const body = partOf(pane, '[data-slot="detail-pane-body"]').getBoundingClientRect();
+    const scroller = partOf(pane, '[data-slot="detail-pane-scroll"]').getBoundingClientRect();
+    const details = partOf(pane, '[data-slot="database-view-details"]').getBoundingClientRect();
+    // The spacing reaches from edge to edge of the card's scrolling box.
+    await expect(Math.abs(body.left - scroller.left)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - scroller.right)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.left - body.left - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - details.right - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.top - body.top - 20)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.bottom - details.bottom - 20)).toBeLessThanOrEqual(0.5);
+    for (const symbol of pane.querySelectorAll("dt svg")) {
+      await expect(
+        Math.abs(symbol.getBoundingClientRect().left - body.left - 24),
+      ).toBeLessThanOrEqual(0.5);
+    }
+  },
+};
+
+/**
+ * On a phone the details are a sheet from the bottom, not a pane over the list: the list keeps
+ * the window's width behind it, and the sheet is named as the pane is.
+ */
+export const DetailsPhone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <DetailsOnAPhone />,
+};
+
+/**
+ * A record opened in the list, inside a page's 16px margin, as an app carries the view on a
+ * phone (see `PhoneToolbar`).
+ */
+function DetailsOnAPhone() {
+  return (
+    <div className="px-4">
+      <Demo view="liste" details="a3" />
+    </div>
+  );
+}
+
+/**
+ * The details on a phone, as a test (it runs at a phone's width): they stand in a sheet named
+ * as the pane is, with the sheet's spacing at their sides; no pane stands beside the list; the
+ * sheet's key closes it and Enter on a row opens it again; Escape gives the focus back to the
+ * row.
+ */
+export const DetailsPhoneSheet: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => <DetailsOnAPhone />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const layout = partOf(canvasElement, '[data-slot="detail-pane-layout"]');
+
+    await step("the details stand in a sheet named as the pane is", async () => {
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveAttribute("data-detail-pane");
+      await expect(sheet).toHaveTextContent("Treppe ölen und zwei Stufen tauschen");
+      // 24px from the sheet's sides, as from a card's (the sheet's edge may take a pixel).
+      const details = partOf(sheet, '[data-slot="database-view-details"]');
+      const [inner, outer] = [details.getBoundingClientRect(), sheet.getBoundingClientRect()];
+      await expect(Math.abs(inner.left - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - inner.right - 24)).toBeLessThanOrEqual(1.5);
+    });
+
+    await step("no pane stands beside the list, which keeps the window's width", async () => {
+      await expect(layout).toHaveAttribute("data-drawer");
+      await expect(layout).not.toHaveAttribute("data-open");
+      await expect(canvasElement.querySelector('[data-slot="detail-pane"]')).toBeNull();
+      const list = partOf(canvasElement, '[data-slot="database-view-list"]');
+      await expect(
+        Math.abs(list.getBoundingClientRect().width - layout.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(0.5);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+
+    await step("the sheet's key closes it", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      await userEvent.click(within(sheet).getByRole("button", { name: "Schließen" }));
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    });
+
+    // Looked for once the sheet has gone: under it the page is out of reach.
+    const record = await within(canvasElement).findByRole("row", { name: "Haustür einpassen" });
+    await step("Enter on a row opens its details in the sheet", async () => {
+      record.focus();
+      await userEvent.keyboard("{Enter}");
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveTextContent("Haustür einpassen");
+    });
+
+    await step("Escape closes it, and the focus is on the row again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(record).toHaveFocus());
+    });
+  },
 };
 
 /** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */

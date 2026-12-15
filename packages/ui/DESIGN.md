@@ -1762,8 +1762,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   and fading in; closing, it narrows on `leave` and fades, still showing what it showed. It
   clips only while it moves. The one place besides a fold where a layout size is animated, as
   the content has to be pushed; nothing is covered. A `FileGrid` beside it that ends up with
-  other columns moves its tiles to their new rows once, with the edge (Motion). On a narrow
-  window the details are a `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
+  other columns moves its tiles to their new rows once, with the edge (Motion). A window
+  narrower than 48rem (where a `Sidebar` gives way too) has no room beside the content: a
+  layout the page can close (`onOpenChange`) then leaves the content its width and draws the
+  pane as the kit's `Drawer` from the bottom, with the pane's name as the sheet's title; its
+  key, Escape, a press beside it or a swipe down ask the page to close it, and the sheet leaves
+  showing what it showed. A layout without `onOpenChange` keeps the pane beside the content at
+  every width, since a pane that always shows something would be a sheet nobody could close
+  (Justin, 2026-12-15, #263: the kit switches by itself; the width and the sheet's look are
+  still his to pick on a phone). **DescriptionGrid** is the few facts of one thing in such a pane: label over
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a
@@ -1773,7 +1780,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
   inside the card, fades at the edge where more waits, and starts at its top again with the
   next choice (`scrollKey`). Only then is it a stop for the keyboard; it is named once, as the
-  pane. **StickyRail** is a side column before such a list (a gallery's folders): it sticks on
+  pane. Content that brings no spacing of its own (a `DatabaseViewDetails`) gets the card's
+  from the pane (`padded`: 1.5rem at the sides, 1.25rem above and below, as a `CardContent`);
+  as a sheet on a narrow window it stands 1.5rem from the sheet's sides either way. **StickyRail** is a side column before such a list (a gallery's folders): it sticks on
   the pane's line and scrolls inside itself in the same way, and brings its own gutter. With
   `shown` it opens and shuts as a pane does, its width on `settle` and `leave` pushing the list,
   what it holds fading; shut, it is inert.
@@ -1853,7 +1862,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   Records are chosen as files are (`useSelection`; on a board left and right go by
   columns), the chosen ones on the accent edge with the bar of what is chosen at the foot; Enter,
   a double click or „Öffnen“ under the pointer opens one (`DatabaseViewDetails` beside the view,
-  every value changed in place, the empty ones reading what a press does). F2 renames in place, a
+  every value changed in place, the empty ones reading what a press does; it stands in a
+  `StickyDetailPane padded`, which gives it the card's inner spacing, and on a phone in the
+  pane's sheet from the bottom, not over the list: #263). F2 renames in place, a
   value's chip opens what changes it, „Neu“ writes a record where it will stand and Enter starts
   the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
   shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a
