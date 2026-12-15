@@ -12,7 +12,7 @@ import {
   KanbanIcon,
   LeftToRightListBulletIcon,
   Link01Icon,
-  Progress03Icon,
+  Loading03Icon,
   TableIcon,
   TagsIcon,
   TextAlignLeftIcon,
@@ -25,12 +25,12 @@ import type { IconSvgElement } from "@/components/icon/icon";
 import type { DatabaseProperty, DatabasePropertyType, DatabaseViewType } from "./types";
 
 /**
- * The symbol of each type of property, as Notion's read: the half disc of a status (the kit's
- * own mark, under way), the chevron of a select, the tags of a multi-select, a face, a calendar,
- * lines of text, a link, a ticked box, a hash.
+ * The symbol of each type of property, as Notion's read: the dashed circle of a status, the
+ * chevron of a select, the tags of a multi-select, a face, a calendar, lines of text, a link, a
+ * ticked box, a hash.
  */
 export const propertyTypeIcons: Record<DatabasePropertyType, IconSvgElement> = {
-  status: Progress03Icon,
+  status: Loading03Icon,
   select: CircleArrowDown01Icon,
   multiSelect: TagsIcon,
   person: UserIcon,
