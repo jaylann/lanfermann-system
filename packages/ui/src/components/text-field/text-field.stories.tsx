@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -6,6 +7,7 @@ import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Form } from "@/components/form/form";
 import { Heading } from "@/components/heading/heading";
 import { SelectField } from "@/components/select-field/select-field";
+import { Toggle } from "@/components/toggle/toggle";
 
 import { TextField } from "./text-field";
 
@@ -316,6 +318,84 @@ export const WithError: Story = {
       error="Gib höchstens zwölf Zeichen ein."
     />
   ),
+};
+
+/**
+ * A pane that checks the slug itself and hands the field its `error`: the key „Kürzel prüfen“
+ * sets the message while it is on and clears it when it goes off. The line grows in as every error does and closes as it came, the
+ * field below gliding up with it.
+ */
+function SlugPane() {
+  const [checked, setChecked] = useState(false);
+  return (
+    <div className="flex w-72 flex-col gap-4">
+      <TextField
+        name="slug"
+        label="Kürzel"
+        defaultValue="kornprobst-website"
+        spellCheck={false}
+        error={checked ? "Gib höchstens zwölf Zeichen ein." : undefined}
+      />
+      <TextField name="domain" label="Domain" defaultValue="kornprobst.de" spellCheck={false} />
+      <div className="self-start">
+        <Toggle pressed={checked} onPressedChange={setChecked}>
+          Kürzel prüfen
+        </Toggle>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The page sets the error and clears it again: the line grows in, and closes as it came, with
+ * its words, while the field below glides up.
+ */
+export const ErrorFromPage: Story = {
+  name: "Error from page",
+  parameters: {
+    visual: {
+      viewport: { width: 380, height: 260 },
+      motion: [
+        { name: "set", click: '[data-slot="toggle"]', frames: 8 },
+        {
+          // Set, then cleared as soon as it stands: the close is the grow played back.
+          name: "set-and-clear",
+          click: '[data-slot="toggle"]',
+          then: { click: '[data-slot="toggle"]', at: 1000 },
+          frames: 10,
+        },
+      ],
+    },
+  },
+  render: () => <SlugPane />,
+};
+
+/**
+ * As a test: an error the page clears closes over its own words and then goes, and the field is
+ * valid again.
+ */
+export const ErrorFromPageClears: Story = {
+  name: "Error from page clears",
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const slug = canvas.getByRole("textbox", { name: "Kürzel" });
+    const line = () => canvasElement.querySelector<HTMLElement>('[data-slot="field-error"]');
+
+    await step("The page sets the error: the line grows in", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kürzel prüfen" }));
+      await expect(slug).toHaveAttribute("aria-invalid", "true");
+      await waitFor(() => expect(line()).toHaveTextContent("Gib höchstens zwölf Zeichen ein."));
+    });
+
+    await step("Cleared, it closes with its words, then goes", async () => {
+      await waitFor(() => expect(line()).not.toHaveAttribute("data-starting-style"));
+      await userEvent.click(canvas.getByRole("button", { name: "Kürzel prüfen" }));
+      await expect(slug).not.toHaveAttribute("aria-invalid");
+      await expect(line()).toHaveAttribute("data-ending-style");
+      await expect(line()).toHaveTextContent("Gib höchstens zwölf Zeichen ein.");
+      await waitFor(() => expect(line()).toBeNull());
+    });
+  },
+  render: () => <SlugPane />,
 };
 
 /**
