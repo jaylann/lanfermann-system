@@ -394,8 +394,9 @@ const EVERY_TYPE: DatabaseViewConfig = {
 };
 
 /**
- * The same records as a table: each column named in the header with its symbol, a light rule
- * between the columns. A press on a name sorts by it or hides it.
+ * The same records as a table, Notion's: a grid of hairlines, each column named in the header
+ * with its symbol, every value starting at the left as its name does. A press on a name sorts by
+ * it or hides it.
  */
 export const Table: Story = {
   parameters: {
@@ -412,8 +413,9 @@ export const Table: Story = {
 };
 
 /**
- * Every type of property in a column of its own, each named with its type's symbol. In a window
- * of 1290px the nine columns share what the title leaves and cut their values; at 1600 they fit.
+ * Every type of property in a column of its own, each named with its type's symbol. Dates,
+ * figures, faces and ticks keep their width, texts and options take up to 14rem; what is left
+ * stays empty after the last column.
  */
 export const TableEveryType: Story = {
   parameters: { visual: { viewport: { width: 1600, height: 860 } } },
@@ -426,7 +428,7 @@ export const TableNarrow: Story = {
   render: () => <Demo view="tabelle" />,
 };
 
-/** Grouped by the state: the header once at the top, each group's head between it and the rows. */
+/** Grouped by the state: each group a small table under its heading, with a header of its own. */
 export const TableGrouped: Story = {
   render: () => (
     <Demo

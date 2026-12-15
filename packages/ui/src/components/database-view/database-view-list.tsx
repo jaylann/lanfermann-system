@@ -796,7 +796,9 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             className={cn(
               "flex min-w-0 items-center",
               table ? tableCell : "max-w-56 ps-4",
-              property.type === "number" && "justify-end",
+              // A list puts a figure at its column's end; a table starts every value at the left,
+              // as its column's name does (Notion's).
+              !table && property.type === "number" && "justify-end",
               hideAt(index, table),
             )}
           >
@@ -900,7 +902,6 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
             refocus.current = index + 1;
             updateView({ shown: hideProperty(properties, view, property.id) });
           }}
-          numeric={property.type === "number"}
           className={hideAt(index, true)}
         />
       ))}
@@ -920,7 +921,6 @@ type HeaderCellProps = {
   defaultOpen: boolean;
   /** Hides the column. None for the title, which every row has. */
   onHide?: () => void;
-  numeric?: boolean;
   className?: string;
 };
 
@@ -928,7 +928,7 @@ type HeaderCellProps = {
  * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
  * without `onHide`) puts its symbol where the rows' marks stand and its name over their titles.
  */
-function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }: HeaderCellProps) {
+function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderCellProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -948,9 +948,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }
               data-slot="database-view-header-key"
               className={cn(
                 "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
-                // On the cells' padding: the name starts (a number's ends) where the values do.
+                // On the cells' padding: the name starts where the values do.
                 title ? "gap-2.5 px-2" : "gap-1.5 px-3",
-                numeric && "justify-end",
                 "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
               )}
@@ -974,7 +973,7 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }
             />
           )}
         </MenuTrigger>
-        <MenuContent align={numeric ? "end" : "start"}>
+        <MenuContent align="start">
           {/* A choice here is done at once, as an action is: the menu closes on it. */}
           <MenuRadioGroup
             value={direction}
