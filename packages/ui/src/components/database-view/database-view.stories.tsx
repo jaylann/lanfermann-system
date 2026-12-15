@@ -892,6 +892,148 @@ export const Cancelled: Story = {
   },
 };
 
+const carryLayer = '[data-slot="database-view-carry"]';
+
+/** One animation frame around a landing: the carried copy, and the places watched. */
+type LandingFrame = {
+  time: number;
+  /** Where the copy stands (its `--carry-x/y`) while it is over the page, else `null`. */
+  copy: { x: number; y: number; landing: boolean } | null;
+  places: Record<string, { opacity: number; x: number; y: number }>;
+};
+
+/**
+ * Samples, on every animation frame until it is stopped, the copy and the computed opacity and
+ * corner of the places `keys`: what a card does around its landing, frame by frame.
+ */
+function watchLanding(root: HTMLElement, keys: readonly string[]) {
+  const frames: LandingFrame[] = [];
+  let watching = true;
+  const sample = (time: number) => {
+    if (!watching) return;
+    const layer = document.querySelector<HTMLElement>(carryLayer);
+    const places: LandingFrame["places"] = {};
+    for (const key of keys) {
+      const place = root.querySelector(`[data-board-place="${key}"]`);
+      const box = place?.getBoundingClientRect();
+      places[key] = {
+        opacity: place ? Number(getComputedStyle(place).opacity) : Number.NaN,
+        x: box?.left ?? Number.NaN,
+        y: box?.top ?? Number.NaN,
+      };
+    }
+    frames.push({
+      time,
+      copy: layer && {
+        x: Number(layer.style.getPropertyValue("--carry-x")),
+        y: Number(layer.style.getPropertyValue("--carry-y")),
+        landing: layer.hasAttribute("data-landing"),
+      },
+      places,
+    });
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+  return {
+    /** Waits for the copy to go, and 800 ms more (a fade on `settle` takes about 480 ms). */
+    async landed(): Promise<LandingFrame[]> {
+      await waitFor(() => expect(document.querySelector(carryLayer)).toBeNull(), {
+        timeout: 2500,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      watching = false;
+      return frames;
+    },
+  };
+}
+
+/**
+ * What a landing must look like: the copy flew onto the place of the grabbed card (`key`), and
+ * from the frame it is gone, every watched place stands at full opacity on every frame, with no
+ * fade in from nothing: the copy and the card never both missing. `fromRelease` lists the places
+ * that stand at full opacity from the release on (a stack's cards under the grabbed one).
+ */
+async function expectLanded(
+  frames: LandingFrame[],
+  key: string,
+  fromRelease: readonly string[] = [],
+) {
+  const carried = frames.findIndex((frame) => frame.copy !== null);
+  const gone = frames.findIndex((frame, index) => index > carried && frame.copy === null);
+  await expect(carried).toBeGreaterThanOrEqual(0);
+  await expect(gone).toBeGreaterThan(carried);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The copy flew (under reduced motion it goes at once), and onto the grabbed card's place.
+    const last = frames[gone - 1];
+    await expect(frames.slice(carried, gone).some((frame) => frame.copy?.landing)).toBe(true);
+    await expect(Math.abs((last?.copy?.x ?? 0) - (last?.places[key]?.x ?? 0))).toBeLessThan(2);
+    await expect(Math.abs((last?.copy?.y ?? 0) - (last?.places[key]?.y ?? 0))).toBeLessThan(2);
+  }
+  const after = frames.slice(gone);
+  await expect((after.at(-1)?.time ?? 0) - (after[0]?.time ?? 0)).toBeGreaterThan(700);
+  const keys = Object.keys(frames[0]?.places ?? {});
+  const dips = after.flatMap((frame, index) =>
+    keys
+      .filter((each) => frame.places[each]?.opacity !== 1)
+      .map((each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the copy`),
+  );
+  await expect(dips).toEqual([]);
+  const released = frames.findIndex(
+    (frame, index) => index > carried && (frame.copy === null || frame.copy.landing),
+  );
+  const holes = frames
+    .slice(released)
+    .flatMap((frame, index) =>
+      fromRelease
+        .filter((each) => frame.places[each]?.opacity !== 1)
+        .map(
+          (each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the release`,
+        ),
+    );
+  await expect(holes).toEqual([]);
+}
+
+/**
+ * A carried card hands over to its place without a blink, wherever it lands: let go in another
+ * column, let go where it stood, carried as a stack. The copy flies onto the grabbed card, and
+ * the card stands there at full opacity from the frame the copy is gone; the cards under it in
+ * a stack stand in their places from the release.
+ */
+export const Landed: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    await step("let go in another column, it stands there at once", async () => {
+      const watch = watchLanding(canvasElement, ["a3"]);
+      await dragCard(canvasElement, "a3", "a7");
+      await expectLanded(await watch.landed(), "a3");
+      await expect(changes).toHaveBeenCalledTimes(1);
+    });
+    await step("let go where it stood, it goes home and stands there at once", async () => {
+      const card = partOf(canvasElement, '[data-board-place="a1"]');
+      const from = card.getBoundingClientRect();
+      const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+      const watch = watchLanding(canvasElement, ["a1"]);
+      await fireEvent.pointerDown(card, start);
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 60 });
+      await waitFor(() => expect(card).toHaveAttribute("data-carried"));
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 2 });
+      await fireEvent.pointerUp(card, { ...start, clientX: start.clientX + 2, buttons: 0 });
+      await expectLanded(await watch.landed(), "a1");
+      await expect(changes).toHaveBeenCalledTimes(1);
+    });
+    await step("a stack lands on the grabbed card, the one under it stands there", async () => {
+      await userEvent.click(partOf(canvasElement, '[data-board-place="a11"]'));
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(partOf(canvasElement, '[data-board-place="a8"]'));
+      await userEvent.keyboard("{/Meta}");
+      const watch = watchLanding(canvasElement, ["a11", "a8"]);
+      await dragCard(canvasElement, "a11", "a13");
+      await expectLanded(await watch.landed(), "a11", ["a8"]);
+    });
+  },
+};
+
 const finger = { pointerId: 2, pointerType: "touch", button: 0, isPrimary: true };
 
 /**
@@ -1190,6 +1332,7 @@ export const Refused: Story = {
   render: () => <Demo refuse onChange={changes} />,
   play: async ({ canvasElement }) => {
     changes.mockClear();
+    const watch = watchLanding(canvasElement, ["a3"]);
     await dragCard(canvasElement, "a3", "a7");
     await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -1209,6 +1352,8 @@ export const Refused: Story = {
         canvasElement.querySelector('[data-slot="database-view-announcer"]'),
       ).toHaveTextContent("nicht gespeichert"),
     );
+    // Drawn anew in its old column while its copy flew, the card is where the copy lands.
+    await expectLanded(await watch.landed(), "a3");
   },
 };
 
