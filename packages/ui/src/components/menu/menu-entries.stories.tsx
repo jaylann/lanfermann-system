@@ -277,6 +277,8 @@ export const RefusedTooltipKeyboard: Story = {
       selector: '[data-slot="menu-entries-reason-tip"]',
     });
     await waitFor(() => expect(tip).toBeVisible());
+    // The open tooltip does not mark the row as if a popup of its own were open.
+    await expect(refused).not.toHaveAttribute("data-popup-open");
     await userEvent.keyboard("{Enter}");
     await expect(chosen).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");

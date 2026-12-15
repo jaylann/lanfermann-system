@@ -17,11 +17,18 @@ export function OptionalMark({ children }: { children: ReactNode }) {
   return (
     <span data-slot="optional-label">
       {children}
+      {/* The 8px before the mark, as a space: a line may break there, and a space at a line's
+          end is dropped, so the mark starts the next line without an indent. Its own width is
+          0 (font size 0) and the word spacing makes it exactly 8px. A margin on the mark would
+          glue it to the last word, or indent it where it starts a line. */}
+      <span data-slot="optional-gap" className="text-[0px] leading-0 [word-spacing:0.5rem]">
+        {" "}
+      </span>
       <span
         aria-hidden
         data-slot="optional-mark"
         // Steps back with its label in a disabled field, as the label does.
-        className="ms-2 font-normal whitespace-nowrap text-fg-muted in-data-disabled:text-on-disabled"
+        className="font-normal whitespace-nowrap text-fg-muted in-data-disabled:text-on-disabled"
       >
         <Localized ns="field" name="optional" />
       </span>

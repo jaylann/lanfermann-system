@@ -31,7 +31,11 @@ describe("an optional field's label", () => {
     expect(mark).toContain("font-normal");
     // In the label, after its text: one row, the mark 8px from the words.
     expect(labelOf(optional)).toMatch(/Rufname[\s\S]*data-slot="optional-mark"[\s\S]*>Optional</);
-    expect(mark).toContain("ms-2");
+    // 8px before it as a space of its own, where a long label may break, so the mark goes to
+    // the next line whole and starts it without an indent.
+    expect(labelOf(optional)).toMatch(
+      /Rufname<span data-slot="optional-gap" class="[^"]*"> <\/span><span[^>]*data-slot="optional-mark"/,
+    );
   });
 
   it("says „Optional.“ to assistive tech in a description of its own, outside the label", () => {

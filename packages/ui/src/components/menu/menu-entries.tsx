@@ -221,14 +221,19 @@ function EntryRow<Id extends string>({
       </span>
     );
 
+  // An open tooltip marks its trigger `data-popup-open`, which on a submenu's row reads as its
+  // submenu being open (`data-popup-open:bg-hover`). The row's own `undefined` wins over the
+  // trigger's when the two are merged, so the row never says it.
+  const quiet = tip ? { "data-popup-open": undefined } : {};
   const row =
     entry.kind === "submenu" ? (
-      <MenuSubTrigger {...shared} detail={entry.value}>
+      <MenuSubTrigger {...shared} {...quiet} detail={entry.value}>
         {words}
       </MenuSubTrigger>
     ) : (
       <MenuItem
         {...shared}
+        {...quiet}
         tone={entry.tone}
         remove={entry.remove}
         shortcut={entry.shortcut === "" ? undefined : entry.shortcut}
