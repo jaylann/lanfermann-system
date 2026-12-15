@@ -91,3 +91,42 @@ describe("Select pictures", () => {
     expect(trigger(plain, "google")).not.toContain("select-value-pictures");
   });
 });
+
+describe("Select pictures that are tiles", () => {
+  const tiles = (items: readonly SelectOption[], value: string, size?: "sm" | "md" | "lg") =>
+    column(
+      renderToStaticMarkup(
+        <Select items={items} defaultValue={value} marks="tile">
+          <SelectTrigger aria-label="Dienst" size={size} />
+        </Select>,
+      ),
+    );
+
+  it("gives every mark a square of a tile's size, 4px apart", () => {
+    const both = tiles(ENGINES, "alle");
+    expect(both.minWidth).toBe("52");
+    expect(both.part.match(/width:24px;height:24px/g)).toHaveLength(2);
+    expect(both.part).toContain("gap:4px");
+    // One tile still keeps the column of two, and a small trigger the same squares.
+    expect(tiles(ENGINES, "google").minWidth).toBe("52");
+    expect(tiles(ENGINES, "bing", "sm").minWidth).toBe("52");
+  });
+
+  it("gives the row's padding up, so a 24px tile leaves the row its height", () => {
+    expect(tiles(ENGINES, "google").part).toMatch(
+      /^data-slot="[^"]+" aria-hidden="true" class="-my-1 /,
+    );
+    expect(column(trigger(ENGINES, "google")).part).not.toContain("-my-1");
+  });
+
+  it("keeps an icon at its own size in the middle of a tile's square", () => {
+    const items: readonly SelectOption[] = [
+      { value: "werkbank", label: "Werkbank", mark: logo("werkbank") },
+      { value: "werkstatt", label: "Werkstatt", icon: Hammer01Icon },
+    ];
+    const icon = tiles(items, "werkstatt");
+    expect(icon.minWidth).toBe("24");
+    expect(icon.part.match(/width:24px;height:24px/g)).toHaveLength(1);
+    expect(icon.part).toMatch(/<svg[^>]* width="16" height="16"/);
+  });
+});

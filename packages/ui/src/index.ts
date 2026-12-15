@@ -559,7 +559,12 @@ export {
   type HoverCardTriggerProps,
 } from "./components/hover-card/hover-card";
 export { Icon, type IconProps, type IconSvgElement } from "./components/icon/icon";
-export { IconTile, type IconTileProps } from "./components/icon-tile/icon-tile";
+export {
+  IconTile,
+  IconTileImage,
+  type IconTileImageProps,
+  type IconTileProps,
+} from "./components/icon-tile/icon-tile";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,
