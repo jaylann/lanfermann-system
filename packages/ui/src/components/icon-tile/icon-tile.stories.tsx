@@ -61,3 +61,35 @@ export const Sizes: Story = {
     </div>
   ),
 };
+
+/**
+ * Flat beside raised, at both sizes: raised where the plate stands among raised parts. The third
+ * row is the plug's face, the open pick beside `depth-raised`.
+ */
+export const Variants: Story = {
+  parameters: { visual: { viewport: { width: 320, height: 200 } } },
+  render: () => (
+    <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
+      {(["flat", "raised"] as const).map((variant) => (
+        <div key={variant} className="contents">
+          <span>{variant === "flat" ? "Flach" : "Erhaben"}</span>
+          <IconTile variant={variant}>
+            <Icon icon={GithubIcon} size={20} />
+          </IconTile>
+          <IconTile variant={variant} size="sm">
+            <Icon icon={Mail01Icon} size={18} />
+          </IconTile>
+        </div>
+      ))}
+      {/* The open pick (DESIGN.md, Decisions, "Raised icon tile"): the plug's face, a raised
+          part that stays put, without the ambient shadow. Gone once it is decided. */}
+      <span>Zur Wahl: Plug</span>
+      <IconTile variant="raised" className="depth-plug">
+        <Icon icon={GithubIcon} size={20} />
+      </IconTile>
+      <IconTile variant="raised" size="sm" className="depth-plug">
+        <Icon icon={Mail01Icon} size={18} />
+      </IconTile>
+    </div>
+  ),
+};

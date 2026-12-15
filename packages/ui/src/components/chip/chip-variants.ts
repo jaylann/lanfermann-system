@@ -1,6 +1,7 @@
 /**
- * The look of a chip as class names, for the two places that draw one: `Chip`, and the field of
- * a multi-select, whose chips are Base UI's own parts. Server-safe, like `buttonVariants`.
+ * The look of a chip as class names, for the places that draw one: `Chip`, the field of a
+ * multi-select, whose chips are Base UI's own parts, and a `DatabaseView`'s search chip, whose
+ * face is a key. Server-safe, like `buttonVariants`.
  */
 
 /**
