@@ -25,10 +25,13 @@ describe("an optional field's label", () => {
   it("carries the quiet mark beside its text, hidden from assistive tech", () => {
     const mark = tagOf(optional, "optional-mark");
     expect(mark).toContain('aria-hidden="true"');
-    expect(mark).toContain('data-tone="neutral"');
+    // A plain word in the muted colour and regular weight, not a badge.
+    expect(mark).not.toContain("data-tone");
+    expect(mark).toContain("text-fg-muted");
+    expect(mark).toContain("font-normal");
     // In the label, after its text: one row, the mark 8px from the words.
     expect(labelOf(optional)).toMatch(/Rufname[\s\S]*data-slot="optional-mark"[\s\S]*>Optional</);
-    expect(tagOf(optional, "optional-label")).toContain("gap-2");
+    expect(mark).toContain("ms-2");
   });
 
   it("says „Optional.“ to assistive tech in a description of its own, outside the label", () => {
