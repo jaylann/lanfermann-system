@@ -13,7 +13,7 @@ import { useLocale } from "@/locale/locale";
 import { itemOfPlace, useDatabaseView } from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
-import type { DatabaseGroup } from "./types";
+import type { DatabaseGroup, DatabaseItem } from "./types";
 
 /**
  * What the root of a `Menu` in a DatabaseView takes. A modal menu lays a backdrop over the page
@@ -28,6 +28,15 @@ import type { DatabaseGroup } from "./types";
  * prop.
  */
 export const nonModal = { modal: false } as const;
+
+/**
+ * The `lang` of a record's title wherever it is drawn: its own language, or nothing while it has
+ * no title (the stand-in „Ohne Titel“ is the page's word). The field that renames it takes
+ * `titleLang` as it is: `EditableName` leaves an empty field in the page's language itself.
+ */
+export function titleLangOf(item: DatabaseItem): string | undefined {
+  return item.title === "" ? undefined : item.titleLang;
+}
 
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
 export function sectionName(section: DatabaseSection, noValue: string): string {
@@ -161,22 +170,25 @@ export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean
 }
 
 /**
- * How a row or a card is named: by its title, and an unread one by its title's text, which says
- * „Ungelesen“ first (`UnreadWord` inside the element with `titleId`). While the title is being
- * changed it has no such text, and the record is named by its title as written.
+ * How a row or a card is named: by its title element (`titleId`), which carries the title's
+ * language (a string would be read in the page's), and an unread one by „Ungelesen“ first
+ * (`UnreadWord` with `unreadId`, beside the title, so the title's `lang` does not take it in).
+ * While the title is being changed the field takes its place, and the record is named by its
+ * title as written. Spread `nameProps` on the row or card.
  */
 export function useRecordName(item: { title: string; unread?: boolean }, renaming: boolean) {
   const { messages } = useLocale();
   const titleId = useId();
+  const unreadId = useId();
   const unread = item.unread === true;
-  const byTitle = unread && !renaming;
   return {
     unread,
     titleId,
+    unreadId,
     nameProps: {
       "data-unread": unread ? "" : undefined,
-      "aria-label": byTitle ? undefined : item.title || messages.databaseView.untitled,
-      "aria-labelledby": byTitle ? titleId : undefined,
+      "aria-label": renaming ? item.title || messages.databaseView.untitled : undefined,
+      "aria-labelledby": renaming ? undefined : unread ? `${unreadId} ${titleId}` : titleId,
     },
   };
 }
@@ -188,10 +200,15 @@ export function useRecordName(item: { title: string; unread?: boolean }, renamin
 export const rowKeyShown =
   "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-data-popup-open/row:opacity-100 focus-visible:opacity-100";
 
-/** „Ungelesen“ before an unread record's title, for assistive tech only. */
-export function UnreadWord({ unread }: { unread: boolean }) {
+/**
+ * „Ungelesen“ right before an unread record's title, for assistive tech only. It stands beside
+ * the title's element, not in it, since the title may carry a `lang` of its own.
+ */
+export function UnreadWord({ unread, id }: { unread: boolean; id: string }) {
   const { messages } = useLocale();
-  return unread ? <span className="sr-only">{`${messages.databaseView.unread}, `}</span> : null;
+  return unread ? (
+    <span id={id} className="sr-only">{`${messages.databaseView.unread}, `}</span>
+  ) : null;
 }
 
 export type DraftFieldProps = {

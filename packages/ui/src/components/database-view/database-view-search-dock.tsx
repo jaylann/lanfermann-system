@@ -205,9 +205,12 @@ export function DatabaseViewSearchDock({
     if (openRecord === null || query.trim() === "") return undefined;
     return firstShown(sections, MATCHES).map((item) => {
       const hint = matchHint(item, properties, view);
+      const title = item.title.trim();
       return {
         value: item.id,
-        label: item.title.trim() || words.untitled,
+        label: title || words.untitled,
+        // The stand-in for no title is the page's word.
+        lang: title ? item.titleLang : undefined,
         thumb: thumb?.(item),
         detail: hint ? <OptionChip option={hint} look={look.chips} /> : undefined,
         action: words.open,

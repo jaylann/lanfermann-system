@@ -4,6 +4,7 @@ import { expect, fn, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { FileTile } from "@/components/file-tile/file-tile";
+import { DeckCover, DECKS } from "@/components/file-tile/story-decks";
 import {
   ARRIVING,
   FILES,
@@ -103,6 +104,128 @@ export const Logos: Story = {
       </FileGridSection>
     </FileGrid>
   ),
+};
+
+/**
+ * What a website's folder holds, of every shape: a wide photo, a four to three picture, a square
+ * badge, an upright photo, a favicon at its own size, a song and a text without pictures, and an
+ * upload that failed.
+ */
+const MIXED: (StoryEntry & { failed?: boolean })[] = [
+  FILES[0]!,
+  FILES[1]!,
+  FILES[2]!,
+  FILES[6]!,
+  SEE_THROUGH[3]!,
+  { id: "jingle", name: "jingle_theke.mp3", type: "audio/mpeg", meta: "3,1 MB · 12.11." },
+  { id: "notizen", name: "notizen.txt", type: "text/plain", meta: "2 KB · 9.11." },
+  { ...ARRIVING, meta: "Nicht hochgeladen", failed: true },
+];
+
+/** A folder of mixed files: every tile is as large as the others, whatever its picture's shape. */
+function Mixed() {
+  return (
+    <FileGrid aria-label="Dateien in blogs/building-gbar">
+      <FileGridSection>
+        {MIXED.map(({ id, failed, ...file }) => (
+          <FileTile
+            key={id}
+            {...file}
+            {...(failed
+              ? {
+                  status: "error" as const,
+                  error: "Die Verbindung wurde unterbrochen.",
+                  onRetry: () => {},
+                }
+              : {})}
+          />
+        ))}
+      </FileGridSection>
+    </FileGrid>
+  );
+}
+
+/**
+ * Files of every shape, each tile as large as today: a picture is its own frame, the well's
+ * colour, corners and edge on the picture alone, at the top of the tile's picture area and in
+ * its middle across, so no band of the well shows beside an upright photo or under a wide one.
+ * A file without a picture (the song, the text) keeps the whole well, and so does a failure.
+ */
+export const MixedFiles: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: () => <Mixed />,
+};
+
+/** The same folder on a phone, two tiles side by side. */
+export const MixedFilesPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1000 } } },
+  render: () => <Mixed />,
+};
+
+/** As a test: every tile of the mixed folder is as wide and as tall as the others. */
+export const MixedFilesSameSize: Story = {
+  render: () => (
+    <div className="w-[900px]">
+      <Mixed />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const tiles = Array.from(
+      canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]'),
+    );
+    await expect(tiles).toHaveLength(MIXED.length);
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll("img[data-loaded]").length).toBeGreaterThan(3),
+    );
+    const sizes = new Set(
+      tiles.map((tile) => {
+        const { width, height } = tile.getBoundingClientRect();
+        return `${Math.round(width)}x${Math.round(height)}`;
+      }),
+    );
+    await expect([...sizes]).toHaveLength(1);
+  },
+};
+
+/** A gallery of decks: every tile's well is 16:9, set once on the grid. */
+function Decks({ chosen = [] }: { chosen?: string[] }) {
+  return (
+    <FileGrid aria-label="Präsentationen" previewRatio={16 / 9}>
+      <FileGridSection>
+        {DECKS.map((deck) => (
+          <FileTile
+            key={deck.id}
+            name={deck.name}
+            meta={deck.meta}
+            preview={<DeckCover deck={deck} />}
+            selected={chosen.includes(deck.id)}
+          />
+        ))}
+      </FileGridSection>
+    </FileGrid>
+  );
+}
+
+/**
+ * A gallery of decks (`previewRatio={16 / 9}` on the grid, which its tiles take): each cover
+ * fills its well edge to edge, a deck without one has its title on the same well, and every
+ * row is as tall.
+ */
+export const DeckGallery: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: () => <Decks chosen={["zahlen"]} />,
+};
+
+/** On a phone two covers stand side by side. */
+export const DeckGalleryPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 760 } } },
+  render: () => <Decks />,
+};
+
+/** The gallery while it loads: the shapes take the grid's 16:9 too. */
+export const DeckGalleryLoading: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 480 } } },
+  render: () => <FileGrid aria-label="Präsentationen" loading previewRatio={16 / 9} />,
 };
 
 const SORTED = FILES.slice(0, 6).sort(byName);

@@ -10,11 +10,12 @@ import {
   WhatsappIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DockStack } from "@/components/dock-stack/dock-stack";
 import { MenuItem } from "@/components/menu/menu";
+import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -128,11 +129,19 @@ type InboxProps = {
   menuOn?: string;
   /** Searches in a dock at the foot (F and `/`), not in the toolbar's field. */
   docked?: boolean;
+  /** Other messages than the joinery's. */
+  records?: DatabaseItem[];
 };
 
 /** The page: it keeps the messages, marks them read or unread and archives them. */
-function Inbox({ view = "eingang", defaultSelected, menuOn, docked = false }: InboxProps) {
-  const [items, setItems] = useState(MESSAGES);
+function Inbox({
+  view = "eingang",
+  defaultSelected,
+  menuOn,
+  docked = false,
+  records = MESSAGES,
+}: InboxProps) {
+  const [items, setItems] = useState(records);
   const mark = (ids: string[], unread: boolean) =>
     setItems((old) => old.map((item) => (ids.includes(item.id) ? { ...item, unread } : item)));
   const rowActions = (item: DatabaseItem): DatabaseRowAction[] => [
@@ -479,5 +488,50 @@ export const TableKeyboard: Story = {
       await userEvent.click(within(menu).getByRole("menuitem", { name: "Links kopieren" }));
       await expect(acted).toHaveBeenLastCalledWith("link", ["m3", "m5"]);
     });
+  },
+};
+
+/** The messages of an English page that kept its German ones (hub#1338): `titleLang: "de"`. */
+const IN_GERMAN = MESSAGES.map((item) => ({ ...item, titleLang: "de" }));
+
+/**
+ * What names an unread record: „Unread“ in the page's language, then its title in its own. The
+ * word stands beside the title's element, never inside its `lang`.
+ */
+const expectNamedInTwoLanguages = async (record: HTMLElement) => {
+  const [word, title, ...more] = (record.getAttribute("aria-labelledby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id));
+  await expect(more).toHaveLength(0);
+  await expect(word).toHaveTextContent("Unread,");
+  await expect(record.contains(word?.closest("[lang]") ?? null)).toBe(false);
+  await expect(title).toHaveAttribute("lang", "de");
+};
+
+const inEnglish = (story: () => ReactNode) => (
+  <LocaleProvider locale="en">{story()}</LocaleProvider>
+);
+
+/** As a test: an unread row is named by „Unread“ and its title, each in its own language. */
+export const TitleLanguage: Story = {
+  decorators: [inEnglish],
+  render: () => <Inbox records={IN_GERMAN} />,
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole("row", { name: "Unread, Maria Huber" })).toBeVisible();
+    await expectNamedInTwoLanguages(rowOf(canvasElement, "m1"));
+    // A read row is named by its title alone.
+    const read = rowOf(canvasElement, "m3");
+    const title = document.getElementById(read.getAttribute("aria-labelledby") ?? "");
+    await expect(title).toHaveAttribute("lang", "de");
+  },
+};
+
+/** The same on a board's card. */
+export const TitleLanguageBoard: Story = {
+  decorators: [inEnglish],
+  render: () => <Inbox view="quellen" records={IN_GERMAN} />,
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole("row", { name: "Unread, Maria Huber" })).toBeVisible();
+    await expectNamedInTwoLanguages(rowOf(canvasElement, "m1"));
   },
 };

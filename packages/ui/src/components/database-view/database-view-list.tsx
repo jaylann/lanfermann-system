@@ -62,6 +62,7 @@ import {
   nonModal,
   rowKeyShown,
   sectionName,
+  titleLangOf,
   UnreadMark,
   UnreadWord,
   useRecordName,
@@ -694,7 +695,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const { unread, titleId, nameProps } = useRecordName(item, renaming);
+  const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -763,6 +764,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
               editing
               select="all"
               label={words.title}
+              lang={item.titleLang}
               onEditingChange={(next) => {
                 if (!next) setEditing(null);
               }}
@@ -773,19 +775,22 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
               className="min-w-0 flex-1 text-control text-fg"
             />
           ) : (
-            <span
-              id={titleId}
-              data-slot="database-view-title"
-              className={cn(
-                // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
-                "min-w-0 flex-1 truncate text-control",
-                item.title ? "text-fg" : "text-fg-muted",
-                unread && "font-medium",
-              )}
-            >
-              <UnreadWord unread={unread} />
-              {item.title || words.untitled}
-            </span>
+            <>
+              <UnreadWord unread={unread} id={unreadId} />
+              <span
+                id={titleId}
+                data-slot="database-view-title"
+                lang={titleLangOf(item)}
+                className={cn(
+                  // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
+                  "min-w-0 flex-1 truncate text-control",
+                  item.title ? "text-fg" : "text-fg-muted",
+                  unread && "font-medium",
+                )}
+              >
+                {item.title || words.untitled}
+              </span>
+            </>
           )}
           {open && !renaming && (
             <button
