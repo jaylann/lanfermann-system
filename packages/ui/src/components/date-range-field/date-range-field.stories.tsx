@@ -810,10 +810,10 @@ export const KeyboardMonths: Story = {
     const value = canvas.getByTestId("value");
 
     await step("The months are shown; typed months are read as whole days", async () => {
-      await expect(input).toHaveValue("Sept. 2026 – Nov. 2026");
+      await expect(input).toHaveValue("Sept. – Nov. 2026");
       await userEvent.clear(input);
       await userEvent.type(input, "Okt. – Dez. 2025{Enter}");
-      await expect(input).toHaveValue("Okt. 2025 – Dez. 2025");
+      await expect(input).toHaveValue("Okt. – Dez. 2025");
       await expect(value).toHaveTextContent("2025-10-01/2025-12-31");
     });
 
@@ -918,7 +918,7 @@ export const KeyboardOneMonth: Story = {
       await userEvent.click(input);
       await userEvent.tab();
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      await expect(input).toHaveValue("Sept. 2026 – Nov. 2026");
+      await expect(input).toHaveValue("Sept. – Nov. 2026");
       await expect(input).not.toHaveAttribute("aria-invalid");
       await expect(value).toHaveTextContent("2026-09-01/2026-11-30");
     });

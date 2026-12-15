@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -219,6 +219,11 @@ const pairs: [string, string, number][] = [
     [status, "ground", TEXT],
     [status, "surface", TEXT],
     [status, `${status}-soft`, TEXT],
+    // An alert's and a banner's title and sentence stand on the wash; their close key's glyph
+    // is muted, a mark.
+    ["text", `${status}-soft`, TEXT],
+    ["text-body", `${status}-soft`, TEXT],
+    ["text-muted", `${status}-soft`, MARK],
     [`on-${status}`, `${status}-solid`, TEXT],
   ]),
   // A destructive row of a menu: the danger text on the sheet it lies on. Highlighted, it stands
@@ -318,6 +323,32 @@ describe("ground tokens", () => {
       }
     }
     expect(blocks).toBeGreaterThan(12);
+  });
+
+  // The `--color-*` aliases live in `@theme inline`: Tailwind writes their values into its own
+  // classes (`bg-ground`), where they follow the scope. Read by hand (`var(--color-ground)` in an
+  // arbitrary value, a style or a stylesheet, or `bg-(--color-ground)`), an alias is the value
+  // resolved on `:root`, so a `<Ground mode="dark">` on a light page keeps the light colour.
+  // A hand-written read takes the ground's token instead: `var(--lf-ground)`.
+  it("no source reads a --color-* alias by hand", () => {
+    // The library and the workshop's own stories: a page copies its colours from either.
+    const roots = [new URL("../", import.meta.url), new URL("../../stories/", import.meta.url)];
+    const files = roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file))
+        .map((file) => new URL(file, root)),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    const reads = files.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      if (!text.includes("(--color-")) return [];
+      return text
+        .split("\n")
+        .flatMap((line, index) =>
+          line.includes("(--color-") ? [`${file.pathname}:${index + 1}`] : [],
+        );
+    });
+    expect(reads).toEqual([]);
   });
 
   // A highlighted destructive row of a menu: the usual highlight lies over the danger wash, so
