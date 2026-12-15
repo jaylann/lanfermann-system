@@ -1,21 +1,33 @@
-/** What a readout says of one stack: the parts it names, and the sum of all of them. */
-export type StackReading<Part> = { parts: Part[]; total: number };
+/**
+ * What a readout says of one stack: the parts it names, the sum of all of them, and whether
+ * the sum is said (`summed`).
+ */
+export type StackReading<Part> = { parts: Part[]; total: number; summed: boolean };
 
 /**
- * How one stack is read out: only the parts that hold something there, in their order, and the
- * sum. A part at nought is left out, as six lines of „0,00 $“ around the one service that cost
- * something hide it (Justin, 2026-12-15). The sum always stands, so a stack of nothing still
- * reads as its sum of nought, never as an empty readout.
+ * How one stack is read out (Justin, 2026-12-15):
  *
- * Nought is the amount itself, not how it is written: a part of 0.004 that a format rounds to
- * „0,00 $“ is still named, since it is in the sum. Server-safe.
+ * - Only the parts that hold something there are named, in their order. A part written as
+ *   nought is left out, as six lines of „0,00 $“ around the one service that cost something
+ *   hide it. Nought is what `write` makes of it, not the amount: a part of 0.004 that the
+ *   chart's format writes „0,00 $“ has no line, in any format or unit.
+ * - The sum is said where two or more parts are named. One part alone is the sum already, so
+ *   it stands without it; no part at all is the sum alone, never an empty readout.
+ *
+ * The sum is that of every part, the ones left out too, so it can be a rounding step above the
+ * lines beside it (two parts of 0.004 and one of 1: „1,00 $“ and a sum of „1,01 $“).
+ * Server-safe.
  */
 export function stackReading<Part>(
   parts: readonly Part[],
   amount: (part: Part) => number,
+  write: (amount: number) => string,
 ): StackReading<Part> {
+  const nought = write(0);
+  const named = parts.filter((part) => write(amount(part)) !== nought);
   return {
-    parts: parts.filter((part) => amount(part) !== 0),
+    parts: named,
     total: parts.reduce((sum, part) => sum + amount(part), 0),
+    summed: named.length !== 1,
   };
 }

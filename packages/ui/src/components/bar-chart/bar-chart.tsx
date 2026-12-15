@@ -79,8 +79,11 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   height?: number;
   /**
    * Whether a readout names the values of the category under the pointer. Of a stack it names
-   * the parts that hold something there and the sum, not the ones at nought; the keyboard's
-   * announcement says the same. The table behind the chart keeps every value.
+   * only the parts that hold something there: one that `format` writes as nought („0,00 $“,
+   * also for 0.004) has no line. Two or more parts are followed by the sum, one part stands
+   * alone, and where none is left the sum stands alone. The sum is that of every part, so it
+   * can be a rounding step above the lines. The keyboard's announcement says the same; side by
+   * side (`grouped`) every series is named, and the table behind the chart keeps every value.
    */
   readout?: boolean;
   onActiveChange?: (active: BarChartActive<Row> | null) => void;
@@ -212,8 +215,11 @@ export function BarChart<Row>({
 
   const rowsOf = (index: number): ReadoutRow[] => {
     const row = data[index]!;
-    // Of a stack only the parts that hold something there are named; its sum always stands.
-    const stack = stacked ? stackReading(shown, (entry) => value(row, entry.key)) : null;
+    // Of a stack only the parts that are not written as nought are named, and the sum unless
+    // one part alone is left. Side by side every series is named: its column is a place.
+    const stack = stacked
+      ? stackReading(shown, (entry) => value(row, entry.key), numbers.value)
+      : null;
     const rows: ReadoutRow[] = (stack?.parts ?? shown).map((entry) => ({
       key: entry.key,
       color: colorOf(entry),
@@ -222,7 +228,7 @@ export function BarChart<Row>({
       label: entry.label,
       forced: ink,
     }));
-    if (stack) {
+    if (stack?.summed) {
       rows.push({
         key: "__summe",
         color: "transparent",

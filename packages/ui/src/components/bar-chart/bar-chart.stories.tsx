@@ -117,12 +117,17 @@ const spendDays = [
   { tag: "2026-12-10", claude: 0, cloudfront: 0, s3: 0, gemini: 5.91, openai: 0, elevenlabs: 0 },
 ];
 
-const spendChart = () => (
+// The same days with a fraction of a cent of OpenAI on the 3rd, which the format writes „0,00 $“.
+const spendDaysWithFraction = spendDays.map((day) =>
+  day.tag === "2026-12-03" ? { ...day, openai: 0.004 } : day,
+);
+
+const spendChart = (days: typeof spendDays) => (
   <BarChart
     className="w-[42rem] max-w-full"
     label="Ausgaben pro Tag nach Dienst"
     layout="stacked"
-    data={spendDays}
+    data={days}
     x="tag"
     categoryLabel={(row) => `${Number(row.tag.slice(8))}.`}
     series={[
@@ -139,34 +144,32 @@ const spendChart = () => (
 
 /**
  * A stack whose parts are mostly nought: the readout of a day names the services that cost
- * something and the sum, not six lines of „0,00 $“. The legend keeps every service.
+ * something, not six lines of „0,00 $“, and the sum only where there are two of them. The
+ * legend keeps every service.
  */
 export const StackedMostlyZero: Story = {
   name: "Stacked, mostly zero",
-  render: spendChart,
+  render: () => spendChart(spendDays),
 };
 
 /**
- * What a day of a mostly empty stack says: the parts that hold something and the sum, the sum
- * alone on a day without any, while the table behind the chart keeps every value.
+ * What a day of a mostly empty stack says: one service alone without the sum, two or more with
+ * it, the sum alone on a day without any, and no line for a part that is written as nought.
+ * The table behind the chart keeps every value.
  */
 export const StackedMostlyZeroKeyboard: Story = {
   name: "Stacked, mostly zero: keyboard",
-  render: spendChart,
+  render: () => spendChart(spendDaysWithFraction),
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const said = () => canvasElement.querySelector('[aria-live="polite"]');
     const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
     canvas.getByRole("group", { name: /Ausgaben pro Tag nach Dienst/ }).focus();
 
-    await step("A day with one paid service names it and the sum", async () => {
+    await step("A day with one paid service names it alone, without the sum", async () => {
       await userEvent.keyboard("{ArrowRight}");
-      await waitFor(() =>
-        expect(said()).toHaveTextContent(/^1\.: Gemini API 5,91\s\$, Summe 5,91\s\$$/),
-      );
-      // The day, then each row's value and name: „1. · 5,91 $ Gemini API · 5,91 $ Summe“.
-      await waitFor(() =>
-        expect(readout()).toHaveTextContent(/^1\.5,91\s\$Gemini API5,91\s\$Summe$/),
-      );
+      await waitFor(() => expect(said()).toHaveTextContent(/^1\.: Gemini API 5,91\s\$$/));
+      // The day, then the row's value and name: „1. · 5,91 $ Gemini API“.
+      await waitFor(() => expect(readout()).toHaveTextContent(/^1\.5,91\s\$Gemini API$/));
     });
 
     await step("A day without any cost is its sum alone", async () => {
@@ -176,8 +179,15 @@ export const StackedMostlyZeroKeyboard: Story = {
       await waitFor(() => expect(readout()).toHaveTextContent(/^2\.0,00\s\$Summe$/));
     });
 
-    await step("Two paid services are named in the order of the stack", async () => {
-      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await step("A part that is written as nought has no line", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      // OpenAI cost 0,004 $ that day: left out, so Gemini stands alone and without the sum.
+      await waitFor(() => expect(said()).toHaveTextContent(/^3\.: Gemini API 4,37\s\$$/));
+      await waitFor(() => expect(readout()).toHaveTextContent(/^3\.4,37\s\$Gemini API$/));
+    });
+
+    await step("Two paid services are named in the order of the stack, then the sum", async () => {
+      await userEvent.keyboard("{ArrowRight}");
       await waitFor(() =>
         expect(said()).toHaveTextContent(
           /^4\.: Claude API 2,18\s\$, Gemini API 6,02\s\$, Summe 8,20\s\$$/,
