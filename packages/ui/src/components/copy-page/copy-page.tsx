@@ -231,8 +231,8 @@ function MarkdownGlyph(props: SVGProps<SVGSVGElement>) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      // 1.5px drawn at 18px, as `Icon` pins every symbol's stroke.
-      strokeWidth={2}
+      // `Icon`'s share of the size (`STROKE_SHARE`, 7.5%) on the 24px grid.
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       {...props}
