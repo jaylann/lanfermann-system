@@ -6,6 +6,7 @@ import {
   type RefObject,
   type TouchEvent as ReactTouchEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -154,6 +155,8 @@ type Session = {
   focused: boolean;
   /** Where the carried cards stand once they are put down (none when they go home). */
   landed: string[];
+  /** Set while the copy lands: finds its place again, and stands the others (see `land`). */
+  aim?: () => HTMLElement | null;
 };
 
 type Axis = { armed: boolean; since: number | null; carry: number };
@@ -236,6 +239,11 @@ export function useBoardDrag({
   const latest = useRef({ enabled, tilt, landing, carried, onDrop, onCancel });
   useEffect(() => {
     latest.current = { enabled, tilt, landing, carried, onDrop, onCancel };
+  });
+  // A render while a copy lands may draw its places anew (a refused save): they are found and
+  // set in the same commit, before a frame can show one fading in or the card standing there.
+  useLayoutEffect(() => {
+    session.current?.aim?.();
   });
 
   // Set up again when `enabled` changes: a board that is loading draws its shapes instead of the
@@ -618,25 +626,51 @@ export function useBoardDrag({
       const rebound = springForce(springs.rebound);
       const started = now;
       let last = now;
+      /** Places drawn anew during the landing whose fade in has been cut already. */
+      const cut = new WeakSet<HTMLElement>();
+      // The card's place is read anew each frame, and after each render: the page may still be
+      // scrolling, and a save the page refuses draws the card anew where it stood. Drawn anew,
+      // it stays unseen until the copy is there. Where its new place has gone with that (on a
+      // board of values a record holds several of, a place's key names its column), the copy
+      // flies home, and the card is focused there.
+      const aim = () => {
+        let target = placeOf(key);
+        if (!target && key !== s.key) {
+          key = s.key;
+          s.landed = [key];
+          target = placeOf(key);
+        }
+        if (!target) return null;
+        if (!target.hasAttribute("data-carried") && !target.hasAttribute("data-landing"))
+          target.setAttribute("data-landing", "");
+        // Every other place of the carry stands at once, its copy having faded: one still unseen,
+        // and one a refused save has just drawn anew in the old column (the cards under the
+        // grabbed one), whose fade in from nothing is cut once.
+        reveal(
+          [
+            ...row.querySelectorAll<HTMLElement>(
+              "[data-board-place]:is([data-carried], [data-landing]):not([data-leaving])",
+            ),
+          ].filter((element) => element !== target),
+          s.keys.flatMap((other) => {
+            const back = other === key ? null : placeOf(other);
+            if (!back || !back.hasAttribute("data-joining") || cut.has(back)) return [];
+            cut.add(back);
+            return [back];
+          }),
+        );
+        return target;
+      };
+      s.aim = aim;
       const step = (time: number) => {
         if (session.current !== s) return;
         const seconds = Math.max(0, (time - last) / 1000);
         last = time;
-        // The card's place is read anew each frame: the page may still be scrolling, and a save
-        // the page refuses draws the card anew where it stood. Drawn anew, it stays unseen until
-        // the copy is there. Where its new place has gone with that (on a board of values a
-        // record holds several of, a place's key names its column), the copy flies home.
-        let target = placeOf(key);
-        if (!target && key !== s.key) {
-          key = s.key;
-          target = placeOf(key);
-        }
+        const target = aim();
         if (!target) {
           finish(s.landed);
           return;
         }
-        if (!target.hasAttribute("data-carried") && !target.hasAttribute("data-landing"))
-          target.setAttribute("data-landing", "");
         const rect = target.getBoundingClientRect();
         const goalX = rect.left / s.zoom;
         const goalY = rect.top / s.zoom;

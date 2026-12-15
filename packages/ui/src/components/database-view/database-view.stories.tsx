@@ -899,17 +899,20 @@ type LandingFrame = {
   time: number;
   /** Where the copy stands (its `--carry-x/y`) while it is over the page, else `null`. */
   copy: { x: number; y: number; landing: boolean } | null;
-  places: Record<string, { opacity: number; x: number; y: number }>;
+  /** Each watched place as painted: its opacity, its corner, and whether it is on its way out. */
+  places: Record<string, { opacity: number; x: number; y: number; leaving: boolean }>;
 };
 
 /**
  * Samples, on every animation frame until it is stopped, the copy and the computed opacity and
- * corner of the places `keys`: what a card does around its landing, frame by frame.
+ * corner of the places `keys`: what a card does around its landing, frame by frame. Each frame is
+ * read once its animation frame callbacks have run (in a task after them), so what is read is
+ * what the frame painted, whichever callback ran first.
  */
 function watchLanding(root: HTMLElement, keys: readonly string[]) {
   const frames: LandingFrame[] = [];
   let watching = true;
-  const sample = (time: number) => {
+  const sample = () => {
     if (!watching) return;
     const layer = document.querySelector<HTMLElement>(carryLayer);
     const places: LandingFrame["places"] = {};
@@ -920,10 +923,11 @@ function watchLanding(root: HTMLElement, keys: readonly string[]) {
         opacity: place ? Number(getComputedStyle(place).opacity) : Number.NaN,
         x: box?.left ?? Number.NaN,
         y: box?.top ?? Number.NaN,
+        leaving: place?.hasAttribute("data-leaving") ?? false,
       };
     }
     frames.push({
-      time,
+      time: performance.now(),
       copy: layer && {
         x: Number(layer.style.getPropertyValue("--carry-x")),
         y: Number(layer.style.getPropertyValue("--carry-y")),
@@ -931,9 +935,10 @@ function watchLanding(root: HTMLElement, keys: readonly string[]) {
       },
       places,
     });
-    requestAnimationFrame(sample);
+    requestAnimationFrame(next);
   };
-  requestAnimationFrame(sample);
+  const next = () => setTimeout(sample, 0);
+  requestAnimationFrame(next);
   return {
     /** Waits for the copy to go, and 800 ms more (a fade on `settle` takes about 480 ms). */
     async landed(): Promise<LandingFrame[]> {
@@ -951,7 +956,8 @@ function watchLanding(root: HTMLElement, keys: readonly string[]) {
  * What a landing must look like: the copy flew onto the place of the grabbed card (`key`), and
  * from the frame it is gone, every watched place stands at full opacity on every frame, with no
  * fade in from nothing: the copy and the card never both missing. `fromRelease` lists the places
- * that stand at full opacity from the release on (a stack's cards under the grabbed one).
+ * that stand at full opacity from the release on wherever they are there and not on their way
+ * out (a stack's cards under the grabbed one).
  */
 async function expectLanded(
   frames: LandingFrame[],
@@ -980,15 +986,16 @@ async function expectLanded(
   const released = frames.findIndex(
     (frame, index) => index > carried && (frame.copy === null || frame.copy.landing),
   );
-  const holes = frames
-    .slice(released)
-    .flatMap((frame, index) =>
-      fromRelease
-        .filter((each) => frame.places[each]?.opacity !== 1)
-        .map(
-          (each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the release`,
-        ),
-    );
+  const holes = frames.slice(released).flatMap((frame, index) =>
+    fromRelease
+      .filter((each) => {
+        const place = frame.places[each];
+        return place && !place.leaving && !Number.isNaN(place.opacity) && place.opacity !== 1;
+      })
+      .map(
+        (each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the release`,
+      ),
+  );
   await expect(holes).toEqual([]);
   await expect(dips).toEqual([]);
 }
@@ -1076,18 +1083,32 @@ export const LandedByPerson: Story = {
 };
 
 /**
- * A save refused on a board by person: the card's new place goes, its place in the old column
- * comes back, and the copy turns round and lands on it there.
+ * A stack's save refused on a board by person: the cards' new places go, their places in the old
+ * column come back, the card under the grabbed one stands there again at once, and the copy turns
+ * round and lands on the grabbed card, which has the focus back there.
  */
 export const RefusedByPerson: Story = {
   render: () => <Demo views={BY_PERSON} view="leute" refuse onChange={changes} />,
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     changes.mockClear();
     const home = personPlace("lena", "a7");
-    const watch = watchLanding(canvasElement, [home]);
+    const under = personPlace("lena", "a2");
+    const place = (key: string) => partOf(canvasElement, `[data-board-place="${CSS.escape(key)}"]`);
+    // Chosen from the card under it to the grabbed one, which keeps the focus as it is carried.
+    await userEvent.click(place(under));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(place(home));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(place(home)).toHaveAttribute("data-selected"));
+    await expect(place(under)).toHaveAttribute("data-selected");
+    await expect(place(home)).toHaveFocus();
+    const watch = watchLanding(canvasElement, [home, under]);
     await dragCard(canvasElement, home, personPlace("jonas", "a12"));
     await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
-    await expectLanded(await watch.landed(), home);
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a2", "a7"]);
+    await expectLanded(await watch.landed(), home, [under]);
+    await expect(place(home)).toHaveFocus();
     await waitFor(() =>
       expect(
         canvasElement.querySelector('[data-slot="database-view-announcer"]'),
