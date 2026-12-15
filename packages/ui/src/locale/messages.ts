@@ -204,6 +204,10 @@ const german = {
   drawer: {
     close: "Schließen",
   },
+  detailPane: {
+    /** The title of the sheet a pane without a name of its own is drawn as on a narrow window. */
+    label: "Details",
+  },
   secretField: {
     reveal: "Anzeigen",
     hide: "Verbergen",
@@ -296,6 +300,11 @@ const german = {
     sortAscending: "Aufsteigend sortieren",
     sortDescending: "Absteigend sortieren",
     hideProperty: "Eigenschaft ausblenden",
+    /** The name of the edge at a table column's end that sets its width, for assistive tech. */
+    columnWidth: (column: string) => `Breite der Spalte „${column}“`,
+    /** What that edge says its value is: no width set, or the width that is. */
+    columnAutomatic: "Automatisch",
+    columnPixels: (px: number) => `${px} Pixel`,
     /** The column of a table's rows that holds their menus, for a screen reader. */
     actions: "Aktionen",
     options: "Ansicht",
@@ -840,6 +849,9 @@ export const en: Messages = {
   drawer: {
     close: "Close",
   },
+  detailPane: {
+    label: "Details",
+  },
   secretField: {
     reveal: "Show",
     hide: "Hide",
@@ -918,6 +930,9 @@ export const en: Messages = {
     sortAscending: "Sort ascending",
     sortDescending: "Sort descending",
     hideProperty: "Hide property",
+    columnWidth: (column) => `Width of column “${column}”`,
+    columnAutomatic: "Automatic",
+    columnPixels: (px) => `${px} pixels`,
     actions: "Actions",
     options: "View",
     layout: "Layout",

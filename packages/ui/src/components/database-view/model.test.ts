@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyChange,
+  clampWidth,
+  COLUMN_STEP,
+  COLUMN_STEP_LARGE,
   duplicateView,
   groupKey,
   hideProperty,
   layoutPatch,
   matchesFilters,
   matchesQuery,
+  MAX_COLUMN_WIDTH,
+  minColumnWidth,
   newView,
   NO_VALUE,
   patchView,
@@ -21,6 +26,7 @@ import {
   valuesForNew,
   visibleItems,
   withGroupValue,
+  withWidth,
 } from "./model";
 import type { DatabaseChange, DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
@@ -592,5 +598,79 @@ describe("views made and edited in the switch", () => {
   it("keeps the last view, and refuses an id that is no view's", () => {
     expect(removeView([board], "board")).toBeNull();
     expect(removeView(views, "fehlt")).toBeNull();
+  });
+
+  it("carries the column widths into a view made from one, and into its copy", () => {
+    const wide: DatabaseViewConfig = { ...list, widths: { title: 320, wer: 140 } };
+    expect(newView(properties, wide, { id: "n", label: "T", type: "table" })?.widths).toEqual({
+      title: 320,
+      wer: 140,
+    });
+    expect(newView(properties, list, { id: "n", label: "T", type: "table" })).not.toHaveProperty(
+      "widths",
+    );
+    expect(duplicateView([wide], "liste", { id: "k", label: "K" })[1]?.widths).toEqual(wide.widths);
+  });
+});
+
+describe("column widths", () => {
+  it("keeps a width between its type's minimum and the maximum, in whole px", () => {
+    expect(clampWidth("text", 212.4)).toBe(212);
+    expect(clampWidth("text", 212.5)).toBe(213);
+    expect(clampWidth("text", 10)).toBe(minColumnWidth("text"));
+    expect(clampWidth("text", -40)).toBe(minColumnWidth("text"));
+    expect(clampWidth("text", 5000)).toBe(MAX_COLUMN_WIDTH);
+    expect(clampWidth("text", minColumnWidth("text"))).toBe(minColumnWidth("text"));
+    expect(clampWidth("text", MAX_COLUMN_WIDTH)).toBe(MAX_COLUMN_WIDTH);
+  });
+
+  it("gives the title more room at the least than a tick", () => {
+    expect(clampWidth("title", 0)).toBe(160);
+    expect(clampWidth("checkbox", 0)).toBe(64);
+    expect(minColumnWidth("title")).toBeGreaterThan(minColumnWidth("date"));
+  });
+
+  it("has a minimum below the maximum for every kind of column", () => {
+    const kinds = [
+      "title",
+      "status",
+      "select",
+      "multiSelect",
+      "person",
+      "date",
+      "text",
+      "url",
+      "checkbox",
+      "number",
+    ] as const;
+    for (const kind of kinds) {
+      expect(minColumnWidth(kind)).toBeGreaterThan(0);
+      expect(minColumnWidth(kind)).toBeLessThan(MAX_COLUMN_WIDTH);
+    }
+  });
+
+  it("reads what is no number as the minimum, and what has no end as the maximum", () => {
+    expect(clampWidth("date", Number.NaN)).toBe(minColumnWidth("date"));
+    expect(clampWidth("date", Number.NEGATIVE_INFINITY)).toBe(minColumnWidth("date"));
+    expect(clampWidth("date", Number.POSITIVE_INFINITY)).toBe(MAX_COLUMN_WIDTH);
+  });
+
+  it("sets one column's width and keeps the others, without changing the view", () => {
+    const view: Pick<DatabaseViewConfig, "widths"> = { widths: { title: 320 } };
+    expect(withWidth(view, "wer", 140)).toEqual({ title: 320, wer: 140 });
+    expect(withWidth(view, "title", 200)).toEqual({ title: 200 });
+    expect(view.widths).toEqual({ title: 320 });
+    expect(withWidth({}, "title", 200)).toEqual({ title: 200 });
+  });
+
+  it("gives a column back to its automatic width", () => {
+    expect(withWidth({ widths: { title: 320, wer: 140 } }, "wer", null)).toEqual({ title: 320 });
+    expect(withWidth({ widths: { title: 320 } }, "title", null)).toEqual({});
+    expect(withWidth({}, "wer", null)).toEqual({});
+  });
+
+  it("steps by less than the narrowest column is wide", () => {
+    expect(COLUMN_STEP).toBeLessThan(COLUMN_STEP_LARGE);
+    expect(COLUMN_STEP_LARGE).toBeLessThanOrEqual(minColumnWidth("checkbox"));
   });
 });

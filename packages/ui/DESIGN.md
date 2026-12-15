@@ -297,7 +297,7 @@ story `Patterns/Specimen`.
 | Records in a dock         | A `DatabaseView` searches in a dock as well (`DatabaseViewSearchDock`): F or `/` raises it, the records filter as it is typed into, the dock counts them, and where the view opens records its first five matches stand above it with their state's chip (the arrows and Enter open one). One Escape clears and closes. Closed with a search kept, it is said once, in the dock's own pill, in sight however far the list scrolls (its face raises the dock, its cross clears the search); the toolbar shows no chip (chosen over the chip as the default). The chip under the toolbar („Suche: tisch“) stays as `keptSearch="chip"`, for a view whose toolbar stays in sight; the dock then leaves no pill. With `DatabaseViewSearchKey` in the toolbar the dock leaves no round key. A view uses the field or the dock, not both.                       | Justin, 2026-12-15                                     |
 | Search pictures           | A suggestion with a `thumb` shows a 24px `FileThumb` (`size="sm"`, `cover`, no mark) in its symbol's place, centred on the symbols' column, so the row keeps its height and its label starts where the other rows' do. A `FileTile` or a `FileThumb` in a list nothing is chosen from (`selectable={false}`, a trash) has no mark at all. It differs from "Select pictures" on purpose: there an option's own mark (a logo) stands at the icon's size, 16px, in the icon column; here the picture is a preview of the file, whose look tells it apart, so it takes 24px, all the row's height allows.                                                                                                                                                                                                                                                     | Justin, 2026-12-15                                     |
 | Records                   | A `DatabaseView` is Notion's list, board and table in the kit's matter: rows on their own as a panel, cards on the bevel as handled parts. Option chips are filled: a tinted ground, the word in the hue's ink, no dot; a status keeps its ring-to-disc mark, in the ink (Justin, #253; the dot stays as `look={{ chips: "dot" }}`). On Indigo each hue keeps a wash of its own. A carried card is a copy over the page that leans with its speed and lands with it on `seat`; the place it will land in is a sunken socket. The column is a quiet well by default, tinted as an option (`look.columns`); the lean is the default, a straight carry an option (`look.tilt`). The bevel, the socket, rows without hairlines and the landing stay as built.                                                                                                 | Justin, 2026-12-14 (#253) and 2026-12-15               |
-| Table layout              | A `DatabaseView`'s third layout, `table`, drawn as Notion's: rows on a grid of hairlines (`border-hairline`, one strength both ways, under the header and every row, after every column), one control high, „Neu“ under the last line. Grouped, each group has its own header. A header sticks while its rows pass (`--database-view-stuck`, `--database-view-head`). A name sorts either way or hides its column (the title only sorts). Names and values start at the left, numbers too; symbols centre on their name's line. The title takes 15 to 22rem (45% when narrow); dates, numbers, ticks and faces keep their width, texts and options up to 14rem, chips on one line; a wide page's rest stays empty. Not taken: resizing or reordering columns, a checkbox column (the selection mark starts the row).                                      | Justin, 2026-12-15                                     |
+| Table layout              | A `DatabaseView`'s third layout, `table`, drawn as Notion's: rows on a grid of hairlines (`border-hairline`, one strength both ways, under the header and every row, after every column), one control high, „Neu“ under the last line. Grouped, each group has its own header. A header sticks while its rows pass (`--database-view-stuck`, `--database-view-head`). A name sorts either way or hides its column (the title only sorts). Names and values start at the left, numbers too; symbols centre on their name's line. The title takes 15 to 22rem (45% when narrow); dates, numbers, ticks and faces keep their width, texts and options up to 14rem, chips on one line; a wide page's rest stays empty. A column's edge sets its width (`widths`, #306). Not taken: reordering columns, a checkbox column (the selection mark starts the row). | Justin, 2026-12-15                                     |
 | Locale words of 5 Dec     | Settled on the recommended option of the review board (lanfermann-system#198, for hub#954). A trail's name is "Path" in English, as „Pfad“ in German. A `Combobox`'s clear key says „Auswahl aufheben“, as an `ActionBar`'s does: nothing is deleted. Under a minute a relative time says the locale table's `relativeTime.justNow` and `relativeTime.soon` („gerade eben“, „gleich“; "just now", "soon" instead of `Intl`'s "now" both ways), so a page needs no words of its own for it. Not taken: „Auswahl löschen“ for both keys, "in a moment" for soon.                                                                                                                                                                                                                                                                                            | Claude, 2026-12-07; settled, #198 A                    |
 | Field errors              | The errors of the date, date range, time and colour fields speak as the rest of the kit does, informal and without „Bitte“: „Gib ein Datum ein, zum Beispiel 30.11.2026.“, „Wähle eine Uhrzeit zwischen 08:00 und 18:00.“ (lanfermann-system#198). In English only the colour field's error had a "Please", and lost it. Not taken: „Bitte gib …“.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Claude, 2026-12-07; settled, #198 A                    |
 | Plain transitions         | Every transition runs on a spring of the table. The 25 that ran on a fixed `ease-out` of 150 to 300ms (a colour under the pointer, a chosen label's colour, a drawn tick, a `Switch`'s track, a scrim, the late fade-in of a `SkeletonGroup`) and three written out in CSS (a `Steps` name's colour, its tick drawn in, a toast stack's height) run on `snap`, the spring of hover and press: no bounce, done to the eye after 120ms. Chosen over keeping them and over a new `tint` spring, which would look done 30ms later. Still plain, each on a curve or a length no spring has: the glow of a changed code line (900ms), a thrown `Drawer` (as long as the throw says), the tick of a copy and a chart drawing itself in on load. A test keeps it so (`plain-transitions.test.ts`).                                                                | Claude, 2026-12-07; settled, #198 B                    |
@@ -1780,8 +1780,19 @@ Every component belongs to one of the four matters, and takes its treatment from
   and fading in; closing, it narrows on `leave` and fades, still showing what it showed. It
   clips only while it moves. The one place besides a fold where a layout size is animated, as
   the content has to be pushed; nothing is covered. A `FileGrid` beside it that ends up with
-  other columns moves its tiles to their new rows once, with the edge (Motion). On a narrow
-  window the details are a `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
+  other columns moves its tiles to their new rows once, with the edge (Motion). A window
+  narrower than 48rem (where a `Sidebar` gives way too) has no room beside the content: a
+  layout the page can close (`onOpenChange`) then leaves the content its width and draws the
+  pane as the kit's `Drawer` from the bottom. The sheet opens straight on what the pane holds
+  (a record's own title): the pane's name („Auftrag“) is the sheet's name for assistive tech
+  only, a title that is not drawn, so no second heading stands over the content's; what the
+  pane holds starts under the close key in the corner, so a long first line does not run under
+  it. Its key, Escape, a press beside it or a swipe down ask the page to close it, and the
+  sheet leaves showing what it showed. A layout without `onOpenChange` keeps the pane beside
+  the content at every width, since a pane that always shows something would be a sheet nobody
+  could close (Justin, 2026-12-15, #263: the kit switches by itself, to a bottom sheet and not
+  a page of its own, below 48rem, with the pane's name hidden; open: „Details“ as the name of
+  a pane that has none). **DescriptionGrid** is the few facts of one thing in such a pane: label over
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a
@@ -1791,7 +1802,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
   inside the card, fades at the edge where more waits, and starts at its top again with the
   next choice (`scrollKey`). Only then is it a stop for the keyboard; it is named once, as the
-  pane. **StickyRail** is a side column before such a list (a gallery's folders): it sticks on
+  pane. Content that brings no spacing of its own (a `DatabaseViewDetails`) gets the card's
+  from the pane (`padded`: 1.5rem at the sides, 1.25rem above and below, as a `CardContent`);
+  as a sheet on a narrow window it stands 1.5rem from the sheet's sides either way. **StickyRail** is a side column before such a list (a gallery's folders): it sticks on
   the pane's line and scrolls inside itself in the same way, and brings its own gutter. With
   `shown` it opens and shuts as a pane does, its width on `settle` and `leave` pushing the list,
   what it holds fading; shut, it is inert.
@@ -1871,7 +1884,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   Records are chosen as files are (`useSelection`; on a board left and right go by
   columns), the chosen ones on the accent edge with the bar of what is chosen at the foot; Enter,
   a double click or „Öffnen“ under the pointer opens one (`DatabaseViewDetails` beside the view,
-  every value changed in place, the empty ones reading what a press does). F2 renames in place, a
+  every value changed in place, the empty ones reading what a press does; it stands in a
+  `StickyDetailPane padded`, which gives it the card's inner spacing, and on a phone in the
+  pane's sheet from the bottom, not over the list: #263). F2 renames in place, a
   value's chip opens what changes it, „Neu“ writes a record where it will stand and Enter starts
   the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
   shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a
@@ -1928,6 +1943,27 @@ Every component belongs to one of the four matters, and takes its treatment from
   height. What is left of a wide page stays empty after the last column. The selection mark
   stands at each row's start, as Notion's checkbox, in the title's cell rather than a column of
   its own.
+  A column's width can be set (Justin, 2026-12-15, #306: titles were cut on the hub's bug
+  reports while „Art“ and „Gesendet“ kept room they did not need; this takes back „not taken:
+  resizing“ of the same day). Each header cell ends in an edge, a `separator` that says the
+  column's width: pulled, the column follows the pointer on every move with no transition (a
+  part held by a hand), and the width is written into the view once, on release, as
+  `widths` (px by property id, `title` for the title's), so `onViewsChange` hears one change
+  and a page that keeps its views keeps the widths. A double click fits the column to its
+  widest shown value, and on a fitted column gives it back to its automatic width. With the
+  keyboard, Left and Right move the edge 16px, with Shift 64px, Home goes to the least, Enter
+  fits; Escape puts a pulled column back. The least is per type (the title 160px, a date
+  112px, options and texts 96px, a figure or faces 80px, a tick 64px), the most 960px. Under
+  the pointer, with the focus and while held the edge shows as a 2px rule in the accent, over
+  the column's hairline, with `col-resize` as the cursor. A set width is the most a column
+  takes, not a promise: the table still never scrolls sideways, so where it runs out of room
+  the columns narrow towards their least and leave as before, and a column that has left takes
+  no room. The other columns' values do not move while there is empty room after the last
+  column; without it they give way. A view made from another, or its copy, starts with its
+  widths. Decided as built (Justin, 2026-12-15, on #360): the edge as a 2px rule in the accent
+  as high as the header (not down the rows), one stop for Tab per column, the steps of 16px and
+  64px, the least per type and the most, and the edge's words: „Breite der Spalte „…““,
+  „Automatisch“, „… Pixel“ (“Width of column “…””, “Automatic”, “… pixels”).
   „Darstellung“ in „Ansicht“ lays the shown view out anew as a list, a board or a table; a board
   without a grouping takes the first property it can be grouped by, shows every group, and its
   cards leave that property out. A URL's key reads the address without a link inside it; in the

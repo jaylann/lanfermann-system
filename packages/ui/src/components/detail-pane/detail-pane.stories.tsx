@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import {
   AppShell,
@@ -341,7 +341,13 @@ function Invoices({ initial, history = false }: { initial?: string; history?: bo
           <PageHeader>
             <PageHeaderTitle>Rechnungen.</PageHeaderTitle>
           </PageHeader>
-          <DetailPaneLayout open={invoice !== undefined}>
+          <DetailPaneLayout
+            open={invoice !== undefined}
+            // The page takes the choice back: on a phone the pane is a sheet, which asks for it.
+            onOpenChange={(open) => {
+              if (!open) setChosen(undefined);
+            }}
+          >
             <Card>
               <Table aria-label="Rechnungen">
                 <TableHeader>
@@ -512,6 +518,81 @@ export const StickyStays: Story = {
       await userEvent.click(other);
       await waitFor(() => expect(scroller.scrollTop).toBe(0));
       window.scrollTo({ top: 0 });
+    });
+  },
+};
+
+/**
+ * On a phone there is no room beside the list: a layout the page can close (`onOpenChange`)
+ * draws its pane as a sheet from the bottom. It opens on what the pane holds; the pane's name
+ * is the sheet's for assistive tech only. The list keeps its width.
+ */
+export const Phone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: {
+    layout: "fullscreen",
+    visual: { viewport: { width: 390, height: 844 }, clip: "viewport", motion: [] },
+  },
+  render: () => <Invoices initial="RE-2026-116" />,
+};
+
+/**
+ * The sheet on a phone, as a test (it runs at a phone's width): the pane's content stands in a
+ * sheet with the pane's name (not drawn), 24px from its sides and under the close key; the
+ * layout opens no column; Escape closes the sheet through the page, and a press on a row opens
+ * it again with that row.
+ */
+export const PhoneSheet: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-116" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const layout = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-layout"]');
+    if (!layout) throw new Error("the story has no layout");
+
+    await step("the pane's content stands in a sheet with the pane's name", async () => {
+      const sheet = await body.findByRole("dialog", { name: "Rechnung" });
+      await expect(sheet).toHaveAttribute("data-detail-pane");
+      await expect(sheet).toHaveTextContent("RE-2026-116");
+      // Its own `CardContent` keeps it 24px from the sheet's sides, not 48px.
+      const content = sheet.querySelector<HTMLElement>('[data-slot="card-content"]');
+      if (!content) throw new Error("the sheet holds no content");
+      const number = content.firstElementChild?.getBoundingClientRect();
+      const outer = sheet.getBoundingClientRect();
+      await expect(Math.abs((number?.left ?? 0) - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      // The pane's name is not drawn (a pixel for assistive tech): the sheet opens on what
+      // the pane holds, which starts under the close key in the corner.
+      const name = sheet.querySelector('[data-slot="drawer-title"]')?.getBoundingClientRect();
+      await expect(Math.max(name?.width ?? 0, name?.height ?? 0)).toBeLessThanOrEqual(1);
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(number?.top ?? 0).toBeGreaterThanOrEqual(key.bottom);
+    });
+
+    await step("the layout opens no column and draws no pane", async () => {
+      await expect(layout).toHaveAttribute("data-drawer");
+      await expect(layout).not.toHaveAttribute("data-open");
+      await expect(canvasElement.querySelector('[data-slot="detail-pane"]')).toBeNull();
+      const card = layout.querySelector<HTMLElement>('[data-slot="card"]');
+      await expect(
+        Math.abs((card?.getBoundingClientRect().width ?? 0) - layout.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(0.5);
+    });
+
+    await step("Escape closes the sheet: the page takes the choice back", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      await expect(layout).not.toHaveAttribute("data-open");
+    });
+
+    await step("a press on a row opens the sheet with that row", async () => {
+      const other = canvasElement.querySelector<HTMLElement>('a[href="#RE-2026-110"]');
+      if (!other) throw new Error("the story has no such row");
+      await userEvent.click(other);
+      const sheet = await body.findByRole("dialog", { name: "Rechnung" });
+      await expect(sheet).toHaveTextContent("RE-2026-110");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     });
   },
 };

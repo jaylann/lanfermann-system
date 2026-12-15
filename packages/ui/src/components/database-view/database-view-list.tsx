@@ -47,6 +47,13 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import {
+  ColumnResize,
+  ColumnSpan,
+  columnTrack,
+  columnTrackVar,
+  columnWidthVar,
+} from "./database-view-column-resize";
+import {
   movesBetweenGroups,
   ordersByHand,
   placeKey,
@@ -54,10 +61,13 @@ import {
 } from "./database-view-context";
 import { ItemMenuEntries } from "./item-menu";
 import {
+  clampWidth,
+  type DatabaseColumnType,
   type DatabaseSection,
   hideProperty,
   holdsSeveral,
   type KeyStep,
+  minColumnWidth,
   placeAt,
   shownProperties,
   stepTarget,
@@ -78,7 +88,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
-import type { DatabaseItem, DatabaseProperty } from "./types";
+import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -187,6 +197,39 @@ function tableColumn(property: DatabaseProperty): string {
       return never;
     }
   }
+}
+
+/**
+ * A table's columns: the title's, each shown property's, and the rows' keys'. Each column's
+ * track is a property of the table with its automatic track as the fallback, so a column
+ * someone has set a width for (the view's `widths`) takes that, and a pull on a column's edge
+ * can write one on every move (`database-view-column-resize.tsx`). A set width is the most a
+ * column takes: the table still never grows wider than its box.
+ */
+function tableStyle(
+  shown: readonly DatabaseProperty[],
+  widths: DatabaseViewConfig["widths"],
+): CSSProperties {
+  const columns: { id: string; type: DatabaseColumnType; automatic: string }[] = [
+    { id: "title", type: "title", automatic: TABLE_TITLE },
+    ...shown.map((property) => ({
+      id: property.id,
+      type: property.type,
+      automatic: tableColumn(property),
+    })),
+  ];
+  const set: Record<string, string> = {};
+  columns.forEach(({ id, type }, index) => {
+    const kept = widths?.[id];
+    if (kept === undefined) return;
+    const width = clampWidth(type, kept);
+    set[columnTrackVar(index)] = columnTrack(type, width);
+    set[columnWidthVar(index)] = `${width}px`;
+  });
+  const tracks = columns.map(
+    ({ automatic }, index) => `var(${columnTrackVar(index)},${automatic})`,
+  );
+  return { ...set, gridTemplateColumns: `${tracks.join(" ")} auto` };
 }
 
 export type DatabaseViewListProps = { className?: string };
@@ -415,12 +458,14 @@ function RecordRows({
         table && "justify-start",
         className,
       )}
-      style={{
-        gridTemplateColumns: table
-          ? `${TABLE_TITLE} ${shown.map(tableColumn).join(" ")} auto`
-          : // Not `repeat(0, auto)`, which is no template at all: ⋯ then fell to a line of its own.
-            `minmax(0,1fr) ${"auto ".repeat(shown.length)}auto`,
-      }}
+      style={
+        table
+          ? tableStyle(shown, view.widths)
+          : {
+              // Not `repeat(0, auto)`, which is no template at all: ⋯ then fell to a line of its own.
+              gridTemplateColumns: `minmax(0,1fr) ${"auto ".repeat(shown.length)}auto`,
+            }
+      }
     >
       {groups.map((section, index) => (
         <ListGroup
@@ -988,6 +1033,8 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
     >
       <HeaderCell
         id="title"
+        index={0}
+        type="title"
         label={words.title}
         icon={titleIcon}
         defaultOpen={defaultOpen === "title"}
@@ -996,6 +1043,9 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         <HeaderCell
           key={property.id}
           id={property.id}
+          // The title's column is the first.
+          index={index + 1}
+          type={property.type}
           label={property.label}
           icon={propertyIcon(property)}
           defaultOpen={defaultOpen === property.id}
@@ -1019,6 +1069,10 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
 type HeaderCellProps = {
   /** The property's id, or `title`. */
   id: string;
+  /** The column's place in the table, the title's being 0. */
+  index: number;
+  /** What the column holds: its property's type, or `title`. */
+  type: DatabaseColumnType;
   label: string;
   icon: IconSvgElement;
   defaultOpen: boolean;
@@ -1030,8 +1084,18 @@ type HeaderCellProps = {
 /**
  * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
  * without `onHide`) puts its symbol where the rows' marks stand and its name over their titles.
+ * On its end edge stands the edge that sets the column's width (`ColumnResize`).
  */
-function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderCellProps) {
+function HeaderCell({
+  id,
+  index,
+  type,
+  label,
+  icon,
+  defaultOpen,
+  onHide,
+  className,
+}: HeaderCellProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -1040,8 +1104,17 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
   return (
     <div
       role="columnheader"
+      // Named by its column alone: the edge inside it has a name of its own, which is not the
+      // column's.
+      aria-label={label}
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
-      className={cn("flex min-w-0", tableRule, className)}
+      // One cell that holds the key and, under it, what asks for a set width (`ColumnSpan`).
+      className={cn("relative grid min-w-0 grid-cols-[minmax(0,1fr)]", tableRule, className)}
+      // A property's column with a width keeps its type's least where the table runs out of
+      // room. The title's least is its track's own (45% of a narrow table).
+      style={
+        title || view.widths?.[id] === undefined ? undefined : { minWidth: minColumnWidth(type) }
+      }
     >
       <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger
@@ -1050,7 +1123,7 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
               type="button"
               data-slot="database-view-header-key"
               className={cn(
-                "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
+                "col-start-1 row-start-1 flex min-w-0 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
                 // On the cells' padding: the name starts where the values do.
                 title ? "gap-2.5 px-2" : "gap-1.5 px-3",
                 "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
@@ -1103,6 +1176,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
           )}
         </MenuContent>
       </Menu>
+      {!title && <ColumnSpan index={index} />}
+      <ColumnResize id={id} index={index} type={type} label={label} />
     </div>
   );
 }

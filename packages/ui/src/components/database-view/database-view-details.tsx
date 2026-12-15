@@ -20,11 +20,14 @@ export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> &
 
 /**
  * Everything one record holds, each value changed where it stands, the empty ones too
- * („Termin hinzufügen“): what opens beside the view (in a `DetailPane`, or a `Drawer` on a
- * phone) when a record is opened. Each label stands after its property's symbol. A press on the
- * title changes it (unless `can.rename` is off).
+ * („Termin hinzufügen“): what opens beside the view when a record is opened. Each label stands
+ * after its property's symbol. A press on the title changes it (unless `can.rename` is off).
  * An empty read-only value is left out. Put it inside the `DatabaseView`, so it reads and writes
  * the same records.
+ *
+ * It brings no spacing of its own: what holds it gives it. Beside the view that is a
+ * `StickyDetailPane padded` in a `DetailPaneLayout` with `onOpenChange`, which gives it the
+ * card's inner spacing and, on a phone, draws it in a sheet from the bottom instead of a pane.
  */
 export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDetailsProps) {
   const { items, properties, commit, can } = useDatabaseView("DatabaseViewDetails");

@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   createContext,
   type ReactNode,
+  type Ref,
   use,
   useImperativeHandle,
   useLayoutEffect,
@@ -12,11 +13,20 @@ import {
 } from "react";
 
 import { Card } from "@/components/card/card";
+import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from "@/components/drawer/drawer";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { WidthChangeContext, WidthChanges } from "@/internal/width-change";
 import { cn } from "@/lib/cn";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { useLocale } from "@/locale/locale";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
+
+/**
+ * A window too narrow for a pane beside the content: under 48rem, where a `Sidebar` gives way
+ * as well. There a layout that can be closed (`onOpenChange`) draws its pane as a `Drawer`.
+ */
+const NARROW = "(max-width: 47.98rem)";
 
 /**
  * The layout's two columns at rest, written as its `grid-cols-[…]` classes below write them: the
@@ -27,15 +37,36 @@ const COLUMNS = {
   shut: "minmax(0,1fr) 0rem",
 };
 
-/** Whether the pane is open, and whether its column has come to rest. */
-const PaneContext = createContext<{ open: boolean; resting: boolean }>({
+type PaneState = {
+  /** Something is chosen: the pane shows it. */
+  open: boolean;
+  /** The pane's column has come to rest. */
+  resting: boolean;
+  /** The window is narrow and the layout can be closed: the pane is a `Drawer`. */
+  drawer: boolean;
+  /** Asks the page to close the pane (the drawer was dismissed). */
+  onOpenChange: ((open: boolean) => void) | undefined;
+};
+
+const PaneContext = createContext<PaneState>({
   open: false,
   resting: true,
+  drawer: false,
+  onOpenChange: undefined,
 });
 
 export type DetailPaneLayoutProps = ComponentProps<"div"> & {
   /** Something is chosen: the pane opens beside the content. */
   open: boolean;
+  /**
+   * The pane asks to be closed: call it with what `open` should become, and take the choice
+   * back. Given, the layout draws its pane as a `Drawer` from the bottom in a window narrower
+   * than 48rem, since there is no room beside the content there: the sheet is closed with its
+   * key, Escape, a press beside it or a swipe down, and each of them calls this with `false`.
+   * Without it the pane stands beside the content at every width, as a pane that always shows
+   * something has to (a sheet nobody could close would lock the page).
+   */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -51,11 +82,18 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
  * row each time a column drops on the way.
  *
  * Put the content first and a `DetailPane` second. The pane is 20rem wide with a 1.5rem gutter
- * in front; `--detail-pane-width` and `--detail-pane-gap` change them. Only for a wide window: on
- * a narrow one the details belong in a `Drawer`.
+ * in front; `--detail-pane-width` and `--detail-pane-gap` change them.
+ *
+ * A window narrower than 48rem has no room for both. With `onOpenChange` the layout then keeps
+ * the content at its whole width and draws the pane as a `Drawer` from the bottom, named as
+ * the pane is for assistive tech (the name is not drawn: the sheet opens on the content's own
+ * title), which the page closes when it is dismissed. A server cannot know the window, so
+ * a pane that is open on load is drawn beside the content first and becomes the sheet once the
+ * page has hydrated.
  */
 export function DetailPaneLayout({
-  open,
+  open: shows,
+  onOpenChange,
   className,
   children,
   ref,
@@ -64,6 +102,9 @@ export function DetailPaneLayout({
   const box = useRef<HTMLDivElement>(null);
   // The caller's ref is filled beside the layout's own, which stays one object on the element.
   useImperativeHandle(ref, () => box.current!, []);
+  const drawer = useMediaQuery(NARROW) && onOpenChange !== undefined;
+  // The column opens only for a pane that stands in it: a sheet leaves the content its width.
+  const open = shows && !drawer;
   // The column clips what is in it only while it moves: at rest the pane's card keeps its
   // shadow on every side.
   const [resting, setResting] = useState(true);
@@ -119,12 +160,13 @@ export function DetailPaneLayout({
   }, [open, changes]);
 
   return (
-    <PaneContext value={{ open, resting }}>
+    <PaneContext value={{ open: shows, resting, drawer, onOpenChange }}>
       <WidthChangeContext value={changes}>
         <div
           ref={box}
           data-slot="detail-pane-layout"
           data-open={open ? "" : undefined}
+          data-drawer={drawer ? "" : undefined}
           onTransitionEnd={(event) => {
             if (event.target === event.currentTarget) setResting(true);
           }}
@@ -147,6 +189,62 @@ export function DetailPaneLayout({
   );
 }
 
+/**
+ * What a pane shows: its content, or, while it closes, what it showed last, so it leaves with
+ * its content rather than empty. State that follows a prop, compared while rendering.
+ */
+function useShown(children: ReactNode): ReactNode {
+  const { open } = use(PaneContext);
+  const [kept, setKept] = useState<ReactNode>(children);
+  if (open && children !== kept) setKept(children);
+  return open ? children : kept;
+}
+
+type PaneDrawerProps = {
+  /** The sheet's name for assistive tech, never drawn; „Details“ where the pane has none. */
+  label: string | undefined;
+  /**
+   * What it holds brings its own spacing at the sides (a `CardContent`): the sheet's body adds
+   * none, so it stands 1.5rem from the sheet's edge as it does from a card's.
+   */
+  bleed?: boolean;
+  /** The box that scrolls when the content is taller than the sheet. */
+  bodyRef?: Ref<HTMLDivElement>;
+  children: ReactNode;
+};
+
+/**
+ * The pane on a narrow window: a `Drawer` from the bottom, open while the layout is, which asks
+ * the page to close it when it is dismissed.
+ *
+ * The sheet opens straight on what the pane holds (a record's own title): the pane's name is
+ * the sheet's name for assistive tech only, a title that is not drawn (Justin, 2026-12-15), so
+ * no second heading stands over the content's.
+ */
+function PaneDrawer({ label, bleed = false, bodyRef, children }: PaneDrawerProps) {
+  const { open, onOpenChange } = use(PaneContext);
+  const { messages } = useLocale();
+  return (
+    <Drawer side="bottom" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
+      <DrawerContent data-detail-pane="">
+        {/* Out of the flow: it takes no room and no gap before the body. */}
+        <DrawerTitle className="sr-only">{label ?? messages.detailPane.label}</DrawerTitle>
+        <DrawerBody
+          ref={bodyRef}
+          // Without a title's line the content would start beside the close key in the corner
+          // (12px from the top, a small control high) and a long first line would run under
+          // it: 12px more (8px here in place of the body's own -4px) puts its top under the
+          // key. Content with spacing of its own (`bleed`, a `CardContent`'s 20px) is clear of
+          // it already.
+          className={bleed ? "px-0" : "mt-2"}
+        >
+          {children}
+        </DrawerBody>
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
 export type DetailPaneProps = ComponentProps<"aside">;
 
 /**
@@ -154,13 +252,15 @@ export type DetailPaneProps = ComponentProps<"aside">;
  * fades with its content rather than empty. Out of reach of the keyboard while it is closed.
  * `className` places it in the column (a sticky offset under an app's bar); what it holds is
  * laid out at the pane's full width, so it never reflows while the column moves.
+ *
+ * Where the layout draws it as a `Drawer` (a narrow window, see `DetailPaneLayout`), what it
+ * holds stands on the sheet, the pane's `aria-label` is the sheet's name for assistive tech (it
+ * is not drawn), and `className` and the other props of the `aside` are not used.
  */
 export function DetailPane({ className, children, ...props }: DetailPaneProps) {
-  const { open, resting } = use(PaneContext);
-  // What it showed last, kept while it leaves. State that follows a prop, compared while
-  // rendering.
-  const [kept, setKept] = useState<ReactNode>(children);
-  if (open && children !== kept) setKept(children);
+  const { open, resting, drawer } = use(PaneContext);
+  const shown = useShown(children);
+  if (drawer) return <PaneDrawer label={props["aria-label"]}>{shown}</PaneDrawer>;
   return (
     <aside
       data-slot="detail-pane"
@@ -178,7 +278,7 @@ export function DetailPane({ className, children, ...props }: DetailPaneProps) {
         )}
       >
         {/* Laid out at the pane's full width: what it holds never follows the column. */}
-        <WidthChangeContext value={null}>{open ? children : kept}</WidthChangeContext>
+        <WidthChangeContext value={null}>{shown}</WidthChangeContext>
       </div>
     </aside>
   );
@@ -192,6 +292,13 @@ export type StickyDetailPaneProps = Omit<DetailPaneProps, "aria-label"> & {
    * the pane starts at its top again instead of where the last one was left.
    */
   scrollKey?: string | number;
+  /**
+   * Gives what the pane holds the card's inner spacing, as a `CardContent` has it (1.5rem at
+   * the sides, 1.25rem above and below): for content that brings none, such as a
+   * `DatabaseViewDetails`. Leave it off where the content is a `CardContent` (or several parts
+   * of a card) itself.
+   */
+  padded?: boolean;
 };
 
 /**
@@ -204,18 +311,50 @@ export type StickyDetailPaneProps = Omit<DetailPaneProps, "aria-label"> & {
  * between the bar and the card is `--detail-pane-top` (1.5rem, the page's own gutter, so a pane
  * that starts at the top of the page does not move before it sticks). A pane that always shows
  * something keeps its layout `open` and swaps its content instead of closing.
+ *
+ * Where the layout draws it as a `Drawer` (a narrow window, see `DetailPaneLayout`), the sheet
+ * takes the card's place: `label` is its name for assistive tech (not drawn: the sheet opens on
+ * the content's own title), the content keeps its spacing from the sheet's edge, and it scrolls
+ * inside the sheet.
  */
-export function StickyDetailPane({
-  label,
-  scrollKey,
-  className,
-  children,
-  ...props
-}: StickyDetailPaneProps) {
+export function StickyDetailPane(props: StickyDetailPaneProps) {
+  const { drawer } = use(PaneContext);
+  return drawer ? <StickySheet {...props} /> : <StickyCard {...props} />;
+}
+
+/** The box a pane's content scrolls in, back at its top whenever `scrollKey` changes. */
+function useScrollerFrom(scrollKey: string | number | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
+  return scroller;
+}
+
+/**
+ * A sticky pane as the sheet of a narrow window. The sheet's body has the card's spacing at its
+ * sides; content that brings its own (not `padded`) reaches to the sheet's edge instead.
+ */
+function StickySheet({ label, scrollKey, padded = false, children }: StickyDetailPaneProps) {
+  const scroller = useScrollerFrom(scrollKey);
+  const shown = useShown(children);
+  return (
+    <PaneDrawer label={label} bleed={!padded} bodyRef={scroller}>
+      {shown}
+    </PaneDrawer>
+  );
+}
+
+/** A sticky pane beside the content: its card under the app's bar. */
+function StickyCard({
+  label,
+  scrollKey,
+  padded = false,
+  className,
+  children,
+  ...props
+}: StickyDetailPaneProps) {
+  const scroller = useScrollerFrom(scrollKey);
   return (
     <DetailPane
       aria-label={label}
@@ -245,7 +384,13 @@ export function StickyDetailPane({
           focusable
           className="min-h-0 scroll-py-10 [scrollbar-width:thin] overscroll-contain rounded-[inherit] focus-visible:outline-hidden"
         >
-          {children}
+          {padded ? (
+            <div data-slot="detail-pane-body" className="px-6 py-5">
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </ScrollFade>
       </Card>
     </DetailPane>
