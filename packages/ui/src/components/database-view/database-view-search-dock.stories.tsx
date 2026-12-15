@@ -409,6 +409,74 @@ export const Keyboard: Story = {
 };
 
 /**
+ * Far down the list, as a test: with the toolbar's key out of sight, a search cleared from the
+ * pill (Escape after raising the dock from it, or the pill's cross) gives the focus to a record
+ * in sight, not to the key at the top, and the page does not scroll.
+ */
+export const KeyboardFarDown: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+    const key = canvasElement.querySelector<HTMLElement>(searchKey)!;
+    const inSight = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.bottom > 0 && box.top < window.innerHeight;
+    };
+    const rowInSight = () =>
+      [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view-row"]')]
+        .filter(inSight)
+        .at(-1)!;
+    const expectRecordInSight = async () => {
+      const active = document.activeElement as HTMLElement | null;
+      await expect(active?.dataset.slot).toBe("database-view-row");
+      await expect(inSight(active!)).toBe(true);
+    };
+    // A search for „e“ keeps most of the list, so the page stays long while it is kept.
+    const keepSearch = async () => {
+      rowInSight().focus({ preventScroll: true });
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.type(input, "e");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await waitFor(() => expect(canvasElement.querySelector(pillShown)).not.toBeNull());
+    };
+
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await waitFor(() => expect(inSight(key)).toBe(false));
+
+    await step(
+      "raised from the pill, Escape clears it; a record in sight takes the focus",
+      async () => {
+        await keepSearch();
+        const scrolled = window.scrollY;
+        await userEvent.click(canvasElement.querySelector<HTMLElement>(pillFace)!);
+        await waitFor(() => expect(input).toHaveFocus());
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(isOpen()).toBe(false));
+        await expect(key).not.toHaveFocus();
+        await expectRecordInSight();
+        await expect(Math.abs(window.scrollY - scrolled)).toBeLessThanOrEqual(1);
+      },
+    );
+
+    await step("the pill's cross clears it; a record in sight takes the focus", async () => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await keepSearch();
+      const scrolled = window.scrollY;
+      await userEvent.click(
+        canvasElement.querySelector<HTMLElement>('[data-slot="search-dock-pill-clear"]')!,
+      );
+      await waitFor(() => expect(canvasElement.querySelector(pillShown)).toBeNull());
+      await expect(key).not.toHaveFocus();
+      await expectRecordInSight();
+      await expect(Math.abs(window.scrollY - scrolled)).toBeLessThanOrEqual(1);
+    });
+  },
+};
+
+/**
  * The chip's way (`keptSearch="chip"`), as a test: a search kept while the dock is closed is said
  * in the chip under the toolbar and nowhere else, the chip raises the dock again, one Escape
  * clears and closes with the focus on the toolbar's key, and the chip's cross clears the search.

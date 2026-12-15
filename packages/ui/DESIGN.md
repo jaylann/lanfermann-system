@@ -1850,7 +1850,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   closed otherwise, a kept search is said once, in the dock's own pill at the foot, which stays
   in sight however far the list is scrolled: its face raises the dock again (and, raised from
   it, a search goes back into it with the focus), its cross clears it, and the toolbar shows no
-  chip. `keptSearch="chip"` says it in a chip under the toolbar instead („Suche: tisch“, its face
+  chip. Where the keyboard has nowhere to go back to (a search cleared from the pill), it goes to
+  the toolbar's key while that stands in the window, else to a record in sight, and the page does
+  not scroll. `keptSearch="chip"` says it in a chip under the toolbar instead („Suche: tisch“, its face
   raises the dock, its cross clears it), for a view whose toolbar stays in sight; the dock then
   leaves no pill (`SearchDock`'s `pill={false}`). Beside the toolbar's key it leaves no round
   key either way (Justin, 2026-12-15).
