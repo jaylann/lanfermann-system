@@ -37,6 +37,7 @@
 @import "./styles/timeline.css";
 @import "./styles/avatar.css";
 @import "./styles/travel.css";
+@import "./styles/drag.css";
 @import "./styles/accordion.css";
 @import "./styles/toast.css";
 @import "./styles/dock.css";

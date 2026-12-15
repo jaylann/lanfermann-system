@@ -13,13 +13,16 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { DockStack } from "@/components/dock-stack/dock-stack";
 import { MenuItem } from "@/components/menu/menu";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewSearchDock } from "./database-view-search-dock";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import {
   DatabaseViewSearch,
+  DatabaseViewSearchKey,
   DatabaseViewSwitch,
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
@@ -116,10 +119,12 @@ type InboxProps = {
   defaultSelected?: string[];
   /** Opens the ⋯ menu of this record's row once it is drawn, for the stills. */
   menuOn?: string;
+  /** Searches in a dock at the foot (F and `/`), not in the toolbar's field. */
+  docked?: boolean;
 };
 
 /** The page: it keeps the messages, marks them read or unread and archives them. */
-function Inbox({ view = "eingang", defaultSelected, menuOn }: InboxProps) {
+function Inbox({ view = "eingang", defaultSelected, menuOn, docked = false }: InboxProps) {
   const [items, setItems] = useState(MESSAGES);
   const mark = (ids: string[], unread: boolean) =>
     setItems((old) => old.map((item) => (ids.includes(item.id) ? { ...item, unread } : item)));
@@ -197,10 +202,17 @@ function Inbox({ view = "eingang", defaultSelected, menuOn }: InboxProps) {
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
         <DatabaseViewToolbarSpacer />
-        <DatabaseViewSearch />
+        {docked ? <DatabaseViewSearchKey /> : <DatabaseViewSearch />}
       </DatabaseViewToolbar>
       <DatabaseViewContent />
-      <DatabaseViewSelectionBar />
+      {docked ? (
+        <DockStack position="sticky">
+          <DatabaseViewSearchDock />
+          <DatabaseViewSelectionBar />
+        </DockStack>
+      ) : (
+        <DatabaseViewSelectionBar />
+      )}
     </DatabaseView>
   );
 }
@@ -354,6 +366,46 @@ export const Keyboard: Story = {
       rowOf(canvasElement, "m1").focus();
       await userEvent.keyboard("u");
       await expect(acted).toHaveBeenLastCalledWith("read", ["m1"]);
+    });
+  },
+};
+
+/**
+ * The search dock's F and `/` beside the rows' letters: on a focused row a letter the page binds
+ * is the row's; F and `/`, which it leaves to the search, raise the dock from the row as well.
+ */
+export const KeyboardDock: Story = {
+  render: () => <Inbox docked />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    acted.mockClear();
+    const input = () =>
+      canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]');
+    for (const key of ["/", "f"]) {
+      await step(
+        `${key} on a focused row raises the dock, Escape goes back to the row`,
+        async () => {
+          rowOf(canvasElement, "m6").focus();
+          await userEvent.keyboard(key);
+          await waitFor(() => expect(input()).toHaveFocus());
+          await expect(input()).toHaveValue("");
+          await userEvent.keyboard("{Escape}");
+          await waitFor(() => expect(rowOf(canvasElement, "m6")).toHaveFocus());
+        },
+      );
+    }
+    await expect(acted).not.toHaveBeenCalled();
+    await step("u on the row is still the row's", async () => {
+      await userEvent.keyboard("u");
+      await expect(acted).toHaveBeenLastCalledWith("unread", ["m6"]);
+    });
+    await step("a letter typed into the dock is the dock's", async () => {
+      acted.mockClear();
+      rowOf(canvasElement, "m6").focus();
+      await userEvent.keyboard("/");
+      await waitFor(() => expect(input()).toHaveFocus());
+      await userEvent.keyboard("e");
+      await expect(input()).toHaveValue("e");
+      await expect(acted).not.toHaveBeenCalled();
     });
   },
 };
