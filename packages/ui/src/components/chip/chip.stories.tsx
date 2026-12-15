@@ -276,3 +276,32 @@ export const Keyboard: Story = {
     });
   },
 };
+
+const frames = (count: number) =>
+  new Promise<void>((done) => {
+    const step = (left: number) =>
+      left === 0 ? done() : requestAnimationFrame(() => step(left - 1));
+    step(count);
+  });
+
+/** Two chips taken away one right after the other both fade where they stood, in their order. */
+export const TakenAwayTwice: Story = {
+  render: () => <Keywords />,
+  play: async ({ canvas, userEvent }) => {
+    const list = canvas.getByRole("list", { name: "Schlagwörter" });
+    const leaving = () => [
+      ...list.querySelectorAll<HTMLElement>('[data-slot="chip-place"][data-leaving]'),
+    ];
+    await userEvent.click(canvas.getByRole("button", { name: "Dringend Entfernen" }));
+    // The row looks a frame later for what has not started to fade.
+    await frames(2);
+    await userEvent.click(canvas.getByRole("button", { name: "Elektro Entfernen" }));
+    await frames(2);
+    const both = leaving();
+    await expect(both).toHaveLength(2);
+    await expect(both[0]).toHaveTextContent("Dringend");
+    await expect(both[1]).toHaveTextContent("Elektro");
+    await waitFor(() => expect(leaving()).toHaveLength(0));
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(6);
+  },
+};
