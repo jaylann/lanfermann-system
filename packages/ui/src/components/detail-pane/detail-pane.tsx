@@ -18,6 +18,15 @@ import { cn } from "@/lib/cn";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
+/**
+ * The layout's two columns at rest, written as its `grid-cols-[…]` classes below write them: the
+ * content, and the pane with its gutter or nothing. Change them together.
+ */
+const COLUMNS = {
+  open: "minmax(0,1fr) calc(var(--detail-pane-width) + var(--detail-pane-gap))",
+  shut: "minmax(0,1fr) 0rem",
+};
+
 /** Whether the pane is open, and whether its column has come to rest. */
 const PaneContext = createContext<{ open: boolean; resting: boolean }>({
   open: false,
@@ -36,8 +45,8 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
  * edge and fades in; closing, it narrows on `leave` while the pane fades. Nothing is ever
  * covered. Under reduced motion the column changes at once and only the fade remains.
  *
- * Before the column moves, the layout tells the content how much narrower or wider it gets, on
- * which spring and for how long. A `FileGrid` in it that ends up with fewer or more columns
+ * Before the column moves, the layout tells the content on which spring and for how long, and
+ * lets it look at how it will stand. A `FileGrid` in it that ends up with fewer or more columns
  * moves its tiles to their new rows in one movement with the pane's edge, instead of leaping a
  * row each time a column drops on the way.
  *
@@ -65,20 +74,20 @@ export function DetailPaneLayout({
     setResting(window.matchMedia(REDUCED).matches);
   }
 
-  // Tells the content, before its column starts to move, how much narrower or wider it gets and
-  // on which spring, so a grid in it can move its tiles to their new rows in one movement.
+  // Tells the content, before its column starts to move, on which spring and for how long, and
+  // lets it look at the page as it will stand, so a grid in it can move its tiles to their new
+  // rows in one movement.
   const [changes] = useState(() => new WidthChanges());
   const shown = useRef(open);
   useLayoutEffect(() => {
     if (shown.current === open) return;
     shown.current = open;
     const layout = box.current;
-    if (!layout) return;
+    // A test's DOM without Web Animations: the column cannot be read, the content reflows.
+    if (!layout || typeof layout.getAnimations !== "function") return;
+    if (typeof layout.animate !== "function" || typeof CSSTransition === "undefined") return;
     // Read now, the column's transition starts from where it stands: at rest, or part way if it
     // was still moving. Under reduced motion there is none: the content reflows at once.
-    const column = Number.parseFloat(
-      getComputedStyle(layout).gridTemplateColumns.split(" ")[1] ?? "",
-    );
     const moving = layout
       .getAnimations()
       .find(
@@ -87,14 +96,26 @@ export function DetailPaneLayout({
           animation.transitionProperty === "grid-template-columns",
       );
     const duration = Number(moving?.effect?.getComputedTiming().duration);
-    const pane = layout.querySelector<HTMLElement>(
-      ':scope > [data-slot="detail-pane"] > [data-slot="detail-pane-content"]',
-    );
-    if (!moving || !pane || Number.isNaN(column) || !(duration > 0)) return;
-    const by = column - (open ? pane.offsetWidth : 0);
-    if (Math.abs(by) >= 0.5) {
-      changes.announce({ by, spring: open ? "settle" : "leave", duration, ended: moving.finished });
-    }
+    if (!moving || !(duration > 0)) return;
+    changes.announce({
+      spring: open ? "settle" : "leave",
+      duration,
+      ended: moving.finished,
+      // The page as it will stand: the columns held at their end by an animation of their own,
+      // which wins over the transition, and let go within the task. The transition itself is
+      // not touched: one whose time a script has set no longer turns back when the pane does.
+      atEnd: (read) => {
+        const hold = layout.animate([{ gridTemplateColumns: open ? COLUMNS.open : COLUMNS.shut }], {
+          duration: 0,
+          fill: "forwards",
+        });
+        try {
+          return read();
+        } finally {
+          hold.cancel();
+        }
+      },
+    });
   }, [open, changes]);
 
   return (

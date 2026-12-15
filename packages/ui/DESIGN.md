@@ -522,16 +522,19 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
 - **Beside a pane, tiles move once.** While a `DetailPane` opens or closes, its column eases
   the content narrower or wider, and a `FileGrid` in it would drop or gain a column at certain
   widths on the way, every tile after the first leaping a row each time. The layout tells its
-  content before the column moves how far, on which spring and for how long (`WidthChange`, the
-  column's own transition, shortened as CSS shortens one that turns back). A grid whose count
-  of columns changes lays out its final count of tracks at their present width, puts every tile
-  back where it was seen and lets the tracks' width, the tiles' offsets and the difference in
-  its height go in one style change on that curve (`ColumnMove`): each tile travels one straight
-  line in step with the pane's edge, its size changes one way only, the grid's foot moves with
-  them and nothing stands outside the grid. It ends with the column's own transition, when the
-  grid's `auto-fill` lays out the same tracks; a turn back starts again from what is seen, and a
-  file that joins meanwhile glides as it would at rest. Under reduced motion the column does not
-  ease and the tiles stand in their new places at once (Justin, 2026-12-15, #336).
+  content before the column moves on which spring and for how long (`WidthChange`, the column's
+  own transition, shortened as CSS shortens one that turns back) and lets it look at the page as
+  it will stand, its column held at the end for a moment and put back. A grid whose count of
+  columns changes reads its final tracks there, lays that count out at their present width,
+  puts every tile back where it was seen and lets the tracks' width, the tiles' offsets and the
+  difference in its height go in one style change on that curve (`ColumnMove`): each tile
+  travels one straight line in step with the pane's edge, its size changes one way only, the
+  grid's foot moves with them and nothing stands outside the grid. It ends with the column's
+  own transition, when the grid's `auto-fill` lays out the same tracks; a turn back starts again
+  from what is seen. A file that joins meanwhile makes room as at rest, but the tiles it moves
+  glide over the pane's whole time again from where they are seen: they land where they belong,
+  on a path that bends. Under reduced motion the column does not ease and the tiles stand in
+  their new places at once (Justin, 2026-12-15, #336).
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and

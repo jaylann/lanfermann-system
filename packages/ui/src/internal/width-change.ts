@@ -5,18 +5,24 @@ import { createContext, use, useLayoutEffect, useRef } from "react";
 import type { SpringName } from "@/motion/springs";
 
 /**
- * A change of the width a box gives what stands in it, told before the box starts to move: how
- * far, in the box's own pixels (less than zero: narrower), on which spring of the table, for how
- * long in ms, and when it has come to rest. The length is the box's own transition's: a CSS
- * transition that turns back part way is shortened by as much as it had come, and what moves
- * with it must be too. `ended` settles when the box stands (or its motion was taken back, when
- * the next change is told at once).
+ * A change of the width a box gives what stands in it, told before the box starts to move: on
+ * which spring of the table, for how long in ms, when it has come to rest, and how the page will
+ * stand then. The length is the box's own transition's: a CSS transition that turns back part
+ * way is shortened by as much as it had come, and what moves with it must be too. `ended`
+ * settles when the box stands (or its motion was taken back, when the next change is told at
+ * once).
  */
 export type WidthChange = {
-  by: number;
   spring: SpringName;
   duration: number;
   ended: Promise<unknown>;
+  /**
+   * Calls `read` with the page laid out as it will stand once the box has come to rest, and
+   * returns what it returns: a part reads its own final size there, whatever it stands in. Only
+   * while the change is being told; the page is as it was again when it returns, and nothing
+   * that runs is stopped or told.
+   */
+  atEnd: <T>(read: () => T) => T;
 };
 
 type Listener = (change: WidthChange) => void;

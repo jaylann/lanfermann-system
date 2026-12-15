@@ -99,7 +99,7 @@ export class Glide {
     }
     const moves = new Map(movesBetween(before, this.where(parts)).map((move) => [move.key, move]));
     // What was seen is in the window's pixels; a translate is in the box's own, which a CSS
-    // `zoom` around it enlarges. Divided by the zoom, a part is put back where it was seen.
+    // `zoom` or a scale around it enlarges. Divided by that, a part is put back where it was seen.
     const zoom = this.box.current ? zoomOf(this.box.current) : 1;
     // Put each part back where it was seen, at once.
     for (const part of parts) {
@@ -134,15 +134,38 @@ export function seenIn(
   return seen;
 }
 
+/** The computed style a box's laid-out width is read from. */
+type WidthStyle = Pick<
+  CSSStyleDeclaration,
+  "width" | "boxSizing" | "paddingLeft" | "paddingRight" | "borderLeftWidth" | "borderRightWidth"
+>;
+
 /**
- * How much a CSS `zoom` around a box enlarges it. Where the browser does not say, its drawn width
- * over its laid-out width, which is rounded to whole pixels and so a little off.
+ * How wide a box is laid out, border to border, in its own CSS pixels and to the fraction (an
+ * `offsetWidth` is rounded to whole pixels): its computed width, with padding and borders where
+ * that is the content's. Not a number where it has none (`auto` on a box that is not drawn).
+ */
+export function laidWidth(style: WidthStyle): number {
+  const width = Number.parseFloat(style.width);
+  if (style.boxSizing === "border-box") return width;
+  const around = [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ].reduce((sum, length) => sum + (Number.parseFloat(length) || 0), 0);
+  return width + around;
+}
+
+/**
+ * How much larger a box is drawn than it is laid out: a CSS `zoom` around it times any
+ * `transform: scale` of what holds it (a popup scaling in, a scaled preview). A translate is in
+ * the box's own pixels, what is seen in the window's; divided by this, a part is put back where
+ * it was seen. One where the box is not drawn.
  */
 export function zoomOf(box: HTMLElement): number {
-  const said = (box as { currentCSSZoom?: number }).currentCSSZoom;
-  if (said) return said;
-  const drawn = box.offsetWidth > 0 ? box.getBoundingClientRect().width / box.offsetWidth : 1;
-  return drawn > 0 ? drawn : 1;
+  const ratio = box.getBoundingClientRect().width / laidWidth(getComputedStyle(box));
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
 }
 
 type GlideFrameProps = {
