@@ -1,0 +1,136 @@
+/*
+ * The quick keys of a `DatabaseView` row (`RowActionKeys`) keep no column of their own: they lie
+ * over the end of what stands before the row's ⋯ key, mostly a date, as Gmail's do, and what
+ * lies under them fades out on its end instead of being cut (Justin, 2026-12-15).
+ *
+ * The row's title and property cells stand in one box, `database-view-row-body`; the mask is on
+ * it, so it fades whatever lies under the keys: the date, a text where a narrow list has hidden
+ * the date, the title where no property shows. The row's own wash, tint and focus ring are drawn
+ * by the row, outside the mask, so the fade works on any of them.
+ *
+ * `--row-keys` says how far the keys are out, from 0 to 1. The row sets 1 under the pointer,
+ * with the keyboard's focus, and while one of its menus is open; the body and the end cell carry
+ * it there on `snap`, as the row's mark comes on the same hover. ⋯ takes it as its opacity. What
+ * lies under the keys gives way in the first half of the way and the keys come in the second
+ * (`rowQuickKeyShown`), so the two never stand over each other; going, the keys leave first.
+ * One movement, which turns round where it is; the fade before the keys keeps its length all
+ * along, so no frame shows an edge.
+ *
+ * The mask stays on a row that has keys, opaque all over while they are in: a mask that was
+ * taken away as the keys left would hold its last picture until it went, and the date would come
+ * back at once. The body's box reaches `--row-bleed` past its cells on every side (a negative
+ * margin and as much padding, which leaves the columns and the row's height as they are), so
+ * what a cell draws past them (the mark's rim, a value's focus ring) stays inside the mask's
+ * picture and is never cut by its edge.
+ *
+ * Hidden, the keys take no press: what they cover stays pressable. They take presses from the
+ * middle of the movement on, as they start to show, until its middle on the way back, as they
+ * have gone (a discrete `pointer-events` transition on the same spring; without
+ * `allow-discrete`, at once).
+ */
+@property --row-keys {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  [data-slot="database-view-row"] {
+    /* Set here, not only inherited: a view inside a row does not take the outer row's keys. */
+    --row-keys: 0;
+    /* The end cell's padding before ⋯ (on both sides in a table); the keys stand 2px before ⋯. */
+    --row-end-pad: 0.5rem;
+    /* How long the fade before the keys is: the depth of the kit's other fade (`scroll-fade.css`),
+       so what lies there reads as going under them, not as cut. */
+    --row-keys-fade: 2.5rem;
+    /* What stays whole at the very end of the body: in a table, the last column's rule. */
+    --row-keys-edge: 0px;
+    /* How far the masked box reaches past the cells (see above). */
+    --row-bleed: 0.5rem;
+    --row-keys-to: left;
+    &:dir(rtl) {
+      --row-keys-to: right;
+    }
+  }
+  [data-slot="database-view-table"] [data-slot="database-view-row"] {
+    --row-end-pad: 0.25rem;
+    --row-keys-edge: 1px;
+  }
+
+  /* Out: the keyboard's focus on the row, its context menu or its ⋯ menu open, the pointer. A
+     value's own popup does not bring them, or they would cover the value it is about. */
+  [data-slot="database-view-row"]:is(
+    :focus-visible,
+    [data-popup-open],
+    :has([data-slot="database-view-row-more"][data-popup-open])
+  ) {
+    --row-keys: 1;
+  }
+  @media (hover: hover) {
+    [data-slot="database-view-row"]:hover {
+      --row-keys: 1;
+    }
+  }
+
+  [data-slot="database-view-row-body"],
+  [data-slot="database-view-row-end"] {
+    transition: --row-keys var(--transition-duration-spring-snap) var(--ease-spring-snap);
+  }
+
+  [data-slot="database-view-row-actions"] {
+    pointer-events: none;
+    transition: pointer-events var(--transition-duration-spring-snap) var(--ease-spring-snap)
+      allow-discrete;
+  }
+  [data-slot="database-view-row"]:is(
+      :focus-visible,
+      [data-popup-open],
+      :has([data-slot="database-view-row-more"][data-popup-open])
+    )
+    > [data-slot="database-view-row-end"]
+    [data-slot="database-view-row-actions"] {
+    pointer-events: auto;
+  }
+  @media (hover: hover) {
+    [data-slot="database-view-row"]:hover
+      > [data-slot="database-view-row-end"]
+      [data-slot="database-view-row-actions"] {
+      pointer-events: auto;
+    }
+  }
+
+  /* `--row-quick` is the number of keys the row shows (set by the row). They cover the body's
+     end by their width and the 2px before ⋯, less the end cell's padding they also lie over. */
+  [data-slot="database-view-row-body"][data-quick] {
+    --row-keys-cover: max(
+      0px,
+      calc(var(--row-quick, 0) * (var(--control-sm) + 2px) - var(--row-end-pad))
+    );
+    /* What a part that must stay clear of the keys keeps at its end („Öffnen“ in the title's
+       cell, where the title stands under the keys). */
+    --row-keys-clear: calc(var(--row-keys-cover) + var(--row-keys-fade));
+    /* Under the keys what lies there keeps 1 - 2 x `--row-keys` of itself (an alpha below 0 is
+       0), and comes back whole over the fade before them. */
+    --row-keys-under: rgb(0 0 0 / calc(1 - 2 * var(--row-keys)));
+    /* Counted from the box's end, which stands `--row-bleed` past the cells'. */
+    --row-keys-mask: linear-gradient(
+      to var(--row-keys-to),
+      #000 calc(var(--row-bleed) + var(--row-keys-edge)),
+      var(--row-keys-under) calc(var(--row-bleed) + var(--row-keys-edge)),
+      var(--row-keys-under) calc(var(--row-bleed) + var(--row-keys-cover)),
+      #000 calc(var(--row-bleed) + var(--row-keys-cover) + var(--row-keys-fade))
+    );
+  }
+  /* A touch screen shows no keys (their actions are in the menu): what stands there stays whole,
+     and the last column keeps no room for them. */
+  @media not all and (pointer: coarse) {
+    [data-slot="database-view-row-body"][data-quick] {
+      /* The last shown cell is at least this wide (`database-view-list.tsx`), so the keys and
+         their fade lie over it alone, never over the column before. */
+      --row-keys-room: var(--row-keys-clear);
+      margin: calc(-1 * var(--row-bleed));
+      padding: var(--row-bleed);
+      mask-image: var(--row-keys-mask);
+    }
+  }
+}
