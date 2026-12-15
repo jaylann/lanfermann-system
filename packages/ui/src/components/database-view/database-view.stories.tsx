@@ -7,7 +7,7 @@ import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
-import type { DatabaseViewLook } from "./database-view-context";
+import { type DatabaseViewLook, placeKey } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
 import { DatabaseViewTable } from "./database-view-list";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
@@ -914,7 +914,7 @@ function watchLanding(root: HTMLElement, keys: readonly string[]) {
     const layer = document.querySelector<HTMLElement>(carryLayer);
     const places: LandingFrame["places"] = {};
     for (const key of keys) {
-      const place = root.querySelector(`[data-board-place="${key}"]`);
+      const place = root.querySelector(`[data-board-place="${CSS.escape(key)}"]`);
       const box = place?.getBoundingClientRect();
       places[key] = {
         opacity: place ? Number(getComputedStyle(place).opacity) : Number.NaN,
@@ -977,7 +977,6 @@ async function expectLanded(
       .filter((each) => frame.places[each]?.opacity !== 1)
       .map((each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the copy`),
   );
-  await expect(dips).toEqual([]);
   const released = frames.findIndex(
     (frame, index) => index > carried && (frame.copy === null || frame.copy.landing),
   );
@@ -991,6 +990,7 @@ async function expectLanded(
         ),
     );
   await expect(holes).toEqual([]);
+  await expect(dips).toEqual([]);
 }
 
 /**
@@ -1023,14 +1023,76 @@ export const Landed: Story = {
       await expect(changes).toHaveBeenCalledTimes(1);
     });
     await step("a stack lands on the grabbed card, the one under it stands there", async () => {
+      const under = partOf(canvasElement, '[data-board-place="a8"]');
       await userEvent.click(partOf(canvasElement, '[data-board-place="a11"]'));
       await userEvent.keyboard("{Meta>}");
-      await userEvent.click(partOf(canvasElement, '[data-board-place="a8"]'));
+      await userEvent.click(under);
       await userEvent.keyboard("{/Meta}");
+      await waitFor(() => expect(under).toHaveAttribute("data-selected"));
       const watch = watchLanding(canvasElement, ["a11", "a8"]);
       await dragCard(canvasElement, "a11", "a13");
+      await waitFor(() => expect(changes).toHaveBeenCalledTimes(2));
+      const change = changes.mock.calls[1]?.[0] as DatabaseChange;
+      await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
       await expectLanded(await watch.landed(), "a11", ["a8"]);
     });
+  },
+};
+
+/** The jobs by who does them: a record stands in a column for each of its people. */
+const BY_PERSON: DatabaseViewConfig[] = [
+  { id: "leute", label: "Nach Person", type: "board", groupBy: "wer", shown: ["kunde", "termin"] },
+];
+
+/** The key of the place of record `id` in the column of `person`, on a board by person. */
+const personPlace = (person: string, id: string) => placeKey(person, id, true);
+
+/**
+ * On a board by person a card carried to another person's column is a new place there. Carried
+ * as a stack, it lands as anywhere: the copy onto the grabbed card, which stands there at once
+ * when the copy goes, and the card under it in its new place from the release.
+ */
+export const LandedByPerson: Story = {
+  render: () => <Demo views={BY_PERSON} view="leute" onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const place = (person: string, id: string) =>
+      partOf(canvasElement, `[data-board-place="${CSS.escape(personPlace(person, id))}"]`);
+    await userEvent.click(place("lena", "a7"));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(place("lena", "a2"));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(place("lena", "a2")).toHaveAttribute("data-selected"));
+    const grabbed = personPlace("jonas", "a7");
+    const under = personPlace("jonas", "a2");
+    const watch = watchLanding(canvasElement, [grabbed, under]);
+    await dragCard(canvasElement, personPlace("lena", "a7"), personPlace("jonas", "a12"));
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a2", "a7"]);
+    await expect(change.type === "move" && change.group?.value).toBe("jonas");
+    await expectLanded(await watch.landed(), grabbed, [under]);
+  },
+};
+
+/**
+ * A save refused on a board by person: the card's new place goes, its place in the old column
+ * comes back, and the copy turns round and lands on it there.
+ */
+export const RefusedByPerson: Story = {
+  render: () => <Demo views={BY_PERSON} view="leute" refuse onChange={changes} />,
+  play: async ({ canvasElement }) => {
+    changes.mockClear();
+    const home = personPlace("lena", "a7");
+    const watch = watchLanding(canvasElement, [home]);
+    await dragCard(canvasElement, home, personPlace("jonas", "a12"));
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    await expectLanded(await watch.landed(), home);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+      ).toHaveTextContent("nicht gespeichert"),
+    );
   },
 };
 
@@ -1307,14 +1369,14 @@ export const MenuToMenuCards: Story = {
   },
 };
 
-/** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
+/** Drags the card of the place `id` by the mouse to just above the card `over`, and lets go. */
 async function dragCard(root: HTMLElement, id: string, over: string) {
-  const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+  const card = root.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(id)}"]`)!;
   const from = card.getBoundingClientRect();
   const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
   await fireEvent.pointerDown(card, start);
   const target = root
-    .querySelector<HTMLElement>(`[data-board-place="${over}"]`)!
+    .querySelector<HTMLElement>(`[data-board-place="${CSS.escape(over)}"]`)!
     .getBoundingClientRect();
   const end = { ...pointer, clientX: target.left + 30, clientY: target.top + 8 };
   for (let move = 1; move <= 6; move += 1) {
