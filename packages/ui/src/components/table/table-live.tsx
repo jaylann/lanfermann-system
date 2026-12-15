@@ -24,6 +24,7 @@ import {
   onFaded,
   placesChange,
   useLeaveWhenFaded,
+  zoomOf,
 } from "@/internal/glide";
 import { placeProps, useLive, usePresence } from "@/internal/presence";
 import { cn } from "@/lib/cn";
@@ -68,13 +69,6 @@ const ownLine = [
 ].join(" ");
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-
-/** How much larger an element is drawn than it is laid out: the `zoom` around it. */
-function zoomOf(element: HTMLElement): number {
-  const drawn =
-    element.offsetWidth > 0 ? element.getBoundingClientRect().width / element.offsetWidth : 1;
-  return drawn > 0 ? drawn : 1;
-}
 
 /** The rows of every live body of a table, which glide (`data-glide`), and none nested deeper. */
 const LIVE_ROWS = ":scope > tbody > tr[data-glide]";
