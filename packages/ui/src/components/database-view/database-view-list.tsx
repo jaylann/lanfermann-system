@@ -987,6 +987,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
             />
           }
         >
+          {/* The title's column names it past the unread mark's place, over the rows' titles. */}
+          {title && <UnreadMark unread={false} />}
           {title ? (
             <span className="flex size-(--check-size) shrink-0 items-center justify-center">
               <Icon icon={icon} size={16} />

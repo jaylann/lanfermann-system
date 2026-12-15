@@ -75,6 +75,13 @@ const VIEWS: DatabaseViewConfig[] = [
     sort: { property: "eingang", direction: "desc" },
   },
   {
+    id: "tabelle",
+    label: "Tabelle",
+    type: "table",
+    shown: ["quelle", "betreff", "eingang"],
+    sort: { property: "eingang", direction: "desc" },
+  },
+  {
     id: "quellen",
     label: "Nach Quelle",
     type: "board",
@@ -235,6 +242,20 @@ export const Choosing: Story = {
 /** A row's menu: the page's actions with their letters, its own entries, then the view's. */
 export const RowMenuOpen: Story = {
   render: () => <Inbox menuOn="m3" />,
+};
+
+/**
+ * The same messages as a table: the dot before the title in its own place (the header's title
+ * keeps it free), the quick keys before ⋯ in the last column, the menus as in the list.
+ */
+export const Table: Story = {
+  parameters: { visual: { target: '[data-selection-item="m2"]' } },
+  render: () => <Inbox view="tabelle" />,
+};
+
+/** The table with two unread messages chosen: the dot beside the checkbox. */
+export const TableChoosing: Story = {
+  render: () => <Inbox view="tabelle" defaultSelected={["m1", "m4"]} />,
 };
 
 /** The same messages on a board by source: the dot before an unread card's title. */
@@ -406,6 +427,57 @@ export const KeyboardDock: Story = {
       await userEvent.keyboard("e");
       await expect(input()).toHaveValue("e");
       await expect(acted).not.toHaveBeenCalled();
+    });
+  },
+};
+
+/** In a table the letters, the quick keys and the menu of several chosen rows work as in a list. */
+export const TableKeyboard: Story = {
+  render: () => <Inbox view="tabelle" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    acted.mockClear();
+    const body = within(document.body);
+    await step("an unread row says so, and the header keeps the dot's place", async () => {
+      await expect(canvas.getByRole("row", { name: "Ungelesen, Maria Huber" })).toBeVisible();
+      const header = canvasElement.querySelector('[data-slot="database-view-header"]');
+      await expect(header?.querySelector('[data-slot="database-view-unread"]')).not.toBeNull();
+    });
+    await step("the dot, the title and the header's name line up", async () => {
+      const title = (id: string) =>
+        rowOf(canvasElement, id)
+          .querySelector('[data-slot="database-view-title"]')
+          ?.getBoundingClientRect().left ?? 0;
+      const name = canvasElement
+        .querySelector('[data-slot="database-view-header-key"] .truncate')
+        ?.getBoundingClientRect().left;
+      await expect(Math.abs(title("m1") - title("m3"))).toBeLessThanOrEqual(0.5);
+      await expect(Math.abs((name ?? 0) - title("m1"))).toBeLessThanOrEqual(0.5);
+    });
+    await step("⋯ stands at one x in a row with two keys and in one with one", async () => {
+      const more = (id: string) =>
+        within(rowOf(canvasElement, id))
+          .getByRole("button", { name: "Weitere Aktionen" })
+          .getBoundingClientRect().left;
+      await expect(Math.abs(more("m1") - more("m7"))).toBeLessThanOrEqual(0.5);
+    });
+    await step("u on a focused row marks it, a quick key acts on its row", async () => {
+      rowOf(canvasElement, "m6").focus();
+      await userEvent.keyboard("u");
+      await expect(acted).toHaveBeenLastCalledWith("unread", ["m6"]);
+      await userEvent.click(
+        within(rowOf(canvasElement, "m2")).getByRole("button", { name: "Als gelesen markieren" }),
+      );
+      await expect(acted).toHaveBeenLastCalledWith("read", ["m2"]);
+    });
+    await step("the menu of one of two chosen rows hands the page both", async () => {
+      await userEvent.click(rowOf(canvasElement, "m3"));
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(rowOf(canvasElement, "m5"));
+      await userEvent.keyboard("{/Meta}");
+      await fireEvent.contextMenu(rowOf(canvasElement, "m5"));
+      const menu = await body.findByRole("menu");
+      await userEvent.click(within(menu).getByRole("menuitem", { name: "Links kopieren" }));
+      await expect(acted).toHaveBeenLastCalledWith("link", ["m3", "m5"]);
     });
   },
 };
