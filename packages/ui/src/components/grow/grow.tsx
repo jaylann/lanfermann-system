@@ -15,8 +15,11 @@ export type GrowProps = ComponentProps<"div"> & {
   contentClassName?: string;
 };
 
-/** The transitions of a part inside that already move the content's height by themselves. */
-const heightProperties = new Set(["height", "max-height", "grid-template-rows"]);
+/**
+ * The transitions of a part inside that already move the content's height by themselves: a
+ * panel opening, another `Grow`, the room a live table holds under its rows (`margin-bottom`).
+ */
+const heightProperties = new Set(["height", "max-height", "grid-template-rows", "margin-bottom"]);
 
 /** Whether something inside is moving its own height: a panel opening, another `Grow`. */
 function movingInside(content: HTMLElement) {

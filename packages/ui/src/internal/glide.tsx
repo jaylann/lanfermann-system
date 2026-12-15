@@ -430,7 +430,33 @@ export function onFaded(
 }
 
 /** When a fade on `leave` looks finished: its curve settles for twice as long, unseen. */
-const FADED_MS = springs.leave.visualDuration * 1000;
+export const FADED_MS = springs.leave.visualDuration * 1000;
+
+/** When a glide looks finished: its curve creeps on for almost as long again, unseen. */
+const ARRIVED_MS = springs.glide.visualDuration * 1000;
+
+/**
+ * How long until the parts gliding in a box look arrived, in ms from now: read from each part's
+ * own running glide (`Glide.play`), so a glide that was taken up again counts from where it was
+ * taken up. 0 when nothing glides. For what has to wait for the parts to arrive before it moves
+ * itself (a live table's held room).
+ */
+export function glidesArrive(box: HTMLElement): number {
+  let left = 0;
+  for (const part of box.querySelectorAll<HTMLElement>("[data-glide]")) {
+    for (const animation of part.getAnimations()) {
+      if (
+        !(animation instanceof CSSTransition) ||
+        animation.transitionProperty !== "translate" ||
+        animation.playState === "finished"
+      ) {
+        continue;
+      }
+      left = Math.max(left, ARRIVED_MS - Number(animation.currentTime ?? 0));
+    }
+  }
+  return left;
+}
 
 /**
  * Takes the places that are leaving out once their fade looks finished, not when its unseen
