@@ -526,9 +526,9 @@ export type PromptInputAttachmentsProps = Omit<ComponentProps<"div">, "children"
 };
 
 /**
- * The files attached to the prompt, as chips above the text. One that joins opens its place
- * and seats; one taken away fades while its place closes. Backspace in the empty text takes the
- * last one away. Empty, the row takes no room.
+ * The files attached to the prompt, as chips above the text (a `ChipGroup`). One that joins
+ * takes its place and seats; one taken away fades where it stood while the others glide into its
+ * place. Backspace in the empty text takes the last one away. Empty, the row takes no room.
  */
 export function PromptInputAttachments({
   label,

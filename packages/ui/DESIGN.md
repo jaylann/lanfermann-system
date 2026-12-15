@@ -307,6 +307,7 @@ story `Patterns/Specimen`.
 | Drag layers               | A pointer drag places its carried copy with `drag-layer` and the outline of where it lands with `drop-layer` (`src/styles/drag.css`), not with a list's `travels`: fixed in the window over the popups (z 60, as a board's card; the outline 59), moved by `translate` from `--drag-x/y` (and `--drag-w/h`) as plain numbers on every move, never eased, no pointer events. In forced colours the copy keeps a 1px `CanvasText` edge, the outline 2px of `Highlight`. The look is the caller's. No `useDragLayer` hook: the hub already owns its gesture lifecycle (`pointerDrag` in its `components/pointer-drag.ts`); the kit gives the placing only. Its pin drag maps onto the layers directly, its canvas outline (in xyflow's `ViewportPortal`) with that surface's coordinates. Not taken: a variant of `travels`, lengths.                        | Claude, 2026-12-14; pending Justin                     |
 | Raised icon tile          | `IconTile variant="raised"` wears the kit's own raised face in every mode (`bg-raised depth-raised`, a secondary key: #2f2e3a on dark Paper), not the hub's darker `dark:bg-well` (#211f2b): the kit has no `dark:` variant. The symbol stays muted. Open pick: `depth-plug` instead, the recipe of a raised part that stays put (`Chip`, `Kbd`, the menus' `Tile`), the same face without the ambient shadow; `depth-raised` is what the hub draws now. Both stand in `Variants`. Not taken: a darker dark-mode token of its own.                                                                                                                                                                                                                                                                                                                        | Claude, 2026-12-14; pending Justin                     |
 | Tiles beside a pane       | While a `DetailPane` opens or closes beside a `FileGrid` that ends up with other columns, every tile travels once to its new row, in step with the pane's edge and on its spring, its size changing one way only (MO-15, #336; he picked B, the tiles moving instead of leaping a row). Not the board's way, a new glide at each column that drops while the width still eases: he found it janky and erratic, and measured it starts each tile three times, bends its path and leaves the box while closing. The layout tells its content before the column moves (`WidthChange`); the grid lays out its final count of tracks at their present width, puts every tile back where it was seen and lets tracks, tiles and its foot go on the column's curve (`ColumnMove`).                                                                               | Justin, 2026-12-15                                     |
+| Chips leave and join      | A chip that is taken away (a `ChipGroup`'s, a multi-select's, a `SearchDock`'s filter) fades on `leave` where it stood, out of the row and under the rest, and its place is gone at once: the chips after it and the field's words glide into it on `glide` by a transform, diagonally where one wraps back into the line above, and a chip that changes lines rides over the others. The row keeps its height until the chip has gone. Justin picked the leave; settled for consistency: one that joins takes its place at once and seats in while those after it glide aside (as in `FileGrid` and `TableBody live`; the opening place made every chip below the first line jump), and a key that adds a chip stands before the row, since only the chips glide. No width or margin moves in a row of chips any more.                                   | Justin, 2026-12-15                                     |
 
 ## Colour
 
@@ -546,6 +547,21 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   glide over the pane's whole time again from where they are seen: they land where they belong,
   on a path that bends. Under reduced motion the column does not ease and the tiles stand in
   their new places at once (Justin, 2026-12-15, #336).
+- **A row of chips closes up at once.** In a `ChipGroup`, the field of a multi-select and a
+  `SearchDock` a chip that is taken away fades on `leave` where it was seen, out of the row
+  (`Glide` with `leaving: "free"`): its place is gone at once, and the chips after it and the
+  field's words glide into it on `glide` by a transform, diagonally where one wraps back into
+  the line above (Justin, 2026-12-15, #328). The chip that leaves lies under the chips, so what
+  glides into its place covers it rather than two words standing on top of each other, and
+  over the field's words, so a placeholder or what is typed never stands on its words; a chip
+  that changes lines rides over the others for its trip (`wraps`), so it never dips under one
+  neighbour to come up over the next. The row keeps its height until the chip has gone, so
+  what stands below a line that empties does not move up under a chip that still fades. One
+  that joins takes its place at once and seats in (`chipMotion`, the place adds no fade of its
+  own) while those after it glide aside, the last of a line down into the next. A chip that
+  comes back while it leaves turns round where it stands. Under reduced motion they stand in
+  their new places at once; the fades stay. Only the chips move: what stands after the row in
+  its line (a key that adds a filter) would jump, so such a key stands before the chips.
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and
@@ -587,8 +603,9 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   column ever rolls back through the digits to wrap. The window fades at its top and bottom
   edge in the empty room above and below the digits; a digit at rest is untouched (measured
   pixel-identical in three engines). A digit or a grouping dot that joins opens its place as it
-  fades in, one that leaves fades and then closes: the one width that moves besides a chip's
-  place, because the words beside the number have to be pushed, which a transform cannot do.
+  fades in, one that leaves fades and then closes: the one width in a line of text that moves,
+  because the words beside the number have to be pushed, which a transform cannot do (a row of
+  chips moves its chips instead, since each is a part of its own).
   A digit comes to rest on `settle`: one that bounced would show its neighbour for a moment.
   Page load shows the plain number.
 - **A trend turns.** The arrow of a `StatChange` is one glyph turned per trend (up, flat, down)
@@ -608,8 +625,8 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
 - **A key makes room.** A key that joins a row beside a field (the Save key of a
   `StoredSecretField`) opens its place as a column from `0fr` on `glide`, so the field's edge
   glides aside, while the key fades in and seats from 0.96 on `seat`; leaving, it fades on
-  `leave` and its place closes a moment later (`placeInRow`'s order). The place clips sideways
-  only, with room at its end for the key's shadow and outline.
+  `leave` and its place closes a moment later, once the key is out of sight. The place clips
+  sideways only, with room at its end for the key's shadow and outline.
 - **Words that are written arrive.** An answer being written fades in a few words at a time and
   never travels; a burst is pressed together, never queued. A conversation follows its foot
   while the reader is there, and leaves the reader alone once they have left it.
@@ -1312,9 +1329,10 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **Chip** is something that was chosen and can be taken away again: an applied filter, a value
   in a field, a recipient. It is a plug, raised with an edge and without a shadow of its own;
   a state that is only read is a `Badge`. Its key is named after it ("Bezahlt entfernen") and
-  has a finger's target. In a **ChipGroup** a chip that leaves fades while the row closes its
-  place, one that joins opens its place first, and the keyboard focus goes to the chip beside
-  the one that left.
+  has a finger's target. In a **ChipGroup** a chip that leaves fades where it stood while the
+  chips after it glide into its place, one that joins takes its place at once and seats in
+  while the others glide aside, and the keyboard focus goes to the chip beside the one that
+  left.
 - **Empty** stands where a list or a page has nothing in it yet: a symbol, the fact said to the
   reader, what will appear here, and the first step. A search that found nothing is one
   sentence that names what was looked for, without a button. **EmptyCard** is the inline one on
@@ -1461,7 +1479,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   `chipVariant="plug"`), with the input after the last one. Empty, the input asks only for the
   caret's room, so it takes a line of its own once what is typed no longer fits. Backspace in
   the empty input takes the last chip and Arrow left walks into them. A chip that joins seats into
-  its place, one that leaves fades while its neighbours close up, and when the chips need
+  its place, one that leaves fades where it stood while the chips after it and the input glide
+  into its place, and when the chips need
   another line the socket itself eases to its new height (`Grow`), so what stands below is
   pushed. The list stays open after a choice and the typed text goes, so several values are
   taken in a row. With `onCreate` a last row offers to make what was typed („Dringend“

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { laidWidth, movesBetween } from "./glide";
+import { laidWidth, movesBetween, placesChange } from "./glide";
 
 const at = (entries: [string, number, number][]) =>
   new Map(entries.map(([key, x, y]) => [key, { x, y }]));
@@ -51,6 +51,31 @@ describe("movesBetween", () => {
     expect(movesBetween(at([["a", 0, 0.5]]), at([["a", 0, 0]]))).toEqual([
       { key: "a", x: 0, y: 0.5 },
     ]);
+  });
+});
+
+describe("placesChange", () => {
+  const place = (key: string, leaving = false) => ({ item: key, key, leaving, joining: false });
+
+  it("is the order of the places", () => {
+    expect(placesChange([place("a"), place("b")])).toBe("a\nb");
+  });
+
+  it("sees a place that starts to leave only where leaving parts free their place", () => {
+    const staying = [place("a"), place("b"), place("c")];
+    const leaving = [place("a"), place("b", true), place("c")];
+    // A grid holds the place while it fades: nothing glides until it has gone.
+    expect(placesChange(leaving)).toBe(placesChange(staying));
+    // A row of chips frees it at once: the rest glide the moment it starts to leave.
+    expect(placesChange(leaving, { leaving: true })).not.toBe(
+      placesChange(staying, { leaving: true }),
+    );
+  });
+
+  it("tells a key that leaves from a key that is named so", () => {
+    expect(placesChange([place("b", true)], { leaving: true })).not.toBe(
+      placesChange([place("-b")], { leaving: true }),
+    );
   });
 });
 

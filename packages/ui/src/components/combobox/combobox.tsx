@@ -24,6 +24,16 @@ import {
   fieldText,
   focusFieldControl,
 } from "@/internal/field";
+import {
+  Glide,
+  glideAlong,
+  GlideFrame,
+  glideRow,
+  onFaded,
+  placeInRow,
+  placesChange,
+  useLeaveWhenFaded,
+} from "@/internal/glide";
 import { ChevronDownGlyph, CloseGlyph, PlusGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
 import {
@@ -35,7 +45,7 @@ import {
   listSheet,
   popupMotion,
 } from "@/internal/popup";
-import { placeInRow, placeProps, useLive, usePresence } from "@/internal/presence";
+import { placeProps, useLive, usePresence } from "@/internal/presence";
 import { cn, mergeClassName } from "@/lib/cn";
 import { useLocale, useProvidedTag } from "@/locale/locale";
 
@@ -282,8 +292,9 @@ type ChipsRowProps = Omit<ComboboxPrimitive.Input.Props, "className" | "size"> &
 
 /**
  * The chips and the input, in one row that wraps. A chip that its owner took out of the value
- * stays where it stood until it has faded, as in a `ChipGroup`, but as a plain copy: Base UI
- * counts its chips to know which one Backspace takes, and one that is gone must not be counted.
+ * fades where it stood, out of the row, while the chips after it and the input glide into its
+ * place, as in a `ChipGroup`. It stays as a plain copy: Base UI counts its chips to know which
+ * one Backspace takes, and one that is gone must not be counted.
  */
 function ChipsRow({
   chosen,
@@ -298,96 +309,106 @@ function ChipsRow({
   // Page load does not animate: only a chip that joins after the field stands seats in.
   const live = useLive();
   const row = useRef<HTMLDivElement>(null);
+  const [glide] = useState(() => new Glide(row, { leaving: "free", wraps: true }));
   const { places, left } = usePresence(chosen, chipKey, row);
+  // Gone once its fade looks finished: the row keeps its height until then.
+  useLeaveWhenFaded(places, left);
   const look = cn(chipShape, chipFace[chipVariant], "pr-0.5");
   return (
     <ComboboxPrimitive.Chips
       ref={row}
       data-slot="combobox-chips"
+      data-glide-box=""
       data-live={live ? "" : undefined}
       aria-label={chosen.length > 0 ? chipsLabel : undefined}
       // 22px chips in a field of the control's height: the padding that is left over above and
       // below also stands before the first chip, so it sits in the corner concentrically.
-      className="flex min-h-(--field-height) min-w-0 flex-1 flex-wrap items-center gap-(--chip-gap) p-[calc((var(--field-height)-1.375rem)/2)] [--chip-gap:0.25rem]"
+      className={cn(
+        "flex min-h-(--field-height) min-w-0 flex-1 flex-wrap items-center gap-1 p-[calc((var(--field-height)-1.375rem)/2)]",
+        glideRow,
+      )}
     >
       {places.map((place) => {
         const text = chipText(place.item);
+        const own = placeProps(place, left);
         return (
           <span
             key={place.key}
             data-slot="chip-place"
-            {...placeProps(place, left)}
+            data-glide={`chip:${place.key}`}
+            {...own}
+            onTransitionEnd={onFaded(own.onTransitionEnd)}
+            onTransitionCancel={onFaded(own.onTransitionCancel)}
             className={placeInRow}
           >
-            <span className="flex min-w-0 *:shrink-0">
-              {place.leaving ? (
-                // A new node, so its fade starts from a first frame of its own.
-                <span
-                  aria-hidden
-                  data-slot="combobox-chip"
-                  className={cn(
-                    look,
-                    "opacity-0 transition-opacity spring-leave starting:opacity-100",
-                  )}
-                >
-                  {text}
-                  <span className="flex size-[1.125rem] items-center justify-center text-fg-muted">
-                    <CloseGlyph width={8} height={8} />
-                  </span>
+            {place.leaving ? (
+              // A plain copy, which Base UI does not count; its place fades.
+              <span aria-hidden data-slot="combobox-chip" className={look}>
+                {text}
+                <span className="flex size-[1.125rem] items-center justify-center text-fg-muted">
+                  <CloseGlyph width={8} height={8} />
                 </span>
-              ) : (
-                <ComboboxPrimitive.Chip
-                  data-slot="combobox-chip"
-                  aria-label={text}
-                  className={cn(
-                    look,
-                    chipDisabledLook,
-                    // Disabled, the key is gone and the chip's text keeps its own padding.
-                    "data-disabled:pr-2",
-                    chipMotion,
-                    // Arrow left walks into the chips: the one that has the keyboard shows it.
-                    "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                  )}
+              </span>
+            ) : (
+              <ComboboxPrimitive.Chip
+                data-slot="combobox-chip"
+                aria-label={text}
+                className={cn(
+                  look,
+                  chipDisabledLook,
+                  // Disabled, the key is gone and the chip's text keeps its own padding.
+                  "data-disabled:pr-2",
+                  chipMotion,
+                  // Arrow left walks into the chips: the one that has the keyboard shows it.
+                  "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                )}
+              >
+                <span data-slot="chip-label" className="truncate">
+                  {text}
+                </span>
+                <ComboboxPrimitive.ChipRemove
+                  data-slot="chip-remove"
+                  aria-label={
+                    removeLabel === undefined
+                      ? messages.combobox.remove(text)
+                      : `${text} ${removeLabel}`
+                  }
+                  className={cn(chipRemoveKey, "data-disabled:hidden")}
                 >
-                  <span data-slot="chip-label" className="truncate">
-                    {text}
-                  </span>
-                  <ComboboxPrimitive.ChipRemove
-                    data-slot="chip-remove"
-                    aria-label={
-                      removeLabel === undefined
-                        ? messages.combobox.remove(text)
-                        : `${text} ${removeLabel}`
-                    }
-                    className={cn(chipRemoveKey, "data-disabled:hidden")}
-                  >
-                    <CloseGlyph width={8} height={8} />
-                  </ComboboxPrimitive.ChipRemove>
-                </ComboboxPrimitive.Chip>
-              )}
-            </span>
+                  <CloseGlyph width={8} height={8} />
+                </ComboboxPrimitive.ChipRemove>
+              </ComboboxPrimitive.Chip>
+            )}
           </span>
         );
       })}
       <ComboboxPrimitive.Input
         data-slot="combobox-input"
         data-field-control=""
+        // It moves with the chips before it.
+        data-glide="input"
         // A placeholder is an example for an empty field; beside chips it would read as one more.
         placeholder={chosen.length > 0 ? undefined : placeholder}
         aria-description={chosen.length > 0 ? chipsHint(chosen.length) : undefined}
         className={cn(
-          "h-[1.375rem] bg-transparent px-1.5 text-control text-fg focus:outline-hidden data-disabled:text-on-disabled",
+          "h-[1.375rem] bg-transparent pr-1.5 text-control text-fg focus:outline-hidden data-disabled:text-on-disabled",
           // It stands beside the last chip and takes the rest of the line. Where the browser
           // can size a field by its text, it only takes a line of its own once what is typed
           // no longer fits beside the chips: empty, it asks for no more than the caret's room.
           // Elsewhere it keeps a place of its own and scrolls.
           "w-12 max-w-full min-w-12 grow supports-[field-sizing:content]:[field-sizing:content] supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:min-w-6",
-          // Alone in the field its text starts where every field's text does.
-          "first:pl-[calc(var(--field-pad)-(var(--field-height)-1.375rem)/2)]",
+          // Alone in the field its text starts where every field's text does. Told by what is
+          // chosen, not by its place: a chip that leaves stands before it until it has faded,
+          // and the text would move after the glide had settled.
+          chosen.length === 0
+            ? "pl-[calc(var(--field-pad)-(var(--field-height)-1.375rem)/2)]"
+            : "pl-1.5",
           fieldText,
+          glideAlong,
         )}
         {...props}
       />
+      <GlideFrame glide={glide} change={placesChange(places, { leaving: true })} />
     </ComboboxPrimitive.Chips>
   );
 }
@@ -420,9 +441,10 @@ export type ComboboxChipsProps = Omit<ComboboxPrimitive.Input.Props, "className"
  * after the last one. Backspace in the empty input takes the last chip, Arrow left walks into
  * the chips, and each chip has a key that takes it away.
  *
- * A chip that joins seats into its place, one that leaves fades while its neighbours close up,
- * and when the chips need another line the field eases to its new height, so what stands below
- * is pushed and does not jump. Give it a name with a `FieldLabel` or an `aria-label`; the
+ * A chip that joins seats into its place while the chips after it and the input glide aside;
+ * one that leaves fades where it stood while they glide into its place. When the chips need
+ * another line the field eases to its new height, so what stands below is pushed and does not
+ * jump. Give it a name with a `FieldLabel` or an `aria-label`; the
  * placeholder is an example and shows only while nothing is chosen.
  */
 export function ComboboxChips({
