@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { Card } from "@/components/card/card";
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
 import { Ground } from "@/components/ground/ground";
 import { LocaleProvider } from "@/locale/locale";
@@ -1422,6 +1423,29 @@ export const LookColumns: Story = {
       a={["Ruhig", { columns: "plain" }]}
       b={["Getönt", { columns: "tinted" }]}
     />
+  ),
+};
+
+/**
+ * A board in a card, both looks of its columns: each column keeps its well, quiet or tinted, in
+ * front of the card's own surface.
+ */
+export const BoardInACard: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1640 } } },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {(
+        [
+          ["Ruhig", "plain"],
+          ["Getönt", "tinted"],
+        ] as const
+      ).map(([name, columns]) => (
+        <Card key={columns} className="gap-3 p-6">
+          <p className="text-sm font-medium text-fg-muted">{name}</p>
+          <Demo label={`Aufträge, ${name.toLowerCase()}`} views={threeColumns} look={{ columns }} />
+        </Card>
+      ))}
+    </div>
   ),
 };
 
