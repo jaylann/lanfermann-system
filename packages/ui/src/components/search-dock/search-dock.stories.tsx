@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect, useRef } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
@@ -251,6 +252,29 @@ export const Pill: Story = {
       ],
     },
   },
+};
+
+/** The pill with its face focused as the keyboard focuses it, for the still. */
+function FocusedPill() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current
+      ?.querySelector<HTMLElement>('[data-slot="search-dock-pill-open"]')
+      ?.focus({ focusVisible: true });
+  }, []);
+  return (
+    <div ref={box}>
+      <QuoteList start={{ text: "mimi", tokens: [{ key: "status", value: "offen" }] }} />
+    </div>
+  );
+}
+
+/**
+ * The pill's face with the keyboard's focus: one ring along the whole pill, round at both ends,
+ * its cross inside it. The cross has a ring of its own when the focus is on it.
+ */
+export const PillFocused: Story = {
+  render: () => <FocusedPill />,
 };
 
 /** Cut from the dark sheet the system speaks on (`ground="ink"`). In dark mode it is the same. */
@@ -666,6 +690,54 @@ export const TouchPill: Story = {
       const above = keyAt(cross.x, face.top - 3);
       await expect(onIt).toBe(clear);
       await expect(above).toBe(clear);
+    });
+  },
+};
+
+/**
+ * As a test: the ring of the pill's face is drawn by the pill's outer box and the face draws
+ * none; on the cross it is the cross's own, and the pill's is gone. Never both.
+ */
+export const PillRing: Story = {
+  render: () => (
+    <div className="relative h-40 w-80">
+      <SearchDock
+        position="absolute"
+        filters={sampleFilters}
+        defaultValue={{ text: "mimi", tokens: [{ key: "status", value: "offen" }] }}
+        count={1}
+        shortcut={false}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const pill = partOf(canvasElement, "search-dock-pill");
+    const open = partOf(canvasElement, "search-dock-pill-open");
+    const clear = partOf(canvasElement, "search-dock-pill-clear");
+    const ring = (part: Element) => getComputedStyle(part);
+    // It fades in: reached by Tab once it is seen.
+    await waitFor(() => expect(open).toBeVisible());
+    await expect(ring(pill).outlineStyle).toBe("none");
+
+    await step("Tab to the face: the pill wears the ring, 2px wide and 2px off it", async () => {
+      await userEvent.tab();
+      await expect(open).toHaveFocus();
+      await expect(ring(pill).outlineStyle).toBe("solid");
+      await expect(ring(pill).outlineWidth).toBe("2px");
+      await expect(ring(pill).outlineOffset).toBe("2px");
+      // Round at both ends: the ring follows the pill's corners, half its height or more.
+      await expect(parseFloat(ring(pill).borderTopRightRadius)).toBeGreaterThanOrEqual(
+        pill.getBoundingClientRect().height / 2,
+      );
+      await expect(parseFloat(ring(open).outlineWidth)).toBe(0);
+    });
+
+    await step("Tab to the cross: its own ring, and the pill's is gone", async () => {
+      await userEvent.tab();
+      await expect(clear).toHaveFocus();
+      await expect(ring(clear).outlineStyle).toBe("solid");
+      await expect(ring(clear).outlineWidth).toBe("2px");
+      await expect(ring(pill).outlineStyle).toBe("none");
     });
   },
 };

@@ -35,9 +35,10 @@
   transition: none;
 }
 /*
- * Unseen, a place shows nothing of the pointer over it or of being chosen, which the copy does
- * not show either: handed over, the card takes its highlight and its mark on their own `snap`,
- * as a card does that the pointer comes onto, instead of at once.
+ * Unseen, a place shows nothing of the pointer over it and no mark, which the copy does not
+ * show either: handed over, the card takes its highlight and its mark on their own `snap`, as
+ * a card does that the pointer comes onto, instead of at once. The chosen edge is not one of
+ * these: the copy of a chosen card wears it too, so it is there before and after the hand-over.
  */
 [data-board-place]:is([data-carried], [data-landing])::after,
 [data-board-place]:is([data-carried], [data-landing]) [data-slot="database-view-mark-toggle"] {
