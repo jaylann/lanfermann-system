@@ -116,8 +116,9 @@ type MonthRangeProps = {
    * Whole calendar months, from a year's grid of twelve, for a figure that is only kept per
    * month (costs, a monthly report). The value stays a range of days, from the first day of
    * the first month to the last day of the last; a value given that is not whole months is
-   * shown and submitted as the months it touches. The field writes the months („Sept. 2026 –
-   * Nov. 2026“) and reads them typed („Sept. – Nov. 2026“, „11.2026“).
+   * shown and submitted as the months it touches. The field writes the months („Sept. – Nov.
+   * 2026“, the year once; „Nov. 2026 – Jan. 2027“ across years) and reads them typed („Sept. –
+   * Nov. 2026“, „11.2026“).
    */
   granularity: "month";
   /**

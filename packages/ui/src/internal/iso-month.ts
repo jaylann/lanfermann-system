@@ -116,16 +116,21 @@ export function formatMonth(month: YearMonth, locale: Locale): string {
 }
 
 /**
- * The months a range of days spans, written: „Nov. 2026“ for one, „Sept. 2026 – Nov. 2026“ for
- * several; `""` for no range.
+ * The months a range of days spans, written: „Nov. 2026“ for one, „Sept. – Nov. 2026“ for several
+ * in one year (the year once), „Nov. 2026 – Jan. 2027“ across years; `""` for no range.
  */
 export function formatMonthRange(range: IsoRange, locale: Locale): string {
   const months = monthsOf(range);
   if (!months) return "";
-  const from = formatMonth(months.from, locale);
-  return monthNumber(months.from) === monthNumber(months.to)
-    ? from
-    : `${from} – ${formatMonth(months.to, locale)}`;
+  const to = formatMonth(months.to, locale);
+  if (monthNumber(months.from) === monthNumber(months.to)) return to;
+  // The year once only when the first month comes first in it: a start written without a year is
+  // read as the latest such month up to the end, so „Nov. – Sept. 2026“ would mean Nov. 2025.
+  const from =
+    months.from.year === months.to.year && months.from.month < months.to.month
+      ? monthNames(locale)[months.from.month]
+      : formatMonth(months.from, locale);
+  return `${from} – ${to}`;
 }
 
 /** „Nov. 2026“, in English "Nov 2026": what a field of one month shows as its example. */
@@ -135,7 +140,7 @@ export function exampleMonth(locale: Locale): string {
 
 /** „Sept. – Nov. 2026“, in English "Sep – Nov 2026": the short way a range of months is typed. */
 export function exampleMonthRange(locale: Locale): string {
-  return `${monthNames(locale)[8]} – ${exampleMonth(locale)}`;
+  return formatMonthRange({ from: "2026-09-01", to: "2026-11-30" }, locale);
 }
 
 // --- reading --------------------------------------------------------------------------------------
