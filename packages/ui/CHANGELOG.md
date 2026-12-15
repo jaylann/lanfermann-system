@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.21.0](https://github.com/jaylann/lanfermann-system/compare/v0.20.0...v0.21.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** add a table layout to DatabaseView ([#284](https://github.com/jaylann/lanfermann-system/issues/284)) ([2a2b308](https://github.com/jaylann/lanfermann-system/commit/2a2b308a50ea4297758c18f2ae17fdd952007433)), closes [#251](https://github.com/jaylann/lanfermann-system/issues/251) [#262](https://github.com/jaylann/lanfermann-system/issues/262)
+* **ui:** add and edit DatabaseView views in the browser ([#293](https://github.com/jaylann/lanfermann-system/issues/293)) ([c3f7f5d](https://github.com/jaylann/lanfermann-system/commit/c3f7f5de2eae9b1ad779573ff77b55eb04025152)), closes [#258](https://github.com/jaylann/lanfermann-system/issues/258)
+* **ui:** fill option chips with their hue (design rule change) ([#267](https://github.com/jaylann/lanfermann-system/issues/267)) ([c2518da](https://github.com/jaylann/lanfermann-system/commit/c2518daba213a7070db8e5d90f61a520ac1e8766)), closes [#253](https://github.com/jaylann/lanfermann-system/issues/253)
+* **ui:** fit a FileTile's frame to its picture, or a grid to one shape ([#287](https://github.com/jaylann/lanfermann-system/issues/287)) ([b1cb6e3](https://github.com/jaylann/lanfermann-system/commit/b1cb6e354e9e9aa63c3369064208d1915e7bda9f)), closes [#283](https://github.com/jaylann/lanfermann-system/issues/283)
+* **ui:** give every DatabaseView property an icon in its menus and the details ([#266](https://github.com/jaylann/lanfermann-system/issues/266)) ([1308fd1](https://github.com/jaylann/lanfermann-system/commit/1308fd1da6a3b0133da8dedd1c0d9f957a0ebc13)), closes [#254](https://github.com/jaylann/lanfermann-system/issues/254)
+* **ui:** give IconTile a raised variant ([#281](https://github.com/jaylann/lanfermann-system/issues/281)) ([c7bbdcd](https://github.com/jaylann/lanfermann-system/commit/c7bbdcdac68cfc64a623c8ae16ca32e5e4c08fbb)), closes [#275](https://github.com/jaylann/lanfermann-system/issues/275)
+* **ui:** join step arrows to a DateRangeField ([#289](https://github.com/jaylann/lanfermann-system/issues/289)) ([52bb587](https://github.com/jaylann/lanfermann-system/commit/52bb587447367d55aae89c8563c38227ce65ddd7)), closes [#282](https://github.com/jaylann/lanfermann-system/issues/282)
+* **ui:** let a DatabaseView item carry its title's language ([#294](https://github.com/jaylann/lanfermann-system/issues/294)) ([f079fe3](https://github.com/jaylann/lanfermann-system/commit/f079fe3e03844eda1649e5909e595a4738d526ae)), closes [#270](https://github.com/jaylann/lanfermann-system/issues/270)
+* **ui:** let a DateRangeField pick whole months or offer its presets alone ([#278](https://github.com/jaylann/lanfermann-system/issues/278)) ([27c3aea](https://github.com/jaylann/lanfermann-system/commit/27c3aea799255604eeadb48acb0025a70e38f652)), closes [#271](https://github.com/jaylann/lanfermann-system/issues/271)
+* **ui:** let a SectionSelect group, scroll and show logo marks and row details ([#274](https://github.com/jaylann/lanfermann-system/issues/274)) ([979ad68](https://github.com/jaylann/lanfermann-system/commit/979ad684fc462f1bbad97adfe86d8d18fb637e86)), closes [#272](https://github.com/jaylann/lanfermann-system/issues/272) [#276](https://github.com/jaylann/lanfermann-system/issues/276)
+* **ui:** mark unread records and add page row actions to DatabaseView ([#292](https://github.com/jaylann/lanfermann-system/issues/292)) ([99bca1c](https://github.com/jaylann/lanfermann-system/commit/99bca1c78d26f8fc2d9386ad8173823f0acc4034)), closes [#259](https://github.com/jaylann/lanfermann-system/issues/259)
+* **ui:** place drag previews and drop outlines with drag-layer and drop-layer ([#280](https://github.com/jaylann/lanfermann-system/issues/280)) ([9c48cbb](https://github.com/jaylann/lanfermann-system/commit/9c48cbbcb6135703bed2fe24ee992593b9b7a794)), closes [#273](https://github.com/jaylann/lanfermann-system/issues/273)
+* **ui:** search a DatabaseView from a SearchDock with F and / ([#285](https://github.com/jaylann/lanfermann-system/issues/285)) ([56f5e63](https://github.com/jaylann/lanfermann-system/commit/56f5e633ded9e7e5a19205ebd60048968a43c15a)), closes [#255](https://github.com/jaylann/lanfermann-system/issues/255)
+* **ui:** show file pictures in search dock suggestions, add FileTile selectable ([#231](https://github.com/jaylann/lanfermann-system/issues/231)) ([9e97ba1](https://github.com/jaylann/lanfermann-system/commit/9e97ba1bf929dc60005c7d00e0a5c078c3bd7935))
+
+
+### Bug Fixes
+
+* **ui:** join a field to a ButtonGroup only where it is asked for ([#291](https://github.com/jaylann/lanfermann-system/issues/291)) ([0046001](https://github.com/jaylann/lanfermann-system/commit/004600123d4a535b70ddafd5e2c6241c685e20cb)), closes [#282](https://github.com/jaylann/lanfermann-system/issues/282)
+* **ui:** keep a Scene's still picture the same from run to run ([#269](https://github.com/jaylann/lanfermann-system/issues/269)) ([5636d02](https://github.com/jaylann/lanfermann-system/commit/5636d023975193cd67fff4204c2d940773027d2a)), closes [#268](https://github.com/jaylann/lanfermann-system/issues/268)
+* **ui:** keep a StoredSecretField's focus on a quick press of Ersetzen ([#286](https://github.com/jaylann/lanfermann-system/issues/286)) ([5916240](https://github.com/jaylann/lanfermann-system/commit/5916240af52e4dadb3ef7ddb39bbbfa839a5dad1))
+* **ui:** open the pressed menu of a DatabaseView while another is open ([#265](https://github.com/jaylann/lanfermann-system/issues/265)) ([4d23d6d](https://github.com/jaylann/lanfermann-system/commit/4d23d6da2674c2a6c8b676d5f6faeceaaaa2e260)), closes [#256](https://github.com/jaylann/lanfermann-system/issues/256)
+* **ui:** pin a DatabaseView row's Open key to the title cell's end edge ([#264](https://github.com/jaylann/lanfermann-system/issues/264)) ([7e351d4](https://github.com/jaylann/lanfermann-system/commit/7e351d49db83d432517b26b4ee189ed4748bb768)), closes [#252](https://github.com/jaylann/lanfermann-system/issues/252)
+
 ## [0.20.0](https://github.com/jaylann/lanfermann-system/compare/v0.19.1...v0.20.0) (2026-12-13)
 
 

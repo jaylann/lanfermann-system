@@ -34,11 +34,11 @@ function lazyDependencies(): string[] {
 const config: StorybookConfig = {
   framework: { name: "@storybook/react-vite", options: {} },
   stories: ["../stories/**/*.stories.tsx", "../src/**/*.stories.tsx"],
+  storySorts: [{ order: ["Foundations", "Components", "Slides", "Patterns", "Lab"] }],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
   // The kit's favicon for the workshop's own tab.
   staticDirs: ["../brand"],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
-  typescript: { reactDocgen: "react-docgen" },
   async viteFinal(viteConfig) {
     const { mergeConfig } = await import("vite");
     const { default: tailwindcss } = await import("@tailwindcss/vite");
