@@ -329,16 +329,23 @@ describe("ground tokens", () => {
   // resolved on `:root`, so a `<Ground mode="dark">` on a light page keeps the light colour.
   // A hand-written read takes the ground's token instead: `var(--lf-ground)`.
   it("no source reads a --color-* alias by hand", () => {
-    const src = new URL("..", import.meta.url);
-    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
-      (file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file),
+    // The library and the workshop's own stories: a page copies its colours from either.
+    const roots = [new URL("../", import.meta.url), new URL("../../stories/", import.meta.url)];
+    const files = roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file))
+        .map((file) => new URL(file, root)),
     );
     expect(files.length).toBeGreaterThan(100);
-    const reads = files.flatMap((file) =>
-      readFileSync(new URL(file, src), "utf8")
+    const reads = files.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      if (!text.includes("(--color-")) return [];
+      return text
         .split("\n")
-        .flatMap((line, index) => (line.includes("(--color-") ? [`${file}:${index + 1}`] : [])),
-    );
+        .flatMap((line, index) =>
+          line.includes("(--color-") ? [`${file.pathname}:${index + 1}`] : [],
+        );
+    });
     expect(reads).toEqual([]);
   });
 

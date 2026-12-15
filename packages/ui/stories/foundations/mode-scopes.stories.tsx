@@ -123,8 +123,8 @@ export const NestedGrounds: Story = {
 
 /**
  * Parts that set a colour of their own, in a dark region of a light page: the slider's thumb on
- * its fill, the group's hovered and pressed key, and a menu's chosen row under the pointer take
- * the dark ground's colours.
+ * its fill, the group's hovered and pressed key (the `states` capture) and a menu's chosen row
+ * take the dark ground's colours.
  */
 export const PartsInADarkScope: Story = {
   parameters: {
