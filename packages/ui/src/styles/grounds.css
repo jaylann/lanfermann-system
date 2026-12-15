@@ -274,9 +274,9 @@
   --lf-on-key: #13121c;
   --lf-accent-hover: #b6b2fe;
   --lf-accent-pressed: #9590ee;
-  /* The "you are here" wash: as far off the page as light's, with half the violet, so three
-     chosen rows do not become the loudest thing on the screen. */
-  --lf-tint: #2e2b4f;
+  /* The "you are here" wash: the dark page's first one, twice as loud as light's, so a chosen
+     row is found at a glance (Justin, 2026-12-15, after a calmer one from 2026-11-22). */
+  --lf-tint: #302a5c;
   --lf-hairline: rgb(255 255 255 / 0.12);
   --lf-hover: rgb(255 255 255 / 0.07);
   --lf-scrim: rgb(12 10 22 / 0.5);
@@ -336,7 +336,7 @@
   --lf-on-key: #13121c;
   --lf-accent-hover: #b6b2fe;
   --lf-accent-pressed: #9590ee;
-  --lf-tint: #2d2a4b;
+  --lf-tint: #2e2959;
   --lf-hairline: rgb(255 255 255 / 0.14);
   --lf-hover: rgb(255 255 255 / 0.08);
   --lf-scrim: rgb(12 10 22 / 0.5);
