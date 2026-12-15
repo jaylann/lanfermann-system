@@ -1,16 +1,20 @@
 "use client";
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { mergeClassName } from "@/lib/cn";
+import { mergeRefs } from "@/lib/merge-refs";
+
+import { fitStatTabs } from "./stat-tabs-fit";
 
 export type StatTabsListProps = TabsPrimitive.List.Props & {
   /**
    * What the figures lay themselves out by. `window` (the default): two abreast on a phone, one
    * row from a window of 40rem. `container`: by the box around the list marked `@container`
    * (the card's content), one row from 32rem: for a card that a pane beside it can narrow while
-   * the window stays wide. Without such a box they always stand two abreast.
+   * the window stays wide. Without such a box they always stand two abreast. Either way, a row
+   * without room for its figures stands two abreast as well.
    */
   layout?: "window" | "container";
 };
@@ -23,8 +27,13 @@ export type StatTabsListProps = TabsPrimitive.List.Props & {
  *
  * Put it into `Tabs` in a `TabsList`'s place, with a `StatTab` per figure, two to five. The
  * figures share the width in equal columns; on a phone they stand two abreast and the highlight
- * travels down as well as across. Name the row („Kennzahl“). For figures that choose nothing, a
- * `StatGroup` is the part.
+ * travels down as well as across. Where the row has no room for a figure or its change on one
+ * line, as in a narrow card in a wide window, they stand two abreast too; a label may be cut
+ * short there, a figure is not. Two abreast is as narrow as it goes: where half the width is too
+ * little for a figure (a card narrower than on a phone, a figure as long as „1.234.567 €“), it
+ * still runs past its tab, so write it short („1,2 Mio. €“). Beside other content in a box as
+ * wide as what it holds, the row keeps its figures' width. Name the row („Kennzahl“). For
+ * figures that choose nothing, a `StatGroup` is the part.
  *
  * In a card whose width is not the window's (a pane beside it narrows it), mark the card's
  * content `@container` and set `layout="container"`: the figures then go by the card.
@@ -33,20 +42,70 @@ export function StatTabsList({
   layout = "window",
   className,
   children,
+  ref,
   ...props
 }: StatTabsListProps) {
+  const list = useRef<HTMLDivElement>(null);
+  const observer = useRef<ResizeObserver | null>(null);
+  const watched = useRef(new Set<Element>());
+  // One observer for the list's life. A new width, a font that arrives or a figure that grows
+  // (each figure's box is as wide as the figure) is measured in the next frame: a layout changed
+  // while the observer reports would size the list anew inside the report, which Base UI's own
+  // observer of the list cannot take ("ResizeObserver loop").
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    let frame = 0;
+    const resized = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fitStatTabs(element));
+    });
+    resized.observe(element);
+    observer.current = resized;
+    const seen = watched.current;
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+      observer.current = null;
+      seen.clear();
+    };
+  }, []);
+  // Measured after every render, before it is painted, so a render does not show a figure past
+  // its tab where two abreast has room for it; the figures it brought are watched from now on. Until the script runs, a list
+  // drawn on the server stands as its classes say.
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    fitStatTabs(element);
+    const resized = observer.current;
+    if (!resized) return;
+    const values = new Set(element.querySelectorAll('[data-slot="stat-tab-value"]'));
+    for (const value of values) {
+      if (watched.current.has(value)) continue;
+      resized.observe(value);
+      watched.current.add(value);
+    }
+    for (const value of watched.current) {
+      if (values.has(value)) continue;
+      resized.unobserve(value);
+      watched.current.delete(value);
+    }
+  });
   return (
     <TabsPrimitive.List
+      ref={mergeRefs(list, ref)}
       data-slot="stat-tabs-list"
       className={mergeClassName(
         [
           // `isolate` lets the highlight sit behind the tabs without leaving the list.
-          "relative isolate grid grid-cols-2 gap-1",
+          "group/stat-tabs relative isolate grid grid-cols-2 gap-1",
           layout === "window"
             ? "sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
             : // The nearest `@container`, not the list itself: a list that measured itself
               // could no longer take its figures' width beside something else.
               "@lg:auto-cols-fr @lg:grid-flow-col @lg:grid-cols-none",
+          // A row without room for its figures (`stat-tabs-fit.ts`), in either layout.
+          "data-squeezed:grid-flow-row data-squeezed:grid-cols-2",
         ],
         className,
       )}
@@ -102,15 +161,17 @@ export function StatTab({ label, change, className, children, ...props }: StatTa
       </span>
       <span
         data-slot="stat-tab-value"
-        className="col-start-2 text-xl font-medium whitespace-nowrap text-fg tabular-nums group-data-disabled:text-on-disabled"
+        // As wide as the figure, not its column: the list watches it grow (`stat-tabs-fit.ts`).
+        className="col-start-2 justify-self-start text-xl font-medium whitespace-nowrap text-fg tabular-nums group-data-disabled:text-on-disabled"
       >
         {children}
       </span>
       {change !== undefined && change !== null && (
         <span
           data-slot="stat-tab-change"
-          // A figure that takes no press says nothing in colour either.
-          className="col-start-2 flex min-w-0 text-sm text-fg-muted group-data-disabled:**:text-on-disabled"
+          // A figure that takes no press says nothing in colour either. While the list measures
+          // its row, the change stands on one line.
+          className="col-start-2 flex min-w-0 text-sm text-fg-muted group-data-disabled:**:text-on-disabled group-data-measuring/stat-tabs:w-max"
         >
           {change}
         </span>

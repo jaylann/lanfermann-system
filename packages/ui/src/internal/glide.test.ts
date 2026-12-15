@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { movesBetween, placesChange } from "./glide";
+import { laidWidth, movesBetween, placesChange } from "./glide";
 
 const at = (entries: [string, number, number][]) =>
   new Map(entries.map(([key, x, y]) => [key, { x, y }]));
@@ -76,5 +76,28 @@ describe("placesChange", () => {
     expect(placesChange([place("b", true)], { leaving: true })).not.toBe(
       placesChange([place("-b")], { leaving: true }),
     );
+  });
+});
+
+describe("laidWidth", () => {
+  const style = (width: string, boxSizing: string) => ({
+    width,
+    boxSizing,
+    paddingLeft: "10px",
+    paddingRight: "10.5px",
+    borderLeftWidth: "1px",
+    borderRightWidth: "0.8px",
+  });
+
+  it("is the computed width of a border box, to the fraction", () => {
+    expect(laidWidth(style("873.25px", "border-box"))).toBe(873.25);
+  });
+
+  it("adds padding and borders to the width of a content box", () => {
+    expect(laidWidth(style("873.25px", "content-box"))).toBeCloseTo(895.55);
+  });
+
+  it("is not a number where the box has no width", () => {
+    expect(laidWidth(style("auto", "border-box"))).toBeNaN();
   });
 });

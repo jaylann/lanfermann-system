@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 
+import { ColumnMove, tracksOf } from "@/internal/column-move";
 import {
   Glide,
   GlideFrame,
@@ -25,6 +26,7 @@ import {
   useLeaveWhenFaded,
 } from "@/internal/glide";
 import { placeProps, useLive, usePresence } from "@/internal/presence";
+import { useWidthChange } from "@/internal/width-change";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 import { useLocale } from "@/locale/locale";
@@ -43,11 +45,7 @@ type Named =
  * per track, `176px 176px 176px`). Never less than one.
  */
 export function columnsOf(template: string): number {
-  const tracks = template
-    .trim()
-    .split(/\s+/)
-    .filter((track) => track && track !== "none");
-  return Math.max(1, tracks.length);
+  return tracksOf(template).count;
 }
 
 export type FileGridProps = Omit<ComponentProps<"div">, "aria-label" | "aria-labelledby"> &
@@ -90,6 +88,12 @@ export type FileGridProps = Omit<ComponentProps<"div">, "aria-label" | "aria-lab
  * places at once and only the fades remain. The grid's own height changes at once: put it in a
  * `Grow` where what stands below should be pushed.
  *
+ * Beside a `DetailPane` that opens or closes, the grid knows before the pane's column moves how
+ * many columns it will end up with. Where that changes, every tile travels once, in step with the
+ * pane's edge and on its spring, from where it stands to its new row and column, and the grid's
+ * foot comes along with them: nothing leaps a row on the way, and a tile that changes size does
+ * so in one direction only.
+ *
  * For assistive tech it is a grid whose rows are the tiles. Choosing and moving through it with
  * the keyboard come from `useSelection`: spread its container props on the grid. Name it with
  * `aria-label` („Dateien in blogs/building-gbar“).
@@ -126,7 +130,10 @@ function LoadedFileGrid({
   // grid.
   useImperativeHandle(ref, () => box.current!, []);
   const live = useLive();
+  // Beside a pane that opens, the tiles move to their new rows in one movement with its edge.
   const [glide] = useState(() => new Glide(box));
+  const [move] = useState(() => new ColumnMove(box, glide));
+  useWidthChange((change) => move.start(change));
   const [columns, setColumns] = useState<number>();
   const report = useRef(onColumnsChange);
   useEffect(() => {

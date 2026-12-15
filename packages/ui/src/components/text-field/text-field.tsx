@@ -79,7 +79,8 @@ export type TextFieldProps = {
    * `stacked` (the default): the label above, the input as wide as the field. `inline`: label
    * and input on one row, the input at the end at a width of its own, as `SelectField`'s inline
    * rows; help and error stay under the row. Where the row is too narrow for both, the input
-   * goes under the label.
+   * goes under the label. The rows of one card go into a `FieldRowGroup`, which lines up their
+   * controls and puts them under their labels all at once.
    */
   layout?: FieldLayout;
   /**

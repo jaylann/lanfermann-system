@@ -36,9 +36,9 @@ export function movesBetween(before: Positions, after: Positions): Move[] {
 
 /** How a part glides, and how it fades on `leave` where it goes. */
 const glideAndLeave = [
-  "[transition:opacity_var(--transition-duration-spring-settle)_var(--ease-spring-settle),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
+  "[transition:opacity_var(--transition-duration-spring-settle)_var(--ease-spring-settle),translate_var(--glide-duration,var(--transition-duration-spring-glide))_var(--glide-ease,var(--ease-spring-glide))]",
   "data-leaving:opacity-0",
-  "data-leaving:[transition:opacity_var(--transition-duration-spring-leave)_var(--ease-spring-leave),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
+  "data-leaving:[transition:opacity_var(--transition-duration-spring-leave)_var(--ease-spring-leave),translate_var(--glide-duration,var(--transition-duration-spring-glide))_var(--glide-ease,var(--ease-spring-glide))]",
 ].join(" ");
 
 /**
@@ -47,6 +47,10 @@ const glideAndLeave = [
  * when it carries `data-joining`, so what React merely moves does not fade in again), fades on
  * `leave` where it goes, and glides to a new place on `glide`, without bounce or scale. Opacity
  * comes first in the list: while a part is being put back, only it keeps its transition.
+ *
+ * A box that moves its parts with something else for a while sets the glide's curve on itself:
+ * `--glide-duration` and `--glide-ease` (a `FileGrid` whose columns change while a pane beside
+ * it opens moves them on the pane's spring, `ColumnMove`).
  */
 export const glidePlace = `${glideAndLeave} in-data-live:data-joining:starting:opacity-0`;
 
@@ -178,22 +182,9 @@ export class Glide {
     });
   }
 
-  private where(parts: readonly HTMLElement[]) {
-    const origin = this.box.current?.getBoundingClientRect();
-    const seen = new Map<string, { x: number; y: number; width: number; height: number }>();
-    if (!origin) return seen;
-    for (const part of parts) {
-      const key = part.dataset.glide;
-      if (!key) continue;
-      const box = part.getBoundingClientRect();
-      seen.set(key, {
-        x: box.left - origin.left,
-        y: box.top - origin.top,
-        width: box.width,
-        height: box.height,
-      });
-    }
-    return seen;
+  private where(parts: readonly HTMLElement[]): Seen {
+    const box = this.box.current;
+    return box ? seenIn(box, parts) : new Map<string, SeenPart>();
   }
 
   /** Where every part is seen now. Called before a change is written into the page. */
@@ -240,12 +231,10 @@ export class Glide {
       if (!this.freed.delete(part)) continue;
       for (const property of FREED) part.style.removeProperty(property);
     }
-    // What was seen is in the window's pixels; a length in the page is in the box's own, which
-    // a CSS `zoom` around it enlarges. Divided by the zoom, a part is put back where it was seen.
-    const box = this.box.current;
-    const drawn =
-      box && box.offsetWidth > 0 ? box.getBoundingClientRect().width / box.offsetWidth : 1;
-    const zoom = drawn > 0 ? drawn : 1;
+    // What was seen is in the window's pixels; a length in the page is in the box's own, which a
+    // CSS `zoom` or a scale around it enlarges. Divided by that, a part is put back where it was
+    // seen.
+    const zoom = this.box.current ? zoomOf(this.box.current) : 1;
     this.free(freeing, seen, zoom);
     this.hold();
     if (glides) {
@@ -320,6 +309,68 @@ export class Glide {
       delete box.dataset.glideFreed;
     }
   }
+}
+
+/** Where a part is seen, and how large (`seenIn`). */
+type SeenPart = { x: number; y: number; width: number; height: number };
+
+/** Where each part is seen, by its key. */
+type Seen = Map<string, SeenPart>;
+
+/**
+ * Where each part is seen, by its `data-glide` key: its corner relative to the box, in the
+ * window's pixels, a transform that is still running included, and its size there (what a part
+ * that frees its place keeps while it leaves).
+ */
+export function seenIn(box: HTMLElement, parts: readonly HTMLElement[]): Seen {
+  const origin = box.getBoundingClientRect();
+  const seen = new Map<string, SeenPart>();
+  for (const part of parts) {
+    const key = part.dataset.glide;
+    if (!key) continue;
+    const drawn = part.getBoundingClientRect();
+    seen.set(key, {
+      x: drawn.left - origin.left,
+      y: drawn.top - origin.top,
+      width: drawn.width,
+      height: drawn.height,
+    });
+  }
+  return seen;
+}
+
+/** The computed style a box's laid-out width is read from. */
+type WidthStyle = Pick<
+  CSSStyleDeclaration,
+  "width" | "boxSizing" | "paddingLeft" | "paddingRight" | "borderLeftWidth" | "borderRightWidth"
+>;
+
+/**
+ * How wide a box is laid out, border to border, in its own CSS pixels and to the fraction (an
+ * `offsetWidth` is rounded to whole pixels): its computed width, with padding and borders where
+ * that is the content's. Not a number where it has none (`auto` on a box that is not drawn).
+ */
+export function laidWidth(style: WidthStyle): number {
+  const width = Number.parseFloat(style.width);
+  if (style.boxSizing === "border-box") return width;
+  const around = [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ].reduce((sum, length) => sum + (Number.parseFloat(length) || 0), 0);
+  return width + around;
+}
+
+/**
+ * How much larger a box is drawn than it is laid out: a CSS `zoom` around it times any
+ * `transform: scale` of what holds it (a popup scaling in, a scaled preview). A translate is in
+ * the box's own pixels, what is seen in the window's; divided by this, a part is put back where
+ * it was seen. One where the box is not drawn.
+ */
+export function zoomOf(box: HTMLElement): number {
+  const ratio = box.getBoundingClientRect().width / laidWidth(getComputedStyle(box));
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
 }
 
 type GlideFrameProps = {
