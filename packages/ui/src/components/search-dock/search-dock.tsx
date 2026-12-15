@@ -725,7 +725,13 @@ export function SearchDock({
           data-theme={ground}
           data-open={showPill ? "" : undefined}
           inert={!showPill}
-          className="pointer-events-auto dock-motion relative flex h-9 max-w-full items-center justify-self-center rounded-full bg-raised depth-dock text-sm text-fg"
+          className={cn(
+            "pointer-events-auto dock-motion relative flex h-9 max-w-full items-center justify-self-center rounded-full bg-raised depth-dock text-sm text-fg",
+            // The face's keyboard focus is shown by the whole pill: one ring along its outline,
+            // round at both ends. The face's own box ends square where the cross begins
+            // (Justin, 2026-12-16, #345). The cross keeps a ring of its own.
+            "has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-2 has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-offset-2 has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-accent",
+          )}
         >
           <button
             type="button"
@@ -737,7 +743,9 @@ export function SearchDock({
             className={cn(
               "group/pill touch-target relative flex h-full min-w-0 items-center gap-2 pr-1.5 pl-3.5 font-medium",
               "rounded-l-full",
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+              // No ring of its own: the pill draws it, as a real outline. A zero width, since
+              // `outline-hidden` would leave a second, square ring here in forced colours.
+              "focus-visible:outline-0",
             )}
           >
             <Icon
