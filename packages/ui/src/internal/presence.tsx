@@ -124,16 +124,3 @@ export function placeProps(place: Place<unknown>, left: (key: string) => void) {
     onTransitionCancel: ended,
   };
 }
-
-/**
- * A place in a row: a grid of one column that opens from nothing and closes to nothing. What
- * stands in it keeps its size all the while; only its place changes, which moves its
- * neighbours. The row's gap is the variable `--chip-gap`, because a place that closes has to
- * take its gap with it. What stands inside has faded before the place closes (the delay), so it
- * is never seen under a neighbour.
- */
-export const placeInRow = [
-  "inline-grid grid-cols-[1fr] transition-[grid-template-columns,margin] spring-settle",
-  "in-data-live:starting:-mr-(--chip-gap) in-data-live:starting:grid-cols-[0fr]",
-  "data-leaving:-mr-(--chip-gap) data-leaving:grid-cols-[0fr] data-leaving:delay-75",
-].join(" ");

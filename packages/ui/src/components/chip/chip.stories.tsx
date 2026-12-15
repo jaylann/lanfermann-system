@@ -33,13 +33,28 @@ type Story = StoryObj<typeof meta>;
 
 const waiting = ["Über 1.000 €", "Mit Anhang", "Von mir"];
 
-/** The filters on a list of quotes, kept in state: each can be taken away, more can join. */
+/**
+ * The filters on a list of quotes, kept in state: each can be taken away, more can join. The
+ * key that adds one stands before them, and the row takes the rest of the line: only the chips
+ * glide, so a key after the row would jump, and a row beside the key that outgrew its line
+ * would drop under it as a whole. Its first line stands level with the key, also once it takes
+ * more lines.
+ */
 function Filters({ variant }: Pick<ChipProps, "variant">) {
   const [filters, setFilters] = useState(["Offen", "Schreinerei Huber", "Seit Oktober"]);
   const next = waiting.find((filter) => !filters.includes(filter));
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <ChipGroup aria-label="Filter">
+    <div className="flex flex-wrap items-start gap-1.5">
+      <Button
+        size="sm"
+        variant="quiet"
+        disabled={!next}
+        onClick={() => next && setFilters((all) => [...all, next])}
+      >
+        <Icon icon={FilterIcon} size={14} />
+        Filter hinzufügen
+      </Button>
+      <ChipGroup aria-label="Filter" className="flex-1 py-[calc((var(--control-sm)-1.375rem)/2)]">
         {filters.map((filter) => (
           <Chip
             key={filter}
@@ -50,22 +65,13 @@ function Filters({ variant }: Pick<ChipProps, "variant">) {
           </Chip>
         ))}
       </ChipGroup>
-      <Button
-        size="sm"
-        variant="quiet"
-        disabled={!next}
-        onClick={() => next && setFilters((all) => [...all, next])}
-      >
-        <Icon icon={FilterIcon} size={14} />
-        Filter hinzufügen
-      </Button>
     </div>
   );
 }
 
 /**
- * Chips that can be taken away. Press the cross of one: it fades and the row closes its place.
- * Add one: it opens its place and seats in.
+ * Chips that can be taken away. Press the cross of one: it fades where it stands and the chip
+ * after it glides into its place. Add one: it takes its place at the end and seats in.
  */
 export const Default: Story = {
   parameters: {
@@ -82,6 +88,87 @@ export const Default: Story = {
     },
   },
   render: () => <Filters />,
+};
+
+/** Every keyword a quote may carry, in the order the row keeps them: the alphabet's. */
+const keywords = [
+  "Angebot",
+  "Bäckerei",
+  "Dringend",
+  "Elektro",
+  "Mahnung",
+  "Rechnung",
+  "Rückfrage",
+  "Schreinerei",
+  "Stammkunde",
+];
+
+/**
+ * The keywords of a quote in a narrow column, three lines of them. The key adds the one taken
+ * away last (or „Angebot“), back in its place in the alphabet.
+ */
+function Keywords() {
+  const [shown, setShown] = useState(keywords.slice(1));
+  const [taken, setTaken] = useState<string[]>(["Angebot"]);
+  const next = taken[0];
+  return (
+    <div className="flex w-72 flex-col items-start gap-3">
+      <Button
+        size="sm"
+        variant="quiet"
+        disabled={!next}
+        onClick={() => {
+          if (!next) return;
+          setTaken((all) => all.slice(1));
+          setShown((all) => keywords.filter((word) => word === next || all.includes(word)));
+        }}
+      >
+        <Icon icon={FilterIcon} size={14} />
+        Schlagwort hinzufügen
+      </Button>
+      <ChipGroup aria-label="Schlagwörter">
+        {shown.map((word) => (
+          <Chip
+            key={word}
+            onRemove={() => {
+              setShown((all) => all.filter((entry) => entry !== word));
+              setTaken((all) => [word, ...all.filter((entry) => entry !== word)]);
+            }}
+          >
+            {word}
+          </Chip>
+        ))}
+      </ChipGroup>
+    </div>
+  );
+}
+
+const removeKey = (place: number) =>
+  `[data-slot="chip-place"]:nth-child(${place}) [data-slot="chip-remove"]`;
+
+/**
+ * Chips over three lines. Take one away and its place is gone at once: the chips after it
+ * glide on, the first of a line up into the line above. Add one and those after it glide
+ * aside, the last of a line down into the next.
+ */
+export const Wrapping: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 360, height: 190 },
+      target: '[data-slot="chip-remove"]',
+      motion: [
+        { name: "leave", click: removeKey(2), frames: 10 },
+        { name: "leave-line-end", click: removeKey(3), frames: 10 },
+        { name: "join", click: '[data-slot="button"]', frames: 10 },
+        // Two taken away within 100ms, and one taken while the row still glides.
+        { name: "twice", click: removeKey(2), then: { click: removeKey(3), at: 80 }, frames: 12 },
+        { name: "mid-glide", click: removeKey(2), then: { click: removeKey(4), at: 200 } },
+        // Taken away and added back while it still fades: it turns round where it stands.
+        { name: "back", click: removeKey(2), then: { click: '[data-slot="button"]', at: 90 } },
+      ],
+    },
+  },
+  render: () => <Keywords />,
 };
 
 /** Without a key: something that was chosen and is only shown, with or without a symbol. */
@@ -157,8 +244,10 @@ export const Keyboard: Story = {
   play: async ({ canvas, userEvent, step }) => {
     const list = canvas.getByRole("list", { name: "Filter" });
 
-    await step("each cross is named after its chip", async () => {
+    await step("the key that adds comes first, then each cross, named after its chip", async () => {
       await expect(canvas.getAllByRole("listitem")).toHaveLength(3);
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Filter hinzufügen" })).toHaveFocus();
       await userEvent.tab();
       await expect(canvas.getByRole("button", { name: "Offen Entfernen" })).toHaveFocus();
       await userEvent.tab();
