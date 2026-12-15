@@ -10,8 +10,8 @@
  *
  * A place that joins (999 becomes 1.000) opens from nothing as it fades in; one that leaves
  * fades first, then closes, so what stands beside the number is pushed aside instead of jumping.
- * This is the one width that moves in the kit besides a chip's place (`ChipGroup`): it moves
- * the text after the number, which a transform could not.
+ * This is the one width in a line of text that moves in the kit (a row of chips glides its chips
+ * by transform instead): it moves the text after the number, which a transform could not.
  */
 @property --roll {
   syntax: "<number>";

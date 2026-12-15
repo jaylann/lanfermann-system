@@ -78,7 +78,9 @@ export type SelectFieldProps = {
    * `stacked` (the default): the label above, the trigger as wide as the field. `inline`: the
    * label and the trigger on one row, the trigger at the end at a width of its own, for a list
    * of settings or the few choices of a triage; help and error stay under the row. Where the
-   * row is too narrow for both (a phone, a long label), the trigger goes under the label.
+   * row is too narrow for both (a phone, a long label), the trigger goes under the label. The
+   * rows of one card go into a `FieldRowGroup`, which lines up their controls and puts them under
+   * their labels all at once.
    */
   layout?: FieldLayout;
   /**

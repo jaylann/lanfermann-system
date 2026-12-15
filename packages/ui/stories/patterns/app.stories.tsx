@@ -423,17 +423,9 @@ function Board({ state = "list", ticked = [], narrow = false }: BoardProps) {
             </PageHeaderActions>
           </PageHeader>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ChipGroup aria-label="Filter">
-              {filters.map((filter) => (
-                <Chip
-                  key={filter}
-                  onRemove={() => setFilters((now) => now.filter((each) => each !== filter))}
-                >
-                  {filter}
-                </Chip>
-              ))}
-            </ChipGroup>
+          {/* The key that adds a filter stands before the chips, which take the rest of the
+              line, their first line level with the key: only they glide. */}
+          <div className="flex flex-wrap items-start gap-1.5">
             <Button
               size="sm"
               variant="quiet"
@@ -443,6 +435,19 @@ function Board({ state = "list", ticked = [], narrow = false }: BoardProps) {
               <Icon icon={FilterIcon} size={14} />
               Filter hinzufügen
             </Button>
+            <ChipGroup
+              aria-label="Filter"
+              className="flex-1 py-[calc((var(--control-sm)-1.375rem)/2)]"
+            >
+              {filters.map((filter) => (
+                <Chip
+                  key={filter}
+                  onRemove={() => setFilters((now) => now.filter((each) => each !== filter))}
+                >
+                  {filter}
+                </Chip>
+              ))}
+            </ChipGroup>
           </div>
 
           <Loaded ready={state !== "loading"} skeleton={<RowsOnTheirWay narrow={narrow} />}>

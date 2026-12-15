@@ -46,6 +46,30 @@ export const Open: Story = {
   ),
 };
 
+/**
+ * Two filters in the field. Take the first away: it fades where it stood, and the other and the
+ * words glide into its place.
+ */
+export const Filters: Story = {
+  render: () => (
+    <QuoteList
+      defaultOpen
+      start={{ text: "", tokens: [{ key: "status", value: "offen" }, { key: "overdue" }] }}
+    />
+  ),
+  parameters: {
+    visual: {
+      motion: [
+        {
+          name: "leave",
+          click: '[data-slot="chip-place"]:nth-child(1) [data-slot="chip-remove"]',
+          frames: 8,
+        },
+      ],
+    },
+  },
+};
+
 /** The suggestions in the dock itself, which grows upward from its field (`attached`). */
 export const Attached: Story = {
   render: () => (
