@@ -72,8 +72,18 @@ export function firstShown(sections: readonly DatabaseSection[], limit: number):
 }
 
 /** Whether `element` stands in the dock's place (the dock, its key), `box` being the dock. */
-function inDock(box: HTMLElement | null, element: Element): boolean {
+function inDock(box: HTMLElement | null, element: Element | null): boolean {
+  if (!element) return false;
   return box?.closest('[data-slot="search-dock-place"]')?.contains(element) ?? false;
+}
+
+/** The face of the pill the dock leaves (`box` being the dock), the key that raises it again. */
+function pillOf(box: HTMLElement | null): HTMLElement | null {
+  return (
+    box
+      ?.closest('[data-slot="search-dock-place"]')
+      ?.querySelector<HTMLElement>('[data-slot="search-dock-pill-open"]') ?? null
+  );
 }
 
 /**
@@ -113,6 +123,15 @@ export type DatabaseViewSearchDockProps = {
    * gives nothing for keeps the empty place, so every label starts at the same line.
    */
   thumb?: (item: DatabaseItem) => SearchDockThumb | undefined;
+  /**
+   * Where a search kept while the dock is closed is said, once. `pill` (the default): in the
+   * dock's own pill at the foot („„tisch“ · 7 Treffer“), which stays in sight however far the
+   * list is scrolled; its face raises the dock again and its cross clears the search. `chip`: in
+   * a chip under the toolbar („Suche: tisch“), for a view whose toolbar stays in sight (a short
+   * list, a toolbar that sticks); the dock then leaves no pill. A view without a
+   * `DatabaseViewToolbar` keeps the pill either way.
+   */
+  keptSearch?: "pill" | "chip";
   /** Open from the start, for a still picture. */
   defaultOpen?: boolean;
   className?: string;
@@ -123,9 +142,9 @@ export type DatabaseViewSearchDockProps = {
  * the toolbar: F (or `/`) raises it from anywhere, and the records filter as it is typed into,
  * the dock counting them. Where the view opens records (`onOpen`), it lists the first matches
  * as a quick finder: the arrows move through them and Enter opens one. Escape clears the search
- * and closes the dock. Closed some other way (a press elsewhere, an opened match) it keeps the
- * search, and the toolbar says so in a chip („Suche: tisch“) that raises the dock again or
- * clears it; in a view without a toolbar the dock's own pill does.
+ * and closes the dock. Closed some other way (a press elsewhere, a search, an opened match) it
+ * keeps the search and becomes its pill, which says it and raises the dock again or clears it;
+ * with `keptSearch="chip"` the toolbar says it instead, in a chip under it („Suche: tisch“).
  *
  * Put `DatabaseViewSearchKey` in the toolbar where `DatabaseViewSearch` would stand, and this
  * inside the `DatabaseView`, after the content; with a `DatabaseViewSelectionBar`, both into a
@@ -139,6 +158,7 @@ export function DatabaseViewSearchDock({
   ground,
   trigger,
   thumb,
+  keptSearch = "pill",
   defaultOpen = false,
   className,
 }: DatabaseViewSearchDockProps) {
@@ -167,22 +187,54 @@ export function DatabaseViewSearchDock({
     isOpen.current = open;
   });
 
-  // Where the keyboard was before the dock opened, by any way: its keys, its round key, the
-  // toolbar's key or chip. Escape, a search and an opened match give it back there, always from
-  // here: the dock's own memory is only set by its own ways of opening, and goes stale.
+  // The pill says a kept search where the page asks for it, or where no toolbar could.
+  const pill = keptSearch === "pill" || !host?.chipped;
+
+  // Where the keyboard was before the dock opened, by any way: its keys, its round key or pill,
+  // the toolbar's key or chip. Escape, a search and an opened match give it back there, always
+  // from here: the dock's own memory is only set by its own ways of opening, and goes stale.
   const cameFrom = useRef<HTMLElement | null>(null);
-  const giveBack = () => {
+  // The pill takes the focus once it is there again (it is inert while the dock is open).
+  const toPill = useRef(false);
+  const giveBack = (kept: boolean) => {
     const back = cameFrom.current;
     cameFrom.current = null;
-    // Raised by the toolbar's chip, which leaves as the dock opens: the toolbar's key stands in.
-    // A chip on its way out is still there, but inert: the key stands in for it as well.
-    const stand = back?.isConnected && !back.closest("[inert]") ? back : searchKeyOf(box.current);
+    if (back?.isConnected && !back.closest("[inert]")) {
+      back.focus({ preventScroll: true });
+      return;
+    }
+    // Raised from the pill (the dock's own place, so nothing was remembered), the search goes
+    // back into it: the pill it came from takes the focus.
+    if (back === null && pill && kept) {
+      toPill.current = true;
+      return;
+    }
+    // Raised by the toolbar's chip, which leaves as the dock opens, or from the pill of a
+    // search that is now cleared: the toolbar's key stands in. A chip on its way out is still
+    // there, but inert: the key stands in for it as well.
+    const stand = searchKeyOf(box.current);
     if (stand && !stand.closest("[inert]")) stand.focus({ preventScroll: true });
     else {
       const active = document.activeElement;
       if (active instanceof HTMLElement && inDock(box.current, active)) active.blur();
     }
   };
+  useLayoutEffect(() => {
+    if (open || !toPill.current) return;
+    toPill.current = false;
+    pillOf(box.current)?.focus({ preventScroll: true });
+  }, [open]);
+
+  // The pill's cross clears the search, and the pill leaves: where it had the keyboard, the
+  // toolbar's key takes it, where the search lives on (as from the chip's cross). Asked when the
+  // search is cleared, done once the dock has handed the focus to its own memory.
+  const keyAfterClear = useRef(false);
+  useLayoutEffect(() => {
+    if (!keyAfterClear.current) return;
+    keyAfterClear.current = false;
+    const key = searchKeyOf(box.current);
+    if (key && !key.closest("[inert]")) key.focus({ preventScroll: true });
+  }, [query]);
 
   // Raised by the toolbar's parts: seen and in reach in this very commit, so the focus can go
   // in within the press and a phone raises its keyboard. Reads only refs: one function for good.
@@ -195,8 +247,8 @@ export function DatabaseViewSearchDock({
   }, []);
 
   useLayoutEffect(() => {
-    setDock?.({ keys: keysId === "" ? [] : keysId.split(" "), open, raise });
-  }, [setDock, keysId, open, raise]);
+    setDock?.({ keys: keysId === "" ? [] : keysId.split(" "), open, raise, keptSearch });
+  }, [setDock, keysId, open, raise, keptSearch]);
   useLayoutEffect(() => () => setDock?.(null), [setDock]);
 
   const value = useMemo<SearchDockValue>(() => ({ text: query, tokens: [] }), [query]);
@@ -223,10 +275,14 @@ export function DatabaseViewSearchDock({
       ref={box}
       value={value}
       onValueChange={(next, { reason }) => {
+        // The pill's cross, with the keyboard on it (the dock is closed).
+        if (reason === "clear" && !open && inDock(box.current, document.activeElement)) {
+          keyAfterClear.current = true;
+        }
         setQuery(next.text);
         // One Escape clears the search and closes the dock (the dock alone would only clear).
         if (reason === "escape") {
-          giveBack();
+          giveBack(false);
           setOpen(false);
         }
       }}
@@ -238,7 +294,7 @@ export function DatabaseViewSearchDock({
         // the dock first hands it to its stale memory, which blurs the field and reports a
         // focus-out before the real reason: the memory here outlives that, and the next opening
         // writes it anew.
-        else if (reason !== "focus-out") giveBack();
+        else if (reason !== "focus-out") giveBack(reason !== "escape" && query.trim() !== "");
         setOpen(next);
       }}
       items={items}
@@ -246,9 +302,9 @@ export function DatabaseViewSearchDock({
       count={visible.length}
       busy={loading}
       shortcut={keys}
-      // The search is said once while the dock is closed: in the toolbar's chip where there is
-      // one (else in the pill), and no round key beside the toolbar's own.
-      pill={!host?.chipped}
+      // The search is said once while the dock is closed: in the pill, or in the toolbar's chip
+      // where the page asks for it (`keptSearch`); and no round key beside the toolbar's own.
+      pill={pill}
       trigger={trigger ?? (host?.keyed ? "none" : "coarse")}
       position={position}
       ground={ground}

@@ -104,10 +104,20 @@ type DemoProps = {
   thumb?: (item: DatabaseItem) => SearchDockThumb | undefined;
   /** Other records than the long list of jobs. */
   records?: DatabaseItem[];
+  /** Where a kept search is said (`DatabaseViewSearchDock`'s `keptSearch`). */
+  keptSearch?: "pill" | "chip";
 };
 
 /** A long list of jobs that searches in a dock, as a page would compose it. */
-function Demo({ query = "", open = false, selected, field, thumb, records = LONG }: DemoProps) {
+function Demo({
+  query = "",
+  open = false,
+  selected,
+  field,
+  thumb,
+  records = LONG,
+  keptSearch,
+}: DemoProps) {
   const [items, setItems] = useState(records);
   return (
     <DatabaseView
@@ -134,7 +144,7 @@ function Demo({ query = "", open = false, selected, field, thumb, records = LONG
       <DatabaseViewContent />
       {field === undefined && (
         <DockStack position="sticky">
-          <DatabaseViewSearchDock defaultOpen={open} thumb={thumb} />
+          <DatabaseViewSearchDock defaultOpen={open} thumb={thumb} keptSearch={keptSearch} />
           <DatabaseViewSelectionBar />
         </DockStack>
       )}
@@ -144,6 +154,8 @@ function Demo({ query = "", open = false, selected, field, thumb, records = LONG
 
 const dock = '[data-slot="search-dock"]';
 const searchKey = '[data-slot="database-view-search-key"]';
+const pillFace = '[data-slot="search-dock-pill-open"]';
+const pillShown = '[data-slot="search-dock-pill"][data-open]';
 
 /**
  * The dock open over a long list with „tisch“: the list shows the seven jobs that hold it, the
@@ -152,7 +164,7 @@ const searchKey = '[data-slot="database-view-search-key"]';
 export const Dock: Story = {
   parameters: {
     visual: {
-      // A match taken: the dock closes with the search kept, its words staying while it fades.
+      // A match taken: the dock closes with the search kept and becomes its pill, as one shape.
       motion: [{ name: "close", click: '[data-slot="search-dock-item"]', frames: 8 }],
     },
   },
@@ -160,17 +172,33 @@ export const Dock: Story = {
 };
 
 /**
- * Closed with the search kept: the toolbar says it once, in its chip, which raises the dock
- * again; its cross clears the search.
+ * Closed with the search kept: the dock's pill at the foot says it once, in sight wherever the
+ * list is scrolled; its face raises the dock again and its cross clears the search. The toolbar
+ * shows no chip.
  */
 export const Closed: Story = {
+  parameters: {
+    visual: {
+      target: pillFace,
+      motion: [{ name: "raise", click: pillFace, frames: 8 }],
+    },
+  },
+  render: () => <Demo query="tisch" />,
+};
+
+/**
+ * The option for a view whose toolbar stays in sight (`keptSearch="chip"`): the kept search is
+ * said in a chip under the toolbar („Suche: tisch“), whose face raises the dock again, and the
+ * dock leaves no pill.
+ */
+export const ClosedChip: Story = {
   parameters: {
     visual: {
       target: '[data-slot="database-view-search-chip-open"]',
       motion: [{ name: "raise", click: '[data-slot="database-view-search-chip"]', frames: 8 }],
     },
   },
-  render: () => <Demo query="tisch" />,
+  render: () => <Demo query="tisch" keptSearch="chip" />,
 };
 
 /** Nothing holds the words: the list says so, and the dock counts none. */
@@ -247,8 +275,9 @@ export const Narrow: Story = {
 
 /**
  * The keyboard's way, as a test: F raises the dock, typing filters the list and the count
- * follows, the arrows and Enter open a match, the chip raises it again, one Escape clears and
- * closes, `/` raises it too, and the chip's cross clears a search that was kept.
+ * follows, the arrows and Enter open a match, the search stays in the dock's pill, which raises
+ * it again and takes the search back, one Escape clears and closes, `/` raises it too, and the
+ * pill's cross clears a search that was kept.
  */
 export const Keyboard: Story = {
   render: () => <Demo />,
@@ -258,7 +287,9 @@ export const Keyboard: Story = {
     const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
     const rows = () => [...canvasElement.querySelectorAll('[data-slot="database-view-row"]')];
     const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
-    const chip = () => canvas.queryByRole("button", { name: "Suche: tisch" });
+    const pill = () => canvasElement.querySelector(pillShown);
+    const face = () => canvasElement.querySelector<HTMLElement>(pillFace)!;
+    const chip = () => canvasElement.querySelector('[data-slot="database-view-search-chip"]');
     const all = rows().length;
     // A row that holds the words, so it stays while the list is filtered.
     const row = canvasElement.querySelector<HTMLElement>('[data-key="a1"]')!;
@@ -281,34 +312,44 @@ export const Keyboard: Story = {
       await expect(canvas.getAllByRole("option")).toHaveLength(5);
     });
 
-    await step("the arrows and Enter open a match; the search stays in a chip", async () => {
+    await step("the arrows and Enter open a match; the search stays in the pill", async () => {
       await userEvent.keyboard("{ArrowDown}");
       await userEvent.keyboard("{Enter}");
       // The first match as the list shows it: „Stehtisch für die Bar“, under „Anfrage“.
       await expect(opened).toHaveBeenCalledWith("b11");
       await waitFor(() => expect(isOpen()).toBe(false));
       await waitFor(() => expect(row).toHaveFocus());
-      await expect(chip()).not.toBeNull();
+      await expect(pill()).not.toBeNull();
+      await expect(face()).toHaveAccessibleName(/tisch.*7 Treffer/);
       await expect(rows().length).toBe(7);
-      // Said once: the dock leaves no pill of its own.
-      await expect(
-        canvasElement.querySelector('[data-slot="search-dock-pill"][data-open]'),
-      ).toBeNull();
-    });
-
-    await step("the chip raises the dock again, with the search in its field", async () => {
-      await userEvent.click(chip()!);
-      await waitFor(() => expect(input).toHaveFocus());
-      await expect(input).toHaveValue("tisch");
+      // Said once: the toolbar shows no chip.
       await expect(chip()).toBeNull();
     });
 
-    await step("one Escape clears the search and closes the dock", async () => {
+    await step("the pill raises the dock again, with the search in its field", async () => {
+      await userEvent.click(face());
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("tisch");
+      await waitFor(() => expect(pill()).toBeNull());
+    });
+
+    await step("Enter on the words searches; the pill it came from takes the focus", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await expect(pill()).not.toBeNull();
+      await waitFor(() => expect(face()).toHaveFocus());
+      await expect(chip()).toBeNull();
+    });
+
+    await step("Enter on the pill raises it; one Escape clears and closes", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("tisch");
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(isOpen()).toBe(false));
       await waitFor(() => expect(rows().length).toBe(all));
-      await expect(chip()).toBeNull();
-      // The chip it was raised from is gone: the toolbar's key takes the focus.
+      await expect(pill()).toBeNull();
+      // The pill it was raised from is gone: the toolbar's key takes the focus.
       await expect(canvasElement.querySelector(searchKey)).toHaveFocus();
     });
 
@@ -320,13 +361,14 @@ export const Keyboard: Story = {
       // The focus goes to a row, as a press on one takes it.
       row.focus();
       await waitFor(() => expect(isOpen()).toBe(false));
-      await expect(chip()).not.toBeNull();
+      await expect(pill()).not.toBeNull();
+      await expect(chip()).toBeNull();
     });
 
-    await step("the chip's cross clears it; the toolbar's key takes the focus", async () => {
+    await step("the pill's cross clears it; the toolbar's key takes the focus", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Suche aufheben" }));
       await waitFor(() => expect(rows().length).toBe(all));
-      await expect(chip()).toBeNull();
+      await expect(pill()).toBeNull();
       await expect(canvasElement.querySelector(searchKey)).toHaveFocus();
     });
 
@@ -363,6 +405,87 @@ export const Keyboard: Story = {
       await waitFor(() => expect(isOpen()).toBe(false));
       await expect(key).toHaveFocus();
     });
+  },
+};
+
+/**
+ * The chip's way (`keptSearch="chip"`), as a test: a search kept while the dock is closed is said
+ * in the chip under the toolbar and nowhere else, the chip raises the dock again, one Escape
+ * clears and closes with the focus on the toolbar's key, and the chip's cross clears the search.
+ */
+export const KeyboardChip: Story = {
+  render: () => <Demo keptSearch="chip" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const canvas = within(canvasElement);
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const rows = () => [...canvasElement.querySelectorAll('[data-slot="database-view-row"]')];
+    const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+    const chip = () => canvas.queryByRole("button", { name: "Suche: tisch" });
+    const key = canvasElement.querySelector<HTMLElement>(searchKey)!;
+    const all = rows().length;
+    const row = canvasElement.querySelector<HTMLElement>('[data-key="a1"]')!;
+    row.focus();
+
+    await step(
+      "a search closed with Enter stays in the chip; the dock leaves no pill",
+      async () => {
+        await userEvent.keyboard("f");
+        await waitFor(() => expect(input).toHaveFocus());
+        await userEvent.type(input, "tisch");
+        await waitFor(() => expect(rows().length).toBe(7));
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(isOpen()).toBe(false));
+        await waitFor(() => expect(row).toHaveFocus());
+        await expect(chip()).not.toBeNull();
+        await expect(canvasElement.querySelector(pillShown)).toBeNull();
+      },
+    );
+
+    await step("the chip raises the dock again, with the search in its field", async () => {
+      await userEvent.click(chip()!);
+      await waitFor(() => expect(input).toHaveFocus());
+      await expect(input).toHaveValue("tisch");
+      await expect(chip()).toBeNull();
+    });
+
+    await step(
+      "Enter closes it into the chip again; the toolbar's key takes the focus",
+      async () => {
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(isOpen()).toBe(false));
+        // The chip it was raised from left as the dock opened: the key stands in.
+        await expect(key).toHaveFocus();
+        await expect(chip()).not.toBeNull();
+        await expect(canvasElement.querySelector(pillShown)).toBeNull();
+      },
+    );
+
+    await step("one Escape clears the search and closes the dock", async () => {
+      await userEvent.click(chip()!);
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(isOpen()).toBe(false));
+      await waitFor(() => expect(rows().length).toBe(all));
+      await expect(chip()).toBeNull();
+      await expect(key).toHaveFocus();
+    });
+
+    await step(
+      "the chip's cross clears a kept search; the toolbar's key takes the focus",
+      async () => {
+        row.focus();
+        await userEvent.keyboard("/");
+        await waitFor(() => expect(input).toHaveFocus());
+        await userEvent.type(input, "tisch");
+        row.focus();
+        await waitFor(() => expect(isOpen()).toBe(false));
+        await expect(chip()).not.toBeNull();
+        await userEvent.click(canvas.getByRole("button", { name: "Suche aufheben" }));
+        await waitFor(() => expect(rows().length).toBe(all));
+        await expect(chip()).toBeNull();
+        await expect(key).toHaveFocus();
+      },
+    );
   },
 };
 
