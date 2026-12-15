@@ -58,6 +58,10 @@ export function scrollingFlag(
  *
  * While the box scrolls, and until 600ms after its last scroll, it carries `data-scrolling`, so
  * a quiet scroll bar can show itself (`data-scroll-bar="quiet"`, scroll-fade.css).
+ *
+ * What the box shows when it first appears stands at once: an edge that is there on page load
+ * does not fade in. Two frames later it is `data-scroll-live`, and from then on an edge that
+ * comes or goes with scrolling, or with content that joins, fades.
  */
 export function useScrollEdges(
   ref: RefObject<HTMLElement | null>,
@@ -97,6 +101,13 @@ export function useScrollEdges(
       schedule();
     };
     update();
+    // The first state stands at once: the fade transitions only on a box that is
+    // `data-scroll-live` (scroll-fade.css), which it becomes once that state has been drawn.
+    // One frame is not enough, as the change and the attribute would land in one style change
+    // and the edge would still fade in; the second frame comes after the first was styled.
+    let live = requestAnimationFrame(() => {
+      live = requestAnimationFrame(() => scroller.setAttribute("data-scroll-live", ""));
+    });
     scroller.addEventListener("scroll", scrolled, { passive: true });
     // A box that stopped scrolling while it held the focus leaves the order when the focus does.
     if (focusable) scroller.addEventListener("blur", schedule);
@@ -114,6 +125,8 @@ export function useScrollEdges(
     joined.observe(scroller, { childList: true });
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(live);
+      scroller.removeAttribute("data-scroll-live");
       scrolling.stop();
       scroller.removeEventListener("scroll", scrolled);
       scroller.removeEventListener("blur", schedule);
