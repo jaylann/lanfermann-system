@@ -4,6 +4,7 @@ import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar, CardContent } from "@/components/card/card";
+import { FieldRowGroup } from "@/components/field/field";
 import { Form } from "@/components/form/form";
 import { Heading } from "@/components/heading/heading";
 import { SelectField } from "@/components/select-field/select-field";
@@ -153,8 +154,8 @@ export const BesideASelect: Story = {
 };
 
 /**
- * Inline, as a row of settings: the label at the start, the input at the end at a width of its
- * own, the help under the row.
+ * Inline, as the rows of a card of settings in a `FieldRowGroup`: the labels at the start, the
+ * inputs at the end at a width of their own on one left edge, the help under its row.
  */
 export const Inline: Story = {
   parameters: { visual: { viewport: { width: 460, height: 260 } } },
@@ -165,23 +166,25 @@ export const Inline: Story = {
           Adresse
         </Heading>
       </CardBar>
-      <CardContent className="flex flex-col gap-2 px-5 py-4">
-        <TextField
-          name="slug"
-          label="Kürzel"
-          defaultValue="kornprobst"
-          spellCheck={false}
-          layout="inline"
-          description="Steht in der Adresse des Projekts."
-        />
-        <TextField
-          name="domain"
-          label="Domain"
-          defaultValue="kornprobst.de"
-          inputMode="url"
-          spellCheck={false}
-          layout="inline"
-        />
+      <CardContent className="px-5 py-4">
+        <FieldRowGroup>
+          <TextField
+            name="slug"
+            label="Kürzel"
+            defaultValue="kornprobst"
+            spellCheck={false}
+            layout="inline"
+            description="Steht in der Adresse des Projekts."
+          />
+          <TextField
+            name="domain"
+            label="Domain"
+            defaultValue="kornprobst.de"
+            inputMode="url"
+            spellCheck={false}
+            layout="inline"
+          />
+        </FieldRowGroup>
       </CardContent>
     </Card>
   ),
@@ -414,8 +417,8 @@ export const ErrorFromPageClears: Story = {
 };
 
 /**
- * Optional fields among required ones, inline: a quiet „Optional“ beside the label, „Optional.“
- * for assistive tech before the help. An error stands under its row.
+ * Optional fields among required ones, inline in a `FieldRowGroup`: a quiet „Optional“ beside
+ * the label, „Optional.“ for assistive tech before the help. An error stands under its row.
  */
 export const Optional: Story = {
   parameters: { visual: { viewport: { width: 460, height: 300 } } },
@@ -426,26 +429,28 @@ export const Optional: Story = {
           Adresse
         </Heading>
       </CardBar>
-      <CardContent className="flex flex-col gap-2 px-5 py-4">
-        <TextField
-          name="slug"
-          label="Kürzel"
-          defaultValue="kornprobst-website"
-          spellCheck={false}
-          layout="inline"
-          error="Gib höchstens zwölf Zeichen ein."
-        />
-        <TextField
-          name="domain"
-          label="Domain"
-          placeholder="z. B. kornprobst.de"
-          inputMode="url"
-          spellCheck={false}
-          layout="inline"
-          optional
-          description="Ohne sie bleibt die Adresse bei uns."
-        />
-        <TextField name="note" label="Notiz" layout="inline" optional />
+      <CardContent className="px-5 py-4">
+        <FieldRowGroup>
+          <TextField
+            name="slug"
+            label="Kürzel"
+            defaultValue="kornprobst-website"
+            spellCheck={false}
+            layout="inline"
+            error="Gib höchstens zwölf Zeichen ein."
+          />
+          <TextField
+            name="domain"
+            label="Domain"
+            placeholder="z. B. kornprobst.de"
+            inputMode="url"
+            spellCheck={false}
+            layout="inline"
+            optional
+            description="Ohne sie bleibt die Adresse bei uns."
+          />
+          <TextField name="note" label="Notiz" layout="inline" optional />
+        </FieldRowGroup>
       </CardContent>
     </Card>
   ),
