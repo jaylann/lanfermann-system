@@ -219,6 +219,11 @@ const pairs: [string, string, number][] = [
     [status, "ground", TEXT],
     [status, "surface", TEXT],
     [status, `${status}-soft`, TEXT],
+    // An alert's and a banner's title and sentence stand on the wash; their close key's glyph
+    // is muted, a mark.
+    ["text", `${status}-soft`, TEXT],
+    ["text-body", `${status}-soft`, TEXT],
+    ["text-muted", `${status}-soft`, MARK],
     [`on-${status}`, `${status}-solid`, TEXT],
   ]),
   // A destructive row of a menu: the danger text on the sheet it lies on. Highlighted, it stands
