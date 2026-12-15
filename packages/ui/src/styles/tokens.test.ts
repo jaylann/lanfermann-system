@@ -371,6 +371,29 @@ describe("ground tokens", () => {
     expect(contrast(tokens.get("--lf-danger")!, `#${face}`)).toBeGreaterThanOrEqual(TEXT);
   });
 
+  // A chosen watermark card (`choiceCardWatermark`): its words stand on the surface under a wash
+  // of the accent (8%). They do not stand on the symbol: over a stroke of it, quiet text is
+  // below 4.5:1 on Paper and Indigo at any strength worth drawing (3.7:1 and 3:1 at 0.22), so
+  // the sentence ends before the symbol's corner (`ChoiceCardBody`).
+  it.each([...byScope.keys()])("a chosen watermark card reads on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const accent = resolve(tokens, "--lf-accent")!;
+    const over = (top: string, base: string, alpha: number) => {
+      const [a, b] = [Number.parseInt(top.slice(1), 16), Number.parseInt(base.slice(1), 16)];
+      return `#${[16, 8, 0]
+        .map((shift) =>
+          Math.round(((a >> shift) & 255) * alpha + ((b >> shift) & 255) * (1 - alpha)),
+        )
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")}`;
+    };
+    const wash = over(accent, resolve(tokens, "--lf-surface")!, 0.08);
+    for (const text of ["--lf-text", "--lf-text-muted"]) {
+      const colour = resolve(tokens, text)!;
+      expect(contrast(colour, wash), `${text} on the wash`).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+
   // A value written in a `HeatGrid` cell stands on a step of the heat scale: the hue (series 1,
   // or the text colour for `neutral`) mixed into the placeholder in OKLab (`heat-scale.ts`).
   describe.each([...byScope.keys()])("text on the heat scale on %s", (scope) => {
