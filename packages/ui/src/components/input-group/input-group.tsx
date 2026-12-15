@@ -4,7 +4,13 @@ import { type ComponentProps, useContext } from "react";
 
 import { Button, type ButtonProps } from "@/components/button/button";
 import { ButtonGroupContext, useButtonGroup } from "@/components/button-group/button-group-context";
-import { fieldShell, fieldShellSize, type FieldSize, focusFieldControl } from "@/internal/field";
+import {
+  fieldShell,
+  fieldShellJoined,
+  fieldShellSize,
+  type FieldSize,
+  focusFieldControl,
+} from "@/internal/field";
 import {
   FieldDisabledContext,
   FieldJoinContext,
@@ -28,13 +34,15 @@ export type InputGroupProps = ComponentProps<"div"> & {
  * it in the label too ("Betrag in Euro").
  *
  * The field stays a field inside a `ButtonGroup`. Joined between two of its keys (a
- * `DateRangeField` with `steps`, which says so through `FieldJoinContext`), it keeps its socket,
- * square where it meets them, and its edge is the seam on both sides. Its own buttons remain quiet keys of the socket and never become keys of the group's fitting,
- * which would lift the fitting under the pointer and press in with the inner shade; a disabled
- * group disables the field's own keys that ask (`FieldDisabledContext`). A field that only opens
- * a list is not a `Button` laid over the whole group either: a key's hover greys the white
- * socket and its press shrinks it inside the edge, which reads as pressed. That is a `Select`,
- * or a `DateRangeField` with `calendar={false}`.
+ * `DateRangeField` with `steps`, which says so through `FieldJoinContext`), it is a segment of
+ * the fitting: it gives up its socket for the fitting's raised face, a seam divides it from the
+ * keys as it divides two keys, and the fitting wears its focus and its invalid edge around all
+ * three (`buttonGroupFieldStates`). Its own buttons remain quiet keys of the field and never
+ * become keys of the group's fitting, which would lift the fitting under the pointer and press
+ * in with the inner shade; a disabled group disables the field's own keys that ask
+ * (`FieldDisabledContext`). A field that only opens a list is not a `Button` laid over the
+ * whole group either: a key's press shrinks it inside the edge, which reads as pressed. That is
+ * a `Select`, or a `DateRangeField` with `calendar={false}`.
  */
 export function InputGroup({
   className,
@@ -53,11 +61,11 @@ export function InputGroup({
         data-size={size}
         data-group-field={joined ? "" : undefined}
         className={cn(
-          fieldShell,
+          joined ? fieldShellJoined : fieldShell,
           fieldShellSize[size],
-          // Between keys: square, over their face (its edge and halo lie on top), in the
-          // field's own weight rather than the fitting's, taking the room the keys leave.
-          joined && "z-1 min-w-0 flex-1 rounded-none font-normal",
+          // Between keys: square, in the field's own weight rather than the fitting's, taking
+          // the room the keys leave.
+          joined && "min-w-0 flex-1 rounded-none font-normal",
           className,
         )}
         // The whole field is the target, as on a plain input: a press on an icon, a unit or the
@@ -68,7 +76,7 @@ export function InputGroup({
         }}
         {...props}
       >
-        {/* A field's keys belong to its socket, not to a ButtonGroup it stands in. */}
+        {/* A field's keys belong to the field, not to a ButtonGroup it stands in. */}
         <ButtonGroupContext value={undefined}>
           <FieldJoinContext value={false}>
             <FieldDisabledContext value={fieldDisabled || Boolean(group?.disabled)}>
@@ -110,6 +118,11 @@ export type InputGroupButtonProps = Omit<
  * A quiet icon button inside the field: reveal a password, clear the text, open a picker. It sits
  * 3px inside the edge and takes the concentric corner (the field's radius minus that inset). It
  * has no visible label, so it needs an `aria-label`; a toggle also takes `aria-pressed`.
+ *
+ * Its inset at the field's edge counts the field's real parts only. As the trigger of a popup
+ * (a date field's calendar key) it gets two hidden siblings while the popup is open, Base UI's
+ * focus guards; were they counted, it would no longer be the last part, lose its inset and
+ * move 3px as the popup opens (#303).
  */
 export function InputGroupButton({ className, ...props }: InputGroupButtonProps) {
   return (
@@ -118,7 +131,8 @@ export function InputGroupButton({ className, ...props }: InputGroupButtonProps)
       variant="quiet"
       className={mergeClassName(
         [
-          "size-[calc(var(--field-height)-6px)] rounded-[calc(var(--field-radius)-3px)] text-fg-muted first:ml-[3px] last:mr-[3px] hover:text-fg",
+          "size-[calc(var(--field-height)-6px)] rounded-[calc(var(--field-radius)-3px)] text-fg-muted hover:text-fg",
+          "[&:nth-child(1_of_:not([data-base-ui-focus-guard]))]:ml-[3px] [&:nth-last-child(1_of_:not([data-base-ui-focus-guard]))]:mr-[3px]",
           // Inside the field there is no room for the usual 2px gap around the outline.
           "focus-visible:outline-offset-0",
         ],

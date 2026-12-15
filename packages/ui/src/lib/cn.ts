@@ -54,6 +54,7 @@ const shadowNames = [
   "field-focus",
   "field-invalid",
   "field-invalid-focus",
+  "field-blank",
   "card",
   "bevel",
   "bevel-pressed",

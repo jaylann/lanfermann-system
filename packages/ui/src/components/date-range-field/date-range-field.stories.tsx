@@ -766,6 +766,63 @@ export const PresetsOnlyOpen: Story = {
   ),
 };
 
+function PreviewField({
+  previewMonths,
+  today,
+}: Pick<DateRangeFieldProps, "previewMonths" | "today">) {
+  return (
+    <Field className="w-72">
+      <FieldLabel>Zeitfenster</FieldLabel>
+      <DateRangeField
+        today={today}
+        calendar="preview"
+        previewMonths={previewMonths}
+        presets={windows}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-10-16", to: "2026-11-14" }}
+      />
+      <FieldDescription>Die Auswertung kennt nur diese drei Fenster.</FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * With `calendar="preview"`: the presets alone, and beside them a calendar that only shows the
+ * days of the window one looks at (under the pointer or with the keyboard focus), else of the
+ * chosen one. No day can be pressed. It stands on the month the window starts in: the last 30
+ * days begin in October.
+ */
+export const PresetsPreviewOpen: Story = {
+  // No motion to declare: a window that starts in another month is a new grid, drawn at once,
+  // as when a month key turns the month.
+  parameters: { visual: { viewport: { width: 560, height: 470 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} />
+    </Opened>
+  ),
+};
+
+/** `previewMonths={2}`: the window is seen whole, from the month it starts in to today's. */
+export const PresetsPreviewTwoMonths: Story = {
+  parameters: { visual: { viewport: { width: 840, height: 470 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} previewMonths={2} />
+    </Opened>
+  ),
+};
+
+/** On a phone the list stands above the calendar. */
+export const PresetsPreviewPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 640 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <PreviewField today={args.today} />
+    </Opened>
+  ),
+};
+
 function ReportedMonths({
   singleMonth = false,
   presets,
@@ -950,13 +1007,19 @@ export const KeyboardOneMonth: Story = {
   },
 };
 
-function ReportedWindows() {
-  const [value, setValue] = useState<DateRange>({ from: "", to: "" });
+function ReportedWindows({
+  calendar = false,
+  first = { from: "", to: "" },
+}: {
+  calendar?: false | "preview";
+  first?: DateRange;
+}) {
+  const [value, setValue] = useState<DateRange>(first);
   return (
     <Field className="w-72">
       <FieldLabel>Zeitfenster</FieldLabel>
       <DateRangeField
-        calendar={false}
+        calendar={calendar}
         presets={windows}
         value={value}
         onValueChange={setValue}
@@ -1016,6 +1079,106 @@ export const KeyboardPresetsOnly: Story = {
 };
 
 /**
+ * As a test, with `calendar="preview"`: the focus stays in the list, the calendar shows the
+ * window that is looked at (with the keyboard focus, or under the pointer, which counts first)
+ * and goes back to the chosen one, its month keys turn the months, and only a press on a preset
+ * takes anything.
+ */
+export const KeyboardPresetsPreview: Story = {
+  render: () => (
+    <ReportedWindows calendar="preview" first={{ from: "2026-10-16", to: "2026-11-14" }} />
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitfenster");
+    const value = canvas.getByTestId("value");
+    const open = async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Liste öffnen" }));
+      return within(await screen.findByRole("dialog", { name: "Zeitraum wählen" }));
+    };
+    /** The month the calendar stands on, as its grid is named. */
+    const month = () =>
+      within(screen.getByRole("dialog", { name: "Zeitraum wählen" }))
+        .getByRole("grid")
+        .getAttribute("aria-label");
+    const untouched = async () => {
+      await expect(value).toHaveTextContent("2026-10-16/2026-11-14");
+      await expect(input).toHaveValue("Letzte 30 Tage");
+    };
+
+    await step("The focus is on the chosen window, the calendar on where it starts", async () => {
+      const sheet = await open();
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 30 Tage"));
+      await expect(month()).toBe("Oktober 2026, Vorschau");
+      await expect(sheet.getByRole("grid").querySelectorAll("button, [tabindex]")).toHaveLength(0);
+      // The sheet fades in: it is seen once it has arrived.
+      await waitFor(() =>
+        expect(
+          sheet.getByRole("gridcell", { name: "Freitag, 16. Oktober 2026, im Zeitraum" }),
+        ).toBeVisible(),
+      );
+      await expect(
+        sheet.getByRole("gridcell", { name: "Donnerstag, 15. Oktober 2026" }),
+      ).toBeVisible();
+    });
+
+    await step("Tab stays in the list, and the calendar shows the window it lands on", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      await userEvent.tab();
+      await expect(sheet.getByRole("button", { name: "Letzte 90 Tage" })).toHaveFocus();
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await userEvent.tab({ shift: true });
+      await userEvent.tab({ shift: true });
+      await expect(sheet.getByRole("button", { name: "Letzte 7 Tage" })).toHaveFocus();
+      await waitFor(() => expect(month()).toBe("November 2026, Vorschau"));
+      await untouched();
+    });
+
+    await step("The pointer counts before the focus, and gives way to it again", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      const quarter = sheet.getByRole("button", { name: "Letzte 90 Tage" });
+      await userEvent.hover(quarter);
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await userEvent.unhover(quarter);
+      await waitFor(() => expect(month()).toBe("November 2026, Vorschau"));
+      await untouched();
+    });
+
+    await step("The month keys turn the months and take nothing", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      // With the focus off the list, the calendar is back on the chosen window.
+      sheet.getByRole("button", { name: "Zum vorherigen Monat" }).focus();
+      await waitFor(() => expect(month()).toBe("Oktober 2026, Vorschau"));
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(month()).toBe("September 2026, Vorschau"));
+      await expect(sheet.queryAllByRole("gridcell", { name: /im Zeitraum$/ })).toHaveLength(0);
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(month()).toBe("August 2026, Vorschau"));
+      await expect(screen.getByRole("dialog", { name: "Zeitraum wählen" })).toBeVisible();
+      await untouched();
+    });
+
+    await step("A press on a day takes nothing; a press on a window takes it", async () => {
+      const sheet = within(screen.getByRole("dialog", { name: "Zeitraum wählen" }));
+      await userEvent.click(sheet.getByRole("gridcell", { name: "Montag, 17. August 2026" }));
+      await untouched();
+      await userEvent.click(sheet.getByRole("button", { name: "Letzte 7 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await expect(value).toHaveTextContent("2026-11-08/2026-11-14");
+      await expect(input).toHaveValue("Letzte 7 Tage");
+    });
+
+    await step("Opened again, it starts on the window that was taken", async () => {
+      const sheet = await open();
+      await waitFor(() => expect(document.activeElement).toHaveTextContent("Letzte 7 Tage"));
+      await expect(month()).toBe("November 2026, Vorschau");
+      await expect(sheet.queryAllByRole("gridcell", { name: /im Zeitraum$/ })).toHaveLength(7);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+  },
+};
+
+/**
  * As a test, with months and presets: a preset is taken as the whole months its days touch,
  * named in the field, and found again when the sheet opens.
  */
@@ -1061,15 +1224,21 @@ const stepParts = {
 
 /**
  * With `steps`: arrows joined to the field move the range by its own length, a week to the week
- * before or after. The field keeps its socket; the arrows share the fitting's face.
+ * before or after. The three are one raised fitting: the field has no socket of its own, and a
+ * seam divides it from each arrow.
  */
 export const Steps: Story = {
   parameters: {
     visual: {
       viewport: { width: 420, height: 150 },
       target: stepParts.next,
-      // A press on an arrow: the key goes down in the fitting; the field's text changes.
-      motion: [{ name: "press", press: stepParts.previous, frames: 6 }],
+      motion: [
+        // A press on an arrow: the key goes down in the fitting; the field's text changes.
+        { name: "press", press: stepParts.previous, frames: 6 },
+        // A press into the text: the edge and the halo ease in around the fitting while the
+        // sheet opens (cut off by the viewport), and the calendar symbol keeps its place.
+        { name: "focus", click: '[data-slot="date-range-field-input"]', frames: 6 },
+      ],
     },
   },
   render: (args) => (
@@ -1148,6 +1317,163 @@ export const StepsAtBound: Story = {
       />
     </Field>
   ),
+};
+
+/** Puts the focus into the field's text as soon as the story stands, for a picture of it. */
+function Focused({ children }: { children: ReactNode }) {
+  return (
+    <div
+      ref={(node) => {
+        // Only while nothing has the focus: it is not taken back from what was pressed since.
+        if (document.activeElement !== document.body) return;
+        node
+          ?.querySelector<HTMLInputElement>('[data-slot="date-range-field-input"]')
+          ?.focus({ preventScroll: true });
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function WeekOfSales(args: DateRangeFieldProps) {
+  return (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+      />
+    </Field>
+  );
+}
+
+/**
+ * The text has the focus: the accent's edge and the field's halo stand around the whole
+ * fitting and follow its corners, the arrows included. Nothing changes size.
+ */
+export const StepsFocused: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.next } },
+  render: (args) => (
+    <Focused>
+      <WeekOfSales {...args} />
+    </Focused>
+  ),
+};
+
+/** The sheet, open under a stepped field: the calendar key keeps its place in the field. */
+export const StepsOpen: Story = {
+  parameters: { visual: { viewport: { width: 520, height: 530 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <WeekOfSales {...args} />
+    </Opened>
+  ),
+};
+
+/** Disabled by its field: one flat part, the arrows out of the Tab order. */
+export const StepsDisabled: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 } } },
+  render: (args) => (
+    <Field disabled className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+      />
+    </Field>
+  ),
+};
+
+/** Where a part stands, to the hundredth of a pixel. */
+const placeOf = (node: Element) => {
+  const box = node.getBoundingClientRect();
+  return [box.left, box.top, box.width, box.height].map((side) => Math.round(side * 100) / 100);
+};
+
+/**
+ * As a test (#303): the calendar symbol, the text and the arrows stand where they stood, with
+ * the focus in the text, with the sheet open from the text and with it open from the calendar
+ * key. Open from the key, Base UI puts two hidden focus guards beside the key; they must not
+ * count as parts of the field. And the focus is drawn on the fitting's layer, not on the field.
+ */
+export const StepsKeepTheirPlace: Story = {
+  render: (args) => <WeekOfSales {...args} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const input = canvas.getByRole("textbox", { name: "Umsatz im Zeitraum" });
+    const key = canvas.getByRole("button", { name: "Kalender öffnen" });
+    const fitting = canvas.getByRole("group", { name: "Zeitraum" });
+    const symbol = key.querySelector("svg");
+    if (!symbol) throw new Error("the calendar key has no symbol");
+    const places = () => ({
+      fitting: placeOf(fitting),
+      previous: placeOf(canvas.getByRole("button", { name: "Vorheriger Zeitraum" })),
+      text: placeOf(input),
+      key: placeOf(key),
+      symbol: placeOf(symbol),
+      next: placeOf(canvas.getByRole("button", { name: "Nächster Zeitraum" })),
+    });
+    const ring = () => getComputedStyle(fitting, "::after").boxShadow;
+    const atRest = places();
+    const unlit = ring();
+    let lit = unlit;
+
+    await step("The field has no socket of its own", async () => {
+      const field = canvasElement.querySelector('[data-slot="date-range-field"]');
+      if (!field) throw new Error("no field");
+      await expect(getComputedStyle(field).boxShadow).toBe("none");
+      await expect(getComputedStyle(field).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    });
+
+    await step("With the focus in the text nothing moves, and the fitting wears it", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      await expect(input).toHaveFocus();
+      await waitFor(() => expect(ring()).not.toBe(unlit));
+      // Once the halo has eased in.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      lit = ring();
+      await expect(places()).toEqual(atRest);
+    });
+
+    await step("Open from the text, nothing moves", async () => {
+      await userEvent.click(input);
+      await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() => expect(places()).toEqual(atRest));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("Open from the calendar key, beside its focus guards, nothing moves", async () => {
+      await userEvent.click(key);
+      await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(key).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        key.parentElement?.querySelectorAll(":scope > [data-base-ui-focus-guard]").length,
+      ).toBeGreaterThan(0);
+      // The key seats back from its press first.
+      await waitFor(() => expect(places()).toEqual(atRest));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("Text that cannot be read turns the fitting's edge, not the field's", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "irgendwann{Enter}");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      // Once the edge has turned: neither the ring at rest nor the accent's.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect(ring()).not.toBe(unlit);
+      await expect(ring()).not.toBe(lit);
+      await expect(places()).toEqual(atRest);
+    });
+  },
 };
 
 function ReportedSteps() {

@@ -32,7 +32,7 @@ export type ButtonGroupProps = Omit<ComponentProps<"div">, "aria-label" | "aria-
  * fitting stays where it is.
  *
  * Put `Button`s inside, or a `SelectTrigger`. A field between two keys is a `DateRangeField`
- * with `steps`, which keeps its socket. A key that opens a popup is its trigger rendered
+ * with `steps`: a segment of the same face, behind a seam. A key that opens a popup is its trigger rendered
  * as a button (`<MenuTrigger render={<Button iconOnly aria-label="…" />}>`). The keys take the
  * group's `variant` and `size`; their own are not read. Keep the keys direct children.
  *

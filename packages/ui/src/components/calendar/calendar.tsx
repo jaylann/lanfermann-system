@@ -5,6 +5,7 @@ import {
   DayButton,
   type DayButtonProps,
   DayPicker,
+  type DayProps,
   type Matcher,
   type Modifiers,
   type MonthGridProps,
@@ -34,6 +35,20 @@ type CalendarCommon = {
    * a server only learns the real one in the browser, so its ring appears a moment later.
    */
   today?: string;
+  /**
+   * Shows `value` and lets nobody choose: a preview of a range that is picked elsewhere (the
+   * windows of a `DateRangeField` with `calendar="preview"`). The range is drawn as ever, the
+   * month keys still turn the months, and the days are text, not buttons: nothing in the grid
+   * takes a press or the keyboard focus, and assistive tech hears a preview. It opens on the
+   * month `value` starts in, and goes there again whenever `value` starts somewhere else.
+   */
+  readOnly?: boolean;
+  /**
+   * How many months stand side by side: one (the default), or two, so a range that crosses
+   * the end of a month is seen whole. With two, each grid shows its own month's days only,
+   * and below `sm` the second stands under the first.
+   */
+  months?: 1 | 2;
   className?: string;
 };
 
@@ -66,6 +81,11 @@ const Chosen = createContext<{ from: Date; to: Date } | undefined>(undefined);
 const ShownMonth = createContext<Date | undefined>(undefined);
 /** The day that counts as today, as an ISO date. */
 const Today = createContext<string>("");
+/**
+ * How the grids are drawn: with the days of the months before and after (one month), and
+ * whether anything in them can be chosen.
+ */
+const Drawn = createContext({ outside: true, readOnly: false });
 
 /** The month, handing its date to the grid inside it. */
 function Month({ calendarMonth, displayIndex: _, ...props }: MonthProps) {
@@ -81,14 +101,63 @@ function MonthGrid(props: MonthGridProps) {
   const month = useContext(ShownMonth);
   const chosen = useContext(Chosen);
   const today = useContext(Today);
+  const { outside, readOnly } = useContext(Drawn);
   return (
     <div className="relative">
       {month && (
         // A new month is a new grid: the selection is drawn there, it does not travel to it.
-        <CalendarSelection key={toIsoDate(month)} month={month} chosen={chosen} today={today} />
+        <CalendarSelection
+          key={toIsoDate(month)}
+          month={month}
+          chosen={chosen}
+          today={today}
+          outside={outside}
+        />
       )}
-      <table {...props} />
+      <table {...props} aria-readonly={readOnly || undefined} />
     </div>
+  );
+}
+
+/**
+ * One day of a calendar that only shows (`readOnly`): the day's number as text in its cell,
+ * with today's ring, and nothing to press or to focus. The cell says the day's whole name, and
+ * that it lies in the range shown.
+ */
+function PreviewDay({ day, modifiers, className, children, ...props }: DayProps) {
+  const { locale } = useLocale();
+  const chosen = useContext(Chosen);
+  const shown =
+    chosen !== undefined &&
+    toIsoDate(chosen.from) <= day.isoDate &&
+    day.isoDate <= toIsoDate(chosen.to);
+  return (
+    <td
+      {...props}
+      className={className}
+      aria-label={
+        modifiers.hidden
+          ? undefined
+          : dayWords[locale].preview(day.date, Boolean(modifiers.today), shown)
+      }
+    >
+      {!modifiers.hidden && (
+        <span
+          data-slot="calendar-day"
+          className={cn(
+            "size-(--calendar-cell)",
+            calendarCell({
+              outside: modifiers.outside,
+              today: modifiers.today,
+              disabled: modifiers.disabled,
+              still: true,
+            }),
+          )}
+        >
+          {children}
+        </span>
+      )}
+    </td>
   );
 }
 
@@ -114,18 +183,22 @@ function CalendarDay({ className, modifiers, ...props }: DayButtonProps) {
 
 /**
  * The look of a cell of a calendar, a day or a month: what it says about itself (`today` is
- * today's day or this month), without its size. The selection is drawn over it.
+ * today's day or this month), without its size. The selection is drawn over it. `still` is a
+ * cell that only shows (a read-only calendar's): nothing answers the pointer or a press.
  */
 export function calendarCell(state: {
   outside?: boolean;
   today?: boolean;
   selected?: boolean;
   disabled?: boolean;
+  still?: boolean;
 }): string {
   return cn(
     "relative inline-flex items-center justify-center rounded-md text-control text-fg select-none",
-    "transition-[background-color,scale] spring-seat hover:bg-hover hover:spring-snap active:scale-[0.92] active:spring-snap motion-reduce:active:scale-100",
-    "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    !state.still && [
+      "transition-[background-color,scale] spring-seat hover:bg-hover hover:spring-snap active:scale-[0.92] active:spring-snap motion-reduce:active:scale-100",
+      "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    ],
     state.outside && "text-fg-muted",
     state.today &&
       "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring-[1.5px] after:inset-ring-line",
@@ -157,8 +230,12 @@ const NO_DAY = new Date(1900, 0, 1);
  * shows: a name has to hold what is seen, or voice control cannot press it. German is word for
  * word what the picker says itself. Made once per language, so the picker is handed the same
  * labels on every render and keeps what it has worked out.
+ *
+ * A calendar that only shows (`readOnly`) names a day the same way, with "im Zeitraum" after
+ * it where the day lies in the range shown, and its grid says that it is a preview: "November
+ * 2026, Vorschau".
  */
-function dayLabels(locale: Locale) {
+function wordsOfDays(locale: Locale) {
   const words = getMessages(locale).calendar;
   const written = new Intl.DateTimeFormat(localeTags[locale], {
     weekday: "long",
@@ -166,18 +243,30 @@ function dayLabels(locale: Locale) {
     month: "long",
     year: "numeric",
   });
+  const month = new Intl.DateTimeFormat(localeTags[locale], { month: "long", year: "numeric" });
+  const name = (date: Date, today: boolean) =>
+    today ? `${words.today}, ${written.format(date)}` : written.format(date);
   return {
-    labelDayButton: (date: Date, modifiers: Modifiers) => {
-      const day = written.format(date);
-      const named = modifiers.today ? `${words.today}, ${day}` : day;
-      return modifiers.selected ? `${named}, ${words.selected}` : named;
+    /** The picker's labels of a calendar to choose from. */
+    picking: {
+      labelDayButton: (date: Date, modifiers: Modifiers) => {
+        const named = name(date, Boolean(modifiers.today));
+        return modifiers.selected ? `${named}, ${words.selected}` : named;
+      },
     },
+    /** The picker's labels of a calendar that only shows. */
+    showing: {
+      labelGrid: (date: Date) => words.preview(month.format(date)),
+    },
+    /** A day's name in a calendar that only shows. */
+    preview: (date: Date, today: boolean, shown: boolean) =>
+      shown ? `${name(date, today)}, ${words.shown}` : name(date, today),
   };
 }
 
-const labels: Record<Locale, ReturnType<typeof dayLabels>> = {
-  de: dayLabels("de"),
-  en: dayLabels("en"),
+const dayWords: Record<Locale, ReturnType<typeof wordsOfDays>> = {
+  de: wordsOfDays("de"),
+  en: wordsOfDays("en"),
 };
 
 /** The day a week starts on, as react-day-picker counts them. */
@@ -185,10 +274,15 @@ const MONDAY = 1 as const;
 
 /**
  * What both kinds of calendar share: the limits, the look, German weekdays from Monday, and the
- * month to open on: the one of what is chosen, else today's.
+ * month to open on: the one of what is chosen, else today's. With `months={2}` each grid keeps
+ * to its own month: the days of the months beside it would draw a range twice.
  */
-function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date) {
+function useCalendarProps(
+  { min, max, className, readOnly = false, months = 1 }: CalendarCommon,
+  chosen?: Date,
+) {
   const { locale } = useLocale();
+  const outside = months === 1;
   const first = parseIsoDate(min);
   const last = parseIsoDate(max);
   const disabled: Matcher[] = [
@@ -202,15 +296,17 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
   const blank = !chosen && !now;
   return {
     start: blank ? "blank" : "month",
+    drawn: { outside, readOnly },
     props: {
       // The picker's own words for the month keys and the grid, in the language.
       locale: locale === "en" ? enUS : de,
-      labels: labels[locale],
+      labels: readOnly ? dayWords[locale].showing : dayWords[locale].picking,
       // The week runs from Monday on the left in both languages, whatever the page around it
       // does; the selection is drawn for that.
       weekStartsOn: MONDAY,
       dir: "ltr",
-      showOutsideDays: true,
+      numberOfMonths: months,
+      showOutsideDays: outside,
       fixedWeeks: true,
       today: now ?? NO_DAY,
       defaultMonth: chosen ?? now,
@@ -221,6 +317,7 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
         Month,
         MonthGrid,
         DayButton: CalendarDay,
+        ...(readOnly && { Day: PreviewDay }),
         Chevron: ({ orientation }: { orientation?: "left" | "right" | "up" | "down" }) =>
           orientation === "left" ? <ChevronLeftGlyph /> : <ChevronRightGlyph />,
       },
@@ -234,7 +331,8 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
         className,
       ),
       classNames: {
-        months: "flex",
+        // Two months: side by side from `sm` up, one under the other on a phone.
+        months: outside ? "flex" : "flex flex-col gap-4 sm:flex-row",
         month: "flex flex-col gap-1.5",
         month_caption: "flex h-(--control-sm) items-center pl-2",
         caption_label: "text-control font-medium text-fg",
@@ -247,7 +345,9 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
         month_grid: "-m-(--calendar-gap) border-separate border-spacing-(--calendar-gap)",
         weekday:
           "h-(--control-sm) w-(--calendar-cell) text-center text-sm font-normal text-fg-muted",
-        day: "p-0 text-center",
+        // Where another month's days are left out their cells are empty: they keep the size
+        // of a day, or a week without days of this month would fold away.
+        day: outside ? "p-0 text-center" : "size-(--calendar-cell) p-0 text-center",
       },
     },
   };
@@ -260,14 +360,63 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
  *
  * It is the calendar of a `DateField` and a `DateRangeField`; on its own it suits a page that is
  * about one date.
+ *
+ * With `readOnly` it shows a day or a range that is chosen elsewhere, and nothing in it can be
+ * pressed; `months={2}` puts two months side by side, for a range across the end of a month.
  */
 export function Calendar(props: CalendarProps) {
   // Read in the browser only (`useToday`); pass `today` for the right day from the first paint.
   const today = useToday(props.today);
   return (
     <Today value={today}>
-      {props.mode === "range" ? <RangeCalendar {...props} /> : <SingleCalendar {...props} />}
+      {props.readOnly ? (
+        <PreviewCalendar {...props} />
+      ) : props.mode === "range" ? (
+        <RangeCalendar {...props} />
+      ) : (
+        <SingleCalendar {...props} />
+      )}
     </Today>
+  );
+}
+
+/**
+ * A calendar that only shows: no `mode` reaches the picker, so it draws its days as text
+ * (`PreviewDay`) and keeps no selection of its own. The month is held here, to follow the
+ * value: a range that starts in another month than the one before turns the calendar there,
+ * and the month keys turn it from then on.
+ */
+function PreviewCalendar({
+  value,
+  defaultValue,
+  mode: _mode,
+  onValueChange: _onValueChange,
+  ...common
+}: CalendarProps) {
+  const given = value ?? defaultValue;
+  const range = typeof given === "string" ? { from: given, to: given } : given;
+  const from = parseIsoDate(range?.from);
+  const to = parseIsoDate(range?.to) ?? from;
+  const { start, drawn, props } = useCalendarProps(common, from);
+  const starts = range?.from ?? "";
+  const [month, setMonth] = useState(from);
+  const [followed, setFollowed] = useState(starts);
+  if (followed !== starts) {
+    setFollowed(starts);
+    setMonth(from);
+  }
+  return (
+    <Chosen value={from && { from, to: to ?? from }}>
+      <Drawn value={drawn}>
+        <DayPicker
+          key={start}
+          {...props}
+          // Nothing shown: today's month, once the day is known.
+          month={month ?? props.defaultMonth}
+          onMonthChange={setMonth}
+        />
+      </Drawn>
+    </Chosen>
   );
 }
 
@@ -279,22 +428,24 @@ function SingleCalendar({
 }: Extract<CalendarProps, { mode?: "single" }>) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const selected = parseIsoDate(value ?? inner);
-  const { start, props } = useCalendarProps(common, selected);
+  const { start, drawn, props } = useCalendarProps(common, selected);
   return (
     <Chosen value={selected && { from: selected, to: selected }}>
-      <DayPicker
-        key={start}
-        mode="single"
-        // A second press on the chosen day keeps it: a date field is cleared in the field.
-        required
-        selected={selected}
-        onSelect={(date) => {
-          const next = toIsoDate(date);
-          if (value === undefined) setInner(next);
-          onValueChange?.(next);
-        }}
-        {...props}
-      />
+      <Drawn value={drawn}>
+        <DayPicker
+          key={start}
+          mode="single"
+          // A second press on the chosen day keeps it: a date field is cleared in the field.
+          required
+          selected={selected}
+          onSelect={(date) => {
+            const next = toIsoDate(date);
+            if (value === undefined) setInner(next);
+            onValueChange?.(next);
+          }}
+          {...props}
+        />
+      </Drawn>
     </Chosen>
   );
 }
@@ -321,7 +472,7 @@ function RangeCalendar({
   // open three months back); any other on the month it starts in.
   const now = parseIsoDate(useContext(Today));
   const opening = from && to && now && from <= now && now <= to ? now : from;
-  const { start, props } = useCalendarProps(common, opening);
+  const { start, drawn, props } = useCalendarProps(common, opening);
   const other = aim ?? anchor;
   const selected =
     anchor && other
@@ -330,32 +481,34 @@ function RangeCalendar({
 
   return (
     <Chosen value={selected.from && { from: selected.from, to: selected.to ?? selected.from }}>
-      <DayPicker
-        key={start}
-        mode="range"
-        selected={selected}
-        // The picker works out a range of its own for every press; ours is the one that counts.
-        // (Without `onSelect` it would not take `selected` as given.)
-        onSelect={(_, day, modifiers) => {
-          if (modifiers.disabled) return;
-          if (!anchor) {
-            setAnchor(day);
+      <Drawn value={drawn}>
+        <DayPicker
+          key={start}
+          mode="range"
+          selected={selected}
+          // The picker works out a range of its own for every press; ours is the one that
+          // counts. (Without `onSelect` it would not take `selected` as given.)
+          onSelect={(_, day, modifiers) => {
+            if (modifiers.disabled) return;
+            if (!anchor) {
+              setAnchor(day);
+              setAim(undefined);
+              return;
+            }
+            const next = {
+              from: toIsoDate(day < anchor ? day : anchor),
+              to: toIsoDate(day < anchor ? anchor : day),
+            };
+            setAnchor(undefined);
             setAim(undefined);
-            return;
-          }
-          const next = {
-            from: toIsoDate(day < anchor ? day : anchor),
-            to: toIsoDate(day < anchor ? anchor : day),
-          };
-          setAnchor(undefined);
-          setAim(undefined);
-          if (value === undefined) setInner(next);
-          onValueChange?.(next);
-        }}
-        onDayMouseEnter={(day) => anchor && setAim(day)}
-        onDayFocus={(day) => anchor && setAim(day)}
-        {...props}
-      />
+            if (value === undefined) setInner(next);
+            onValueChange?.(next);
+          }}
+          onDayMouseEnter={(day) => anchor && setAim(day)}
+          onDayFocus={(day) => anchor && setAim(day)}
+          {...props}
+        />
+      </Drawn>
     </Chosen>
   );
 }

@@ -41,6 +41,17 @@ export const fieldShell = [
 ].join(" ");
 
 /**
+ * The shell of a field that is one segment of a fitting (an `InputGroup` between the keys of a
+ * `ButtonGroup`): the layout and the text of a field, and no face. The fitting's raised face
+ * shows through, and the fitting wears the focus and the invalid edge around all of it
+ * (`buttonGroupFieldStates`), so the three parts read as one control (Justin, 2026-12-15, #303).
+ */
+export const fieldShellJoined = [
+  "group/field relative flex w-full min-w-0 cursor-text items-center text-control text-fg pointer-coarse:text-base",
+  "has-[[data-field-control][data-disabled]]:cursor-default has-[[data-field-control][data-disabled]]:text-on-disabled",
+].join(" ");
+
+/**
  * The shell of a field that grows by a line (a multi-select whose chips wrap), for the box of a
  * `Grow`: the face and the states, no height and no layout. What the field holds is laid out on
  * the `Grow`'s inner box, which is the one that is measured. The halo keeps its own transition
