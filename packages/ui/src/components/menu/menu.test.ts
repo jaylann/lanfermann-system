@@ -4,6 +4,7 @@ import { Copy01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { describe, expect, it } from "vitest";
 
 import { listItem } from "@/internal/popup";
+import { cn } from "@/lib/cn";
 
 import { rowLook } from "./menu";
 
@@ -32,6 +33,54 @@ describe("a highlighted danger row in forced colours", () => {
 
   it("names no forced colour under a lighter selector, which would not apply", () => {
     expect(source).not.toMatch(/forced-colors:data-\[tone=danger\]:data-highlighted:/);
+  });
+});
+
+describe("a row with keys", () => {
+  it("wears the highlight itself, whichever of its items is reached", () => {
+    expect(source).toContain('"has-data-highlighted:bg-hover"');
+    // No hover of its own: a row under a resting pointer would stay lit beside the keyboard's.
+    expect(source).not.toMatch(/group\/row[^"]*\bhover:bg-hover/);
+  });
+
+  it("takes an item's own ground away, so the row is washed once", () => {
+    const label = "min-w-0 flex-1 data-highlighted:bg-transparent";
+    expect(source).toContain(`const rowLabel = "${label}"`);
+    const classes = cn(listItem, label).split(" ");
+    expect(classes).toContain("data-highlighted:bg-transparent");
+    expect(classes).not.toContain("data-highlighted:bg-hover");
+  });
+
+  it("takes the system's selection colours in forced colours, as a row of its own does", () => {
+    for (const answer of [
+      "bg-[color:Highlight]",
+      "text-[color:HighlightText]",
+      "[forced-color-adjust:none]",
+      "**:text-inherit!",
+    ]) {
+      expect(source).toContain(`forced-colors:has-data-highlighted:${answer}`);
+      expect(listItem).toContain(`forced-colors:data-highlighted:${answer}`);
+    }
+  });
+
+  it("rings a reached key, in the text's colour where the row is the system's highlight", () => {
+    expect(source).toContain("group-focus-visible/key:outline-2");
+    expect(source).toContain("group-focus-visible/key:outline-accent");
+    expect(source).toContain(
+      "forced-colors:group-data-highlighted/key:[outline:2px_solid_HighlightText]!",
+    );
+    // An authored wash would lie on the system's highlight under text it was not made for.
+    expect(source).toContain('"forced-colors:bg-transparent!"');
+  });
+
+  it("shows its keys with the highlight, and always to a finger", () => {
+    for (const shown of [
+      "group-has-data-highlighted/row:opacity-100",
+      "pointer-coarse:opacity-100",
+    ])
+      expect(source).toContain(shown);
+    expect(source).toMatch(/group\/key touch-target /);
+    expect(source).toContain('"touch-row pointer-coarse:overflow-clip"');
   });
 });
 

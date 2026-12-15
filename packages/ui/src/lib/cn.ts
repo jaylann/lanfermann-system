@@ -40,7 +40,15 @@ export const depthNames = [
   "none",
 ] as const;
 
-export const depthToneNames = ["key", "key-block", "accent", "danger", "thumb", "swatch"] as const;
+export const depthToneNames = [
+  "key",
+  "key-block",
+  "accent",
+  "danger",
+  "thumb",
+  "tile",
+  "swatch",
+] as const;
 
 const shadowNames = [
   "raised",

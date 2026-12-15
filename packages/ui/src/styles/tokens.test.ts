@@ -197,6 +197,8 @@ const pairs: [string, string, number][] = [
   ["text", "tint", TEXT],
   ["text-body", "tint", TEXT],
   ["text-muted", "tint", TEXT],
+  // The accent symbol of an `IconTile tone="accent"` on its wash: decoration, a mark.
+  ["accent", "tint", MARK],
   ["on-accent", "accent", TEXT],
   ["on-accent", "accent-hover", TEXT],
   ["on-accent", "accent-pressed", TEXT],

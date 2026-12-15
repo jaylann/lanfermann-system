@@ -40,7 +40,8 @@ export type SelectOption<Value = string> = {
    * (`[<Google />, <Bing />]` for „Alle“). The pictures
    * stand in a column as wide as the most any option carries, so every label starts in one
    * line, also in the trigger. They are decoration: the label names the option. With both
-   * given, the mark is drawn.
+   * given, the mark is drawn. Where logos and symbols should stand on one plate, make every
+   * mark an `IconTile size="xs"` and give the `Select` `marks="tile"`.
    */
   mark?: ReactNode;
   /**
@@ -80,6 +81,9 @@ const MultipleContext = createContext(false);
 /** How many pictures wide the column before the labels is: the most any option carries. */
 const ColumnContext = createContext(0);
 
+/** Whether the options' marks are small tiles (`marks="tile"`), which get a tile's room. */
+const TileMarksContext = createContext(false);
+
 function isGroup(item: object): item is SelectOptionGroup<unknown> {
   return "items" in item && Array.isArray(item.items);
 }
@@ -106,6 +110,14 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
     | Record<string, ReactNode>
     | ReadonlyArray<SelectOption<Value>>
     | ReadonlyArray<SelectOptionGroup<Value>>;
+  /**
+   * What the options' `mark`s are. `bare` (the default): a picture at the icon's size, 16px.
+   * `tile`: an `IconTile size="xs"` each, 22px, for a list where logos and symbols stand on one
+   * plate. Each then gets a square of 22px, 4px apart, in the list and in the trigger, and the
+   * rows keep their height; an option with an `icon` instead keeps it at 16px in the middle of
+   * such a square. Use the `md` or `lg` trigger with it: the small one is 26px tall.
+   */
+  marks?: "bare" | "tile";
 };
 
 /**
@@ -116,6 +128,7 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
  */
 export function Select<Value, Multiple extends boolean | undefined = false>({
   items,
+  marks = "bare",
   ...props
 }: SelectProps<Value, Multiple>) {
   const options = useMemo(() => flattenOptions(items), [items]);
@@ -125,7 +138,9 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
       <ItemsContext value={items}>
         <MultipleContext value={props.multiple === true}>
           <ColumnContext value={column}>
-            <SelectPrimitive.Root items={items} {...props} />
+            <TileMarksContext value={marks === "tile"}>
+              <SelectPrimitive.Root items={items} {...props} />
+            </TileMarksContext>
           </ColumnContext>
         </MultipleContext>
       </ItemsContext>
@@ -147,6 +162,7 @@ function renderValue(
   placeholder: ReactNode,
   size: keyof typeof iconSize,
   column: number,
+  tile: boolean,
 ) {
   // Nothing chosen. Where several can be, that is an empty list, not `null`.
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
@@ -171,6 +187,7 @@ function renderValue(
         icon={option.icon}
         column={column}
         size={iconSize[size]}
+        tile={tile}
         slot="select-value-pictures"
         className="text-fg-muted"
       />
@@ -234,13 +251,14 @@ export function SelectTrigger({
 }: SelectTriggerProps) {
   const options = useContext(OptionsContext);
   const column = useContext(ColumnContext);
+  const tile = useContext(TileMarksContext);
   const group = useButtonGroup();
   const resolvedSize = group?.size ?? size ?? "md";
   // For plain options Base UI renders the label itself. Once options carry a picture or a detail
   // we lay the value out ourselves: the pictures' column, label, and the detail at the right edge.
   const rich =
     options !== undefined && (column > 0 || options.some((option) => option.detail !== undefined))
-      ? (value: unknown) => renderValue(value, options, placeholder, resolvedSize, column)
+      ? (value: unknown) => renderValue(value, options, placeholder, resolvedSize, column, tile)
       : undefined;
   return (
     <SelectPrimitive.Trigger
@@ -415,6 +433,7 @@ export function SelectItem({
   const options = useContext(OptionsContext);
   const multiple = useContext(MultipleContext);
   const column = useContext(ColumnContext);
+  const tile = useContext(TileMarksContext);
   const option = options?.find((candidate) => Object.is(candidate.value, props.value));
   const resolvedIcon = icon ?? option?.icon;
   const resolvedMark = mark ?? option?.mark;
@@ -432,6 +451,7 @@ export function SelectItem({
         icon={resolvedIcon}
         column={column}
         size={iconSize.md}
+        tile={tile}
         slot="select-item-pictures"
         className="text-fg-muted group-data-highlighted:text-fg"
       />
