@@ -112,8 +112,8 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
     | ReadonlyArray<SelectOptionGroup<Value>>;
   /**
    * What the options' `mark`s are. `bare` (the default): a picture at the icon's size, 16px.
-   * `tile`: an `IconTile size="xs"` each, 24px, for a list where logos and symbols stand on one
-   * plate. Each then gets a square of 24px, 4px apart, in the list and in the trigger, and the
+   * `tile`: an `IconTile size="xs"` each, 22px, for a list where logos and symbols stand on one
+   * plate. Each then gets a square of 22px, 4px apart, in the list and in the trigger, and the
    * rows keep their height; an option with an `icon` instead keeps it at 16px in the middle of
    * such a square. Use the `md` or `lg` trigger with it: the small one is 26px tall.
    */

@@ -311,7 +311,7 @@ story `Patterns/Specimen`.
 | Tiles beside a pane       | While a `DetailPane` opens or closes beside a `FileGrid` that ends up with other columns, every tile travels once to its new row, in step with the pane's edge and on its spring, its size changing one way only (MO-15, #336; he picked B, the tiles moving instead of leaping a row). Not the board's way, a new glide at each column that drops while the width still eases: he found it janky and erratic, and measured it starts each tile three times, bends its path and leaves the box while closing. The layout tells its content before the column moves (`WidthChange`); the grid lays out its final count of tracks at their present width, puts every tile back where it was seen and lets tracks, tiles and its foot go on the column's curve (`ColumnMove`).                                                                               | Justin, 2026-12-15                                     |
 | Chips leave and join      | A chip that is taken away (a `ChipGroup`'s, a multi-select's, a `SearchDock`'s filter) fades on `leave` where it stood, out of the row and under the rest, and its place is gone at once: the chips after it and the field's words glide into it on `glide` by a transform, diagonally where one wraps back into the line above, and a chip that changes lines rides over the others. The row keeps its height until the chip has gone. Justin picked the leave; settled for consistency: one that joins takes its place at once and seats in while those after it glide aside (as in `FileGrid` and `TableBody live`; the opening place made every chip below the first line jump), and a key that adds a chip stands before the row, since only the chips glide. No width or margin moves in a row of chips any more.                                   | Justin, 2026-12-15                                     |
 | Menu rows with keys       | A menu row with keys at its end is a `MenuRow` (one `MenuItem` or `MenuLinkItem`, then `MenuRowKey`s), and the row wears the highlight, not its items (`Rows` in `Components/Menu`; hub#1371, where the bell's rows showed up to three highlights). The keys are menu items: ArrowDown walks words, keys, next row. They show with the row's highlight, at once, and always on a touch screen. The row has no hover of its own: its items stand edge to edge, so a resting pointer keeps no second row lit beside the keyboard's. Not built: ArrowLeft and ArrowRight inside a row (Base UI's menu has no grid), a `trailing` slot on `MenuItem` (a key inside an item cannot be an item), keys in `MenuEntries`.                                                                                                                                         | Claude, 2026-12-15; pending Justin                     |
-| Small icon tile           | `IconTile size="xs"` is 24px with a 6px radius (`rounded-sm`) and a 14px symbol, on either face; `tone="accent"` is the ground's own soft accent wash (`bg-tint`) under an accent symbol, the edge kept. A logo stands in an `IconTileImage` at the symbol's side. In a `Select` with `marks="tile"` each tile gets a 24px square, 4px apart, and the row keeps its height. Open, side by side in `Picks` of `Components/IconTile`: the side (22, 24, 26, 28px), the radius (5, 6, 8px, round) and the wash (the tint, or the accent mixed 8, 14 or 20% into the raised face). Not taken: a new wash token (the tint is on every ground and reads 3:1 under the accent), a tile the `Select` measures.                                                                                                                                                    | Justin, 2026-12-15; details pending Justin             |
+| Small icon tile           | `IconTile size="xs"` is 22px with a 6px radius (`rounded-sm`), and `tone="accent"` is the ground's own soft accent wash (`bg-tint`) under an accent symbol (his picks on the board; not taken: 24, 26 and 28px, 5px, 8px and round, the accent mixed 8, 14 or 20% into the raised face). Its symbol is 12px, an even 5px inset (13px stands half a pixel off). In a `Select` with `marks="tile"` each tile gets a 22px square, 4px apart. He found the raised tile flat on the wash: a 22px raised tile and an accent one now wear `depth-tone-tile`, a clearer cut than a button's. Open, in `Picks` of `Components/IconTile`: a button's cut, the clear one (now), or `depth-tone-tile-deep` with a heavier foot and contact shadow, and whether a grey tile of 36 or 40px follows.                                                                     | Justin, 2026-12-15; the bevel pending Justin           |
 
 ## Colour
 
@@ -879,7 +879,7 @@ Every component belongs to one of the four matters, and takes its treatment from
   any option carries, so every label starts in one line, in the list and in the trigger. The
   pictures are decoration: the label names the option. Where logos and symbols should stand on
   one plate, every mark is an `IconTile size="xs"` and the select says so (`marks="tile"`): each
-  then stands in a square of 24px, 4px apart, and the column gives up the row's padding above
+  then stands in a square of 22px, 4px apart, and the column gives up the row's padding above
   and below, so a row is no taller than its words make it.
   A `SelectContent` left empty lists the root's `items` itself, each group under its label (a
   group whose label is left empty lists its options without one, above the others), and an
@@ -1836,14 +1836,19 @@ Every component belongs to one of the four matters, and takes its treatment from
   fitting's face instead of the hairline (`bg-raised depth-raised`, a secondary key's light,
   edge and shadow, with its `ButtonBorder` outline in forced colours), for a mark that stands
   among raised parts, as the hub's integrations beside its logo chips (hub#1349). `EmptyMedia`
-  keeps the flat cut. Three sizes: 40px with a 20px symbol, 36px with 18, and `xs`, 24px with
-  14, for the rows of a menu, a select or a list. `tone="accent"` lays the soft accent wash
+  keeps the flat cut. Three sizes: 40px with a 20px symbol, 36px with 18, and `xs`, 22px with
+  12, for the rows of a menu, a select or a list. `tone="accent"` lays the soft accent wash
   (`bg-tint`) under an accent symbol and keeps the face's edge, for the product's own parts
   among other companies' logos; a logo keeps its own colours on the muted tone and stands in an
   `IconTileImage`, a box of the side the tile's size gives its symbol, so logos and symbols in
   one list have one outer size and one optical size (kit#305, the hub's Costs filter). In forced colours
   the plate has no ground of its own, so in a highlighted row its symbol stands on the system's
-  highlight as the row's words do.
+  highlight as the row's words do. A raised plate of 22px, and an accent one at any size, wears
+  a clearer cut than a secondary button's (`depth-tone-tile`): a button's quiet edge and foot
+  read as flat on so small a plate, and a neutral fitting has no top light, which a white face
+  does not need and a tinted one does. The tile's face is lit in its upper half and shaded at
+  its foot, under a white top light, with a darker foot, edge and contact shadow. A grey plate
+  of 36 or 40px keeps the button's cut it stands beside.
 - **Sources** keeps an answer's numbered references and their list together, so every number
   leads somewhere. A reference is a small link in tabular digits after its sentence, leading to
   its entry in the list under the answer; one card serves every reference of the answer, opens

@@ -9,11 +9,10 @@ import {
   WorkflowSquare03Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Badge } from "@/components/badge/badge";
 import { Icon } from "@/components/icon/icon";
-import { cn } from "@/lib/cn";
 
 import { IconTile, IconTileImage } from "./icon-tile";
 import { STORY_PROVIDERS, StoryLogo } from "./story-marks";
@@ -59,7 +58,7 @@ export const Default: Story = {
   ),
 };
 
-/** The three sizes: 40px, 36px, and 24px for the rows of a menu, a select or a list. */
+/** The three sizes: 40px, 36px, and 22px for the rows of a menu, a select or a list. */
 export const Sizes: Story = {
   parameters: { visual: { viewport: { width: 520, height: 140 } } },
   render: () => (
@@ -71,13 +70,13 @@ export const Sizes: Story = {
         <Icon icon={GithubIcon} size={18} />
       </IconTile>
       <IconTile size="xs">
-        <Icon icon={GithubIcon} size={14} />
+        <Icon icon={GithubIcon} size={12} />
       </IconTile>
     </div>
   ),
 };
 
-const SYMBOL = { md: 20, sm: 18, xs: 14 } as const;
+const SYMBOL = { md: 20, sm: 18, xs: 12 } as const;
 
 /**
  * The accent tone beside the muted one, on both faces and at every size: the product's own
@@ -112,7 +111,7 @@ const OWN_PARTS = [
   { name: "Dateiablage", line: "Ausgelieferte Dateien", icon: CloudServerIcon },
 ];
 
-/** A row of a list: a 24px tile, the name, and a quieter line. */
+/** A row of a list: a 22px tile, the name, and a quieter line. */
 function ServiceRow({ tile, name, line }: { tile: ReactNode; name: string; line: string }) {
   return (
     <li className="flex items-center gap-2.5 border-b border-hairline py-2 last:border-b-0">
@@ -124,7 +123,7 @@ function ServiceRow({ tile, name, line }: { tile: ReactNode; name: string; line:
 }
 
 /**
- * Logos and symbols in one list, each on the same 24px raised tile: another company's logo in
+ * Logos and symbols in one list, each on the same 22px raised tile: another company's logo in
  * its own colours inside an `IconTileImage`, which gives it the room of the tile's symbol, and
  * the product's own parts in the accent tone. One outer size, one optical size.
  */
@@ -139,7 +138,7 @@ export const Logos: Story = {
           line={part.line}
           tile={
             <IconTile size="xs" variant="raised" tone="accent">
-              <Icon icon={part.icon} size={14} />
+              <Icon icon={part.icon} size={12} />
             </IconTile>
           }
         />
@@ -162,75 +161,68 @@ export const Logos: Story = {
   ),
 };
 
-/** The narrow no-break space before a unit, written as an escape so no editor loses it. */
-const NNBSP = String.fromCodePoint(0x202f);
+/**
+ * A secondary button's cut, for the first column of the board below: every knob a tone sets is
+ * handed back, so `depth-raised` reads the ground's own (the `--d-*` knobs do not inherit, and
+ * `initial` makes each fall back).
+ */
+const buttonCut = {
+  "--d-edge": "initial",
+  "--d-hi": "initial",
+  "--d-lo": "initial",
+  "--d-contact": "initial",
+  "--d-ambient": "initial",
+  "--d-face": "initial",
+} as CSSProperties;
 
-/** One candidate of the board below: a symbol tile and a logo tile, as a row would pair them. */
-function Candidate({
-  label,
-  shape,
-  wash,
-}: {
+/** The three strengths of a raised tile's cut that are to be picked from. */
+const CUTS: ReadonlyArray<{
   label: string;
-  /** The candidate's side or radius, for both tiles. */
-  shape?: string;
-  /** The candidate's accent ground, for the symbol's tile alone. */
-  wash?: string;
-}) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <IconTile size="xs" variant="raised" tone="accent" className={cn(shape, wash)}>
-        <Icon icon={Image01Icon} size={14} />
-      </IconTile>
-      <IconTile size="xs" variant="raised" className={shape}>
-        <IconTileImage>
-          <StoryLogo provider="lumen" />
-        </IconTileImage>
-      </IconTile>
-      <span className="text-control text-fg">{label}</span>
-    </div>
-  );
-}
+  note: string;
+  className?: string;
+  style?: CSSProperties;
+}> = [
+  { label: "Wie ein Button", note: "bisher", style: buttonCut },
+  { label: "Klare Fase", note: "jetzt", className: "depth-tone-tile" },
+  { label: "Fase mit Auflage", note: "stärker", className: "depth-tone-tile-deep" },
+];
 
 /**
- * The open picks of the small tile, side by side at real size (DESIGN.md, Decisions, "Small
- * icon tile"): its side, its radius, and how strong the accent wash is. The first of each
- * column is what `size="xs"` and `tone="accent"` draw now. Gone once they are decided.
+ * The open pick of the raised tile, side by side at real size (DESIGN.md, Decisions, "Small
+ * icon tile"): how clearly it is cut. Each column shows a grey tile with a logo and an accent
+ * tile with a symbol at 22, 36 and 40px, so a cut can be judged across the sizes. The middle
+ * one is what a 22px tile and an accent tile draw now; the first is a secondary button's cut,
+ * which read as flat at this size and on the wash. Gone once it is decided.
  */
 export const Picks: Story = {
-  parameters: { visual: { viewport: { width: 760, height: 260 } } },
+  parameters: { visual: { viewport: { width: 620, height: 260 } } },
   render: () => (
-    <div className="grid w-fit grid-cols-3 gap-x-10 text-sm text-fg-muted">
-      <div className="flex flex-col gap-3">
-        <span>Größe</span>
-        <Candidate label={`24${NNBSP}px`} />
-        <Candidate label={`22${NNBSP}px`} shape="size-5.5" />
-        <Candidate label={`26${NNBSP}px`} shape="size-6.5" />
-        <Candidate label={`28${NNBSP}px`} shape="size-7" />
-      </div>
-      <div className="flex flex-col gap-3">
-        <span>Radius</span>
-        <Candidate label={`6${NNBSP}px`} />
-        <Candidate label={`5${NNBSP}px`} shape="rounded-xs" />
-        <Candidate label={`8${NNBSP}px`} shape="rounded-md" />
-        <Candidate label="Rund" shape="rounded-full" />
-      </div>
-      <div className="flex flex-col gap-3">
-        <span>Akzentgrund</span>
-        <Candidate label="Tint" />
-        <Candidate
-          label={`Akzent 8${NNBSP}%`}
-          wash="bg-[color-mix(in_srgb,var(--lf-accent)_8%,var(--lf-raised))]"
-        />
-        <Candidate
-          label={`Akzent 14${NNBSP}%`}
-          wash="bg-[color-mix(in_srgb,var(--lf-accent)_14%,var(--lf-raised))]"
-        />
-        <Candidate
-          label={`Akzent 20${NNBSP}%`}
-          wash="bg-[color-mix(in_srgb,var(--lf-accent)_20%,var(--lf-raised))]"
-        />
-      </div>
+    <div className="grid w-fit grid-cols-3 gap-x-12 text-sm text-fg-muted">
+      {CUTS.map((cut) => (
+        <div key={cut.label} className="flex flex-col gap-4">
+          <span>
+            <span className="text-fg">{cut.label}</span>, {cut.note}
+          </span>
+          {(["xs", "sm", "md"] as const).map((size) => (
+            <div key={size} className="flex items-center gap-3">
+              <IconTile size={size} variant="raised" className={cut.className} style={cut.style}>
+                <IconTileImage>
+                  <StoryLogo provider="lumen" />
+                </IconTileImage>
+              </IconTile>
+              <IconTile
+                size={size}
+                variant="raised"
+                tone="accent"
+                className={cut.className}
+                style={cut.style}
+              >
+                <Icon icon={Image01Icon} size={SYMBOL[size]} />
+              </IconTile>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   ),
 };

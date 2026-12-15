@@ -259,7 +259,7 @@ export const MarksAligned: Story = {
 function OwnTile({ icon }: { icon: IconSvgElement }) {
   return (
     <IconTile size="xs" variant="raised" tone="accent">
-      <Icon icon={icon} size={14} />
+      <Icon icon={icon} size={12} />
     </IconTile>
   );
 }
@@ -297,7 +297,7 @@ const SERVICES: ReadonlyArray<SelectOptionGroup> = [
 
 /**
  * Logos and symbols on one plate: every option's `mark` is an `IconTile size="xs"`, and the
- * `Select` is told so (`marks="tile"`), which gives each a 24px square and leaves the rows their
+ * `Select` is told so (`marks="tile"`), which gives each a 22px square and leaves the rows their
  * height. The product's own parts wear the accent tone, another company's logo its own colours.
  */
 export const WithTiles: Story = {
@@ -330,8 +330,8 @@ export const WithTilesClosed: Story = {
 };
 
 /**
- * As a test: a row with a 24px tile is no taller than its words alone make it, the tiles stand
- * in one column, and each is a tile of 24px whichever kind of mark it holds.
+ * As a test: a row with a 22px tile is no taller than its words alone make it, the tiles stand
+ * in one column, and each is a tile of 22px whichever kind of mark it holds.
  */
 export const TilesKeepRowHeight: Story = {
   render: () => (
@@ -348,14 +348,14 @@ export const TilesKeepRowHeight: Story = {
     // The sheet scales in: measure once it stands at its full size.
     await waitFor(() =>
       expect(rows[0]?.querySelector('[data-slot="icon-tile"]')?.getBoundingClientRect().width).toBe(
-        24,
+        22,
       ),
     );
     for (const row of rows) {
       const tile = row.querySelector('[data-slot="icon-tile"]');
       if (!tile) throw new Error(`no tile in ${row.textContent}`);
       const box = tile.getBoundingClientRect();
-      await expect([box.width, box.height]).toEqual([24, 24]);
+      await expect([box.width, box.height]).toEqual([22, 22]);
       // As tall as its words alone make it: their line and the row's padding, or its least
       // height (`--control-item`) where that is more.
       const style = getComputedStyle(row);
@@ -372,9 +372,9 @@ export const TilesKeepRowHeight: Story = {
       Math.round(row.querySelector('[data-slot="icon-tile"]')?.getBoundingClientRect().left ?? -1),
     );
     await expect(new Set(lefts).size).toBe(1);
-    // A logo fills the room of the tile's symbol, 14px, as an `Icon` does.
+    // A logo fills the room of the tile's symbol, 12px, as an `Icon` does.
     const logo = rows[3]?.querySelector("[data-logo]")?.getBoundingClientRect();
-    await expect([logo?.width, logo?.height]).toEqual([14, 14]);
+    await expect([logo?.width, logo?.height]).toEqual([12, 12]);
     await userEvent.keyboard("{Escape}");
   },
 };

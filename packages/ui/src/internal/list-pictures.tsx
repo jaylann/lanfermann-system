@@ -20,7 +20,7 @@ const pictureGap = 2;
  * two of them, in px: tiles have an edge and a shadow of their own, which 2px would run
  * together.
  */
-export const tilePicture = { size: 24, gap: 4 } as const;
+export const tilePicture = { size: 22, gap: 4 } as const;
 
 /** An option's marks as a list: several given as an array, one, or none. */
 function marksOf(mark: ReactNode): readonly ReactNode[] {
@@ -64,7 +64,7 @@ export function Pictures({
   /**
    * The marks are small tiles (`tilePicture`): each stands in a square of a tile's size, an
    * icon keeps `size` in the middle of such a square, and the column gives up 4px above and
-   * below, the padding of a list's row, so a 24px tile makes the row no taller than its words.
+   * below, the padding of a list's row, so a 22px tile makes the row no taller than its words.
    */
   tile?: boolean;
   slot: string;

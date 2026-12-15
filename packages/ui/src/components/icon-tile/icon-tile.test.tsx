@@ -37,15 +37,34 @@ describe("an icon tile", () => {
     }
   });
 
-  it("is 24px at its smallest, and tells a logo the side of each size's symbol", () => {
-    const sides = { md: "1.25rem", sm: "1.125rem", xs: "0.875rem" } as const;
+  it("is 22px at its smallest, and tells a logo the side of each size's symbol", () => {
+    const sides = { md: "1.25rem", sm: "1.125rem", xs: "0.75rem" } as const;
     for (const size of ["md", "sm", "xs"] as const) {
       const classes = classesOf(renderToStaticMarkup(<IconTile size={size} />));
       expect(classes).toContain(`[--icon-tile-symbol:${sides[size]}]`);
     }
     const xs = classesOf(renderToStaticMarkup(<IconTile size="xs" />));
-    expect(xs).toEqual(expect.arrayContaining(["size-6", "rounded-sm"]));
+    expect(xs).toEqual(expect.arrayContaining(["size-5.5", "rounded-sm"]));
     expect(xs).not.toContain("size-10");
+  });
+
+  it("wears the tile's clearer cut where a button's reads flat: smallest, or on the wash", () => {
+    const tone = (props: Parameters<typeof IconTile>[0]) =>
+      classesOf(renderToStaticMarkup(<IconTile {...props} />)).filter((name) =>
+        name.startsWith("depth-tone-"),
+      );
+    expect(tone({ variant: "raised", size: "xs" })).toEqual(["depth-tone-tile"]);
+    for (const size of ["md", "sm", "xs"] as const)
+      expect(tone({ variant: "raised", tone: "accent", size })).toEqual(["depth-tone-tile"]);
+    // A grey plate of 36 or 40px keeps the cut of the buttons beside it, and a flat one has none.
+    expect(tone({ variant: "raised" })).toEqual([]);
+    expect(tone({ variant: "raised", size: "sm" })).toEqual([]);
+    expect(tone({ size: "xs" })).toEqual([]);
+    expect(tone({ tone: "accent" })).toEqual([]);
+    // A caller's tone replaces it.
+    expect(tone({ variant: "raised", size: "xs", className: "depth-tone-tile-deep" })).toEqual([
+      "depth-tone-tile-deep",
+    ]);
   });
 
   it("is muted unless asked for the accent tone", () => {
