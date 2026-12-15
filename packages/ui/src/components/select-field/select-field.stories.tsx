@@ -3,7 +3,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar, CardContent } from "@/components/card/card";
-import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
+import { Field, FieldDescription, FieldLabel, FieldRowGroup } from "@/components/field/field";
 import { Form } from "@/components/form/form";
 import { Heading } from "@/components/heading/heading";
 import { Input } from "@/components/input/input";
@@ -221,38 +221,43 @@ function Triage() {
           Einordnung
         </Heading>
       </CardBar>
-      <CardContent className="flex flex-col gap-2 px-5 py-4">
-        <SelectField
-          name="status"
-          label="Status"
-          items={REPORT_STATES}
-          defaultValue="reviewed"
-          layout="inline"
-        />
-        <SelectField name="kind" label="Art" items={KINDS} defaultValue="crash" layout="inline" />
-        <SelectField
-          name="severity"
-          label="Schwere"
-          items={SEVERITIES}
-          defaultValue="high"
-          layout="inline"
-          description="Kritische Berichte stehen oben in der Liste."
-        />
+      <CardContent className="px-5 py-4">
+        <FieldRowGroup>
+          <SelectField
+            name="status"
+            label="Status"
+            items={REPORT_STATES}
+            defaultValue="reviewed"
+            layout="inline"
+          />
+          <SelectField name="kind" label="Art" items={KINDS} defaultValue="crash" layout="inline" />
+          <SelectField
+            name="severity"
+            label="Schwere"
+            items={SEVERITIES}
+            defaultValue="high"
+            layout="inline"
+            description="Kritische Berichte stehen oben in der Liste."
+          />
+        </FieldRowGroup>
       </CardContent>
     </Card>
   );
 }
 
 /**
- * Inline, as the few choices of a triage: each label at the start of its row, the trigger at
- * the end at 10rem, the help under the row it belongs to.
+ * Inline, as the few choices of a triage, in a `FieldRowGroup`: each label at the start of its
+ * row, the triggers at the end at 10rem on one left edge, the help under the row it belongs to.
  */
 export const Inline: Story = {
   parameters: { visual: { viewport: { width: 460, height: 260 } } },
   render: () => <Triage />,
 };
 
-/** On a phone the rows stay rows: a short label and a 10rem trigger fit beside each other. */
+/**
+ * On a phone the rows stay rows: short labels and 10rem triggers fit beside each other in the
+ * group's columns.
+ */
 export const InlinePhone: Story = {
   name: "Inline phone",
   parameters: { visual: { viewport: { width: 390, height: 260 }, motion: [] } },
@@ -260,14 +265,14 @@ export const InlinePhone: Story = {
 };
 
 /**
- * Where a label does not fit beside the trigger on one line, the trigger goes under it, at the
- * start: the label is never squeezed to make room.
+ * In a group too narrow for a label beside its trigger (below 18rem), every row puts the trigger
+ * under its label, at the start, the short label's row too: the rows of one group never mix.
  */
 export const InlineNarrow: Story = {
   name: "Inline narrow",
   parameters: { visual: { viewport: { width: 320, height: 220 } } },
   render: () => (
-    <div className="flex w-64 flex-col gap-2">
+    <FieldRowGroup className="w-64">
       <SelectField
         name="status"
         label="Status"
@@ -282,7 +287,7 @@ export const InlineNarrow: Story = {
         defaultValue="daily"
         layout="inline"
       />
-    </div>
+    </FieldRowGroup>
   ),
 };
 

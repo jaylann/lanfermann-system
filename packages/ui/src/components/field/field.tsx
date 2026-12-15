@@ -6,7 +6,7 @@ import { type ComponentProps, useRef } from "react";
 
 import { Icon } from "@/components/icon/icon";
 import { FieldActionsContext, FieldDisabledContext } from "@/internal/field-context";
-import { fieldRow } from "@/internal/field-layout";
+import { fieldRow, fieldRowGroup } from "@/internal/field-layout";
 import { OptionalMark, OptionalNoteWords } from "@/internal/optional-mark";
 import { cn, mergeClassName } from "@/lib/cn";
 
@@ -82,16 +82,35 @@ function OptionalNote() {
  * A field's label and its control on one row, for a list of settings or the few choices of a
  * triage: the label at the start, the control at the end at 10rem, as `TextField` and
  * `SelectField` set theirs with `layout="inline"`. Help and error stay under the row, inside
- * the `Field`. A row too narrow for the label on one line beside the control puts the control
- * under the label, at the start.
+ * the `Field`. A row on its own that is too narrow for the label on one line beside the control
+ * puts the control under the label, at the start; the rows of a card go into a `FieldRowGroup`,
+ * so they keep one alignment instead.
  *
  * Holds a `FieldLabel` and one control after it. Another width for the control is set on the
  * row (`[--field-control:14rem]`), as the row sizes whatever control it holds. A `Switch` or a
- * `Checkbox` stays
- * at the end at its own size however long the label, which wraps beside it instead.
+ * `Checkbox` stays at the end at its own size however long the label, which wraps beside it
+ * instead.
  */
 export function FieldRow({ className, ...props }: ComponentProps<"div">) {
   return <div data-slot="field-row" className={cn(fieldRow, className)} {...props} />;
+}
+
+/**
+ * The rows of one card of settings, kept to one alignment: every label in one column at the
+ * start, every control at the end of the other. As the card narrows, the controls narrow
+ * together before any label wraps; where the rows are narrower than 18rem (a card of about
+ * 20rem) every row puts its control under its label, so one row never stacks while the next
+ * does not. A row with a `Switch` or a `Checkbox` stays a row, its label wrapping beside it.
+ *
+ * Put each `Field` in it directly, one row each: a `Field` with a `FieldRow`, or a `TextField`
+ * or `SelectField` with `layout="inline"`, with help and error under its row as usual. The rows
+ * stand 8px apart. The narrowest the controls get before labels wrap is `--field-control-min`
+ * (7.5rem), set on the group (`[--field-control-min:9rem]`) for values that need more. The group
+ * goes by its own width, so it belongs in a box with a width of its own, such as a card's
+ * content, not in one that shrinks to fit what it holds.
+ */
+export function FieldRowGroup({ className, ...props }: ComponentProps<"div">) {
+  return <div data-slot="field-row-group" className={cn(fieldRowGroup, className)} {...props} />;
 }
 
 /** One line of help that stays visible. Why we ask, or what format is expected. */
