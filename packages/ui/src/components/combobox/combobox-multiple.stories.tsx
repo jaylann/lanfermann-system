@@ -102,7 +102,7 @@ export const Default: Story = {
 
 /**
  * Two values: each is a chip seated in the field, with a key that takes it away. Press the
- * cross of one: it fades, and its neighbour closes up.
+ * cross of one: it fades where it stood, and its neighbour glides into its place.
  */
 export const WithValues: Story = {
   parameters: {

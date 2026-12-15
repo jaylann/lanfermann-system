@@ -439,6 +439,7 @@ export {
   FieldLabel,
   type FieldLabelProps,
   FieldRow,
+  FieldRowGroup,
 } from "./components/field/field";
 export { Fieldset, FieldsetLegend, type FieldsetLegendProps } from "./components/fieldset/fieldset";
 export { Figure, FigureCaption, FigureFrame } from "./components/figure/figure";

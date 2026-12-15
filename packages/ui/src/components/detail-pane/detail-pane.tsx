@@ -5,6 +5,7 @@ import {
   createContext,
   type ReactNode,
   use,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,7 +13,19 @@ import {
 
 import { Card } from "@/components/card/card";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
+import { WidthChangeContext, WidthChanges } from "@/internal/width-change";
 import { cn } from "@/lib/cn";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+
+/**
+ * The layout's two columns at rest, written as its `grid-cols-[…]` classes below write them: the
+ * content, and the pane with its gutter or nothing. Change them together.
+ */
+const COLUMNS = {
+  open: "minmax(0,1fr) calc(var(--detail-pane-width) + var(--detail-pane-gap))",
+  shut: "minmax(0,1fr) 0rem",
+};
 
 /** Whether the pane is open, and whether its column has come to rest. */
 const PaneContext = createContext<{ open: boolean; resting: boolean }>({
@@ -32,11 +45,25 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
  * edge and fades in; closing, it narrows on `leave` while the pane fades. Nothing is ever
  * covered. Under reduced motion the column changes at once and only the fade remains.
  *
+ * Before the column moves, the layout tells the content on which spring and for how long, and
+ * lets it look at how it will stand. A `FileGrid` in it that ends up with fewer or more columns
+ * moves its tiles to their new rows in one movement with the pane's edge, instead of leaping a
+ * row each time a column drops on the way.
+ *
  * Put the content first and a `DetailPane` second. The pane is 20rem wide with a 1.5rem gutter
  * in front; `--detail-pane-width` and `--detail-pane-gap` change them. Only for a wide window: on
  * a narrow one the details belong in a `Drawer`.
  */
-export function DetailPaneLayout({ open, className, children, ...props }: DetailPaneLayoutProps) {
+export function DetailPaneLayout({
+  open,
+  className,
+  children,
+  ref,
+  ...props
+}: DetailPaneLayoutProps) {
+  const box = useRef<HTMLDivElement>(null);
+  // The caller's ref is filled beside the layout's own, which stays one object on the element.
+  useImperativeHandle(ref, () => box.current!, []);
   // The column clips what is in it only while it moves: at rest the pane's card keeps its
   // shadow on every side.
   const [resting, setResting] = useState(true);
@@ -44,30 +71,78 @@ export function DetailPaneLayout({ open, className, children, ...props }: Detail
   if (open !== was) {
     setWas(open);
     // Under reduced motion the column does not move, so it is at rest at once.
-    setResting(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setResting(window.matchMedia(REDUCED).matches);
   }
+
+  // Tells the content, before its column starts to move, on which spring and for how long, and
+  // lets it look at the page as it will stand, so a grid in it can move its tiles to their new
+  // rows in one movement.
+  const [changes] = useState(() => new WidthChanges());
+  const shown = useRef(open);
+  useLayoutEffect(() => {
+    if (shown.current === open) return;
+    shown.current = open;
+    const layout = box.current;
+    // A test's DOM without Web Animations: the column cannot be read, the content reflows.
+    if (!layout || typeof layout.getAnimations !== "function") return;
+    if (typeof layout.animate !== "function" || typeof CSSTransition === "undefined") return;
+    // Read now, the column's transition starts from where it stands: at rest, or part way if it
+    // was still moving. Under reduced motion there is none: the content reflows at once.
+    const moving = layout
+      .getAnimations()
+      .find(
+        (animation) =>
+          animation instanceof CSSTransition &&
+          animation.transitionProperty === "grid-template-columns",
+      );
+    const duration = Number(moving?.effect?.getComputedTiming().duration);
+    if (!moving || !(duration > 0)) return;
+    changes.announce({
+      spring: open ? "settle" : "leave",
+      duration,
+      ended: moving.finished,
+      // The page as it will stand: the columns held at their end by an animation of their own,
+      // which wins over the transition, and let go within the task. The transition itself is
+      // not touched: one whose time a script has set no longer turns back when the pane does.
+      atEnd: (read) => {
+        const hold = layout.animate([{ gridTemplateColumns: open ? COLUMNS.open : COLUMNS.shut }], {
+          duration: 0,
+          fill: "forwards",
+        });
+        try {
+          return read();
+        } finally {
+          hold.cancel();
+        }
+      },
+    });
+  }, [open, changes]);
+
   return (
     <PaneContext value={{ open, resting }}>
-      <div
-        data-slot="detail-pane-layout"
-        data-open={open ? "" : undefined}
-        onTransitionEnd={(event) => {
-          if (event.target === event.currentTarget) setResting(true);
-        }}
-        className={cn(
-          "grid items-start [--detail-pane-gap:1.5rem] [--detail-pane-width:20rem]",
-          // The second column goes from nothing to the pane and its gutter. A layout property,
-          // animated as a side column's width is (motion.md): the content beside it has to be
-          // pushed.
-          "grid-cols-[minmax(0,1fr)_0rem] transition-[grid-template-columns] spring-leave",
-          "data-open:grid-cols-[minmax(0,1fr)_calc(var(--detail-pane-width)+var(--detail-pane-gap))] data-open:spring-settle",
-          "motion-reduce:transition-none",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </div>
+      <WidthChangeContext value={changes}>
+        <div
+          ref={box}
+          data-slot="detail-pane-layout"
+          data-open={open ? "" : undefined}
+          onTransitionEnd={(event) => {
+            if (event.target === event.currentTarget) setResting(true);
+          }}
+          className={cn(
+            "grid items-start [--detail-pane-gap:1.5rem] [--detail-pane-width:20rem]",
+            // The second column goes from nothing to the pane and its gutter. A layout property,
+            // animated as a side column's width is (motion.md): the content beside it has to be
+            // pushed.
+            "grid-cols-[minmax(0,1fr)_0rem] transition-[grid-template-columns] spring-leave",
+            "data-open:grid-cols-[minmax(0,1fr)_calc(var(--detail-pane-width)+var(--detail-pane-gap))] data-open:spring-settle",
+            "motion-reduce:transition-none",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </div>
+      </WidthChangeContext>
     </PaneContext>
   );
 }
@@ -102,7 +177,8 @@ export function DetailPane({ className, children, ...props }: DetailPaneProps) {
           open ? "opacity-100 spring-settle" : "opacity-0 spring-leave",
         )}
       >
-        {open ? children : kept}
+        {/* Laid out at the pane's full width: what it holds never follows the column. */}
+        <WidthChangeContext value={null}>{open ? children : kept}</WidthChangeContext>
       </div>
     </aside>
   );
