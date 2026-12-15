@@ -127,7 +127,7 @@ const TABLE_TITLE = "minmax(min(15rem,45%),22rem)";
 /**
  * A table's column for a property: a date, a number, a tick or faces keep their whole width
  * (cut, they would say something else); texts, options and addresses take up to 14rem and the
- * cut where space runs out.
+ * cut where space runs out, keeping 7rem (its cells' least width), so a short chip stays whole.
  */
 function tableColumn(property: DatabaseProperty): string {
   switch (property.type) {
@@ -796,6 +796,8 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             className={cn(
               "flex min-w-0 items-center",
               table ? tableCell : "max-w-56 ps-4",
+              // A column that takes the cut still shows a short chip whole, on a phone too.
+              table && tableColumn(property) !== "max-content" && "min-w-28",
               // A list puts a figure at its column's end; a table starts every value at the left,
               // as its column's name does (Notion's).
               !table && property.type === "number" && "justify-end",
