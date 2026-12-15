@@ -1,0 +1,11 @@
+## long-frame (4)
+components-databaseview--board · choose (turned: click): 1 frame(s) over 50ms, max 66.6ms; LoAF max 81ms [{"d":81,"layout":0,"s":[{"f":"_h","d":21,"l":0},{"f":"_h","d":47,"l":17}]},{"d":52,"layout":0,"s":[{"f":"_h","d":22,"l":0}]}]
+components-databaseview--board · menu (turned: escape): 1 frame(s) over 50ms, max 100ms; LoAF max 123ms [{"d":123,"layout":0,"s":[{"f":"tick","d":104,"l":47}]},{"d":55,"layout":0,"s":[{"f":"_h","d":31,"l":18},{"f":"tick","d":20,"l":16}]}]
+components-databaseview--board · join (turned: click): 2 frame(s) over 50ms, max 100ms; LoAF max 103ms [{"d":52,"layout":0,"s":[{"f":"_h","d":43,"l":15}]},{"d":103,"layout":0,"s":[{"f":"_h","d":92,"l":38}]}]
+components-databaseview--board · switch (turned: click): 1 frame(s) over 50ms, max 83.3ms; LoAF max 102ms [{"d":102,"layout":0,"s":[{"f":"_h","d":88,"l":29}]}]
+
+## jump (1)
+components-databaseview--board · choose (turned: click): div[action-bar] opacity jumps 0.27 of 0.5 mid-run (frame 8/16, at 291ms)
+
+## snap (1)
+components-databaseview--board · join (turned: click): div[database-view-card] y jumps 53 of 53 in one frame (frame 6/45, at 377ms)

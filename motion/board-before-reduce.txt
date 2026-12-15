@@ -1,0 +1,12 @@
+## long-frame (3)
+components-databaseview--board · menu: 1 frame(s) over 50ms, max 100ms; LoAF max 117ms [{"d":117,"layout":0,"s":[{"f":"tick","d":98,"l":39}]}]
+components-databaseview--board · join: 1 frame(s) over 50ms, max 100.1ms; LoAF max 99ms [{"d":52,"layout":0,"s":[{"f":"_h","d":44,"l":15}]},{"d":99,"layout":0,"s":[{"f":"_h","d":84,"l":29}]}]
+components-databaseview--board · switch: 1 frame(s) over 50ms, max 83.4ms; LoAF max 96ms [{"d":96,"layout":0,"s":[{"f":"_h","d":86,"l":27}]}]
+
+## reduced-motion-moves (2)
+components-databaseview--board · switch: span[segment-thumb] still transitions translate 3px → 84px over 100ms
+components-databaseview--board · switch: span[segment-lens-labels] still transitions translate -3px → -84px over 100ms
+
+## reduced-motion-travel (2)
+components-databaseview--board · switch: span[segment-thumb] x travels 81px over 6 frames
+components-databaseview--board · switch: span[segment-thumb] width travels 5px over 5 frames

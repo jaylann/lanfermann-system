@@ -1,0 +1,5 @@
+## long-frame (4)
+components-databaseview--board · choose: 1 frame(s) over 50ms, max 66.6ms; LoAF max 81ms [{"d":81,"layout":0,"s":[{"f":"_h","d":21,"l":0},{"f":"_h","d":46,"l":17}]}]
+components-databaseview--board · menu: 1 frame(s) over 50ms, max 100ms; LoAF max 118ms [{"d":118,"layout":0,"s":[{"f":"tick","d":99,"l":40}]}]
+components-databaseview--board · join: 1 frame(s) over 50ms, max 100ms; LoAF max 101ms [{"d":53,"layout":0,"s":[{"f":"_h","d":44,"l":15}]},{"d":101,"layout":0,"s":[{"f":"_h","d":94,"l":37}]}]
+components-databaseview--board · switch: 1 frame(s) over 50ms, max 83.3ms; LoAF max 100ms [{"d":100,"layout":0,"s":[{"f":"_h","d":86,"l":29}]}]

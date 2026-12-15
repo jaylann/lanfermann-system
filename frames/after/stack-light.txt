@@ -1,0 +1,100 @@
+stack-light: 98 frames, copy gone at frame 23 (494.8ms); after it: 0 place-frames below opacity 1, lowest 1.000; frames after the release with a lower card unseen: 0
+
+  0    11.5ms | a11[r6s6@anfrage] op=0.000 C | a8[y02z@anfrage] op=0.000 C | copy 859.71px 271.14px lifted d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  1    28.2ms | a11[r6s6@anfrage] op=0.000 C | a8[y02z@anfrage] op=0.000 C | copy 859.71px 271.14px lifted d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  2    44.9ms | a11[r6s6@anfrage] op=0.000 C | a8[y02z@anfrage] op=0.000 C | copy 859.71px 271.14px lifted d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  3    61.6ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 859.71px 271.14px landing d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  4   128.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 859.71px 271.14px landing d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  5   144.8ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 873.65px 296.05px landing d0:op1.00/sc1.03/sh1.00 d1:op1.00/sc1.03/sh1.00
+  6   161.5ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 884.06px 314.64px landing d0:op1.00/sc1.028/sh0.92 d1:op0.85/sc1.028/sh0.92
+  7   178.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 894.06px 332.51px landing d0:op1.00/sc1.02576/sh0.83 d1:op0.70/sc1.02576/sh0.83
+  8   194.9ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 902.71px 347.96px landing d0:op1.00/sc1.02189/sh0.70 d1:op0.53/sc1.02189/sh0.70
+  9   211.5ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 909.68px 360.41px landing d0:op1.00/sc1.01808/sh0.58 d1:op0.36/sc1.01808/sh0.58
+ 10   228.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 914.94px 369.82px landing d0:op1.00/sc1.01431/sh0.46 d1:op0.26/sc1.01431/sh0.46
+ 11   244.9ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 918.77px 376.66px landing d0:op1.00/sc1.01087/sh0.36 d1:op0.17/sc1.01087/sh0.36
+ 12   261.6ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 921.39px 381.33px landing d0:op1.00/sc1.00796/sh0.28 d1:op0.11/sc1.00796/sh0.28
+ 13   278.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 923.07px 384.34px landing d0:op1.00/sc1.00556/sh0.22 d1:op0.07/sc1.00556/sh0.22
+ 14   294.9ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.06px 386.11px landing d0:op1.00/sc1.00364/sh0.17 d1:op0.05/sc1.00364/sh0.17
+ 15   311.5ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.59px 387.05px landing d0:op1.00/sc1.00223/sh0.13 d1:op0.03/sc1.00223/sh0.13
+ 16   328.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.8px 387.43px landing d0:op1.00/sc1.00111/sh0.09 d1:op0.02/sc1.00111/sh0.09
+ 17   344.9ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.83px 387.48px landing d0:op1.00/sc1.00042/sh0.07 d1:op0.01/sc1.00042/sh0.07
+ 18   361.5ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.75px 387.34px landing d0:op1.00/sc0.999883/sh0.05 d1:op0.01/sc0.999883/sh0.05
+ 19   378.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.62px 387.11px landing d0:op1.00/sc0.999642/sh0.04 d1:op0.00/sc0.999642/sh0.04
+ 20   394.8ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.49px 386.87px landing d0:op1.00/sc0.999446/sh0.03 d1:op0.00/sc0.999446/sh0.03
+ 21   411.5ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.36px 386.65px landing d0:op1.00/sc0.999431/sh0.02 d1:op0.00/sc0.999431/sh0.02
+ 22   428.2ms | a11[t0wb@abnahme] op=0.000 L | a8[7i4i@abnahme] op=1.000  | copy 924.25px 386.46px landing d0:op1.00/sc0.999426/sh0.01 d1:op0.00/sc0.999426/sh0.01
+ 23   494.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 24   511.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 25   528.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 26   544.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 27   561.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 28   578.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 29   594.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 30   611.6ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 31   628.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 32   644.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 33   661.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 34   678.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 35   694.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 36   711.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 37   728.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 38   744.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 39   761.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 40   778.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 41   794.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 42   811.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 43   828.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 44   844.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 45   861.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 46   878.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 47   894.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 48   911.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 49   928.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 50   944.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 51   961.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 52   978.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 53   994.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 54  1011.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 55  1028.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 56  1044.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 57  1061.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 58  1078.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 59  1094.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 60  1111.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 61  1128.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 62  1144.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 63  1161.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 64  1178.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 65  1194.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 66  1211.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 67  1228.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 68  1244.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 69  1261.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 70  1278.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 71  1294.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 72  1311.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 73  1328.2ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 74  1344.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 75  1361.4ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 76  1378.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 77  1394.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 78  1411.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 79  1428.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 80  1444.9ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 81  1461.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 82  1478.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 83  1494.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 84  1511.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 85  1528.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 86  1544.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 87  1561.4ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 88  1578.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 89  1594.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 90  1611.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 91  1628.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 92  1644.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 93  1661.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 94  1678.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 95  1694.8ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 96  1711.5ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE
+ 97  1728.1ms | a11[t0wb@abnahme] op=1.000  | a8[7i4i@abnahme] op=1.000  | copy GONE

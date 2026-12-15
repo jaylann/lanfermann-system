@@ -1,0 +1,146 @@
+[
+ {
+  "story": "components-databaseview--board",
+  "spec": "point",
+  "trigger": "[data-board-place=\"a3\"]",
+  "stats": {
+   "frames": 66,
+   "maxFrame": 16.8,
+   "over34": 0,
+   "over50": 0,
+   "loafs": 0,
+   "loafMax": 0,
+   "shift": 0
+  },
+  "flags": [],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "choose",
+  "trigger": "[data-board-place=\"a3\"] [data-slot=\"database-view-mark-toggle\"]",
+  "stats": {
+   "frames": 58,
+   "maxFrame": 66.6,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 82,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 66.6ms; LoAF max 82ms [{\"d\":82,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":21,\"l\":0},{\"f\":\"_h\",\"d\":48,\"l\":18}]}]"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:background-color 500ms seat",
+   "span[database-view-mark-toggle] transition:box-shadow 500ms seat",
+   "svg[glyph] transition:opacity 250ms snap",
+   "svg[glyph] transition:stroke-dashoffset 250ms snap",
+   "div[action-bar] transition:opacity 700ms sheet",
+   "div[action-bar] transition:translate 700ms sheet"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "menu",
+  "trigger": "[data-board-place=\"a3\"] [aria-label=\"Weitere Aktionen\"]",
+  "stats": {
+   "frames": 58,
+   "maxFrame": 100,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 120,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 100ms; LoAF max 120ms [{\"d\":120,\"layout\":0,\"s\":[{\"f\":\"tick\",\"d\":101,\"l\":41}]}]"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "button[menu-trigger] transition:background-color 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:background-color 500ms seat",
+   "span[database-view-mark-toggle] transition:box-shadow 500ms seat",
+   "svg[glyph] transition:opacity 250ms snap",
+   "svg[glyph] transition:stroke-dashoffset 250ms snap",
+   "div[action-bar] transition:opacity 700ms sheet",
+   "div[action-bar] transition:translate 700ms sheet",
+   "div[menu-content] transition:opacity 500ms settle",
+   "div[menu-content] transition:scale 500ms settle"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "join",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"button\"][data-variant=\"primary\"]",
+  "stats": {
+   "frames": 57,
+   "maxFrame": 99.9,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 2,
+   "loafMax": 111,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 99.9ms; LoAF max 111ms [{\"d\":54,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":45,\"l\":15}]},{\"d\":111,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":97,\"l\":38}]}]"
+   }
+  ],
+  "animations": [
+   "button[button] transition:background-color 250ms snap",
+   "button[button] transition:box-shadow 250ms snap",
+   "div[database-view-card] transition:opacity 500ms settle",
+   "div[database-view-card] transition:translate 600ms glide"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "switch",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"segment\"]:nth-of-type(2)",
+  "stats": {
+   "frames": 46,
+   "maxFrame": 83.3,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 106,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 83.3ms; LoAF max 106ms [{\"d\":106,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":91,\"l\":30}]}]"
+   }
+  ],
+  "animations": [
+   "div[segmented-control] transition:--thumb-s 500ms settle",
+   "div[segmented-control] transition:--thumb-width 500ms settle",
+   "span[segment-thumb] transition:translate 500ms settle",
+   "span[segment-lens-labels] transition:translate 500ms settle",
+   "div[database-view-content] transition:opacity 500ms settle",
+   "div[database-view-content] transition:translate 500ms settle",
+   "div[segmented-control] transition:--thumb-s 339.0562918410525ms rebound"
+  ]
+ }
+]

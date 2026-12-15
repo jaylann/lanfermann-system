@@ -1,0 +1,172 @@
+[
+ {
+  "story": "components-databaseview--board",
+  "spec": "point",
+  "trigger": "[data-board-place=\"a3\"]",
+  "turned": "leave",
+  "stats": {
+   "frames": 66,
+   "maxFrame": 16.8,
+   "over34": 0,
+   "over50": 0,
+   "loafs": 0,
+   "loafMax": 0,
+   "shift": 0
+  },
+  "flags": [],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap",
+   "div(row)>div(gridcell)>span transition:opacity 239.32800029996977ms snap",
+   "div[database-view-card]::after transition:opacity 239.32800029996977ms snap",
+   "span[database-view-mark-toggle] transition:opacity 239.32800029996977ms snap"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "choose",
+  "trigger": "[data-board-place=\"a3\"] [data-slot=\"database-view-mark-toggle\"]",
+  "turned": "click",
+  "stats": {
+   "frames": 45,
+   "maxFrame": 66.6,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 2,
+   "loafMax": 81,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 66.6ms; LoAF max 81ms [{\"d\":81,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":21,\"l\":0},{\"f\":\"_h\",\"d\":47,\"l\":17}]},{\"d\":52,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":22,\"l\":0}]}]"
+   },
+   {
+    "kind": "jump",
+    "subject": "div[action-bar] opacity",
+    "detail": "div[action-bar] opacity jumps 0.27 of 0.5 mid-run (frame 8/16, at 291ms)"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:background-color 500ms seat",
+   "span[database-view-mark-toggle] transition:box-shadow 500ms seat",
+   "svg[glyph] transition:opacity 250ms snap",
+   "svg[glyph] transition:stroke-dashoffset 250ms snap",
+   "div[action-bar] transition:opacity 700ms sheet",
+   "div[action-bar] transition:translate 700ms sheet",
+   "span[database-view-mark-toggle] transition:background-color 367.0631296004207ms seat",
+   "span[database-view-mark-toggle] transition:box-shadow 367.0631296004207ms seat",
+   "svg[glyph] transition:opacity 239.3537358000393ms snap",
+   "svg[glyph] transition:stroke-dashoffset 239.3537358000393ms snap",
+   "span[database-view-mark-toggle] transition:opacity 239.3537358000393ms snap",
+   "div[action-bar] transition:opacity 175.9840642002363ms leave",
+   "div[action-bar] transition:translate 0ms ease",
+   "div[action-bar] transition:visibility 0ms ease"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "menu",
+  "trigger": "[data-board-place=\"a3\"] [aria-label=\"Weitere Aktionen\"]",
+  "turned": "escape",
+  "stats": {
+   "frames": 56,
+   "maxFrame": 100,
+   "over34": 2,
+   "over50": 1,
+   "loafs": 2,
+   "loafMax": 123,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 100ms; LoAF max 123ms [{\"d\":123,\"layout\":0,\"s\":[{\"f\":\"tick\",\"d\":104,\"l\":47}]},{\"d\":55,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":31,\"l\":18},{\"f\":\"tick\",\"d\":20,\"l\":16}]}]"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 250ms snap",
+   "div[database-view-card]::after transition:opacity 250ms snap",
+   "button[menu-trigger] transition:background-color 250ms snap",
+   "span[database-view-mark-toggle] transition:opacity 250ms snap",
+   "span[database-view-mark-toggle] transition:background-color 500ms seat",
+   "span[database-view-mark-toggle] transition:box-shadow 500ms seat",
+   "svg[glyph] transition:opacity 250ms snap",
+   "svg[glyph] transition:stroke-dashoffset 250ms snap",
+   "div[action-bar] transition:opacity 700ms sheet",
+   "div[action-bar] transition:translate 700ms sheet",
+   "div[menu-content] transition:opacity 500ms settle",
+   "div[menu-content] transition:scale 500ms settle"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "join",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"button\"][data-variant=\"primary\"]",
+  "turned": "click",
+  "stats": {
+   "frames": 56,
+   "maxFrame": 100,
+   "over34": 2,
+   "over50": 2,
+   "loafs": 3,
+   "loafMax": 103,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "2 frame(s) over 50ms, max 100ms; LoAF max 103ms [{\"d\":52,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":43,\"l\":15}]},{\"d\":103,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":92,\"l\":38}]}]"
+   },
+   {
+    "kind": "snap",
+    "subject": "div[database-view-card] y",
+    "detail": "div[database-view-card] y jumps 53 of 53 in one frame (frame 6/45, at 377ms)"
+   }
+  ],
+  "animations": [
+   "button[button] transition:background-color 250ms snap",
+   "button[button] transition:box-shadow 250ms snap",
+   "div[database-view-card] transition:opacity 500ms settle",
+   "div[database-view-card] transition:translate 600ms glide"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "switch",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"segment\"]:nth-of-type(2)",
+  "turned": "click",
+  "stats": {
+   "frames": 48,
+   "maxFrame": 83.3,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 102,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 83.3ms; LoAF max 102ms [{\"d\":102,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":88,\"l\":29}]}]"
+   }
+  ],
+  "animations": [
+   "div[segmented-control] transition:--thumb-s 500ms settle",
+   "div[segmented-control] transition:--thumb-width 500ms settle",
+   "span[segment-thumb] transition:translate 500ms settle",
+   "span[segment-lens-labels] transition:translate 500ms settle",
+   "div[database-view-content] transition:opacity 500ms settle",
+   "div[database-view-content] transition:translate 500ms settle",
+   "div[segmented-control] transition:--thumb-s 428.69304319995126ms rebound"
+  ]
+ }
+]

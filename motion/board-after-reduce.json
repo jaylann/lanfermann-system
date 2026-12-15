@@ -1,0 +1,161 @@
+[
+ {
+  "story": "components-databaseview--board",
+  "spec": "point",
+  "trigger": "[data-board-place=\"a3\"]",
+  "stats": {
+   "frames": 66,
+   "maxFrame": 16.8,
+   "over34": 0,
+   "over50": 0,
+   "loafs": 0,
+   "loafMax": 0,
+   "shift": 0
+  },
+  "flags": [],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 100ms ease-out",
+   "div[database-view-card]::after transition:opacity 100ms ease-out",
+   "span[database-view-mark-toggle] transition:opacity 100ms ease-out"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "choose",
+  "trigger": "[data-board-place=\"a3\"] [data-slot=\"database-view-mark-toggle\"]",
+  "stats": {
+   "frames": 22,
+   "maxFrame": 66.6,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 81,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 66.6ms; LoAF max 81ms [{\"d\":81,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":21,\"l\":0},{\"f\":\"_h\",\"d\":47,\"l\":18}]}]"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 100ms ease-out",
+   "div[database-view-card]::after transition:opacity 100ms ease-out",
+   "span[database-view-mark-toggle] transition:opacity 100ms ease-out",
+   "span[database-view-mark-toggle] transition:background-color 100ms ease-out",
+   "span[database-view-mark-toggle] transition:box-shadow 100ms ease-out",
+   "svg[glyph] transition:opacity 100ms ease-out",
+   "svg[glyph] transition:stroke-dashoffset 100ms ease-out",
+   "div[action-bar] transition:opacity 100ms ease-out"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "menu",
+  "trigger": "[data-board-place=\"a3\"] [aria-label=\"Weitere Aktionen\"]",
+  "stats": {
+   "frames": 24,
+   "maxFrame": 100,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 119,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 100ms; LoAF max 119ms [{\"d\":119,\"layout\":0,\"s\":[{\"f\":\"tick\",\"d\":100,\"l\":40}]}]"
+   }
+  ],
+  "animations": [
+   "div(row)>div(gridcell)>span transition:opacity 100ms ease-out",
+   "div[database-view-card]::after transition:opacity 100ms ease-out",
+   "button[menu-trigger] transition:background-color 100ms ease-out",
+   "span[database-view-mark-toggle] transition:opacity 100ms ease-out",
+   "span[database-view-mark-toggle] transition:background-color 100ms ease-out",
+   "span[database-view-mark-toggle] transition:box-shadow 100ms ease-out",
+   "svg[glyph] transition:opacity 100ms ease-out",
+   "svg[glyph] transition:stroke-dashoffset 100ms ease-out",
+   "div[action-bar] transition:opacity 100ms ease-out",
+   "div[menu-content] transition:opacity 100ms ease-out",
+   "div[menu-content] transition:scale 100ms ease-out"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "join",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"button\"][data-variant=\"primary\"]",
+  "stats": {
+   "frames": 27,
+   "maxFrame": 66.7,
+   "over34": 1,
+   "over50": 1,
+   "loafs": 2,
+   "loafMax": 95,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 66.7ms; LoAF max 95ms [{\"d\":53,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":44,\"l\":15}]},{\"d\":95,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":89,\"l\":30}]}]"
+   }
+  ],
+  "animations": [
+   "button[button] transition:background-color 100ms ease-out",
+   "button[button] transition:box-shadow 100ms ease-out",
+   "div[database-view-card] transition:opacity 100ms ease-out"
+  ]
+ },
+ {
+  "story": "components-databaseview--board",
+  "spec": "switch",
+  "trigger": "[data-slot=\"database-view-toolbar\"] [data-slot=\"segment\"]:nth-of-type(2)",
+  "stats": {
+   "frames": 22,
+   "maxFrame": 83.4,
+   "over34": 2,
+   "over50": 1,
+   "loafs": 1,
+   "loafMax": 108,
+   "shift": 0
+  },
+  "flags": [
+   {
+    "kind": "long-frame",
+    "subject": "page",
+    "detail": "1 frame(s) over 50ms, max 83.4ms; LoAF max 108ms [{\"d\":108,\"layout\":0,\"s\":[{\"f\":\"_h\",\"d\":96,\"l\":29}]}]"
+   },
+   {
+    "kind": "reduced-motion-moves",
+    "subject": "span[segment-thumb] translate",
+    "detail": "span[segment-thumb] still transitions translate 3px → 84px over 100ms"
+   },
+   {
+    "kind": "reduced-motion-moves",
+    "subject": "span[segment-lens-labels] translate",
+    "detail": "span[segment-lens-labels] still transitions translate -3px → -84px over 100ms"
+   },
+   {
+    "kind": "reduced-motion-travel",
+    "subject": "span[segment-thumb] x",
+    "detail": "span[segment-thumb] x travels 81px over 5 frames"
+   },
+   {
+    "kind": "reduced-motion-travel",
+    "subject": "span[segment-thumb] width",
+    "detail": "span[segment-thumb] width travels 5px over 4 frames"
+   }
+  ],
+  "animations": [
+   "div[segmented-control] transition:--thumb-width 100ms ease-out",
+   "span[segment-thumb] transition:translate 100ms ease-out",
+   "span[segment-lens-labels] transition:translate 100ms ease-out",
+   "div[database-view-content] transition:opacity 100ms ease-out",
+   "div[database-view-content] transition:translate 100ms ease-out"
+  ]
+ }
+]
