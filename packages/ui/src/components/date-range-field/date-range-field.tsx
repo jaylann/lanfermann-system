@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
+import { Button } from "@/components/button/button";
+import { ButtonGroup } from "@/components/button-group/button-group";
 import { Calendar, type DateRange } from "@/components/calendar/calendar";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
 import { InputGroup } from "@/components/input-group/input-group";
 import { Popover } from "@/components/popover/popover";
 import type { FieldSize } from "@/internal/field";
+import { FieldDisabledContext } from "@/internal/field-context";
+import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import {
   type DateLimitLabels,
   DEFAULT_END_TIME,
@@ -31,6 +35,7 @@ import {
   monthNumber,
   monthOf,
   monthsAsDays,
+  monthsOf,
   outsideMonths,
   parseMonthRange,
   wholeMonths,
@@ -50,6 +55,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { type DateRangePreset, presetOf } from "./presets";
+import { stepDays, type StepDirection, stepMonths } from "./steps";
 
 /**
  * The words a `DateRangeField` says on its own. Each is the language's (`LocaleProvider`)
@@ -79,6 +85,18 @@ export type DateRangeFieldLabels = {
   open: string;
   /** With `time`: the button that closes the sheet, „Fertig“. */
   done: string;
+  /**
+   * With `steps`: the arrow before the field, „Vorheriger Zeitraum“; with `granularity="month"`
+   * and one month chosen „Vorheriger Monat“. Given, it is said in every mode.
+   */
+  previous: string;
+  /** With `steps`: the arrow after the field, „Nächster Zeitraum“ or „Nächster Monat“. */
+  next: string;
+  /**
+   * With `steps`: names the arrows and the field together, „Zeitraum“. Two stepped fields on a
+   * page each say what they show („Umsatz im Zeitraum“).
+   */
+  steps: string;
 };
 
 /** Days: the default. Each end may take a time of day. */
@@ -143,6 +161,17 @@ export type DateRangeFieldProps = Omit<
     calendar?: boolean;
     /** The size of the field, from the density. */
     size?: FieldSize;
+    /**
+     * Arrows joined to the field's edges, one fitting with it (`‹ [ Letzte 7 Tage ] ›`), that
+     * move the range by its own length: a range of days by its number of days (seven days to the
+     * seven before or after; a whole month too, by its days), and with `granularity="month"`
+     * months by their number (a month to the month before or after). A preset steps to the same
+     * span before it, and is a plain range from then on. A step stops at `min` or `max`, keeping the length where
+     * there is room; the arrow at a limit, and both without a range, cannot be pressed but stay
+     * in the Tab order and keep their names. For a page that reads one period after another
+     * (costs per month, a week of sales).
+     */
+    steps?: boolean;
     /** The day that counts as today, as an ISO date. The real one unless given. */
     today?: string;
     /**
@@ -221,6 +250,7 @@ export function DateRangeField({
   hourCycle = 24,
   size,
   className,
+  steps = false,
   today,
   presets,
   presetsLabel,
@@ -404,9 +434,40 @@ export function DateRangeField({
     />
   );
 
-  return (
+  // A disabled field disables its group, and with it the arrows (`Button` reads the group).
+  const off = useContext(FieldDisabledContext) || Boolean(disabled);
+  // A range of one month is stepped by the month, and its arrows say so.
+  const spanned = steps && months ? monthsOf(range) : undefined;
+  const oneMonth = spanned && monthNumber(spanned.from) === monthNumber(spanned.to);
+  /** An arrow: where it takes the range, or disabled at a limit, without a range or read-only. */
+  const stepKey = (direction: StepDirection, slot: string, label: string, glyph: ReactNode) => {
+    const next = props.readOnly
+      ? undefined
+      : (months ? stepMonths : stepDays)(range, direction, min, max);
+    return (
+      <Button
+        iconOnly
+        data-slot={slot}
+        aria-label={label}
+        disabled={!next}
+        // At a limit it stays in the Tab order with its name, and the key just pressed keeps
+        // the focus when its step reached the limit. A disabled field takes its arrows out too.
+        focusableWhenDisabled={!off}
+        onClick={() => next && typed.set(toIsoInterval(next))}
+      >
+        {glyph}
+      </Button>
+    );
+  };
+
+  const field = (
     <Popover open={picker.open} onOpenChange={picker.onOpenChange}>
-      <InputGroup ref={setAnchor} data-slot="date-range-field" size={size} className={className}>
+      <InputGroup
+        ref={setAnchor}
+        data-slot="date-range-field"
+        size={size}
+        className={steps ? undefined : className}
+      >
         <TypedInput
           placeholder={example ? messages.dateField.example(example) : undefined}
           text={typed.text}
@@ -488,6 +549,30 @@ export function DateRangeField({
         )}
       </PickerSheet>
     </Popover>
+  );
+  if (!steps) return field;
+  return (
+    <ButtonGroup
+      aria-label={labels?.steps ?? words.steps}
+      size={size}
+      disabled={off}
+      data-slot="date-range-field-steps"
+      className={cn("flex w-full min-w-0 shrink", className)}
+    >
+      {stepKey(
+        -1,
+        "date-range-field-previous",
+        labels?.previous ?? (oneMonth ? words.previousMonth : words.previous),
+        <ChevronLeftGlyph />,
+      )}
+      {field}
+      {stepKey(
+        1,
+        "date-range-field-next",
+        labels?.next ?? (oneMonth ? words.nextMonth : words.next),
+        <ChevronRightGlyph />,
+      )}
+    </ButtonGroup>
   );
 }
 

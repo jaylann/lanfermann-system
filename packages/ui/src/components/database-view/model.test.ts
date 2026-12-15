@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyChange,
   groupKey,
+  hideProperty,
+  layoutPatch,
   matchesFilters,
   matchesQuery,
   NO_VALUE,
@@ -167,6 +169,66 @@ describe("what a view shows", () => {
     expect(
       shownProperties(properties, { shown: ["fällig", "nichts", "wer"] }).map((p) => p.id),
     ).toEqual(["fällig", "wer"]);
+  });
+
+  it("hides one property from what a view shows, in its order", () => {
+    expect(hideProperty(properties, { groupBy: "status" }, "betrag")).toEqual([
+      "wer",
+      "fällig",
+      "bezahlt",
+      "notiz",
+    ]);
+    expect(hideProperty(properties, { shown: ["fällig", "nichts", "wer"] }, "fällig")).toEqual([
+      "wer",
+    ]);
+  });
+
+  it("leaves what a view shows as it is when the hidden one is not shown", () => {
+    expect(hideProperty(properties, { shown: ["fällig", "wer"] }, "status")).toEqual([
+      "fällig",
+      "wer",
+    ]);
+    expect(hideProperty(properties, { shown: [] }, "status")).toEqual([]);
+  });
+});
+
+describe("layouts", () => {
+  it("changes only the type of a list or a table", () => {
+    expect(layoutPatch(properties, { groupBy: null }, "table")).toEqual({ type: "table" });
+    expect(layoutPatch(properties, { groupBy: "status" }, "list")).toEqual({ type: "list" });
+  });
+
+  it("keeps a board's grouping where a board can show it", () => {
+    expect(layoutPatch(properties, { groupBy: "wer" }, "board")).toEqual({ type: "board" });
+  });
+
+  it("takes a kept grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: "status", shown: ["status", "wer"] }, "board"),
+    ).toEqual({ type: "board", shown: ["wer"] });
+  });
+
+  it("groups a board by the first property it can be grouped by, every group shown", () => {
+    expect(layoutPatch(properties, { groupBy: null }, "board")).toEqual({
+      type: "board",
+      groupBy: "status",
+      hiddenGroups: [],
+    });
+    expect(layoutPatch(properties, { groupBy: "fällig" }, "board")).toEqual({
+      type: "board",
+      groupBy: "status",
+      hiddenGroups: [],
+    });
+  });
+
+  it("takes the new grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: null, shown: ["status", "wer", "fällig"] }, "board"),
+    ).toEqual({ type: "board", groupBy: "status", hiddenGroups: [], shown: ["wer", "fällig"] });
+  });
+
+  it("makes no board where nothing can make its columns", () => {
+    expect(layoutPatch([due, sum, note], { groupBy: null }, "board")).toBeNull();
   });
 });
 
