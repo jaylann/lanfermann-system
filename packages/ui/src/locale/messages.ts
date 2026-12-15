@@ -151,6 +151,14 @@ const german = {
     invalidPreset: "Wähle einen der Zeiträume aus der Liste.",
     /** With `calendar={false}`: the key at the end of the field, which opens the list alone. */
     openPresets: "Liste öffnen",
+    /** With `steps`: the group of the arrows and the field, for assistive tech. */
+    steps: "Zeitraum",
+    /** With `steps`: the arrows, which move the range by its own length. */
+    previous: "Vorheriger Zeitraum",
+    next: "Nächster Zeitraum",
+    /** With `steps` and `granularity="month"`, while the range is one month. */
+    previousMonth: "Vorheriger Monat",
+    nextMonth: "Nächster Monat",
   },
   fileGrid: {
     loading: "Die Dateien werden geladen.",
@@ -284,7 +292,16 @@ const german = {
     ascending: "Aufsteigend",
     descending: "Absteigend",
     title: "Titel",
+    /** The entries of a table's column header menu. */
+    sortAscending: "Aufsteigend sortieren",
+    sortDescending: "Absteigend sortieren",
+    hideProperty: "Eigenschaft ausblenden",
+    /** The column of a table's rows that holds their menus, for a screen reader. */
+    actions: "Aktionen",
     options: "Ansicht",
+    /** The row of „Ansicht“ that lays the view out anew, and its three layouts. */
+    layout: "Darstellung",
+    layouts: { list: "Liste", board: "Board", table: "Tabelle" },
     groupBy: "Gruppieren nach",
     noGroups: "Nicht gruppieren",
     properties: "Eigenschaften",
@@ -298,6 +315,8 @@ const german = {
     open: "Öffnen",
     /** Said before the title of a record that has not been seen yet. */
     unread: "Ungelesen",
+    /** The key beside an address in the details that opens it in a new tab. */
+    openLink: "Link öffnen",
     more: "Weitere Aktionen",
     rename: "Umbenennen",
     duplicate: "Duplizieren",
@@ -762,6 +781,11 @@ export const en: Messages = {
     },
     invalidPreset: "Choose one of the ranges in the list.",
     openPresets: "Open list",
+    steps: "Date range",
+    previous: "Previous period",
+    next: "Next period",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
   },
   fileGrid: {
     loading: "The files are loading.",
@@ -876,7 +900,13 @@ export const en: Messages = {
     ascending: "Ascending",
     descending: "Descending",
     title: "Title",
+    sortAscending: "Sort ascending",
+    sortDescending: "Sort descending",
+    hideProperty: "Hide property",
+    actions: "Actions",
     options: "View",
+    layout: "Layout",
+    layouts: { list: "List", board: "Board", table: "Table" },
     groupBy: "Group by",
     noGroups: "No grouping",
     properties: "Properties",
@@ -889,6 +919,7 @@ export const en: Messages = {
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
     unread: "Unread",
+    openLink: "Open link",
     more: "More actions",
     rename: "Rename",
     duplicate: "Duplicate",

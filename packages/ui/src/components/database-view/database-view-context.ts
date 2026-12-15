@@ -68,8 +68,10 @@ export type DatabaseViewState = {
   /** The view that is shown. */
   view: DatabaseViewConfig;
   setView: (id: string) => void;
-  /** Changes the shown view: its sort, filters, grouping, shown properties, hidden groups. */
-  updateView: (patch: Partial<Omit<DatabaseViewConfig, "id" | "type">>) => void;
+  /**
+   * Changes the shown view: its layout, sort, filters, grouping, shown properties, hidden groups.
+   */
+  updateView: (patch: Partial<Omit<DatabaseViewConfig, "id">>) => void;
   query: string;
   setQuery: (query: string) => void;
   /** The records the view shows, in its order. */

@@ -8,6 +8,7 @@ import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
 import type { DatabaseViewLook } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
+import { DatabaseViewTable } from "./database-view-list";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import {
   DatabaseViewFilter,
@@ -19,6 +20,7 @@ import {
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
+import { sortItems } from "./model";
 import { ITEMS, PROPERTIES, VIEWS } from "./story-data";
 import type {
   DatabaseChange,
@@ -56,6 +58,8 @@ type DemoProps = {
   can?: DatabaseViewAbilities;
   /** A menu of the toolbar that stands open, for the stills. */
   menu?: "filter" | "sort" | "options";
+  /** The column of a table whose header menu stands open, for the stills. */
+  headerMenu?: string;
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -74,10 +78,16 @@ function Demo({
   properties = PROPERTIES,
   can,
   menu,
+  headerMenu,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
-  const content = <DatabaseViewContent boardClassName={boardClassName} />;
+  const content =
+    headerMenu === undefined ? (
+      <DatabaseViewContent boardClassName={boardClassName} />
+    ) : (
+      <DatabaseViewTable defaultOpenHeader={headerMenu} />
+    );
   return (
     <DatabaseView
       aria-label={label}
@@ -293,6 +303,14 @@ export const Details: Story = {
   render: () => <Demo view="liste" details="a3" />,
 };
 
+/**
+ * The details of a record with a drawing's address: the key changes the address, the one beside
+ * it opens it in a new tab.
+ */
+export const DetailsLink: Story = {
+  render: () => <Demo view="liste" details="a1" />,
+};
+
 /** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */
 export const Filtered: Story = {
   render: () => (
@@ -359,6 +377,286 @@ export const Symbols: Story = {
         .closest('[data-slot="database-view-option"]');
       await expect(chip?.querySelector('[data-slot="database-view-option-icon"]')).not.toBeNull();
     });
+  },
+};
+
+/** A table's header, a column's key in it, and the views of the stories that are tables. */
+const header = '[data-slot="database-view-header"]';
+const headerKey = '[data-slot="database-view-header-key"]';
+const BY_DUE_FALLING = { property: "termin", direction: "desc" } as const;
+
+/** Every type of property in a column of its own, for `TableEveryType` and `TableWidths`. */
+const EVERY_TYPE: DatabaseViewConfig = {
+  id: "alle",
+  label: "Alle Eigenschaften",
+  type: "table",
+  shown: PROPERTIES.map((property) => property.id),
+};
+
+/**
+ * The same records as a table, Notion's: a grid of hairlines, each column named in the header
+ * with its symbol, every value starting at the left as its name does. A press on a name sorts by
+ * it or hides it.
+ */
+export const Table: Story = {
+  parameters: {
+    visual: {
+      target: row,
+      motion: [
+        { name: "point", hover: row, frames: 6 },
+        // „Termin“'s menu, the fifth column's.
+        { name: "header", click: `${header} > :nth-child(5) ${headerKey}`, frames: 8 },
+      ],
+    },
+  },
+  render: () => <Demo view="tabelle" />,
+};
+
+/**
+ * Every type of property in a column of its own, each named with its type's symbol. Dates,
+ * figures, faces and ticks keep their width, texts and options take up to 14rem; what is left
+ * stays empty after the last column.
+ */
+export const TableEveryType: Story = {
+  parameters: { visual: { viewport: { width: 1600, height: 860 } } },
+  render: () => <Demo view="alle" views={[EVERY_TYPE]} />,
+};
+
+/** On a phone: the title and one column, its name over it; the others leave with their names. */
+export const TableNarrow: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo view="tabelle" />,
+};
+
+/** Grouped by the state: each group a small table under its heading, with a header of its own. */
+export const TableGrouped: Story = {
+  render: () => (
+    <Demo
+      view="gruppen"
+      views={[
+        {
+          id: "gruppen",
+          label: "Nach Status",
+          type: "table",
+          groupBy: "status",
+          shown: ["art", "wer", "termin", "betrag"],
+        },
+      ]}
+    />
+  ),
+};
+
+/** A column's menu open, on a table sorted by that column: the arrow after its name. */
+export const TableHeaderOpen: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 1290, height: 560 },
+      // „Aufsteigend sortieren“: the arrow after „Termin“ turns over.
+      motion: [
+        {
+          name: "flip",
+          click: '[data-slot="menu-content"] [data-slot="menu-radio-item"][data-unchecked]',
+          frames: 8,
+        },
+      ],
+    },
+  },
+  render: () => (
+    <Demo
+      view="tabelle"
+      views={VIEWS.map((entry) =>
+        entry.type === "table" ? { ...entry, sort: BY_DUE_FALLING } : entry,
+      )}
+      headerMenu="termin"
+    />
+  ),
+};
+
+/** Walks the open menu to an entry with the arrows, and chooses it with Enter. */
+async function enterByKeys(keyboard: (text: string) => Promise<void>, entry: HTMLElement) {
+  for (let tries = 0; tries < 4 && document.activeElement !== entry; tries += 1) {
+    await keyboard("{ArrowDown}");
+  }
+  await expect(entry).toHaveFocus();
+  await keyboard("{Enter}");
+}
+
+/** Chooses an entry of the open menu by its name, with the keys, and waits until it has closed. */
+async function chooseByKeys(keyboard: (text: string) => Promise<void>, name: string) {
+  const menu = await within(document.body).findByRole("menu");
+  const entry = [
+    ...within(menu).queryAllByRole("menuitem", { name }),
+    ...within(menu).queryAllByRole("menuitemradio", { name }),
+  ][0];
+  if (!entry) throw new Error(`No entry „${name}“ in the menu`);
+  await enterByKeys(keyboard, entry);
+  await noMenuOpen();
+}
+
+/**
+ * A table's header with the keyboard, as a test: a column's key opens its menu, sorting by it
+ * orders the rows and marks the column, hiding it takes its name and its cells away, and the
+ * title's column can be sorted but not hidden.
+ */
+export const TableHeaderKeys: Story = {
+  render: () => <Demo view="tabelle" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const head = partOf(canvasElement, header);
+    const keyOf = (name: string) => within(head).getByRole("button", { name });
+    const titles = () =>
+      [...canvasElement.querySelectorAll(row)].map((each) => each.getAttribute("aria-label"));
+
+    await step("the header names the title's column and each shown property's", async () => {
+      const names = within(head)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent);
+      await expect(names).toEqual([
+        "Titel",
+        "Status",
+        "Art",
+        "Zuständig",
+        "Termin",
+        "Betrag",
+        "Bezahlt",
+        "Aktionen",
+      ]);
+    });
+
+    await step("„Termin“, „Absteigend sortieren“: the rows by their date, falling", async () => {
+      keyOf("Termin").focus();
+      await userEvent.keyboard("{Enter}");
+      await chooseByKeys(userEvent.keyboard, "Absteigend sortieren");
+      const falling = sortItems(ITEMS, PROPERTIES, BY_DUE_FALLING).map((item) => item.title);
+      await waitFor(() => expect(titles()).toEqual(falling));
+      const column = within(head).getByRole("columnheader", { name: "Termin" });
+      await expect(column).toHaveAttribute("aria-sort", "descending");
+      await expect(head.querySelectorAll("[aria-sort]")).toHaveLength(1);
+    });
+
+    await step("„Art“, „Eigenschaft ausblenden“: its name and its cells are gone", async () => {
+      const before = canvasElement.querySelectorAll('[data-slot="database-view-cell"]').length;
+      keyOf("Art").focus();
+      await userEvent.keyboard("{Enter}");
+      await chooseByKeys(userEvent.keyboard, "Eigenschaft ausblenden");
+      await waitFor(() =>
+        expect(within(head).queryByRole("columnheader", { name: "Art" })).toBeNull(),
+      );
+      const after = canvasElement.querySelectorAll('[data-slot="database-view-cell"]').length;
+      await expect(after).toBe(before - titles().length);
+      // The focus stays in the header, on the key that took the hidden one's place.
+      await waitFor(() => expect(keyOf("Zuständig")).toHaveFocus());
+    });
+
+    await step("the title's column sorts, but cannot be hidden", async () => {
+      keyOf("Titel").focus();
+      await userEvent.keyboard("{Enter}");
+      const menu = await within(document.body).findByRole("menu");
+      await expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(2);
+      await expect(
+        within(menu).queryByRole("menuitem", { name: "Eigenschaft ausblenden" }),
+      ).toBeNull();
+      await escapeTo(keyOf("Titel"), userEvent);
+    });
+  },
+};
+
+/**
+ * „Darstellung“ in „Ansicht“, as a test: it names the layout the view has, lays the view out as
+ * a table, and as a board grouped by the first property that can make its columns.
+ */
+export const Layouts: Story = {
+  render: () => (
+    <Demo
+      view="alle"
+      views={[{ id: "alle", label: "Alle", type: "list", shown: ["status", "wer", "termin"] }]}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    // With the keys: the pointer's way into a submenu waits on its hover intent.
+    const choose = async (layout: string) => {
+      canvas.getByRole("button", { name: "Ansicht" }).focus();
+      await userEvent.keyboard("{Enter}");
+      const menu = await within(document.body).findByRole("menu");
+      const trigger = within(menu).getByRole("menuitem", { name: /^Darstellung/ });
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await userEvent.keyboard("{ArrowRight}");
+      const entry = await within(document.body).findByRole("menuitemradio", { name: layout });
+      await enterByKeys(userEvent.keyboard, entry);
+      // A choice in the toolbar's menus leaves them open: Escape closes the submenu, then „Ansicht“.
+      await userEvent.keyboard("{Escape}");
+      await userEvent.keyboard("{Escape}");
+      await noMenuOpen();
+    };
+
+    await step("it names the layout the view has", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Ansicht" }));
+      const menu = await within(document.body).findByRole("menu");
+      await expect(within(menu).getByRole("menuitem", { name: /^Darstellung/ })).toHaveTextContent(
+        "Liste",
+      );
+      await userEvent.keyboard("{Escape}");
+      await noMenuOpen();
+    });
+
+    await step("„Tabelle“: the rows under a header", async () => {
+      await choose("Tabelle");
+      const head = await waitFor(() => partOf(canvasElement, header));
+      await expect(within(head).getAllByRole("columnheader")[0]).toHaveTextContent("Titel");
+    });
+
+    await step("„Board“: columns by the first property that can make them", async () => {
+      await choose("Board");
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-board-column="anfrage"]')).not.toBeNull(),
+      );
+      await expect(canvasElement.querySelector(header)).toBeNull();
+    });
+  },
+};
+
+/**
+ * A table of every type of property in boxes from a phone's width to a wide window, as a test:
+ * columns leave before the table grows wider than its box, so nothing scrolls sideways.
+ */
+export const TableWidths: Story = {
+  render: () => (
+    <div data-testid="box">
+      <Demo view="alle" views={[EVERY_TYPE]} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    for (const rem of [20, 30, 40, 44, 50, 56, 60, 66, 72, 78]) {
+      box.style.width = `${rem}rem`;
+      const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+      await waitFor(() =>
+        expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
+      );
+    }
+  },
+};
+
+/**
+ * A table in a box of its own height, as a test: scrolled, its header stays at the box's top
+ * while the rows pass under it.
+ */
+export const TableSticky: Story = {
+  render: () => (
+    <div data-testid="scroller" className="h-96 overflow-auto">
+      <Demo view="tabelle" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvas.getByTestId("scroller");
+    const head = partOf(canvasElement, header);
+    scroller.scrollTop = 240;
+    await waitFor(() =>
+      expect(
+        Math.abs(head.getBoundingClientRect().top - scroller.getBoundingClientRect().top),
+      ).toBeLessThan(1),
+    );
+    const first = partOf(canvasElement, row);
+    await expect(first.getBoundingClientRect().top).toBeLessThan(head.getBoundingClientRect().top);
   },
 };
 

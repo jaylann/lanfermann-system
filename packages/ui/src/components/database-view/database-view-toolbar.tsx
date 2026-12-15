@@ -11,6 +11,7 @@ import {
   Search01Icon,
   SlidersHorizontalIcon,
   SortingIcon,
+  TableIcon,
 } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
@@ -59,14 +60,26 @@ import {
   useDatabaseView,
   useSearchDock,
 } from "./database-view-context";
-import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
+import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
-import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseFilter,
+  DatabaseProperty,
+  DatabaseViewConfig,
+  DatabaseViewType,
+} from "./types";
 
 /** The symbol each type of view brings, where the view names none. */
-const viewIcons = { list: LeftToRightListBulletIcon, board: KanbanIcon } as const;
+const viewIcons = {
+  list: LeftToRightListBulletIcon,
+  board: KanbanIcon,
+  table: TableIcon,
+} as const;
+
+/** The layouts in the order „Darstellung“ offers them. */
+const layouts: readonly DatabaseViewType[] = ["list", "board", "table"];
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -563,8 +576,9 @@ export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortPro
 const NO_GROUPS = "__none__";
 
 /**
- * „Ansicht“: what the records are grouped by (a board's columns), which properties a row or a
- * card shows, and the groups that are hidden.
+ * „Ansicht“: how the view is laid out (list, board or table, in a submenu that shows the one it
+ * is now), what the records are grouped by (a board's columns), which properties a row or a card
+ * shows, and the groups that are hidden.
  */
 export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOptionsProps) {
   const { view, properties, updateView, hiddenSections } = useDatabaseView("DatabaseViewOptions");
@@ -585,6 +599,33 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
         <span className="max-sm:sr-only">{words.options}</span>
       </MenuTrigger>
       <MenuContent align="end">
+        <MenuSub>
+          <MenuSubTrigger icon={viewIcons[view.type]} detail={words.layouts[view.type]}>
+            {words.layout}
+          </MenuSubTrigger>
+          <MenuSubContent>
+            <MenuRadioGroup
+              value={view.type}
+              onValueChange={(value: DatabaseViewType) => {
+                const patch = layoutPatch(properties, view, value);
+                if (patch) updateView(patch);
+              }}
+            >
+              {layouts.map((type) => (
+                <MenuRadioItem
+                  key={type}
+                  value={type}
+                  icon={viewIcons[type]}
+                  // A board needs a property to make its columns of.
+                  disabled={type === "board" && !properties.some(canGroupBy)}
+                >
+                  {words.layouts[type]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuSubContent>
+        </MenuSub>
+        <MenuSeparator />
         <MenuGroup>
           <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
           <MenuRadioGroup
@@ -593,7 +634,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
               updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
             }
           >
-            {view.type === "list" && (
+            {view.type !== "board" && (
               <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
                 {words.noGroups}
               </MenuRadioItem>
@@ -676,12 +717,12 @@ export function DatabaseViewNew({
   const { sections, setDraft, view, can } = useDatabaseView("DatabaseViewNew");
   const { messages } = useLocale();
   if (!can.create) return null;
-  // The first group a record can be written into: on a board its first column, in a list the
-  // first group that is shown (or the whole run).
+  // The first group a record can be written into: on a board its first column, in a list or a
+  // table the first group that is shown (or the whole run).
   const first =
-    view.type === "list"
-      ? (sections.find((section) => section.items.length > 0) ?? sections[0])
-      : (sections.find((section) => section.key !== NO_VALUE) ?? sections[0]);
+    view.type === "board"
+      ? (sections.find((section) => section.key !== NO_VALUE) ?? sections[0])
+      : (sections.find((section) => section.items.length > 0) ?? sections[0]);
   return (
     <Button
       variant={variant}

@@ -154,10 +154,10 @@ const noActions = (): readonly DatabaseRowAction[] => [];
 const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
 
 /**
- * A set of records seen as a list or a board, as Notion shows a database: the same records,
- * one switch between their views. Rows and cards are chosen as files are (a click, Cmd, Shift,
- * the arrows), opened with Enter or a double click, renamed in place (F2), changed through the
- * chips of their values, and moved by dragging a card into another column (or Alt and the
+ * A set of records seen as a list, a board or a table, as Notion shows a database: the same
+ * records, one switch between their views. Rows and cards are chosen as files are (a click, Cmd,
+ * Shift, the arrows), opened with Enter or a double click, renamed in place (F2), changed through
+ * the chips of their values, and moved by dragging a card into another column (or Alt and the
  * arrows). „Neu“ at a group's foot writes a new record in place; Enter there starts the next.
  *
  * Compose it from its parts:
@@ -375,12 +375,18 @@ export function DatabaseView({
   );
 
   const updateView = useCallback(
-    (patch: Partial<Omit<DatabaseViewConfig, "id" | "type">>) => {
+    (patch: Partial<Omit<DatabaseViewConfig, "id">>) => {
       const next = views.map((entry) => (entry.id === view.id ? { ...entry, ...patch } : entry));
       setViews(next);
       onViewsChange?.(next);
+      // Laid out anew, the view is drawn anew, as a switch draws another: what was being written
+      // has no place to stand in it.
+      if (patch.type !== undefined && patch.type !== view.type) {
+        setDraft(null);
+        setEditing(null);
+      }
     },
-    [views, view.id, onViewsChange],
+    [views, view.id, view.type, onViewsChange],
   );
 
   const setView = useCallback(

@@ -42,6 +42,11 @@
     }
   }
 
+  /* A field between keys (an InputGroup) draws its own edge: the key after it has no seam. */
+  :not([data-orientation="vertical"]) > [data-group-field] + [data-group-key] {
+    border-inline-start-width: 0;
+  }
+
   /* One over the other. */
   [data-orientation="vertical"] > [data-group-key] {
     &:is([data-group-key] ~ *) {

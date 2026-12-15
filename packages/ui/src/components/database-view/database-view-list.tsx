@@ -2,9 +2,12 @@
 
 import {
   Add01Icon,
+  ArrowDown01Icon,
+  ArrowUp01Icon,
   LeftToRightListBulletIcon,
   MoreHorizontalIcon,
   SidebarRight01Icon,
+  TableIcon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17,12 +20,20 @@ import {
 } from "@/components/context-menu/context-menu";
 import { EditableName } from "@/components/editable-name/editable-name";
 import { Empty, EmptyActions, EmptyMedia, EmptyText, EmptyTitle } from "@/components/empty/empty";
-import { Icon } from "@/components/icon/icon";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/menu/menu";
+import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/menu/menu";
 import type { Selection } from "@/components/selection/use-selection";
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
 import { Glide, GlideFrame, glidePlace, onFaded, useLeaveWhenFaded } from "@/internal/glide";
-import { ChevronDownGlyph } from "@/internal/glyphs";
+import { ArrowUpGlyph, ChevronDownGlyph } from "@/internal/glyphs";
 import { listTint } from "@/internal/list-mark";
 import { type Place, placeProps, useLive, usePresence } from "@/internal/presence";
 import { cn } from "@/lib/cn";
@@ -37,6 +48,7 @@ import {
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
+  hideProperty,
   holdsSeveral,
   type KeyStep,
   placeAt,
@@ -56,6 +68,7 @@ import {
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
+import { propertyIcon, titleIcon } from "./property-icon";
 import { RowActionKeys } from "./row-actions";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -77,10 +90,76 @@ const KEY_STEPS: Record<string, KeyStep> = {
  * first two stay down to 42rem, the first down to 18rem (a phone keeps one), none below.
  */
 const narrowHides = ["@max-2xs/list:hidden", "@max-md/list:hidden", "@max-2xl/list:hidden"];
-const hideAt = (index: number) => narrowHides[Math.min(index, narrowHides.length - 1)] ?? "";
+/**
+ * A table's columns keep the width of a date, a figure or faces, so more of them leave, and
+ * sooner: the fourth and fifth below 56rem, the sixth and later below 72rem. The table then
+ * stays inside its box: it does not scroll sideways, which would take its header out of reach
+ * of the page's scroll.
+ */
+const tableHides = [
+  ...narrowHides,
+  "@max-4xl/list:hidden",
+  "@max-4xl/list:hidden",
+  "@max-6xl/list:hidden",
+];
+const hideAt = (index: number, table: boolean) => {
+  const steps = table ? tableHides : narrowHides;
+  return steps[Math.min(index, steps.length - 1)] ?? "";
+};
 
 /** Every part of the list lines up on the list's own columns: the title, each property, the key. */
 const subgrid = "col-span-full grid grid-cols-subgrid";
+
+/**
+ * A table is a grid as Notion's: a hairline after the title and after every property (the
+ * header's included, so each column's rule runs from the header's top to the last row's line),
+ * and one above and under the header and under every row, all of one strength: the quietest
+ * edge the kit has. No rule before the first column.
+ */
+const tableRule = "self-stretch border-e border-hairline";
+
+/**
+ * A property's cell in a table: as high as its row, its chips on one line, cut where the column
+ * is narrower, so every row keeps one height. 8px of padding, and the value's key 4px more, puts
+ * the value where its column's name starts (or, a number, ends).
+ */
+const tableCell = cn(
+  tableRule,
+  "px-2 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden",
+);
+
+/**
+ * A table's title column: 15rem (or 45% of a narrow table), growing to 22rem where there is
+ * room. The properties stand right after it, each as wide as its type asks, and what is left of
+ * the width stays empty after the last column, as in Notion: a wide page does not pull the
+ * columns apart.
+ */
+const TABLE_TITLE = "minmax(min(15rem,45%),22rem)";
+
+/**
+ * A table's column for a property: a date, a number, a tick or faces keep their whole width
+ * (cut, they would say something else); texts, options and addresses take up to 14rem and the
+ * cut where space runs out.
+ */
+function tableColumn(property: DatabaseProperty): string {
+  switch (property.type) {
+    case "date":
+    case "number":
+    case "checkbox":
+    case "person":
+      return "max-content";
+    case "status":
+    case "select":
+    case "multiSelect":
+    case "text":
+    case "url":
+      return "fit-content(14rem)";
+    default: {
+      const never: never = property;
+      return never;
+    }
+  }
+}
 
 export type DatabaseViewListProps = { className?: string };
 
@@ -92,7 +171,42 @@ export type DatabaseViewListProps = { className?: string };
  * the group before or after. „Neu“ under a group writes a new record in place.
  */
 export function DatabaseViewList({ className }: DatabaseViewListProps) {
-  const state = useDatabaseView("DatabaseViewList");
+  return <RecordRows className={className} />;
+}
+
+export type DatabaseViewTableProps = {
+  className?: string;
+  /**
+   * The column whose header menu stands open from the start (a property's id, or `title`), for
+   * a still picture.
+   */
+  defaultOpenHeader?: string;
+};
+
+/**
+ * The records as a table, Notion's: the list's rows (chosen, opened, renamed, moved and changed
+ * as there) on a grid of light rules, under a header row that names each column with its
+ * symbol. Grouped, each group is a small table of its own under its heading, with its own
+ * header. A press on a column's name sorts by it either way or hides it; the column the view is
+ * sorted by carries an arrow after its name. A header stays in sight while its rows scroll under
+ * it (`--database-view-stuck` moves it down, under a bar of the page's own), and narrows with
+ * the rows: their columns leave together.
+ */
+export function DatabaseViewTable({ className, defaultOpenHeader }: DatabaseViewTableProps) {
+  return <RecordRows className={className} table defaultOpenHeader={defaultOpenHeader} />;
+}
+
+/** The rows of a list, and of a table with its header (`table`). */
+function RecordRows({
+  className,
+  table = false,
+  defaultOpenHeader,
+}: {
+  className?: string;
+  table?: boolean;
+  defaultOpenHeader?: string;
+}) {
+  const state = useDatabaseView(table ? "DatabaseViewTable" : "DatabaseViewList");
   const {
     sections,
     view,
@@ -218,14 +332,14 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
     );
   };
 
-  if (loading) return <ListSkeleton label={words.loading} className={className} />;
+  if (loading) return <ListSkeleton label={words.loading} table={table} className={className} />;
 
   if (items.length === 0 && draft === null) {
     const first = groups[0] ?? sections[0];
     return (
       <Empty className={className}>
         <EmptyMedia>
-          <Icon icon={LeftToRightListBulletIcon} size={20} />
+          <Icon icon={table ? TableIcon : LeftToRightListBulletIcon} size={20} />
         </EmptyMedia>
         <EmptyTitle>{words.emptyTitle}</EmptyTitle>
         <EmptyText>{words.emptyText}</EmptyText>
@@ -262,15 +376,24 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
   return (
     <div
       ref={box}
-      data-slot="database-view-list"
+      data-slot={table ? "database-view-table" : "database-view-list"}
       data-live={live ? "" : undefined}
       data-choosing={selected.size > 0 ? "" : undefined}
       aria-label={label}
       {...selection.containerProps}
-      className={cn("group/view @container/list grid min-w-0 content-start", className)}
-      style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${shown.length}, auto) auto` }}
+      className={cn(
+        "group/view @container/list grid min-w-0 content-start",
+        // A table's columns keep their widths: the rest of the width stays empty after them.
+        table && "justify-start",
+        className,
+      )}
+      style={{
+        gridTemplateColumns: table
+          ? `${TABLE_TITLE} ${shown.map(tableColumn).join(" ")} auto`
+          : `minmax(0,1fr) repeat(${shown.length}, auto) auto`,
+      }}
     >
-      {groups.map((section) => (
+      {groups.map((section, index) => (
         <ListGroup
           key={section.key}
           section={section}
@@ -294,6 +417,9 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
           selection={selection}
           left={left}
           onMoveKey={moveByKey}
+          table={table}
+          // One menu open at a time: the first group's header holds it.
+          defaultOpenHeader={index === 0 ? defaultOpenHeader : undefined}
         />
       ))}
       <GlideFrame
@@ -304,9 +430,26 @@ export function DatabaseViewList({ className }: DatabaseViewListProps) {
   );
 }
 
-function ListSkeleton({ label, className }: { label: string; className?: string }) {
+/** The rows' shapes while the records load; a table's under a strip as high as its header. */
+function ListSkeleton({
+  label,
+  table,
+  className,
+}: {
+  label: string;
+  table: boolean;
+  className?: string;
+}) {
   return (
     <SkeletonGroup label={label} className={cn("flex flex-col", className)}>
+      {table && (
+        <span
+          aria-hidden
+          className="flex min-h-(--control-md) items-center border-b border-hairline px-2 pointer-coarse:min-h-11"
+        >
+          <Skeleton className="w-16 text-sm" />
+        </span>
+      )}
       {[64, 48, 72, 56, 40, 60].map((width, index) => (
         <span key={index} className="flex min-h-(--control-lg) items-center gap-3 px-2">
           <Skeleton shape="block" className="size-4 rounded-xs" />
@@ -331,9 +474,16 @@ type ListGroupProps = {
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
+  table: boolean;
+  /** In a table, the column whose header menu stands open from the start. */
+  defaultOpenHeader?: string;
 };
 
-/** One group of rows under its header, which folds it shut and open. */
+/**
+ * One group of rows under its heading, which folds it shut and open. In a table the group's
+ * rows stand under a header of their own, closed by a rule under the last row, with „Neu“
+ * below it.
+ */
 function ListGroup({
   section,
   places,
@@ -347,6 +497,8 @@ function ListGroup({
   selection,
   left,
   onMoveKey,
+  table,
+  defaultOpenHeader,
 }: ListGroupProps) {
   const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
@@ -363,6 +515,7 @@ function ListGroup({
       selection={selection}
       left={left}
       onMoveKey={onMoveKey}
+      table={table}
     />
   ));
   if (drafting) {
@@ -379,7 +532,13 @@ function ListGroup({
       <div
         key={`draft-${drafting.index}`}
         role="row"
-        className={cn(subgrid, "min-h-(--control-lg) items-center rounded-md bg-hover px-2")}
+        className={cn(
+          subgrid,
+          "items-center bg-hover",
+          table
+            ? "min-h-(--control-md) border-b border-hairline ps-2 pointer-coarse:min-h-11"
+            : "min-h-(--control-lg) rounded-md px-2",
+        )}
       >
         <div role="gridcell" className="col-span-full flex min-w-0 items-center gap-2.5">
           <UnreadMark unread={false} />
@@ -401,7 +560,7 @@ function ListGroup({
       role="rowgroup"
       aria-label={grouped ? name : undefined}
       data-slot="database-view-group"
-      className={cn(subgrid, grouped && "not-first:mt-4")}
+      className={cn(subgrid, grouped && (table ? "not-first:mt-6" : "not-first:mt-4"))}
     >
       {grouped && (
         <div role="row" className={cn(subgrid, "group/header")}>
@@ -457,7 +616,9 @@ function ListGroup({
           "grid-rows-[1fr] transition-[grid-template-rows] spring-settle data-folded:grid-rows-[0fr] motion-reduce:transition-none",
         )}
       >
-        <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-hidden")}>
+        {/* Clipped, not a scroller: a table's header still sticks to the page's scroll. */}
+        <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-clip")}>
+          {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} />}
           {rows}
           {more > 0 && (
             <div role="row" className={subgrid}>
@@ -465,7 +626,12 @@ function ListGroup({
                 <button
                   type="button"
                   onClick={onMore}
-                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    table
+                      ? "h-(--control-md) border-b border-hairline pointer-coarse:h-11"
+                      : "h-8 rounded-md",
+                  )}
                 >
                   {/* Its words start where the titles do. */}
                   <UnreadMark unread={false} />
@@ -482,7 +648,11 @@ function ListGroup({
                   type="button"
                   data-slot="database-view-add"
                   onClick={() => setDraft({ section: section.key, index: section.items.length })}
-                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    // Under the table's last rule, on its rows' height.
+                    table ? "h-(--control-md) pointer-coarse:h-11" : "h-8 rounded-md",
+                  )}
                 >
                   <UnreadMark unread={false} />
                   <span className="flex size-(--check-size) items-center justify-center">
@@ -505,10 +675,14 @@ type ListRowProps = {
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
+  table: boolean;
 };
 
-/** A row: its mark, its title, its properties in the list's columns, its menu. */
-function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
+/**
+ * A row: its mark, its title, its properties in the list's columns, its menu. Each is a cell of
+ * its own, so a table's column header names the cells under it.
+ */
+function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowProps) {
   const { editing, setEditing, commit, open, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -557,112 +731,304 @@ function ListRow({ place, shown, selection, left, onMoveKey }: ListRowProps) {
         render={<div />}
         className={cn(
           subgrid,
-          "group/row relative min-h-(--control-lg) cursor-default items-center rounded-md px-2 select-none",
+          "group/row relative cursor-default items-center select-none",
+          table
+            ? [
+                // One line on the control's height, a rule under it.
+                "min-h-(--control-md) border-b border-hairline pointer-coarse:min-h-11",
+                // Brought into view with the keys, a table's row stops below its sticky header.
+                "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
+              ]
+            : "min-h-(--control-lg) rounded-md px-2",
           "hover:bg-hover data-popup-open:bg-hover",
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
           listTint,
           glidePlace,
-          "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
+          !table &&
+            "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
         )}
       >
-        <div role="gridcell" className={cn(subgrid, "items-center")}>
-          <div className="flex min-w-0 items-center gap-2.5 py-1">
-            <UnreadMark unread={unread} />
-            <ItemMark icon={item.icon} scope="row" />
-            {renaming ? (
-              <EditableName
-                value={item.title}
-                editing
-                select="all"
-                label={words.title}
-                onEditingChange={(next) => {
-                  if (!next) setEditing(null);
-                }}
-                onRename={(title) => {
-                  commit({ type: "update", ids: [item.id], patch: { title } });
-                  return undefined;
-                }}
-                className="min-w-0 flex-1 text-control text-fg"
-              />
-            ) : (
-              <span
-                id={titleId}
-                data-slot="database-view-title"
-                className={cn(
-                  // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
-                  "min-w-0 flex-1 truncate text-control",
-                  item.title ? "text-fg" : "text-fg-muted",
-                  unread && "font-medium",
-                )}
-              >
-                <UnreadWord unread={unread} />
-                {item.title || words.untitled}
-              </span>
-            )}
-            {open && !renaming && (
-              <button
-                type="button"
-                data-slot="database-view-open"
-                // For the pointer only: Enter on the row opens it. As a Tab stop it would show
-                // when the row has the focus and vanish as soon as Tab left the row for it,
-                // dropping the focus on the page.
-                tabIndex={-1}
-                onClick={() => open(item.id)}
-                className={cn(
-                  "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
-                  // At the title cell's end edge, so it has the same x in every row (and in any
-                  // layout that reuses this cell). Under the pointer or the keyboard's focus only,
-                  // and out of the way until then: the title has the whole cell.
-                  "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
-                  "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                )}
-              >
-                <Icon icon={SidebarRight01Icon} size={12} />
-                {words.open}
-              </button>
-            )}
-          </div>
-          {shown.map((property, index) => (
-            <div
-              key={property.id}
-              data-slot="database-view-cell"
+        <div
+          role="gridcell"
+          className={cn(
+            "flex min-w-0 items-center gap-2.5",
+            table ? cn(tableRule, "px-2") : "py-1",
+          )}
+        >
+          <UnreadMark unread={unread} />
+          <ItemMark icon={item.icon} scope="row" />
+          {renaming ? (
+            <EditableName
+              value={item.title}
+              editing
+              select="all"
+              label={words.title}
+              onEditingChange={(next) => {
+                if (!next) setEditing(null);
+              }}
+              onRename={(title) => {
+                commit({ type: "update", ids: [item.id], patch: { title } });
+                return undefined;
+              }}
+              className="min-w-0 flex-1 text-control text-fg"
+            />
+          ) : (
+            <span
+              id={titleId}
+              data-slot="database-view-title"
               className={cn(
-                "flex max-w-56 min-w-0 items-center ps-4",
-                property.type === "number" && "justify-end",
-                hideAt(index),
+                // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
+                "min-w-0 flex-1 truncate text-control",
+                item.title ? "text-fg" : "text-fg-muted",
+                unread && "font-medium",
               )}
             >
-              <PropertyEditor item={item} property={property} place="row" />
-            </div>
-          ))}
-          {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
-          {/* 2px apart: where their targets grow (a coarse pointer), each keeps its own press. */}
-          <div className="touch-row flex items-center justify-end gap-0.5 ps-2">
-            <RowActionKeys item={item} />
-            <Menu {...menu} {...nonModal}>
-              <MenuTrigger
-                render={
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    iconOnly
-                    aria-label={words.more}
-                    className={cn(rowKeyShown, "pointer-coarse:opacity-100")}
-                  />
-                }
-              >
-                <Icon icon={MoreHorizontalIcon} size={16} />
-              </MenuTrigger>
-              <MenuContent align="end">
-                <ItemMenuEntries id={item.id} onRename={rename} />
-              </MenuContent>
-            </Menu>
+              <UnreadWord unread={unread} />
+              {item.title || words.untitled}
+            </span>
+          )}
+          {open && !renaming && (
+            <button
+              type="button"
+              data-slot="database-view-open"
+              // For the pointer only: Enter on the row opens it. As a Tab stop it would show
+              // when the row has the focus and vanish as soon as Tab left the row for it,
+              // dropping the focus on the page.
+              tabIndex={-1}
+              onClick={() => open(item.id)}
+              className={cn(
+                "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
+                // At the title cell's end edge, so it has the same x in every row (and in any
+                // layout that reuses this cell). Under the pointer or the keyboard's focus only,
+                // and out of the way until then: the title has the whole cell.
+                "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
+                "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+              )}
+            >
+              <Icon icon={SidebarRight01Icon} size={12} />
+              {words.open}
+            </button>
+          )}
+        </div>
+        {shown.map((property, index) => (
+          <div
+            key={property.id}
+            role="gridcell"
+            data-slot="database-view-cell"
+            className={cn(
+              "flex min-w-0 items-center",
+              table ? tableCell : "max-w-56 ps-4",
+              // In a narrow table (a phone's, two columns at most) a column that takes the cut
+              // keeps 6rem, so a short chip stays whole beside a title that would take it all.
+              table && tableColumn(property) !== "max-content" && "@max-2xl/list:min-w-24",
+              // A list puts a figure at its column's end; a table starts every value at the left,
+              // as its column's name does (Notion's).
+              !table && property.type === "number" && "justify-end",
+              hideAt(index, table),
+            )}
+          >
+            <PropertyEditor
+              item={item}
+              property={property}
+              place="row"
+              // A tick has no key around it: 4px more puts it where its column's name starts.
+              className={table && property.type === "checkbox" ? "px-1" : undefined}
+            />
           </div>
+        ))}
+        {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
+        {/* 2px apart: where their targets grow (a coarse pointer), each keeps its own press. */}
+        <div
+          role="gridcell"
+          className={cn("touch-row flex items-center justify-end gap-0.5", table ? "px-1" : "ps-2")}
+        >
+          <RowActionKeys item={item} />
+          <Menu {...menu} {...nonModal}>
+            <MenuTrigger
+              render={
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  iconOnly
+                  aria-label={words.more}
+                  className={cn(rowKeyShown, "pointer-coarse:opacity-100")}
+                />
+              }
+            >
+              <Icon icon={MoreHorizontalIcon} size={16} />
+            </MenuTrigger>
+            <MenuContent align="end">
+              <ItemMenuEntries id={item.id} onRename={rename} />
+            </MenuContent>
+          </Menu>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ItemMenuEntries id={item.id} onRename={rename} />
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+type TableHeaderProps = {
+  shown: readonly DatabaseProperty[];
+  /** The column whose menu stands open from the start. */
+  defaultOpen?: string;
+};
+
+/**
+ * A table's header: the title's column and each shown property's, named with their symbols, in
+ * the rows' own columns, between two rules. It stays at the top of what scrolls while its rows
+ * pass under it; in a grouped table it leaves with its group.
+ */
+function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
+  const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const row = useRef<HTMLDivElement>(null);
+
+  // A hidden column takes its key with it: the focus goes to the key that now stands in its
+  // place, or the last one.
+  const refocus = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = refocus.current;
+    if (at === null) return;
+    refocus.current = null;
+    const keys = [
+      ...(row.current?.querySelectorAll<HTMLElement>('[data-slot="database-view-header-key"]') ??
+        []),
+    ].filter((key) => key.offsetParent !== null);
+    keys[Math.min(at, keys.length - 1)]?.focus();
+  });
+
+  return (
+    <div
+      ref={row}
+      role="row"
+      data-slot="database-view-header"
+      className={cn(
+        subgrid,
+        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-hairline",
+        // The view's ground unless the page sets another (a header over a tinted region).
+        "bg-[var(--database-view-head,var(--color-ground))]",
+        // On a touch screen each key is a finger high.
+        "pointer-coarse:min-h-11",
+      )}
+    >
+      <HeaderCell
+        id="title"
+        label={words.title}
+        icon={titleIcon}
+        defaultOpen={defaultOpen === "title"}
+      />
+      {shown.map((property, index) => (
+        <HeaderCell
+          key={property.id}
+          id={property.id}
+          label={property.label}
+          icon={propertyIcon(property)}
+          defaultOpen={defaultOpen === property.id}
+          onHide={() => {
+            // The title's key is the first; this column's is the one after its place.
+            refocus.current = index + 1;
+            updateView({ shown: hideProperty(properties, view, property.id) });
+          }}
+          className={hideAt(index, true)}
+        />
+      ))}
+      {/* Over the rows' menu keys: named for a screen reader, which counts the columns. */}
+      <div role="columnheader">
+        <span className="sr-only">{words.actions}</span>
+      </div>
+    </div>
+  );
+}
+
+type HeaderCellProps = {
+  /** The property's id, or `title`. */
+  id: string;
+  label: string;
+  icon: IconSvgElement;
+  defaultOpen: boolean;
+  /** Hides the column. None for the title, which every row has. */
+  onHide?: () => void;
+  className?: string;
+};
+
+/**
+ * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
+ * without `onHide`) puts its symbol where the rows' marks stand and its name over their titles.
+ */
+function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderCellProps) {
+  const { view, updateView } = useDatabaseView("DatabaseViewTable");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const title = onHide === undefined;
+  const direction = view.sort?.property === id ? view.sort.direction : null;
+  return (
+    <div
+      role="columnheader"
+      aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
+      className={cn("flex min-w-0", tableRule, className)}
+    >
+      <Menu {...nonModal} defaultOpen={defaultOpen}>
+        <MenuTrigger
+          render={
+            <button
+              type="button"
+              data-slot="database-view-header-key"
+              className={cn(
+                "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
+                // On the cells' padding: the name starts where the values do.
+                title ? "gap-2.5 px-2" : "gap-1.5 px-3",
+                "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+              )}
+            />
+          }
+        >
+          {title ? (
+            <span className="flex size-(--check-size) shrink-0 items-center justify-center">
+              <Icon icon={icon} size={16} />
+            </span>
+          ) : (
+            <Icon icon={icon} size={16} />
+          )}
+          <span className="min-w-0 truncate">{label}</span>
+          {direction !== null && (
+            <ArrowUpGlyph
+              className={cn(
+                "shrink-0 text-fg transition-[rotate] spring-seat",
+                direction === "desc" && "rotate-180",
+              )}
+            />
+          )}
+        </MenuTrigger>
+        <MenuContent align="start">
+          {/* A choice here is done at once, as an action is: the menu closes on it. */}
+          <MenuRadioGroup
+            value={direction}
+            onValueChange={(value: string) =>
+              updateView({ sort: { property: id, direction: value === "desc" ? "desc" : "asc" } })
+            }
+          >
+            <MenuRadioItem value="asc" closeOnClick icon={ArrowUp01Icon}>
+              {words.sortAscending}
+            </MenuRadioItem>
+            <MenuRadioItem value="desc" closeOnClick icon={ArrowDown01Icon}>
+              {words.sortDescending}
+            </MenuRadioItem>
+          </MenuRadioGroup>
+          {onHide && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={ViewOffIcon} onClick={onHide}>
+                {words.hideProperty}
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+    </div>
   );
 }
