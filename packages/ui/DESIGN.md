@@ -1656,7 +1656,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   muted, as the key that begins the change. A title that wraps (`multiline`) is the text itself
   made editable, so no word moves as changing begins; a line break cannot get into it, and runs
   of spaces are made one as it is taken, a no-break space among them kept (a file name keeps its
-  spaces as typed); a title left as it was is not renamed.
+  spaces as typed); a title left as it was is not renamed. A name in another language than the page's
+  takes `lang`: it lands on the name and on its field, not on the refusal or the placeholder.
 - **MediaFrame** is a picture of something larger at a fixed ratio on the well (16:9 unless
   `ratio` says otherwise): a deck's cover in a gallery, a slide in a filmstrip. The picture
   fills it, cropped where it must be, and fades in on `settle` once loaded; one that was
@@ -1861,6 +1862,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   hands the page all their ids, and the page skips those an action does not apply to. A record the
   page takes away is no longer chosen, and one that comes back is chosen again (Claude,
   2026-12-14, #259; pending Justin).
+  A record's title may carry its own language (`titleLang`, „de“ for an entry written before
+  the app turned English, hub#1338): it is set as `lang` on every element that draws the title
+  (the row's in a list or a table, the card's and its carried copy's, the details' heading, a
+  match in the search dock) and on the field that renames it, and a row or a card is named by its
+  title element, so a screen reader speaks it in that language. Only the title: the „Ungelesen“
+  before an unread one and the values are the page's words, and so are sentences that quote a
+  title (a move announced, the details' name, a row's name while it is renamed). The look does
+  not change.
 - **Hooks**: these are the hooks a page calls itself, beside the ones named with their parts above
   (`useTheme`, `useShortcut` and `useShortcuts`, `useActivity`, `useSelection`, `useDropTarget` and
   `useItemDrag`, `useToasterLift`, `useDatabaseView`). `useNow(every, from)` is the page's clock

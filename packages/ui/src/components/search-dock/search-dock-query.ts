@@ -58,6 +58,12 @@ export type SearchDockThumb = Pick<FileThumbProps, "kind" | "src" | "name" | "ty
 export type SearchDockItem = {
   value: string;
   label: string;
+  /**
+   * The language of the label as a BCP 47 tag („de“), where it may differ from the page's: a
+   * title written before the app changed its language. It goes on the label alone, so a screen
+   * reader speaks it in that language; the prefix, the detail and the action are the page's.
+   */
+  lang?: string;
   /** What leads up to it, muted before the label: a folder. */
   prefix?: string;
   /** A 16px symbol before the label: what kind of thing it is. */

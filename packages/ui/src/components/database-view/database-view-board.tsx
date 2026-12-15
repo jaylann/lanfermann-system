@@ -53,6 +53,7 @@ import {
   ItemMark,
   nonModal,
   sectionName,
+  titleLangOf,
   UnreadDot,
   UnreadWord,
   useRecordName,
@@ -367,6 +368,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             interactive={false}
             title={
               <span
+                lang={titleLangOf(item)}
                 className={cn(
                   "min-w-0 text-control text-pretty text-fg",
                   cardTitleWeight(item, marksUnread),
@@ -653,7 +655,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
-  const { unread, titleId, nameProps } = useRecordName(item, renaming);
+  const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -679,6 +681,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
       editing
       multiline
       label={words.title}
+      lang={item.titleLang}
       onEditingChange={(next) => {
         if (!next) setEditing(null);
       }}
@@ -689,17 +692,21 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
       className={cn("min-w-0 flex-1 text-control text-fg", cardTitleWeight(item, marksUnread))}
     />
   ) : (
-    <span
-      id={titleId}
-      className={cn(
-        "min-w-0 text-control text-pretty",
-        cardTitleWeight(item, marksUnread),
-        item.title ? "text-fg" : "text-fg-muted",
-      )}
-    >
-      <UnreadWord unread={unread} />
-      {item.title || words.untitled}
-    </span>
+    <>
+      <UnreadWord unread={unread} id={unreadId} />
+      <span
+        id={titleId}
+        data-slot="database-view-title"
+        lang={titleLangOf(item)}
+        className={cn(
+          "min-w-0 text-control text-pretty",
+          cardTitleWeight(item, marksUnread),
+          item.title ? "text-fg" : "text-fg-muted",
+        )}
+      >
+        {item.title || words.untitled}
+      </span>
+    </>
   );
 
   return (
