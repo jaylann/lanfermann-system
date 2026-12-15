@@ -110,11 +110,6 @@ const preview: Preview = {
         ],
       },
     },
-    options: {
-      storySort: {
-        order: ["Foundations", "Components", "Slides", "Patterns", "Lab"],
-      },
-    },
   },
 };
 
