@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
+import { Fieldset, FieldsetLegend } from "@/components/fieldset/fieldset";
 import { Heading } from "@/components/heading/heading";
 import { Input } from "@/components/input/input";
 import { InputGroup, InputGroupAddon } from "@/components/input-group/input-group";
@@ -330,48 +331,124 @@ function boxOf(root: Element, selector: string): DOMRect {
   return element.getBoundingClientRect();
 }
 
+/** The input and select rows of a card (not its switch's), each with its label and control. */
+function rowsOf(card: Element) {
+  return [
+    ...card.querySelectorAll(
+      '[data-slot="field-row"]:not(:has(>[data-slot="switch"])), [data-slot="select-field-row"]',
+    ),
+  ].map((row) => ({
+    row: row.getBoundingClientRect(),
+    label: boxOf(row, '[data-slot="field-label"]'),
+    control: boxOf(row, '[data-slot="number-field"], [data-slot="select-trigger"]'),
+  }));
+}
+
+/** Whether a row's control stands under its label or beside it, on its line. */
+const layoutOf = ({ label, control }: { label: DOMRect; control: DOMRect }) =>
+  control.top >= label.bottom - 0.5 ? "stacked" : "inline";
+
+/**
+ * Checks that the rows of a card share one layout: all inline, their controls on one left edge
+ * and at the end of their rows, or all stacked, their controls at the start under their labels;
+ * and that no label or control leaves the card.
+ */
+async function expectOneAlignment(card: Element, expected: "inline" | "stacked") {
+  const edge = card.getBoundingClientRect();
+  const rows = rowsOf(card);
+  await expect(rows.length).toBeGreaterThanOrEqual(2);
+  for (const { row, label, control } of rows) {
+    await expect(layoutOf({ label, control })).toBe(expected);
+    if (expected === "inline") await expect(control.right).toBeCloseTo(row.right, 0);
+    else await expect(control.left).toBeCloseTo(row.left, 0);
+    for (const box of [label, control]) {
+      await expect(box.left).toBeGreaterThanOrEqual(edge.left);
+      await expect(box.right).toBeLessThanOrEqual(edge.right);
+    }
+  }
+  const [first, ...others] = rows;
+  for (const other of others) {
+    await expect(other.control.left).toBeCloseTo(first?.control.left ?? Number.NaN, 0);
+  }
+}
+
+/**
+ * Two cards the board leaves out, for the test: a label of one long word in a card whose rows
+ * are just 18rem wide, and a field the group does not hold directly, in a `Fieldset`.
+ */
+function EdgeCases() {
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <Card className="w-[20.5rem]" data-testid="long-word">
+        <CardContent className="px-5 py-4">
+          <FieldRowGroup>
+            <Field>
+              <FieldRow>
+                <FieldLabel>Zahlungserinnerungsintervall</FieldLabel>
+                <NumberField defaultValue={7} min={1} max={30}>
+                  <NumberFieldInput />
+                </NumberField>
+              </FieldRow>
+            </Field>
+            <SelectField
+              name="tone"
+              label="Ton"
+              items={TONES}
+              defaultValue="friendly"
+              layout="inline"
+            />
+          </FieldRowGroup>
+        </CardContent>
+      </Card>
+      <Card className="w-[28rem]" data-testid="nested">
+        <CardContent className="px-5 py-4">
+          <FieldRowGroup>
+            <Fieldset>
+              <FieldsetLegend>Erste Mahnung</FieldsetLegend>
+              <Field>
+                <FieldRow>
+                  <FieldLabel>Tage bis zur ersten Mahnung</FieldLabel>
+                  <NumberField defaultValue={14} min={1} max={90}>
+                    <NumberFieldInput />
+                  </NumberField>
+                </FieldRow>
+              </Field>
+            </Fieldset>
+          </FieldRowGroup>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 /**
  * As a test: at every width of the board, the input and select rows of the card are either all
  * inline, their controls on one left edge and at the end of their rows, or all stacked, their
  * controls at the start under their labels; no label or control leaves the card, and the switch
- * stays at the end of its row beside its label.
+ * stays at the end of its row beside its label. A label of one long word breaks inside the word
+ * rather than push the controls out of the card, and a field in a `Fieldset` inside the group
+ * keeps a plain row of its own.
  */
 export const RowAlignment: Story = {
   name: "Row alignment",
-  render: () => <DunningWidths />,
-  play: async ({ canvasElement, step }) => {
-    const cards = canvasElement.querySelectorAll('[data-slot="card"]');
-    await expect(cards).toHaveLength(CARD_WIDTHS.length);
+  render: () => (
+    <div className="flex flex-col items-start gap-6">
+      <DunningWidths />
+      <EdgeCases />
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const board = canvas.getAllByRole("heading", { name: "Mahnungen" }).map((heading) => {
+      const card = heading.closest('[data-slot="card"]');
+      if (!card) throw new Error("A card of the board is missing.");
+      return card;
+    });
+    await expect(board).toHaveLength(CARD_WIDTHS.length);
     for (const [index, { width, rows: expected }] of CARD_WIDTHS.entries()) {
-      const card = cards[index];
+      const card = board[index];
       if (!card) throw new Error(`The card at ${width} is missing.`);
       await step(`at ${width} every row is ${expected}`, async () => {
-        const edge = card.getBoundingClientRect();
-        const rows = [
-          ...card.querySelectorAll(
-            '[data-slot="field-row"]:not(:has(>[data-slot="switch"])), [data-slot="select-field-row"]',
-          ),
-        ].map((row) => ({
-          row: row.getBoundingClientRect(),
-          label: boxOf(row, '[data-slot="field-label"]'),
-          control: boxOf(row, '[data-slot="number-field"], [data-slot="select-trigger"]'),
-        }));
-        await expect(rows).toHaveLength(2);
-        for (const { row, label, control } of rows) {
-          // Stacked: the control starts below the label; inline: beside it, on its line.
-          const layout = control.top >= label.bottom - 0.5 ? "stacked" : "inline";
-          await expect(layout).toBe(expected);
-          if (layout === "inline") await expect(control.right).toBeCloseTo(row.right, 0);
-          else await expect(control.left).toBeCloseTo(row.left, 0);
-          for (const box of [label, control]) {
-            await expect(box.left).toBeGreaterThanOrEqual(edge.left);
-            await expect(box.right).toBeLessThanOrEqual(edge.right);
-          }
-        }
-        // One left edge for every control of the card.
-        const [first, second] = rows;
-        await expect(first?.control.left).toBeCloseTo(second?.control.left ?? Number.NaN, 0);
-
+        await expectOneAlignment(card, expected);
         const switchRow = card.querySelector('[data-slot="field-row"]:has(>[data-slot="switch"])');
         if (!switchRow) throw new Error(`The switch row at ${width} is missing.`);
         const row = switchRow.getBoundingClientRect();
@@ -381,6 +458,21 @@ export const RowAlignment: Story = {
         await expect(toggle.top).toBeLessThan(label.bottom);
       });
     }
+
+    await step("a label of one long word breaks instead of pushing the controls out", async () => {
+      await expectOneAlignment(canvas.getByTestId("long-word"), "inline");
+    });
+
+    await step("a field in a fieldset inside the group keeps a plain row", async () => {
+      const card = canvas.getByTestId("nested");
+      const [nested] = rowsOf(card);
+      if (!nested) throw new Error("The nested row is missing.");
+      // Its label is as wide as its words on one line, the control beside it inside the card.
+      await expect(nested.label.width).toBeGreaterThan(100);
+      await expect(layoutOf(nested)).toBe("inline");
+      await expect(nested.control.right).toBeCloseTo(nested.row.right, 0);
+      await expect(nested.control.right).toBeLessThanOrEqual(card.getBoundingClientRect().right);
+    });
   },
 };
 

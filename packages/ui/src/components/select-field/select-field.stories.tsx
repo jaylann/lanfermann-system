@@ -292,6 +292,25 @@ export const InlineNarrow: Story = {
 };
 
 /**
+ * A row on its own, outside a `FieldRowGroup`, decides alone: too narrow for its label on one
+ * line beside the trigger, it puts the trigger under the label, at the start and at its width.
+ */
+export const InlineAlone: Story = {
+  name: "Inline alone",
+  parameters: { visual: { viewport: { width: 320, height: 150 } } },
+  render: () => (
+    <SelectField
+      className="w-64"
+      name="notify"
+      label="Benachrichtigung bei neuen Berichten"
+      items={{ now: "Sofort", daily: "Einmal am Tag", never: "Nie" }}
+      defaultValue="daily"
+      layout="inline"
+    />
+  ),
+};
+
+/**
  * As a test: the label and the help belong to the trigger, a click on the label puts the focus
  * there without opening the list, an empty required field stops the form and says what to do,
  * and what the keyboard chooses is what the form sends.
@@ -387,11 +406,14 @@ export const WithError: Story = {
   ),
 };
 
-/** Optional and inline, among required rows: a quiet „Optional“ beside its label. */
+/**
+ * Optional and inline, among required rows in a `FieldRowGroup`: a quiet „Optional“ beside its
+ * label.
+ */
 export const Optional: Story = {
   parameters: { visual: { viewport: { width: 460, height: 220 } } },
   render: () => (
-    <div className="flex w-[26rem] max-w-full flex-col gap-2">
+    <FieldRowGroup className="w-[26rem] max-w-full">
       <SelectField
         name="status"
         label="Status"
@@ -407,6 +429,6 @@ export const Optional: Story = {
         optional
         description="Ohne Wahl schreiben wir einmal am Tag."
       />
-    </div>
+    </FieldRowGroup>
   ),
 };

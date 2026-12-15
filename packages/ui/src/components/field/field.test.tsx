@@ -139,6 +139,8 @@ describe("a group of field rows", () => {
     </FieldRowGroup>,
   );
   const group = classesOf(html, "field-row-group");
+  /** The variant a row takes the group's columns under: only as the row of a field it holds. */
+  const direct = "@2xs/field-rows:[[data-slot=field-row-group]&gt;[data-slot=field]&gt;&amp;]";
 
   it("is the container its rows go by, and a grid of two columns they share", () => {
     expect(group).toContain("@container/field-rows");
@@ -180,8 +182,8 @@ describe("a group of field rows", () => {
 
   it("sets a row's label and control into the group's columns, or under each other", () => {
     const row = classesOf(html, "field-row");
-    expect(row).toContain("@2xs/field-rows:grid");
-    expect(row).toContain("@2xs/field-rows:grid-cols-subgrid");
+    expect(row).toContain(`${direct}:grid`);
+    expect(row).toContain(`${direct}:grid-cols-subgrid`);
     expect(row).toContain("@2xs/field-rows:*:data-[slot=field-label]:col-start-1");
     const control =
       "[&amp;&gt;:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]";
@@ -197,8 +199,22 @@ describe("a group of field rows", () => {
     const switchRow = [...beforeSwitch.matchAll(/<div[^>]*data-slot="field-row"[^>]*>/g)].at(
       -1,
     )?.[0];
-    expect(switchRow).toContain("@2xs/field-rows:has-[&gt;[data-slot=switch]]:flex");
+    expect(switchRow).toContain(`${direct}:has-[&gt;[data-slot=switch]]:flex`);
     expect(switchRow).toContain("has-[&gt;[data-slot=switch]]:flex-nowrap");
+  });
+
+  it("makes a subgrid only of the row of a field it holds directly", () => {
+    // A subgrid under a box that is no grid (a `Fieldset`) would squeeze its label to nothing.
+    const row = classesOf(html, "field-row");
+    const grids = row.filter((name) => /:(grid|grid-cols-subgrid)$/.test(name));
+    expect(grids).toHaveLength(2);
+    for (const name of grids) expect(name.startsWith(`${direct}:`)).toBe(true);
+  });
+
+  it("lets a label break a word too long for its column, in either width of the group", () => {
+    const row = classesOf(html, "field-row");
+    expect(row).toContain("@2xs/field-rows:*:data-[slot=field-label]:wrap-anywhere");
+    expect(row).toContain("@max-2xs/field-rows:*:data-[slot=field-label]:wrap-anywhere");
   });
 
   it("changes nothing for a row outside a group: what it does in one is a container variant", () => {
@@ -224,7 +240,7 @@ describe("a group of field rows", () => {
       </FieldRowGroup>,
     );
     for (const slot of ["text-field-row", "select-field-row"]) {
-      expect(classesOf(fields, slot)).toContain("@2xs/field-rows:grid-cols-subgrid");
+      expect(classesOf(fields, slot)).toContain(`${direct}:grid-cols-subgrid`);
     }
     for (const control of ["input", "select-trigger"]) {
       expect(classesOf(fields, control)).toContain("@2xs/field-rows:col-start-2");
@@ -235,6 +251,8 @@ describe("a group of field rows", () => {
     for (const label of labels) {
       expect(label).toContain("@2xs/field-rows:col-start-1");
       expect(label).toContain("@max-2xs/field-rows:basis-full");
+      expect(label).toContain("@2xs/field-rows:wrap-anywhere");
+      expect(label).toContain("@max-2xs/field-rows:wrap-anywhere");
     }
   });
 });

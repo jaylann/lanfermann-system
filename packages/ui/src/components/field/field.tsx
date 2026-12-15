@@ -103,11 +103,16 @@ export function FieldRow({ className, ...props }: ComponentProps<"div">) {
  * does not. A row with a `Switch` or a `Checkbox` stays a row, its label wrapping beside it.
  *
  * Put each `Field` in it directly, one row each: a `Field` with a `FieldRow`, or a `TextField`
- * or `SelectField` with `layout="inline"`, with help and error under its row as usual. The rows
- * stand 8px apart. The narrowest the controls get before labels wrap is `--field-control-min`
- * (7.5rem), set on the group (`[--field-control-min:9rem]`) for values that need more. The group
- * goes by its own width, so it belongs in a box with a width of its own, such as a card's
- * content, not in one that shrinks to fit what it holds.
+ * or `SelectField` with `layout="inline"`, with help and error under its row as usual. Only those
+ * share the columns: a field inside a `Fieldset` or another box in the group keeps a row of its
+ * own (so place the group inside a form, not the form inside the group). The rows stand 8px
+ * apart. The narrowest the controls get before labels wrap is `--field-control-min` (7.5rem),
+ * set on the group (`[--field-control-min:9rem]`) for values that need more. A label word too
+ * long for its column breaks inside the word, at a soft hyphen (`\u00AD`) where the copy has one.
+ *
+ * The group goes by its own width and lends none to the box around it, so it belongs in a box
+ * with a width of its own, such as a card's content. In one that takes the width of what it
+ * holds (a popover), give the group a width, or its rows get only what the rest leaves them.
  */
 export function FieldRowGroup({ className, ...props }: ComponentProps<"div">) {
   return <div data-slot="field-row-group" className={cn(fieldRowGroup, className)} {...props} />;

@@ -24,10 +24,15 @@ export type FieldLayout = "stacked" | "inline";
  * group at least 18rem wide it is a subgrid of the group's two columns, with the group's gap
  * between them; in a narrower one it stays the wrapping row and its label takes the whole line
  * (`inlineFieldLabel`), so the control goes under it in every row together.
+ *
+ * Only the row of a field the group holds directly becomes a subgrid (`[…>&]`): a subgrid needs a
+ * grid as its parent, and one under a `Fieldset` or another box would fall back to a grid of no
+ * columns, its label squeezed to nothing. Such a row stays the wrapping row and decides alone.
  */
 export const inlineFieldRow = [
   "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5",
-  "@2xs/field-rows:grid @2xs/field-rows:grid-cols-subgrid",
+  "@2xs/field-rows:[[data-slot=field-row-group]>[data-slot=field]>&]:grid",
+  "@2xs/field-rows:[[data-slot=field-row-group]>[data-slot=field]>&]:grid-cols-subgrid",
 ].join(" ");
 
 /**
@@ -35,9 +40,17 @@ export const inlineFieldRow = [
  * is the width of its text on one line, which is what decides whether the control still fits
  * beside it. A `flex-1` label (basis 0) would be squeezed instead of letting the row wrap. In a
  * group it stands in the labels' column, or, where the group is narrow, on a line of its own.
+ *
+ * In a group a word too long for its line breaks where it must (`wrap-anywhere`), at a soft
+ * hyphen of the copy (`\u00AD`) if it has one: otherwise one long compound would be the narrowest
+ * the labels' column could get, and push the controls out of the card. It acts only on a word
+ * that cannot fit; others wrap between words as before. Not `hyphens-auto`, which would also
+ * hyphenate the ordinary words of a label that wraps, wherever the page says `lang="de"`.
  */
-export const inlineFieldLabel =
-  "min-w-0 flex-auto @2xs/field-rows:col-start-1 @max-2xs/field-rows:basis-full";
+export const inlineFieldLabel = [
+  "min-w-0 flex-auto @2xs/field-rows:col-start-1 @max-2xs/field-rows:basis-full",
+  "@2xs/field-rows:wrap-anywhere @max-2xs/field-rows:wrap-anywhere",
+].join(" ");
 
 /**
  * The control in that row: 10rem by default, never wider than the field. `min-w-0` lifts the
@@ -66,13 +79,15 @@ export const fieldRow = [
   "*:data-[slot=field-label]:min-w-0 *:data-[slot=field-label]:flex-auto",
   "@2xs/field-rows:*:data-[slot=field-label]:col-start-1",
   "@max-2xs/field-rows:*:data-[slot=field-label]:basis-full",
+  "@2xs/field-rows:*:data-[slot=field-label]:wrap-anywhere @max-2xs/field-rows:*:data-[slot=field-label]:wrap-anywhere",
   "[&>:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:w-(--field-control)",
   "[&>:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:min-w-0",
   "[&>:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:max-w-full",
   "@2xs/field-rows:[&>:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:col-start-2",
   "@2xs/field-rows:[&>:not([data-slot=field-label],[data-slot=field-optional-note],[data-slot=switch],[data-slot=checkbox],[aria-hidden=true])]:justify-self-end",
   "has-[>[data-slot=switch]]:flex-nowrap has-[>[data-slot=checkbox]]:flex-nowrap",
-  "@2xs/field-rows:has-[>[data-slot=switch]]:flex @2xs/field-rows:has-[>[data-slot=checkbox]]:flex",
+  "@2xs/field-rows:[[data-slot=field-row-group]>[data-slot=field]>&]:has-[>[data-slot=switch]]:flex",
+  "@2xs/field-rows:[[data-slot=field-row-group]>[data-slot=field]>&]:has-[>[data-slot=checkbox]]:flex",
 ].join(" ");
 
 /**
@@ -84,7 +99,9 @@ export const fieldRow = [
  * label on one line before the `fr` column gets any of the space, so as the card narrows the
  * controls' column narrows first, every control with it, down to `--field-control-min` (7.5rem);
  * only then do labels wrap, in their column. Help, errors and switch rows span both columns and
- * size neither. Below 18rem every row of the group puts its control under its label.
+ * size neither. Below 18rem every row of the group puts its control under its label. Only the
+ * fields it holds directly share the columns; a field deeper inside (in a `Fieldset`) keeps the
+ * wrapping row of its own, and still stacks with the group below 18rem.
  *
  * Each `Field` in it is a subgrid of the two columns, so its row can be one too. The field and
  * the row keep the group's 16px between the columns: a subgrid with a gap of its own would set
