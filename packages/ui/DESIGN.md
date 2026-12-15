@@ -438,11 +438,13 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
 - **What moves is a transform.** `translate` and `scale` are animated without laying the page
   out again; a width, an inset or a padding is laid out on every frame, which showed as a stutter
   on a 120Hz phone. A slider's thumb, fill and caps, and the fills of `Progress` and `Meter`, are
-  all placed by `translate`. One shape changes its size: a `SearchDock` becoming its pill. There
+  all placed by `translate`. One shape changes its size as a whole: a `SearchDock` becoming its pill. There
   the size belongs to an empty shell that stands alone (nothing is laid out around it) and wears
   only the near part of the dock's cut; its long float, whose blur cost frames of 100 to 500ms
   when it was drawn at every size, stands on two layers that only move, scale and cross-fade
   (`depth-dock-shape`, `depth-dock-float`; Claude, 2026-12-04, after Justin saw it stutter).
+  The other widths and heights that still ease, each because a transform cannot do it, are
+  listed in `.claude/rules/motion.md` (Justin, 2026-12-15).
 - **A place is a share, not a length.** Where a part's place depends on its container's width,
   it is a percentage of a box that has that width (a slider's lanes), never a length worked out
   from it (`cqw`). A percentage is the same computed value at every width, so it changes only
