@@ -7,6 +7,7 @@ import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
+import { FileTileMarksContext, nextFrameInset } from "./file-tile-marks";
 import { pictureFillsWell } from "./file-tile-shape";
 
 const stop = () => {};
@@ -247,11 +248,49 @@ describe("a file's picture in a tile", () => {
     expect(wellTagOf(html)).not.toMatch(/\[data-small\]\]:/);
   });
 
-  it("leaves the whole well to a failure", () => {
-    const html = renderToStaticMarkup(
+  it("keeps the picture's frame under a failure, which wears the well's edge itself", () => {
+    const failed = renderToStaticMarkup(
       <FileTile name="hero.webp" src="/hero.webp" status="error" error="Abgebrochen." />,
     );
-    expect(wellTagOf(html)).not.toContain("file-tile-picture]");
+    const done = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
+    // The well is the same failed or not, so nothing snaps back under a failure that fades
+    // (#290).
+    expect(wellTagOf(failed)).toBe(wellTagOf(done));
+    const framed = "[[data-slot=file-tile-picture][data-loaded]:not([data-small])]";
+    expect(wellTagOf(failed)).toContain(`has-${framed}:after:hidden`);
+    // The failure covers the well and draws the hairline the well gave up, with its corners,
+    // and only then: a well that kept its edge would get a second one.
+    const overlay = /<div[^>]*data-slot="file-tile-error"[^>]*>/.exec(failed)?.[0] ?? "";
+    expect(overlay).toContain("inset-0");
+    expect(overlay).toContain("rounded-[inherit]");
+    expect(overlay).toContain(`group-has-${framed}/well:inset-ring `);
+    expect(overlay).toContain(`group-has-${framed}/well:inset-ring-hairline`);
+    expect(overlay).not.toMatch(/(?:^|\s|")inset-ring(?:\s|")/);
+    expect(wellTagOf(failed)).toContain("group/well");
+  });
+
+  it("puts the marks on the area's corners unless the board asks for the picture's", () => {
+    const tile = (
+      <FileTile
+        name="hero.webp"
+        src="/hero.webp"
+        status="uploading"
+        progress={0.4}
+        onCancel={stop}
+      />
+    );
+    for (const marks of ["area", "picture"] as const) {
+      const html = renderToStaticMarkup(
+        <FileTileMarksContext value={marks}>{tile}</FileTileMarksContext>,
+      );
+      // Nothing is measured on the server, and a tile that is not asked never measures: the
+      // marks stand 8px in from the area's corners, where they always stood.
+      expect(wellTagOf(html), marks).not.toContain("--frame-");
+      expect(html, marks).toContain("top-[calc(var(--frame-y,0px)+0.5rem)]");
+      expect(html, marks).toContain("left-[calc(var(--frame-x,0px)+0.5rem)]");
+      expect(html, marks).toContain("inset-x-[calc(var(--frame-x,0px)+0.5rem)]");
+      expect(html, marks).toContain("bottom-[calc(var(--frame-y,0px)+0.5rem)]");
+    }
   });
 
   it("shows a reason that does not fit in its tooltip, never in a `title`", () => {
@@ -271,6 +310,21 @@ describe("a file's picture in a tile", () => {
     );
     expect(html).toContain("Die Verbindung wurde unterbrochen.");
     expect(html).not.toMatch(/line-clamp-\d/);
+  });
+});
+
+describe("how far a picture's frame stands in from its well", () => {
+  it("keeps the inset it had while nothing changed, so the tile is not rendered again", () => {
+    const was = { x: 0, y: 16 };
+    expect(nextFrameInset(was, { x: 0, y: 16 })).toBe(was);
+    expect(nextFrameInset(null, null)).toBeNull();
+  });
+
+  it("takes a new inset, a first one, and none", () => {
+    const next = { x: 37, y: 0 };
+    expect(nextFrameInset({ x: 0, y: 16 }, next)).toBe(next);
+    expect(nextFrameInset(null, next)).toBe(next);
+    expect(nextFrameInset(next, null)).toBeNull();
   });
 });
 

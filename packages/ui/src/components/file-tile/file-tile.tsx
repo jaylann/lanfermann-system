@@ -4,9 +4,11 @@ import { Alert02Icon } from "@hugeicons/core-free-icons";
 import { cva } from "class-variance-authority";
 import {
   type ComponentProps,
+  type CSSProperties,
   type ReactNode,
   useContext,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -26,6 +28,7 @@ import { CloseGlyph, TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { FileTileMarksContext, type FrameInset, nextFrameInset } from "./file-tile-marks";
 import {
   fileTileMeta,
   fileTileName,
@@ -184,10 +187,35 @@ const failureReason =
  * the well both ways (`data-small`: a 32px favicon) stands in the middle of the full well, which
  * keeps its colour, corners and hairline, as a symbol does (Justin, 2026-12-15). Until it has
  * loaded (a lazy picture off screen, a slow network) the well stands as the picture's place. A
- * tile without a picture, one whose picture cannot be loaded, and a failure keep the well.
+ * tile without a picture and one whose picture cannot be loaded keep the well.
+ *
+ * A failure does not take the frame back: it lies over the whole well and wears the well's
+ * corners and hairline itself (`failureEdge`), so it looks as it would on the full well, and
+ * the picture under it keeps its frame while the failure fades in and out. Switched off with
+ * the failure, the well's colour and edge came back at once under a failure that was still
+ * half see-through, and went as suddenly when the file was tried again (#290).
  */
 const pictureFrames =
-  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:after:hidden";
+  "group/well transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]:after:hidden";
+
+/**
+ * The well's hairline on a failure, only where the well has given its own to the picture: on a
+ * well that kept it, a second one over it would darken the edge.
+ */
+const failureEdge =
+  "rounded-[inherit] group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring-hairline";
+
+/**
+ * Where the marks stand: 8px in from the corners of the picture area, or of the picture's own
+ * frame where the tile is told how far that stands in (`--frame-x`, `--frame-y`, see
+ * `FileTileMarksContext`). The cancel key's middle lies on the mark's middle, across from it.
+ */
+const markPlace =
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem)] left-[calc(var(--frame-x,0px)+0.5rem)]";
+const cancelPlace =
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem+var(--check-size)/2-0.75rem)] right-[calc(var(--frame-x,0px)+0.5rem+var(--check-size)/2-0.75rem)] flex";
+const barPlace =
+  "absolute inset-x-[calc(var(--frame-x,0px)+0.5rem)] bottom-[calc(var(--frame-y,0px)+0.5rem)]";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -266,10 +294,17 @@ function Picture({
   src,
   kind,
   seeThrough,
+  onFrame,
 }: {
   src: string;
   kind: FileSymbolKind;
   seeThrough: boolean;
+  /**
+   * Told how far the picture's frame stands in from the well's edges, once it has loaded and
+   * whenever the well changes size; `null` while it is no frame of its own (loading, failed,
+   * small, gone). Must keep its identity from render to render.
+   */
+  onFrame?: (inset: FrameInset | null) => void;
 }) {
   const picture = useRef<HTMLImageElement>(null);
   const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
@@ -298,10 +333,22 @@ function Picture({
     const element = picture.current;
     const well = element?.parentElement;
     if (!loaded || !element || !well) return;
-    const observer = new ResizeObserver(() => setSmall(smallInWell(element)));
+    const measure = () => {
+      const inFullWell = smallInWell(element);
+      setSmall(inFullWell);
+      // The picture stands in the well's middle, so its frame is as far in at both ends.
+      onFrame?.(inFullWell ? null : { x: element.offsetLeft, y: element.offsetTop });
+    };
+    // Before the first paint of the loaded picture, so marks on its frame never start on the
+    // well's corners; the observer answers a frame later.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(well);
-    return () => observer.disconnect();
-  }, [loaded]);
+    return () => {
+      observer.disconnect();
+      onFrame?.(null);
+    };
+  }, [loaded, onFrame]);
   if (state === "failed") return <PreviewSymbol kind={kind} />;
   return (
     <img
@@ -439,6 +486,16 @@ export function FileTile({
   const failed = status === "error";
   const uploading = status === "uploading";
 
+  // How far the picture's frame stands in from the well, kept only where the marks follow it
+  // (`FileTileMarksContext`): everywhere else the picture is not asked and the tile is not
+  // rendered again for it.
+  const marksOnPicture = useContext(FileTileMarksContext) === "picture";
+  const [frame, setFrame] = useReducer(nextFrameInset, null);
+  const frameStyle: CSSProperties | undefined =
+    marksOnPicture && frame
+      ? ({ "--frame-x": `${frame.x}px`, "--frame-y": `${frame.y}px` } as CSSProperties)
+      : undefined;
+
   // A key pressed while it has the focus ends the state it belongs to: once the state has moved
   // on, the key that comes in its place takes the focus (stopped and failed: the retry key;
   // tried again: the cancel key), so it is not left on a key that has gone. The focus leaving
@@ -551,18 +608,23 @@ export function FileTile({
       <>
         <div
           data-slot="file-tile-preview"
-          style={ratioStyle}
+          style={frameStyle ? { ...ratioStyle, ...frameStyle } : ratioStyle}
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,
             // Its edge: a hairline drawn inside it, over what it holds.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
-            !failed && pictureFrames,
+            pictureFrames,
           )}
         >
           {preview ??
             (src !== undefined ? (
-              <Picture src={src} kind={kind} seeThrough={mayBeTransparent({ name, type })} />
+              <Picture
+                src={src}
+                kind={kind}
+                seeThrough={mayBeTransparent({ name, type })}
+                onFrame={marksOnPicture ? setFrame : undefined}
+              />
             ) : (
               <PreviewSymbol kind={kind} />
             ))}
@@ -573,7 +635,7 @@ export function FileTile({
               className={cn(
                 // Across from the mark, its middle on the mark's middle, clear of the symbol in
                 // the middle of the well and of the bar.
-                "absolute top-[calc(0.5rem+var(--check-size)/2-0.75rem)] right-[calc(0.5rem+var(--check-size)/2-0.75rem)] flex",
+                cancelPlace,
                 // It comes and goes as the failure does: in on `settle`, out on `leave`. The key
                 // inside shows and hides under the pointer on its own.
                 "transition-opacity spring-settle",
@@ -599,13 +661,13 @@ export function FileTile({
             </span>
           )}
           {/* At the top left over the picture (Justin, 2026-11-23, over before the name). */}
-          {selectable && <Mark className="absolute top-2 left-2" />}
+          {selectable && <Mark className={markPlace} />}
           {carried && (
             <div
               data-slot="file-tile-progress"
               aria-hidden={status === "uploading" ? undefined : true}
               className={cn(
-                "absolute inset-x-2 bottom-2",
+                barPlace,
                 status === "uploading"
                   ? "transition-opacity spring-settle"
                   : // Arrived: seen full for a moment (its fill glides there), then gone.
@@ -636,6 +698,7 @@ export function FileTile({
               inert={!failed}
               className={cn(
                 "absolute inset-0 flex flex-col items-center justify-center bg-surface px-3 text-center",
+                failureEdge,
                 // Its height is the well's, whatever it holds, so what it holds can ask for it: a
                 // short well (a 16:9 one, or a small grid's) says the same in less room.
                 "[container-type:size]",

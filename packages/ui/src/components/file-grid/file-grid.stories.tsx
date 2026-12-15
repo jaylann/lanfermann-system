@@ -147,9 +147,10 @@ function Mixed() {
 
 /**
  * Files of every shape, each tile as large as today: a picture is its own frame, the well's
- * colour, corners and edge on the picture alone, at the top of the tile's picture area and in
- * its middle across, so no band of the well shows beside an upright photo or under a wide one.
- * A file without a picture (the song, the text) keeps the whole well, and so does a failure.
+ * colour, corners and edge on the picture alone, in the middle of the tile's picture area both
+ * ways, so no band of the well shows beside an upright photo or under a wide one. The favicon,
+ * smaller than the area both ways, stands in the full well, as a file without a picture does
+ * (the song, the text); a failure covers the whole area.
  */
 export const MixedFiles: Story = {
   parameters: { visual: { viewport: { width: 960, height: 520 } } },
@@ -162,7 +163,11 @@ export const MixedFilesPhone: Story = {
   render: () => <Mixed />,
 };
 
-/** As a test: every tile of the mixed folder is as wide and as tall as the others. */
+/**
+ * As a test: every tile of the mixed folder is as wide and as tall as the others, and every
+ * picture that is its own frame is a box of the picture's own shape, with no well beside it:
+ * the frame is the picture as drawn, not the area it stands in.
+ */
 export const MixedFilesSameSize: Story = {
   render: () => (
     <div className="w-[900px]">
@@ -184,6 +189,53 @@ export const MixedFilesSameSize: Story = {
       }),
     );
     await expect([...sizes]).toHaveLength(1);
+
+    // The wide photo, the four to three picture, the square badge and the upright photo. The
+    // failed upload's picture is one too, under its failure; the favicon stands in the full well.
+    const framesNow = () =>
+      Array.from(
+        canvasElement.querySelectorAll<HTMLImageElement>(
+          '[data-slot="file-tile-picture"][data-loaded]:not([data-small])',
+        ),
+      );
+    await waitFor(() => expect(framesNow().length).toBeGreaterThanOrEqual(4));
+    const frames = framesNow();
+    for (const picture of frames) {
+      const well = picture.parentElement;
+      if (!well) throw new Error("a picture has no well");
+      const box = picture.getBoundingClientRect();
+      const area = well.getBoundingClientRect();
+      // The frame's box has the picture's own shape: what is drawn fills it, to the pixel.
+      const drawnHeight = (box.width * picture.naturalHeight) / picture.naturalWidth;
+      await expect(Math.abs(box.height - drawnHeight)).toBeLessThanOrEqual(1);
+      // It reaches the area one way and stays inside it the other, in its middle.
+      const reachesWidth = Math.abs(box.width - area.width) <= 1;
+      const reachesHeight = Math.abs(box.height - area.height) <= 1;
+      await expect(reachesWidth || reachesHeight).toBe(true);
+      await expect(box.width).toBeLessThanOrEqual(area.width + 0.5);
+      await expect(box.height).toBeLessThanOrEqual(area.height + 0.5);
+      await expect(Math.abs(box.left - area.left - (area.right - box.right))).toBeLessThanOrEqual(
+        1,
+      );
+      await expect(Math.abs(box.top - area.top - (area.bottom - box.bottom))).toBeLessThanOrEqual(
+        1,
+      );
+      // No well beside it: the area has given its colour and its hairline to the picture.
+      await waitFor(() => expect(getComputedStyle(well).backgroundColor).toBe("rgba(0, 0, 0, 0)"));
+      await expect(getComputedStyle(well, "::after").display).toBe("none");
+      await expect(getComputedStyle(picture).outlineStyle).toBe("solid");
+    }
+    // At least one frame is narrower than its area and one shorter, or the check proves nothing.
+    const shapes = frames.map((picture) => {
+      const box = picture.getBoundingClientRect();
+      const area = picture.parentElement?.getBoundingClientRect();
+      return {
+        narrower: box.width < (area?.width ?? 0) - 10,
+        shorter: box.height < (area?.height ?? 0) - 10,
+      };
+    });
+    await expect(shapes.some(({ narrower }) => narrower)).toBe(true);
+    await expect(shapes.some(({ shorter }) => shorter)).toBe(true);
   },
 };
 
