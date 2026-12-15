@@ -171,13 +171,14 @@ const failureReason =
 
 /**
  * A file's picture is its own frame (`Picture`): once it has loaded, the well gives up its colour
- * and edge to it and holds it at the top, so no band of the well shows beside a tall picture or
- * under a wide one. Until then (a lazy picture off screen, a slow network) the well stands as the
- * picture's place. A tile without a picture, one whose picture cannot be loaded, and a failure
- * keep the well.
+ * and edge to it and holds it in its middle, both ways, so no band of the well shows beside a
+ * tall picture or under a wide one, and a favicon at its own size stands in the middle of the
+ * tile, not at its top (Justin, 2026-12-15). Until then (a lazy picture off screen, a slow
+ * network) the well stands as the picture's place. A tile without a picture, one whose picture
+ * cannot be loaded, and a failure keep the well.
  */
 const pictureFrames =
-  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]]:items-start has-[[data-slot=file-tile-picture][data-loaded]]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]]:after:hidden";
+  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]]:after:hidden";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -244,8 +245,8 @@ function SymbolOrMark({ kind, selectable }: { kind: FileSymbolKind; selectable: 
  *
  * Its box is the picture as it is drawn: contained in the well and never larger than its own
  * size, so a 32px favicon stays sharp and is not blown up to the tile. That box is the frame:
- * the well's colour, corners and edge on the picture itself, at the top of the well and in the
- * middle across, so the edge runs round the picture with no band of the well beside it. One that
+ * the well's colour, corners and edge on the picture itself, in the middle of the well, so the
+ * edge runs round the picture with no band of the well beside it. One that
  * may be see-through has the `checker` as that box's background, so the checker lies only behind
  * the picture; it fades in with the picture and goes with it when the symbol takes its place.
  */
@@ -290,7 +291,7 @@ function Picture({
       onLoad={() => setState("loaded")}
       onError={() => setState("failed")}
       className={cn(
-        // Sized by the picture (the well holds it at the top, centred across, and its aspect
+        // Sized by the picture (the well holds it in its middle, and its aspect
         // ratio gives `max-h-full` a height to resolve against), not stretched to the well.
         "h-auto max-h-full w-auto max-w-full opacity-0 transition-opacity spring-settle data-loaded:opacity-100",
         // The frame: the well's colour and corners, and its hairline drawn over the picture.
@@ -315,7 +316,7 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * stands on a bevelled card; chosen, it wears the accent edge and its mark closes. The mark
  * shows under the pointer and while anything in the grid is chosen. A picture is contained in
  * the well and never drawn larger than its own size, and it is its own frame: the well's colour,
- * corners and edge lie on the picture, at the top and in the middle across, and the rest of the
+ * corners and edge lie on the picture, in the middle of the well, and the rest of the
  * well is the tile's surface, so every tile keeps its size. One that may be see-through (a PNG, WebP,
  * SVG, GIF, AVIF or icon, by `type` or else by the name's extension) lies on the quiet
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
