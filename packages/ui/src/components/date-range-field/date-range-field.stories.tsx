@@ -2,8 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import type { DateRange } from "@/components/calendar/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
+import { type StepsFocus, stepsFocus, StepsFocusContext } from "@/internal/steps-focus";
+import { cn } from "@/lib/cn";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DateRangeField, type DateRangeFieldProps } from "./date-range-field";
@@ -1061,15 +1064,21 @@ const stepParts = {
 
 /**
  * With `steps`: arrows joined to the field move the range by its own length, a week to the week
- * before or after. The field keeps its socket; the arrows share the fitting's face.
+ * before or after. The three are one raised fitting: the field has no socket of its own, and a
+ * seam divides it from each arrow.
  */
 export const Steps: Story = {
   parameters: {
     visual: {
       viewport: { width: 420, height: 150 },
       target: stepParts.next,
-      // A press on an arrow: the key goes down in the fitting; the field's text changes.
-      motion: [{ name: "press", press: stepParts.previous, frames: 6 }],
+      motion: [
+        // A press on an arrow: the key goes down in the fitting; the field's text changes.
+        { name: "press", press: stepParts.previous, frames: 6 },
+        // A press into the text: the edge and the halo ease in around the fitting while the
+        // sheet opens (cut off by the viewport), and the calendar symbol keeps its place.
+        { name: "focus", click: '[data-slot="date-range-field-input"]', frames: 6 },
+      ],
     },
   },
   render: (args) => (
@@ -1148,6 +1157,271 @@ export const StepsAtBound: Story = {
       />
     </Field>
   ),
+};
+
+/** Puts the focus into the field's text as soon as the story stands, for a picture of it. */
+function Focused({ children }: { children: ReactNode }) {
+  return (
+    <div
+      ref={(node) => {
+        // Only while nothing has the focus: it is not taken back from what was pressed since.
+        if (document.activeElement !== document.body) return;
+        node
+          ?.querySelector<HTMLInputElement>('[data-slot="date-range-field-input"]')
+          ?.focus({ preventScroll: true });
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function WeekOfSales(args: DateRangeFieldProps) {
+  return (
+    <Field className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+      />
+    </Field>
+  );
+}
+
+/**
+ * The text has the focus: the accent's edge and the field's halo stand around the whole
+ * fitting and follow its corners, the arrows included. Nothing changes size.
+ */
+export const StepsFocused: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 }, target: stepParts.next } },
+  render: (args) => (
+    <Focused>
+      <WeekOfSales {...args} />
+    </Focused>
+  ),
+};
+
+/** The sheet, open under a stepped field: the calendar key keeps its place in the field. */
+export const StepsOpen: Story = {
+  parameters: { visual: { viewport: { width: 520, height: 470 }, clip: "viewport" } },
+  render: (args) => (
+    <Opened>
+      <WeekOfSales {...args} />
+    </Opened>
+  ),
+};
+
+/** Disabled by its field: one flat part, the arrows out of the Tab order. */
+export const StepsDisabled: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 150 } } },
+  render: (args) => (
+    <Field disabled className="w-80 max-w-full">
+      <FieldLabel>Umsatz im Zeitraum</FieldLabel>
+      <DateRangeField
+        {...args}
+        steps
+        presets={lookBack}
+        max="2026-11-14"
+        defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+      />
+    </Field>
+  ),
+};
+
+/** Where a part stands, to the hundredth of a pixel. */
+const placeOf = (node: Element) => {
+  const box = node.getBoundingClientRect();
+  return [box.left, box.top, box.width, box.height].map((side) => Math.round(side * 100) / 100);
+};
+
+/**
+ * As a test (#303): the calendar symbol, the text and the arrows stand where they stood, with
+ * the focus in the text, with the sheet open from the text and with it open from the calendar
+ * key. Open from the key, Base UI puts two hidden focus guards beside the key; they must not
+ * count as parts of the field. And the focus is drawn on the fitting's layer, not on the field.
+ */
+export const StepsKeepTheirPlace: Story = {
+  render: (args) => <WeekOfSales {...args} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const input = canvas.getByRole("textbox", { name: "Umsatz im Zeitraum" });
+    const key = canvas.getByRole("button", { name: "Kalender öffnen" });
+    const fitting = canvas.getByRole("group", { name: "Zeitraum" });
+    const symbol = key.querySelector("svg");
+    if (!symbol) throw new Error("the calendar key has no symbol");
+    const places = () => ({
+      fitting: placeOf(fitting),
+      previous: placeOf(canvas.getByRole("button", { name: "Vorheriger Zeitraum" })),
+      text: placeOf(input),
+      key: placeOf(key),
+      symbol: placeOf(symbol),
+      next: placeOf(canvas.getByRole("button", { name: "Nächster Zeitraum" })),
+    });
+    const ring = () => getComputedStyle(fitting, "::after").boxShadow;
+    const atRest = places();
+    const unlit = ring();
+    let lit = unlit;
+
+    await step("The field has no socket of its own", async () => {
+      const field = canvasElement.querySelector('[data-slot="date-range-field"]');
+      if (!field) throw new Error("no field");
+      await expect(getComputedStyle(field).boxShadow).toBe("none");
+      await expect(getComputedStyle(field).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    });
+
+    await step("With the focus in the text nothing moves, and the fitting wears it", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      await expect(input).toHaveFocus();
+      await waitFor(() => expect(ring()).not.toBe(unlit));
+      // Once the halo has eased in.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      lit = ring();
+      await expect(places()).toEqual(atRest);
+    });
+
+    await step("Open from the text, nothing moves", async () => {
+      await userEvent.click(input);
+      await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await waitFor(() => expect(places()).toEqual(atRest));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("Open from the calendar key, beside its focus guards, nothing moves", async () => {
+      await userEvent.click(key);
+      await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await expect(key).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        key.parentElement?.querySelectorAll(":scope > [data-base-ui-focus-guard]").length,
+      ).toBeGreaterThan(0);
+      // The key seats back from its press first.
+      await waitFor(() => expect(places()).toEqual(atRest));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("Text that cannot be read turns the fitting's edge, not the field's", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "irgendwann{Enter}");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      // Once the edge has turned: neither the ring at rest nor the accent's.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await expect(ring()).not.toBe(unlit);
+      await expect(ring()).not.toBe(lit);
+      await expect(places()).toEqual(atRest);
+    });
+  },
+};
+
+/** How fast the ring comes and goes, to pick from: on `snap` (120ms), at once, on `settle` (240ms). */
+const RING_EASES = [
+  {
+    id: "snap",
+    name: "Wie jedes Feld",
+    layer: "after:spring-snap",
+    part: "transition-[outline-color] spring-snap",
+  },
+  {
+    id: "none",
+    name: "Sofort",
+    layer: "after:transition-none",
+    part: "transition-none",
+  },
+  {
+    id: "settle",
+    name: "Ruhiger, doppelt so lang",
+    layer: "after:spring-settle",
+    part: "transition-[outline-color] spring-settle",
+  },
+] as const;
+
+type RingEase = (typeof RING_EASES)[number];
+
+/** The shapes of the ring to pick from, each with the ease it is handed. */
+const RING_SHAPES: { name: string; says: string; look: (ease: RingEase) => StepsFocus }[] = [
+  {
+    name: "Rand und Schein um das Ganze",
+    says: "Wie jedes Textfeld, um alle drei Teile. So ist es gebaut.",
+    look: (ease) => ({ fitting: cn(stepsFocus.fitting, ease.layer), field: "" }),
+  },
+  {
+    name: "Ring um das Ganze",
+    says: "Der Ring einer Taste, mit Abstand, um alle drei Teile.",
+    look: (ease) => ({
+      fitting: cn(
+        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:outline-2 after:outline-offset-2 after:outline-transparent after:content-['']",
+        "after:transition-[outline-color] forced-colors:after:outline-none",
+        "has-[[data-group-field]_[data-field-control]:focus]:after:outline-accent",
+        ease.layer,
+      ),
+      field: "",
+    }),
+  },
+  {
+    name: "Ring im Mittelteil",
+    says: "Innen im Feld, eckig, die Pfeile bleiben frei.",
+    look: (ease) => ({
+      fitting: "",
+      field: cn(
+        "outline-2 -outline-offset-2 outline-transparent forced-colors:outline-none",
+        "has-[[data-field-control]:focus]:outline-accent",
+        ease.part,
+      ),
+    }),
+  },
+];
+
+function StepsFocusBoard() {
+  const [ease, setEase] = useState<RingEase>(RING_EASES[0]);
+  return (
+    <div className="flex flex-col gap-6">
+      <div role="group" aria-label="Tempo des Rings" className="flex flex-wrap gap-2">
+        {RING_EASES.map((each) => (
+          <Button
+            key={each.id}
+            size="sm"
+            variant={each === ease ? "primary" : "secondary"}
+            aria-pressed={each === ease}
+            onClick={() => setEase(each)}
+          >
+            {each.name}
+          </Button>
+        ))}
+      </div>
+      <div className="grid gap-6 sm:grid-cols-3">
+        {RING_SHAPES.map((shape) => (
+          <StepsFocusContext key={shape.name} value={shape.look(ease)}>
+            <Field>
+              <FieldLabel>{shape.name}</FieldLabel>
+              <DateRangeField
+                steps
+                today="2026-11-14"
+                max="2026-11-14"
+                presets={lookBack}
+                labels={{ steps: `Zeitraum: ${shape.name}` }}
+                defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
+              />
+              <FieldDescription>{shape.says}</FieldDescription>
+            </Field>
+          </StepsFocusContext>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The focus of a stepped field, while Justin picks (#303): three shapes of the ring side by
+ * side, and above them how fast it comes and goes. Press into a field or walk them with Tab;
+ * the first is what the field does today.
+ */
+export const StepsFocusPicks: Story = {
+  name: "Steps focus picks",
+  parameters: { visual: { viewport: { width: 1100, height: 260 } } },
+  render: () => <StepsFocusBoard />,
 };
 
 function ReportedSteps() {

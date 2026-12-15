@@ -48,6 +48,7 @@ import {
   PickerTime,
   usePickerSheet,
 } from "@/internal/picker-sheet";
+import { StepsFocusContext } from "@/internal/steps-focus";
 import { useToday } from "@/internal/today";
 import { TypedInput, type TypedInputProps, useTypedValue } from "@/internal/typed-input";
 import { worded, type Wording } from "@/internal/wording";
@@ -163,10 +164,12 @@ export type DateRangeFieldProps = Omit<
     /** The size of the field, from the density. */
     size?: FieldSize;
     /**
-     * Arrows joined to the field's edges, one fitting with it (`‹ [ Letzte 7 Tage ] ›`), that
-     * move the range by its own length: a range of days by its number of days (seven days to the
-     * seven before or after; a whole month too, by its days), and with `granularity="month"`
-     * months by their number (a month to the month before or after). A preset steps by its own
+     * Arrows joined to the field's edges, one raised fitting with it (`‹ [ Letzte 7 Tage ] ›`:
+     * the field gives up its socket for the fitting's face, and its focus stands around all
+     * three), that move the range by its own length: a range of days by its number of days
+     * (seven days to the seven before or after; a whole month too, by its days), and with
+     * `granularity="month"` months by their number (a month to the month before or after). A
+     * preset steps by its own
      * length too (a rolling window to the window before; „Dieser Monat“ in a field of days by its
      * days) and is a plain range from then on. A step stops at `min` or `max`, keeping the length
      * where there is room: give `max` (today, as a rule), or a rolling window steps on into the
@@ -439,6 +442,7 @@ export function DateRangeField({
 
   // A disabled field disables its group, and with it the arrows (`Button` reads the group).
   const off = useContext(FieldDisabledContext) || Boolean(disabled);
+  const focusLook = useContext(StepsFocusContext);
   // A range of one month is stepped by the month, and its arrows say so.
   const spanned = steps && months ? monthsOf(range) : undefined;
   const oneMonth = spanned && monthNumber(spanned.from) === monthNumber(spanned.to);
@@ -473,7 +477,7 @@ export function DateRangeField({
           ref={setAnchor}
           data-slot="date-range-field"
           size={size}
-          className={steps ? undefined : className}
+          className={steps ? focusLook.field : className}
         >
           <TypedInput
             placeholder={example ? messages.dateField.example(example) : undefined}
@@ -565,7 +569,7 @@ export function DateRangeField({
       size={size}
       disabled={off}
       data-slot="date-range-field-steps"
-      className={cn("flex w-full min-w-0 shrink", className)}
+      className={cn("flex w-full min-w-0 shrink", focusLook.fitting, className)}
     >
       {stepKey(
         -1,
