@@ -229,6 +229,8 @@ const pairs: [string, string, number][] = [
   // A destructive row of a menu: the danger text on the sheet it lies on. Highlighted, it stands
   // on its wash, which the loop above already holds.
   ["danger", "sheet", TEXT],
+  // Its keys: the danger text on the raised face of each cap (`Kbd`).
+  ["danger", "raised", TEXT],
   // Code: each syntax colour on each face of a block and on each line wash. Line numbers are
   // the muted text on the block's face; the signs of a diff are the status text on its wash.
   ...codeRoles.flatMap((role) =>
@@ -385,6 +387,38 @@ describe("ground tokens", () => {
       const face = mixOklab(hue, base, (STEP_MIX[step] ?? 0) / 100);
       expect(contrast(on!, face)).toBeGreaterThanOrEqual(TEXT);
     });
+  });
+
+  // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`
+  // over the trough: it reads at 4.5:1 and no darker than a segment's label at rest (the muted
+  // text), or it would stand out from the segments that can be chosen.
+  const segmentSource = readFileSync(
+    new URL("../components/segmented-control/segmented-control.tsx", import.meta.url),
+    "utf8",
+  );
+  it("draws a disabled segment from the text colour and the fade", () => {
+    expect(segmentSource).toContain("group-data-disabled:text-fg ");
+    expect(segmentSource).toContain("group-data-disabled:opacity-(--lf-segment-fade)");
+  });
+  it.each([...byScope.keys()])("a disabled segment's label reads at 4.5:1 on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const fade = Number(tokens.get("--lf-segment-fade"));
+    expect(fade).toBeGreaterThan(0);
+    expect(fade).toBeLessThan(1);
+    const [text, muted, trough] = [
+      resolve(tokens, "--lf-text")!,
+      resolve(tokens, "--lf-text-muted")!,
+      tokens.get("--lf-trough")!,
+    ];
+    const channels = (hex: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    const below = channels(trough);
+    const faded = `#${channels(text)
+      .map((channel, index) => Math.round(channel * fade + below[index]! * (1 - fade)))
+      .map((channel) => channel.toString(16).padStart(2, "0"))
+      .join("")}`;
+    expect(contrast(faded, trough)).toBeGreaterThanOrEqual(TEXT);
+    expect(contrast(faded, trough)).toBeLessThanOrEqual(contrast(muted, trough));
   });
 
   // An option given no colour, or grey, keeps its word in the body text: no colour still reads

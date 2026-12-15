@@ -54,3 +54,18 @@ describe("rowLook", () => {
     expect(rowLook({})).toEqual({ icon: undefined, tone: undefined });
   });
 });
+
+describe("the keys of a danger row", () => {
+  it("take the danger colour, outweighing the highlight's darker caps", () => {
+    // Three conditions against the highlight's two, so the caps stay red when the row is reached.
+    expect(source).toContain(
+      "group-data-[tone=danger]:not-group-data-disabled:[&_kbd]:text-danger",
+    );
+    expect(source).toContain("group-data-highlighted:[&_kbd]:text-fg");
+  });
+
+  it("stay grey on a disabled danger row, as its words do", () => {
+    expect(source).toContain("group-data-disabled:[&_kbd]:text-on-disabled");
+    expect(source).not.toMatch(/group-data-\[tone=danger\]:\[&_kbd\]:text-danger/);
+  });
+});

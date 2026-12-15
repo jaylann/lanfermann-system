@@ -143,10 +143,15 @@ type WithShortcut = {
 };
 
 // The keys at the row's end: muted caps that darken with the highlight as the symbol does, and
-// lie flat and grey on a disabled row, as a disabled field's keys do. They keep their colour in
-// a danger row: the words and the symbol already say it. A touch screen has no keys to press.
+// lie flat and grey on a disabled row, as a disabled field's keys do. In a danger row they take
+// the danger colour with its words and symbol, highlighted or not (Justin, 2026-12-15). A touch
+// screen has no keys to press.
 const rowShortcut = [
   "ml-auto pl-6 pointer-coarse:hidden group-data-highlighted:[&_kbd]:text-fg",
+  "group-data-[tone=danger]:not-group-data-disabled:[&_kbd]:text-danger",
+  // In forced colours a highlighted row draws its own colours, and its words, the caps' too,
+  // turn HighlightText: the caps' face steps aside, or they would stand blank on it.
+  "forced-colors:group-data-highlighted:[&_kbd]:bg-transparent",
   "group-data-disabled:[&_kbd]:bg-transparent group-data-disabled:[&_kbd]:depth-flat group-data-disabled:[&_kbd]:text-on-disabled",
 ].join(" ");
 
