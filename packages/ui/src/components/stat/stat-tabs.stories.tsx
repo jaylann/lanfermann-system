@@ -261,7 +261,8 @@ export const Squeezed: Story = {
       {CARD_WIDTHS.map((width) => (
         <div key={width} data-card={width} className="flex flex-col gap-2">
           <p className="text-sm text-fg-muted">Karte, {width} rem breit</p>
-          <div style={{ width: `${width}rem` }}>
+          {/* Never wider than the window: on a phone the board does not scroll sideways. */}
+          <div className="max-w-full" style={{ width: `${width}rem` }}>
             <Search chart={false} className="w-full" />
           </div>
         </div>

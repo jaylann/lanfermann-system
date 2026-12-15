@@ -46,9 +46,10 @@ export function StatTabsList({
   const list = useRef<HTMLDivElement>(null);
   // Measured after every render, before it is painted, so a render never shows a figure past
   // its tab. A new width, a font that arrives or a figure that grows (each figure's box is as
-  // wide as the figure) is measured in the next frame: a change of layout while the observer
-  // reports is reported again and lost (Base UI watches the list as well). Until the script
-  // runs, a list drawn on the server stands as its classes say.
+  // wide as the figure) is measured in the next frame: a layout changed while the observer
+  // reports would size the list anew inside the report, which Base UI's own observer of the
+  // list cannot take ("ResizeObserver loop"). Until the script runs, a list drawn on the
+  // server stands as its classes say.
   useLayoutEffect(() => {
     const element = list.current;
     if (!element) return;
