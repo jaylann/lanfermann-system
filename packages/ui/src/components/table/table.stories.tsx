@@ -805,7 +805,7 @@ function ChangingFiles({
           {table}
         </div>
       )}
-      <Paragraph size="sm" tone="muted" data-below="">
+      <Paragraph size="sm" tone="muted">
         Gelöschte Dateien bleiben 30 Tage im Papierkorb.
       </Paragraph>
     </div>
@@ -924,10 +924,19 @@ export const LiveWithRef: Story = {
       watch.disconnect();
       await expect(Math.abs((held[0] ?? 0) - height)).toBeLessThan(0.5);
       await waitFor(() => expect(gliding().length).toBeGreaterThan(0), { timeout: 3000 });
-      // Once they have arrived, the card closes up to the rows that are left.
+      // Once they have arrived, the card closes up to the rows that are left, and the table is
+      // left as it was: no margin and no transition of the room's stay behind.
       await waitFor(() => expect(card.getBoundingClientRect().height).toBeLessThan(height - 20), {
         timeout: 3000,
       });
+      const table = body.closest("table")!;
+      await waitFor(
+        async () => {
+          await expect(table.style.marginBottom).toBe("");
+          await expect(table.style.transition).toBe("");
+        },
+        { timeout: 3000 },
+      );
     });
 
     await step("A row's own handler hears its transitions", async () => {

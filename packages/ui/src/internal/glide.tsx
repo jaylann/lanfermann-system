@@ -170,7 +170,7 @@ export function onFaded(
 }
 
 /** When a fade on `leave` looks finished: its curve settles for twice as long, unseen. */
-const FADED_MS = springs.leave.visualDuration * 1000;
+export const FADED_MS = springs.leave.visualDuration * 1000;
 
 /** When a glide looks finished: its curve creeps on for almost as long again, unseen. */
 const ARRIVED_MS = springs.glide.visualDuration * 1000;
