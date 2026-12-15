@@ -26,6 +26,22 @@ export const popupInstant = "data-instant:transition-none";
 export const listSheet = "rounded-xl bg-sheet p-1 text-fg depth-floating outline-hidden";
 
 /**
+ * The keycaps in a highlighted row (a `Kbd`: a menu row's `shortcut`, the enter hint of a
+ * `SearchDock` row), in forced colours. The row paints its own colours there
+ * (`forced-color-adjust: none`, which its children inherit), so a cap kept its authored face,
+ * gloss and shadow while its letter turned HighlightText: a blank white box in the light
+ * palette. The cap gives up all three and keeps an edge in the row's text colour, so it is still
+ * a key. Each class is written out whole: Tailwind finds classes by reading this file.
+ */
+export const listItemKeys = [
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:bg-transparent",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:bg-none",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:[box-shadow:none]",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:[outline:1px_solid_currentColor]",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:-outline-offset-1",
+].join(" ");
+
+/**
  * A row in such a list. It takes the concentric radius of the sheet. The highlight is instant: it
  * follows the pointer and the arrow keys without lag. The highlight is also the row's focus mark:
  * in a `Select` and a `Combobox` the focus stays on the popup or the field, in a `Menu` the row
@@ -43,6 +59,7 @@ export const listItem = [
   // what says where the keyboard is, so the ring goes.
   "forced-colors:data-highlighted:bg-[color:Highlight] forced-colors:data-highlighted:text-[color:HighlightText] forced-colors:data-highlighted:[forced-color-adjust:none] forced-colors:data-highlighted:**:text-inherit!",
   "forced-colors:outline-0",
+  listItemKeys,
   "data-disabled:text-on-disabled",
 ].join(" ");
 
