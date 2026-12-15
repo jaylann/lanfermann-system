@@ -345,6 +345,12 @@ export const TilesKeepRowHeight: Story = {
     await waitFor(() => expect(screen.getByRole("listbox")).toBeVisible());
     const rows = within(screen.getByRole("listbox")).getAllByRole("option");
     await expect(rows).toHaveLength(7);
+    // The sheet scales in: measure once it stands at its full size.
+    await waitFor(() =>
+      expect(rows[0]?.querySelector('[data-slot="icon-tile"]')?.getBoundingClientRect().width).toBe(
+        24,
+      ),
+    );
     for (const row of rows) {
       const tile = row.querySelector('[data-slot="icon-tile"]');
       if (!tile) throw new Error(`no tile in ${row.textContent}`);
