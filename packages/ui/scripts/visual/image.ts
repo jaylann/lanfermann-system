@@ -6,9 +6,9 @@
  * the image behind. The digest pins the image itself; update both together, and then the
  * baselines (`bun run visual:baseline`), since a new browser build moves pixels.
  */
-export const PLAYWRIGHT_IMAGE_TAG = "v1.65.1-noble";
+export const PLAYWRIGHT_IMAGE_TAG = "v1.66.0-noble";
 export const PLAYWRIGHT_IMAGE_DIGEST =
-  "sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579";
+  "sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe";
 export const PLAYWRIGHT_IMAGE = `mcr.microsoft.com/playwright:${PLAYWRIGHT_IMAGE_TAG}@${PLAYWRIGHT_IMAGE_DIGEST}`;
 
 /**
