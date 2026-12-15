@@ -303,6 +303,7 @@ story `Patterns/Specimen`.
 | Property symbols          | Every property of a `DatabaseView` stands with a 16px muted symbol where it is listed: the Sort menu (own order and title too), the Filter menu and its chips, the View options, the labels of the details. Each type brings one as Notion's do (status a half disc; select a chevron in a ring; multi-select tags; person a face; date a calendar; text lines; URL a link; checkbox a ticked box; number a hash; title „Aa“; own order a drag handle); a page may give its own (`icon`). An option may carry one in its chip after the mark, in the word's colour; none by default. A board's column keeps its option's chip. Open pick: status is a filled half disc among outline symbols (echoes the ring-to-disc mark; runner-up `Loading03Icon`, Notion's, reads as loading).                                                                       | Claude, 2026-12-14; pending Justin                     |
 | Drag layers               | A pointer drag places its carried copy with `drag-layer` and the outline of where it lands with `drop-layer` (`src/styles/drag.css`), not with a list's `travels`: fixed in the window over the popups (z 60, as a board's card; the outline 59), moved by `translate` from `--drag-x/y` (and `--drag-w/h`) as plain numbers on every move, never eased, no pointer events. In forced colours the copy keeps a 1px `CanvasText` edge, the outline 2px of `Highlight`. The look is the caller's. No `useDragLayer` hook: the hub already owns its gesture lifecycle (`pointerDrag` in its `components/pointer-drag.ts`); the kit gives the placing only. Its pin drag maps onto the layers directly, its canvas outline (in xyflow's `ViewportPortal`) with that surface's coordinates. Not taken: a variant of `travels`, lengths.                        | Claude, 2026-12-14; pending Justin                     |
 | Raised icon tile          | `IconTile variant="raised"` wears the kit's own raised face in every mode (`bg-raised depth-raised`, a secondary key: #2f2e3a on dark Paper), not the hub's darker `dark:bg-well` (#211f2b): the kit has no `dark:` variant. The symbol stays muted. Open pick: `depth-plug` instead, the recipe of a raised part that stays put (`Chip`, `Kbd`, the menus' `Tile`), the same face without the ambient shadow; `depth-raised` is what the hub draws now. Both stand in `Variants`. Not taken: a darker dark-mode token of its own.                                                                                                                                                                                                                                                                                                                        | Claude, 2026-12-14; pending Justin                     |
+| Tiles beside a pane       | While a `DetailPane` opens or closes beside a `FileGrid` that ends up with other columns, every tile travels once to its new row, in step with the pane's edge and on its spring, its size changing one way only (MO-15, #336; he picked B, the tiles moving instead of leaping a row). Not the board's way, a new glide at each column that drops while the width still eases: he found it janky and erratic, and measured it starts each tile three times, bends its path and leaves the box while closing. The layout tells its content before the column moves (`WidthChange`); the grid lays out its final count of tracks at their present width, puts every tile back where it was seen and lets tracks, tiles and its foot go on the column's curve (`ColumnMove`).                                                                               | Justin, 2026-12-15                                     |
 
 ## Colour
 
@@ -518,6 +519,19 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   through lines that stood still (#170). In a live body each row's cells draw the line at
   its foot instead, and it glides and fades with the row, one pixel higher than a plain table's
   (Claude, 2026-12-03; settled 2026-12-07 with #198's recommended option A, live bodies only: the other way was every table drawing its lines so).
+- **Beside a pane, tiles move once.** While a `DetailPane` opens or closes, its column eases
+  the content narrower or wider, and a `FileGrid` in it would drop or gain a column at certain
+  widths on the way, every tile after the first leaping a row each time. The layout tells its
+  content before the column moves how far, on which spring and for how long (`WidthChange`, the
+  column's own transition, shortened as CSS shortens one that turns back). A grid whose count
+  of columns changes lays out its final count of tracks at their present width, puts every tile
+  back where it was seen and lets the tracks' width, the tiles' offsets and the difference in
+  its height go in one style change on that curve (`ColumnMove`): each tile travels one straight
+  line in step with the pane's edge, its size changes one way only, the grid's foot moves with
+  them and nothing stands outside the grid. It ends with the column's own transition, when the
+  grid's `auto-fill` lays out the same tracks; a turn back starts again from what is seen, and a
+  file that joins meanwhile glides as it would at rest. Under reduced motion the column does not
+  ease and the tiles stand in their new places at once (Justin, 2026-12-15, #336).
 - **A card is carried, not dragged as a picture.** On a `DatabaseView`'s board a press lifts the
   card after 4px of travel (a pen 6px; a finger after holding it 300ms within 8px, the card taking
   its highlight meanwhile) into a copy in a layer over the page: the board scrolls sideways and
@@ -1671,8 +1685,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   column widens on `settle` and pushes the content narrower, the pane sliding in with the edge
   and fading in; closing, it narrows on `leave` and fades, still showing what it showed. It
   clips only while it moves. The one place besides a fold where a layout size is animated, as
-  the content has to be pushed; nothing is covered. On a narrow window the details are a
-  `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
+  the content has to be pushed; nothing is covered. A `FileGrid` beside it that ends up with
+  other columns moves its tiles to their new rows once, with the edge (Motion). On a narrow
+  window the details are a `Drawer` instead. **DescriptionGrid** is the few facts of one thing in such a pane: label over
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a
