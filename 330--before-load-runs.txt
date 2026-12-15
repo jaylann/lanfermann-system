@@ -1,0 +1,25 @@
+[heavy] slot 2: node /tmp/g2probe/load.mjs storybook-static components-filethumbstack--default components-filethumbstack--joining components-scrollfade--list components-scrollfade--scrolled components-scrollfade--row
+components-filethumbstack--default: 9 runs
+    151ms animationstart div sb-rotate360
+    225ms transitionrun file-thumb-stack-card opacity
+    226ms transitionrun file-thumb-stack-card scale
+    226ms transitionrun file-thumb-stack-card opacity
+    226ms transitionrun file-thumb-stack-card scale
+    226ms transitionrun file-thumb-stack-card opacity
+    226ms transitionrun file-thumb-stack-card scale
+    226ms transitionrun file-thumb-stack-card opacity
+    226ms transitionrun file-thumb-stack-card scale
+components-filethumbstack--joining: 3 runs
+    145ms animationstart div sb-rotate360
+    230ms transitionrun file-thumb-stack-card opacity
+    231ms transitionrun file-thumb-stack-card scale
+components-scrollfade--list: 2 runs
+    174ms animationstart div sb-rotate360
+    230ms transitionrun scroll-fade --scroll-fade-end
+components-scrollfade--scrolled: 3 runs
+    133ms animationstart div sb-rotate360
+    232ms transitionrun scroll-fade --scroll-fade-end
+    248ms transitionrun scroll-fade --scroll-fade-start
+components-scrollfade--row: 2 runs
+    136ms animationstart div sb-rotate360
+    232ms transitionrun scroll-fade --scroll-fade-end

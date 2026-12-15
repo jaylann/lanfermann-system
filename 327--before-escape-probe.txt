@@ -1,0 +1,5 @@
+components-popover--default ["popover-content data-closed= anims=0","popover-content data-instant=dismiss anims=0","popover-content data-ending-style= anims=0"]
+components-menu--default ["menu-content data-closed= anims=0","menu-content data-instant=dismiss anims=0","menu-content data-ending-style= anims=0"]
+components-select--default ["select-content data-closed= anims=1","select-content data-ending-style= anims=1","select-content data-ending-style=null anims=0"]
+components-datefield--default ["popover-content data-instant=dismiss anims=0","popover-content data-closed= anims=0","popover-content data-ending-style= anims=0"]
+components-daterangefield--default ["popover-content data-instant=dismiss anims=0","popover-content data-closed= anims=0","popover-content data-ending-style= anims=0"]
