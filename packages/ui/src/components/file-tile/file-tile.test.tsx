@@ -254,6 +254,17 @@ describe("a file's picture in a tile", () => {
     expect(wellTagOf(html)).not.toContain("file-tile-picture]");
   });
 
+  it("shows a reason that does not fit in its tooltip, never in a `title`", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,
+    );
+    // The tile itself is the tooltip's trigger (the whole tile, not the picture area), and
+    // it gets no stop of its own for Tab.
+    expect(tileTagOf(html)).toContain("data-base-ui-tooltip-trigger");
+    expect(tileTagOf(html)).not.toContain("tabindex");
+    expect(html).not.toContain("title=");
+  });
+
   it("never cuts a failure's reason", () => {
     const html = renderToStaticMarkup(
       <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,

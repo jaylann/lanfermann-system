@@ -21,6 +21,7 @@ import {
 import { Icon } from "@/components/icon/icon";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import { Progress, ProgressTrack } from "@/components/progress/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
 import { CloseGlyph, TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -77,7 +78,12 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   status?: FileTileStatus;
   /** How much has arrived, from 0 to 1, while it is `uploading`. Without it the bar runs through. */
   progress?: number;
-  /** Why it failed, as a sentence: „Die Verbindung wurde unterbrochen.“ */
+  /**
+   * Why it failed, as a sentence: „Die Verbindung wurde unterbrochen.“ Where it and the key do
+   * not fit the well (an 8rem tile), it is read out and shown in a `Tooltip` while the pointer is
+   * over the tile or the keyboard is on it or on its key; a touch screen shows no tooltip, so
+   * there it is only read out.
+   */
   error?: ReactNode;
   /** With it a failed file offers to try once more. */
   onRetry?: () => void;
@@ -161,7 +167,8 @@ const markHides =
  * A failure's symbol and reason: one above the other, or in a short well (under 7rem) the symbol
  * at the start of the reason's first line, the lines centred as the key under them is. The
  * reason is never cut: where it and the key do not fit the well (`data-tight`, measured), the
- * symbol and the key stay, and the reason is said to assistive tech and shown under the pointer.
+ * symbol and the key stay, and the reason is said to assistive tech and shown in the tile's
+ * `Tooltip`.
  */
 const failureLine =
   "flex min-w-0 flex-col items-center gap-1 text-sm [@container_(height<=7rem)]:block";
@@ -362,7 +369,9 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * x at the top right that stops it, which shows under the pointer, with the keyboard and on a
  * touch screen; once it has arrived the bar is seen full for a moment and fades. A file that
  * failed says why over its picture, with a key that tries again (on a tile too small for both,
- * the reason is said to assistive tech and shown under the pointer). The two keys fade where they
+ * the reason is said to assistive tech and shown in a `Tooltip` while the pointer is anywhere over
+ * the tile or the keyboard is on it or on its key; a touch screen shows no tooltip, so there the
+ * reason is only read out). The two keys fade where they
  * stand as the state changes, and a key pressed while it has the focus (from the keyboard, and
  * with a click where the browser focuses a button on a click) hands the focus to the other one
  * when it comes. Nothing changes the tile's size, so the grid never moves under a change of
@@ -459,9 +468,10 @@ export function FileTile({
 
   // Whether the failure's reason and key fit its well, measured before the browser paints and
   // again whenever the well changes size: where they do not, the reason gives its place to the
-  // key (`data-tight`) and is shown under the pointer instead. Written on the element itself, so
-  // a resize does not render the tile.
+  // key (`data-tight`, written on the element itself, as the measure needs it at once) and is
+  // shown in the tile's tooltip instead, which renders the tile only when the answer changes.
   const failure = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
   const reasonShown = said.error !== undefined || said.retry;
   useLayoutEffect(() => {
     const box = failure.current;
@@ -471,9 +481,7 @@ export function FileTile({
       delete box.dataset.tight;
       const tight = content.offsetHeight > box.clientHeight;
       if (tight) box.dataset.tight = "";
-      const reason = content.querySelector('[data-slot="file-tile-reason"]')?.textContent ?? "";
-      if (tight) box.title = reason;
-      else box.removeAttribute("title");
+      setTight(tight);
     };
     fit();
     // Text set before the font has loaded is wider; measure again once it has.
@@ -669,7 +677,7 @@ export function FileTile({
       </>
     );
 
-  return (
+  const tile = (
     <div
       data-slot="file-tile"
       data-variant={variant}
@@ -693,5 +701,17 @@ export function FileTile({
         {body}
       </div>
     </div>
+  );
+  if (shape === "row") return tile;
+  // A reason that does not fit its well is shown over the whole tile: the tile is the tooltip's
+  // trigger, so it opens under the pointer anywhere on the tile (picture, name and facts), with
+  // the keyboard on the tile, and with the keyboard on the retry key inside it, whose focus
+  // reaches the tile. It adds no stop for Tab. The tooltip is always there, only disabled while
+  // nothing is to be shown, so a failure does not rebuild the tile (and lose its focus).
+  return (
+    <Tooltip disabled={!failed || !tight}>
+      <TooltipTrigger render={tile} />
+      <TooltipContent data-slot="file-tile-tooltip">{said.error ?? words.error}</TooltipContent>
+    </Tooltip>
   );
 }

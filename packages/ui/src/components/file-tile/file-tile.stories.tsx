@@ -436,10 +436,16 @@ export const Failed: Story = {
 /**
  * A failed upload at the narrowest tiles of a grid (10rem, and 8rem in the small grid), in both
  * shapes of the well: the reason and the key that tries again stay inside the well, also in a
- * short 16:9 one.
+ * short 16:9 one. Where the reason does not fit (8rem), symbol and key stay, and the reason
+ * shows in the kit's tooltip while the pointer is over the tile or the keyboard on its key.
  */
 export const FailedInShapes: Story = {
-  parameters: { visual: { viewport: { width: 760, height: 520 } } },
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 520 },
+      target: '[data-slot="file-tile"].w-32 [data-slot="file-tile-retry"]',
+    },
+  },
   render: () => <FailedTiles />,
 };
 
@@ -460,18 +466,117 @@ export const FailedInShapesFit: Story = {
       const rect = content.getBoundingClientRect();
       await expect(rect.top).toBeGreaterThanOrEqual(box.top - 0.5);
       await expect(rect.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
-      if (well.hasAttribute("data-tight")) {
-        // Where the reason does not fit, it is not cut: it is shown under the pointer.
-        await expect(well).toHaveAttribute("title", "Die Verbindung wurde unterbrochen.");
-      } else {
-        whole += 1;
-        await expect(well).not.toHaveAttribute("title");
-      }
+      // Where the reason does not fit, it is not cut: it is read out (and shown in the tile's
+      // tooltip), never the browser's own `title` hint.
+      await expect(well).not.toHaveAttribute("title");
+      if (!well.hasAttribute("data-tight")) whole += 1;
     }
     // The tiles at 10rem have room for the whole reason, in both shapes.
     await expect(whole).toBe(2);
   },
 };
+
+/** The tile's tooltip, once it shows: the popup the kit's `Tooltip` portals to the page. */
+async function tooltipOf(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  return body.findByText("Die Verbindung wurde unterbrochen.", {
+    selector: '[data-slot="file-tile-tooltip"]',
+  });
+}
+
+/** Whether a tooltip of a tile is open on the page. */
+function tooltipShown(canvasElement: HTMLElement) {
+  return canvasElement.ownerDocument.querySelector('[data-slot="file-tile-tooltip"]') !== null;
+}
+
+/**
+ * As a test: on a small failed tile the reason is the kit's tooltip, which opens under the
+ * pointer anywhere on the tile, also over its name and facts, and closes when the pointer
+ * leaves. A tile with room for the reason opens none. The reason is still read out in the well.
+ */
+export const FailedReasonOnHover: Story = {
+  render: () => <FailedTiles />,
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const tiles = canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]');
+    const [roomy, small] = tiles;
+    if (!roomy || !small) throw new Error("the story has too few tiles");
+    await waitFor(() =>
+      expect(small.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    // Read out where it stands, as on a tile with room for it.
+    await expect(small.querySelector('[data-slot="file-tile-reason"]')).toHaveTextContent(
+      "Die Verbindung wurde unterbrochen.",
+    );
+
+    const name = small.querySelector('[data-slot="file-tile-name"]');
+    if (!name) throw new Error("the tile has no name");
+    await userEvent.hover(name);
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+    await userEvent.unhover(name);
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+
+    // A tile that shows the whole reason has nothing to add.
+    await userEvent.hover(roomy);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await expect(tooltipShown(canvasElement)).toBe(false);
+    await userEvent.unhover(roomy);
+  },
+};
+
+/**
+ * As a test: the keyboard reaches the small failed tile's retry key, which keeps its own name,
+ * and its focus opens the tile's tooltip with the reason. The tile itself adds no stop: the
+ * next Tab leaves it. A press on the key still tries again.
+ */
+export const FailedReasonOnFocus: Story = {
+  render: () => <FailedReasonTile />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const tile = canvasElement.querySelector('[data-slot="file-tile"]');
+    await waitFor(() =>
+      expect(tile?.querySelector('[data-slot="file-tile-error"]')).toHaveAttribute("data-tight"),
+    );
+    await userEvent.tab();
+    const retry = canvas.getByRole("button", { name: "Noch einmal versuchen" });
+    await expect(retry).toHaveFocus();
+    const tooltip = await tooltipOf(canvasElement);
+    await waitFor(() => expect(tooltip).toBeVisible());
+    await expect(tile).not.toHaveAttribute("tabindex");
+
+    await userEvent.tab();
+    await expect(retry).not.toHaveFocus();
+    await expect(tile?.contains(document.activeElement)).toBe(false);
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+
+    await userEvent.tab({ shift: true });
+    await expect(retry).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(tile).toHaveAttribute("data-status", "uploading"));
+    await waitFor(() => expect(tooltipShown(canvasElement)).toBe(false));
+  },
+};
+
+/** A failed tile of the small grid that tries again when asked, then a key after it. */
+function FailedReasonTile() {
+  const [status, setStatus] = useState<FileTileStatus>("error");
+  return (
+    <div className="flex items-start gap-3">
+      <FileTile
+        className="w-32"
+        name={ARRIVING.name}
+        type={ARRIVING.type}
+        src={ARRIVING.src}
+        meta="Nicht hochgeladen"
+        status={status}
+        error="Die Verbindung wurde unterbrochen."
+        onRetry={() => setStatus("uploading")}
+      />
+      <Button size="sm">Weiter</Button>
+    </div>
+  );
+}
 
 /** Failed tiles at the two narrowest widths, in both shapes of the well. */
 function FailedTiles() {
