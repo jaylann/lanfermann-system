@@ -2,7 +2,7 @@
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Delete02Icon } from "@hugeicons/core-free-icons";
-import type { ReactNode } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
@@ -19,7 +19,7 @@ import {
   listSheet,
   popupMotion,
 } from "@/internal/popup";
-import { mergeClassName } from "@/lib/cn";
+import { cn, mergeClassName } from "@/lib/cn";
 
 /** A list of actions or places behind one trigger. */
 export const Menu = MenuPrimitive.Root;
@@ -125,12 +125,27 @@ export function rowLook({
 // (the highlighted danger row stood in the canvas colour, marked by nothing).
 // The usual highlight lies over the wash as a flat layer: on Indigo, where danger is white and
 // its wash is close to the sheet, the row is then marked at least as clearly as any other.
+// A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
+const dangerWords = "data-[tone=danger]:not-data-disabled:text-danger";
 const dangerRow = [
-  "data-[tone=danger]:not-data-disabled:text-danger data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
-  // A disabled danger row is grey like any other (Justin, 2026-11-28), also when it is reached.
+  dangerWords,
+  "data-[tone=danger]:not-data-disabled:data-highlighted:bg-danger-soft",
   "data-[tone=danger]:not-data-disabled:data-highlighted:bg-linear-to-b data-[tone=danger]:not-data-disabled:data-highlighted:from-hover data-[tone=danger]:not-data-disabled:data-highlighted:to-hover",
   "forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-[color:Highlight] forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:bg-none forced-colors:data-[tone=danger]:not-data-disabled:data-highlighted:text-[color:HighlightText]",
 ].join(" ");
+
+/** Whether a row's item stands in a `MenuRow`, which then draws the highlight in its place. */
+const RowContext = createContext(false);
+
+// An item in a `MenuRow`: it takes the room the keys leave and gives its highlight's ground up
+// to the row, which wears it whole. A danger item keeps its colour there; the wash is the
+// row's plain one.
+const rowLabel = "min-w-0 flex-1 data-highlighted:bg-transparent";
+
+/** The classes of a row that acts (`MenuItem`, `MenuLinkItem`), alone or in a `MenuRow`. */
+function actionRow(inRow: boolean): string {
+  return cn("group", listItem, inRow ? [dangerWords, rowLabel] : dangerRow);
+}
 
 type WithShortcut = {
   /**
@@ -183,11 +198,12 @@ export function MenuItem({
   ...props
 }: MenuPrimitive.Item.Props & WithIcon & WithTone & WithRemove & WithShortcut) {
   const look = rowLook({ icon, tone, remove });
+  const inRow = useContext(RowContext);
   return (
     <MenuPrimitive.Item
       data-slot="menu-item"
       data-tone={look.tone === "danger" ? "danger" : undefined}
-      className={mergeClassName(["group", listItem, dangerRow], className)}
+      className={mergeClassName(actionRow(inRow), className)}
       {...props}
     >
       <RowIcon icon={look.icon} />
@@ -206,17 +222,127 @@ export function MenuLinkItem({
   children,
   ...props
 }: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut) {
+  const inRow = useContext(RowContext);
   return (
     <MenuPrimitive.LinkItem
       data-slot="menu-item"
       data-tone={tone === "danger" ? "danger" : undefined}
-      className={mergeClassName(["group", listItem, dangerRow], className)}
+      className={mergeClassName(actionRow(inRow), className)}
       {...props}
     >
       <RowIcon icon={icon} />
       {children}
       <RowShortcut shortcut={shortcut} />
     </MenuPrimitive.LinkItem>
+  );
+}
+
+// The row's own face: the radius of a row, and the highlight once for its whole width, whichever
+// of its items the pointer or the arrow keys are on. Its items stand edge to edge and fill its
+// height, so the pointer is always on one of them and the row needs no hover of its own (which
+// would light a second row while the keyboard is on another). Forced colours as `listItem`: the
+// system's selection colours, taken by the row itself, and what stands in it follows its text.
+// On a touch screen the keys' targets lie under the faces (`touch-row`) and end with the row, so
+// none reaches into the row above or below.
+const menuRow = [
+  "group/row flex items-stretch rounded-[calc(var(--radius-xl)-4px)] text-fg",
+  "has-data-highlighted:bg-hover",
+  "forced-colors:has-data-highlighted:bg-[color:Highlight] forced-colors:has-data-highlighted:text-[color:HighlightText] forced-colors:has-data-highlighted:[forced-color-adjust:none] forced-colors:has-data-highlighted:**:text-inherit!",
+  "touch-row pointer-coarse:overflow-clip",
+].join(" ");
+
+/**
+ * A row with keys at its end: one `MenuItem` or `MenuLinkItem`, then a `MenuRowKey` for each
+ * thing that can be done to it without opening it (a message with „Als gelesen markieren“ and
+ * „Löschen“). The row wears one highlight for its whole width, whether the pointer or the arrow
+ * keys are on its words or on one of its keys. Each of them is a menu item of its own: ArrowDown
+ * walks from the words to the keys and on to the next row.
+ *
+ * For one or two keys that people use often. What is done rarely stays a row of its own, or
+ * goes into a submenu.
+ */
+export function MenuRow({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <RowContext value={true}>
+      <div data-slot="menu-row" className={cn(menuRow, className)} {...props} />
+    </RowContext>
+  );
+}
+
+// The key takes the row's whole height and a row's height in width, so the row has no gap the
+// pointer could fall into; what is drawn is the face inside it. Quiet until its row is
+// highlighted, which a pointer anywhere on the row does; a touch screen has no pointer to bring
+// it out, so it always shows there. The row's highlight stays the focus mark of the words, so
+// the key draws no outline of its own (`outline-hidden`, as `listItem`); its face does.
+const rowKey = [
+  "group/key touch-target flex w-(--control-item) shrink-0 cursor-default items-center justify-center outline-hidden select-none forced-colors:outline-0",
+  "opacity-0 group-has-data-highlighted/row:opacity-100 pointer-coarse:opacity-100 in-data-[pointer=coarse]:opacity-100",
+].join(" ");
+
+// The face: 24px in a row of 28, 2px inside it, so its radius is the row's less those 2px. Under
+// the pointer or the arrow keys it is washed once more and its symbol darkens; from the keyboard
+// it also wears the ring, inside its own edge so it stays in the row. A danger key takes the
+// danger colour and wash when it is reached, as a danger row does. A disabled key is grey like
+// a disabled row, also when it is reached: every reached state is written for a key that works.
+const rowKeyFace = [
+  "flex size-6 items-center justify-center rounded-[calc(var(--radius-xl)-6px)] text-fg-muted",
+  "group-data-highlighted/key:not-group-data-disabled/key:bg-hover group-data-highlighted/key:not-group-data-disabled/key:text-fg",
+  "group-focus-visible/key:outline-2 group-focus-visible/key:-outline-offset-2 group-focus-visible/key:outline-accent",
+  "group-data-[tone=danger]/key:group-data-highlighted/key:not-group-data-disabled/key:bg-danger-soft group-data-[tone=danger]/key:group-data-highlighted/key:not-group-data-disabled/key:text-danger",
+  "group-data-disabled/key:text-on-disabled",
+  // In forced colours the row is one block of the system's selection colour, drawn by the row
+  // itself, so an authored wash would show on it under text it was not made for: the washes
+  // go, and the reached key is ringed in the text's colour, under the pointer as well (over the
+  // accent ring of the keyboard's focus, which weighs the same).
+  "forced-colors:bg-transparent!",
+  "forced-colors:group-data-highlighted/key:[outline:2px_solid_HighlightText]! forced-colors:group-data-highlighted/key:-outline-offset-2",
+].join(" ");
+
+export type MenuRowKeyProps = Omit<MenuPrimitive.Item.Props, "children" | "label"> &
+  WithTone & {
+    /**
+     * What the key does, as its accessible name and for typing to it: the key shows a symbol
+     * only. Name the thing where rows repeat the key („Rechnung 2026-0418 löschen“).
+     */
+    label: string;
+  } & (
+    | {
+        /** The key's 16px symbol. */
+        icon: IconSvgElement;
+        remove?: false;
+      }
+    | {
+        /** In place of `icon`, which it outweighs. */
+        icon?: IconSvgElement;
+        /**
+         * The key removes the row's thing: the trash symbol and the danger tone, as a `remove`
+         * row wears them.
+         */
+        remove: true;
+      }
+  );
+
+/**
+ * A key at the end of a `MenuRow`: a symbol that does one thing to the row's subject. It is a
+ * menu item, so the arrow keys reach it and Enter presses it, and it closes the menu like any
+ * other; give it `closeOnClick={false}` where the row stays to be acted on again (read, unread).
+ * It shows once its row is highlighted, and always on a touch screen.
+ */
+export function MenuRowKey({ className, label, icon, tone, remove, ...props }: MenuRowKeyProps) {
+  const look = rowLook({ icon, tone, remove });
+  return (
+    <MenuPrimitive.Item
+      data-slot="menu-row-key"
+      data-tone={look.tone === "danger" ? "danger" : undefined}
+      aria-label={label}
+      label={label}
+      className={mergeClassName(rowKey, className)}
+      {...props}
+    >
+      <span data-slot="menu-row-key-face" className={rowKeyFace}>
+        {look.icon ? <Icon icon={look.icon} size={16} /> : null}
+      </span>
+    </MenuPrimitive.Item>
   );
 }
 
