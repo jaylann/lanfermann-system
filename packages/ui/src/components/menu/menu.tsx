@@ -31,7 +31,7 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 export type MenuContentProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance" | "anchor"
   >;
 
 /**
@@ -50,6 +50,7 @@ export function MenuContent({
   sideOffset = 6,
   alignOffset,
   collisionAvoidance,
+  anchor,
   ...props
 }: MenuContentProps) {
   const ground = useGround();
@@ -63,6 +64,9 @@ export function MenuContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionAvoidance={collisionAvoidance}
+        // Where the sheet should hang from something other than its trigger (a menu opened from
+        // a part inside another control).
+        anchor={anchor}
         className="z-50 outline-none"
       >
         <MenuPrimitive.Popup

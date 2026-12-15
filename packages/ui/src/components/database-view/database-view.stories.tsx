@@ -10,13 +10,13 @@ import type { DatabaseViewLook } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
 import { DatabaseViewTable } from "./database-view-list";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
+import { DatabaseViewSwitch } from "./database-view-switch";
 import {
   DatabaseViewFilter,
   DatabaseViewNew,
   DatabaseViewOptions,
   DatabaseViewSearch,
   DatabaseViewSort,
-  DatabaseViewSwitch,
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";

@@ -5,13 +5,10 @@ import {
   ArrowDown01Icon,
   ArrowUp01Icon,
   FilterHorizontalIcon,
-  KanbanIcon,
-  LeftToRightListBulletIcon,
   MinusSignCircleIcon,
   Search01Icon,
   SlidersHorizontalIcon,
   SortingIcon,
-  TableIcon,
 } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
@@ -46,7 +43,6 @@ import {
   MenuTrigger,
 } from "@/components/menu/menu";
 import { SearchField } from "@/components/search-field/search-field";
-import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { Shortcut, useShortcuts } from "@/components/shortcut/shortcut";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
@@ -60,26 +56,17 @@ import {
   useDatabaseView,
   useSearchDock,
 } from "./database-view-context";
+import {
+  RenameViewPopover,
+  useViewActions,
+  type ViewAction,
+  ViewMenuEntries,
+} from "./database-view-switch";
 import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
-import { ownOrderIcon, propertyIcon, titleIcon } from "./property-icon";
-import type {
-  DatabaseFilter,
-  DatabaseProperty,
-  DatabaseViewConfig,
-  DatabaseViewType,
-} from "./types";
-
-/** The symbol each type of view brings, where the view names none. */
-const viewIcons = {
-  list: LeftToRightListBulletIcon,
-  board: KanbanIcon,
-  table: TableIcon,
-} as const;
-
-/** The layouts in the order „Darstellung“ offers them. */
-const layouts: readonly DatabaseViewType[] = ["list", "board", "table"];
+import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
+import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -261,36 +248,6 @@ function SearchChip({
         <CloseGlyph width={8} height={8} />
       </button>
     </span>
-  );
-}
-
-export type DatabaseViewSwitchProps = {
-  className?: string;
-};
-
-/**
- * The switch between the views, each with its symbol and name. The thumb travels to the view
- * that is shown.
- */
-export function DatabaseViewSwitch({ className }: DatabaseViewSwitchProps) {
-  const { views, view, setView } = useDatabaseView("DatabaseViewSwitch");
-  const { messages } = useLocale();
-  return (
-    <SegmentedControl
-      aria-label={messages.databaseView.views}
-      value={view.id}
-      onValueChange={setView}
-      className={className}
-    >
-      {views.map((entry: DatabaseViewConfig) => (
-        <Segment key={entry.id} value={entry.id}>
-          <span className="inline-flex items-center gap-1.5">
-            {entry.icon ?? <Icon icon={viewIcons[entry.type]} size={16} />}
-            {entry.label}
-          </span>
-        </Segment>
-      ))}
-    </SegmentedControl>
   );
 }
 
@@ -578,12 +535,23 @@ const NO_GROUPS = "__none__";
 /**
  * „Ansicht“: how the view is laid out (list, board or table, in a submenu that shows the one it
  * is now), what the records are grouped by (a board's columns), which properties a row or a card
- * shows, and the groups that are hidden.
+ * shows, and the groups that are hidden. Where views may be edited (`can.views`), the view
+ * itself at its foot: rename, duplicate, delete, as its menu in the switch has them (and the only
+ * way to them where the switch stands in a card's corner).
  */
 export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOptionsProps) {
-  const { view, properties, updateView, hiddenSections } = useDatabaseView("DatabaseViewOptions");
+  const { view, properties, updateView, hiddenSections, can } =
+    useDatabaseView("DatabaseViewOptions");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const actions = useViewActions();
+  const [renaming, setRenaming] = useState(false);
+  // The rename's popover takes the focus as the menu closes; the key does not take it back.
+  const keepFocus = useRef(false);
+  const act = (action: ViewAction) => {
+    keepFocus.current = actions.run(view.id, action, () => setRenaming(true)) === false;
+  };
   const shown = view.shown ?? properties.filter((p) => p.id !== view.groupBy).map((p) => p.id);
   const groupable = properties.filter(canGroupBy);
   const group = propertyById(properties, view.groupBy);
@@ -593,107 +561,137 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
     return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
   };
   return (
-    <Menu defaultOpen={defaultOpen} {...nonModal}>
-      <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
-        <Icon icon={SlidersHorizontalIcon} size={16} />
-        <span className="max-sm:sr-only">{words.options}</span>
-      </MenuTrigger>
-      <MenuContent align="end">
-        <MenuSub>
-          <MenuSubTrigger icon={viewIcons[view.type]} detail={words.layouts[view.type]}>
-            {words.layout}
-          </MenuSubTrigger>
-          <MenuSubContent>
+    <>
+      <Menu defaultOpen={defaultOpen} {...nonModal}>
+        <MenuTrigger
+          render={
+            <Button ref={triggerRef} variant="quiet" size="sm" className={cn(toolKey, className)} />
+          }
+        >
+          <Icon icon={SlidersHorizontalIcon} size={16} />
+          <span className="max-sm:sr-only">{words.options}</span>
+        </MenuTrigger>
+        <MenuContent
+          align="end"
+          finalFocus={() => {
+            const keep = keepFocus.current;
+            keepFocus.current = false;
+            return !keep;
+          }}
+        >
+          <MenuSub>
+            <MenuSubTrigger icon={viewIcons[view.type]} detail={words.layouts[view.type]}>
+              {words.layout}
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup
+                value={view.type}
+                onValueChange={(value: DatabaseViewType) => {
+                  const patch = layoutPatch(properties, view, value);
+                  if (patch) updateView(patch);
+                }}
+              >
+                {viewLayouts.map((type) => (
+                  <MenuRadioItem
+                    key={type}
+                    value={type}
+                    icon={viewIcons[type]}
+                    // A board needs a property to make its columns of.
+                    disabled={type === "board" && !properties.some(canGroupBy)}
+                  >
+                    {words.layouts[type]}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
             <MenuRadioGroup
-              value={view.type}
-              onValueChange={(value: DatabaseViewType) => {
-                const patch = layoutPatch(properties, view, value);
-                if (patch) updateView(patch);
-              }}
+              value={view.groupBy ?? NO_GROUPS}
+              onValueChange={(value: string) =>
+                updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
+              }
             >
-              {layouts.map((type) => (
-                <MenuRadioItem
-                  key={type}
-                  value={type}
-                  icon={viewIcons[type]}
-                  // A board needs a property to make its columns of.
-                  disabled={type === "board" && !properties.some(canGroupBy)}
-                >
-                  {words.layouts[type]}
+              {view.type !== "board" && (
+                <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
+                  {words.noGroups}
+                </MenuRadioItem>
+              )}
+              {groupable.map((property) => (
+                <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
+                  {property.label}
                 </MenuRadioItem>
               ))}
             </MenuRadioGroup>
-          </MenuSubContent>
-        </MenuSub>
-        <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
-          <MenuRadioGroup
-            value={view.groupBy ?? NO_GROUPS}
-            onValueChange={(value: string) =>
-              updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
-            }
-          >
-            {view.type !== "board" && (
-              <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
-                {words.noGroups}
-              </MenuRadioItem>
-            )}
-            {groupable.map((property) => (
-              <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
+          </MenuGroup>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>{words.properties}</MenuGroupLabel>
+            {properties.map((property) => (
+              <MenuCheckboxItem
+                key={property.id}
+                icon={propertyIcon(property)}
+                checked={shown.includes(property.id)}
+                onCheckedChange={(checked) =>
+                  updateView({
+                    shown: checked
+                      ? properties
+                          .map((p) => p.id)
+                          .filter((id) => id === property.id || shown.includes(id))
+                      : shown.filter((id) => id !== property.id),
+                  })
+                }
+              >
                 {property.label}
-              </MenuRadioItem>
+              </MenuCheckboxItem>
             ))}
-          </MenuRadioGroup>
-        </MenuGroup>
-        <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>{words.properties}</MenuGroupLabel>
-          {properties.map((property) => (
-            <MenuCheckboxItem
-              key={property.id}
-              icon={propertyIcon(property)}
-              checked={shown.includes(property.id)}
-              onCheckedChange={(checked) =>
-                updateView({
-                  shown: checked
-                    ? properties
-                        .map((p) => p.id)
-                        .filter((id) => id === property.id || shown.includes(id))
-                    : shown.filter((id) => id !== property.id),
-                })
-              }
-            >
-              {property.label}
-            </MenuCheckboxItem>
-          ))}
-        </MenuGroup>
-        {hiddenSections.length > 0 && (
-          <>
-            <MenuSeparator />
-            <MenuGroup>
-              <MenuGroupLabel>{words.hiddenGroups}</MenuGroupLabel>
-              {hiddenSections.map((section) => (
-                <MenuCheckboxItem
-                  key={section.key}
-                  checked={false}
-                  onCheckedChange={() =>
-                    updateView({
-                      hiddenGroups: (view.hiddenGroups ?? []).filter((key) => key !== section.key),
-                    })
-                  }
-                >
-                  {nameOf(section.key)}
-                  <span className="ms-auto ps-3 text-fg-muted tabular-nums">
-                    {section.items.length}
-                  </span>
-                </MenuCheckboxItem>
-              ))}
-            </MenuGroup>
-          </>
-        )}
-      </MenuContent>
-    </Menu>
+          </MenuGroup>
+          {hiddenSections.length > 0 && (
+            <>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>{words.hiddenGroups}</MenuGroupLabel>
+                {hiddenSections.map((section) => (
+                  <MenuCheckboxItem
+                    key={section.key}
+                    checked={false}
+                    onCheckedChange={() =>
+                      updateView({
+                        hiddenGroups: (view.hiddenGroups ?? []).filter(
+                          (key) => key !== section.key,
+                        ),
+                      })
+                    }
+                  >
+                    {nameOf(section.key)}
+                    <span className="ms-auto ps-3 text-fg-muted tabular-nums">
+                      {section.items.length}
+                    </span>
+                  </MenuCheckboxItem>
+                ))}
+              </MenuGroup>
+            </>
+          )}
+          {can.views && (
+            <>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>{words.viewMenu(view.label)}</MenuGroupLabel>
+                {/* „Darstellung“ stands at the menu's top already. */}
+                <ViewMenuEntries id={view.id} layout={false} onSelect={act} />
+              </MenuGroup>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      <RenameViewPopover
+        id={renaming ? view.id : null}
+        anchor={() => triggerRef.current}
+        onClose={() => setRenaming(false)}
+      />
+    </>
   );
 }
 

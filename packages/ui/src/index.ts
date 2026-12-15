@@ -278,6 +278,10 @@ export {
   type DatabaseViewSelectionBarProps,
 } from "./components/database-view/database-view-selection-bar";
 export {
+  DatabaseViewSwitch,
+  type DatabaseViewSwitchProps,
+} from "./components/database-view/database-view-switch";
+export {
   DatabaseViewFilter,
   type DatabaseViewFilterProps,
   DatabaseViewNew,
@@ -290,8 +294,6 @@ export {
   type DatabaseViewSearchProps,
   DatabaseViewSort,
   type DatabaseViewSortProps,
-  DatabaseViewSwitch,
-  type DatabaseViewSwitchProps,
   DatabaseViewToolbar,
   type DatabaseViewToolbarProps,
   DatabaseViewToolbarSpacer,

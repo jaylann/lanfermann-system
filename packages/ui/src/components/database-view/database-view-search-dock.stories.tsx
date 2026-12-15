@@ -11,6 +11,7 @@ import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
 import { DatabaseViewSearchDock } from "./database-view-search-dock";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
+import { DatabaseViewSwitch } from "./database-view-switch";
 import {
   DatabaseViewFilter,
   DatabaseViewNew,
@@ -18,7 +19,6 @@ import {
   DatabaseViewSearch,
   DatabaseViewSearchKey,
   DatabaseViewSort,
-  DatabaseViewSwitch,
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";

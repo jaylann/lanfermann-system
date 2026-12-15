@@ -161,6 +161,13 @@ export type DatabaseViewAbilities = {
    * sort: for records that have no order of their own to keep.
    */
   reorder?: boolean;
+  /**
+   * Making, renaming, duplicating, laying out anew and deleting views in the switch: its „+“
+   * and the menu of each view. Unlike the others, on only where the page keeps the views
+   * (`onViewsChange`) unless set: a page that does not keep them shows the switch as it is.
+   * Their sort, filters and grouping still change in the toolbar either way.
+   */
+  views?: boolean;
 };
 
 /** An order by one property (or by `title`), the empty ones last either way. */

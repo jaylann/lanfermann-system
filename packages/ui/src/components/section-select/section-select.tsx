@@ -10,6 +10,7 @@ import {
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuSeparator,
   MenuTrigger,
 } from "@/components/menu/menu";
 import { ChevronDownGlyph } from "@/internal/glyphs";
@@ -139,6 +140,11 @@ export interface SectionSelectProps<V extends string> {
   defaultOpen?: boolean;
   /** Whether the page behind the open list is locked (the default), as `Menu`'s `modal`. */
   modal?: boolean;
+  /**
+   * Rows at the foot of the list, under a rule: an action beside the choices, as „Neue
+   * Ansicht“ under a card's views. `MenuItem`s, each with a symbol where the sections have one.
+   */
+  footer?: ReactNode;
   /** On the trigger. */
   className?: string;
 }
@@ -169,6 +175,7 @@ export function SectionSelect<V extends string>({
   busy = false,
   defaultOpen,
   modal,
+  footer,
   className,
 }: SectionSelectProps<V>): ReactElement {
   const runs = runsOf(sections);
@@ -261,6 +268,12 @@ export function SectionSelect<V extends string>({
             ))}
           </MenuRadioGroup>
         ))}
+        {footer === undefined ? null : (
+          <>
+            <MenuSeparator />
+            {footer}
+          </>
+        )}
       </MenuContent>
     </Menu>
   );
