@@ -4,15 +4,22 @@
  * popup mounted until its transition has finished.
  *
  * The sheet grows out of its trigger (`--transform-origin`) on `settle` and leaves on the shorter
- * `leave`, without travel. `data-instant` (keyboard navigation, moving between neighbouring
- * triggers) skips the animation altogether.
+ * `leave`, without travel. `data-instant` (opened by a key, moving between neighbouring
+ * triggers) skips the animation altogether, except `data-instant="dismiss"`: Base UI sets it on
+ * a close by Escape, and a `Popover`, a `Menu` and the date fields' sheets fade on `leave` then
+ * like every other close, as a `Select`, which never sets it, always did. A `Tooltip` and a
+ * `HoverCard` add `popupInstant`: they keep vanishing at once on Escape and on a press of their
+ * trigger, where Base UI marks the close `dismiss` too.
  */
 export const popupMotion = [
   "origin-(--transform-origin) transition-[opacity,scale] spring-settle",
   "data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
   "data-ending-style:opacity-0 data-ending-style:spring-leave",
-  "data-instant:transition-none",
+  "data-instant:not-data-[instant=dismiss]:transition-none",
 ].join(" ");
+
+/** Every `data-instant` skips the animation, `dismiss` too: for `Tooltip` and `HoverCard`. */
+export const popupInstant = "data-instant:transition-none";
 
 /** The face of a sheet that holds a list (menu, select): 4px of padding around its rows. */
 // `outline-hidden`, not `outline-none`: it keeps an outline for forced-colours mode.

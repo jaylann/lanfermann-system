@@ -698,6 +698,22 @@ const segmentBox = {
 const segmentText =
   "inline-flex items-center justify-center text-control font-medium whitespace-nowrap select-none";
 
+/**
+ * A segment that cannot be chosen, on its label and a round segment's mark: the label in the
+ * text colour, faded as a whole by `--lf-segment-fade`, the one disabled part of the kit drawn
+ * with opacity (Justin, 2026-12-15; `DESIGN.md`, "Disabled segment"). Beside segments at rest
+ * in the muted colour, a label in the disabled colour looked like any other on the light
+ * grounds, where the two are the same grey. The fade is set per ground so that the faded text
+ * reads at least 3:1 on the trough and in the thumb (WCAG exempts disabled controls) and stays
+ * fainter than a label at rest (`tokens.test.ts` checks all three).
+ * In forced colours the label is `GrayText` at full strength instead, the system's colour for
+ * what cannot be used.
+ */
+const disabledFade =
+  "group-data-disabled:text-fg group-data-disabled:opacity-(--lf-segment-fade) forced-colors:group-data-disabled:opacity-100 forced-colors:group-data-disabled:text-[GrayText]";
+/** The ring of a round segment that cannot be chosen, in forced colours: `GrayText`, as its label. */
+const disabledMarkInk = "forced-colors:group-data-disabled:outline-[GrayText]";
+
 export function Segment({ value, className, children, ...props }: SegmentProps) {
   const track = useContext(TrackContext);
   const round = track.shape === "round";
@@ -715,19 +731,22 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           "group",
           segmentText,
           segmentBox[track.shape],
-          // A segment that cannot be chosen stays grey in the thumb as well, as it passes.
-          "text-fg data-disabled:text-on-disabled",
+          // A segment that cannot be chosen stays faded in the thumb as well, as it passes.
+          "text-fg",
           typeof className === "string" && className,
         )}
       >
         <span
           data-slot="segment-label"
-          className={cn("inline-flex items-center", marked && "gap-1.5")}
+          className={cn("inline-flex items-center", disabledFade, marked && "gap-1.5")}
         >
           {marked && (
             <span
               data-slot="segment-mark"
-              className="mark group-data-pressed:mark-on group-data-pressed:delay-(--segment-seat)"
+              className={cn(
+                "mark group-data-pressed:mark-on group-data-pressed:delay-(--segment-seat)",
+                disabledMarkInk,
+              )}
             />
           )}
           {children}
@@ -751,8 +770,8 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
           // has left it.
           "text-fg-muted transition-colors spring-snap",
           "not-data-pressed:not-data-disabled:hover:text-fg-body not-data-pressed:not-data-disabled:active:text-fg",
-          // One that cannot be chosen: its label in the disabled colour, and no answer to a hover.
-          "data-disabled:text-on-disabled",
+          // One that cannot be chosen fades (`disabledFade`, on its label) and does not answer a
+          // hover.
           // Until the thumb is placed (the page came from a server and no script ran yet), the
           // chosen segment wears it itself: a seat of the same recipe, and its own dark label.
           "group-not-data-placed/track:data-pressed:text-fg",
@@ -768,13 +787,16 @@ export function Segment({ value, className, children, ...props }: SegmentProps) 
       {/* Under the thumb (`-z-1`), so the lens covers it; the focus ring stays on top. */}
       <span
         data-slot="segment-label"
-        className={cn("relative -z-1 inline-flex items-center", marked && "gap-1.5")}
+        className={cn("relative -z-1 inline-flex items-center", disabledFade, marked && "gap-1.5")}
       >
         {marked && (
           <span
             data-slot="segment-mark"
             aria-hidden
-            className="mark group-not-data-disabled:group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on"
+            className={cn(
+              "mark group-not-data-disabled:group-hover:[--mark-ring:var(--lf-text-muted)] group-not-data-placed/track:group-data-pressed:mark-on",
+              disabledMarkInk,
+            )}
           />
         )}
         {children}

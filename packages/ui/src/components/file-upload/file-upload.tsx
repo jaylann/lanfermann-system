@@ -233,11 +233,12 @@ export function FileUploadZone({
           data-slot="file-upload-tile"
           className="mb-2 flex size-10 items-center justify-center rounded-lg bg-surface-quiet text-fg-muted inset-ring inset-ring-hairline group-data-disabled/zone:bg-disabled group-data-disabled/zone:text-on-disabled forced-colors:border forced-colors:border-[CanvasText]"
         >
-          {/* It rises a little while a file hangs over the zone: it is about to be taken up. */}
+          {/* It rises a little while a file hangs over the zone: it is about to be taken up.
+              Under reduced motion it stays where it is; its colour and the halo say it. */}
           <Icon
             icon={icon}
             size={18}
-            className="transition-[translate,color] spring-seat group-data-dragging/zone:-translate-y-0.5 group-data-dragging/zone:text-accent"
+            className="transition-[translate,color] spring-seat group-data-dragging/zone:text-accent motion-safe:group-data-dragging/zone:-translate-y-0.5"
           />
         </span>
       )}

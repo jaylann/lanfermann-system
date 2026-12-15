@@ -265,26 +265,35 @@ function PointedAt() {
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <Menu defaultOpen modal={false}>
-      <MenuTrigger
-        render={
-          <Button>
-            Datei
-            <ChevronDownGlyph className="text-fg-muted" />
-          </Button>
-        }
-      />
-      <MenuContent>
-        <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
-        <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
-        <MenuSeparator />
-        <MenuItem remove>In den Papierkorb</MenuItem>
-      </MenuContent>
-    </Menu>
+    <ShortcutProvider platform="apple">
+      <Menu defaultOpen modal={false}>
+        <MenuTrigger
+          render={
+            <Button>
+              Datei
+              <ChevronDownGlyph className="text-fg-muted" />
+            </Button>
+          }
+        />
+        <MenuContent>
+          <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
+          <MenuItem icon={Download01Icon} shortcut="mod+s">
+            Herunterladen
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem remove shortcut="mod+backspace">
+            In den Papierkorb
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    </ShortcutProvider>
   );
 }
 
-/** The destructive row under the pointer: the danger wash in place of the grey highlight. */
+/**
+ * The destructive row under the pointer: the danger wash in place of the grey highlight, and its
+ * keys in the danger colour with its words and symbol.
+ */
 export const DestructiveHighlighted: Story = {
   parameters: { visual: { viewport: { width: 380, height: 250 }, clip: "viewport" } },
   render: () => <PointedAt />,
@@ -530,7 +539,7 @@ export const SubmenuSide: Story = {
 
 /**
  * A file menu whose rows show the keys that do the same on the page, at their ends: muted,
- * darker on the highlighted row, flat on a disabled one, in their own colour on the destructive
+ * darker on the highlighted row, flat on a disabled one, in the danger colour on the destructive
  * one, and in the column of a submenu's chevron. The page binds the keys itself.
  */
 export const Shortcuts: Story = {

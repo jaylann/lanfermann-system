@@ -111,15 +111,19 @@ export function CardBody({
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="relative flex min-w-0 items-start gap-2 pe-6">
-        {/* In the card's padding, centred on the title's first line: no title is pushed in. */}
+      <div className="flex min-w-0 items-start gap-2 pe-6">
+        {/*
+         * In the title's line, before it: an unread title stands in by the dot and its gap, a read
+         * one keeps the card's edge (Justin, 2026-12-15). One title line high, so the dot sits on
+         * the first line's middle however many lines the title takes. 6px, and 6px to what
+         * follows, as in a row.
+         */}
         {item.unread === true && (
           <span
             aria-hidden
             data-slot="database-view-unread"
             data-unread=""
-            // 9px out from the title: the dot's middle in the middle of the card's 12px padding.
-            className="absolute -start-2.25 top-0 flex h-lh items-center text-control"
+            className="-me-0.5 flex h-lh shrink-0 items-center text-control"
           >
             <UnreadDot />
           </span>
@@ -349,7 +353,8 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
                 done.count,
               ),
       );
-      return ordered.map((id) => placeKey(done.to.key, id, several));
+      // The grabbed card's place first: the copy lands on it.
+      return moving.map((id) => placeKey(done.to.key, id, several));
     },
     onCancel: (key) =>
       announce(
@@ -370,7 +375,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
               <span
                 lang={titleLangOf(item)}
                 className={cn(
-                  "min-w-0 text-control text-pretty text-fg",
+                  "min-w-0 text-control text-pretty break-words text-fg",
                   cardTitleWeight(item, marksUnread),
                 )}
               >
@@ -549,7 +554,9 @@ function BoardColumn({
       data-slot="database-view-column"
       data-board-column={section.key}
       className={cn(
-        "group/column relative flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
+        // `isolate`: the well (`before:-z-1`) stays behind the cards but in front of an
+        // ancestor's own background (a card, a `Ground` region), which would cover it.
+        "group/column relative isolate flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
         "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-well",
         // A tinted column takes half its hue's wash, so the filled chip at its head still
         // stands out as a pill (the ground's own token: an alias would resolve on `:root`).
@@ -699,7 +706,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-slot="database-view-title"
         lang={titleLangOf(item)}
         className={cn(
-          "min-w-0 text-control text-pretty",
+          "min-w-0 text-control text-pretty break-words",
           cardTitleWeight(item, marksUnread),
           item.title ? "text-fg" : "text-fg-muted",
         )}

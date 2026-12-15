@@ -91,7 +91,16 @@ export const TwelveHours: Story = {
 
 /** The calendar, open. Today wears the ring, the chosen day is the Indigo plug. */
 export const Open: Story = {
-  parameters: { visual: { viewport: { width: 380, height: 470 }, clip: "viewport" } },
+  parameters: {
+    visual: {
+      viewport: { width: 380, height: 470 },
+      clip: "viewport",
+      // Escape closes the sheet with the fade every close has.
+      motion: [
+        { name: "escape", focus: '[data-slot="calendar-day"][tabindex="0"]', key: "Escape" },
+      ],
+    },
+  },
   render: (args) => (
     <Opened>
       <Field className="w-56">

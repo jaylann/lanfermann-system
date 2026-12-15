@@ -304,7 +304,9 @@ function SliderFill({ state }: { state: SliderState }) {
               className={cn(
                 "slider-body block h-full w-[calc(100%+var(--held,0px))] rounded-full [--squash:0]",
                 colour,
-                state.dragging && state.activeThumbIndex === index && "[--held:3px]",
+                state.dragging &&
+                  state.activeThumbIndex === index &&
+                  "[--held:var(--motion-press-stretch)]",
               )}
               style={body(index, "var(--switch-h)")}
             />
@@ -396,7 +398,7 @@ export function SliderThumb({ className, index = 0, ...props }: SliderThumbProps
               className={cn("pointer-events-none slider-at h-(--slider-thumb)", travels)}
               style={vars({
                 "--p": place(state, index),
-                "--thumb-face": onFill ? "var(--color-thumb-on)" : "var(--color-thumb)",
+                "--thumb-face": onFill ? "var(--lf-thumb-on)" : "var(--lf-thumb)",
               })}
             >
               <span
@@ -413,7 +415,7 @@ export function SliderThumb({ className, index = 0, ...props }: SliderThumbProps
                   className={cn(
                     "slider-body block h-full w-[calc(100%+var(--held,0px))] rounded-full bg-(--thumb-face) depth-raised depth-tone-thumb",
                     "[[data-slot=slider-thumb]:hover+*_&]:depth-raised-hover",
-                    held && "depth-raised-hover [--held:3px]",
+                    held && "depth-raised-hover [--held:var(--motion-press-stretch)]",
                     state.disabled && "bg-thumb-disabled depth-flat",
                   )}
                   style={body(index, "var(--slider-thumb)")}
