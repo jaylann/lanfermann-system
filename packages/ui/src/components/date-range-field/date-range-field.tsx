@@ -4,6 +4,7 @@ import { type ReactNode, useContext, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { ButtonGroup } from "@/components/button-group/button-group";
+import { buttonGroupFieldStates } from "@/components/button-group/button-group-variants";
 import { Calendar, type DateRange } from "@/components/calendar/calendar";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
 import { InputGroup } from "@/components/input-group/input-group";
@@ -48,7 +49,6 @@ import {
   PickerTime,
   usePickerSheet,
 } from "@/internal/picker-sheet";
-import { StepsFocusContext } from "@/internal/steps-focus";
 import { useToday } from "@/internal/today";
 import { TypedInput, type TypedInputProps, useTypedValue } from "@/internal/typed-input";
 import { worded, type Wording } from "@/internal/wording";
@@ -454,7 +454,6 @@ export function DateRangeField({
 
   // A disabled field disables its group, and with it the arrows (`Button` reads the group).
   const off = useContext(FieldDisabledContext) || Boolean(disabled);
-  const focusLook = useContext(StepsFocusContext);
   // A range of one month is stepped by the month, and its arrows say so.
   const spanned = steps && months ? monthsOf(range) : undefined;
   const oneMonth = spanned && monthNumber(spanned.from) === monthNumber(spanned.to);
@@ -489,7 +488,7 @@ export function DateRangeField({
           ref={setAnchor}
           data-slot="date-range-field"
           size={size}
-          className={steps ? focusLook.field : className}
+          className={steps ? undefined : className}
         >
           <TypedInput
             placeholder={example ? messages.dateField.example(example) : undefined}
@@ -594,7 +593,8 @@ export function DateRangeField({
       size={size}
       disabled={off}
       data-slot="date-range-field-steps"
-      className={cn("flex w-full min-w-0 shrink", focusLook.fitting, className)}
+      // The fitting wears the field's focus and invalid edge around all three parts.
+      className={cn("flex w-full min-w-0 shrink", buttonGroupFieldStates, className)}
     >
       {stepKey(
         -1,

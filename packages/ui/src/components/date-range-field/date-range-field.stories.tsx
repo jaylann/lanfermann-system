@@ -2,11 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
-import { Button } from "@/components/button/button";
 import type { DateRange } from "@/components/calendar/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
-import { type StepsFocus, stepsFocus, StepsFocusContext } from "@/internal/steps-focus";
-import { cn } from "@/lib/cn";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DateRangeField, type DateRangeFieldProps } from "./date-range-field";
@@ -1477,114 +1474,6 @@ export const StepsKeepTheirPlace: Story = {
       await expect(places()).toEqual(atRest);
     });
   },
-};
-
-/** How fast the ring comes and goes, to pick from: on `snap` (120ms), at once, on `settle` (240ms). */
-const RING_EASES = [
-  {
-    id: "snap",
-    name: "Wie jedes Feld",
-    layer: "after:spring-snap",
-    part: "transition-[outline-color] spring-snap",
-  },
-  {
-    id: "none",
-    name: "Sofort",
-    layer: "after:transition-none",
-    part: "transition-none",
-  },
-  {
-    id: "settle",
-    name: "Ruhiger, doppelt so lang",
-    layer: "after:spring-settle",
-    part: "transition-[outline-color] spring-settle",
-  },
-] as const;
-
-type RingEase = (typeof RING_EASES)[number];
-
-/** The shapes of the ring to pick from, each with the ease it is handed. */
-const RING_SHAPES: { name: string; says: string; look: (ease: RingEase) => StepsFocus }[] = [
-  {
-    name: "Rand und Schein um das Ganze",
-    says: "Wie jedes Textfeld, um alle drei Teile. So ist es gebaut.",
-    look: (ease) => ({ fitting: cn(stepsFocus.fitting, ease.layer), field: "" }),
-  },
-  {
-    name: "Ring um das Ganze",
-    says: "Der Ring einer Taste, mit Abstand, um alle drei Teile.",
-    look: (ease) => ({
-      fitting: cn(
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:outline-2 after:outline-offset-2 after:outline-transparent after:content-['']",
-        "after:transition-[outline-color] forced-colors:after:outline-none",
-        "has-[[data-group-field]_[data-field-control]:focus]:after:outline-accent",
-        ease.layer,
-      ),
-      field: "",
-    }),
-  },
-  {
-    name: "Ring im Mittelteil",
-    says: "Innen im Feld, eckig, die Pfeile bleiben frei.",
-    look: (ease) => ({
-      fitting: "",
-      field: cn(
-        "outline-2 -outline-offset-2 outline-transparent forced-colors:outline-none",
-        "has-[[data-field-control]:focus]:outline-accent",
-        ease.part,
-      ),
-    }),
-  },
-];
-
-function StepsFocusBoard() {
-  const [ease, setEase] = useState<RingEase>(RING_EASES[0]);
-  return (
-    <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Tempo des Rings" className="flex flex-wrap gap-2">
-        {RING_EASES.map((each) => (
-          <Button
-            key={each.id}
-            size="sm"
-            variant={each === ease ? "primary" : "secondary"}
-            aria-pressed={each === ease}
-            onClick={() => setEase(each)}
-          >
-            {each.name}
-          </Button>
-        ))}
-      </div>
-      <div className="grid gap-6 sm:grid-cols-3">
-        {RING_SHAPES.map((shape) => (
-          <StepsFocusContext key={shape.name} value={shape.look(ease)}>
-            <Field>
-              <FieldLabel>{shape.name}</FieldLabel>
-              <DateRangeField
-                steps
-                today="2026-11-14"
-                max="2026-11-14"
-                presets={lookBack}
-                labels={{ steps: `Zeitraum: ${shape.name}` }}
-                defaultValue={{ from: "2026-11-02", to: "2026-11-08" }}
-              />
-              <FieldDescription>{shape.says}</FieldDescription>
-            </Field>
-          </StepsFocusContext>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * The focus of a stepped field, while Justin picks (#303): three shapes of the ring side by
- * side, and above them how fast it comes and goes. Press into a field or walk them with Tab;
- * the first is what the field does today.
- */
-export const StepsFocusPicks: Story = {
-  name: "Steps focus picks",
-  parameters: { visual: { viewport: { width: 1100, height: 260 } } },
-  render: () => <StepsFocusBoard />,
 };
 
 function ReportedSteps() {

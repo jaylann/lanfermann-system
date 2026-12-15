@@ -55,6 +55,9 @@ export type ButtonGroupVariants = VariantProps<typeof buttonGroupVariants>;
  * and the halo ease in on `snap` as every field's do, whatever the fitting's lift under the
  * pointer is doing on `seat`, and nothing changes size. Forced colours drop the layer; the text
  * shows its own outline there.
+ *
+ * Justin's pick (2026-12-15, #303) over a key's ring around the fitting and a ring inside the
+ * field, and over a ring that appears at once or on `settle`.
  */
 export const buttonGroupFieldStates = [
   "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-field-blank after:content-['']",

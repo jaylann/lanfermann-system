@@ -570,7 +570,7 @@ const german = {
     /**
      * A calendar that only shows a range (`readOnly`): the name of a month's grid, around the
      * month („November 2026, Vorschau“), and what a day in the range carries after its name
-     * („Mittwoch, 18. November 2026, im Zeitraum“).
+     * („Mittwoch, 18. November 2026, im Zeitraum“). Justin's words, 2026-12-15.
      */
     preview: (month: string) => `${month}, Vorschau`,
     shown: "im Zeitraum",
