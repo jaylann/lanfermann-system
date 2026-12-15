@@ -389,10 +389,12 @@ describe("ground tokens", () => {
     });
   });
 
-  // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`
-  // over the trough: it reads at 3:1 (WCAG exempts disabled controls; Justin, 2026-12-15) and no
-  // darker than a segment's label at rest (the muted text), or it would stand out from the
-  // segments that can be chosen. This pair alone has the lower floor.
+  // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`.
+  // It reads at 3:1 (WCAG exempts disabled controls; Justin, 2026-12-15) on the trough and in
+  // the thumb (`raised`), where a chosen disabled segment rests and every one the thumb passes is
+  // drawn again. On the trough it is no darker than a segment's label at rest (the muted text),
+  // or it would stand out from the segments that can be chosen. This pair alone has the lower
+  // floor.
   const segmentSource = readFileSync(
     new URL("../components/segmented-control/segmented-control.tsx", import.meta.url),
     "utf8",
@@ -406,20 +408,22 @@ describe("ground tokens", () => {
     const fade = Number(tokens.get("--lf-segment-fade"));
     expect(fade).toBeGreaterThan(0);
     expect(fade).toBeLessThan(1);
-    const [text, muted, trough] = [
+    const [text, muted, trough, thumb] = [
       resolve(tokens, "--lf-text")!,
       resolve(tokens, "--lf-text-muted")!,
       tokens.get("--lf-trough")!,
+      resolve(tokens, "--lf-raised")!,
     ];
     const channels = (hex: string) =>
       [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-    const below = channels(trough);
-    const faded = `#${channels(text)
-      .map((channel, index) => Math.round(channel * fade + below[index]! * (1 - fade)))
-      .map((channel) => channel.toString(16).padStart(2, "0"))
-      .join("")}`;
-    expect(contrast(faded, trough)).toBeGreaterThanOrEqual(MARK);
-    expect(contrast(faded, trough)).toBeLessThanOrEqual(contrast(muted, trough));
+    const fadedOn = (below: string) =>
+      `#${channels(text)
+        .map((channel, index) => Math.round(channel * fade + channels(below)[index]! * (1 - fade)))
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")}`;
+    expect(contrast(fadedOn(trough), trough), "on the trough").toBeGreaterThanOrEqual(MARK);
+    expect(contrast(fadedOn(thumb), thumb), "in the thumb").toBeGreaterThanOrEqual(MARK);
+    expect(contrast(fadedOn(trough), trough)).toBeLessThanOrEqual(contrast(muted, trough));
   });
 
   // An option given no colour, or grey, keeps its word in the body text: no colour still reads

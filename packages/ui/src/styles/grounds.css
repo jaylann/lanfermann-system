@@ -67,7 +67,7 @@
   --lf-disabled: #f2f2f7;
   --lf-on-disabled: #686775;
   --lf-trough: #e9e9f0; /* floor of a sunken track: switch off, segmented control */
-  --lf-segment-fade: 0.47; /* a segment that cannot be chosen: text at this share is 3:1 on the trough */
+  --lf-segment-fade: 0.47; /* a segment that cannot be chosen: text at this share is 3:1 on the trough and in the thumb */
   --lf-well: #f6f6fa; /* a recessed strip inside a surface: card footer */
   --lf-thumb: #ffffff; /* the part that runs in a switch */
   --lf-thumb-on: #ffffff; /* the same part on the filled, accent track */
@@ -218,7 +218,7 @@
   --lf-disabled: #5244c2;
   --lf-on-disabled: #e6e3fb;
   --lf-trough: #4a3db6;
-  --lf-segment-fade: 0.48;
+  --lf-segment-fade: 0.66;
   --lf-well: #4b3eb8;
   --lf-thumb: #ffffff;
   --lf-thumb-on: #5f50d0;
@@ -288,7 +288,7 @@
   --lf-disabled: #1f1e29;
   --lf-on-disabled: #9a99a9;
   --lf-trough: #12111a;
-  --lf-segment-fade: 0.34;
+  --lf-segment-fade: 0.37;
   --lf-well: #211f2b;
   --lf-thumb: #e4e4ec;
   --lf-thumb-on: #e4e4ec;
@@ -348,7 +348,7 @@
   --lf-disabled: #1f1d2d;
   --lf-on-disabled: #9a98ae;
   --lf-trough: #141320;
-  --lf-segment-fade: 0.34;
+  --lf-segment-fade: 0.36;
   --lf-well: #191726;
   --lf-thumb: #e4e4ec;
   --lf-thumb-on: #e4e4ec;
@@ -382,7 +382,7 @@
   --lf-disabled: #4033a4;
   --lf-on-disabled: #e1ddfa;
   --lf-trough: #392d98;
-  --lf-segment-fade: 0.41;
+  --lf-segment-fade: 0.55;
   --lf-well: #3c30a0;
   --lf-thumb-on: #4a3eb4;
   --lf-thumb-disabled: #5a4ec4;
