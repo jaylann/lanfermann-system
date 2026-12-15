@@ -1938,7 +1938,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   the columns narrow towards their least and leave as before, and a column that has left takes
   no room. The other columns' values do not move while there is empty room after the last
   column; without it they give way. A view made from another, or its copy, starts with its
-  widths.
+  widths. Decided as built (Justin, 2026-12-15, on #360): the edge as a 2px rule in the accent
+  as high as the header (not down the rows), one stop for Tab per column, the steps of 16px and
+  64px, the least per type and the most, and the edge's words: „Breite der Spalte „…““,
+  „Automatisch“, „… Pixel“ (“Width of column “…””, “Automatic”, “… pixels”).
   „Darstellung“ in „Ansicht“ lays the shown view out anew as a list, a board or a table; a board
   without a grouping takes the first property it can be grouped by, shows every group, and its
   cards leave that property out. A URL's key reads the address without a link inside it; in the
