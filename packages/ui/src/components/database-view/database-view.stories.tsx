@@ -641,6 +641,192 @@ export const TableWidths: Story = {
   },
 };
 
+/** A column's edge in a table's header, and the property of the table its width is written to. */
+const columnEdge = '[data-slot="database-view-column-resize"]';
+const columnWidthOf = (index: number) => `--database-view-column-width-${index}`;
+
+/** The table with widths someone has set: a wide title, a narrow „Art“, room for the date. */
+const RESIZED: DatabaseViewConfig = {
+  id: "tabelle",
+  label: "Tabelle",
+  type: "table",
+  shown: ["status", "art", "wer", "termin", "betrag", "bezahlt"],
+  widths: { title: 416, art: 112, termin: 176 },
+};
+
+/**
+ * Columns set to widths of their own, kept with the view: the title has room for its longest
+ * name, „Art“ is cut to make it, „Termin“ is wider than its dates. Each column's edge in the
+ * header is pulled to change it; under the pointer, with the focus and while held it shows in
+ * the accent. A double click fits a column to its widest value.
+ */
+export const TableResized: Story = {
+  parameters: {
+    visual: {
+      // The edge after „Art“, the third column's.
+      target: `${header} > :nth-child(3) ${columnEdge}`,
+      motion: [{ name: "edge", hover: `${header} > :nth-child(3) ${columnEdge}`, frames: 6 }],
+    },
+  },
+  render: () => <Demo view="tabelle" views={[RESIZED]} />,
+};
+
+/**
+ * A column's edge with the keyboard, as a test: it says the column's width, Left and Right move
+ * it by 16px and with Shift by 64px, never under the column's least, Home takes the column to
+ * its least, Enter fits it to its widest value, and Enter on a fitted column gives it back to
+ * its automatic width.
+ */
+export const TableResizeKeys: Story = {
+  // Three properties, so the table has room to spare and every column is as wide as it is set.
+  render: () => (
+    <Demo
+      view="tabelle"
+      views={[
+        { id: "tabelle", label: "Tabelle", type: "table", shown: ["status", "art", "termin"] },
+      ]}
+    />
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+    const head = partOf(canvasElement, header);
+    const edge = (name: string) =>
+      within(head).getByRole("separator", { name: `Breite der Spalte „${name}“` });
+    const drawn = (name: string) =>
+      within(head).getByRole("columnheader", { name }).getBoundingClientRect().width;
+    const said = (name: string) => Number(edge(name).getAttribute("aria-valuenow"));
+    /** The column is said and drawn at a width. */
+    const stands = (name: string, px: number) =>
+      waitFor(async () => {
+        await expect(said(name)).toBe(px);
+        await expect(edge(name)).toHaveAttribute("aria-valuetext", `${px} Pixel`);
+        await expect(Math.abs(drawn(name) - px)).toBeLessThanOrEqual(1);
+      });
+
+    await step("every column has an edge, which says its width is automatic", async () => {
+      await expect(within(head).getAllByRole("separator")).toHaveLength(4);
+      await expect(edge("Art")).toHaveAttribute("aria-orientation", "vertical");
+      await expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch");
+      await expect(edge("Art")).toHaveAttribute("aria-valuemin", "96");
+      await expect(edge("Titel")).toHaveAttribute("aria-valuemin", "160");
+    });
+
+    // „Art“ is the third column: the title's is 0.
+    const automatic = Math.round(drawn("Art"));
+    await step("with the focus it says the width the column has", async () => {
+      edge("Art").focus();
+      await waitFor(() => expect(said("Art")).toBe(automatic));
+      // Wide enough for the steps below to stay above the least.
+      await expect(automatic).toBeGreaterThanOrEqual(128);
+    });
+
+    await step("Left takes 16px, and the width is kept with the view", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await stands("Art", automatic - 16);
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe(`${automatic - 16}px`);
+      await expect(edge("Art")).toHaveFocus();
+    });
+
+    await step("Shift and Left take 64px, but never under the least", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", Math.max(96, automatic - 80));
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", 96);
+    });
+
+    await step("Right gives 16px back; Home goes to the least", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await stands("Art", 112);
+      await userEvent.keyboard("{Home}");
+      await stands("Art", 96);
+    });
+
+    await step("Enter fits the column to its widest value", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(said("Art")).toBeGreaterThan(96));
+      const fitted = said("Art");
+      await stands("Art", fitted);
+      // No value of the column is cut at that width.
+      for (const value of canvasElement.querySelectorAll<HTMLElement>(
+        `${row} > [data-slot="database-view-row-body"] > :nth-child(3) .truncate`,
+      )) {
+        await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth + 1);
+      }
+    });
+
+    await step("Enter on a fitted column gives it back to its automatic width", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch"));
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe("");
+      await waitFor(() => expect(Math.abs(drawn("Art") - automatic)).toBeLessThanOrEqual(1));
+    });
+
+    await step("the title's column has a least of its own", async () => {
+      edge("Titel").focus();
+      await userEvent.keyboard("{Home}");
+      await stands("Titel", 160);
+    });
+  },
+};
+
+/**
+ * A table whose every column has a width set, in boxes from a phone's width to a wide window, as
+ * a test: a set width is the most a column takes, so the columns narrow and leave before the
+ * table grows wider than its box, and a column that has left takes no room.
+ */
+export const TableResizedWidths: Story = {
+  render: () => (
+    <div data-testid="box">
+      <Demo
+        view="alle"
+        views={[
+          {
+            ...EVERY_TYPE,
+            widths: {
+              title: 480,
+              ...Object.fromEntries(PROPERTIES.map((property) => [property.id, 240])),
+            },
+          },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    for (const rem of [20, 30, 40, 44, 50, 56, 60, 66, 72, 78, 180]) {
+      box.style.width = `${rem}rem`;
+      const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+      await waitFor(() =>
+        expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
+      );
+      // What is shown ends inside the table: no column stands past its end.
+      const shown = [...canvasElement.querySelectorAll<HTMLElement>(`${header} > *`)].filter(
+        (cell) => cell.offsetParent !== null,
+      );
+      const end = Math.max(...shown.map((cell) => cell.getBoundingClientRect().right));
+      await expect(end, `at ${rem}rem`).toBeLessThanOrEqual(
+        table.getBoundingClientRect().right + 0.5,
+      );
+    }
+    // With room for all of them, every column is as wide as it is set.
+    const head = partOf(canvasElement, header);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Titel" }).getBoundingClientRect().width -
+          480,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Kunde" }).getBoundingClientRect().width -
+          240,
+      ),
+    ).toBeLessThanOrEqual(1);
+  },
+};
+
 /**
  * A table in a box of its own height, as a test: scrolled, its header stays at the box's top
  * while the rows pass under it.

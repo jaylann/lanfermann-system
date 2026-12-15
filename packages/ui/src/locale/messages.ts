@@ -296,6 +296,11 @@ const german = {
     sortAscending: "Aufsteigend sortieren",
     sortDescending: "Absteigend sortieren",
     hideProperty: "Eigenschaft ausblenden",
+    /** The name of the edge at a table column's end that sets its width, for assistive tech. */
+    columnWidth: (column: string) => `Breite der Spalte „${column}“`,
+    /** What that edge says its value is: no width set, or the width that is. */
+    columnAutomatic: "Automatisch",
+    columnPixels: (px: number) => `${px} Pixel`,
     /** The column of a table's rows that holds their menus, for a screen reader. */
     actions: "Aktionen",
     options: "Ansicht",
@@ -918,6 +923,9 @@ export const en: Messages = {
     sortAscending: "Sort ascending",
     sortDescending: "Sort descending",
     hideProperty: "Hide property",
+    columnWidth: (column) => `Width of column “${column}”`,
+    columnAutomatic: "Automatic",
+    columnPixels: (px) => `${px} pixels`,
     actions: "Actions",
     options: "View",
     layout: "Layout",

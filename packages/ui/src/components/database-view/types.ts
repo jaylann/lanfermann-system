@@ -260,6 +260,15 @@ export type DatabaseViewConfig = {
   filters?: readonly DatabaseFilter[];
   /** Groups that are not shown, by key (`groupKey`). */
   hiddenGroups?: readonly string[];
+  /**
+   * The widths of a table's columns someone has set, in px, by property id (`title` for the
+   * title's column). A column without one keeps its automatic width. Written when a column's
+   * edge is let go, so a page that keeps its views (`onViewsChange`) keeps the widths with them.
+   * A width is the most its column takes: where the table has less room the column is narrower,
+   * since a table never scrolls sideways. Read only by the `table` layout; a width below its
+   * type's minimum or above the maximum is drawn at that bound.
+   */
+  widths?: Readonly<Record<string, number>>;
 };
 
 /** A group of a grouped view: a property and one of its values, `null` for the empty ones. */

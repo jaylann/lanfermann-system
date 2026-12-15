@@ -1,7 +1,7 @@
 import { AlertDiamondIcon, Bug01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { Card, CardBar } from "@/components/card/card";
 
@@ -342,6 +342,114 @@ export const AddTable: Story = {
         "data-view",
         "table",
       );
+    });
+  },
+};
+
+/** The reports as a table, the view the page keeps a column's width with. */
+const TABLE: DatabaseViewConfig = {
+  id: "tabelle",
+  label: "Tabelle",
+  type: "table",
+  shown: ["status", "schwere", "geraet", "gemeldet"],
+};
+
+const mouse = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, isPrimary: true };
+
+/**
+ * A column's edge pulled with the mouse, as a test: the column follows on every move while the
+ * page hears nothing, and gets the view with its `widths` once, when the edge is let go. Escape
+ * puts a pulled column back. A double click fits the column, a second one gives it back.
+ */
+export const ResizeColumn: Story = {
+  render: () => <Demo views={[TABLE, ...VIEWS]} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    viewsChanged.mockClear();
+    const table = canvasElement.querySelector<HTMLElement>('[data-slot="database-view-table"]');
+    if (!table) throw new Error("the story shows no table");
+    const edge = within(table).getByRole("separator", { name: "Breite der Spalte „Titel“" });
+    const drawn = () =>
+      within(table).getByRole("columnheader", { name: "Titel" }).getBoundingClientRect().width;
+    const kept = () => (viewsChanged.mock.lastCall?.[0] as DatabaseViewConfig[])[0]?.widths;
+    const start = drawn();
+    const at = edge.getBoundingClientRect();
+    const press = { ...mouse, clientX: at.left + at.width / 2, clientY: at.top + at.height / 2 };
+    const pulledBy = (dx: number) =>
+      fireEvent.pointerMove(edge, { ...press, clientX: press.clientX + dx });
+
+    await step("a press that does not travel changes nothing", async () => {
+      await fireEvent.pointerDown(edge, press);
+      await pulledBy(-2);
+      await fireEvent.pointerUp(edge, { ...press, buttons: 0 });
+      await expect(edge).not.toHaveAttribute("data-dragging");
+      await expect(drawn()).toBe(start);
+      await expect(viewsChanged).not.toHaveBeenCalled();
+    });
+
+    await step(
+      "pulled, the column follows every move, and the page hears nothing yet",
+      async () => {
+        await fireEvent.pointerDown(edge, press);
+        for (const dx of [-20, -40, -60]) {
+          await pulledBy(dx);
+          await expect(Math.abs(drawn() - (start + dx))).toBeLessThanOrEqual(1);
+        }
+        await expect(edge).toHaveAttribute("data-dragging");
+        await expect(viewsChanged).not.toHaveBeenCalled();
+      },
+    );
+
+    await step("it stops at the column's least", async () => {
+      await pulledBy(-2000);
+      await expect(Math.abs(drawn() - 160)).toBeLessThanOrEqual(1);
+      await expect(viewsChanged).not.toHaveBeenCalled();
+    });
+
+    await step("let go, the view is handed over once, with the width", async () => {
+      await fireEvent.pointerUp(edge, { ...press, clientX: press.clientX - 2000, buttons: 0 });
+      await waitFor(() => expect(viewsChanged).toHaveBeenCalledTimes(1));
+      await expect(kept()).toEqual({ title: 160 });
+      await expect(edge).not.toHaveAttribute("data-dragging");
+      await expect(edge).toHaveAttribute("aria-valuenow", "160");
+      await expect(Math.abs(drawn() - 160)).toBeLessThanOrEqual(1);
+      // The other views keep none.
+      const views = viewsChanged.mock.lastCall?.[0] as DatabaseViewConfig[];
+      await expect(views.slice(1).every((view) => view.widths === undefined)).toBe(true);
+    });
+
+    await step("Escape puts a pulled column back, and the page hears nothing", async () => {
+      const from = edge.getBoundingClientRect();
+      const again = { ...press, clientX: from.left + from.width / 2 };
+      await fireEvent.pointerDown(edge, again);
+      await fireEvent.pointerMove(edge, { ...again, clientX: again.clientX + 80 });
+      await expect(Math.abs(drawn() - 240)).toBeLessThanOrEqual(1);
+      edge.focus();
+      await userEvent.keyboard("{Escape}");
+      await expect(edge).not.toHaveAttribute("data-dragging");
+      await expect(Math.abs(drawn() - 160)).toBeLessThanOrEqual(1);
+      await fireEvent.pointerUp(edge, { ...again, buttons: 0 });
+      await expect(viewsChanged).toHaveBeenCalledTimes(1);
+    });
+
+    await step("a double click fits the column to its longest title", async () => {
+      await userEvent.dblClick(edge);
+      await waitFor(() => expect(viewsChanged).toHaveBeenCalledTimes(2));
+      const fitted = kept()?.title ?? 0;
+      await expect(fitted).toBeGreaterThanOrEqual(160);
+      await waitFor(() => expect(Math.abs(drawn() - fitted)).toBeLessThanOrEqual(1));
+      for (const title of table.querySelectorAll<HTMLElement>(
+        '[data-slot="database-view-title"]',
+      )) {
+        await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+      }
+    });
+
+    await step("a second double click gives the column back to its automatic width", async () => {
+      await userEvent.dblClick(edge);
+      await waitFor(() => expect(viewsChanged).toHaveBeenCalledTimes(3));
+      await expect(kept()).toEqual({});
+      await expect(edge).toHaveAttribute("aria-valuetext", "Automatisch");
+      await waitFor(() => expect(Math.abs(drawn() - start)).toBeLessThanOrEqual(1));
     });
   },
 };
