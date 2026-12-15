@@ -67,6 +67,7 @@
   --lf-disabled: #f2f2f7;
   --lf-on-disabled: #686775;
   --lf-trough: #e9e9f0; /* floor of a sunken track: switch off, segmented control */
+  --lf-segment-fade: 0.6; /* a segment that cannot be chosen: text at this share is 4.5:1 on the trough */
   --lf-well: #f6f6fa; /* a recessed strip inside a surface: card footer */
   --lf-thumb: #ffffff; /* the part that runs in a switch */
   --lf-thumb-on: #ffffff; /* the same part on the filled, accent track */
@@ -115,6 +116,7 @@
   --lf-disabled: #e3dff8;
   --lf-on-disabled: #5f5e6e;
   --lf-trough: #dedaf5;
+  --lf-segment-fade: 0.62;
   --lf-well: #f6f5fd;
   --lf-thumb: #ffffff;
   --lf-thumb-on: #ffffff;
@@ -164,6 +166,7 @@
   --lf-disabled: #1d1c28;
   --lf-on-disabled: #8a8999;
   --lf-trough: #0c0b12;
+  --lf-segment-fade: 0.47;
   --lf-well: #181721;
   --lf-thumb: #e4e4ec;
   /* Light on the lavender track too: a dark knob there read as a hole (Justin, 2026-11-22). */
@@ -215,6 +218,7 @@
   --lf-disabled: #5244c2;
   --lf-on-disabled: #e6e3fb;
   --lf-trough: #4a3db6;
+  --lf-segment-fade: 0.68;
   --lf-well: #4b3eb8;
   --lf-thumb: #ffffff;
   --lf-thumb-on: #5f50d0;
@@ -274,9 +278,9 @@
   --lf-on-key: #13121c;
   --lf-accent-hover: #b6b2fe;
   --lf-accent-pressed: #9590ee;
-  /* The "you are here" wash: as far off the page as light's, with half the violet, so three
-     chosen rows do not become the loudest thing on the screen. */
-  --lf-tint: #2e2b4f;
+  /* The "you are here" wash: the dark page's first one, twice as loud as light's, so a chosen
+     row is found at a glance (Justin, 2026-12-15, after a calmer one from 2026-11-22). */
+  --lf-tint: #302a5c;
   --lf-hairline: rgb(255 255 255 / 0.12);
   --lf-hover: rgb(255 255 255 / 0.07);
   --lf-scrim: rgb(12 10 22 / 0.5);
@@ -284,6 +288,7 @@
   --lf-disabled: #1f1e29;
   --lf-on-disabled: #9a99a9;
   --lf-trough: #12111a;
+  --lf-segment-fade: 0.47;
   --lf-well: #211f2b;
   --lf-thumb: #e4e4ec;
   --lf-thumb-on: #e4e4ec;
@@ -336,13 +341,14 @@
   --lf-on-key: #13121c;
   --lf-accent-hover: #b6b2fe;
   --lf-accent-pressed: #9590ee;
-  --lf-tint: #2d2a4b;
+  --lf-tint: #2e2959;
   --lf-hairline: rgb(255 255 255 / 0.14);
   --lf-hover: rgb(255 255 255 / 0.08);
   --lf-scrim: rgb(12 10 22 / 0.5);
   --lf-disabled: #1f1d2d;
   --lf-on-disabled: #9a98ae;
   --lf-trough: #141320;
+  --lf-segment-fade: 0.47;
   --lf-well: #191726;
   --lf-thumb: #e4e4ec;
   --lf-thumb-on: #e4e4ec;
@@ -376,6 +382,7 @@
   --lf-disabled: #4033a4;
   --lf-on-disabled: #e1ddfa;
   --lf-trough: #392d98;
+  --lf-segment-fade: 0.58;
   --lf-well: #3c30a0;
   --lf-thumb-on: #4a3eb4;
   --lf-thumb-disabled: #5a4ec4;

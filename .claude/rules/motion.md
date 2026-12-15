@@ -18,6 +18,31 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
   Width is the same exception for a side column that pushes the content beside it (`Sidebar`,
   `DetailPaneLayout`, `StickyRail`): what the column holds is laid out at its full width and
   uncovered by the column's edge, so only the content beside it reflows.
+  Also kept as built (Justin, 2026-12-15, from the motion audit #211), each because a
+  transform cannot do it. Not kept: a chip's place closing (`chip-place`), which is to move by
+  transform (#328). A `Readout`'s swap was decided before ("Readout swap", DESIGN.md).
+  - The tab highlight's width (`tabs-indicator`, `code-tabs-indicator`): it travels between
+    tabs of different widths and arrives as wide as the next one; scaling would stretch its
+    rounded corners (and its outline in forced colours).
+  - The press stretch of `Switch` and `Slider` (the knob, a slider's face and caps, a few px
+    wider while held): a small box that stands alone, so nothing around it is laid out again,
+    and scaling would flatten its round ends. Under reduced motion it is to stand still (#326).
+  - `CopyPill` opening (the marks' width, the preview's columns, the key's padding): its
+    neighbour is pushed aside, which only a box that grows can do.
+  - `StoredSecretField`'s save key making room (`stored-secret-field-save`: its column opens
+    with `grid-template-columns` from `0fr`, and its end margin): the field beside it has to
+    give up the room.
+  - `EaseWidth` (`ease-width`): a button whose word changes eases its width, so the row around
+    it does not jump; once, never under a finger, without a bounce (a morph of the word: #331).
+  - `SearchDock`'s shell (width, height) growing into its sheet: scaling would stretch its
+    corners and its edge; the shell is empty and stands alone, and its blurred float only moves,
+    scales and fades (DESIGN.md, "What moves is a
+    transform").
+  - `ReflowGrid`'s height after a tile goes: what stands below glides up with it; the tiles
+    themselves move by `translate`.
+  - `NavigationMenu`'s popup size and place (the popup's width and height from Base UI's
+    `--popup-width`, `--popup-height`; the positioner's insets): it takes the size of the next panel as the pointer moves along the
+    bar, and each panel is laid out at its own size.
 - What follows a finger eases on a bezier that stays within 0 and 1 (`--slider-chase`), not on
   a `linear()` spring: Safari runs only such a curve off its main thread.
 - On an iPhone, a transition that is retargeted on every touch move can stall: each move

@@ -6,6 +6,7 @@ import {
   type RefObject,
   type TouchEvent as ReactTouchEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -91,7 +92,10 @@ export type UseBoardDragOptions = {
   landing: "seat" | "settle";
   /** The places a press on one carries (the grabbed first) and the column it stands in. */
   carried: (key: string) => { keys: string[]; section: string };
-  /** Puts the carried cards down; returns the keys of the places they now stand in. */
+  /**
+   * Puts the carried cards down; returns the keys of the places they now stand in, the grabbed
+   * card's first (the copy lands on it). None where the view refuses the drop: they go home.
+   */
   onDrop: (drop: BoardDrop) => string[];
   /** A carry that was called off (Escape): the card is back where it was. */
   onCancel: (key: string) => void;
@@ -151,6 +155,8 @@ type Session = {
   focused: boolean;
   /** Where the carried cards stand once they are put down (none when they go home). */
   landed: string[];
+  /** Set while the copy lands: finds its place again, and stands the others (see `land`). */
+  aim?: () => HTMLElement | null;
 };
 
 type Axis = { armed: boolean; since: number | null; carry: number };
@@ -234,6 +240,11 @@ export function useBoardDrag({
   useEffect(() => {
     latest.current = { enabled, tilt, landing, carried, onDrop, onCancel };
   });
+  // A render while a copy lands may draw its places anew (a refused save): they are found and
+  // set in the same commit, before a frame can show one fading in or the card standing there.
+  useLayoutEffect(() => {
+    session.current?.aim?.();
+  });
 
   // Set up again when `enabled` changes: a board that is loading draws its shapes instead of the
   // scroller and the lane, and a ref that is filled later runs no effect.
@@ -248,6 +259,37 @@ export function useBoardDrag({
       layer.current?.querySelector<HTMLElement>(
         "[data-slot='database-view-carry-card'][data-depth='0']",
       ) ?? null;
+
+    /** The place a key stands for, not one that is on its way out under the same key. */
+    const placeOf = (key: string) =>
+      row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(key)}"]:not([data-leaving])`);
+
+    /**
+     * Shows carried places again, at once, and lets them glide again. The copy that stood in for
+     * them goes in the same frame: a place that faded in on its own `settle` was see-through for
+     * a moment just where the copy had landed, a blink. `data-instant` holds the place's
+     * transitions off for this one change. `joined` are new places that stand in for copies too
+     * (on a board of values a record holds several of, a card moved to another column is a new
+     * place): their fade in from nothing is cut as well.
+     */
+    const reveal = (elements: Iterable<HTMLElement>, joined: Iterable<HTMLElement> = []) => {
+      const hidden = new Set(
+        [...elements].filter(
+          (element) => element.hasAttribute("data-carried") || element.hasAttribute("data-landing"),
+        ),
+      );
+      for (const element of joined) hidden.add(element);
+      if (hidden.size === 0) return;
+      for (const element of hidden) {
+        element.setAttribute("data-instant", "");
+        element.removeAttribute("data-carried");
+        element.removeAttribute("data-landing");
+        element.setAttribute("data-glide", element.dataset.boardPlace ?? "");
+      }
+      // The change has to be styled while the transitions are off, or it fades all the same.
+      void row.offsetWidth;
+      for (const element of hidden) element.removeAttribute("data-instant");
+    };
 
     const writeRoom = (next: Map<string, number>) => {
       const s = session.current;
@@ -529,17 +571,17 @@ export function useBoardDrag({
       for (const element of s.elements.values()) {
         element.style.removeProperty("--room");
         element.removeAttribute("data-far");
-        element.removeAttribute("data-carried");
       }
+      // Every place still unseen, read from the page: a card may have been drawn anew meanwhile.
+      reveal(
+        row.querySelectorAll<HTMLElement>(
+          "[data-board-place][data-carried], [data-board-place][data-landing]",
+        ),
+      );
       const targets = landed.flatMap((key) => {
-        const element = row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(key)}"]`);
+        const element = placeOf(key);
         return element ? [{ key, element }] : [];
       });
-      for (const { key, element } of targets) {
-        element.removeAttribute("data-landing");
-        element.removeAttribute("data-carried");
-        element.setAttribute("data-glide", key);
-      }
       for (const column of row.querySelectorAll<HTMLElement>("[data-board-column]")) {
         column.removeAttribute("data-over");
       }
@@ -568,13 +610,12 @@ export function useBoardDrag({
       s.phase = "landing";
       s.landed = home ? [] : [...landed];
       cancelAnimationFrame(s.frame);
-      const target = landed[0]
-        ? row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(landed[0])}"]`)
-        : null;
-      if (!copy || !target || reduced()) {
-        finish(home ? [] : landed);
+      const first = landed[0];
+      if (!copy || first === undefined || !placeOf(first) || reduced()) {
+        finish(s.landed);
         return;
       }
+      let key = first;
       copy.removeAttribute("data-lifted");
       copy.setAttribute("data-landing", "");
       const now = performance.now();
@@ -585,11 +626,51 @@ export function useBoardDrag({
       const rebound = springForce(springs.rebound);
       const started = now;
       let last = now;
+      /** Places drawn anew during the landing whose fade in has been cut already. */
+      const cut = new WeakSet<HTMLElement>();
+      // The card's place is read anew each frame, and after each render: the page may still be
+      // scrolling, and a save the page refuses draws the card anew where it stood. Drawn anew,
+      // it stays unseen until the copy is there. Where its new place has gone with that (on a
+      // board of values a record holds several of, a place's key names its column), the copy
+      // flies home, and the card is focused there.
+      const aim = () => {
+        let target = placeOf(key);
+        if (!target && key !== s.key) {
+          key = s.key;
+          s.landed = [key];
+          target = placeOf(key);
+        }
+        if (!target) return null;
+        if (!target.hasAttribute("data-carried") && !target.hasAttribute("data-landing"))
+          target.setAttribute("data-landing", "");
+        // Every other place of the carry stands at once, its copy having faded: one still unseen,
+        // and one a refused save has just drawn anew in the old column (the cards under the
+        // grabbed one), whose fade in from nothing is cut once.
+        reveal(
+          [
+            ...row.querySelectorAll<HTMLElement>(
+              "[data-board-place]:is([data-carried], [data-landing]):not([data-leaving])",
+            ),
+          ].filter((element) => element !== target),
+          s.keys.flatMap((other) => {
+            const back = other === key ? null : placeOf(other);
+            if (!back || !back.hasAttribute("data-joining") || cut.has(back)) return [];
+            cut.add(back);
+            return [back];
+          }),
+        );
+        return target;
+      };
+      s.aim = aim;
       const step = (time: number) => {
         if (session.current !== s) return;
         const seconds = Math.max(0, (time - last) / 1000);
         last = time;
-        // The card's place is read anew each frame: the page may still be scrolling.
+        const target = aim();
+        if (!target) {
+          finish(s.landed);
+          return;
+        }
         const rect = target.getBoundingClientRect();
         const goalX = rect.left / s.zoom;
         const goalY = rect.top / s.zoom;
@@ -602,7 +683,7 @@ export function useBoardDrag({
         const arrived =
           atRest(x, goalX, 0.5) && atRest(y, goalY, 0.5) && Math.abs(s.tilt.value) < 0.05;
         if (arrived || time - started > 1200) {
-          finish(home ? [] : landed);
+          finish(s.landed);
           return;
         }
         s.frame = requestAnimationFrame(step);
@@ -615,6 +696,9 @@ export function useBoardDrag({
       const s = session.current;
       if (!s) return;
       writeRoom(new Map([...s.room.keys()].map((key) => [key, 0])));
+      // The cards under the grabbed one stand in their places again at once, as their copies
+      // fade: unseen until the copy was home, they left a hole.
+      reveal(s.keys.slice(1).flatMap((key) => s.elements.get(key) ?? []));
       land([s.key], true);
     };
 
@@ -654,16 +738,25 @@ export function useBoardDrag({
           index: slot.index,
         });
       });
-      for (const key of landed) {
-        const element = row.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(key)}"]`);
-        element?.setAttribute("data-landing", "");
-        element?.removeAttribute("data-glide");
+      // A drop the view refuses (an order it keeps by itself) goes home, as Escape does.
+      const [grabbed, ...under] = landed;
+      if (grabbed === undefined) {
+        goHome();
+        return;
       }
-      // A card that stays shows again; one that leaves (a second person's column) stays unseen.
-      for (const element of s.elements.values()) {
-        if (element.isConnected && !("leaving" in element.dataset))
-          element.removeAttribute("data-carried");
-      }
+      // The copy flies into the grabbed card's place, which stays unseen until it lands there.
+      // The cards under it in the stack, whose copies fade as it flies, stand in their places at
+      // once, new places too, and so does a card that stays; one that leaves (a second person's
+      // column) stays unseen.
+      const top = placeOf(grabbed);
+      top?.setAttribute("data-landing", "");
+      top?.removeAttribute("data-glide");
+      reveal(
+        [...s.elements.values()].filter(
+          (element) => element.isConnected && !("leaving" in element.dataset) && element !== top,
+        ),
+        under.flatMap((key) => placeOf(key) ?? []).filter((element) => element !== top),
+      );
       land(landed, false);
     };
 

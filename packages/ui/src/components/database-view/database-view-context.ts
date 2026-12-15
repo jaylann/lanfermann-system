@@ -176,13 +176,19 @@ export function itemOfPlace(key: string): string {
 
 /**
  * The view's search dock (`DatabaseViewSearchDock`), as the toolbar's parts reach it: its key
- * (`DatabaseViewSearchKey`) shows the dock's first key and raises it, and the chip of a search
- * that is kept while the dock is closed raises it again.
+ * (`DatabaseViewSearchKey`) shows the dock's first key and raises it, and, where the dock asks
+ * for it (`keptSearch: "chip"`), the chip of a search that is kept while the dock is closed
+ * raises it again.
  */
 export type DatabaseSearchDock = {
   /** The keys that raise it from anywhere on the page; empty where they are turned off. */
   keys: readonly string[];
   open: boolean;
+  /**
+   * Where a search kept while it is closed is said: in its own pill, or in a chip under the
+   * toolbar (`DatabaseViewSearchDock`'s `keptSearch`).
+   */
+  keptSearch: "pill" | "chip";
   /**
    * Opens it with the focus in its field. Call it within the press, so a phone raises its
    * keyboard; the focus comes back to where it was when the dock is done with.
@@ -208,7 +214,10 @@ export type DatabaseSearchDockHost = {
   setDock: (dock: DatabaseSearchDock | null) => void;
   /** A `DatabaseViewSearchKey` stands in the toolbar: the dock needs no round key of its own. */
   keyed: boolean;
-  /** A toolbar's chips stand there to say a kept search: the dock needs no pill of its own. */
+  /**
+   * A toolbar's chips stand there, which can say a kept search: a dock that asks for the chip
+   * then needs no pill of its own (without them it keeps the pill).
+   */
   chipped: boolean;
   /** Says a part is there while it is mounted; the returned function says it has gone. */
   attach: (part: DatabaseSearchDockPart) => () => void;

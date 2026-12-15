@@ -25,7 +25,11 @@ export function TooltipTrigger(props: TooltipPrimitive.Trigger.Props) {
 export type TooltipContentProps = TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset">;
 
-/** The system's own voice: it speaks on Ink, on every ground. A few words, no full stop. */
+/**
+ * The system's own voice: it speaks on Ink, on every ground. A few words, no full stop. The one
+ * exception is a refused menu row's reason (`MenuEntries` with `reasons="tooltip"`), a sentence
+ * that the row also says to assistive tech (`DESIGN.md`, "Refused menu rows").
+ */
 export function TooltipContent({
   className,
   side = "top",

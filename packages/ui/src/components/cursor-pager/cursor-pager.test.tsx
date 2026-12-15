@@ -14,6 +14,12 @@ function RouterLink(props: ComponentProps<"a">) {
   return <a data-router="" {...props} />;
 }
 
+/** What each link says, its arrow left out, in the order they stand. */
+const words = (html: string) =>
+  [...html.matchAll(/<a[^>]*>([\s\S]*?)<\/a>/g)].map((m) =>
+    m[1]?.replaceAll(/<svg[\s\S]*?<\/svg>/g, ""),
+  );
+
 /** The addresses of the links, in the order they stand. */
 const hrefs = (html: string) => [...html.matchAll(/<a[^>]* href="([^"]*)"/g)].map((m) => m[1]);
 
@@ -28,8 +34,7 @@ describe("CursorPager", () => {
       <CursorPager firstHref="/berichte" nextHref="/berichte?cursor=c2" />,
     );
     expect(hrefs(html)).toEqual(["/berichte", "/berichte?cursor=c2"]);
-    expect(html).toContain(">Erste Seite</a>");
-    expect(html).toContain(">Nächste Seite</a>");
+    expect(words(html)).toEqual(["Erste Seite", "Nächste Seite"]);
     expect(html.match(/rel="next"/g)).toHaveLength(1);
   });
 
@@ -48,8 +53,7 @@ describe("CursorPager", () => {
     expect(html).toMatch(/<nav[^>]*aria-labelledby="([^"]+)"[^>]*><span id="\1" hidden="">Seiten/);
     const en = english(<CursorPager firstHref="/a" nextHref="/b" />);
     expect(en).toContain('hidden="">Pages</span>');
-    expect(en).toContain(">First page</a>");
-    expect(en).toContain(">Next page</a>");
+    expect(words(en)).toEqual(["First page", "Next page"]);
   });
 
   it("keeps the caller's name and words, and adds no name of its own", () => {
@@ -64,8 +68,21 @@ describe("CursorPager", () => {
     );
     expect(html).toContain('aria-label="Berichte blättern"');
     expect(html).not.toContain("aria-labelledby");
-    expect(html).toContain(">Zu den neuesten</a>");
-    expect(html).toContain(">Ältere Berichte</a>");
+    expect(words(html)).toEqual(["Zu den neuesten", "Ältere Berichte"]);
+  });
+
+  it("draws two small keys, each with an arrow the way it leads, hidden from assistive tech", () => {
+    const html = renderToStaticMarkup(<CursorPager firstHref="/a" nextHref="/b" />);
+    const links = [...html.matchAll(/<a[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toContain("depth-raised");
+      expect(link).toContain("h-(--control-sm)");
+      expect(link).toMatch(/<svg[^>]*aria-hidden="true"/);
+    }
+    // Back: the arrow before the words; on: after them.
+    expect(links[0]).toMatch(/^<a[^>]*><svg[\s\S]*<\/svg>Erste Seite<\/a>$/);
+    expect(links[1]).toMatch(/^<a[^>]*>Nächste Seite<svg[\s\S]*<\/svg><\/a>$/);
   });
 
   it("renders a router's link for both, each with its own address", () => {

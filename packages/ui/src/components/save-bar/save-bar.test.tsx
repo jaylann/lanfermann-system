@@ -150,10 +150,17 @@ describe("a save bar rendered on a server", () => {
     expect(own).toContain(">Zurücksetzen<");
   });
 
-  it("is cut as a dock unless asked for the band, and keeps the caller's class", () => {
+  it("is cut as a dock on Ink unless asked otherwise, and keeps the caller's class", () => {
     const dock = part(renderToStaticMarkup(<SaveBar dirty onDiscard={discard} />), "save-bar");
     expect(attribute(dock, "data-variant")).toBe("dock");
     expect(attribute(dock, "class")?.split(" ")).toContain("depth-dock");
+    // On Ink unless asked for the light sheet, as an `ActionBar` speaks.
+    expect(attribute(dock, "data-theme")).toBe("ink");
+    const light = part(
+      renderToStaticMarkup(<SaveBar dirty ground="paper" onDiscard={discard} />),
+      "save-bar",
+    );
+    expect(attribute(light, "data-theme")).toBe("paper");
 
     const band = part(
       renderToStaticMarkup(
@@ -162,6 +169,8 @@ describe("a save bar rendered on a server", () => {
       "save-bar",
     );
     expect(attribute(band, "data-variant")).toBe("band");
+    // The band is the card's own foot: it keeps the card's ground, whatever `ground` says.
+    expect(attribute(band, "data-theme")).toBeNull();
     const classes = attribute(band, "class")?.split(" ") ?? [];
     expect(classes).toContain("border-hairline");
     expect(classes).not.toContain("depth-dock");

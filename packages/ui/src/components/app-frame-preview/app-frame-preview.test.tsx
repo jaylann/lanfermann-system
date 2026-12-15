@@ -21,6 +21,30 @@ describe("an app frame preview", () => {
     expect(root).not.toContain("data-mode");
   });
 
+  it("stands its sidebar on the page's ground by default, or on a quieter surface", () => {
+    const plain = renderToStaticMarkup(<AppFramePreview />);
+    expect(rootTag(plain)).toContain('data-sidebar-surface="ground"');
+    const sidebarTag = (html: string) =>
+      /<span[^>]*data-slot="app-frame-preview-sidebar"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(sidebarTag(plain)).toContain("bg-ground");
+    expect(sidebarTag(plain)).toContain("border-hairline");
+    expect(sidebarTag(plain)).not.toContain("bg-surface-quiet");
+
+    const quiet = renderToStaticMarkup(<AppFramePreview sidebarSurface="quiet" />);
+    expect(rootTag(quiet)).toContain('data-sidebar-surface="quiet"');
+    expect(sidebarTag(quiet)).toContain("bg-surface-quiet");
+    expect(sidebarTag(quiet)).toContain("border-hairline");
+    expect(sidebarTag(quiet)).not.toContain("bg-ground");
+
+    // The current row: the tint on the ground, the page's ground on the quiet surface (on Tint
+    // and Indigo the tint is that surface's own colour).
+    const currentTag = (html: string) =>
+      /<span[^>]*forced-colors:outline[^>]*>/.exec(html)?.[0] ?? "";
+    expect(currentTag(plain)).toContain("bg-tint");
+    expect(currentTag(quiet)).toContain("bg-ground");
+    expect(currentTag(quiet)).not.toContain("bg-tint");
+  });
+
   it("is hidden from assistive tech without a label", () => {
     const root = rootTag(renderToStaticMarkup(<AppFramePreview ground="tint" mode="light" />));
     expect(root).toContain('aria-hidden="true"');
