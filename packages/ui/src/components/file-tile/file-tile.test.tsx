@@ -7,7 +7,6 @@ import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
-import { FileTileMarksContext, nextFrameInset } from "./file-tile-marks";
 import { pictureFillsWell } from "./file-tile-shape";
 
 const stop = () => {};
@@ -269,28 +268,41 @@ describe("a file's picture in a tile", () => {
     expect(wellTagOf(failed)).toContain("group/well");
   });
 
-  it("puts the marks on the area's corners unless the board asks for the picture's", () => {
-    const tile = (
+  it("places the marks by the picture's frame, and by the well until one is measured", () => {
+    const html = renderToStaticMarkup(
       <FileTile
         name="hero.webp"
         src="/hero.webp"
         status="uploading"
         progress={0.4}
         onCancel={stop}
-      />
+      />,
     );
-    for (const marks of ["area", "picture"] as const) {
-      const html = renderToStaticMarkup(
-        <FileTileMarksContext value={marks}>{tile}</FileTileMarksContext>,
-      );
-      // Nothing is measured on the server, and a tile that is not asked never measures: the
-      // marks stand 8px in from the area's corners, where they always stood.
-      expect(wellTagOf(html), marks).not.toContain("--frame-");
-      expect(html, marks).toContain("top-[calc(var(--frame-y,0px)+0.5rem)]");
-      expect(html, marks).toContain("left-[calc(var(--frame-x,0px)+0.5rem)]");
-      expect(html, marks).toContain("inset-x-[calc(var(--frame-x,0px)+0.5rem)]");
-      expect(html, marks).toContain("bottom-[calc(var(--frame-y,0px)+0.5rem)]");
-    }
+    // Nothing is measured on the server: the picture writes the two properties itself once it
+    // has loaded, and until then every place falls back to the well's corners (`0px`).
+    expect(wellTagOf(html)).not.toContain("style=");
+    expect(html).toContain("top-[calc(var(--frame-y,0px)+0.5rem)]");
+    expect(html).toContain("left-[calc(var(--mark-x)+0.5rem)]");
+    expect(html).toContain("inset-x-[calc(var(--frame-x,0px)+0.5rem)]");
+    expect(html).toContain("bottom-[calc(var(--frame-y,0px)+0.5rem)]");
+  });
+
+  it("keeps the mark and the cancel key a finger's target apart on a narrow frame", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="ofen.jpg" src="/ofen.jpg" status="uploading" onCancel={stop} />,
+    );
+    // Both stand `--mark-x` in, which is the frame's inset but never more than leaves their
+    // middles 2.75rem apart: the well's width less 2.75rem, less twice the 0.5rem and the half
+    // mark from an edge to a middle, halved. Never less than nothing, on a well narrower still.
+    expect(wellTagOf(html)).toContain(
+      "[--mark-x:max(0px,min(var(--frame-x,0px),calc((100%_-_3.75rem_-_var(--check-size))_/_2)))]",
+    );
+    const cancel = /<span[^>]*class="([^"]*)"[^>]*><button[^>]*data-slot="file-tile-cancel"/.exec(
+      html,
+    )?.[1];
+    expect(cancel).toContain("right-[calc(var(--mark-x)+0.5rem+var(--check-size)/2-0.75rem)]");
+    // The bar has no target and spans the frame itself.
+    expect(html).not.toContain("inset-x-[calc(var(--mark-x)");
   });
 
   it("shows a reason that does not fit in its tooltip, never in a `title`", () => {
@@ -310,21 +322,6 @@ describe("a file's picture in a tile", () => {
     );
     expect(html).toContain("Die Verbindung wurde unterbrochen.");
     expect(html).not.toMatch(/line-clamp-\d/);
-  });
-});
-
-describe("how far a picture's frame stands in from its well", () => {
-  it("keeps the inset it had while nothing changed, so the tile is not rendered again", () => {
-    const was = { x: 0, y: 16 };
-    expect(nextFrameInset(was, { x: 0, y: 16 })).toBe(was);
-    expect(nextFrameInset(null, null)).toBeNull();
-  });
-
-  it("takes a new inset, a first one, and none", () => {
-    const next = { x: 37, y: 0 };
-    expect(nextFrameInset({ x: 0, y: 16 }, next)).toBe(next);
-    expect(nextFrameInset(null, next)).toBe(next);
-    expect(nextFrameInset(next, null)).toBeNull();
   });
 });
 

@@ -4,11 +4,9 @@ import { Alert02Icon } from "@hugeicons/core-free-icons";
 import { cva } from "class-variance-authority";
 import {
   type ComponentProps,
-  type CSSProperties,
   type ReactNode,
   useContext,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
 } from "react";
@@ -28,7 +26,6 @@ import { CloseGlyph, TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { FileTileMarksContext, type FrameInset, nextFrameInset } from "./file-tile-marks";
 import {
   fileTileMeta,
   fileTileName,
@@ -206,14 +203,25 @@ const failureEdge =
   "rounded-[inherit] group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring group-has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]/well:inset-ring-hairline";
 
 /**
- * Where the marks stand: 8px in from the corners of the picture area, or of the picture's own
- * frame where the tile is told how far that stands in (`--frame-x`, `--frame-y`, see
- * `FileTileMarksContext`). The cancel key's middle lies on the mark's middle, across from it.
+ * Where the upload bar, the cancel key and the selection mark stand: 8px in from the corners of
+ * the picture's own frame (Justin, 2026-12-15, over the corners of the picture area, where a wide
+ * photo's bar lay on the tile's bare surface under it and an upright photo's mark beside it).
+ * The picture says how far its frame stands in from the well (`--frame-x`, `--frame-y`, written
+ * by `Picture`); without them (no picture, a small one, one still loading) the well is the
+ * frame and the marks stand on its corners. The cancel key's middle lies on the mark's middle,
+ * across from it.
+ *
+ * The mark and the key never come closer than their finger targets allow: on a narrow frame (an
+ * upright photo in an 8rem tile) both stop where their middles are 44px apart (`--mark-x`), a
+ * few pixels nearer the frame's edges than 8px, so a press meant for one never reaches the
+ * other. The percentage is the well's width, wherever the property is used.
  */
+const markInset =
+  "[--mark-x:max(0px,min(var(--frame-x,0px),calc((100%_-_3.75rem_-_var(--check-size))_/_2)))]";
 const markPlace =
-  "absolute top-[calc(var(--frame-y,0px)+0.5rem)] left-[calc(var(--frame-x,0px)+0.5rem)]";
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem)] left-[calc(var(--mark-x)+0.5rem)]";
 const cancelPlace =
-  "absolute top-[calc(var(--frame-y,0px)+0.5rem+var(--check-size)/2-0.75rem)] right-[calc(var(--frame-x,0px)+0.5rem+var(--check-size)/2-0.75rem)] flex";
+  "absolute top-[calc(var(--frame-y,0px)+0.5rem+var(--check-size)/2-0.75rem)] right-[calc(var(--mark-x)+0.5rem+var(--check-size)/2-0.75rem)] flex";
 const barPlace =
   "absolute inset-x-[calc(var(--frame-x,0px)+0.5rem)] bottom-[calc(var(--frame-y,0px)+0.5rem)]";
 
@@ -294,17 +302,10 @@ function Picture({
   src,
   kind,
   seeThrough,
-  onFrame,
 }: {
   src: string;
   kind: FileSymbolKind;
   seeThrough: boolean;
-  /**
-   * Told how far the picture's frame stands in from the well's edges, once it has loaded and
-   * whenever the well changes size; `null` while it is no frame of its own (loading, failed,
-   * small, gone). Must keep its identity from render to render.
-   */
-  onFrame?: (inset: FrameInset | null) => void;
 }) {
   const picture = useRef<HTMLImageElement>(null);
   const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
@@ -327,7 +328,10 @@ function Picture({
       setState(element.naturalWidth > 0 ? "loaded" : "failed");
     }
   }, [src]);
-  // A grid that is narrowed or widened can make a picture fill its well, or no longer.
+  // A grid that is narrowed or widened can make a picture fill its well, or no longer, and
+  // moves the picture's frame in its well. Where the frame stands is written on the well as two
+  // custom properties, which the marks are placed by (`markPlace`): straight to the element, so
+  // a grid that is resized lays its marks out again and renders nothing.
   const loaded = state === "loaded";
   useLayoutEffect(() => {
     const element = picture.current;
@@ -336,19 +340,19 @@ function Picture({
     const measure = () => {
       const inFullWell = smallInWell(element);
       setSmall(inFullWell);
-      // The picture stands in the well's middle, so its frame is as far in at both ends.
-      onFrame?.(inFullWell ? null : { x: element.offsetLeft, y: element.offsetTop });
+      writeFrame(well, inFullWell ? null : element);
     };
-    // Before the first paint of the loaded picture, so marks on its frame never start on the
-    // well's corners; the observer answers a frame later.
+    // Before the loaded picture is first painted, so the marks are on its frame in the frame it
+    // starts to fade in; the observer answers only after that paint.
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(well);
     return () => {
       observer.disconnect();
-      onFrame?.(null);
+      // Loading again, failed or gone: the well is the frame once more.
+      writeFrame(well, null);
     };
-  }, [loaded, onFrame]);
+  }, [loaded]);
   if (state === "failed") return <PreviewSymbol kind={kind} />;
   return (
     <img
@@ -388,6 +392,24 @@ function smallInWell(element: HTMLImageElement): boolean {
     { width: element.naturalWidth, height: element.naturalHeight },
     { width: well.clientWidth, height: well.clientHeight },
   );
+}
+
+/**
+ * Writes on the well how far a picture's frame stands in from its left and top edges, in whole
+ * CSS pixels, or takes that away where the well itself is the frame (`null`). The picture
+ * stands in the well's middle, so its frame is as far in at the other two edges. Only a changed
+ * value is written, so a resize that moves nothing touches no style.
+ */
+function writeFrame(well: HTMLElement, picture: HTMLImageElement | null): void {
+  const next = picture ? { x: `${picture.offsetLeft}px`, y: `${picture.offsetTop}px` } : null;
+  for (const [name, value] of [
+    ["--frame-x", next?.x ?? ""],
+    ["--frame-y", next?.y ?? ""],
+  ] as const) {
+    if (well.style.getPropertyValue(name) === value) continue;
+    if (value === "") well.style.removeProperty(name);
+    else well.style.setProperty(name, value);
+  }
 }
 
 /** The kind's symbol, large, where there is no picture. */
@@ -485,16 +507,6 @@ export function FileTile({
   }
   const failed = status === "error";
   const uploading = status === "uploading";
-
-  // How far the picture's frame stands in from the well, kept only where the marks follow it
-  // (`FileTileMarksContext`): everywhere else the picture is not asked and the tile is not
-  // rendered again for it.
-  const marksOnPicture = useContext(FileTileMarksContext) === "picture";
-  const [frame, setFrame] = useReducer(nextFrameInset, null);
-  const frameStyle: CSSProperties | undefined =
-    marksOnPicture && frame
-      ? ({ "--frame-x": `${frame.x}px`, "--frame-y": `${frame.y}px` } as CSSProperties)
-      : undefined;
 
   // A key pressed while it has the focus ends the state it belongs to: once the state has moved
   // on, the key that comes in its place takes the focus (stopped and failed: the retry key;
@@ -608,23 +620,21 @@ export function FileTile({
       <>
         <div
           data-slot="file-tile-preview"
-          style={frameStyle ? { ...ratioStyle, ...frameStyle } : ratioStyle}
+          // `Picture` writes `--frame-x` and `--frame-y` here itself; this style never names them,
+          // so React leaves them alone.
+          style={ratioStyle}
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,
             // Its edge: a hairline drawn inside it, over what it holds.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
             pictureFrames,
+            markInset,
           )}
         >
           {preview ??
             (src !== undefined ? (
-              <Picture
-                src={src}
-                kind={kind}
-                seeThrough={mayBeTransparent({ name, type })}
-                onFrame={marksOnPicture ? setFrame : undefined}
-              />
+              <Picture src={src} kind={kind} seeThrough={mayBeTransparent({ name, type })} />
             ) : (
               <PreviewSymbol kind={kind} />
             ))}
