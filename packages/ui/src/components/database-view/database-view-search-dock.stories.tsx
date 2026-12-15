@@ -220,8 +220,12 @@ export const PictureRows: Story = {
     const labelStart = (row: HTMLElement) => row.children[1]!.getBoundingClientRect().left;
     for (const row of pictured) {
       const picture = row.querySelector<HTMLElement>('[data-slot="file-thumb"]')!;
-      await expect(picture.getBoundingClientRect().height).toBe(24);
-      await expect(row.getBoundingClientRect().height).toBe(plain.getBoundingClientRect().height);
+      // The dock may still be settling from its rise: compare to a hundredth of a pixel.
+      await expect(picture.getBoundingClientRect().height).toBeCloseTo(24, 2);
+      await expect(row.getBoundingClientRect().height).toBeCloseTo(
+        plain.getBoundingClientRect().height,
+        2,
+      );
       await expect(Math.abs(labelStart(row) - labelStart(plain))).toBeLessThanOrEqual(0.5);
     }
   },
