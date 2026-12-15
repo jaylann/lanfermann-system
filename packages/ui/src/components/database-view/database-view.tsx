@@ -16,6 +16,9 @@ import { useLocale } from "@/locale/locale";
 import {
   allAbilities,
   type DatabaseDraft,
+  type DatabaseSearchDock,
+  DatabaseSearchDockContext,
+  type DatabaseSearchDockPart,
   DatabaseViewContext,
   type DatabaseViewLook,
   type DatabaseViewState,
@@ -137,6 +140,10 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  *     <DatabaseViewContent />
  *     <DatabaseViewSelectionBar />
  *   </DatabaseView>
+ *
+ * For a long list, search in a dock at the foot instead (F or `/` raises it from anywhere):
+ * `DatabaseViewSearchKey` where `DatabaseViewSearch` stood, and `DatabaseViewSearchDock` with
+ * the bar in a `DockStack` (`position="sticky"`).
  *
  * The page keeps the records: it sets what `onItemsChange` hands it and saves the change, whose
  * neighbours (`place.after`, `place.before`) give a server what it needs for a rank. Name the
@@ -352,6 +359,19 @@ export function DatabaseView({
     [queryProp, onQueryChange],
   );
 
+  // The search dock, where the page put one: the toolbar's key and chip reach it here.
+  const [dock, setDock] = useState<DatabaseSearchDock | null>(null);
+  // Counted, not flagged: a page may hold two keys (one per breakpoint) and drop one.
+  const [parts, setParts] = useState({ key: 0, chips: 0 });
+  const attach = useCallback((part: DatabaseSearchDockPart) => {
+    setParts((now) => ({ ...now, [part]: now[part] + 1 }));
+    return () => setParts((now) => ({ ...now, [part]: now[part] - 1 }));
+  }, []);
+  const dockHost = useMemo(
+    () => ({ dock, setDock, keyed: parts.key > 0, chipped: parts.chips > 0, attach }),
+    [dock, parts, attach],
+  );
+
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not
   // rebuild the state on every render.
@@ -441,7 +461,7 @@ export function DatabaseView({
         className={cn("group/database flex min-w-0 flex-col gap-3", className)}
         {...props}
       >
-        {children}
+        <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">
           {said}
         </span>

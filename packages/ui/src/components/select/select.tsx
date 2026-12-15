@@ -10,10 +10,10 @@ import {
   buttonGroupKeyVariants,
 } from "@/components/button-group/button-group-variants";
 import { useGround, useGroundMode } from "@/components/ground/ground";
-import { Icon, type IconSvgElement } from "@/components/icon/icon";
-import { drawn } from "@/internal/drawn";
+import type { IconSvgElement } from "@/components/icon/icon";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
+import { pictureColumn, Pictures } from "@/internal/list-pictures";
 import {
   listGroupLabel,
   listItem,
@@ -80,17 +80,6 @@ const MultipleContext = createContext(false);
 /** How many pictures wide the column before the labels is: the most any option carries. */
 const ColumnContext = createContext(0);
 
-/** An option's marks as a list: several given as an array, one, or none. */
-function marksOf(mark: ReactNode): readonly ReactNode[] {
-  if (Array.isArray(mark)) return (mark as readonly ReactNode[]).filter((entry) => drawn(entry));
-  return drawn(mark) ? [mark] : [];
-}
-
-/** How many pictures stand before an option's label: its marks, else its icon. */
-function pictureCount(mark: ReactNode, icon: IconSvgElement | undefined): number {
-  return marksOf(mark).length || (icon ? 1 : 0);
-}
-
 function isGroup(item: object): item is SelectOptionGroup<unknown> {
   return "items" in item && Array.isArray(item.items);
 }
@@ -130,10 +119,7 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
   ...props
 }: SelectProps<Value, Multiple>) {
   const options = useMemo(() => flattenOptions(items), [items]);
-  const column = useMemo(
-    () => Math.max(0, ...(options ?? []).map((option) => pictureCount(option.mark, option.icon))),
-    [options],
-  );
+  const column = useMemo(() => pictureColumn(options ?? []), [options]);
   return (
     <OptionsContext value={options}>
       <ItemsContext value={items}>
@@ -148,57 +134,6 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
 }
 
 const iconSize = { sm: 14, md: 16, lg: 16 } as const;
-
-/** The space between two pictures of one option, in px. */
-const pictureGap = 2;
-
-/**
- * The column before a label: the option's marks, each in a square of `size`, or its icon. It is
- * at least as wide as `column` pictures, so the label of an option with fewer starts in the same
- * line as the others. Nothing where no option carries a picture.
- */
-function Pictures({
-  mark,
-  icon,
-  column,
-  size,
-  slot,
-  className,
-}: {
-  mark: ReactNode;
-  icon: IconSvgElement | undefined;
-  /** The most pictures any option of the select carries. */
-  column: number;
-  /** The side of one picture's square, in px: the icon's size. */
-  size: number;
-  slot: string;
-  /** For the icon's colour; a mark keeps its own. */
-  className?: string;
-}) {
-  const marks = marksOf(mark);
-  const count = Math.max(column, pictureCount(mark, icon));
-  if (count === 0) return null;
-  return (
-    <span
-      data-slot={slot}
-      aria-hidden
-      className="flex shrink-0 items-center"
-      style={{ gap: pictureGap, minWidth: count * size + (count - 1) * pictureGap }}
-    >
-      {marks.length > 0
-        ? marks.map((picture, index) => (
-            <span
-              key={index}
-              className="flex shrink-0 items-center justify-center"
-              style={{ width: size, height: size }}
-            >
-              {picture}
-            </span>
-          ))
-        : icon && <Icon icon={icon} size={size} className={className} />}
-    </span>
-  );
-}
 
 /** A value without a matching option still shows, if it is text. */
 function plainLabel(value: unknown): ReactNode {
