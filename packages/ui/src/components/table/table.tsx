@@ -239,8 +239,9 @@ export type TableBodyProps = ComponentProps<"tbody"> & {
   /**
    * Rows come and go while the table is read (a file browser's list, a queue): a row that joins
    * fades in and the rows below glide aside; one that is taken away fades and the rest glide up
-   * into its place. What is there on load stands still. Give every row a `key` that stays its
-   * own. Off by default, since it needs script; without it the body is plain markup. A live
+   * into its place, while the table keeps its height (and the card it stands in its edge), so
+   * none is cut on its way; then it closes on `settle` and what stands below moves up. What is
+   * there on load stands still. Give every row a `key` that stays its own. Off by default, since it needs script; without it the body is plain markup. A live
    * body takes no `TableFooter`: the footer would move at once while the rows still glide. Its
    * lines stand one pixel higher than a plain body's, so the skeleton of a live list is a
    * `TableBody live` as well.

@@ -23,6 +23,7 @@ import { Link } from "@/components/link/link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/menu/menu";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
+import { Text as Paragraph } from "@/components/text/text";
 
 import {
   Table,
@@ -698,18 +699,50 @@ export const Stacked: Story = {
 
 const LIST = FILES.slice(0, 6).sort((a, b) => a.name.localeCompare(b.name, "de"));
 
-/** A folder's files as a list whose rows come and go: one is added, one is taken away. */
+/**
+ * A folder's files as a list whose rows come and go: one is added, one is taken away. With
+ * `more`, others can be taken away too: a second one in the middle, the last, or three at once.
+ * Without `card` the table stands under its heading on the page, opened by its rule.
+ */
 function ChangingFiles({
   bodyRef,
   onRowTransitionEnd,
+  more = false,
+  card = true,
 }: {
   bodyRef?: Ref<HTMLTableSectionElement>;
   onRowTransitionEnd?: TransitionEventHandler<HTMLTableRowElement>;
+  more?: boolean;
+  card?: boolean;
 }) {
   const [files, setFiles] = useState(LIST);
+  const remove = (...ids: string[]) => setFiles((all) => all.filter(({ id }) => !ids.includes(id)));
+  const table = (
+    <Table aria-labelledby="dateien-liste">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-full">Name</TableHead>
+          <TableHead numeric>Größe und Stand</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody live ref={bodyRef}>
+        {files.map((file) => (
+          <TableRow key={file.id} onTransitionEnd={onRowTransitionEnd}>
+            <TableCell className="w-full max-w-0">
+              <span className="flex min-w-0 items-center gap-2 font-medium text-fg">
+                <FileKindSymbol kind={kindOf(file)} size={14} className="shrink-0 text-fg-muted" />
+                <MiddleTruncate text={file.name} />
+              </span>
+            </TableCell>
+            <TableCell numeric>{file.meta}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
   return (
     <div className="flex w-full max-w-2xl flex-col gap-4">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           data-step="add"
@@ -723,47 +756,58 @@ function ChangingFiles({
         >
           Hochladen
         </Button>
-        <Button
-          size="sm"
-          variant="quiet"
-          data-step="remove"
-          onClick={() => setFiles((all) => all.filter(({ id }) => id !== "badge"))}
-        >
+        <Button size="sm" variant="quiet" data-step="remove" onClick={() => remove("badge")}>
           badge_neu.webp löschen
         </Button>
+        {more && (
+          <>
+            <Button
+              size="sm"
+              variant="quiet"
+              data-step="remove-second"
+              onClick={() => remove("hero")}
+            >
+              hero.webp löschen
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              data-step="remove-last"
+              onClick={() => remove("thumbnail")}
+            >
+              thumbnail.webp löschen
+            </Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              data-step="remove-images"
+              onClick={() => remove("badge", "hero", "thumbnail")}
+            >
+              Alle Bilder löschen
+            </Button>
+          </>
+        )}
       </div>
-      <Card>
-        <CardBar>
+      {card ? (
+        <Card>
+          <CardBar>
+            <Heading level={2} size="label" id="dateien-liste">
+              Dateien
+            </Heading>
+          </CardBar>
+          {table}
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-3">
           <Heading level={2} size="label" id="dateien-liste">
             Dateien
           </Heading>
-        </CardBar>
-        <Table aria-labelledby="dateien-liste">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-full">Name</TableHead>
-              <TableHead numeric>Größe und Stand</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody live ref={bodyRef}>
-            {files.map((file) => (
-              <TableRow key={file.id} onTransitionEnd={onRowTransitionEnd}>
-                <TableCell className="w-full max-w-0">
-                  <span className="flex min-w-0 items-center gap-2 font-medium text-fg">
-                    <FileKindSymbol
-                      kind={kindOf(file)}
-                      size={14}
-                      className="shrink-0 text-fg-muted"
-                    />
-                    <MiddleTruncate text={file.name} />
-                  </span>
-                </TableCell>
-                <TableCell numeric>{file.meta}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+          {table}
+        </div>
+      )}
+      <Paragraph size="sm" tone="muted" data-below="">
+        Gelöschte Dateien bleiben 30 Tage im Papierkorb.
+      </Paragraph>
     </div>
   );
 }
@@ -771,7 +815,8 @@ function ChangingFiles({
 /**
  * Rows that come and go while the table is read (`TableBody live`): what is there on load
  * stands still; a row that joins fades in at its place and the rows below glide down; one that
- * is taken away fades and the rows below glide up into its place.
+ * is taken away fades and the rows below glide up into its place, while the card keeps its
+ * height. Once they have arrived the card closes on `settle`, and the line under it moves up.
  */
 export const Live: Story = {
   parameters: {
@@ -784,6 +829,58 @@ export const Live: Story = {
     },
   },
   render: () => <ChangingFiles />,
+};
+
+/**
+ * Rows taken away in every order the card has to keep up with: the last one (nothing glides, the
+ * card closes at once), three at once, a second one while the card still holds the room of the
+ * first or is closing it, and a row that joins while it closes and takes the room.
+ */
+export const LiveTakenAway: Story = {
+  name: "Live, rows taken away",
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 560 },
+      motion: [
+        { name: "last", click: '[data-step="remove-last"]', frames: 8 },
+        { name: "several", click: '[data-step="remove-images"]', frames: 10 },
+        {
+          name: "second while held",
+          click: '[data-step="remove"]',
+          then: { click: '[data-step="remove-second"]', at: 400 },
+          frames: 12,
+        },
+        {
+          name: "second while closing",
+          click: '[data-step="remove"]',
+          then: { click: '[data-step="remove-second"]', at: 600 },
+          frames: 12,
+        },
+        {
+          name: "join while closing",
+          click: '[data-step="remove"]',
+          then: { click: '[data-step="add"]', at: 560 },
+          frames: 12,
+        },
+      ],
+    },
+  },
+  render: () => <ChangingFiles more />,
+};
+
+/**
+ * A live table outside a card, opened by its rule: the region it scrolls in keeps its height
+ * while the rows glide up, as a card does, and the line under the last row glides with it.
+ */
+export const LiveOutsideCard: Story = {
+  name: "Live, outside a card",
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 520 },
+      motion: [{ name: "leave", click: '[data-step="remove"]', frames: 10 }],
+    },
+  },
+  render: () => <ChangingFiles card={false} />,
 };
 
 /**
@@ -815,8 +912,22 @@ export const LiveWithRef: Story = {
     });
 
     await step("A row is taken away: the rows below glide up into its place", async () => {
+      const card = canvasElement.querySelector<HTMLElement>('[data-slot="table-container"]')!;
+      const height = card.getBoundingClientRect().height;
+      // Measured in the task that takes the faded row out, before anything is drawn: the card
+      // keeps its height while the rows below glide up.
+      const held: number[] = [];
+      const watch = new MutationObserver(() => held.push(card.getBoundingClientRect().height));
+      watch.observe(body, { childList: true });
       await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-step="remove"]')!);
+      await waitFor(() => expect(held.length).toBeGreaterThan(0), { timeout: 3000 });
+      watch.disconnect();
+      await expect(Math.abs((held[0] ?? 0) - height)).toBeLessThan(0.5);
       await waitFor(() => expect(gliding().length).toBeGreaterThan(0), { timeout: 3000 });
+      // Once they have arrived, the card closes up to the rows that are left.
+      await waitFor(() => expect(card.getBoundingClientRect().height).toBeLessThan(height - 20), {
+        timeout: 3000,
+      });
     });
 
     await step("A row's own handler hears its transitions", async () => {
