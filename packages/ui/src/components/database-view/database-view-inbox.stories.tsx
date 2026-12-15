@@ -107,7 +107,7 @@ const message = (
   id,
   title,
   unread,
-  values: { quelle: source, betreff: subject, eingang: date, fotos: PHOTOS[id] },
+  values: { quelle: source, betreff: subject, eingang: date, fotos: PHOTOS[id] ?? null },
 });
 
 const MESSAGES: DatabaseItem[] = [
