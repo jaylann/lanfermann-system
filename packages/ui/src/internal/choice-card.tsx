@@ -80,11 +80,77 @@ export const choiceControl = [
   "forced-colors:[outline-offset:-1px] forced-colors:[outline:1px_solid_ButtonBorder]",
 ].join(" ");
 
+/**
+ * Worn over `choiceCard` by a card whose symbol is its watermark and which draws no control.
+ * It sets how strong the watermark is and how far it has moved, as custom properties the
+ * symbol reads: a base that the choice raises, and a little more under the pointer, so the two
+ * never fight over one value. The move is half the enter offset, which is zero under reduced
+ * motion. Chosen, a wash of the accent fades in over the face (`after`, under the words).
+ */
+export const choiceCardWatermark = [
+  // As tall as two lines of its sentence at least: a card with one line would cut the symbol
+  // to a strip.
+  "min-h-24",
+  "[--watermark-base:0.1] [--watermark-more:0] [--watermark-shift:0px]",
+  "has-[[data-slot=choice-control][data-checked]:not([data-disabled])]:[--watermark-base:0.22]",
+  "not-has-[[data-slot=choice-control][data-disabled]]:hover:[--watermark-more:0.06]",
+  "not-has-[[data-slot=choice-control][data-disabled]]:hover:[--watermark-shift:calc(var(--motion-enter-offset)/2)]",
+  "after:pointer-events-none after:absolute after:inset-0 after:-z-1 after:rounded-[inherit] after:bg-accent after:opacity-0",
+  "after:transition-opacity after:spring-leave",
+  "has-[[data-slot=choice-control][data-checked]:not([data-disabled])]:after:opacity-8 has-[[data-slot=choice-control][data-checked]]:after:spring-settle",
+].join(" ");
+
+/**
+ * The control of a watermark card that shows nothing: it keeps its role, its name, the keys and
+ * the focus (which the card shows), and takes no room. Unseen, so the ring `outline-hidden`
+ * leaves in forced colours is unseen with it.
+ */
+export const choiceControlUnseen =
+  "pointer-events-none absolute top-4 left-4 size-px opacity-0 outline-hidden";
+
+type ChoiceCardWatermarkProps = {
+  /** The slot name of the card: "radio-card". */
+  slot: string;
+  icon: IconSvgElement;
+};
+
+/**
+ * A card's symbol as its watermark: 80px in the bottom corner at the card's end, a fifth of it
+ * past the card's edge and cut by the card's own corner, faint in the colour of quiet text.
+ * Chosen, it takes the accent and more strength. It lies under the words and is no part of
+ * what the card says: the symbol is said once, small, before the title.
+ */
+export function ChoiceCardWatermark({ slot, icon }: ChoiceCardWatermarkProps) {
+  return (
+    <span
+      data-slot={`${slot}-watermark`}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-[inherit]"
+    >
+      <Icon
+        icon={icon}
+        size={80}
+        // Finer than an icon of this size would be drawn: a watermark is a tint, not a drawing.
+        stroke={4.4}
+        className={cn(
+          "absolute -right-4 -bottom-4 text-fg-muted opacity-[calc(var(--watermark-base)+var(--watermark-more))]",
+          "[translate:calc(var(--watermark-shift)*-1)_calc(var(--watermark-shift)*-1)]",
+          "transition-[opacity,translate,color] spring-settle group-hover/card:spring-snap",
+          "group-has-[[data-checked]:not([data-disabled])]/card:text-accent",
+          "group-has-[[data-disabled]]/card:text-on-disabled",
+        )}
+      />
+    </span>
+  );
+}
+
 type ChoiceCardBodyProps = ChoiceCardText & {
   /** The slot name of the card, for the parts' own slots: "radio-card". */
   slot: string;
   titleId: string;
   descriptionId: string;
+  /** Set on a watermark card: its sentence then keeps clear of the symbol in the corner. */
+  watermark?: boolean;
 };
 
 /** The words of the card, beside its control. */
@@ -96,6 +162,7 @@ export function ChoiceCardBody({
   description,
   detail,
   icon,
+  watermark,
   children,
 }: ChoiceCardBodyProps) {
   return (
@@ -107,6 +174,7 @@ export function ChoiceCardBody({
           className={cn(
             "flex min-w-0 items-center gap-2 text-control font-medium text-fg",
             "group-has-[[data-disabled]]/card:text-on-disabled",
+            watermark && "group-has-[[data-checked]]/card:font-semibold",
           )}
         >
           {icon && <Icon icon={icon} size={16} className="shrink-0 text-fg-muted" />}
@@ -125,7 +193,13 @@ export function ChoiceCardBody({
         <span
           id={descriptionId}
           data-slot={`${slot}-description`}
-          className="text-sm text-pretty text-fg-muted group-has-[[data-disabled]]/card:text-on-disabled"
+          className={cn(
+            "text-sm text-pretty text-fg-muted group-has-[[data-disabled]]/card:text-on-disabled",
+            // Its lines end before the watermark's corner (the symbol reaches 48px into the
+            // words' box), so none runs under it: quiet text over a stroke of the symbol is
+            // below 4.5:1 (tokens.test.ts).
+            watermark && "pe-12",
+          )}
         >
           {description}
         </span>

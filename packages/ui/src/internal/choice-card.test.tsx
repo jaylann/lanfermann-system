@@ -1,3 +1,4 @@
+import { Mail01Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +11,39 @@ const edge = [
   "forced-colors:[outline:1px_solid_ButtonBorder]",
   "forced-colors:[outline-offset:-1px]",
 ];
+
+describe("a watermark card", () => {
+  const html = renderToStaticMarkup(
+    <CheckboxCard
+      variant="watermark"
+      icon={Mail01Icon}
+      title="Per E-Mail"
+      description="Jede Meldung einzeln."
+    />,
+  );
+  const tag = (slot: string) =>
+    new RegExp(`<[a-z]+[^>]*data-slot="${slot}"[^>]*>`).exec(html)?.[0] ?? "";
+
+  it("is still a checkbox, named by its title and described by its sentence", () => {
+    const control = tag("choice-control");
+    expect(control).toContain('role="checkbox"');
+    const [name, description] = [
+      /aria-labelledby="([^"]*)"/.exec(control)?.[1],
+      /aria-describedby="([^"]*)"/.exec(control)?.[1],
+    ];
+    expect(tag("checkbox-card-title")).toContain(`id="${name}"`);
+    expect(tag("checkbox-card-description")).toContain(`id="${description}"`);
+  });
+
+  it("draws no socket", () => {
+    expect(tag("choice-control")).not.toContain("depth-socket");
+    expect(html).not.toContain('data-slot="checkbox-card-indicator"');
+  });
+
+  it("keeps its symbol out of what it says", () => {
+    expect(tag("checkbox-card-watermark")).toContain('aria-hidden="true"');
+  });
+});
 
 describe("the control of a choice card in forced colours", () => {
   it("wears the socket's edge, not the ring `outline-hidden` leaves there", () => {
