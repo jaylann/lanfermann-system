@@ -1614,3 +1614,29 @@ export const TitleLanguageBoard: Story = {
     });
   },
 };
+
+/** The same in a table: the title cell carries it, and the row is named by it. */
+export const TitleLanguageTable: Story = {
+  decorators: [inEnglish],
+  render: () => <Demo view="tabelle" items={MIXED_LANGUAGES} />,
+  play: async ({ canvas, userEvent, step }) => {
+    const rowOf = (name: string) => canvas.getByRole("row", { name });
+    await step("a German row is named by its title cell's text, which is German", async () => {
+      const german = rowOf("Treppe ölen und zwei Stufen tauschen");
+      await expect(titleOf(german)).toHaveAttribute("lang", "de");
+      await expect(titleOf(german).closest('[role="gridcell"]')).not.toHaveAttribute("lang");
+      await expect(german).not.toHaveAttribute("aria-label");
+    });
+    await step("a title without a language of its own has no lang", async () => {
+      await expect(titleOf(rowOf("Oak dining table, 2.40 m"))).not.toHaveAttribute("lang");
+    });
+    await step("renamed, the field carries it", async () => {
+      const german = rowOf("Treppe ölen und zwei Stufen tauschen");
+      german.focus();
+      await userEvent.keyboard("{F2}");
+      await expect(await within(german).findByRole("textbox")).toHaveAttribute("lang", "de");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(titleOf(german)).toHaveAttribute("lang", "de"));
+    });
+  },
+};
