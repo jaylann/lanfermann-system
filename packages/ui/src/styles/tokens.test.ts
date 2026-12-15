@@ -356,6 +356,38 @@ describe("ground tokens", () => {
     });
   });
 
+  // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`
+  // over the trough: it reads at 4.5:1 and no darker than a segment's label at rest (the muted
+  // text), or it would stand out from the segments that can be chosen.
+  const segmentSource = readFileSync(
+    new URL("../components/segmented-control/segmented-control.tsx", import.meta.url),
+    "utf8",
+  );
+  it("draws a disabled segment from the text colour and the fade", () => {
+    expect(segmentSource).toContain("group-data-disabled:text-fg ");
+    expect(segmentSource).toContain("group-data-disabled:opacity-(--lf-segment-fade)");
+  });
+  it.each([...byScope.keys()])("a disabled segment's label reads at 4.5:1 on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const fade = Number(tokens.get("--lf-segment-fade"));
+    expect(fade).toBeGreaterThan(0);
+    expect(fade).toBeLessThan(1);
+    const [text, muted, trough] = [
+      resolve(tokens, "--lf-text")!,
+      resolve(tokens, "--lf-text-muted")!,
+      tokens.get("--lf-trough")!,
+    ];
+    const channels = (hex: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    const below = channels(trough);
+    const faded = `#${channels(text)
+      .map((channel, index) => Math.round(channel * fade + below[index]! * (1 - fade)))
+      .map((channel) => channel.toString(16).padStart(2, "0"))
+      .join("")}`;
+    expect(contrast(faded, trough)).toBeGreaterThanOrEqual(TEXT);
+    expect(contrast(faded, trough)).toBeLessThanOrEqual(contrast(muted, trough));
+  });
+
   // An option given no colour, or grey, keeps its word in the body text: no colour still reads
   // as no colour in a filled chip.
   it.each([...byScope.keys()])("default and gray chips keep the body text on %s", (scope) => {
