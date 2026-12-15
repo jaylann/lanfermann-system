@@ -170,12 +170,14 @@ const failureReason =
   "font-semibold text-pretty text-danger in-data-tight:sr-only [@container_(height<=7rem)]:inline";
 
 /**
- * A file's picture is its own frame (`Picture`): the well gives up its colour and edge to it and
- * holds it at the top, so no band of the well shows beside a tall picture or under a wide one.
- * A tile without a picture, one whose picture cannot be loaded, and a failure keep the well.
+ * A file's picture is its own frame (`Picture`): once it has loaded, the well gives up its colour
+ * and edge to it and holds it at the top, so no band of the well shows beside a tall picture or
+ * under a wide one. Until then (a lazy picture off screen, a slow network) the well stands as the
+ * picture's place. A tile without a picture, one whose picture cannot be loaded, and a failure
+ * keep the well.
  */
 const pictureFrames =
-  "has-data-[slot=file-tile-picture]:items-start has-data-[slot=file-tile-picture]:bg-transparent has-data-[slot=file-tile-picture]:after:hidden";
+  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]]:items-start has-[[data-slot=file-tile-picture][data-loaded]]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]]:after:hidden";
 
 /**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
@@ -288,8 +290,8 @@ function Picture({
       onLoad={() => setState("loaded")}
       onError={() => setState("failed")}
       className={cn(
-        // Sized by the picture (the well centres it and its aspect ratio gives `max-h-full` a
-        // height to resolve against), not stretched to the well.
+        // Sized by the picture (the well holds it at the top, centred across, and its aspect
+        // ratio gives `max-h-full` a height to resolve against), not stretched to the well.
         "h-auto max-h-full w-auto max-w-full opacity-0 transition-opacity spring-settle data-loaded:opacity-100",
         // The frame: the well's colour and corners, and its hairline drawn over the picture.
         "rounded-md bg-well outline-1 -outline-offset-1 outline-hairline",
@@ -322,7 +324,8 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * A file on its way shows its own picture with a bar across its foot, and with `onCancel` a small
  * x at the top right that stops it, which shows under the pointer, with the keyboard and on a
  * touch screen; once it has arrived the bar is seen full for a moment and fades. A file that
- * failed says why over its picture, with a key that tries again. The two keys fade where they
+ * failed says why over its picture, with a key that tries again (on a tile too small for both,
+ * the reason is said to assistive tech and shown under the pointer). The two keys fade where they
  * stand as the state changes, and a key pressed while it has the focus (from the keyboard, and
  * with a click where the browser focuses a button on a click) hands the focus to the other one
  * when it comes. Nothing changes the tile's size, so the grid never moves under a change of
@@ -438,7 +441,7 @@ export function FileTile({
     fit();
     // Text set before the font has loaded is wider; measure again once it has.
     let live = true;
-    void document.fonts.ready.then(() => {
+    void document.fonts?.ready.then(() => {
       if (live) fit();
     });
     const observer = new ResizeObserver(fit);
@@ -447,7 +450,7 @@ export function FileTile({
       live = false;
       observer.disconnect();
     };
-  }, [reasonShown, said.error, said.retry]);
+  }, [reasonShown, said.error, said.retry, messages, statusLabels?.error, retryLabel]);
 
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const words = { ...messages.fileTile.status, ...statusLabels };

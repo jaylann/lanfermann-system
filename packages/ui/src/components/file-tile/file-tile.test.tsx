@@ -221,20 +221,24 @@ describe("a file's picture in a tile", () => {
   const imgTagOf = (html: string) =>
     /<img[^>]*data-slot="file-tile-picture"[^>]*>/.exec(html)?.[0] ?? "";
 
-  it("is its own frame, and the well gives way to it", () => {
+  it("is its own frame, and the well gives way to it once it has loaded", () => {
     const html = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
     expect(imgTagOf(html)).toContain("rounded-md");
     expect(imgTagOf(html)).toContain("bg-well");
     expect(imgTagOf(html)).toContain("outline-hairline");
-    expect(wellTagOf(html)).toContain("has-data-[slot=file-tile-picture]:bg-transparent");
-    expect(wellTagOf(html)).toContain("has-data-[slot=file-tile-picture]:items-start");
+    // Before it loads the well stands as its place: the frame waits for `data-loaded`.
+    expect(imgTagOf(html)).not.toContain("data-loaded=");
+    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]]";
+    expect(wellTagOf(html)).toContain(`${loaded}:bg-transparent`);
+    expect(wellTagOf(html)).toContain(`${loaded}:items-start`);
+    expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]:");
   });
 
   it("leaves the whole well to a failure", () => {
     const html = renderToStaticMarkup(
       <FileTile name="hero.webp" src="/hero.webp" status="error" error="Abgebrochen." />,
     );
-    expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]");
+    expect(wellTagOf(html)).not.toContain("file-tile-picture]");
   });
 
   it("never cuts a failure's reason", () => {
