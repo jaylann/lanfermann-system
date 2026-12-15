@@ -704,7 +704,8 @@ const segmentText =
  * with opacity (Justin, 2026-12-15; `DESIGN.md`, "Disabled segment"). Beside segments at rest
  * in the muted colour, a label in the disabled colour looked like any other on the light
  * grounds, where the two are the same grey. The fade is set per ground so that the faded text
- * reads 4.5:1 on the trough and no darker than a label at rest (`tokens.test.ts` checks both).
+ * reads just over 3:1 on the trough (WCAG exempts disabled controls) and stays fainter than a
+ * label at rest (`tokens.test.ts` checks both).
  * In forced colours the label is `GrayText` at full strength instead, the system's colour for
  * what cannot be used.
  */

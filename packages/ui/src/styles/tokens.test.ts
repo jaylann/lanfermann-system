@@ -390,8 +390,9 @@ describe("ground tokens", () => {
   });
 
   // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`
-  // over the trough: it reads at 4.5:1 and no darker than a segment's label at rest (the muted
-  // text), or it would stand out from the segments that can be chosen.
+  // over the trough: it reads at 3:1 (WCAG exempts disabled controls; Justin, 2026-12-15) and no
+  // darker than a segment's label at rest (the muted text), or it would stand out from the
+  // segments that can be chosen. This pair alone has the lower floor.
   const segmentSource = readFileSync(
     new URL("../components/segmented-control/segmented-control.tsx", import.meta.url),
     "utf8",
@@ -400,7 +401,7 @@ describe("ground tokens", () => {
     expect(segmentSource).toContain("group-data-disabled:text-fg ");
     expect(segmentSource).toContain("group-data-disabled:opacity-(--lf-segment-fade)");
   });
-  it.each([...byScope.keys()])("a disabled segment's label reads at 4.5:1 on %s", (scope) => {
+  it.each([...byScope.keys()])("a disabled segment's label reads at 3:1 on %s", (scope) => {
     const tokens = byScope.get(scope)!;
     const fade = Number(tokens.get("--lf-segment-fade"));
     expect(fade).toBeGreaterThan(0);
@@ -417,7 +418,7 @@ describe("ground tokens", () => {
       .map((channel, index) => Math.round(channel * fade + below[index]! * (1 - fade)))
       .map((channel) => channel.toString(16).padStart(2, "0"))
       .join("")}`;
-    expect(contrast(faded, trough)).toBeGreaterThanOrEqual(TEXT);
+    expect(contrast(faded, trough)).toBeGreaterThanOrEqual(MARK);
     expect(contrast(faded, trough)).toBeLessThanOrEqual(contrast(muted, trough));
   });
 
