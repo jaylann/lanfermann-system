@@ -18,6 +18,7 @@ automatisch senden“ (switch), „Ton“ (`SelectField`, inline).
 | `states-row-paper.png` | `Components/Field` `Row` (the step settings card): rest, hover, focus, pressed |
 | `engines-chromium-webkit-firefox-field.png` | `Row phone` and `Row widths` in Chromium, WebKit and Firefox (the pinned Playwright container), paper |
 | `engines-chromium-webkit-firefox-selectfield.png` | `Inline`, `Inline phone`, `Inline narrow` of `Components/SelectField` in the three engines |
+| `long-word-and-nested-field.png` | Review round: a label of one long word in a card whose rows are 18rem wide, as the kit breaks it (`wrap-anywhere`), with soft hyphens in the copy, and with `lang="de"` plus `hyphens: auto` (not shipped, for comparison); and a field in a `Fieldset` inside a group, which keeps a plain row |
 | `raw/*.png` | The single captures the sheets are made of |
 
 What to see: before, at 20 and 24rem and at 390px the number field drops under its label while
