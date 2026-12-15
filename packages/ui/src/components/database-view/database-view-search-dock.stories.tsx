@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
@@ -106,6 +106,8 @@ type DemoProps = {
   records?: DatabaseItem[];
   /** Where a kept search is said (`DatabaseViewSearchDock`'s `keptSearch`). */
   keptSearch?: "pill" | "chip";
+  /** What opening a record does: the test's spy unless given. */
+  onOpen?: (id: string) => void;
 };
 
 /** A long list of jobs that searches in a dock, as a page would compose it. */
@@ -117,6 +119,7 @@ function Demo({
   thumb,
   records = LONG,
   keptSearch,
+  onOpen = opened,
 }: DemoProps) {
   const [items, setItems] = useState(records);
   return (
@@ -130,7 +133,7 @@ function Demo({
       views={LIST}
       defaultQuery={query}
       defaultSelected={selected}
-      onOpen={opened}
+      onOpen={onOpen}
     >
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
@@ -431,6 +434,12 @@ export const KeyboardFarDown: Story = {
       const active = document.activeElement as HTMLElement | null;
       await expect(active?.dataset.slot).toBe("database-view-row");
       await expect(inSight(active!)).toBe(true);
+      // Seen, not only within the window: nothing (the dock, its pill) lies over its middle.
+      const box = active!.getBoundingClientRect();
+      const top = Math.max(box.top, 0);
+      const bottom = Math.min(box.bottom, window.innerHeight);
+      const hit = document.elementFromPoint(box.left + box.width / 2, (top + bottom) / 2);
+      await expect(hit !== null && active!.contains(hit)).toBe(true);
     };
     // A search for „e“ keeps most of the list, so the page stays long while it is kept.
     const keepSearch = async () => {
@@ -473,6 +482,70 @@ export const KeyboardFarDown: Story = {
       await expectRecordInSight();
       await expect(Math.abs(window.scrollY - scrolled)).toBeLessThanOrEqual(1);
     });
+  },
+};
+
+/**
+ * A page's pane for an opened record, laid out before the view, that takes the focus as soon as
+ * it is drawn (in the same commit, before the dock's own effects run).
+ */
+function RecordPane({ record, onClose }: { record: DatabaseItem; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => close.current?.focus());
+  return (
+    <section aria-label={record.title} data-testid="record-pane" className="mb-4 flex gap-2">
+      <span className="text-control">{record.title}</span>
+      <button ref={close} type="button" onClick={onClose}>
+        Schließen
+      </button>
+    </section>
+  );
+}
+
+/** A page that opens a record in a pane of its own. */
+function OpenInPane() {
+  const [record, setRecord] = useState<DatabaseItem | null>(null);
+  return (
+    <>
+      {record && <RecordPane record={record} onClose={() => setRecord(null)} />}
+      <Demo onOpen={(id) => setRecord(LONG.find((item) => item.id === id) ?? null)} />
+    </>
+  );
+}
+
+/**
+ * As a test: a match opened from a dock raised from its pill opens the record in the page's
+ * pane, which takes the focus in the same commit; the dock does not take it back to its pill.
+ */
+export const OpenFromPill: Story = {
+  render: () => <OpenInPane />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+    const row = canvasElement.querySelector<HTMLElement>('[data-key="a1"]')!;
+    const pane = () => canvasElement.querySelector('[data-testid="record-pane"]');
+
+    await step("a search kept in the pill", async () => {
+      row.focus();
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.type(input, "tisch");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(canvasElement.querySelector(pillShown)).not.toBeNull());
+    });
+
+    await step(
+      "raised from the pill, a match opens in the pane, which keeps the focus",
+      async () => {
+        await userEvent.click(canvasElement.querySelector<HTMLElement>(pillFace)!);
+        await waitFor(() => expect(input).toHaveFocus());
+        await userEvent.keyboard("{ArrowDown}");
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(isOpen()).toBe(false));
+        await waitFor(() => expect(pane()).not.toBeNull());
+        await expect(pane()?.contains(document.activeElement)).toBe(true);
+      },
+    );
   },
 };
 

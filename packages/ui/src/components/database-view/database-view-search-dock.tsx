@@ -77,10 +77,29 @@ function inDock(box: HTMLElement | null, element: Element | null): boolean {
   return box?.closest('[data-slot="search-dock-place"]')?.contains(element) ?? false;
 }
 
-/** Whether `element`'s box stands in the window, at least in part. */
+/**
+ * Whether `element` can be seen: the part of its box left by the window and by every ancestor
+ * that clips it (a scrolling list, a board's column) is not empty, and at that part's middle the
+ * page shows the element itself, not a sticky bar, a dock or a popup laid over it.
+ */
 function inSight(element: Element): boolean {
   const box = element.getBoundingClientRect();
-  return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight;
+  let left = Math.max(box.left, 0);
+  let top = Math.max(box.top, 0);
+  let right = Math.min(box.right, window.innerWidth);
+  let bottom = Math.min(box.bottom, window.innerHeight);
+  for (let up = element.parentElement; up && up !== document.body; up = up.parentElement) {
+    const style = getComputedStyle(up);
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const clip = up.getBoundingClientRect();
+    left = Math.max(left, clip.left);
+    top = Math.max(top, clip.top);
+    right = Math.min(right, clip.right);
+    bottom = Math.min(bottom, clip.bottom);
+  }
+  if (right - left < 1 || bottom - top < 1) return false;
+  const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+  return hit !== null && element.contains(hit);
 }
 
 /**
@@ -251,10 +270,14 @@ export function DatabaseViewSearchDock({
   };
   // After every commit: each flag is asked once, by the commit that follows its setting. The
   // pill's cross also asks whether the search is cleared: a page that holds the query may refuse
-  // it, and the next words typed must not move the focus.
+  // it, and the next words typed must not move the focus. The focus is moved only while it is
+  // still the dock's (in its place, or let go to the page's body): a match opened into a dialog
+  // or a drawer that took it in the same commit keeps it.
   useLayoutEffect(() => {
-    const pillNow = toPill.current && !open;
-    const standNow = handOver.current || (afterClear.current && query.trim() === "");
+    const active = document.activeElement;
+    const ours = active === null || active === document.body || inDock(box.current, active);
+    const pillNow = ours && toPill.current && !open;
+    const standNow = ours && (handOver.current || (afterClear.current && query.trim() === ""));
     toPill.current = false;
     handOver.current = false;
     afterClear.current = false;
