@@ -99,11 +99,12 @@ const hideAt = (index: number, table: boolean) => {
 const subgrid = "col-span-full grid grid-cols-subgrid";
 
 /**
- * A table is a grid as Notion's: a light rule after the title and after every property (the
+ * A table is a grid as Notion's: a hairline after the title and after every property (the
  * header's included, so each column's rule runs from the header's top to the last row's line),
- * and one under the header and under every row. No rule before the first column.
+ * and one above and under the header and under every row, all of one strength: the quietest
+ * edge the kit has. No rule before the first column.
  */
-const tableRule = "self-stretch border-e border-line";
+const tableRule = "self-stretch border-e border-hairline";
 
 /**
  * A property's cell in a table: as high as its row, its chips on one line, cut where the column
@@ -432,7 +433,7 @@ function ListSkeleton({
       {table && (
         <span
           aria-hidden
-          className="flex min-h-(--control-md) items-center border-b border-line px-2 pointer-coarse:min-h-11"
+          className="flex min-h-(--control-md) items-center border-b border-hairline px-2 pointer-coarse:min-h-11"
         >
           <Skeleton className="w-16 text-sm" />
         </span>
@@ -523,7 +524,7 @@ function ListGroup({
           subgrid,
           "items-center bg-hover",
           table
-            ? "min-h-(--control-md) border-b border-line ps-2 pointer-coarse:min-h-11"
+            ? "min-h-(--control-md) border-b border-hairline ps-2 pointer-coarse:min-h-11"
             : "min-h-(--control-lg) rounded-md px-2",
         )}
       >
@@ -615,7 +616,7 @@ function ListGroup({
                   className={cn(
                     "flex w-full items-center px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                     table
-                      ? "h-(--control-md) border-b border-line pointer-coarse:h-11"
+                      ? "h-(--control-md) border-b border-hairline pointer-coarse:h-11"
                       : "h-8 rounded-md",
                   )}
                 >
@@ -716,7 +717,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
           table
             ? [
                 // One line on the control's height, a rule under it.
-                "min-h-(--control-md) border-b border-line pointer-coarse:min-h-11",
+                "min-h-(--control-md) border-b border-hairline pointer-coarse:min-h-11",
                 // Brought into view with the keys, a table's row stops below its sticky header.
                 "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
               ]
@@ -874,7 +875,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
       data-slot="database-view-header"
       className={cn(
         subgrid,
-        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-line",
+        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-hairline",
         // The view's ground unless the page sets another (a header over a tinted region).
         "bg-[var(--database-view-head,var(--color-ground))]",
         // On a touch screen each key is a finger high.
