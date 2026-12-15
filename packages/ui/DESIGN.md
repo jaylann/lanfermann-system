@@ -720,7 +720,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
 - `BarChart` puts amounts by category in columns from one baseline, side by side or stacked as
   parts of a whole (a 2px gap of the ground between two parts, never an outline); a column is
   a fill pushed by `translate` and rises in on first show. The category under the pointer is a
-  soft band; the readout of a stack adds the sum.
+  soft band; the readout of a stack adds the sum and leaves out the parts that are nought there,
+  down to the sum alone where nothing was counted, and the keyboard's announcement says the same
+  (Justin, 2026-12-15: a day with one paid service read six lines of „0,00 $“). Side by side
+  every series is named, nought too: its column is a place that stays. The legend and the table
+  behind the chart keep every series and every value.
 - `Sparkline` is the trend under a `Stat`'s figure or in a table cell: no axes, no readout, the
   latest value a dot. Plain markup; its wash is a mask, so it needs no id.
 - `SegmentedBar` is one whole in parts, thin beside the figures that name them, tall where it
