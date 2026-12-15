@@ -101,16 +101,49 @@ const MEASURES: Measure[] = [
   },
 ];
 
+/** The four figures as the tabs of whatever stands under them. */
+function Figures({
+  disabled,
+  layout,
+}: {
+  disabled?: Measure["id"];
+  /** How the figures lay themselves out; with `container`, the card's content is the container. */
+  layout?: "window" | "container";
+}) {
+  return (
+    <StatTabsList aria-label="Kennzahl" layout={layout}>
+      {MEASURES.map((each) => (
+        <StatTab
+          key={each.id}
+          value={each.id}
+          label={each.label}
+          disabled={each.id === disabled}
+          change={
+            <StatChange render={<span />} trend={each.trend} tone={each.tone}>
+              {each.change}
+            </StatChange>
+          }
+        >
+          {each.value}
+        </StatTab>
+      ))}
+    </StatTabsList>
+  );
+}
+
 function Search({
   initial = "klicks",
   disabled,
   layout,
+  chart = true,
   className = "mx-auto max-w-3xl",
 }: {
   initial?: Measure["id"];
   disabled?: Measure["id"];
   /** How the figures lay themselves out; with `container`, the card's content is the container. */
   layout?: "window" | "container";
+  /** The chart under the figures; a board of many cards leaves it out. */
+  chart?: boolean;
   className?: string;
 }) {
   const [shown, setShown] = useState<Measure["id"]>(initial);
@@ -119,39 +152,46 @@ function Search({
     <Card className={className}>
       <CardContent className={layout === "container" ? "@container" : undefined}>
         <Tabs value={shown} onValueChange={(next) => setShown(next as Measure["id"])}>
-          <StatTabsList aria-label="Kennzahl" layout={layout}>
-            {MEASURES.map((each) => (
-              <StatTab
-                key={each.id}
-                value={each.id}
-                label={each.label}
-                disabled={each.id === disabled}
-                change={
-                  <StatChange render={<span />} trend={each.trend} tone={each.tone}>
-                    {each.change}
-                  </StatChange>
-                }
-              >
-                {each.value}
-              </StatTab>
-            ))}
-          </StatTabsList>
+          <Figures disabled={disabled} layout={layout} />
           {/* One panel that belongs to whichever tab is chosen: the chart stays and changes its
               measure, instead of one chart per tab. */}
-          <TabsPanel value={shown}>
-            <TimeSeriesChart
-              data={DAYS}
-              x="tag"
-              series={[{ key: measure.id, label: measure.label }]}
-              label={`${measure.label} in den letzten vier Wochen`}
-              variant="area"
-              tone="accent"
-              format={measure.format}
-              zero={measure.zero}
-              height={220}
-              drawIn={false}
-            />
-          </TabsPanel>
+          {chart && (
+            <TabsPanel value={shown}>
+              <TimeSeriesChart
+                data={DAYS}
+                x="tag"
+                series={[{ key: measure.id, label: measure.label }]}
+                label={`${measure.label} in den letzten vier Wochen`}
+                variant="area"
+                tone="accent"
+                format={measure.format}
+                zero={measure.zero}
+                height={220}
+                drawIn={false}
+              />
+            </TabsPanel>
+          )}
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * A card as wide as what it holds, the figures in a row beside its title (the hub's trend card):
+ * the list takes its figures' width there.
+ */
+function Trend() {
+  const [shown, setShown] = useState<Measure["id"]>("klicks");
+  return (
+    <Card className="w-fit">
+      <CardContent className="flex items-center gap-8">
+        <div className="flex flex-col gap-1">
+          <p className="font-medium text-fg">Suchleistung</p>
+          <p className="text-sm text-fg-muted">Die letzten vier Wochen</p>
+        </div>
+        <Tabs value={shown} onValueChange={(next) => setShown(next as Measure["id"])}>
+          <Figures />
         </Tabs>
       </CardContent>
     </Card>
@@ -205,11 +245,169 @@ export const InNarrowCard: Story = {
   render: () => <Search layout="container" className="mx-auto max-w-md" />,
 };
 
+/** The card widths of the `Squeezed` board, in rem. */
+const CARD_WIDTHS = [20, 24, 28, 32, 40];
+
+/**
+ * Cards narrower than the window, without `layout="container"`, in a wide window: the figures go
+ * by the window, which has room for one row. Where a card has no room for each figure and its
+ * change on one line, they stand two abreast instead, as on a phone; a label may still be cut,
+ * but no figure runs past its tab.
+ */
+export const Squeezed: Story = {
+  parameters: { visual: { viewport: { width: 1100, height: 2400 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {CARD_WIDTHS.map((width) => (
+        <div key={width} data-card={width} className="flex flex-col gap-2">
+          <p className="text-sm text-fg-muted">Karte, {width} rem breit</p>
+          {/* Never wider than the window: on a phone the board does not scroll sideways. */}
+          <div className="max-w-full" style={{ width: `${width}rem` }}>
+            <Search chart={false} className="w-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/** The first element `selector` finds in `root`; a test fails where there is none. */
+function find(root: ParentNode, selector: string) {
+  const element = root.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`nothing matches ${selector}`);
+  return element;
+}
+
 /** The four figures' rows: how many distinct tops their tabs have. */
 function rowsOf(list: HTMLElement) {
   const tabs = list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]');
   return new Set([...tabs].map((tab) => Math.round(tab.getBoundingClientRect().top))).size;
 }
+
+/** The figures and changes of `list` that reach past their tab's padding, by their label. */
+function spilled(list: HTMLElement) {
+  const out: string[] = [];
+  for (const tab of list.querySelectorAll<HTMLElement>('[data-slot="stat-tab"]')) {
+    const box = tab.getBoundingClientRect();
+    const style = getComputedStyle(tab);
+    const left = box.left + parseFloat(style.paddingLeft) - 0.5;
+    const right = box.right - parseFloat(style.paddingRight) + 0.5;
+    for (const part of tab.querySelectorAll<HTMLElement>(
+      '[data-slot="stat-tab-value"], [data-slot="stat-tab-change"] > *',
+    )) {
+      // The drawn text, not the part's box: a figure overflows its box where it is cut.
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      const drawn = range.getBoundingClientRect();
+      if (drawn.left < left || drawn.right > right) {
+        out.push(tab.querySelector('[data-slot="stat-tab-label"]')?.textContent ?? "");
+      }
+    }
+  }
+  return out;
+}
+
+/** How far, in px, the highlight's box stands from the chosen tab's at most. */
+function offBy(list: HTMLElement) {
+  const chosen = find(list, '[data-slot="stat-tab"][data-active]').getBoundingClientRect();
+  const highlight = find(list, '[data-slot="stat-tabs-indicator"]').getBoundingClientRect();
+  return Math.max(
+    ...(["left", "top", "width", "height"] as const).map((side) =>
+      Math.abs(chosen[side] - highlight[side]),
+    ),
+  );
+}
+
+/**
+ * Gives the card `width` and watches its list frame by frame, for ten frames at most, until it
+ * stands in `rows` rows. Says the rows it stands in then, and how far the highlight is from the
+ * chosen tab in that frame.
+ */
+function afterResize(card: HTMLElement, width: string, rows: number) {
+  const list = find(card, '[data-slot="stat-tabs-list"]');
+  card.style.width = width;
+  return new Promise<{ rows: number; off: number }>((done) => {
+    let frames = 10;
+    const frame = () => {
+      const now = rowsOf(list);
+      frames -= 1;
+      if (now === rows || frames === 0) done({ rows: now, off: offBy(list) });
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/**
+ * As a test: by the window, in a wide one, the figures stand two abreast in cards of 20, 24 and
+ * 28rem, with no figure past its tab, and in one row in a card of 44rem. In a card as wide as
+ * what it holds they keep one row at their figures' width, no label cut. A card narrowed and
+ * widened again takes the other layout, the highlight on the chosen figure from the first frame.
+ */
+export const ByTheFigures: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[20, 24, 28, 44].map((width) => (
+        <div key={width} data-card={width} style={{ width: `${width}rem` }}>
+          <Search chart={false} initial="klickrate" className="w-full" />
+        </div>
+      ))}
+      <div data-card="trend">
+        <Trend />
+      </div>
+      <div data-card="resized" style={{ width: "44rem" }}>
+        <Search chart={false} initial="klickrate" className="w-full" />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const card = (name: string | number) => find(canvasElement, `[data-card="${name}"]`);
+    const list = (name: string | number) => find(card(name), '[data-slot="stat-tabs-list"]');
+
+    await step("cards of 20, 24 and 28rem: two abreast, every figure in its tab", async () => {
+      for (const width of [20, 24, 28]) {
+        await expect(rowsOf(list(width))).toBe(2);
+        await expect(spilled(list(width))).toEqual([]);
+        await expect(list(width)).toHaveAttribute("data-squeezed");
+      }
+    });
+
+    await step("a card of 44rem: one row", async () => {
+      await expect(rowsOf(list(44))).toBe(1);
+      await expect(spilled(list(44))).toEqual([]);
+      await expect(list(44)).not.toHaveAttribute("data-squeezed");
+    });
+
+    await step("beside a title in a card as wide as what it holds: one row, whole", async () => {
+      const figures = list("trend");
+      await expect(rowsOf(figures)).toBe(1);
+      await expect(spilled(figures)).toEqual([]);
+      for (const label of figures.querySelectorAll<HTMLElement>('[data-slot="stat-tab-label"]')) {
+        await expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      }
+    });
+
+    // The highlight goes with the chosen figure in the frame the list goes two abreast or back:
+    // it does not glide after it from where the figure stood, outside a card just narrowed.
+    // A width that is no whole number of pixels, so the tabs are not either: once Base UI has
+    // placed the highlight again, it stands on the chosen tab to a 64th of a pixel (as layout
+    // rounds), with nothing left of a place rounded to whole pixels in between.
+    await step("narrowed, two abreast, the highlight on the chosen figure at once", async () => {
+      const narrowed = await afterResize(card("resized"), "24.03rem", 2);
+      await expect(narrowed.rows).toBe(2);
+      await expect(narrowed.off).toBeLessThanOrEqual(1);
+      await expect(spilled(list("resized"))).toEqual([]);
+      await waitFor(() => expect(offBy(list("resized"))).toBeLessThan(0.03));
+    });
+
+    await step("widened again, one row, the highlight on the chosen figure at once", async () => {
+      const widened = await afterResize(card("resized"), "44.03rem", 1);
+      await expect(widened.rows).toBe(1);
+      await expect(widened.off).toBeLessThanOrEqual(1);
+      await waitFor(() => expect(offBy(list("resized"))).toBeLessThan(0.03));
+    });
+  },
+};
 
 /**
  * As a test: with `layout="container"` the figures go by the card, whatever the window: two
