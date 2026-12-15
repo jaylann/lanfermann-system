@@ -4,6 +4,7 @@ import { type ReactNode, useContext, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { ButtonGroup } from "@/components/button-group/button-group";
+import { buttonGroupFieldStates } from "@/components/button-group/button-group-variants";
 import { Calendar, type DateRange } from "@/components/calendar/calendar";
 import { MonthCalendar } from "@/components/calendar/month-calendar";
 import { InputGroup } from "@/components/input-group/input-group";
@@ -158,15 +159,27 @@ export type DateRangeFieldProps = Omit<
      * `false` offers the `presets` alone, without a calendar: for a page that keeps a fixed set
      * of windows and no free range. The sheet is the list, and the field says the chosen one's
      * name and reads only names. `time` does not apply then.
+     *
+     * `"preview"` offers the presets alone as well, and keeps a calendar beside the list that
+     * only shows: the days of the preset under the pointer or with the keyboard focus, else
+     * of the chosen one. Nothing in it can be pressed, the keyboard stays in the list, and its
+     * month keys turn the months. With `granularity="month"` it is taken as `false`.
      */
-    calendar?: boolean;
+    calendar?: boolean | "preview";
+    /**
+     * With `calendar="preview"`: how many months the calendar shows, one (the default) or two
+     * side by side, for windows that cross the end of a month („Letzte 30 Tage“).
+     */
+    previewMonths?: 1 | 2;
     /** The size of the field, from the density. */
     size?: FieldSize;
     /**
-     * Arrows joined to the field's edges, one fitting with it (`‹ [ Letzte 7 Tage ] ›`), that
-     * move the range by its own length: a range of days by its number of days (seven days to the
-     * seven before or after; a whole month too, by its days), and with `granularity="month"`
-     * months by their number (a month to the month before or after). A preset steps by its own
+     * Arrows joined to the field's edges, one raised fitting with it (`‹ [ Letzte 7 Tage ] ›`:
+     * the field gives up its socket for the fitting's face, and its focus stands around all
+     * three), that move the range by its own length: a range of days by its number of days
+     * (seven days to the seven before or after; a whole month too, by its days), and with
+     * `granularity="month"` months by their number (a month to the month before or after). A
+     * preset steps by its own
      * length too (a rolling window to the window before; „Dieser Monat“ in a field of days by its
      * days) and is a plain range from then on. A step stops at `min` or `max`, keeping the length
      * where there is room: give `max` (today, as a rule), or a rolling window steps on into the
@@ -238,7 +251,8 @@ function settle(from: End, to: End, time: boolean): DateRange {
  * monthly report): the sheet shows a year of months, one press takes a month and a second the
  * range up to another (`singleMonth`: one month per press). With `calendar={false}` it offers
  * the presets alone, for a page with a fixed set of windows („Letzte 24 Stunden“, 7 Tage, 30
- * Tage) and no free range.
+ * Tage) and no free range; with `calendar="preview"` a calendar beside that list shows the
+ * days of the window one looks at, and lets nobody choose a day.
  */
 export function DateRangeField({
   value,
@@ -250,6 +264,7 @@ export function DateRangeField({
   granularity = "day",
   singleMonth = false,
   calendar = true,
+  previewMonths = 1,
   hourCycle = 24,
   size,
   className,
@@ -267,8 +282,10 @@ export function DateRangeField({
   const { locale, messages } = useLocale();
   const words = messages.dateRangeField;
   const months = granularity === "month";
-  // The presets alone: the sheet is their list.
-  const alone = !calendar;
+  // The presets are all there is to take: the sheet is their list, or their list beside a
+  // calendar that only shows them (days; a year of months has no such calendar).
+  const alone = calendar !== true;
+  const preview = calendar === "preview" && !months;
   const withTime = time && !months && !alone;
   const limits = limitWords(labels?.limits, messages.dateField.limits);
   const monthLimits = limitWords(labels?.limits, words.monthLimits);
@@ -425,17 +442,15 @@ export function DateRangeField({
     if (days.from === "") return true;
     return (outside(days.from) ?? outside(days.to)) !== undefined;
   };
-  const presetList = presets && presets.length > 0 && (
-    <PresetList
-      presets={presets}
-      alone={alone}
-      chosen={chosen}
-      label={presetsLabel ?? words.presets}
-      nameOf={nameOf}
-      unavailable={unavailable}
-      onPick={pick}
-    />
-  );
+  const list = presets &&
+    presets.length > 0 && {
+      presets,
+      chosen,
+      label: presetsLabel ?? words.presets,
+      nameOf,
+      unavailable,
+      onPick: pick,
+    };
 
   // A disabled field disables its group, and with it the arrows (`Button` reads the group).
   const off = useContext(FieldDisabledContext) || Boolean(disabled);
@@ -498,7 +513,20 @@ export function DateRangeField({
       </FieldJoinContext>
       <PickerSheet picker={picker} label={words.sheet} done={withTime} doneLabel={labels?.done}>
         <div className="flex flex-col gap-3 sm:flex-row">
-          {presetList}
+          {list &&
+            (preview ? (
+              <PresetPreview
+                {...list}
+                value={{ from: from?.date ?? "", to: to?.date ?? "" }}
+                daysOf={(preset) => daysOf(preset, todayIso)}
+                months={previewMonths}
+                min={min}
+                max={max}
+                today={today}
+              />
+            ) : (
+              <PresetList {...list} alone={alone} />
+            ))}
           {alone ? null : months ? (
             <MonthCalendar
               value={{ from: from?.date ?? "", to: to?.date ?? "" }}
@@ -565,7 +593,8 @@ export function DateRangeField({
       size={size}
       disabled={off}
       data-slot="date-range-field-steps"
-      className={cn("flex w-full min-w-0 shrink", className)}
+      // The fitting wears the field's focus and invalid edge around all three parts.
+      className={cn("flex w-full min-w-0 shrink", buttonGroupFieldStates, className)}
     >
       {stepKey(
         -1,
@@ -584,6 +613,61 @@ export function DateRangeField({
   );
 }
 
+type PresetListProps = {
+  presets: readonly DateRangePreset[];
+  chosen: DateRangePreset | undefined;
+  label: string;
+  nameOf: (preset: DateRangePreset) => string;
+  unavailable: (preset: DateRangePreset) => boolean;
+  onPick: (preset: DateRangePreset) => void;
+};
+
+/**
+ * The presets beside a calendar that only shows (`calendar="preview"`): the calendar draws the
+ * days of the preset under the pointer, else of the one with the keyboard focus, else the
+ * field's range. Looking picks nothing; a press on a preset does, as in the list alone. What
+ * is looked at is kept here, inside the sheet, so each opening starts on the field's range.
+ */
+function PresetPreview({
+  value,
+  daysOf,
+  months,
+  min,
+  max,
+  today,
+  ...list
+}: PresetListProps & {
+  /** The field's range, as days. */
+  value: DateRange;
+  /** A preset's days today. */
+  daysOf: (preset: DateRangePreset) => DateRange;
+  months: 1 | 2;
+  min?: string;
+  max?: string;
+  today?: string;
+}) {
+  const [looked, setLooked] = useState<{ pointer?: DateRangePreset; focus?: DateRangePreset }>({});
+  const preset = looked.pointer ?? looked.focus;
+  return (
+    <>
+      <PresetList
+        {...list}
+        alone={false}
+        onLook={(by, next) => setLooked((before) => ({ ...before, [by]: next }))}
+      />
+      <Calendar
+        mode="range"
+        readOnly
+        months={months}
+        value={preset ? daysOf(preset) : value}
+        min={min}
+        max={max}
+        today={today}
+      />
+    </>
+  );
+}
+
 /**
  * The presets in the sheet: a column at the left of the calendar behind a hairline, from `sm`
  * up, and above it on a phone, where the calendar takes the sheet's width. Each is a row of a
@@ -598,15 +682,15 @@ function PresetList({
   nameOf,
   unavailable,
   onPick,
-}: {
-  presets: readonly DateRangePreset[];
+  onLook,
+}: PresetListProps & {
   /** Without a calendar beside it: no hairline, and at least as wide as the field. */
   alone: boolean;
-  chosen: DateRangePreset | undefined;
-  label: string;
-  nameOf: (preset: DateRangePreset) => string;
-  unavailable: (preset: DateRangePreset) => boolean;
-  onPick: (preset: DateRangePreset) => void;
+  /**
+   * Which preset is looked at, and how: under the pointer, or with the keyboard focus;
+   * `undefined` once the pointer or the focus has left it.
+   */
+  onLook?: (by: "pointer" | "focus", preset: DateRangePreset | undefined) => void;
 }) {
   return (
     <div
@@ -631,6 +715,10 @@ function PresetList({
             aria-pressed={on}
             disabled={unavailable(preset)}
             onClick={() => onPick(preset)}
+            onPointerEnter={onLook && (() => onLook("pointer", preset))}
+            onPointerLeave={onLook && (() => onLook("pointer", undefined))}
+            onFocus={onLook && (() => onLook("focus", preset))}
+            onBlur={onLook && (() => onLook("focus", undefined))}
             className={cn(
               "group flex min-h-(--control-item) items-center gap-2.5 rounded-md px-2.5 text-left text-control whitespace-nowrap text-fg select-none",
               "transition-colors spring-settle hover:bg-hover hover:spring-snap",

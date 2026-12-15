@@ -1,18 +1,24 @@
 import {
+  AudioWave01Icon,
   Bread01Icon,
   Coins01Icon,
   DollarCircleIcon,
   EuroIcon,
   FlashIcon,
   Hammer01Icon,
+  Image01Icon,
   SausageIcon,
   ScissorIcon,
+  WorkflowSquare03Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Field, FieldDescription, FieldLabel } from "@/components/field/field";
+import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
+import { STORY_PROVIDERS, StoryLogo, type StoryProvider } from "@/components/icon-tile/story-marks";
 
 import {
   Select,
@@ -246,6 +252,130 @@ export const MarksAligned: Story = {
       await expect(trigger).toHaveTextContent("Bing");
       await expect(labelStart(trigger, "select-value-pictures")).toBe(triggerStart);
     });
+  },
+};
+
+/** One of the product's own parts on the small raised tile, in the accent tone. */
+function OwnTile({ icon }: { icon: IconSvgElement }) {
+  return (
+    <IconTile size="xs" variant="raised" tone="accent">
+      <Icon icon={icon} size={12} />
+    </IconTile>
+  );
+}
+
+/** Another company's logo on the same tile, in the room of the tile's symbol. */
+function LogoTile({ provider }: { provider: StoryProvider }) {
+  return (
+    <IconTile size="xs" variant="raised">
+      <IconTileImage>
+        <StoryLogo provider={provider} />
+      </IconTileImage>
+    </IconTile>
+  );
+}
+
+/** What a cost can come from: the product's own parts, then the providers it pays. */
+const SERVICES: ReadonlyArray<SelectOptionGroup> = [
+  {
+    value: "Eigene Dienste",
+    items: [
+      { value: "bilder", label: "Bilder", mark: <OwnTile icon={Image01Icon} /> },
+      { value: "ablaeufe", label: "Abläufe", mark: <OwnTile icon={WorkflowSquare03Icon} /> },
+      { value: "audio", label: "Audio", mark: <OwnTile icon={AudioWave01Icon} /> },
+    ],
+  },
+  {
+    value: "Anbieter",
+    items: STORY_PROVIDERS.map((provider) => ({
+      value: provider.id,
+      label: provider.name,
+      mark: <LogoTile provider={provider.id} />,
+    })),
+  },
+];
+
+/**
+ * Logos and symbols on one plate: every option's `mark` is an `IconTile size="xs"`, and the
+ * `Select` is told so (`marks="tile"`), which gives each a 22px square and leaves the rows their
+ * height. The product's own parts wear the accent tone, another company's logo its own colours.
+ */
+export const WithTiles: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 380 }, clip: "viewport" } },
+  render: () => (
+    <Select items={SERVICES} defaultValue="audio" defaultOpen modal={false} marks="tile">
+      <SelectTrigger aria-label="Dienst" className="w-60" />
+      <SelectContent />
+    </Select>
+  ),
+};
+
+/** The same closed, in the two sizes it is made for, with a symbol and with a logo. */
+export const WithTilesClosed: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 240 }, clip: undefined } },
+  render: () => (
+    <div className="flex flex-col items-start gap-4">
+      {(["md", "lg"] as const).map((size) => (
+        <div key={size} className="flex flex-col items-start gap-2">
+          {["bilder", "stimmwerk"].map((value) => (
+            <Select key={value} items={SERVICES} defaultValue={value} marks="tile">
+              <SelectTrigger size={size} aria-label="Dienst" className="w-60" />
+              <SelectContent />
+            </Select>
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test: a row with a 22px tile is no taller than its words alone make it, the tiles stand
+ * in one column, and each is a tile of 22px whichever kind of mark it holds.
+ */
+export const TilesKeepRowHeight: Story = {
+  render: () => (
+    <Select items={SERVICES} defaultValue="bilder" modal={false} marks="tile">
+      <SelectTrigger aria-label="Dienst" className="w-60" />
+      <SelectContent />
+    </Select>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("combobox", { name: "Dienst" }));
+    await waitFor(() => expect(screen.getByRole("listbox")).toBeVisible());
+    const rows = within(screen.getByRole("listbox")).getAllByRole("option");
+    await expect(rows).toHaveLength(7);
+    // The sheet scales in: measure once it stands at its full size.
+    await waitFor(() =>
+      expect(rows[0]?.querySelector('[data-slot="icon-tile"]')?.getBoundingClientRect().width).toBe(
+        22,
+      ),
+    );
+    for (const row of rows) {
+      const tile = row.querySelector('[data-slot="icon-tile"]');
+      if (!tile) throw new Error(`no tile in ${row.textContent}`);
+      const box = tile.getBoundingClientRect();
+      await expect([box.width, box.height]).toEqual([22, 22]);
+      // As tall as its words alone make it: their line and the row's padding, or its least
+      // height (`--control-item`) where that is more.
+      const style = getComputedStyle(row);
+      const px = (value: string) => Number.parseFloat(value);
+      const plain = Math.max(
+        px(style.minHeight),
+        px(style.lineHeight) + px(style.paddingTop) + px(style.paddingBottom),
+      );
+      await expect(row.getBoundingClientRect().height).toBeCloseTo(plain, 1);
+      await expect(box.top).toBeGreaterThanOrEqual(row.getBoundingClientRect().top);
+      await expect(box.bottom).toBeLessThanOrEqual(row.getBoundingClientRect().bottom);
+    }
+    const lefts = rows.map((row) =>
+      Math.round(row.querySelector('[data-slot="icon-tile"]')?.getBoundingClientRect().left ?? -1),
+    );
+    await expect(new Set(lefts).size).toBe(1);
+    // A logo fills the room of the tile's symbol, 12px, as an `Icon` does.
+    const logo = rows[3]?.querySelector("[data-logo]")?.getBoundingClientRect();
+    await expect([logo?.width, logo?.height]).toEqual([12, 12]);
+    await userEvent.keyboard("{Escape}");
   },
 };
 

@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect, useRef } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
@@ -122,6 +125,65 @@ export const SeeThrough: Story = {
       </Table>
     </Card>
   ),
+};
+
+/** A picture that cannot be loaded, as the server's page would send it. */
+const BROKEN = (
+  <FileThumb
+    selectable={false}
+    kind="image"
+    src="data:image/webp;base64,AAAA"
+    name="hero_alt.webp"
+    type="image/webp"
+  />
+);
+
+/**
+ * A thumb as a page from the server shows it: its markup stands first, the picture fails, and
+ * only then does React wake it up (`data-awake`), so the picture's `error` has come and gone
+ * before anything listened for it.
+ */
+function WokenLate() {
+  const host = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    element.innerHTML = renderToString(BROKEN);
+    const picture = element.querySelector("img");
+    let root: Root | undefined;
+    let live = true;
+    const wake = () => {
+      if (!live) return;
+      root = hydrateRoot(element, BROKEN);
+      element.dataset.awake = "";
+    };
+    // A task later, so the `error` that is being handed out now is over when React listens.
+    const failed = () => setTimeout(wake, 0);
+    if (picture?.complete) failed();
+    else picture?.addEventListener("error", failed, { once: true });
+    return () => {
+      live = false;
+      // Not while React is still rendering the story that goes.
+      queueMicrotask(() => root?.unmount());
+    };
+  }, []);
+  return <span ref={host} className="flex" />;
+}
+
+/**
+ * As a test: a picture that failed before the page woke up still gives way to its kind's symbol
+ * (#279). Its `error` was never heard, so the thumb asks the element itself.
+ */
+export const BrokenBeforeWaking: Story = {
+  parameters: { visual: { motion: [] } },
+  render: () => <WokenLate />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector("[data-awake]")).not.toBeNull(), {
+      timeout: 3000,
+    });
+    await waitFor(() => expect(canvasElement.querySelector("img")).toBeNull());
+    await expect(canvasElement.querySelector('[data-slot="file-kind-symbol"]')).not.toBeNull();
+  },
 };
 
 /** What a trash holds: each deletion with the folder it was in, when, and how large. */

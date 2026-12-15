@@ -127,9 +127,16 @@ function Demo({
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       {initialDetails !== null ? (
-        <DetailPaneLayout open={details !== null}>
+        // Closed by the page: on a phone the layout draws the pane as a sheet, which asks for it.
+        <DetailPaneLayout
+          open={details !== null}
+          onOpenChange={(open) => {
+            if (!open) setDetails(null);
+          }}
+        >
           {content}
-          <StickyDetailPane label="Auftrag">
+          {/* The details bring no spacing of their own: the pane gives them the card's. */}
+          <StickyDetailPane label="Auftrag" padded>
             {details !== null && <DatabaseViewDetails id={details} />}
           </StickyDetailPane>
         </DetailPaneLayout>
@@ -316,6 +323,133 @@ export const Details: Story = {
  */
 export const DetailsLink: Story = {
   render: () => <Demo view="liste" details="a1" />,
+};
+
+/**
+ * The details' spacing, as a test: the pane gives them the card's inner spacing (`padded`), so
+ * the title and every property's symbol stand 24px from the card's sides and 20px from its top.
+ */
+export const DetailsPadded: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+  play: async ({ canvasElement }) => {
+    const pane = partOf(canvasElement, '[data-slot="detail-pane"]');
+    const body = partOf(pane, '[data-slot="detail-pane-body"]').getBoundingClientRect();
+    const scroller = partOf(pane, '[data-slot="detail-pane-scroll"]').getBoundingClientRect();
+    const details = partOf(pane, '[data-slot="database-view-details"]').getBoundingClientRect();
+    // The spacing reaches from edge to edge of the card's scrolling box.
+    await expect(Math.abs(body.left - scroller.left)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - scroller.right)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.left - body.left - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - details.right - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.top - body.top - 20)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.bottom - details.bottom - 20)).toBeLessThanOrEqual(0.5);
+    for (const symbol of pane.querySelectorAll("dt svg")) {
+      await expect(
+        Math.abs(symbol.getBoundingClientRect().left - body.left - 24),
+      ).toBeLessThanOrEqual(0.5);
+    }
+  },
+};
+
+/**
+ * On a phone the details are a sheet from the bottom, not a pane over the list: the list keeps
+ * the window's width behind it. The sheet opens on the record's own title; the pane's name
+ * („Auftrag“) is its name for assistive tech only.
+ */
+export const DetailsPhone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <DetailsOnAPhone />,
+};
+
+/**
+ * A record opened in the list, inside a page's 16px margin, as an app carries the view on a
+ * phone (see `PhoneToolbar`).
+ */
+function DetailsOnAPhone() {
+  return (
+    <div className="px-4">
+      <Demo view="liste" details="a3" />
+    </div>
+  );
+}
+
+/**
+ * The details on a phone, as a test (it runs at a phone's width): they stand in a sheet named
+ * as the pane is, with the sheet's spacing at their sides; that name is not drawn, and the
+ * record's title starts under the close key; no pane stands beside the list; the sheet's key
+ * closes it and Enter on a row opens it again; Escape gives the focus back to the row.
+ */
+export const DetailsPhoneSheet: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => <DetailsOnAPhone />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const layout = partOf(canvasElement, '[data-slot="detail-pane-layout"]');
+
+    await step("the details stand in a sheet named as the pane is", async () => {
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveAttribute("data-detail-pane");
+      await expect(sheet).toHaveTextContent("Treppe ölen und zwei Stufen tauschen");
+      // 24px from the sheet's sides, as from a card's (the sheet's edge may take a pixel).
+      const details = partOf(sheet, '[data-slot="database-view-details"]');
+      const [inner, outer] = [details.getBoundingClientRect(), sheet.getBoundingClientRect()];
+      await expect(Math.abs(inner.left - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - inner.right - 24)).toBeLessThanOrEqual(1.5);
+    });
+
+    await step("the pane's name is not drawn: the sheet opens on the record's title", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      const outer = sheet.getBoundingClientRect();
+      // The name is there for assistive tech, a pixel large.
+      const name = partOf(sheet, '[data-slot="drawer-title"]').getBoundingClientRect();
+      await expect(Math.max(name.width, name.height)).toBeLessThanOrEqual(1);
+      // The close key in the corner, the handle in the middle of the top, as with a title.
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(Math.abs(key.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - key.right - 12)).toBeLessThanOrEqual(1.5);
+      const handle = partOf(sheet, '[data-slot="drawer-grabber"]').getBoundingClientRect();
+      await expect(Math.abs(handle.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(
+        Math.abs(handle.left + handle.width / 2 - (outer.left + outer.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      // The record's title starts under the key, so a long one does not run under it.
+      const title = partOf(sheet, '[data-slot="database-view-details"] h2');
+      await expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(key.bottom);
+    });
+
+    await step("no pane stands beside the list, which keeps the window's width", async () => {
+      await expect(layout).toHaveAttribute("data-drawer");
+      await expect(layout).not.toHaveAttribute("data-open");
+      await expect(canvasElement.querySelector('[data-slot="detail-pane"]')).toBeNull();
+      const list = partOf(canvasElement, '[data-slot="database-view-list"]');
+      await expect(
+        Math.abs(list.getBoundingClientRect().width - layout.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(0.5);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+
+    await step("the sheet's key closes it", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      await userEvent.click(within(sheet).getByRole("button", { name: "Schließen" }));
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    });
+
+    // Looked for once the sheet has gone: under it the page is out of reach.
+    const record = await within(canvasElement).findByRole("row", { name: "Haustür einpassen" });
+    await step("Enter on a row opens its details in the sheet", async () => {
+      record.focus();
+      await userEvent.keyboard("{Enter}");
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveTextContent("Haustür einpassen");
+    });
+
+    await step("Escape closes it, and the focus is on the row again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(record).toHaveFocus());
+    });
+  },
 };
 
 /** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */
@@ -642,6 +776,192 @@ export const TableWidths: Story = {
         expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
       );
     }
+  },
+};
+
+/** A column's edge in a table's header, and the property of the table its width is written to. */
+const columnEdge = '[data-slot="database-view-column-resize"]';
+const columnWidthOf = (index: number) => `--database-view-column-width-${index}`;
+
+/** The table with widths someone has set: a wide title, a narrow „Art“, room for the date. */
+const RESIZED: DatabaseViewConfig = {
+  id: "tabelle",
+  label: "Tabelle",
+  type: "table",
+  shown: ["status", "art", "wer", "termin", "betrag", "bezahlt"],
+  widths: { title: 416, art: 112, termin: 176 },
+};
+
+/**
+ * Columns set to widths of their own, kept with the view: the title has room for its longest
+ * name, „Art“ is cut to make it, „Termin“ is wider than its dates. Each column's edge in the
+ * header is pulled to change it; under the pointer, with the focus and while held it shows in
+ * the accent. A double click fits a column to its widest value.
+ */
+export const TableResized: Story = {
+  parameters: {
+    visual: {
+      // The edge after „Art“, the third column's.
+      target: `${header} > :nth-child(3) ${columnEdge}`,
+      motion: [{ name: "edge", hover: `${header} > :nth-child(3) ${columnEdge}`, frames: 6 }],
+    },
+  },
+  render: () => <Demo view="tabelle" views={[RESIZED]} />,
+};
+
+/**
+ * A column's edge with the keyboard, as a test: it says the column's width, Left and Right move
+ * it by 16px and with Shift by 64px, never under the column's least, Home takes the column to
+ * its least, Enter fits it to its widest value, and Enter on a fitted column gives it back to
+ * its automatic width.
+ */
+export const TableResizeKeys: Story = {
+  // Three properties, so the table has room to spare and every column is as wide as it is set.
+  render: () => (
+    <Demo
+      view="tabelle"
+      views={[
+        { id: "tabelle", label: "Tabelle", type: "table", shown: ["status", "art", "termin"] },
+      ]}
+    />
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+    const head = partOf(canvasElement, header);
+    const edge = (name: string) =>
+      within(head).getByRole("separator", { name: `Breite der Spalte „${name}“` });
+    const drawn = (name: string) =>
+      within(head).getByRole("columnheader", { name }).getBoundingClientRect().width;
+    const said = (name: string) => Number(edge(name).getAttribute("aria-valuenow"));
+    /** The column is said and drawn at a width. */
+    const stands = (name: string, px: number) =>
+      waitFor(async () => {
+        await expect(said(name)).toBe(px);
+        await expect(edge(name)).toHaveAttribute("aria-valuetext", `${px} Pixel`);
+        await expect(Math.abs(drawn(name) - px)).toBeLessThanOrEqual(1);
+      });
+
+    await step("every column has an edge, which says its width is automatic", async () => {
+      await expect(within(head).getAllByRole("separator")).toHaveLength(4);
+      await expect(edge("Art")).toHaveAttribute("aria-orientation", "vertical");
+      await expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch");
+      await expect(edge("Art")).toHaveAttribute("aria-valuemin", "96");
+      await expect(edge("Titel")).toHaveAttribute("aria-valuemin", "160");
+    });
+
+    // „Art“ is the third column: the title's is 0.
+    const automatic = Math.round(drawn("Art"));
+    await step("with the focus it says the width the column has", async () => {
+      edge("Art").focus();
+      await waitFor(() => expect(said("Art")).toBe(automatic));
+      // Wide enough for the steps below to stay above the least.
+      await expect(automatic).toBeGreaterThanOrEqual(128);
+    });
+
+    await step("Left takes 16px, and the width is kept with the view", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await stands("Art", automatic - 16);
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe(`${automatic - 16}px`);
+      await expect(edge("Art")).toHaveFocus();
+    });
+
+    await step("Shift and Left take 64px, but never under the least", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", Math.max(96, automatic - 80));
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", 96);
+    });
+
+    await step("Right gives 16px back; Home goes to the least", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await stands("Art", 112);
+      await userEvent.keyboard("{Home}");
+      await stands("Art", 96);
+    });
+
+    await step("Enter fits the column to its widest value", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(said("Art")).toBeGreaterThan(96));
+      const fitted = said("Art");
+      await stands("Art", fitted);
+      // No value of the column is cut at that width.
+      for (const value of canvasElement.querySelectorAll<HTMLElement>(
+        `${row} > [data-slot="database-view-row-body"] > :nth-child(3) .truncate`,
+      )) {
+        await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth + 1);
+      }
+    });
+
+    await step("Enter on a fitted column gives it back to its automatic width", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch"));
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe("");
+      await waitFor(() => expect(Math.abs(drawn("Art") - automatic)).toBeLessThanOrEqual(1));
+    });
+
+    await step("the title's column has a least of its own", async () => {
+      edge("Titel").focus();
+      await userEvent.keyboard("{Home}");
+      await stands("Titel", 160);
+    });
+  },
+};
+
+/**
+ * A table whose every column has a width set, in boxes from a phone's width to a wide window, as
+ * a test: a set width is the most a column takes, so the columns narrow and leave before the
+ * table grows wider than its box, and a column that has left takes no room.
+ */
+export const TableResizedWidths: Story = {
+  render: () => (
+    <div data-testid="box">
+      <Demo
+        view="alle"
+        views={[
+          {
+            ...EVERY_TYPE,
+            widths: {
+              title: 480,
+              ...Object.fromEntries(PROPERTIES.map((property) => [property.id, 240])),
+            },
+          },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    for (const rem of [20, 30, 40, 44, 50, 56, 60, 66, 72, 78, 180]) {
+      box.style.width = `${rem}rem`;
+      const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+      await waitFor(() =>
+        expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
+      );
+      // What is shown ends inside the table: no column stands past its end.
+      const shown = [...canvasElement.querySelectorAll<HTMLElement>(`${header} > *`)].filter(
+        (cell) => cell.offsetParent !== null,
+      );
+      const end = Math.max(...shown.map((cell) => cell.getBoundingClientRect().right));
+      await expect(end, `at ${rem}rem`).toBeLessThanOrEqual(
+        table.getBoundingClientRect().right + 0.5,
+      );
+    }
+    // With room for all of them, every column is as wide as it is set.
+    const head = partOf(canvasElement, header);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Titel" }).getBoundingClientRect().width -
+          480,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Kunde" }).getBoundingClientRect().width -
+          240,
+      ),
+    ).toBeLessThanOrEqual(1);
   },
 };
 

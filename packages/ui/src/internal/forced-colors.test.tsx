@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Kbd } from "@/components/kbd/kbd";
 import { Spinner } from "@/components/spinner/spinner";
 import { cn } from "@/lib/cn";
 
@@ -8,7 +12,7 @@ import { ActionArrow } from "./arrow";
 import { forcedInk } from "./forced-colors";
 import { ChevronDownGlyph, CloseGlyph, TickGlyph } from "./glyphs";
 import { listTint } from "./list-mark";
-import { listItem } from "./popup";
+import { listItem, listItemKeys } from "./popup";
 
 /** The classes of the drawing's `<svg>`: the first element of the markup. */
 const classesOf = (html: string) => /^<svg[^>]*class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
@@ -74,6 +78,24 @@ describe("a list row, in forced colours", () => {
     expect(classes).toContain("forced-colors:data-highlighted:**:text-inherit!");
   });
 
+  it("turns a keycap in the highlighted row into an edge in the row's text colour", () => {
+    // The row's `forced-color-adjust: none` reaches the cap, which kept its authored face under
+    // a letter in HighlightText: a blank box (#279). Only a `Kbd`, not the `Shortcut` around it.
+    const cap = "forced-colors:data-highlighted:**:data-[slot=kbd]:";
+    const classes = listItem.split(" ");
+    for (const answer of [
+      "bg-transparent",
+      "bg-none",
+      "[box-shadow:none]",
+      "[outline:1px_solid_currentColor]",
+      "-outline-offset-1",
+    ]) {
+      expect(classes).toContain(`${cap}${answer}`);
+    }
+    expect(listItemKeys.split(" ").every((name) => name.startsWith(cap))).toBe(true);
+    expect(renderToStaticMarkup(<Kbd>↵</Kbd>)).toContain('data-slot="kbd"');
+  });
+
   it("drops the tint of a chosen row, which covered the highlight, and outlines the row", () => {
     const classes = listTint.split(" ");
     expect(classes).toContain("forced-colors:before:hidden");
@@ -85,5 +107,34 @@ describe("a list row, in forced colours", () => {
     expect(cn(listItem, listTint).split(" ")).toEqual(
       expect.arrayContaining(["forced-colors:outline-0", "forced-colors:before:hidden"]),
     );
+  });
+});
+
+describe("the checker behind a see-through picture, in forced colours", () => {
+  const css = readFileSync(join(import.meta.dirname, "../styles/checker.css"), "utf8").replaceAll(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const forced = /@media \(forced-colors: active\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const declared = (property: string) =>
+    new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+);`).exec(forced)?.[1];
+
+  it("is still drawn: the box keeps its own colours, or the browser drops the gradient", () => {
+    expect(declared("forced-color-adjust")).toBe("none");
+  });
+
+  it("takes both squares from the system's colours, neither of them Canvas or CanvasText", () => {
+    // A black mark has to show on a black canvas and a white one on a white canvas (#279).
+    const mix = /^color-mix\(in oklab, CanvasText (\d+)%, Canvas\)/;
+    const tone = Number(mix.exec(declared("--checker-tone") ?? "")?.[1]);
+    const ground = Number(mix.exec(declared("background-color") ?? "")?.[1]);
+    for (const share of [tone, ground]) {
+      expect(share).toBeGreaterThanOrEqual(30);
+      expect(share).toBeLessThanOrEqual(70);
+    }
+    expect(tone).not.toBe(ground);
+    // Over the box's own ground and edge, whose classes carry a variant.
+    expect(declared("background-color")).toMatch(/!important$/);
+    expect(declared("outline-color")).toBe("CanvasText !important");
   });
 });

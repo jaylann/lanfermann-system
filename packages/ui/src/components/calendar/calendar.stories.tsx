@@ -131,6 +131,101 @@ export const RangeInADarkScope: Story = {
 };
 
 /**
+ * `readOnly`: a range that is chosen elsewhere, only shown. It is drawn as ever, the month keys
+ * turn the months, and no day answers the pointer: the days are text.
+ */
+export const ReadOnlyRange: Story = {
+  render: (args) => (
+    <Calendar
+      today={args.today}
+      mode="range"
+      readOnly
+      value={{ from: "2026-11-16", to: "2026-11-27" }}
+    />
+  ),
+};
+
+/** The last 30 days up to today, which begin in October: the two months they touch. */
+const lastThirtyDays = { from: "2026-10-16", to: "2026-11-14" };
+
+/**
+ * `months={2}`: two months side by side, from the one the range starts in, so a window across
+ * the end of a month is seen whole. Each grid shows its own month's days only.
+ */
+export const ReadOnlyTwoMonths: Story = {
+  parameters: { visual: { viewport: { width: 700, height: 340 } } },
+  render: (args) => (
+    <Calendar today={args.today} mode="range" readOnly months={2} value={lastThirtyDays} />
+  ),
+};
+
+/** On a phone the second month stands under the first. */
+export const ReadOnlyTwoMonthsPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 680 } } },
+  render: ReadOnlyTwoMonths.render,
+};
+
+/** Two months to choose from: a range is begun in one and ended in the other. */
+export const RangeTwoMonths: Story = {
+  parameters: { visual: { viewport: { width: 700, height: 340 } } },
+  render: (args) => (
+    <Calendar today={args.today} mode="range" months={2} defaultValue={lastThirtyDays} />
+  ),
+};
+
+/**
+ * A calendar that only shows, as a test: it stands on the month the range starts in, nothing
+ * in its grids takes a press or the keyboard focus, and the month keys turn the months without
+ * choosing anything.
+ */
+export const ReadOnlyKeyboard: Story = {
+  render: ReadOnlyTwoMonths.render,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const inRange = () => canvas.queryAllByRole("gridcell", { name: /im Zeitraum$/ });
+    const shapes = () =>
+      canvasElement.querySelectorAll('[data-slot="calendar-selection"]:not([data-empty])');
+
+    await step("It stands on the month the range starts in, and the one after", async () => {
+      await expect(canvas.getByRole("grid", { name: "Oktober 2026, Vorschau" })).toBeVisible();
+      await expect(canvas.getByRole("grid", { name: "November 2026, Vorschau" })).toBeVisible();
+      await expect(inRange()).toHaveLength(30);
+      await expect(shapes()).toHaveLength(2);
+      await expect(
+        canvas.getByRole("gridcell", { name: "Heute, Samstag, 14. November 2026, im Zeitraum" }),
+      ).toBeVisible();
+    });
+
+    await step("Only the month keys take the keyboard", async () => {
+      await expect(canvasElement.querySelectorAll("table button")).toHaveLength(0);
+      await expect(canvasElement.querySelectorAll("table [tabindex]")).toHaveLength(0);
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Zum vorherigen Monat" })).toHaveFocus();
+      await userEvent.tab();
+      await expect(canvas.getByRole("button", { name: "Zum nächsten Monat" })).toHaveFocus();
+    });
+
+    await step("A month key turns the months", async () => {
+      await userEvent.keyboard("{Enter}");
+      await expect(canvas.getByRole("grid", { name: "November 2026, Vorschau" })).toBeVisible();
+      await expect(canvas.getByRole("grid", { name: "Dezember 2026, Vorschau" })).toBeVisible();
+      await expect(canvas.queryByRole("grid", { name: "Oktober 2026, Vorschau" })).toBeNull();
+      // The first fourteen days of November; December has none.
+      await expect(inRange()).toHaveLength(14);
+      await expect(shapes()).toHaveLength(1);
+    });
+
+    await step("A press on a day chooses nothing", async () => {
+      await userEvent.click(canvas.getByRole("gridcell", { name: "Freitag, 20. November 2026" }));
+      await expect(inRange()).toHaveLength(14);
+      await expect(
+        canvas.getByRole("gridcell", { name: "Freitag, 20. November 2026" }),
+      ).toBeVisible();
+      await expect(shapes()).toHaveLength(1);
+    });
+  },
+};
+
+/**
  * The keyboard path, as a test: the arrows move by day and by week, Enter chooses, and the value
  * comes out as an ISO date.
  */

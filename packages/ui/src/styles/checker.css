@@ -15,6 +15,14 @@
  * without a value of its own, and reads as a surface, not as a pattern. In the dark it is a step
  * weaker, where light squares glare sooner. A picture that is not see-through covers it.
  *
+ * In forced colours the browser drops every gradient and paints every background in the system's
+ * Canvas, so the checker was gone and a black mark vanished on a black canvas. There the picture's
+ * box keeps its own colours (`forced-color-adjust: none`) and the checker is drawn from the
+ * system's two: both squares are a mix of Canvas and CanvasText around the middle, so neither is
+ * the canvas nor the text colour, and a mark in either shows on both, in the light palette and
+ * in the dark one. Its edge, where the box has one, is CanvasText, as a forced edge is. Important,
+ * because the box's own ground and edge come from classes with a variant, which outweigh this one.
+ *
  *   --checker-cell   the side of one square (0.5rem)
  */
 @utility checker {
@@ -29,4 +37,10 @@
     transparent 0
   );
   background-size: calc(var(--checker-cell, 0.5rem) * 2) calc(var(--checker-cell, 0.5rem) * 2);
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --checker-tone: color-mix(in oklab, CanvasText 60%, Canvas);
+    background-color: color-mix(in oklab, CanvasText 40%, Canvas) !important;
+    outline-color: CanvasText !important;
+  }
 }

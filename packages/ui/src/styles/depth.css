@@ -142,6 +142,22 @@
   --depth-thumb-ambient: rgb(42 37 82 / 0);
   --depth-thumb-press: rgb(19 18 28 / 0.12);
 
+  /* a small plate that is looked at (a raised `IconTile`): a fitting's cut drawn more clearly,
+     since on a plate as small as 22px a button's quiet edge and foot read as flat (Justin,
+     2026-12-15). The face is lit in its upper half and shaded at its foot, and the top light
+     is white: nothing on a white face, a lit edge on a tinted one (the accent wash), where a
+     neutral fitting's has none. */
+  --depth-tile-face: linear-gradient(
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0) 45%,
+    rgb(42 37 82 / 0.1)
+  );
+  --depth-tile-edge: rgb(19 18 28 / 0.16);
+  --depth-tile-hi: rgb(255 255 255 / 0.9);
+  --depth-tile-lo: rgb(42 37 82 / 0.16);
+  --depth-tile-contact: rgb(19 18 28 / 0.14);
+  --depth-tile-ambient: rgb(42 37 82 / 0.16);
+
   --depth-socket-rim: rgb(19 18 28 / 0.24);
   --depth-socket-shade: rgb(19 18 28 / 0.1);
   --depth-trough-edge: rgb(19 18 28 / 0.07);
@@ -257,6 +273,15 @@
   --depth-thumb-contact: rgb(8 7 12 / 0.7);
   --depth-thumb-ambient: rgb(8 7 12 / 0);
   --depth-thumb-press: rgb(8 7 12 / 0.5);
+
+  /* a brighter top light and gloss than a fitting's, and a shaded foot, which a fitting here
+     does not have */
+  --depth-tile-face: linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0));
+  --depth-tile-edge: rgb(8 7 12 / 0.8);
+  --depth-tile-hi: rgb(255 255 255 / 0.2);
+  --depth-tile-lo: rgb(0 0 0 / 0.25);
+  --depth-tile-contact: rgb(8 7 12 / 0.6);
+  --depth-tile-ambient: rgb(8 7 12 / 0.35);
 
   --depth-socket-rim: rgb(255 255 255 / 0.22);
   --depth-socket-shade: rgb(8 7 12 / 0.5);
@@ -406,6 +431,13 @@
   --depth-thumb-ambient: rgb(19 18 28 / 0);
   --depth-thumb-press: rgb(19 18 28 / 0.14);
 
+  --depth-tile-face: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0));
+  --depth-tile-edge: rgb(19 18 28 / 0.34);
+  --depth-tile-hi: rgb(255 255 255 / 0.3);
+  --depth-tile-lo: rgb(19 18 28 / 0.2);
+  --depth-tile-contact: rgb(19 18 28 / 0.26);
+  --depth-tile-ambient: rgb(19 18 28 / 0.22);
+
   --depth-socket-rim: rgb(255 255 255 / 0.5);
   --depth-socket-shade: rgb(19 18 28 / 0.25);
   --depth-trough-edge: rgb(19 18 28 / 0.12);
@@ -508,6 +540,10 @@
   --shadow-field-invalid: 0 0 0 1px var(--lf-danger), 0 0 0 0 var(--depth-field-halo-danger);
   --shadow-field-invalid-focus:
     0 0 0 1px var(--lf-danger), 0 0 0 4px var(--depth-field-halo-danger);
+  /* A field that is one segment of a fitting (a `DateRangeField` with `steps`) has no socket:
+     the fitting wears the field's focus and invalid edge on a layer over its own edge. This is
+     that layer at rest: the same two layers, nothing drawn, so the edge and the halo ease in. */
+  --shadow-field-blank: 0 0 0 1px transparent, 0 0 0 0 transparent;
   --inset-shadow-field: inset 0 1px 2px 0 var(--depth-field-shade);
 
   /* Cards: softly raised. The wide layer reaches 6px down with a 16px blur: at 12px and 28px it
@@ -874,6 +910,15 @@
   --d-ambient: var(--depth-thumb-ambient);
   --d-press: var(--depth-thumb-press);
   --d-face: var(--depth-thumb-face);
+}
+/* A raised plate that is looked at (`IconTile`): never pressed, so it names no press. */
+@utility depth-tone-tile {
+  --d-edge: var(--depth-tile-edge);
+  --d-hi: var(--depth-tile-hi);
+  --d-lo: var(--depth-tile-lo);
+  --d-contact: var(--depth-tile-contact);
+  --d-ambient: var(--depth-tile-ambient);
+  --d-face: var(--depth-tile-face);
 }
 
 /* A fitting in a colour the caller brings (`--swatch`, a `ColorSwatch`): the lights of a coloured

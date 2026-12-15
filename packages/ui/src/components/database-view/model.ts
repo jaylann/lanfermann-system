@@ -12,6 +12,7 @@ import type {
   DatabasePerson,
   DatabasePlace,
   DatabaseProperty,
+  DatabasePropertyType,
   DatabaseSort,
   DatabaseValue,
   DatabaseViewConfig,
@@ -132,6 +133,68 @@ export function layoutPatch(
     hiddenGroups: [],
     ...(view.shown ? { shown: view.shown.filter((id) => id !== first.id) } : {}),
   };
+}
+
+/** What a table's column holds: a property's type, or the records' titles. */
+export type DatabaseColumnType = DatabasePropertyType | "title";
+
+/** The widest a table's column is set, in px: 60rem at the usual text size. */
+export const MAX_COLUMN_WIDTH = 960;
+
+/** How far an arrow key moves a column's edge, in px, and how far with Shift. */
+export const COLUMN_STEP = 16;
+export const COLUMN_STEP_LARGE = 64;
+
+/**
+ * The narrowest a table's column is set, in px: room for its name's symbol and a few letters,
+ * and for the least its values say (a tick, a short figure, a day and a month, a face).
+ */
+export function minColumnWidth(type: DatabaseColumnType): number {
+  switch (type) {
+    case "title":
+      return 160;
+    case "checkbox":
+      return 64;
+    case "number":
+    case "person":
+      return 80;
+    case "status":
+    case "select":
+    case "multiSelect":
+    case "text":
+    case "url":
+      return 96;
+    case "date":
+      return 112;
+    default: {
+      const never: never = type;
+      return never;
+    }
+  }
+}
+
+/**
+ * A column's width as it is kept and drawn: whole px, between its type's minimum and
+ * `MAX_COLUMN_WIDTH`. What is no number is the minimum.
+ */
+export function clampWidth(type: DatabaseColumnType, px: number): number {
+  const least = minColumnWidth(type);
+  if (!Number.isFinite(px)) return Number.isNaN(px) || px < 0 ? least : MAX_COLUMN_WIDTH;
+  return Math.min(MAX_COLUMN_WIDTH, Math.max(least, Math.round(px)));
+}
+
+/**
+ * The `widths` of a view with one column set to `px` (a property's id, or `title`), or, with
+ * `null`, given back to its automatic width. The other columns keep theirs; the view is not
+ * changed. Clamp `px` first (`clampWidth`).
+ */
+export function withWidth(
+  view: Pick<DatabaseViewConfig, "widths">,
+  id: string,
+  px: number | null,
+): Record<string, number> {
+  const { [id]: _old, ...rest } = view.widths ?? {};
+  return px === null ? rest : { ...rest, [id]: px };
 }
 
 /** Lower case, without accents: „Größe“ is found by „grosse“ as by „größe“. */
@@ -626,6 +689,7 @@ export function newView(
     ...(shown ? { shown } : {}),
     ...(from.sort ? { sort: from.sort } : {}),
     ...(from.filters ? { filters: from.filters } : {}),
+    ...(from.widths ? { widths: from.widths } : {}),
   };
   if (made.type !== "board") return base;
   const patch = layoutPatch(properties, { ...base, groupBy: made.groupBy }, "board");

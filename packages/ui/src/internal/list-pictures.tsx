@@ -8,11 +8,19 @@ import { drawn } from "@/internal/drawn";
  * marks (a company's logo in its own colours, a coloured tile) or else its symbol. Each picture
  * stands in a square of the icon's size, 2px apart, and the column is as wide as the most any
  * option of the list carries, so every label starts in one line (DESIGN.md, "Select pictures").
+ * A list whose marks are small tiles says so (`tile`): the squares are then a tile's size.
  * Server-safe.
  */
 
 /** The space between two pictures of one option, in px. */
 const pictureGap = 2;
+
+/**
+ * The side of a picture that is a small tile (an `IconTile size="xs"`), and the space between
+ * two of them, in px: tiles have an edge and a shadow of their own, which 2px would run
+ * together.
+ */
+export const tilePicture = { size: 22, gap: 4 } as const;
 
 /** An option's marks as a list: several given as an array, one, or none. */
 function marksOf(mark: ReactNode): readonly ReactNode[] {
@@ -43,6 +51,7 @@ export function Pictures({
   icon,
   column,
   size,
+  tile = false,
   slot,
   className,
 }: {
@@ -52,6 +61,12 @@ export function Pictures({
   column: number;
   /** The side of one picture's square, in px: the icon's size. */
   size: number;
+  /**
+   * The marks are small tiles (`tilePicture`): each stands in a square of a tile's size, an
+   * icon keeps `size` in the middle of such a square, and the column gives up 4px above and
+   * below, the padding of a list's row, so a 22px tile makes the row no taller than its words.
+   */
+  tile?: boolean;
   slot: string;
   /** For the icon's colour; a mark keeps its own. */
   className?: string;
@@ -59,24 +74,30 @@ export function Pictures({
   const marks = marksOf(mark);
   const count = Math.max(column, marks.length || (icon ? 1 : 0));
   if (count === 0) return null;
+  const side = tile ? tilePicture.size : size;
+  const gap = tile ? tilePicture.gap : pictureGap;
+  const square = { width: side, height: side };
   return (
     <span
       data-slot={slot}
       aria-hidden
-      className="flex shrink-0 items-center"
-      style={{ gap: pictureGap, minWidth: count * size + (count - 1) * pictureGap }}
+      className={tile ? "-my-1 flex shrink-0 items-center" : "flex shrink-0 items-center"}
+      style={{ gap, minWidth: count * side + (count - 1) * gap }}
     >
       {marks.length > 0
         ? marks.map((picture, index) => (
-            <span
-              key={index}
-              className="flex shrink-0 items-center justify-center"
-              style={{ width: size, height: size }}
-            >
+            <span key={index} className="flex shrink-0 items-center justify-center" style={square}>
               {picture}
             </span>
           ))
-        : icon && <Icon icon={icon} size={size} className={className} />}
+        : icon &&
+          (tile ? (
+            <span className="flex shrink-0 items-center justify-center" style={square}>
+              <Icon icon={icon} size={size} className={className} />
+            </span>
+          ) : (
+            <Icon icon={icon} size={size} className={className} />
+          ))}
     </span>
   );
 }
