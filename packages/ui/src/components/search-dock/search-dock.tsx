@@ -37,6 +37,7 @@ import {
   onFaded,
   placeInRow,
   placesChange,
+  useLeaveWhenFaded,
 } from "@/internal/glide";
 import { CloseGlyph } from "@/internal/glyphs";
 import { useKeyboardInset } from "@/internal/keyboard-inset";
@@ -544,6 +545,8 @@ export function SearchDock({
   const live = useLive();
   const [chipsGlide] = useState(() => new Glide(chipsRow, { leaving: "free", wraps: true }));
   const { places, left } = usePresence(value.tokens, tokenKey, chipsRow);
+  // Gone once its fade looks finished: the row keeps its height until then.
+  useLeaveWhenFaded(places, left);
   const removeChip = (token: SearchDockToken, key: string) => {
     const holding = document.activeElement?.closest('[data-slot="chip-place"]');
     change({ ...value, tokens: removeToken(value.tokens, token) }, "token-remove");
@@ -944,10 +947,12 @@ export function SearchDock({
                     }
                     onKeyDown={onInputKeyDown}
                     className={cn(
-                      "h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
+                      "h-[1.375rem] min-w-24 flex-1 bg-transparent pr-1 text-control text-fg focus:outline-hidden",
                       "placeholder:text-fg-muted placeholder:italic pointer-coarse:text-base",
-                      // Alone in the field its text starts where the chips would.
-                      "first:pl-0",
+                      // Alone in the field its text starts where the chips would. Told by the
+                      // filters, not by its place: a chip that leaves stands before it until it
+                      // has faded, and the text would move after the glide had settled.
+                      value.tokens.length === 0 ? "pl-0" : "pl-1",
                       // Positioned where a finger's targets are, and later than the chips: where
                       // a chip's cross reaches its target into the words, the words win, so a
                       // tap at their start puts the caret there instead of taking the filter

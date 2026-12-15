@@ -11,7 +11,15 @@ import {
   useState,
 } from "react";
 
-import { Glide, GlideFrame, glideRow, onFaded, placeInRow, placesChange } from "@/internal/glide";
+import {
+  Glide,
+  GlideFrame,
+  glideRow,
+  onFaded,
+  placeInRow,
+  placesChange,
+  useLeaveWhenFaded,
+} from "@/internal/glide";
 import { placeProps, useLive, usePresence } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 
@@ -27,8 +35,8 @@ export type ChipGroupProps = ComponentProps<"div">;
  * The chips move, the row does not. A chip that is taken away fades where it stood while its
  * place is gone at once: the chips after it glide into it, the first of a line up into the
  * line above. One that joins takes its place at once and seats in, while those after it glide
- * aside. So the owner's list can lose a chip at once: the row keeps it on screen until it has
- * left. The chips that are there when the row first shows do not move.
+ * aside. So the owner's list can lose a chip at once: the row keeps it on screen, and keeps its
+ * own height, until it has left. The chips that are there when the row first shows do not move.
  *
  * Only the chips glide: what stands after the row in the same line (a key that adds a filter)
  * would jump. Put such a key before the row, or on a line of its own, and let a row beside it
@@ -46,6 +54,8 @@ export function ChipGroup({ className, children, ref, ...props }: ChipGroupProps
   // One array for as long as the children are the same (`usePresence`).
   const chips = useMemo(() => Children.toArray(children).filter(isValidElement), [children]);
   const { places, left } = usePresence(chips, keyOf, box);
+  // Gone once its fade looks finished: the row keeps its height until then.
+  useLeaveWhenFaded(places, left);
   return (
     <div
       ref={box}

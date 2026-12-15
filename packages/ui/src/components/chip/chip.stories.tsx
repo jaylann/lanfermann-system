@@ -13,6 +13,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/menu/menu";
+import { Text } from "@/components/text/text";
 import { ChevronDownGlyph, CloseGlyph } from "@/internal/glyphs";
 
 import { Chip, type ChipProps } from "./chip";
@@ -104,12 +105,14 @@ const keywords = [
 ];
 
 /**
- * The keywords of a quote in a narrow column, three lines of them. The key adds the one taken
- * away last (or „Angebot“), back in its place in the alphabet.
+ * The keywords of a quote in a narrow column, three lines of them, and a line of text under
+ * them. The key adds the one taken away last (or „Angebot“), back in its place in the alphabet.
  */
-function Keywords() {
-  const [shown, setShown] = useState(keywords.slice(1));
-  const [taken, setTaken] = useState<string[]>(["Angebot"]);
+function Keywords({ start = keywords.slice(1) }: { start?: readonly string[] }) {
+  const [shown, setShown] = useState(start);
+  const [taken, setTaken] = useState<string[]>(() =>
+    keywords.filter((word) => !start.includes(word)).reverse(),
+  );
   const next = taken[0];
   return (
     <div className="flex w-72 flex-col items-start gap-3">
@@ -139,6 +142,9 @@ function Keywords() {
           </Chip>
         ))}
       </ChipGroup>
+      <Text size="sm" tone="muted">
+        Schlagwörter machen ein Angebot in der Suche auffindbar.
+      </Text>
     </div>
   );
 }
@@ -154,7 +160,7 @@ const removeKey = (place: number) =>
 export const Wrapping: Story = {
   parameters: {
     visual: {
-      viewport: { width: 360, height: 190 },
+      viewport: { width: 360, height: 220 },
       target: '[data-slot="chip-remove"]',
       motion: [
         { name: "leave", click: removeKey(2), frames: 10 },
@@ -169,6 +175,23 @@ export const Wrapping: Story = {
     },
   },
   render: () => <Keywords />,
+};
+
+/**
+ * „Stammkunde“ alone on the last line. Take it away and it fades there while the line keeps
+ * its height: the text under the row moves up once it has gone, not while it fades.
+ */
+export const LastLine: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 360, height: 220 },
+      target: '[data-slot="chip-remove"]',
+      motion: [{ name: "leave-last-line", click: removeKey(7), frames: 10 }],
+    },
+  },
+  render: () => (
+    <Keywords start={keywords.filter((word) => word !== "Angebot" && word !== "Schreinerei")} />
+  ),
 };
 
 /** Without a key: something that was chosen and is only shown, with or without a symbol. */

@@ -34,6 +34,13 @@ export function movesBetween(before: Positions, after: Positions): Move[] {
   return moves;
 }
 
+/** How a part glides, and how it fades on `leave` where it goes. */
+const glideAndLeave = [
+  "[transition:opacity_var(--transition-duration-spring-settle)_var(--ease-spring-settle),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
+  "data-leaving:opacity-0",
+  "data-leaving:[transition:opacity_var(--transition-duration-spring-leave)_var(--ease-spring-leave),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
+].join(" ");
+
 /**
  * The transitions of a part that joins, leaves and glides inside a box: it fades in on `settle`
  * where it joins (only once the box is live, so what is there on load stands still, and only
@@ -41,31 +48,29 @@ export function movesBetween(before: Positions, after: Positions): Move[] {
  * `leave` where it goes, and glides to a new place on `glide`, without bounce or scale. Opacity
  * comes first in the list: while a part is being put back, only it keeps its transition.
  */
-export const glidePlace = [
-  "[transition:opacity_var(--transition-duration-spring-settle)_var(--ease-spring-settle),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
-  "in-data-live:data-joining:starting:opacity-0",
-  "data-leaving:opacity-0",
-  "data-leaving:[transition:opacity_var(--transition-duration-spring-leave)_var(--ease-spring-leave),translate_var(--transition-duration-spring-glide)_var(--ease-spring-glide)]",
-].join(" ");
+export const glidePlace = `${glideAndLeave} in-data-live:data-joining:starting:opacity-0`;
 
 /**
  * A place in a row of chips: as wide as the chip it holds, which never shrinks in it. It glides
- * with the row and fades on `leave` where it was seen (`glidePlace`, played by a `Glide` whose
- * leaving parts free their place); the chip brings its own entrance (it seats in).
+ * with the row and fades on `leave` where it was seen (played by a `Glide` whose leaving parts
+ * free their place). It has no entrance of its own: the chip seats in (`chipMotion`), and one
+ * fade on top of the other would make it come in twice.
  */
-export const placeInRow = `flex *:shrink-0 ${glidePlace}`;
+export const placeInRow = `flex *:shrink-0 ${glideAndLeave}`;
 
 /**
  * What stands in a row beside its places and is moved by them (the input after a field's
- * chips): it only glides, with them.
+ * chips): it only glides, with them. While a chip fades where it stood (`data-glide-freed` on
+ * the box), it lies under that chip, so its words or placeholder never stand on the chip's.
  */
-export const glideAlong = "transition-[translate] spring-glide";
+export const glideAlong = "transition-[translate] spring-glide in-data-glide-freed:-z-2";
 
 /**
- * The box of a row of chips that glides (`leaving: "free"`, `wraps`): a layer of its own while
- * a chip leaves under the others or travels over them, so neither reaches past the row.
+ * The box of a row of chips that glides (`leaving: "free"`, `wraps`). It is what a chip that
+ * leaves is placed in (`relative`; a caller's `sticky` does as well), and a layer of its own
+ * while a chip leaves under the others or travels over them, so neither reaches past the row.
  */
-export const glideRow = "has-[[data-leaving]]:isolate has-[[data-glide-over]]:isolate";
+export const glideRow = "relative data-glide-freed:isolate has-[[data-glide-over]]:isolate";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
@@ -83,11 +88,13 @@ export type GlideOptions = {
    * size, while it fades, and the rest glide into its place at the same moment, diagonally
    * where one wraps back into the line above. For a row of chips, where a place that closes
    * by its width would move every chip after it by layout. What leaves lies under what glides
-   * over it (`z-index: -1`), so the box must be a layer of its own while something leaves
-   * (`glideRow`), and its frame counts a leave as a change
-   * (`placesChange(places, { leaving: true })`). A part that comes back while it leaves takes
-   * its place in the flow again and glides there from where it stood. Under reduced motion it
-   * is freed all the same; nothing glides.
+   * over it (`z-index: -1`). The box is where it is placed, so the box is positioned, and a
+   * layer of its own while something leaves (`glideRow`; the box carries `data-glide-freed`
+   * meanwhile). Its frame counts a leave as a change (`placesChange(places, { leaving: true })`).
+   * The box keeps its height until the last part that left has gone (`min-height`), so what
+   * stands below a line that empties does not jump up while that line still fades. A part that
+   * comes back while it leaves takes its place in the flow again and glides there from where
+   * it stood. Under reduced motion it is freed all the same; nothing glides.
    */
   leaving?: "hold" | "free";
   /**
@@ -115,9 +122,11 @@ export type GlideOptions = {
 export class Glide {
   private taken: Positions | null = null;
   /** The parts taken out of the flow while they leave (`leaving: "free"`). */
-  private readonly freed = new WeakSet<HTMLElement>();
+  private readonly freed = new Set<HTMLElement>();
   private readonly leaving: "hold" | "free";
   private readonly wraps: boolean;
+  /** The box's height when the parts that fade now were freed (`hold`). */
+  private height = 0;
   /** The parts riding over the others to another line (`wraps`), with what lowers them. */
   private readonly over = new WeakMap<HTMLElement, (event: Event) => void>();
 
@@ -129,14 +138,23 @@ export class Glide {
     this.wraps = options.wraps ?? false;
   }
 
-  /** Lets a part to another line ride over the others until its glide has ended. */
+  /**
+   * Lets a part to another line ride over the others until its glide has ended or was called
+   * off (Escape mid-glide, a box that is hidden). The glide it is given replaces one that was
+   * still running, whose cancel comes a frame later: only a part with no glide left is lowered.
+   */
   private raise(part: HTMLElement): void {
     const lower = (event: Event) => {
       const ended = event as globalThis.TransitionEvent;
-      if (ended.target === part && ended.propertyName === "translate") this.lower(part);
+      if (ended.target !== part || ended.propertyName !== "translate") return;
+      const gliding = part
+        .getAnimations()
+        .some((animation) => (animation as CSSTransition).transitionProperty === "translate");
+      if (!gliding) this.lower(part);
     };
     this.over.set(part, lower);
     part.addEventListener("transitionend", lower);
+    part.addEventListener("transitioncancel", lower);
     part.dataset.glideOver = "";
     part.style.zIndex = "1";
   }
@@ -146,6 +164,7 @@ export class Glide {
     if (!lower) return;
     this.over.delete(part);
     part.removeEventListener("transitionend", lower);
+    part.removeEventListener("transitioncancel", lower);
     delete part.dataset.glideOver;
     if (!this.freed.has(part)) part.style.removeProperty("z-index");
   }
@@ -198,13 +217,18 @@ export class Glide {
     const seen = (part: HTMLElement) =>
       part.dataset.glide ? before.get(part.dataset.glide) : undefined;
     const leaves = (part: HTMLElement) => "leaving" in part.dataset;
+    // What has left the page is no longer held for.
+    for (const part of this.freed) if (!part.isConnected) this.freed.delete(part);
     const freeing =
       this.leaving === "free"
         ? all.filter((part) => leaves(part) && !this.freed.has(part) && seen(part))
         : [];
     const parts = all.filter((part) => seen(part) && !leaves(part));
     const glides = !window.matchMedia(REDUCED).matches;
-    if (parts.length === 0 && freeing.length === 0) return;
+    if (parts.length === 0 && freeing.length === 0) {
+      this.hold();
+      return;
+    }
     // Lift each glide that is still running, so the new places are read as they are laid out.
     for (const part of [...parts, ...freeing]) {
       part.style.transitionProperty = "opacity";
@@ -223,6 +247,7 @@ export class Glide {
       box && box.offsetWidth > 0 ? box.getBoundingClientRect().width / box.offsetWidth : 1;
     const zoom = drawn > 0 ? drawn : 1;
     this.free(freeing, seen, zoom);
+    this.hold();
     if (glides) {
       const moves = new Map(
         movesBetween(before, this.where(parts)).map((move) => [move.key, move]),
@@ -245,8 +270,8 @@ export class Glide {
 
   /**
    * Takes the parts that start to leave out of the flow, each where it was seen and at its
-   * size, under what will glide over it. They are first put at the corner of the box that
-   * holds them, which is then measured: so the place is right whatever that box is.
+   * size, under what will glide over it. The box is their containing block (`glideRow`), so a
+   * place is what was seen less the box's border, plus how far the box is scrolled.
    */
   private free(
     parts: readonly HTMLElement[],
@@ -255,15 +280,18 @@ export class Glide {
     ) => { x: number; y: number; width?: number; height?: number } | undefined,
     zoom: number,
   ): void {
-    if (parts.length === 0) return;
+    const box = this.box.current;
+    if (!box || parts.length === 0) return;
+    // The height the box has while they still stand in it, kept while they fade (`hold`).
+    this.height = box.offsetHeight;
     for (const part of parts) {
       const was = seen(part);
       if (!was) continue;
       this.freed.add(part);
       Object.assign(part.style, {
         position: "absolute",
-        left: "0px",
-        top: "0px",
+        left: `${was.x / zoom - box.clientLeft + box.scrollLeft}px`,
+        top: `${was.y / zoom - box.clientTop + box.scrollTop}px`,
         margin: "0px",
         boxSizing: "border-box",
         width: `${(was.width ?? part.offsetWidth * zoom) / zoom}px`,
@@ -271,16 +299,26 @@ export class Glide {
         zIndex: "-1",
       });
     }
-    const origin = this.box.current?.getBoundingClientRect();
-    if (!origin) return;
-    const corners = parts.map((part) => part.getBoundingClientRect());
-    parts.forEach((part, index) => {
-      const was = seen(part);
-      const corner = corners[index];
-      if (!was || !corner) return;
-      part.style.left = `${(was.x - (corner.left - origin.left)) / zoom}px`;
-      part.style.top = `${(was.y - (corner.top - origin.top)) / zoom}px`;
-    });
+  }
+
+  /**
+   * While a freed part fades, the box keeps the height it had with it (a line that empties
+   * stays until it has faded) and says so (`data-glide-freed`); once the last has gone, both
+   * are let go. Its lines stay packed at the top meanwhile: a wrapping row spreads its lines
+   * over a height they do not fill (`align-content: normal`), and they would drift apart.
+   */
+  private hold(): void {
+    const box = this.box.current;
+    if (!box) return;
+    if (this.freed.size > 0) {
+      box.style.minHeight = `${this.height}px`;
+      box.style.alignContent = "flex-start";
+      box.dataset.glideFreed = "";
+    } else if ("glideFreed" in box.dataset) {
+      box.style.removeProperty("min-height");
+      box.style.removeProperty("align-content");
+      delete box.dataset.glideFreed;
+    }
   }
 }
 

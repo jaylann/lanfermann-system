@@ -32,6 +32,7 @@ import {
   onFaded,
   placeInRow,
   placesChange,
+  useLeaveWhenFaded,
 } from "@/internal/glide";
 import { ChevronDownGlyph, CloseGlyph, PlusGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
@@ -310,6 +311,8 @@ function ChipsRow({
   const row = useRef<HTMLDivElement>(null);
   const [glide] = useState(() => new Glide(row, { leaving: "free", wraps: true }));
   const { places, left } = usePresence(chosen, chipKey, row);
+  // Gone once its fade looks finished: the row keeps its height until then.
+  useLeaveWhenFaded(places, left);
   const look = cn(chipShape, chipFace[chipVariant], "pr-0.5");
   return (
     <ComboboxPrimitive.Chips
@@ -388,14 +391,18 @@ function ChipsRow({
         placeholder={chosen.length > 0 ? undefined : placeholder}
         aria-description={chosen.length > 0 ? chipsHint(chosen.length) : undefined}
         className={cn(
-          "h-[1.375rem] bg-transparent px-1.5 text-control text-fg focus:outline-hidden data-disabled:text-on-disabled",
+          "h-[1.375rem] bg-transparent pr-1.5 text-control text-fg focus:outline-hidden data-disabled:text-on-disabled",
           // It stands beside the last chip and takes the rest of the line. Where the browser
           // can size a field by its text, it only takes a line of its own once what is typed
           // no longer fits beside the chips: empty, it asks for no more than the caret's room.
           // Elsewhere it keeps a place of its own and scrolls.
           "w-12 max-w-full min-w-12 grow supports-[field-sizing:content]:[field-sizing:content] supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:min-w-6",
-          // Alone in the field its text starts where every field's text does.
-          "first:pl-[calc(var(--field-pad)-(var(--field-height)-1.375rem)/2)]",
+          // Alone in the field its text starts where every field's text does. Told by what is
+          // chosen, not by its place: a chip that leaves stands before it until it has faded,
+          // and the text would move after the glide had settled.
+          chosen.length === 0
+            ? "pl-[calc(var(--field-pad)-(var(--field-height)-1.375rem)/2)]"
+            : "pl-1.5",
           fieldText,
           glideAlong,
         )}
