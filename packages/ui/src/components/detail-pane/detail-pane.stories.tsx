@@ -23,7 +23,7 @@ import {
 } from "@/components/description-list/description-list";
 import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { FileTile } from "@/components/file-tile/file-tile";
-import { FILES } from "@/components/file-tile/story-files";
+import { ARRIVING, FILES, FOLDERS, SEE_THROUGH } from "@/components/file-tile/story-files";
 import { Heading } from "@/components/heading/heading";
 import { Link } from "@/components/link/link";
 import { PageHeader, PageHeaderTitle } from "@/components/page-header/page-header";
@@ -55,25 +55,65 @@ const meta = {
 export default meta;
 type Story = StoryObj;
 
-/** A folder of files: a press on a tile chooses it and opens the pane, a second press closes it. */
-function Folder({ initial }: { initial?: string }) {
+/** Every file of the whole folder, after its subfolders: three or four rows of tiles. */
+const ALL_FILES = [...FILES, ...SEE_THROUGH];
+
+/**
+ * A folder of files: a press on a tile chooses it and opens the pane, a second press closes it.
+ * `whole` shows the whole folder, its subfolders and every file, in two sections; with
+ * `arriving` a file joins it at the front just after the pane opens, and leaves again just after
+ * it closes: a change of the list in the middle of either movement.
+ */
+function Folder({
+  initial,
+  whole = false,
+  arriving = false,
+}: {
+  initial?: string;
+  whole?: boolean;
+  arriving?: boolean;
+}) {
   const [chosen, setChosen] = useState<string | undefined>(initial);
-  const file = FILES.find((entry) => entry.id === chosen);
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = window.setTimeout(() => setArrived(chosen !== undefined), 80);
+    return () => window.clearTimeout(timer);
+  }, [arriving, chosen]);
+  const files = arrived ? [ARRIVING, ...ALL_FILES] : ALL_FILES;
+  const file = [...FOLDERS, ...files].find((entry) => entry.id === chosen);
+  const choose = (id: string) => () => setChosen(chosen === id ? undefined : id);
   return (
     <DetailPaneLayout open={file !== undefined}>
       <Card>
         <CardContent>
           <FileGrid aria-label="Dateien in kunden/huber">
-            <FileGridSection>
-              {FILES.slice(0, 6).map(({ id, ...entry }) => (
-                <FileTile
-                  key={id}
-                  {...entry}
-                  selected={chosen === id}
-                  onClick={() => setChosen(chosen === id ? undefined : id)}
-                />
-              ))}
-            </FileGridSection>
+            {whole ? (
+              [
+                <FileGridSection key="ordner" label="Ordner">
+                  {FOLDERS.map(({ id, ...folder }) => (
+                    <FileTile
+                      key={id}
+                      variant="folder"
+                      {...folder}
+                      selected={chosen === id}
+                      onClick={choose(id)}
+                    />
+                  ))}
+                </FileGridSection>,
+                <FileGridSection key="dateien" label="Dateien">
+                  {files.map(({ id, ...entry }) => (
+                    <FileTile key={id} {...entry} selected={chosen === id} onClick={choose(id)} />
+                  ))}
+                </FileGridSection>,
+              ]
+            ) : (
+              <FileGridSection>
+                {FILES.slice(0, 6).map(({ id, ...entry }) => (
+                  <FileTile key={id} {...entry} selected={chosen === id} onClick={choose(id)} />
+                ))}
+              </FileGridSection>
+            )}
           </FileGrid>
         </CardContent>
       </Card>
@@ -83,7 +123,7 @@ function Folder({ initial }: { initial?: string }) {
             <Heading level={2} size="sub" className="break-words">
               {file?.name}
             </Heading>
-            <Text size="sm">Geändert am 31. März, 2 KB.</Text>
+            <Text size="sm">{whole ? file?.meta : "Geändert am 31. März, 2 KB."}</Text>
           </CardContent>
         </Card>
       </DetailPane>
@@ -96,6 +136,101 @@ export const Closed: Story = { render: () => <Folder /> };
 
 /** One file chosen: the pane stands beside the folder, which is narrower by it. */
 export const Open: Story = { render: () => <Folder initial={FILES[1]!.id} /> };
+
+/** The third file of the folder's first row, as the motion presses it: it keeps its place. */
+const MIDDLE_FILE = '[data-slot="file-tile"]:has-text("badge_neu.webp")';
+
+const manyParameters = {
+  visual: {
+    viewport: { width: 1100, height: 980 },
+    motion: [
+      { name: "open", click: MIDDLE_FILE, frames: 10 },
+      {
+        name: "open, then back",
+        click: MIDDLE_FILE,
+        frames: 12,
+        then: { click: MIDDLE_FILE, at: 100 },
+      },
+    ],
+  },
+};
+
+/**
+ * The whole folder, three rows of tiles under its subfolders. Opening the pane, the folder loses
+ * two columns and the tiles move to their new rows in one movement with the pane's edge.
+ */
+export const ManyFiles: Story = { parameters: manyParameters, render: () => <Folder whole /> };
+
+/**
+ * The whole folder with a file chosen: four columns, three rows of files under the subfolders.
+ * Closing, they spread out again over six.
+ */
+export const ManyFilesOpen: Story = {
+  parameters: {
+    visual: {
+      // The strip is cropped where the motion ends, and closing, the folder gets shorter: the
+      // whole window keeps the rows it starts with in every frame.
+      viewport: { width: 1100, height: 800 },
+      clip: "viewport",
+      motion: [{ name: "close", click: MIDDLE_FILE, frames: 10 }],
+    },
+  },
+  render: () => <Folder whole initial="badge" />,
+};
+
+/**
+ * As a test: a file joins while the pane opens (and leaves while it closes), and the pane is
+ * turned round part way. The tiles end where the grid lays them out itself, with nothing of the
+ * move left on them.
+ */
+export const MovingTiles: Story = {
+  render: () => <Folder whole arriving />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const grid = canvasElement.querySelector<HTMLElement>('[data-slot="file-grid"]');
+    const tile = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]')].find(
+      (each) => each.textContent?.includes("badge_neu.webp"),
+    );
+    if (!grid || !tile) throw new Error("the story has no grid or no tile");
+    const settled = async (columns: string) => {
+      await waitFor(
+        async () => {
+          await expect(grid.style.length).toBe(0);
+          for (const place of grid.querySelectorAll<HTMLElement>("[data-glide]")) {
+            await expect(getComputedStyle(place).translate).toBe("none");
+          }
+          await expect(grid).toHaveAttribute("data-columns", columns);
+        },
+        { timeout: 3000 },
+      );
+    };
+
+    await step("a file joins while the pane opens", async () => {
+      await userEvent.click(tile);
+      // The tracks stand at their final count from the first frame and move from there.
+      await expect(grid.style.gridTemplateColumns.split(" ")).toHaveLength(4);
+      await waitFor(() => expect(grid).toHaveTextContent(ARRIVING.name));
+      await settled("4");
+    });
+
+    await step("closed and opened again part way", async () => {
+      await userEvent.click(tile);
+      await new Promise((done) => setTimeout(done, 60));
+      await userEvent.click(tile);
+      await settled("4");
+    });
+
+    await step("closed and opened again before the pane has moved", async () => {
+      const layout = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-layout"]');
+      tile.click();
+      // React writes a click's change in a microtask: the pane is closing, not a frame later.
+      await Promise.resolve();
+      await expect(layout).not.toHaveAttribute("data-open");
+      tile.click();
+      await waitFor(() => expect(layout).toHaveAttribute("data-open"));
+      await settled("4");
+    });
+  },
+};
 
 /** The pane opens with a choice and closes with the last one taken back, out of reach then. */
 export const Choosing: Story = {
