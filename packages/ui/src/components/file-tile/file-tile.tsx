@@ -53,12 +53,12 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   /** What stands in the picture's place instead of the picture or the symbol. */
   preview?: ReactNode;
   /**
-   * The shape of the picture's well, its width over its height: `16 / 9` for the covers of
-   * decks or videos, so a cover fills the well edge to edge and the well's edge runs round the
-   * picture. Without it four to three, or what the `FileGrid` it stands in says; give every tile
-   * of a grid the same, best on the grid, so its rows stay as tall. A `MediaFrame` as `preview`
-   * takes the same `ratio`. A file's own picture (`src`) of another shape stays contained in the
-   * well, as it is in every shape.
+   * The shape of the picture's well, its width over its height, for a grid whose pictures all
+   * share one shape: `16 / 9` for the covers of decks or videos, so a cover fills the well edge
+   * to edge and every card is as much shorter. Without it four to three, or what the `FileGrid`
+   * it stands in says; give every tile of a grid the same, best on the grid, so its rows stay as
+   * tall. A `MediaFrame` as `preview` takes the same `ratio`. Leave it out for a folder of mixed
+   * files: there each tile keeps its size and a file's own picture (`src`) is its own frame.
    */
   previewRatio?: number;
   /** The facts under the name, in one short line: „84 KB · gestern“. */
@@ -312,7 +312,9 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * of facts („84 KB · gestern“). It is a part that is handled (chosen, opened, dragged), so it
  * stands on a bevelled card; chosen, it wears the accent edge and its mark closes. The mark
  * shows under the pointer and while anything in the grid is chosen. A picture is contained in
- * the well and never drawn larger than its own size. One that may be see-through (a PNG, WebP,
+ * the well and never drawn larger than its own size, and it is its own frame: the well's colour,
+ * corners and edge lie on the picture, at the top and in the middle across, and the rest of the
+ * well is the tile's surface, so every tile keeps its size. One that may be see-through (a PNG, WebP,
  * SVG, GIF, AVIF or icon, by `type` or else by the name's extension) lies on the quiet
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
  * light; a JPEG and the symbol keep the plain well.
