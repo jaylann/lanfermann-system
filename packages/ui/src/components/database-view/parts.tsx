@@ -133,9 +133,9 @@ export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "ca
 }
 
 /**
- * The unread mark's own place, before a row's mark (a card hangs its dot in its padding): a
- * small dot in the accent where the record is unread, the same room left empty where it is read,
- * so the marks after it line up. It stands apart from the symbol and the selection's checkbox, which take
+ * The unread mark's own place, before a row's mark (a card stands its dot before its title, only
+ * where unread): a small dot in the accent where the record is unread, the same room left empty
+ * where it is read, so the marks after it line up. It stands apart from the symbol and the selection's checkbox, which take
  * turns in their place, so it stays while records are chosen. Only drawn while the view marks
  * unread at all (`marksUnread`). The dot never says it alone: the title's weight and the word
  * for assistive tech (`UnreadWord`) do as well.

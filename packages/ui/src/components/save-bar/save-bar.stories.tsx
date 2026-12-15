@@ -151,6 +151,7 @@ type ProfileCardProps = Saving & {
   /** All the fields, more than the card has room for: they scroll under the bar. */
   long?: boolean;
   variant?: SaveBarProps["variant"];
+  ground?: SaveBarProps["ground"];
   description?: ReactNode;
   className?: string;
 };
@@ -159,6 +160,7 @@ type ProfileCardProps = Saving & {
 function ProfileCard({
   long = false,
   variant,
+  ground,
   description,
   className,
   ...saving
@@ -181,6 +183,7 @@ function ProfileCard({
             pending={profile.pending}
             onDiscard={profile.discard}
             variant={variant}
+            ground={ground}
             description={description}
             className={variant === "band" ? "-mx-5 px-5" : undefined}
           />
@@ -254,7 +257,8 @@ function ProfilePane() {
 
 /**
  * The address for requests was changed and not saved yet: the bar stands at the foot of the
- * card, cut like the `ActionBar`. Discard puts the old address back and the bar fades out.
+ * card, cut like the `ActionBar` and on Ink, as it and a toast speak. Discard puts the old
+ * address back and the bar fades out.
  */
 export const Dirty: Story = {
   parameters: {
@@ -290,17 +294,25 @@ export const WithDescription: Story = {
 };
 
 /**
- * The two cuts side by side (pending Justin): `dock` (the default), the `ActionBar`'s floating
- * key as wide as the form, and `band`, a flat strip across the card's foot under a hairline.
+ * The cuts side by side: `dock` (the default), the `ActionBar`'s floating key on Ink as wide as
+ * the form; the same dock on a light sheet (`ground="paper"`); and `band`, a flat strip across
+ * the card's foot under a hairline.
  */
 export const Variants: Story = {
-  parameters: { visual: { viewport: { width: 1060, height: 460 } } },
+  parameters: { visual: { viewport: { width: 1060, height: 900 } } },
   render: () => (
     <div className="grid gap-6 md:grid-cols-2">
       <ProfileCard start={changed} />
+      <ProfileCard start={changed} ground="paper" />
       <ProfileCard start={changed} variant="band" />
     </div>
   ),
+};
+
+/** The dock on a light sheet, for a form on a dark part of a light page. */
+export const LightDock: Story = {
+  name: "Light dock",
+  render: () => <ProfileCard start={changed} ground="paper" />,
 };
 
 /**
