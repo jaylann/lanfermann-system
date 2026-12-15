@@ -388,11 +388,26 @@ export const ErrorFromPageClears: Story = {
 
     await step("Cleared, it closes with its words, then goes", async () => {
       await waitFor(() => expect(line()).not.toHaveAttribute("data-starting-style"));
+      // The closing frames are recorded as they happen: a fast runner can be past them by the
+      // time an assertion after the click looks.
+      const closing: string[] = [];
+      const watch = new MutationObserver(() => {
+        const current = line();
+        if (current?.hasAttribute("data-ending-style")) closing.push(current.textContent ?? "");
+      });
+      watch.observe(canvasElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["data-ending-style"],
+      });
       await userEvent.click(canvas.getByRole("button", { name: "Kürzel prüfen" }));
       await expect(slug).not.toHaveAttribute("aria-invalid");
-      await expect(line()).toHaveAttribute("data-ending-style");
-      await expect(line()).toHaveTextContent("Gib höchstens zwölf Zeichen ein.");
       await waitFor(() => expect(line()).toBeNull());
+      watch.disconnect();
+      await expect(closing.length).toBeGreaterThan(0);
+      for (const words of closing)
+        await expect(words).toContain("Gib höchstens zwölf Zeichen ein.");
     });
   },
   render: () => <SlugPane />,
