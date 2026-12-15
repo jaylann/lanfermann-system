@@ -20,6 +20,7 @@ import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
 import { bands, extent, linesFor, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
+import { stackReading } from "@/internal/chart/stack";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -76,7 +77,14 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   locale?: string;
   /** The height of the plot in px. */
   height?: number;
-  /** Whether a readout names the values of the category under the pointer. */
+  /**
+   * Whether a readout names the values of the category under the pointer. Of a stack it names
+   * only the parts that hold something there: one that `format` writes as nought („0,00 $“,
+   * also for 0.004) has no line. Two or more parts are followed by the sum, one part stands
+   * alone, and where none is left the sum stands alone. The sum is that of every part, so it
+   * can be a rounding step above the lines. The keyboard's announcement says the same; side by
+   * side (`grouped`) every series is named, and the table behind the chart keeps every value.
+   */
   readout?: boolean;
   onActiveChange?: (active: BarChartActive<Row> | null) => void;
   /** Whether the bars rise out of their baseline where the chart first shows. */
@@ -207,7 +215,12 @@ export function BarChart<Row>({
 
   const rowsOf = (index: number): ReadoutRow[] => {
     const row = data[index]!;
-    const rows: ReadoutRow[] = shown.map((entry) => ({
+    // Of a stack only the parts that are not written as nought are named, and the sum unless
+    // one part alone is left. Side by side every series is named: its column is a place.
+    const stack = stacked
+      ? stackReading(shown, (entry) => value(row, entry.key), numbers.value)
+      : null;
+    const rows: ReadoutRow[] = (stack?.parts ?? shown).map((entry) => ({
       key: entry.key,
       color: colorOf(entry),
       mark: "swatch",
@@ -215,12 +228,12 @@ export function BarChart<Row>({
       label: entry.label,
       forced: ink,
     }));
-    if (stacked) {
+    if (stack?.summed) {
       rows.push({
         key: "__summe",
         color: "transparent",
         mark: "swatch",
-        value: numbers.value(shown.reduce((sum, entry) => sum + value(row, entry.key), 0)),
+        value: numbers.value(stack.total),
         label: words.total,
       });
     }
