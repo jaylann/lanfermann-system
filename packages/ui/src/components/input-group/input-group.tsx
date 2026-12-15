@@ -5,7 +5,11 @@ import { type ComponentProps, useContext } from "react";
 import { Button, type ButtonProps } from "@/components/button/button";
 import { ButtonGroupContext, useButtonGroup } from "@/components/button-group/button-group-context";
 import { fieldShell, fieldShellSize, type FieldSize, focusFieldControl } from "@/internal/field";
-import { FieldDisabledContext, FieldShellContext } from "@/internal/field-context";
+import {
+  FieldDisabledContext,
+  FieldJoinContext,
+  FieldShellContext,
+} from "@/internal/field-context";
 import { cn, mergeClassName } from "@/lib/cn";
 
 export type InputGroupProps = ComponentProps<"div"> & {
@@ -23,9 +27,9 @@ export type InputGroupProps = ComponentProps<"div"> & {
  * `aria-label`: an adornment is not a label. If a unit matters for understanding the value, say
  * it in the label too ("Betrag in Euro").
  *
- * The field stays a field inside a `ButtonGroup`, between two of its keys (step arrows joined to
- * it): it keeps its socket, square where it meets them, and its edge is the seam on both sides.
- * Its own buttons remain quiet keys of the socket and never become keys of the group's fitting,
+ * The field stays a field inside a `ButtonGroup`. Joined between two of its keys (a
+ * `DateRangeField` with `steps`, which says so through `FieldJoinContext`), it keeps its socket,
+ * square where it meets them, and its edge is the seam on both sides. Its own buttons remain quiet keys of the socket and never become keys of the group's fitting,
  * which would lift the fitting under the pointer and press in with the inner shade; a disabled
  * group disables the field's own keys that ask (`FieldDisabledContext`). A field that only opens
  * a list is not a `Button` laid over the whole group either: a key's hover greys the white
@@ -40,7 +44,7 @@ export function InputGroup({
   ...props
 }: InputGroupProps) {
   const group = useButtonGroup();
-  const joined = group !== undefined;
+  const joined = useContext(FieldJoinContext);
   const fieldDisabled = useContext(FieldDisabledContext);
   return (
     <FieldShellContext value={true}>
@@ -66,9 +70,11 @@ export function InputGroup({
       >
         {/* A field's keys belong to its socket, not to a ButtonGroup it stands in. */}
         <ButtonGroupContext value={undefined}>
-          <FieldDisabledContext value={fieldDisabled || Boolean(group?.disabled)}>
-            {children}
-          </FieldDisabledContext>
+          <FieldJoinContext value={false}>
+            <FieldDisabledContext value={fieldDisabled || Boolean(group?.disabled)}>
+              {children}
+            </FieldDisabledContext>
+          </FieldJoinContext>
         </ButtonGroupContext>
       </div>
     </FieldShellContext>
