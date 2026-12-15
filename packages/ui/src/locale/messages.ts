@@ -349,6 +349,21 @@ const german = {
       count === 1 ? "1 Eintrag gelöscht." : `${count} Einträge gelöscht.`,
     moveHint: "Alt und die Pfeiltasten verschieben den Eintrag.",
     carrying: (count: number) => (count === 1 ? "1 Eintrag" : `${count} Einträge`),
+    /** The switch's „+“, the form it opens, the name a new view starts with, the list's foot. */
+    newView: "Neue Ansicht",
+    /** The field of a view's name, in the new-view form and when it is renamed. */
+    viewName: "Name",
+    /** The key that makes the view in the new-view form. */
+    createView: "Anlegen",
+    renameView: "Ansicht umbenennen",
+    /** A view's menu, for assistive tech. */
+    viewMenu: (view: string) => `Ansicht „${view}“`,
+    /** The name of a duplicated view. */
+    viewCopy: (view: string) => `${view} (Kopie)`,
+    /** Why the last view cannot be deleted, under „Löschen“. */
+    lastView: "Eine Ansicht bleibt immer.",
+    viewCreated: (view: string) => `Ansicht „${view}“ angelegt.`,
+    viewDeleted: (view: string) => `Ansicht „${view}“ gelöscht.`,
   },
   cta: {
     send: "Nachricht senden",
@@ -950,6 +965,15 @@ export const en: Messages = {
     deleted: (count) => (count === 1 ? "1 entry deleted." : `${count} entries deleted.`),
     moveHint: "Alt and the arrow keys move the entry.",
     carrying: (count) => (count === 1 ? "1 entry" : `${count} entries`),
+    newView: "New view",
+    viewName: "Name",
+    createView: "Create",
+    renameView: "Rename view",
+    viewMenu: (view) => `View “${view}”`,
+    viewCopy: (view) => `${view} (copy)`,
+    lastView: "One view always stays.",
+    viewCreated: (view) => `View “${view}” created.`,
+    viewDeleted: (view) => `View “${view}” deleted.`,
   },
   cta: {
     send: "Send message",

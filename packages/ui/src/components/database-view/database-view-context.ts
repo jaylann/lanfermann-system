@@ -72,6 +72,14 @@ export type DatabaseViewState = {
    * Changes the shown view: its layout, sort, filters, grouping, shown properties, hidden groups.
    */
   updateView: (patch: Partial<Omit<DatabaseViewConfig, "id">>) => void;
+  /**
+   * Writes the views as a whole (one added, renamed, laid out anew, duplicated or deleted) and
+   * hands them to `onViewsChange`; with `show`, that view is shown after it, drawn anew (what
+   * was being written in it is dropped).
+   */
+  writeViews: (views: readonly DatabaseViewConfig[], show?: string) => void;
+  /** Makes the id of a new view: the page's `createId`, or a random one. */
+  createViewId: () => string;
   query: string;
   setQuery: (query: string) => void;
   /** The records the view shows, in its order. */
@@ -127,6 +135,7 @@ export const allAbilities: Required<DatabaseViewAbilities> = {
   duplicate: true,
   delete: true,
   reorder: true,
+  views: true,
 };
 
 /**

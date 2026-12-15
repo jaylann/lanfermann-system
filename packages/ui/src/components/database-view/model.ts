@@ -602,3 +602,73 @@ export function reflects(
     }
   }
 }
+
+/**
+ * A view made in the switch („Neue Ansicht“): named and laid out as asked, it starts from the
+ * view it was made from, with its filters, its sort and the properties it shows (a board's
+ * grouping among them again), but none of its grouping. A board is grouped by `groupBy` where that can make its columns, else by the first
+ * property that can (as `layoutPatch` picks one). `null` where a board is asked for and no
+ * property can make its columns.
+ */
+export function newView(
+  properties: readonly DatabaseProperty[],
+  from: DatabaseViewConfig,
+  made: { id: string; label: string; type: DatabaseViewType; groupBy?: string | null },
+): DatabaseViewConfig | null {
+  // A board's cards leave out its grouping (the column says it): a view grouped otherwise
+  // shows it again, first.
+  const { groupBy: grouped, shown: was } = from;
+  const shown = grouped && was && !was.includes(grouped) ? [grouped, ...was] : was;
+  const base: DatabaseViewConfig = {
+    id: made.id,
+    label: made.label,
+    type: made.type,
+    ...(shown ? { shown } : {}),
+    ...(from.sort ? { sort: from.sort } : {}),
+    ...(from.filters ? { filters: from.filters } : {}),
+  };
+  if (made.type !== "board") return base;
+  const patch = layoutPatch(properties, { ...base, groupBy: made.groupBy }, "board");
+  if (!patch) return null;
+  return { ...base, groupBy: made.groupBy ?? null, ...patch };
+}
+
+/** The views with one changed by `patch`; the rest stay as they are, the same objects. */
+export function patchView(
+  views: readonly DatabaseViewConfig[],
+  id: string,
+  patch: Partial<Omit<DatabaseViewConfig, "id">>,
+): DatabaseViewConfig[] {
+  return views.map((view) => (view.id === id ? { ...view, ...patch } : view));
+}
+
+/**
+ * The views with a copy of one right after it: everything the view holds, under a new id and
+ * `label`. The views as they are where none has that id.
+ */
+export function duplicateView(
+  views: readonly DatabaseViewConfig[],
+  id: string,
+  copy: { id: string; label: string },
+): DatabaseViewConfig[] {
+  const at = views.findIndex((view) => view.id === id);
+  const original = views[at];
+  if (!original) return [...views];
+  return [...views.slice(0, at + 1), { ...original, ...copy }, ...views.slice(at + 1)];
+}
+
+/**
+ * The views without one, and the view to show where it was the one shown: its neighbour after
+ * it, or before it at the end. `null` where it is the last view (a view stays) or none has that
+ * id.
+ */
+export function removeView(
+  views: readonly DatabaseViewConfig[],
+  id: string,
+): { views: DatabaseViewConfig[]; neighbour: string } | null {
+  const at = views.findIndex((view) => view.id === id);
+  if (at === -1 || views.length < 2) return null;
+  const neighbour = views[at + 1] ?? views[at - 1];
+  if (!neighbour) return null;
+  return { views: views.filter((view) => view.id !== id), neighbour: neighbour.id };
+}

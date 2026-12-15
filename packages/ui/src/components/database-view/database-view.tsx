@@ -27,6 +27,7 @@ import {
 } from "./database-view-context";
 import {
   applyChange,
+  patchView,
   placeAt,
   propertyById,
   reflects,
@@ -100,7 +101,7 @@ export type DatabaseViewProps = Omit<
   loading?: boolean;
   /** Values every new record starts with, beside its group's. */
   newItemValues?: Readonly<Record<string, DatabaseValue>>;
-  /** Makes the id of a new record. A random one unless given. */
+  /** Makes the id of a new record, and of a new view. A random one unless given. */
   createId?: () => string;
   /**
    * The looks a page may set (`DatabaseViewLook`): `{ chips: "dot" }` for quiet option chips;
@@ -110,6 +111,7 @@ export type DatabaseViewProps = Omit<
   /**
    * What people may do beside changing values (`DatabaseViewAbilities`), all of it unless
    * turned off: `can={{ create: false, delete: false }}` for records made and erased elsewhere.
+   * Views are made and edited in the switch only where the page keeps them (`onViewsChange`).
    */
   can?: DatabaseViewAbilities;
   /**
@@ -377,20 +379,7 @@ export function DatabaseView({
     [commit, createId, newItemValues, properties, view],
   );
 
-  const updateView = useCallback(
-    (patch: Partial<Omit<DatabaseViewConfig, "id">>) => {
-      const next = views.map((entry) => (entry.id === view.id ? { ...entry, ...patch } : entry));
-      setViews(next);
-      onViewsChange?.(next);
-      // Laid out anew, the view is drawn anew, as a switch draws another: what was being written
-      // has no place to stand in it.
-      if (patch.type !== undefined && patch.type !== view.type) {
-        setDraft(null);
-        setEditing(null);
-      }
-    },
-    [views, view.id, view.type, onViewsChange],
-  );
+  const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);
 
   const setView = useCallback(
     (id: string) => {
@@ -400,6 +389,32 @@ export function DatabaseView({
       onViewChange?.(id);
     },
     [viewProp, onViewChange],
+  );
+
+  const writeViews = useCallback(
+    (next: readonly DatabaseViewConfig[], show?: string) => {
+      setViews(next);
+      onViewsChange?.([...next]);
+      if (show === undefined) return;
+      if (show !== view.id) {
+        setView(show);
+        return;
+      }
+      // The view shown, laid out anew: what was being written has no place to stand in it.
+      setDraft(null);
+      setEditing(null);
+    },
+    [onViewsChange, setView, view.id],
+  );
+
+  const updateView = useCallback(
+    (patch: Partial<Omit<DatabaseViewConfig, "id">>) =>
+      // Laid out anew, the view is drawn anew, as a switch draws another.
+      writeViews(
+        patchView(views, view.id, patch),
+        patch.type !== undefined && patch.type !== view.type ? view.id : undefined,
+      ),
+    [views, view.id, view.type, writeViews],
   );
 
   const setQuery = useCallback(
@@ -426,7 +441,9 @@ export function DatabaseView({
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not
   // rebuild the state on every render.
-  const { create: c, rename: r, duplicate: d, delete: x, reorder: o } = canProp ?? {};
+  const { create: c, rename: r, duplicate: d, delete: x, reorder: o, views: v } = canProp ?? {};
+  // Views are edited only where the page keeps them, unless the page says otherwise.
+  const keepsViews = onViewsChange !== undefined;
   const can = useMemo(
     () => ({
       create: c ?? allAbilities.create,
@@ -434,8 +451,9 @@ export function DatabaseView({
       duplicate: d ?? allAbilities.duplicate,
       delete: x ?? allAbilities.delete,
       reorder: o ?? allAbilities.reorder,
+      views: v ?? keepsViews,
     }),
-    [c, r, d, x, o],
+    [c, r, d, x, o, v, keepsViews],
   );
 
   const marksUnread = useMemo(() => items.some((item) => item.unread !== undefined), [items]);
@@ -450,6 +468,8 @@ export function DatabaseView({
       view,
       setView,
       updateView,
+      writeViews,
+      createViewId,
       query,
       setQuery,
       visible,
@@ -481,6 +501,8 @@ export function DatabaseView({
       view,
       setView,
       updateView,
+      writeViews,
+      createViewId,
       query,
       setQuery,
       visible,

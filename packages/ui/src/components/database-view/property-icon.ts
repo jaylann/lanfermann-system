@@ -1,6 +1,6 @@
 /**
  * The symbol each property stands with where it is listed: the Sort, Filter and View menus, the
- * filter chips and the labels of the details. No hooks, so a part without "use client" may ask
+ * filter chips and the labels of the details; and the symbol of each layout of a view. No hooks, so a part without "use client" may ask
  * for one too.
  */
 import {
@@ -9,8 +9,11 @@ import {
   CircleArrowDown01Icon,
   DragDropVerticalIcon,
   HashtagIcon,
+  KanbanIcon,
+  LeftToRightListBulletIcon,
   Link01Icon,
   Progress03Icon,
+  TableIcon,
   TagsIcon,
   TextAlignLeftIcon,
   TextFontIcon,
@@ -19,7 +22,7 @@ import {
 
 import type { IconSvgElement } from "@/components/icon/icon";
 
-import type { DatabaseProperty, DatabasePropertyType } from "./types";
+import type { DatabaseProperty, DatabasePropertyType, DatabaseViewType } from "./types";
 
 /**
  * The symbol of each type of property, as Notion's read: the half disc of a status (the kit's
@@ -48,3 +51,13 @@ export const ownOrderIcon: IconSvgElement = DragDropVerticalIcon;
 export function propertyIcon(property: DatabaseProperty): IconSvgElement {
   return property.icon ?? propertyTypeIcons[property.type];
 }
+
+/** The symbol each layout of a view brings, where the view names none. */
+export const viewIcons: Record<DatabaseViewType, IconSvgElement> = {
+  list: LeftToRightListBulletIcon,
+  board: KanbanIcon,
+  table: TableIcon,
+};
+
+/** The layouts in the order they are offered: in „Darstellung“ and in the new-view form. */
+export const viewLayouts: readonly DatabaseViewType[] = ["list", "board", "table"];
