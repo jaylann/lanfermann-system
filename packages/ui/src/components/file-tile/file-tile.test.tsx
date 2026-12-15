@@ -230,7 +230,9 @@ describe("a file's picture in a tile", () => {
     expect(imgTagOf(html)).not.toContain("data-loaded=");
     const loaded = "has-[[data-slot=file-tile-picture][data-loaded]]";
     expect(wellTagOf(html)).toContain(`${loaded}:bg-transparent`);
-    expect(wellTagOf(html)).toContain(`${loaded}:items-start`);
+    // In the middle both ways, loaded or not: a favicon does not stick to the top.
+    expect(wellTagOf(html)).toContain("items-center");
+    expect(wellTagOf(html)).not.toContain(`${loaded}:items-start`);
     expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]:");
   });
 
