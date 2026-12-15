@@ -33,9 +33,11 @@ export function Switch({ className, ...props }: SwitchProps) {
           // 2px of track show around the thumb; it travels the track's width minus its height.
           "block size-[calc(var(--switch-h)-4px)] rounded-full bg-thumb depth-raised depth-tone-thumb",
           "transition-[translate,width,background-color] spring-seat",
-          "group-active:w-[calc(var(--switch-h)-1px)]",
+          // Held, it grows by `--motion-press-stretch` (none under reduced motion), and an
+          // on one moves back by as much, so it stays in its track.
+          "group-active:w-[calc(var(--switch-h)-4px+var(--motion-press-stretch))]",
           "data-checked:translate-x-[calc(var(--switch-w)-var(--switch-h))] data-checked:bg-thumb-on",
-          "data-checked:group-active:translate-x-[calc(var(--switch-w)-var(--switch-h)-3px)]",
+          "data-checked:group-active:translate-x-[calc(var(--switch-w)-var(--switch-h)-var(--motion-press-stretch))]",
           // Disabled, on or off: a dim knob, which wins over the colour of its state.
           "group-data-disabled:bg-thumb-disabled group-data-disabled:depth-flat group-data-disabled:data-checked:bg-thumb-disabled",
         )}

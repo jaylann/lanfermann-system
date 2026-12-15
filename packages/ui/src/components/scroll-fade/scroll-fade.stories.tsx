@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { Badge } from "@/components/badge/badge";
+import { Button } from "@/components/button/button";
 import { Link } from "@/components/link/link";
 import { SideNav, SideNavGroup, SideNavLink } from "@/components/side-nav/side-nav";
 
@@ -151,6 +152,42 @@ function ScrolledToMiddle({ children }: { children: ReactNode }) {
   }, []);
   return <div ref={ref}>{children}</div>;
 }
+
+/** The list appears with its page: a key stands in for the page opening. */
+function OpeningInvoices() {
+  const [open, setOpen] = useState(false);
+  return open ? <Invoices /> : <Button onClick={() => setOpen(true)}>Rechnungen zeigen</Button>;
+}
+
+/**
+ * As a test: the edge a list has when it first shows is there at once, and one that comes with
+ * scrolling fades in.
+ */
+export const StandsOnLoad: Story = {
+  name: "Stands on load",
+  render: () => <OpeningInvoices />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const faded: string[] = [];
+    canvasElement.addEventListener("transitionrun", (event) => {
+      if (event.target instanceof HTMLElement && event.target.dataset.slot === "scroll-fade")
+        faded.push(event.propertyName);
+    });
+
+    await step("Shown, its foot is faded without a fade-in", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Rechnungen zeigen" }));
+      const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]');
+      await waitFor(() => expect(box).toHaveAttribute("data-overflow", "end"));
+      await waitFor(() => expect(box).toHaveAttribute("data-scroll-live"));
+      await expect(faded).toEqual([]);
+    });
+
+    await step("Scrolled, the head's edge fades in", async () => {
+      const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]');
+      box?.scrollTo({ top: 60 });
+      await waitFor(() => expect(faded).toContain("--scroll-fade-start"));
+    });
+  },
+};
 
 /** Scrolled to the middle, both edges fade. The sheet's own edge stays whole. */
 export const Scrolled: Story = {
