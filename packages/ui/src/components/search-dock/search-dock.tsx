@@ -20,6 +20,7 @@ import { flushSync } from "react-dom";
 import { Chip } from "@/components/chip/chip";
 import { chipShape } from "@/components/chip/chip-variants";
 import { dockStackRow, useDockStack } from "@/components/dock-stack/dock-stack";
+import { FileThumb } from "@/components/file-thumb/file-thumb";
 import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
@@ -66,6 +67,7 @@ export type {
   SearchDockFilterOption,
   SearchDockItem,
   SearchDockRecent,
+  SearchDockThumb,
   SearchDockToken,
   SearchDockValue,
 } from "./search-dock-query";
@@ -147,6 +149,12 @@ export type SearchDockProps = Omit<
    * grows out of it, or at its `end`, in reach of a right thumb.
    */
   triggerAlign?: "center" | "end";
+  /**
+   * Closed while something is searched for, it leaves its pill (the default). `false` for a
+   * page that says the search elsewhere, once (a `DatabaseView`'s toolbar chip): it then rests
+   * as its round key, or not at all, as with nothing searched.
+   */
+  pill?: boolean;
   /** Where it stands, as an `ActionBar` does. In a `DockStack` the stack decides. */
   position?: DockPosition;
   /**
@@ -263,6 +271,7 @@ export function SearchDock({
   shortcut = DEFAULT_KEYS,
   trigger = "coarse",
   triggerAlign = "center",
+  pill = true,
   position = "fixed",
   ground = "paper",
   suggestions: suggestionsLook = "detached",
@@ -393,7 +402,7 @@ export function SearchDock({
   // either in sight (a desktop with nothing searched) it fades.
   const coarse = useMediaQuery("(pointer: coarse)");
   const keyShown = trigger === "always" || (trigger === "coarse" && coarse);
-  useDockMorph(cell, shell, open, isSearching(value) ? "pill" : keyShown ? "key" : null);
+  useDockMorph(cell, shell, open, pill && isSearching(value) ? "pill" : keyShown ? "key" : null);
 
   // Laid out while the dock is closed as well, unseen: it rises as one piece at its full height,
   // and only what changes while it is open grows it.
@@ -549,8 +558,8 @@ export function SearchDock({
   const countWords = `${lastCount.toLocaleString(locale ?? "de-DE")} ${words.found(lastCount)}`;
 
   const parts = summary(value, filters, words.quote);
-  const showPill = !open && searching;
-  const showKey = !open && !searching && trigger !== "none";
+  const showPill = pill && !open && searching;
+  const showKey = !open && !showPill && trigger !== "none";
 
   // A press on the dock's own surface, a group's label or the gap between rows would take the
   // focus from the field, and the dock would close as if the reader had gone elsewhere.
@@ -1031,6 +1040,7 @@ function SuggestionRow({
   onTake: () => void;
 }) {
   const icon = rowIcon(suggestion);
+  const thumb = suggestion.kind === "item" ? suggestion.item.thumb : undefined;
   const hint = suggestion.kind === "filter" ? "tab" : "enter";
   return (
     <AutocompletePrimitive.Item
@@ -1045,7 +1055,23 @@ function SuggestionRow({
         travel && "in-data-placed:data-highlighted:bg-transparent",
       )}
     >
-      {icon ? (
+      {thumb ? (
+        <FileThumb
+          kind={thumb.kind}
+          src={thumb.src}
+          name={thumb.name}
+          type={thumb.type}
+          size="sm"
+          fit="cover"
+          selectable={false}
+          // Centred on the symbols' column, over the row's padding and the gap, so its label
+          // starts where every other row's does and the row keeps its height. In forced colours
+          // a highlighted row paints its own colours (`listItem`) and its symbol turns
+          // HighlightText, which the well's authored colour would hide: the well goes there, so
+          // the symbol stands on Highlight as the other rows' symbols do.
+          className="-mx-1 forced-colors:in-data-highlighted:**:data-[slot=file-thumb-picture]:bg-transparent"
+        />
+      ) : icon ? (
         <Icon
           icon={icon}
           size={16}
@@ -1061,7 +1087,10 @@ function SuggestionRow({
         {suggestion.kind === "item" && suggestion.item.prefix && (
           <span className="min-w-0 truncate text-fg-muted">{suggestion.item.prefix}</span>
         )}
-        <span className="min-w-0 truncate">
+        <span
+          lang={suggestion.kind === "item" ? suggestion.item.lang : undefined}
+          className="min-w-0 truncate"
+        >
           <Marked text={suggestion.label} query={query} m={m} />
           {suggestion.kind === "filter" && <span className="text-fg-muted">:</span>}
         </span>

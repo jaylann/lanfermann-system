@@ -266,21 +266,34 @@ export {
 export {
   DatabaseViewList,
   type DatabaseViewListProps,
+  DatabaseViewTable,
+  type DatabaseViewTableProps,
 } from "./components/database-view/database-view-list";
+export {
+  DatabaseViewSearchDock,
+  type DatabaseViewSearchDockProps,
+} from "./components/database-view/database-view-search-dock";
 export {
   DatabaseViewSelectionBar,
   type DatabaseViewSelectionBarProps,
 } from "./components/database-view/database-view-selection-bar";
 export {
+  DatabaseViewSwitch,
+  type DatabaseViewSwitchProps,
+} from "./components/database-view/database-view-switch";
+export {
   DatabaseViewFilter,
+  type DatabaseViewFilterProps,
   DatabaseViewNew,
   type DatabaseViewNewProps,
   DatabaseViewOptions,
+  type DatabaseViewOptionsProps,
   DatabaseViewSearch,
+  DatabaseViewSearchKey,
+  type DatabaseViewSearchKeyProps,
   type DatabaseViewSearchProps,
   DatabaseViewSort,
-  DatabaseViewSwitch,
-  type DatabaseViewSwitchProps,
+  type DatabaseViewSortProps,
   DatabaseViewToolbar,
   type DatabaseViewToolbarProps,
   DatabaseViewToolbarSpacer,
@@ -311,6 +324,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
   type DatabaseValue,
@@ -458,6 +472,7 @@ export {
   FileThumb,
   type FileThumbProps,
   FileThumbSkeleton,
+  type FileThumbSkeletonProps,
 } from "./components/file-thumb/file-thumb";
 export {
   FileThumbStack,
@@ -737,6 +752,7 @@ export {
   type SearchDockOpenReason,
   type SearchDockProps,
   type SearchDockRecent,
+  type SearchDockThumb,
   type SearchDockToken,
   type SearchDockValue,
   type SearchDockWords,
@@ -745,6 +761,8 @@ export { SearchField, type SearchFieldProps } from "./components/search-field/se
 export { SecretField, type SecretFieldProps } from "./components/secret-field/secret-field";
 export { Section, type SectionProps } from "./components/section/section";
 export {
+  type SectionEntry,
+  type SectionGroup,
   type SectionOption,
   SectionSelect,
   type SectionSelectProps,

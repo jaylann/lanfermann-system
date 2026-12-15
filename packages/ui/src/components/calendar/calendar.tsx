@@ -106,27 +106,40 @@ function CalendarDay({ className, modifiers, ...props }: DayButtonProps) {
     <DayButton
       modifiers={modifiers}
       data-slot="calendar-day"
-      className={cn(
-        "relative inline-flex size-(--calendar-cell) items-center justify-center rounded-md text-control text-fg select-none",
-        "transition-[background-color,scale] spring-seat hover:bg-hover hover:spring-snap active:scale-[0.92] active:spring-snap motion-reduce:active:scale-100",
-        "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        modifiers.outside && "text-fg-muted",
-        modifiers.today &&
-          "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring-[1.5px] after:inset-ring-line",
-        modifiers.selected && [
-          "focus-visible:text-on-accent focus-visible:-outline-offset-2 focus-visible:outline-on-accent",
-          modifiers.today && ["focus-visible:after:inset-ring-0"],
-          "forced-colors:focus-visible:text-[HighlightText] forced-colors:focus-visible:[forced-color-adjust:none]",
-        ],
-        modifiers.disabled && "pointer-events-none text-on-disabled",
-        className,
-      )}
+      className={cn("size-(--calendar-cell)", calendarCell(modifiers), className)}
       {...props}
     />
   );
 }
 
-const navButton = cn(
+/**
+ * The look of a cell of a calendar, a day or a month: what it says about itself (`today` is
+ * today's day or this month), without its size. The selection is drawn over it.
+ */
+export function calendarCell(state: {
+  outside?: boolean;
+  today?: boolean;
+  selected?: boolean;
+  disabled?: boolean;
+}): string {
+  return cn(
+    "relative inline-flex items-center justify-center rounded-md text-control text-fg select-none",
+    "transition-[background-color,scale] spring-seat hover:bg-hover hover:spring-snap active:scale-[0.92] active:spring-snap motion-reduce:active:scale-100",
+    "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    state.outside && "text-fg-muted",
+    state.today &&
+      "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring-[1.5px] after:inset-ring-line",
+    state.selected && [
+      "focus-visible:text-on-accent focus-visible:-outline-offset-2 focus-visible:outline-on-accent",
+      state.today && ["focus-visible:after:inset-ring-0"],
+      "forced-colors:focus-visible:text-[HighlightText] forced-colors:focus-visible:[forced-color-adjust:none]",
+    ],
+    state.disabled && "pointer-events-none text-on-disabled",
+  );
+}
+
+/** The keys that go a month (a year, over months) back and on. */
+export const calendarNavButton = cn(
   buttonVariants({ variant: "quiet", size: "sm", iconOnly: true }),
   "text-fg-muted hover:text-fg aria-disabled:pointer-events-none aria-disabled:text-on-disabled",
 );
@@ -228,8 +241,8 @@ function useCalendarProps({ min, max, className }: CalendarCommon, chosen?: Date
         // The month keys stand 2px apart: on a touch screen their targets lie under their
         // faces, or the next month's would take the right third of the previous (touch.css).
         nav: "absolute top-0 right-0 z-10 flex gap-0.5 touch-row",
-        button_previous: navButton,
-        button_next: navButton,
+        button_previous: calendarNavButton,
+        button_next: calendarNavButton,
         // The spacing also lies around the grid; the margin takes that back.
         month_grid: "-m-(--calendar-gap) border-separate border-spacing-(--calendar-gap)",
         weekday:

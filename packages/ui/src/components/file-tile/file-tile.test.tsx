@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
+import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
@@ -16,6 +19,47 @@ const tagOf = (key: string | undefined) => /<button[^>]*>/.exec(key ?? "")?.[0] 
 const classesOf = (key: string | undefined) => /class="([^"]*)"/.exec(tagOf(key))?.[1]?.split(" ");
 /** The words a key shows: whatever is left without its markup. */
 const wordsOf = (key: string | undefined) => key?.replace(/<[^>]*>/g, "");
+
+/** A tile as it stands in a `FileGrid`: one of its rows. */
+const inGrid = (tile: ReactNode) =>
+  renderToStaticMarkup(
+    <FileGridContext value={{ glide: null, inGrid: true }}>{tile}</FileGridContext>,
+  );
+/** The tile's own tag. */
+const tileTagOf = (html: string) => /<div[^>]*data-slot="file-tile"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("a tile that can be chosen", () => {
+  it("carries the mark, and says in a grid whether it is chosen", () => {
+    const html = inGrid(<FileTile name="hero.webp" selected />);
+    expect(html).toContain('data-slot="file-tile-mark"');
+    expect(html).toContain("data-selection-toggle");
+    expect(tileTagOf(html)).toContain('aria-selected="true"');
+    expect(tileTagOf(html)).toContain('data-selected=""');
+  });
+});
+
+describe("a tile nothing is chosen from", () => {
+  it("has no mark and is never chosen, even when told it is", () => {
+    for (const variant of ["file", "folder"] as const) {
+      const html = inGrid(
+        <FileTile name="hero.webp" variant={variant} selectable={false} selected />,
+      );
+      expect(html, variant).not.toContain('data-slot="file-tile-mark"');
+      expect(html, variant).not.toContain("data-selection-toggle");
+      expect(tileTagOf(html), variant).not.toContain("aria-selected");
+      expect(tileTagOf(html), variant).not.toContain('data-selected=""');
+      // Nothing gives way to a mark under the pointer.
+      expect(html, variant).not.toContain("group-hover/tile:opacity-0");
+    }
+  });
+
+  it("still offers to stop an upload", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="uploading" onCancel={stop} selectable={false} />,
+    );
+    expect(cancelKeyOf(html)).toBeDefined();
+  });
+});
 
 describe("a file tile on its way", () => {
   it("offers to stop with `onCancel`: a small x, named for whose upload it stops", () => {
@@ -108,5 +152,100 @@ describe("a file tile on its way", () => {
       <FileTile name="badges" variant="folder" status="uploading" onCancel={stop} />,
     );
     expect(cancelKeyOf(html)).toBeUndefined();
+  });
+});
+
+/** The tag of a tile's picture well. */
+const wellTagOf = (html: string) =>
+  /<div[^>]*data-slot="file-tile-preview"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("the shape of a tile's picture", () => {
+  it("is four to three by default, with the markup it always had", () => {
+    const well = wellTagOf(renderToStaticMarkup(<FileTile name="hero.webp" />));
+    expect(well).toContain("aspect-[4/3]");
+    expect(well).not.toContain("style=");
+  });
+
+  it("takes the tile's own ratio, width over height", () => {
+    const well = wellTagOf(
+      renderToStaticMarkup(<FileTile name="cover.png" previewRatio={16 / 9} />),
+    );
+    expect(well).toContain(`aspect-ratio:${16 / 9}`);
+  });
+
+  it("takes its FileGrid's ratio, and the tile's own wins over it", () => {
+    const html = renderToStaticMarkup(
+      <FileGrid aria-label="Folien" previewRatio={16 / 9}>
+        <FileGridSection key="folien" label="Folien">
+          <FileTile key="a" name="Angebot.pdf" />
+          <FileTile key="b" name="Logo.png" previewRatio={1} />
+        </FileGridSection>
+      </FileGrid>,
+    );
+    const wells = Array.from(
+      html.matchAll(/<div[^>]*data-slot="file-tile-preview"[^>]*>/g),
+      ([tag]) => tag,
+    );
+    expect(wells).toHaveLength(2);
+    expect(wells[0]).toContain(`style="aspect-ratio:${16 / 9}"`);
+    expect(wells[1]).toContain('style="aspect-ratio:1"');
+  });
+
+  it("keeps its grid's ratio where its own is no shape (a cover not measured yet)", () => {
+    const html = renderToStaticMarkup(
+      <FileGridContext value={{ glide: null, inGrid: true, previewRatio: 16 / 9 }}>
+        <FileTile name="cover.png" previewRatio={Number.NaN} />
+      </FileGridContext>,
+    );
+    expect(wellTagOf(html)).toContain(`style="aspect-ratio:${16 / 9}"`);
+  });
+
+  it("ignores a ratio that is no positive finite number", () => {
+    for (const ratio of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const well = wellTagOf(
+        renderToStaticMarkup(<FileTile name="hero.webp" previewRatio={ratio} />),
+      );
+      expect(well, String(ratio)).not.toContain("style=");
+    }
+  });
+
+  it("leaves a folder, which has no picture, as it is", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="badges" variant="folder" previewRatio={16 / 9} />,
+    );
+    expect(html).not.toContain("aspect-ratio");
+  });
+});
+
+describe("a file's picture in a tile", () => {
+  const imgTagOf = (html: string) =>
+    /<img[^>]*data-slot="file-tile-picture"[^>]*>/.exec(html)?.[0] ?? "";
+
+  it("is its own frame, and the well gives way to it once it has loaded", () => {
+    const html = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
+    expect(imgTagOf(html)).toContain("rounded-md");
+    expect(imgTagOf(html)).toContain("bg-well");
+    expect(imgTagOf(html)).toContain("outline-hairline");
+    // Before it loads the well stands as its place: the frame waits for `data-loaded`.
+    expect(imgTagOf(html)).not.toContain("data-loaded=");
+    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]]";
+    expect(wellTagOf(html)).toContain(`${loaded}:bg-transparent`);
+    expect(wellTagOf(html)).toContain(`${loaded}:items-start`);
+    expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]:");
+  });
+
+  it("leaves the whole well to a failure", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" src="/hero.webp" status="error" error="Abgebrochen." />,
+    );
+    expect(wellTagOf(html)).not.toContain("file-tile-picture]");
+  });
+
+  it("never cuts a failure's reason", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,
+    );
+    expect(html).toContain("Die Verbindung wurde unterbrochen.");
+    expect(html).not.toMatch(/line-clamp-\d/);
   });
 });

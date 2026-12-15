@@ -4,6 +4,8 @@
  */
 import type { ReactNode } from "react";
 
+import type { IconSvgElement } from "@/components/icon/icon";
+
 /**
  * The colour of an option, by Notion's names, so records synced from Notion keep theirs. The
  * hues are the library's own (`options.css`): a dot or a soft wash beside the word, never the
@@ -40,6 +42,12 @@ export type DatabaseOption = {
   color?: DatabaseOptionColor;
   /** For a status: where in the work it stands. Without it the status has no mark. */
   phase?: DatabaseOptionPhase;
+  /**
+   * A symbol inside its chip, before the word, from `@hugeicons/core-free-icons`: a sofa for
+   * „Möbel“, a wrench for „Reparatur“. None by default; give all of a property's options one, or
+   * none.
+   */
+  icon?: IconSvgElement;
 };
 
 /** Someone a person property can name. */
@@ -55,6 +63,12 @@ type PropertyBase = {
   id: string;
   /** What the property is called: „Status“, „Fällig“, „Zuständig“. */
   label: string;
+  /**
+   * The symbol before its name in the menus, the filter chips and the details, from
+   * `@hugeicons/core-free-icons`: a device for „Gerät“, a file for „Dateien“. Without it, the
+   * type's own.
+   */
+  icon?: IconSvgElement;
   /**
    * Shown but never changed here: a value another system writes (when a report was sent, the
    * app version it came from). Its value opens nothing, a view grouped by it moves nothing, and
@@ -114,13 +128,74 @@ export type DatabaseItem = {
   id: string;
   /** Its name, in sentence case: „Esstisch abschleifen“. Empty while it has none. */
   title: string;
+  /**
+   * The language of the title as a BCP 47 tag („de“), where it may differ from the page's: an
+   * entry written before the app changed its language. It is set as `lang` on every element
+   * that draws the title and on the field that renames it, so a screen reader pronounces it in
+   * its own language. Given, it is set even where it equals the page's (which a server render
+   * cannot know), and that is harmless. Only the title: the values are options, dates and
+   * numbers in the page's language, and so are the sentences that quote the title (an
+   * announced move, the details' name). A renamed title keeps it, and so does a duplicate; a
+   * page that knows better sends a new one with the record.
+   */
+  titleLang?: string;
   /** A symbol before the title (a 16px `Icon`, an emoji). */
   icon?: ReactNode;
   /** Its values by property id. */
   values: Readonly<Record<string, DatabaseValue>>;
+  /**
+   * Not seen yet (a message in an inbox): its title is set in medium weight after a small dot
+   * in the accent, and assistive tech hears „Ungelesen“ before it. Give every record `true` or
+   * `false` in a view that knows the difference: the dot's place is kept beside the read ones,
+   * so the marks line up, and only while some record says either.
+   */
+  unread?: boolean;
 };
 
-export type DatabaseViewType = "list" | "board";
+/**
+ * Something a page lets people do to a record, beside what the view itself offers: „Archivieren“,
+ * „Als gelesen markieren“. Given as data, so the view can draw it where it fits: a key at the
+ * row's end under the pointer (`quick`), an entry at the top of the record's menus (always,
+ * so a touch screen, where nothing is under a pointer, and several chosen records reach it as
+ * well), and a letter on the keyboard (`shortcut`).
+ */
+export type DatabaseRowAction = {
+  /** Tells the actions of a record apart; stable from render to render. */
+  id: string;
+  /** What it does, as a verb phrase in sentence case: „Archivieren“. The key's name as well. */
+  label: string;
+  /** Its symbol, from `@hugeicons/core-free-icons`: on the key and before the menu entry. */
+  icon: IconSvgElement;
+  /**
+   * Does it, to the records it is about: the row's own from its key, every chosen one from a
+   * menu or a letter on one of several chosen rows. Those offer the actions of the record they
+   * are on („Als gelesen markieren“ on an unread one), yet hand over every chosen id, read ones
+   * too (only those in sight: what the search or a filter hides is left out): handle each record,
+   * and skip the ones it does not apply to. Where the page keeps `selected`, it takes the ids of
+   * records it takes away out of it as well.
+   */
+  onAction: (ids: string[]) => void;
+  /**
+   * One letter that does it while a row (or one of the chosen) has the keyboard's focus, as
+   * Gmail's `e` archives: `e`, `u`. Written like the `keys` of a `Shortcut`, shown in the menu
+   * entry and the key's tooltip. It never answers while a field or a menu has the focus, and on
+   * a row it comes before a key the page binds for the whole window: leave `f` and `/` to the
+   * view's search.
+   */
+  shortcut?: string;
+  /**
+   * `false` keeps it out of the row's end, in its menus and on its letter only: for what is
+   * done seldom. One or two keys at most stand there.
+   */
+  quick?: boolean;
+};
+
+/**
+ * How a view lays its records out: `list` (rows, the properties lined up at their end), `board`
+ * (a column of cards for each group) or `table` (the list's rows under a header row that names
+ * each column, with a light rule between the columns).
+ */
+export type DatabaseViewType = "list" | "board" | "table";
 
 /**
  * What people may do with the records beside changing their values, each allowed unless set to
@@ -142,6 +217,13 @@ export type DatabaseViewAbilities = {
    * sort: for records that have no order of their own to keep.
    */
   reorder?: boolean;
+  /**
+   * Making, renaming, duplicating, laying out anew and deleting views in the switch: its „+“
+   * and the menu of each view. Unlike the others, on only where the page keeps the views
+   * (`onViewsChange`) unless set: a page that does not keep them shows the switch as it is.
+   * Their sort, filters and grouping still change in the toolbar either way.
+   */
+  views?: boolean;
 };
 
 /** An order by one property (or by `title`), the empty ones last either way. */
@@ -166,7 +248,7 @@ export type DatabaseViewConfig = {
   icon?: ReactNode;
   /**
    * The property its groups (a board's columns) are made of: a status, select, multi-select or
-   * person. A board needs one; a list without it is one run of rows.
+   * person. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
   /** The properties a row or a card shows, in order. All but `groupBy` when not given. */

@@ -46,7 +46,19 @@ import {
   stepTarget,
 } from "./model";
 import { optionHue } from "./option-chip";
-import { DraftField, GroupName, ItemMark, sectionName, useViewSelection } from "./parts";
+import {
+  cardTitleWeight,
+  DraftField,
+  GroupName,
+  ItemMark,
+  nonModal,
+  sectionName,
+  titleLangOf,
+  UnreadDot,
+  UnreadWord,
+  useRecordName,
+  useViewSelection,
+} from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -99,7 +111,19 @@ export function CardBody({
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-start gap-2 pe-6">
+      <div className="relative flex min-w-0 items-start gap-2 pe-6">
+        {/* In the card's padding, centred on the title's first line: no title is pushed in. */}
+        {item.unread === true && (
+          <span
+            aria-hidden
+            data-slot="database-view-unread"
+            data-unread=""
+            // 9px out from the title: the dot's middle in the middle of the card's 12px padding.
+            className="absolute -start-2.25 top-0 flex h-lh items-center text-control"
+          >
+            <UnreadDot />
+          </span>
+        )}
         {item.icon !== undefined && (
           <span aria-hidden className="mt-0.5 flex shrink-0 text-fg-muted">
             {item.icon}
@@ -163,6 +187,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     look,
     updateView,
     can,
+    marksUnread,
   } = state;
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -342,7 +367,13 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             shown={shown}
             interactive={false}
             title={
-              <span className="min-w-0 text-control font-medium text-pretty text-fg">
+              <span
+                lang={titleLangOf(item)}
+                className={cn(
+                  "min-w-0 text-control text-pretty text-fg",
+                  cardTitleWeight(item, marksUnread),
+                )}
+              >
                 {item.title || words.untitled}
               </span>
             }
@@ -426,6 +457,13 @@ function BoardSkeleton({ label, className }: { label: string; className?: string
     </SkeletonGroup>
   );
 }
+
+/**
+ * Quiet words in a column (its count, „N weitere anzeigen“, „Neu“) take the body text on a
+ * tinted column: the muted text does not keep 4.5:1 on a hue's wash, and the body text does on
+ * the wash and on the well, so on the column's mix of the two (`tokens.test.ts`).
+ */
+const onWash = "group-data-[columns=tinted]/database:text-fg-body";
 
 type BoardColumnProps = {
   section: DatabaseSection;
@@ -513,14 +551,18 @@ function BoardColumn({
       className={cn(
         "group/column relative flex w-72 shrink-0 flex-col rounded-xl pointer-coarse:w-[min(18rem,85vw)] pointer-coarse:snap-start",
         "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-well",
-        "group-data-[columns=tinted]/database:before:bg-(--option-soft)",
+        // A tinted column takes half its hue's wash, so the filled chip at its head still
+        // stands out as a pill (the ground's own token: an alias would resolve on `:root`).
+        "group-data-[columns=tinted]/database:before:bg-[color-mix(in_oklab,var(--option-soft)_50%,var(--lf-well))]",
         hue,
       )}
     >
       <div role="row" className="group/header sticky top-0 z-2 rounded-t-xl">
         <div role="gridcell" className="flex min-h-11 items-center gap-2 px-3">
           <GroupName section={section} />
-          <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
+          <span className={cn("text-sm text-fg-muted tabular-nums", onWash)}>
+            {section.items.length}
+          </span>
           {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
           <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
             {can.create && (
@@ -534,7 +576,7 @@ function BoardColumn({
                 <Icon icon={Add01Icon} size={16} />
               </Button>
             )}
-            <Menu>
+            <Menu {...nonModal}>
               <MenuTrigger
                 render={<Button variant="quiet" size="sm" iconOnly aria-label={words.more} />}
               >
@@ -557,7 +599,10 @@ function BoardColumn({
               <button
                 type="button"
                 onClick={onMore}
-                className="flex h-8 w-full items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className={cn(
+                  "flex h-8 w-full items-center rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                  onWash,
+                )}
               >
                 {words.showMore(more)}
               </button>
@@ -571,7 +616,10 @@ function BoardColumn({
                 type="button"
                 data-slot="database-view-add"
                 onClick={() => setDraft({ section: section.key, index: section.items.length })}
-                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className={cn(
+                  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                  onWash,
+                )}
               >
                 <Icon icon={Add01Icon} size={14} />
                 {words.new}
@@ -596,7 +644,7 @@ type BoardCardProps = {
 
 /** A card: its title and values on a bevelled face, its menu, its mark. */
 function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
-  const { editing, setEditing, commit, can } = useDatabaseView("DatabaseViewBoard");
+  const { editing, setEditing, commit, can, marksUnread } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const { item } = place.item;
@@ -607,6 +655,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const presence = placeProps(place, left);
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
+  const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -632,6 +681,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
       editing
       multiline
       label={words.title}
+      lang={item.titleLang}
       onEditingChange={(next) => {
         if (!next) setEditing(null);
       }}
@@ -639,17 +689,24 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         commit({ type: "update", ids: [item.id], patch: { title: next } });
         return undefined;
       }}
-      className="min-w-0 flex-1 text-control font-medium text-fg"
+      className={cn("min-w-0 flex-1 text-control text-fg", cardTitleWeight(item, marksUnread))}
     />
   ) : (
-    <span
-      className={cn(
-        "min-w-0 text-control font-medium text-pretty",
-        item.title ? "text-fg" : "text-fg-muted",
-      )}
-    >
-      {item.title || words.untitled}
-    </span>
+    <>
+      <UnreadWord unread={unread} id={unreadId} />
+      <span
+        id={titleId}
+        data-slot="database-view-title"
+        lang={titleLangOf(item)}
+        className={cn(
+          "min-w-0 text-control text-pretty",
+          cardTitleWeight(item, marksUnread),
+          item.title ? "text-fg" : "text-fg-muted",
+        )}
+      >
+        {item.title || words.untitled}
+      </span>
+    </>
   );
 
   return (
@@ -675,7 +732,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-glide={key}
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
-        aria-label={item.title || words.untitled}
+        {...nameProps}
         render={<div />}
         className={cn(
           cardFace,
@@ -692,7 +749,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         <div role="gridcell">
           <CardBody item={item} shown={shown} title={title} interactive />
           <span className="absolute end-2 top-2 flex items-center gap-1">
-            <Menu {...menu}>
+            <Menu {...menu} {...nonModal}>
               <MenuTrigger
                 render={
                   <Button

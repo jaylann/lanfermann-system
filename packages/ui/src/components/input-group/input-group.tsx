@@ -1,10 +1,15 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { type ComponentProps, useContext } from "react";
 
 import { Button, type ButtonProps } from "@/components/button/button";
+import { ButtonGroupContext, useButtonGroup } from "@/components/button-group/button-group-context";
 import { fieldShell, fieldShellSize, type FieldSize, focusFieldControl } from "@/internal/field";
-import { FieldShellContext } from "@/internal/field-context";
+import {
+  FieldDisabledContext,
+  FieldJoinContext,
+  FieldShellContext,
+} from "@/internal/field-context";
 import { cn, mergeClassName } from "@/lib/cn";
 
 export type InputGroupProps = ComponentProps<"div"> & {
@@ -21,6 +26,15 @@ export type InputGroupProps = ComponentProps<"div"> & {
  * the markup is their place in the field. Label the `Input` as usual, with a `FieldLabel` or an
  * `aria-label`: an adornment is not a label. If a unit matters for understanding the value, say
  * it in the label too ("Betrag in Euro").
+ *
+ * The field stays a field inside a `ButtonGroup`. Joined between two of its keys (a
+ * `DateRangeField` with `steps`, which says so through `FieldJoinContext`), it keeps its socket,
+ * square where it meets them, and its edge is the seam on both sides. Its own buttons remain quiet keys of the socket and never become keys of the group's fitting,
+ * which would lift the fitting under the pointer and press in with the inner shade; a disabled
+ * group disables the field's own keys that ask (`FieldDisabledContext`). A field that only opens
+ * a list is not a `Button` laid over the whole group either: a key's hover greys the white
+ * socket and its press shrinks it inside the edge, which reads as pressed. That is a `Select`,
+ * or a `DateRangeField` with `calendar={false}`.
  */
 export function InputGroup({
   className,
@@ -29,12 +43,23 @@ export function InputGroup({
   children,
   ...props
 }: InputGroupProps) {
+  const group = useButtonGroup();
+  const joined = useContext(FieldJoinContext);
+  const fieldDisabled = useContext(FieldDisabledContext);
   return (
     <FieldShellContext value={true}>
       <div
         data-slot="input-group"
         data-size={size}
-        className={cn(fieldShell, fieldShellSize[size], className)}
+        data-group-field={joined ? "" : undefined}
+        className={cn(
+          fieldShell,
+          fieldShellSize[size],
+          // Between keys: square, over their face (its edge and halo lie on top), in the
+          // field's own weight rather than the fitting's, taking the room the keys leave.
+          joined && "z-1 min-w-0 flex-1 rounded-none font-normal",
+          className,
+        )}
         // The whole field is the target, as on a plain input: a press on an icon, a unit or the
         // padding lands in the input.
         onMouseDown={(event) => {
@@ -43,7 +68,14 @@ export function InputGroup({
         }}
         {...props}
       >
-        {children}
+        {/* A field's keys belong to its socket, not to a ButtonGroup it stands in. */}
+        <ButtonGroupContext value={undefined}>
+          <FieldJoinContext value={false}>
+            <FieldDisabledContext value={fieldDisabled || Boolean(group?.disabled)}>
+              {children}
+            </FieldDisabledContext>
+          </FieldJoinContext>
+        </ButtonGroupContext>
       </div>
     </FieldShellContext>
   );

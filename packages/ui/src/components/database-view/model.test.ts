@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyChange,
+  duplicateView,
   groupKey,
+  hideProperty,
+  layoutPatch,
   matchesFilters,
   matchesQuery,
+  newView,
   NO_VALUE,
+  patchView,
   placeAt,
   reflects,
+  removeView,
   sectionsOf,
   shownProperties,
   sortItems,
@@ -16,7 +22,7 @@ import {
   visibleItems,
   withGroupValue,
 } from "./model";
-import type { DatabaseChange, DatabaseItem, DatabaseProperty } from "./types";
+import type { DatabaseChange, DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 const status: DatabaseProperty = {
   id: "status",
@@ -167,6 +173,66 @@ describe("what a view shows", () => {
     expect(
       shownProperties(properties, { shown: ["fällig", "nichts", "wer"] }).map((p) => p.id),
     ).toEqual(["fällig", "wer"]);
+  });
+
+  it("hides one property from what a view shows, in its order", () => {
+    expect(hideProperty(properties, { groupBy: "status" }, "betrag")).toEqual([
+      "wer",
+      "fällig",
+      "bezahlt",
+      "notiz",
+    ]);
+    expect(hideProperty(properties, { shown: ["fällig", "nichts", "wer"] }, "fällig")).toEqual([
+      "wer",
+    ]);
+  });
+
+  it("leaves what a view shows as it is when the hidden one is not shown", () => {
+    expect(hideProperty(properties, { shown: ["fällig", "wer"] }, "status")).toEqual([
+      "fällig",
+      "wer",
+    ]);
+    expect(hideProperty(properties, { shown: [] }, "status")).toEqual([]);
+  });
+});
+
+describe("layouts", () => {
+  it("changes only the type of a list or a table", () => {
+    expect(layoutPatch(properties, { groupBy: null }, "table")).toEqual({ type: "table" });
+    expect(layoutPatch(properties, { groupBy: "status" }, "list")).toEqual({ type: "list" });
+  });
+
+  it("keeps a board's grouping where a board can show it", () => {
+    expect(layoutPatch(properties, { groupBy: "wer" }, "board")).toEqual({ type: "board" });
+  });
+
+  it("takes a kept grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: "status", shown: ["status", "wer"] }, "board"),
+    ).toEqual({ type: "board", shown: ["wer"] });
+  });
+
+  it("groups a board by the first property it can be grouped by, every group shown", () => {
+    expect(layoutPatch(properties, { groupBy: null }, "board")).toEqual({
+      type: "board",
+      groupBy: "status",
+      hiddenGroups: [],
+    });
+    expect(layoutPatch(properties, { groupBy: "fällig" }, "board")).toEqual({
+      type: "board",
+      groupBy: "status",
+      hiddenGroups: [],
+    });
+  });
+
+  it("takes the new grouping out of the properties a board's cards show", () => {
+    expect(
+      layoutPatch(properties, { groupBy: null, shown: ["status", "wer", "fällig"] }, "board"),
+    ).toEqual({ type: "board", groupBy: "status", hiddenGroups: [], shown: ["wer", "fällig"] });
+  });
+
+  it("makes no board where nothing can make its columns", () => {
+    expect(layoutPatch([due, sum, note], { groupBy: null }, "board")).toBeNull();
   });
 });
 
@@ -424,5 +490,107 @@ describe("changes", () => {
     const remove: DatabaseChange = { type: "delete", ids: ["a"] };
     expect(reflects(items, remove, properties)).toBe(false);
     expect(reflects(applyChange(items, remove, properties), remove, properties)).toBe(true);
+  });
+});
+
+describe("views made and edited in the switch", () => {
+  const list: DatabaseViewConfig = {
+    id: "liste",
+    label: "Liste",
+    type: "list",
+    groupBy: "status",
+    shown: ["status", "wer", "fällig"],
+    sort: { property: "fällig", direction: "asc" },
+    filters: [{ property: "wer", values: ["maria"] }],
+    hiddenGroups: ["fertig"],
+  };
+  const board: DatabaseViewConfig = {
+    id: "board",
+    label: "Board",
+    type: "board",
+    groupBy: "status",
+  };
+  const views = [board, list];
+
+  it("starts a new list from the view's filters, sort and properties, not its grouping", () => {
+    expect(newView(properties, list, { id: "n", label: "Meine", type: "list" })).toEqual({
+      id: "n",
+      label: "Meine",
+      type: "list",
+      shown: ["status", "wer", "fällig"],
+      sort: { property: "fällig", direction: "asc" },
+      filters: [{ property: "wer", values: ["maria"] }],
+    });
+  });
+
+  it("groups a new board by the property asked for, leaving it off the cards", () => {
+    const made = newView(properties, list, {
+      id: "n",
+      label: "Nach Person",
+      type: "board",
+      groupBy: "wer",
+    });
+    expect(made?.groupBy).toBe("wer");
+    expect(made?.shown).toEqual(["status", "fällig"]);
+    expect(made?.hiddenGroups).toBeUndefined();
+  });
+
+  it("groups a new board by the first property that can, where none or a wrong one is asked for", () => {
+    const plain: DatabaseViewConfig = { id: "p", label: "P", type: "list" };
+    expect(newView(properties, plain, { id: "n", label: "B", type: "board" })).toEqual({
+      id: "n",
+      label: "B",
+      type: "board",
+      groupBy: "status",
+      hiddenGroups: [],
+    });
+    expect(
+      newView(properties, plain, { id: "n", label: "B", type: "board", groupBy: "fällig" })
+        ?.groupBy,
+    ).toBe("status");
+  });
+
+  it("shows a board's grouping again in a view made from it, and leaves it off a board's cards", () => {
+    const cards: DatabaseViewConfig = { ...board, shown: ["wer", "fällig"] };
+    expect(newView(properties, cards, { id: "n", label: "L", type: "list" })?.shown).toEqual([
+      "status",
+      "wer",
+      "fällig",
+    ]);
+    expect(
+      newView(properties, cards, { id: "n", label: "B", type: "board", groupBy: "status" })?.shown,
+    ).toEqual(["wer", "fällig"]);
+  });
+
+  it("makes no board where no property can make its columns", () => {
+    expect(newView([due, note], list, { id: "n", label: "B", type: "board" })).toBeNull();
+  });
+
+  it("changes one view and keeps the others as they are", () => {
+    const next = patchView(views, "liste", { label: "Alle" });
+    expect(next.map((view) => view.label)).toEqual(["Board", "Alle"]);
+    expect(next[0]).toBe(board);
+    expect(patchView(views, "fehlt", { label: "X" })).toEqual(views);
+  });
+
+  it("puts a copy right after its original, under its own id and name", () => {
+    const next = duplicateView(views, "board", { id: "kopie", label: "Board (Kopie)" });
+    expect(next.map((view) => view.id)).toEqual(["board", "kopie", "liste"]);
+    expect(next[1]).toEqual({ ...board, id: "kopie", label: "Board (Kopie)" });
+    expect(duplicateView(views, "fehlt", { id: "x", label: "X" })).toEqual(views);
+  });
+
+  it("removes a view and names its neighbour after it, or before it at the end", () => {
+    const three = [
+      ...views,
+      { id: "drei", label: "Drei", type: "list" } satisfies DatabaseViewConfig,
+    ];
+    expect(removeView(three, "board")).toEqual({ views: [list, three[2]], neighbour: "liste" });
+    expect(removeView(three, "drei")).toEqual({ views: [board, list], neighbour: "liste" });
+  });
+
+  it("keeps the last view, and refuses an id that is no view's", () => {
+    expect(removeView([board], "board")).toBeNull();
+    expect(removeView(views, "fehlt")).toBeNull();
   });
 });

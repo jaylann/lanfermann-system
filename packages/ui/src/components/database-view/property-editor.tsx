@@ -1,10 +1,11 @@
 "use client";
 
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
+import { buttonVariants } from "@/components/button/button-variants";
 import { Calendar } from "@/components/calendar/calendar";
 import { Checkbox } from "@/components/checkbox/checkbox";
 import { Icon } from "@/components/icon/icon";
@@ -28,6 +29,7 @@ import { useDatabaseView } from "./database-view-context";
 import { DatabaseViewValue, formatValueNumber, hostOf, showsValue } from "./database-view-value";
 import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
+import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
@@ -189,6 +191,8 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
         value={value}
         density={place === "row" ? "compact" : "full"}
         look={look.chips}
+        // No link inside the key: the details put one beside it.
+        link={false}
         className="pointer-events-none"
       />
     </>
@@ -225,7 +229,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
             ),
           }));
     return (
-      <Menu>
+      <Menu {...nonModal}>
         <MenuTrigger
           data-slot="database-view-property"
           className={keyClass}
@@ -271,9 +275,33 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
     return <DateEditor keyClass={keyClass} face={face} value={value} save={save} />;
   }
 
-  return (
+  const editor = (
     <TextEditor property={property} keyClass={keyClass} face={face} value={value} save={save} />
   );
+  // In the details an address can be followed by a key of its own beside the one that changes
+  // it. A row and a card keep only the address: a second key there crowds the value.
+  if (property.type === "url" && shows && place === "details") {
+    return (
+      // The two keys stand closer than their targets reach: each keeps its own press.
+      <span className="touch-row flex w-full min-w-0 items-center gap-1">
+        {editor}
+        <a
+          href={String(value)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={words.openLink}
+          data-slot="database-view-open-link"
+          className={cn(
+            buttonVariants({ variant: "quiet", size: "sm", iconOnly: true }),
+            "text-fg-muted",
+          )}
+        >
+          <Icon icon={LinkSquare02Icon} size={16} />
+        </a>
+      </span>
+    );
+  }
+  return editor;
 }
 
 function addDays(iso: string, days: number): string {

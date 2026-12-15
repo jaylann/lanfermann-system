@@ -7,9 +7,18 @@ import type { ReactNode } from "react";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { Shortcut } from "@/components/shortcut/shortcut";
+import { drawn } from "@/internal/drawn";
 import { ChevronRightGlyph } from "@/internal/glyphs";
-import { ListMark } from "@/internal/list-mark";
-import { listGroupLabel, listItem, listSeparator, listSheet, popupMotion } from "@/internal/popup";
+import { ListMark, listTint } from "@/internal/list-mark";
+import {
+  listGroupLabel,
+  listItem,
+  listItemDetail,
+  listItemIcon,
+  listSeparator,
+  listSheet,
+  popupMotion,
+} from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
 /** A list of actions or places behind one trigger. */
@@ -22,7 +31,7 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 export type MenuContentProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance" | "anchor"
   >;
 
 /**
@@ -41,6 +50,7 @@ export function MenuContent({
   sideOffset = 6,
   alignOffset,
   collisionAvoidance,
+  anchor,
   ...props
 }: MenuContentProps) {
   const ground = useGround();
@@ -54,6 +64,9 @@ export function MenuContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionAvoidance={collisionAvoidance}
+        // Where the sheet should hang from something other than its trigger (a menu opened from
+        // a part inside another control).
+        anchor={anchor}
         className="z-50 outline-none"
       >
         <MenuPrimitive.Popup
@@ -146,7 +159,7 @@ function RowIcon({ icon }: WithIcon) {
     <Icon
       icon={icon}
       size={16}
-      className="text-fg-muted group-data-disabled:text-on-disabled group-data-highlighted:text-fg group-data-[tone=danger]:not-group-data-disabled:text-danger"
+      className={`${listItemIcon} group-data-[tone=danger]:not-group-data-disabled:text-danger`}
     />
   ) : null;
 }
@@ -227,22 +240,42 @@ export function MenuCheckboxItem({
 
 export const MenuRadioGroup = MenuPrimitive.RadioGroup;
 
-/** One of several: the chosen one carries the disc at the right. */
+type WithDetail = {
+  /**
+   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
+   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
+   * disc, which would be a third column after it.
+   */
+  detail?: ReactNode;
+};
+
+/**
+ * One of several: the chosen one carries the disc at the right, or stands on the tint where the
+ * row has a `detail`.
+ */
 export function MenuRadioItem({
   className,
   icon,
+  detail,
   children,
   ...props
-}: MenuPrimitive.RadioItem.Props & WithIcon) {
+}: MenuPrimitive.RadioItem.Props & WithIcon & WithDetail) {
+  const detailed = drawn(detail);
   return (
     <MenuPrimitive.RadioItem
       data-slot="menu-radio-item"
-      className={mergeClassName(["group", listItem], className)}
+      className={mergeClassName(["group", listItem, detailed && listTint], className)}
       {...props}
     >
       <RowIcon icon={icon} />
       {children}
-      <ListMark className="ml-auto" />
+      {detailed ? (
+        <span data-slot="menu-radio-item-detail" className={listItemDetail}>
+          {detail}
+        </span>
+      ) : (
+        <ListMark className="ml-auto" />
+      )}
     </MenuPrimitive.RadioItem>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
@@ -9,16 +9,22 @@ import type {
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseRowAction,
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
 
 /**
- * The looks a `DatabaseView` can take where Justin has not chosen yet: each is a switch the
- * stories turn, side by side. What he picks becomes the default (DESIGN.md).
+ * The looks a `DatabaseView` can take: switches the stories turn, side by side, where Justin has
+ * not chosen yet, and options a page may still set where he has. What he picks becomes the
+ * default (DESIGN.md).
  */
 export type DatabaseViewLook = {
-  /** How an option's chip is drawn: a dot before the word, or the hue's soft wash. */
+  /**
+   * How an option's chip is drawn. `filled` (the default, Justin in #253): the hue's wash, the
+   * word in the hue's ink. `dot`: a quiet pill, the word in the text colour, a dot in the hue
+   * before it. `wash` is deprecated and draws `filled`.
+   */
   chips: OptionChipLook;
   /** A board's columns: a quiet well, or one tinted with its option's hue (Notion). */
   columns: "plain" | "tinted";
@@ -35,7 +41,7 @@ export type DatabaseViewLook = {
 };
 
 export const defaultLook: DatabaseViewLook = {
-  chips: "dot",
+  chips: "filled",
   columns: "plain",
   cards: "bevel",
   tilt: true,
@@ -62,8 +68,18 @@ export type DatabaseViewState = {
   /** The view that is shown. */
   view: DatabaseViewConfig;
   setView: (id: string) => void;
-  /** Changes the shown view: its sort, filters, grouping, shown properties, hidden groups. */
-  updateView: (patch: Partial<Omit<DatabaseViewConfig, "id" | "type">>) => void;
+  /**
+   * Changes the shown view: its layout, sort, filters, grouping, shown properties, hidden groups.
+   */
+  updateView: (patch: Partial<Omit<DatabaseViewConfig, "id">>) => void;
+  /**
+   * Writes the views as a whole (one added, renamed, laid out anew, duplicated or deleted) and
+   * hands them to `onViewsChange`; with `show`, that view is shown after it, drawn anew (what
+   * was being written in it is dropped).
+   */
+  writeViews: (views: readonly DatabaseViewConfig[], show?: string) => void;
+  /** Makes the id of a new view: the page's `createId`, or a random one. */
+  createViewId: () => string;
   query: string;
   setQuery: (query: string) => void;
   /** The records the view shows, in its order. */
@@ -80,7 +96,8 @@ export type DatabaseViewState = {
   commit: (change: DatabaseChange) => void;
   /**
    * Makes a record with a title in a group, at a place among its records, and returns its id.
-   * It starts with the group's values, or with `copied` (a duplicate).
+   * It starts with the group's values, or with `copied` (a duplicate). `titleLang` is the
+   * title's language, which a duplicate keeps.
    */
   create: (
     title: string,
@@ -88,6 +105,7 @@ export type DatabaseViewState = {
     sectionIds: readonly string[],
     index: number,
     copied?: DatabaseItem["values"],
+    titleLang?: string,
   ) => string;
   /** Opens a record (`onOpen`); `null` where the page opens nothing. */
   open: ((id: string) => void) | null;
@@ -102,6 +120,12 @@ export type DatabaseViewState = {
   loading: boolean;
   /** What people may do beside changing values, every ability spelled out. */
   can: Required<DatabaseViewAbilities>;
+  /** Some record says whether it is read: rows and cards keep the unread dot's place. */
+  marksUnread: boolean;
+  /** The page's actions on a record (`rowActions`), none where it gives none. */
+  rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
+  /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
+  itemMenu: ((ids: string[]) => ReactNode) | null;
 };
 
 /** Every ability allowed: a view of records the page makes, names and erases here. */
@@ -111,6 +135,7 @@ export const allAbilities: Required<DatabaseViewAbilities> = {
   duplicate: true,
   delete: true,
   reorder: true,
+  views: true,
 };
 
 /**
@@ -147,4 +172,54 @@ export function placeKey(section: string, id: string, several: boolean): string 
 export function itemOfPlace(key: string): string {
   const at = key.indexOf(SEPARATOR);
   return at === -1 ? key : key.slice(at + 1);
+}
+
+/**
+ * The view's search dock (`DatabaseViewSearchDock`), as the toolbar's parts reach it: its key
+ * (`DatabaseViewSearchKey`) shows the dock's first key and raises it, and the chip of a search
+ * that is kept while the dock is closed raises it again.
+ */
+export type DatabaseSearchDock = {
+  /** The keys that raise it from anywhere on the page; empty where they are turned off. */
+  keys: readonly string[];
+  open: boolean;
+  /**
+   * Opens it with the focus in its field. Call it within the press, so a phone raises its
+   * keyboard; the focus comes back to where it was when the dock is done with.
+   */
+  raise: () => void;
+};
+
+/** The keys that raise the dock unless the page names others: F, and `/` as a search's key. */
+export const DEFAULT_DOCK_KEYS: readonly string[] = ["f", "/"];
+
+/** The toolbar's search key (`DatabaseViewSearchKey`) of the view `element` stands in. */
+export function searchKeyOf(element: Element | null): HTMLElement | null {
+  return (
+    element
+      ?.closest('[data-slot="database-view"]')
+      ?.querySelector<HTMLElement>('[data-slot="database-view-search-key"]') ?? null
+  );
+}
+
+/** Where a dock says it is there, and the toolbar finds it. One per `DatabaseView`. */
+export type DatabaseSearchDockHost = {
+  dock: DatabaseSearchDock | null;
+  setDock: (dock: DatabaseSearchDock | null) => void;
+  /** A `DatabaseViewSearchKey` stands in the toolbar: the dock needs no round key of its own. */
+  keyed: boolean;
+  /** A toolbar's chips stand there to say a kept search: the dock needs no pill of its own. */
+  chipped: boolean;
+  /** Says a part is there while it is mounted; the returned function says it has gone. */
+  attach: (part: DatabaseSearchDockPart) => () => void;
+};
+
+/** The parts of a toolbar that stand in for the dock's own closed forms. */
+export type DatabaseSearchDockPart = "key" | "chips";
+
+export const DatabaseSearchDockContext = createContext<DatabaseSearchDockHost | null>(null);
+
+/** The view's search dock, or `null` where it has none (the toolbar shows the field). */
+export function useSearchDock(): DatabaseSearchDock | null {
+  return useContext(DatabaseSearchDockContext)?.dock ?? null;
 }

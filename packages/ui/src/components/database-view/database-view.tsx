@@ -10,12 +10,16 @@ import {
   useState,
 } from "react";
 
+import { usePlatform } from "@/components/shortcut/shortcut";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import {
   allAbilities,
   type DatabaseDraft,
+  type DatabaseSearchDock,
+  DatabaseSearchDockContext,
+  type DatabaseSearchDockPart,
   DatabaseViewContext,
   type DatabaseViewLook,
   type DatabaseViewState,
@@ -23,6 +27,7 @@ import {
 } from "./database-view-context";
 import {
   applyChange,
+  patchView,
   placeAt,
   propertyById,
   reflects,
@@ -30,11 +35,13 @@ import {
   valuesForNew,
   visibleItems,
 } from "./model";
+import { runRowShortcut } from "./row-actions";
 import type {
   DatabaseChange,
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseRowAction,
   DatabaseValue,
   DatabaseViewAbilities,
   DatabaseViewConfig,
@@ -70,8 +77,15 @@ export type DatabaseViewProps = Omit<
   view?: string;
   defaultView?: string;
   onViewChange?: (id: string) => void;
-  /** The chosen records' ids, where the page keeps them (with `onSelectedChange`). */
+  /**
+   * The chosen records' ids, where the page keeps them (with `onSelectedChange`). Ids that are
+   * not among the records count as not chosen, without a call to `onSelectedChange`: a record the
+   * page takes away (archived) drops out of what is chosen, and one that comes back (an undo)
+   * is chosen again, until the selection next changes. A page that keeps them and takes records
+   * away takes their ids out of `selected` itself, or its own count stays as it was.
+   */
   selected?: readonly string[];
+  /** The chosen records' ids at first, where the view keeps them; the same rule as `selected`. */
   defaultSelected?: readonly string[];
   onSelectedChange?: (ids: string[]) => void;
   /** What is typed into the search, where the page keeps it (with `onQueryChange`). */
@@ -87,15 +101,38 @@ export type DatabaseViewProps = Omit<
   loading?: boolean;
   /** Values every new record starts with, beside its group's. */
   newItemValues?: Readonly<Record<string, DatabaseValue>>;
-  /** Makes the id of a new record. A random one unless given. */
+  /** Makes the id of a new record, and of a new view. A random one unless given. */
   createId?: () => string;
-  /** The looks still open to choice (`DatabaseViewLook`). */
+  /**
+   * The looks a page may set (`DatabaseViewLook`): `{ chips: "dot" }` for quiet option chips;
+   * the others are switches still open to choice.
+   */
   look?: Partial<DatabaseViewLook>;
   /**
    * What people may do beside changing values (`DatabaseViewAbilities`), all of it unless
    * turned off: `can={{ create: false, delete: false }}` for records made and erased elsewhere.
+   * Views are made and edited in the switch only where the page keeps them (`onViewsChange`).
    */
   can?: DatabaseViewAbilities;
+  /**
+   * The page's own entries in a record's menus (its ⋯ key, its context menu, a long press),
+   * before the view's own (open, rename, duplicate, delete), with a line between. `ids` are the
+   * records the menu is about: the one it was opened on, or every chosen one where it was opened
+   * on one of them. Write them as `MenuItem`s (they close the menu when pressed), with
+   * `shortcut` for a key the page binds itself. Return them directly, or `null` where there are
+   * none for these records (an empty fragment counts as none as well): a component of the page's
+   * that draws nothing would leave the line before the view's own entries standing alone.
+   */
+  itemMenu?: (ids: string[]) => ReactNode;
+  /**
+   * The page's actions on a record, as data (`DatabaseRowAction`): keys at a row's end under the
+   * pointer or the keyboard's focus, entries at the top of its menus (on a touch screen the only
+   * way to them), and single letters on a focused row. One or two, the most frequent: an inbox's
+   * „Als gelesen markieren“ and „Archivieren“. With several records chosen, a menu or a letter
+   * offers the actions of the record it is on and hands each the ids of all that are chosen
+   * (`DatabaseRowAction.onAction`).
+   */
+  rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The toolbar, the views, the bar of what is chosen. */
   children: ReactNode;
 };
@@ -113,14 +150,16 @@ const sameIds = (a: readonly string[], b: readonly string[]) =>
 /** What the same words said twice end in, so they are read again. */
 const NO_BREAK = String.fromCharCode(0xa0);
 
+const noActions = (): readonly DatabaseRowAction[] => [];
+
 /** The view shown where none is configured. */
 const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
 
 /**
- * A set of records seen as a list or a board, as Notion shows a database: the same records,
- * one switch between their views. Rows and cards are chosen as files are (a click, Cmd, Shift,
- * the arrows), opened with Enter or a double click, renamed in place (F2), changed through the
- * chips of their values, and moved by dragging a card into another column (or Alt and the
+ * A set of records seen as a list, a board or a table, as Notion shows a database: the same
+ * records, one switch between their views. Rows and cards are chosen as files are (a click, Cmd,
+ * Shift, the arrows), opened with Enter or a double click, renamed in place (F2), changed through
+ * the chips of their values, and moved by dragging a card into another column (or Alt and the
  * arrows). „Neu“ at a group's foot writes a new record in place; Enter there starts the next.
  *
  * Compose it from its parts:
@@ -134,6 +173,10 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  *     <DatabaseViewContent />
  *     <DatabaseViewSelectionBar />
  *   </DatabaseView>
+ *
+ * For a long list, search in a dock at the foot instead (F or `/` raises it from anywhere):
+ * `DatabaseViewSearchKey` where `DatabaseViewSearch` stood, and `DatabaseViewSearchDock` with
+ * the bar in a `DockStack` (`position="sticky"`).
  *
  * The page keeps the records: it sets what `onItemsChange` hands it and saves the change, whose
  * neighbours (`place.after`, `place.before`) give a server what it needs for a rank. Name the
@@ -163,12 +206,16 @@ export function DatabaseView({
   createId,
   look: lookProp,
   can: canProp,
+  itemMenu,
+  rowActions,
   className,
+  onKeyDown,
   children,
   ...props
 }: DatabaseViewProps) {
   const { tag, messages } = useLocale();
   const words = messages.databaseView;
+  const platform = usePlatform();
 
   // The records: the page's, with the changes it has not written in yet laid over them, or the
   // view's own.
@@ -211,7 +258,17 @@ export function DatabaseView({
 
   const [ownSelected, setOwnSelected] = useState<readonly string[]>(defaultSelected);
   const selectedIds = selectedProp ?? ownSelected;
-  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+  // Only records that are there: one the page takes away (archived by its own action) is no
+  // longer chosen, and no action is handed its id.
+  const chosen = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selected = useMemo(() => {
+    if (chosen.size === 0) return chosen;
+    const present = new Set(items.map((item) => item.id));
+    // The same set while nothing chosen has gone, so what reads it is not recomputed.
+    return selectedIds.every((id) => present.has(id))
+      ? chosen
+      : new Set(selectedIds.filter((id) => present.has(id)));
+  }, [chosen, selectedIds, items]);
 
   // Records made here stay in sight whatever the search and the filters say, until those
   // change: a record does not vanish under the hand that wrote it.
@@ -309,24 +366,20 @@ export function DatabaseView({
       sectionIds: readonly string[],
       index: number,
       copied?: DatabaseItem["values"],
+      titleLang?: string,
     ) => {
       const id = createId?.() ?? randomId();
       const values = copied ? { ...copied } : valuesForNew(properties, view, group, newItemValues);
-      commit({ type: "create", item: { id, title, values }, place: placeAt(sectionIds, index) });
+      const item: DatabaseItem = { id, title, values };
+      if (titleLang !== undefined) item.titleLang = titleLang;
+      commit({ type: "create", item, place: placeAt(sectionIds, index) });
       setKept((old) => new Set(old).add(id));
       return id;
     },
     [commit, createId, newItemValues, properties, view],
   );
 
-  const updateView = useCallback(
-    (patch: Partial<Omit<DatabaseViewConfig, "id" | "type">>) => {
-      const next = views.map((entry) => (entry.id === view.id ? { ...entry, ...patch } : entry));
-      setViews(next);
-      onViewsChange?.(next);
-    },
-    [views, view.id, onViewsChange],
-  );
+  const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);
 
   const setView = useCallback(
     (id: string) => {
@@ -338,6 +391,32 @@ export function DatabaseView({
     [viewProp, onViewChange],
   );
 
+  const writeViews = useCallback(
+    (next: readonly DatabaseViewConfig[], show?: string) => {
+      setViews(next);
+      onViewsChange?.([...next]);
+      if (show === undefined) return;
+      if (show !== view.id) {
+        setView(show);
+        return;
+      }
+      // The view shown, laid out anew: what was being written has no place to stand in it.
+      setDraft(null);
+      setEditing(null);
+    },
+    [onViewsChange, setView, view.id],
+  );
+
+  const updateView = useCallback(
+    (patch: Partial<Omit<DatabaseViewConfig, "id">>) =>
+      // Laid out anew, the view is drawn anew, as a switch draws another.
+      writeViews(
+        patchView(views, view.id, patch),
+        patch.type !== undefined && patch.type !== view.type ? view.id : undefined,
+      ),
+    [views, view.id, view.type, writeViews],
+  );
+
   const setQuery = useCallback(
     (next: string) => {
       if (queryProp === undefined) setOwnQuery(next);
@@ -346,10 +425,25 @@ export function DatabaseView({
     [queryProp, onQueryChange],
   );
 
+  // The search dock, where the page put one: the toolbar's key and chip reach it here.
+  const [dock, setDock] = useState<DatabaseSearchDock | null>(null);
+  // Counted, not flagged: a page may hold two keys (one per breakpoint) and drop one.
+  const [parts, setParts] = useState({ key: 0, chips: 0 });
+  const attach = useCallback((part: DatabaseSearchDockPart) => {
+    setParts((now) => ({ ...now, [part]: now[part] + 1 }));
+    return () => setParts((now) => ({ ...now, [part]: now[part] - 1 }));
+  }, []);
+  const dockHost = useMemo(
+    () => ({ dock, setDock, keyed: parts.key > 0, chipped: parts.chips > 0, attach }),
+    [dock, parts, attach],
+  );
+
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not
   // rebuild the state on every render.
-  const { create: c, rename: r, duplicate: d, delete: x, reorder: o } = canProp ?? {};
+  const { create: c, rename: r, duplicate: d, delete: x, reorder: o, views: v } = canProp ?? {};
+  // Views are edited only where the page keeps them, unless the page says otherwise.
+  const keepsViews = onViewsChange !== undefined;
   const can = useMemo(
     () => ({
       create: c ?? allAbilities.create,
@@ -357,9 +451,13 @@ export function DatabaseView({
       duplicate: d ?? allAbilities.duplicate,
       delete: x ?? allAbilities.delete,
       reorder: o ?? allAbilities.reorder,
+      views: v ?? keepsViews,
     }),
-    [c, r, d, x, o],
+    [c, r, d, x, o, v, keepsViews],
   );
+
+  const marksUnread = useMemo(() => items.some((item) => item.unread !== undefined), [items]);
+  const rowActionsOf = rowActions ?? noActions;
 
   const state = useMemo<DatabaseViewState>(
     () => ({
@@ -370,6 +468,8 @@ export function DatabaseView({
       view,
       setView,
       updateView,
+      writeViews,
+      createViewId,
       query,
       setQuery,
       visible,
@@ -389,6 +489,9 @@ export function DatabaseView({
       look,
       loading,
       can,
+      marksUnread,
+      rowActions: rowActionsOf,
+      itemMenu: itemMenu ?? null,
     }),
     [
       label,
@@ -398,6 +501,8 @@ export function DatabaseView({
       view,
       setView,
       updateView,
+      writeViews,
+      createViewId,
       query,
       setQuery,
       visible,
@@ -415,6 +520,9 @@ export function DatabaseView({
       look,
       loading,
       can,
+      marksUnread,
+      rowActionsOf,
+      itemMenu,
     ],
   );
 
@@ -433,9 +541,13 @@ export function DatabaseView({
         data-settle={look.landing}
         data-tilt={look.tilt ? "" : undefined}
         className={cn("group/database flex min-w-0 flex-col gap-3", className)}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          runRowShortcut(event, state, platform);
+        }}
         {...props}
       >
-        {children}
+        <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">
           {said}
         </span>

@@ -82,3 +82,6 @@ juni = "juni"
 ue = "ue"
 # The media element's event after a seek, as React names its handler (`onSeeked`).
 seeked = "seeked"
+# German month names a field of months writes and reads („Juli“, „März“ typed as „marz“).
+juli = "juli"
+marz = "marz"

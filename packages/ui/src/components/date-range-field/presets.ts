@@ -42,16 +42,20 @@ function days(range: DateRange): DateRange {
   return { from: range.from.slice(0, 10), to: range.to.slice(0, 10) };
 }
 
-/** The preset whose days are the range's on that day, if one is. */
+/**
+ * The preset whose days are the range's on that day, if one is. `widen` turns a preset's days
+ * into what the field holds (the whole months a field of months takes).
+ */
 export function presetOf(
   presets: readonly DateRangePreset[] | undefined,
   range: DateRange,
   today: string,
+  widen: (days: DateRange) => DateRange = (same) => same,
 ): DateRangePreset | undefined {
   if (!presets || !today || range.from === "") return undefined;
   const chosen = days(range);
   return presets.find((preset) => {
-    const offered = preset.range(today);
+    const offered = widen(preset.range(today));
     return offered.from === chosen.from && offered.to === chosen.to;
   });
 }

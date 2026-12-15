@@ -31,6 +31,7 @@ import {
   fileTilePad,
   fileTileText,
   fileTileWell,
+  previewRatioStyle,
 } from "./file-tile-shape";
 
 /** Where a file stands: on its way, arrived, or failed. */
@@ -51,10 +52,26 @@ export type FileTileProps = Omit<ComponentProps<"div">, "children"> & {
   src?: string;
   /** What stands in the picture's place instead of the picture or the symbol. */
   preview?: ReactNode;
+  /**
+   * The shape of the picture's well, its width over its height, for a grid whose pictures all
+   * share one shape: `16 / 9` for the covers of decks or videos, so a cover fills the well edge
+   * to edge and every card is as much shorter. Without it four to three, or what the `FileGrid`
+   * it stands in says; give every tile of a grid the same, best on the grid, so its rows stay as
+   * tall. A `MediaFrame` as `preview` takes the same `ratio`. Leave it out for a folder of mixed
+   * files: there each tile keeps its size and a file's own picture (`src`) is its own frame.
+   */
+  previewRatio?: number;
   /** The facts under the name, in one short line: „84 KB · gestern“. */
   meta?: ReactNode;
   /** Part of the current selection: the tile wears the chosen edge and its mark closes. */
   selected?: boolean;
+  /**
+   * `false` for a grid nothing is chosen from (a trash, where each tile opens its own menu): no
+   * mark, under the pointer or anywhere else, nothing that turns up on hover and does nothing,
+   * and `selected` is not drawn. A tile that can be chosen (`useSelection`) keeps the default,
+   * `true`, as a `FileThumb` does.
+   */
+  selectable?: boolean;
   /** Done unless said otherwise. On its way it shows a bar; failed, it says why. */
   status?: FileTileStatus;
   /** How much has arrived, from 0 to 1, while it is `uploading`. Without it the bar runs through. */
@@ -140,6 +157,29 @@ const markHides =
   "group-hover/tile:opacity-0 group-focus-visible/tile:opacity-0 group-data-popup-open/tile:opacity-0 group-data-selected/tile:opacity-0 group-has-[[data-selected]]/files:opacity-0";
 
 /**
+ * A failure's symbol and reason: one above the other, or in a short well (under 7rem) the symbol
+ * at the start of the reason's first line, the lines centred as the key under them is. The
+ * reason is never cut: where it and the key do not fit the well (`data-tight`, measured), the
+ * symbol and the key stay, and the reason is said to assistive tech and shown under the pointer.
+ */
+const failureLine =
+  "flex min-w-0 flex-col items-center gap-1 text-sm [@container_(height<=7rem)]:block";
+const failureSymbol =
+  "shrink-0 text-danger [@container_(height<=7rem)]:mr-1 [@container_(height<=7rem)]:inline [@container_(height<=7rem)]:align-[-0.2em]";
+const failureReason =
+  "font-semibold text-pretty text-danger in-data-tight:sr-only [@container_(height<=7rem)]:inline";
+
+/**
+ * A file's picture is its own frame (`Picture`): once it has loaded, the well gives up its colour
+ * and edge to it and holds it at the top, so no band of the well shows beside a tall picture or
+ * under a wide one. Until then (a lazy picture off screen, a slow network) the well stands as the
+ * picture's place. A tile without a picture, one whose picture cannot be loaded, and a failure
+ * keep the well.
+ */
+const pictureFrames =
+  "transition-[background-color] spring-settle has-[[data-slot=file-tile-picture][data-loaded]]:items-start has-[[data-slot=file-tile-picture][data-loaded]]:bg-transparent has-[[data-slot=file-tile-picture][data-loaded]]:after:hidden";
+
+/**
  * The key that stops an upload: the remove key of an `Attachment`'s picture, a small plug with
  * an x that reads on any picture. It keeps out of the picture's way until it is wanted and shows
  * on `snap` under the pointer, with the keyboard on the tile, whenever it has the focus itself
@@ -182,17 +222,17 @@ function Mark({ className }: { className?: string }) {
 
 /**
  * The kind's symbol before a folder's name, which gives its place to the mark while the mark
- * shows: a folder row has no picture to carry it.
+ * shows: a folder row has no picture to carry it. Where nothing is chosen it is the symbol alone.
  */
-function SymbolOrMark({ kind }: { kind: FileSymbolKind }) {
+function SymbolOrMark({ kind, selectable }: { kind: FileSymbolKind; selectable: boolean }) {
   return (
     <span className="relative flex size-(--check-size) shrink-0 items-center justify-center">
       <FileKindSymbol
         kind={kind}
         size={16}
-        className={cn("text-fg-muted transition-opacity spring-snap", markHides)}
+        className={cn("text-fg-muted", selectable && ["transition-opacity spring-snap", markHides])}
       />
-      <Mark className="absolute" />
+      {selectable && <Mark className="absolute" />}
     </span>
   );
 }
@@ -203,10 +243,11 @@ function SymbolOrMark({ kind }: { kind: FileSymbolKind }) {
  * its place to the kind's symbol.
  *
  * Its box is the picture as it is drawn: contained in the well and never larger than its own
- * size, so a 32px favicon stays sharp and is not blown up to the tile. One that may be
- * see-through has the `checker` as that box's background, so the checker lies only behind the
- * picture and never in the well beside it; it fades in with the picture and goes with it when
- * the symbol takes its place.
+ * size, so a 32px favicon stays sharp and is not blown up to the tile. That box is the frame:
+ * the well's colour, corners and edge on the picture itself, at the top of the well and in the
+ * middle across, so the edge runs round the picture with no band of the well beside it. One that
+ * may be see-through has the `checker` as that box's background, so the checker lies only behind
+ * the picture; it fades in with the picture and goes with it when the symbol takes its place.
  */
 function Picture({
   src,
@@ -249,9 +290,11 @@ function Picture({
       onLoad={() => setState("loaded")}
       onError={() => setState("failed")}
       className={cn(
-        // Sized by the picture (the well centres it and its aspect ratio gives `max-h-full` a
-        // height to resolve against), not stretched to the well.
+        // Sized by the picture (the well holds it at the top, centred across, and its aspect
+        // ratio gives `max-h-full` a height to resolve against), not stretched to the well.
         "h-auto max-h-full w-auto max-w-full opacity-0 transition-opacity spring-settle data-loaded:opacity-100",
+        // The frame: the well's colour and corners, and its hairline drawn over the picture.
+        "rounded-md bg-well outline-1 -outline-offset-1 outline-hairline",
         seeThrough && "checker",
       )}
     />
@@ -271,7 +314,9 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * of facts („84 KB · gestern“). It is a part that is handled (chosen, opened, dragged), so it
  * stands on a bevelled card; chosen, it wears the accent edge and its mark closes. The mark
  * shows under the pointer and while anything in the grid is chosen. A picture is contained in
- * the well and never drawn larger than its own size. One that may be see-through (a PNG, WebP,
+ * the well and never drawn larger than its own size, and it is its own frame: the well's colour,
+ * corners and edge lie on the picture, at the top and in the middle across, and the rest of the
+ * well is the tile's surface, so every tile keeps its size. One that may be see-through (a PNG, WebP,
  * SVG, GIF, AVIF or icon, by `type` or else by the name's extension) lies on the quiet
  * `checker`, behind the picture only, so a black logo shows in the dark and a white one in the
  * light; a JPEG and the symbol keep the plain well.
@@ -279,7 +324,8 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * A file on its way shows its own picture with a bar across its foot, and with `onCancel` a small
  * x at the top right that stops it, which shows under the pointer, with the keyboard and on a
  * touch screen; once it has arrived the bar is seen full for a moment and fades. A file that
- * failed says why over its picture, with a key that tries again. The two keys fade where they
+ * failed says why over its picture, with a key that tries again (on a tile too small for both,
+ * the reason is said to assistive tech and shown under the pointer). The two keys fade where they
  * stand as the state changes, and a key pressed while it has the focus (from the keyboard, and
  * with a click where the browser focuses a button on a click) hands the focus to the other one
  * when it comes. Nothing changes the tile's size, so the grid never moves under a change of
@@ -288,7 +334,11 @@ function PreviewSymbol({ kind }: { kind: FileSymbolKind }) {
  * Choosing, opening and the keyboard are the caller's: spread `useSelection`'s item props on it.
  * Its menu is a `ContextMenu` whose trigger renders the tile (`render={<FileTile … />}`): the
  * tile takes the trigger's ref and handlers on its own element, and shows its mark while the
- * menu is open. Choose the tile when its menu opens, as a file manager does.
+ * menu is open. Choose the tile when its menu opens, as a file manager does. In a grid nothing is
+ * chosen from (`selectable={false}`, a trash) the tile has no mark, and a right-click or a long
+ * press opens its menu (`ContextMenu`, as above). Give it `tabIndex={0}` there, so the keyboard
+ * reaches it and opens the menu with the context-menu key or Shift+F10. Not a `Menu`: its
+ * trigger makes the tile a button, which is no row of the grid.
  * Word the facts as a file manager would: the size, then when it changed, „84 KB · gestern“.
  */
 export function FileTile({
@@ -297,8 +347,10 @@ export function FileTile({
   kind: kindProp,
   src,
   preview,
+  previewRatio,
   meta,
-  selected,
+  selected: selectedProp,
+  selectable = true,
   status = "done",
   progress,
   error,
@@ -315,9 +367,13 @@ export function FileTile({
   ...props
 }: FileTileProps) {
   const { messages } = useLocale();
-  const { inGrid } = useContext(FileGridContext);
+  const { inGrid, previewRatio: gridRatio } = useContext(FileGridContext);
+  // The tile's own shape wins over its grid's, unless it is no shape at all.
+  const ratioStyle = previewRatioStyle(previewRatio) ?? previewRatioStyle(gridRatio);
   const kind = kindProp ?? (variant === "folder" ? "folder" : kindOf({ name, type }));
   const shape = variant === "folder" ? "row" : "tile";
+  // A tile nothing is chosen from is never drawn or announced as chosen.
+  const selected = selectable && selectedProp === true;
 
   // The bar is there once the file has been on its way, so it can be seen full and fade when
   // the file arrives; a file that was there all along never had one. State that follows a
@@ -364,6 +420,38 @@ export function FileTile({
     if (handOff.current === key && !key.closest("[inert]")) handOff.current = null;
   };
 
+  // Whether the failure's reason and key fit its well, measured before the browser paints and
+  // again whenever the well changes size: where they do not, the reason gives its place to the
+  // key (`data-tight`) and is shown under the pointer instead. Written on the element itself, so
+  // a resize does not render the tile.
+  const failure = useRef<HTMLDivElement>(null);
+  const reasonShown = said.error !== undefined || said.retry;
+  useLayoutEffect(() => {
+    const box = failure.current;
+    const content = box?.firstElementChild;
+    if (!box || !(content instanceof HTMLElement)) return;
+    const fit = () => {
+      delete box.dataset.tight;
+      const tight = content.offsetHeight > box.clientHeight;
+      if (tight) box.dataset.tight = "";
+      const reason = content.querySelector('[data-slot="file-tile-reason"]')?.textContent ?? "";
+      if (tight) box.title = reason;
+      else box.removeAttribute("title");
+    };
+    fit();
+    // Text set before the font has loaded is wider; measure again once it has.
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) fit();
+    });
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
+  }, [reasonShown, said.error, said.retry, messages, statusLabels?.error, retryLabel]);
+
   const fraction = Math.min(1, Math.max(0, progress ?? 0));
   const words = { ...messages.fileTile.status, ...statusLabels };
 
@@ -383,7 +471,7 @@ export function FileTile({
       data-slot="file-tile-name"
       className={cn("flex min-w-0 items-center gap-1.5 text-fg", fileTileName)}
     >
-      {shape === "row" && <SymbolOrMark kind={kind} />}
+      {shape === "row" && <SymbolOrMark kind={kind} selectable={selectable} />}
       {spoken}
       {nameSlot ?? <MiddleTruncate text={name} />}
     </span>
@@ -418,11 +506,13 @@ export function FileTile({
       <>
         <div
           data-slot="file-tile-preview"
+          style={ratioStyle}
           className={cn(
             "relative flex items-center justify-center overflow-hidden bg-well",
             fileTileWell,
-            // Its edge: a hairline drawn inside it, over the picture.
+            // Its edge: a hairline drawn inside it, over what it holds.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:inset-ring after:inset-ring-hairline",
+            !failed && pictureFrames,
           )}
         >
           {preview ??
@@ -464,7 +554,7 @@ export function FileTile({
             </span>
           )}
           {/* At the top left over the picture (Justin, 2026-11-23, over before the name). */}
-          <Mark className="absolute top-2 left-2" />
+          {selectable && <Mark className="absolute top-2 left-2" />}
           {carried && (
             <div
               data-slot="file-tile-progress"
@@ -495,35 +585,43 @@ export function FileTile({
           )}
           {(said.error !== undefined || said.retry) && (
             <div
+              ref={failure}
               data-slot="file-tile-error"
               aria-hidden={failed ? undefined : true}
               inert={!failed}
               className={cn(
-                "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-surface px-3 text-center",
+                "absolute inset-0 flex flex-col items-center justify-center bg-surface px-3 text-center",
+                // Its height is the well's, whatever it holds, so what it holds can ask for it: a
+                // short well (a 16:9 one, or a small grid's) says the same in less room.
+                "[container-type:size]",
                 "transition-opacity spring-settle",
                 // A failure that is there on load stands still; one that happens later fades in.
                 failed ? "in-data-live:starting:opacity-0" : "opacity-0 spring-leave",
               )}
             >
-              <Icon icon={Alert02Icon} size={18} className="text-danger" />
-              <span className="line-clamp-3 text-sm font-semibold text-pretty text-danger">
-                {said.error ?? words.error}
-              </span>
-              {said.retry && (
-                <button
-                  ref={retryKey}
-                  type="button"
-                  data-slot="file-tile-retry"
-                  onClick={(event) => {
-                    pressed(event.currentTarget);
-                    onRetry?.();
-                  }}
-                  onBlur={(event) => blurred(event.currentTarget)}
-                  className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  {retryLabel === undefined ? messages.fileTile.retry : retryLabel}
-                </button>
-              )}
+              <div className="flex shrink-0 flex-col items-center gap-1">
+                <span className={failureLine}>
+                  <Icon icon={Alert02Icon} size={18} className={failureSymbol} />
+                  <span data-slot="file-tile-reason" className={failureReason}>
+                    {said.error ?? words.error}
+                  </span>
+                </span>
+                {said.retry && (
+                  <button
+                    ref={retryKey}
+                    type="button"
+                    data-slot="file-tile-retry"
+                    onClick={(event) => {
+                      pressed(event.currentTarget);
+                      onRetry?.();
+                    }}
+                    onBlur={(event) => blurred(event.currentTarget)}
+                    className="touch-target relative rounded-xs text-sm font-medium text-fg underline decoration-1 underline-offset-[0.25em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {retryLabel === undefined ? messages.fileTile.retry : retryLabel}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -541,9 +639,10 @@ export function FileTile({
       data-status={status}
       data-selected={selected ? "" : undefined}
       data-drop-over={dropOver ? "" : undefined}
-      // In a grid a tile is one of its rows, which can be chosen; alone it is a plain block.
+      // In a grid a tile is one of its rows, which can be chosen unless nothing is chosen there;
+      // alone it is a plain block.
       role={inGrid ? "row" : undefined}
-      aria-selected={inGrid ? selected : undefined}
+      aria-selected={inGrid && selectable ? selectedProp : undefined}
       className={cn(fileTile({ shape }), className)}
       {...props}
     >

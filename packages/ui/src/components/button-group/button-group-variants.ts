@@ -68,7 +68,8 @@ export const buttonGroupKeyVariants = cva(
     // The key that opened a popup stays marked while it is open.
     "data-popup-open:bg-(--key-hover)",
     // With the keyboard on it a key rounds all four corners, so its ring closes around that key.
-    "focus-visible:z-1 focus-visible:rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent",
+    // It stands over a field between keys too, which lies over the face (`z-1`).
+    "focus-visible:z-2 focus-visible:rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent",
     "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']",
     // The fitting is a `touch-row`: there the target lies under the faces, as a
     // `touch-target`'s does, so keys one over the other keep each its own press.

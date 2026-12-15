@@ -335,6 +335,19 @@ function startBefore(
 }
 
 /**
+ * Every place a typed range could fall into two, as the text before and after it: a dash, "bis"
+ * ("to"), or a hyphen (which a date written the ISO way or with hyphens contains too, so each
+ * hyphen is a place to try).
+ */
+export function rangeCuts(text: string, locale: Locale): [string, string][] {
+  const cuts: [string, string][] = [];
+  for (const match of text.matchAll(grammars[locale].cut)) {
+    cuts.push([text.slice(0, match.index), text.slice(match.index + match[0].length)]);
+  }
+  return cuts;
+}
+
+/**
  * Reads a typed range. A start without a year takes it from the end, and the two ends come back
  * in order.
  *
@@ -351,13 +364,7 @@ export function parseRange(
   today: Date = new Date(),
 ): { from: { date: string; time: string }; to: { date: string; time: string } } | undefined {
   const typed = text.trim();
-  // Every place the text could fall into two: a dash, "bis" ("to"), or a hyphen (which a date
-  // written the ISO way or with hyphens contains too, so each hyphen is tried).
-  const cuts: [string, string][] = [];
-  for (const match of typed.matchAll(grammars[locale].cut)) {
-    cuts.push([typed.slice(0, match.index), typed.slice(match.index + match[0].length)]);
-  }
-  for (const [left, right] of cuts) {
+  for (const [left, right] of rangeCuts(typed, locale)) {
     if (left === "" || right === "") continue;
     const to = parseMoment(right, locale, today);
     if (to) {

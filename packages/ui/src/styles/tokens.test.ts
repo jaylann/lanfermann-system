@@ -59,6 +59,13 @@ function tokensFor(ground: Ground, mode: Mode, css: string, prefix = "--lf-") {
   return tokens;
 }
 
+/** A token's value, following one that names another of its scope (`var(--lf-text-body)`). */
+function resolve(tokens: Map<string, string>, name: string) {
+  const value = tokens.get(name);
+  const named = /^var\((--lf-[a-z0-9-]+)\)$/.exec(value ?? "")?.[1];
+  return named ? tokens.get(named) : value;
+}
+
 function luminance(hex: string) {
   const value = Number.parseInt(hex.slice(1), 16);
   const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map((channel) => {
@@ -169,6 +176,8 @@ const pairs: [string, string, number][] = [
   ["text", "surface-quiet", TEXT],
   ["text-muted", "surface-quiet", TEXT],
   ["text", "raised", TEXT],
+  // A symbol on a raised plate (a raised `IconTile`, a menu's `Tile`): decoration, a mark.
+  ["text-muted", "raised", MARK],
   ["text", "raised-pressed", TEXT],
   ["text", "sheet", TEXT],
   ["text-muted", "sheet", TEXT],
@@ -238,7 +247,12 @@ const pairs: [string, string, number][] = [
   ["on-series-muted", "series-muted", TEXT],
   // Option colours (a `DatabaseView`): the dot before an option's word stands out from the
   // ground and the card (`default` is the quiet grey of no colour and is left out), and the
-  // words stand on the option's wash.
+  // words stand on the option's wash: a filled chip's word in the hue's ink. A tinted column is
+  // the wash mixed half into the well (OKLab), so what reads on both reads on it: its count,
+  // „N weitere anzeigen“ and „Neu“ in the body text (the muted text is too light for a strong
+  // wash; only the column of records with no value, on `default`'s wash, keeps its muted name).
+  // The wash is opaque (the pair needs `#rrggbb`), so it is the same face on every surface a
+  // chip stands on: the ground, a card, a menu's sheet.
   ...OPTION_HUES.flatMap((hue): [string, string, number][] => [
     ...(hue === "default"
       ? []
@@ -248,7 +262,10 @@ const pairs: [string, string, number][] = [
         ] as [string, string, number][])),
     ["text", `option-${hue}-soft`, TEXT],
     ["text-body", `option-${hue}-soft`, TEXT],
+    [`option-${hue}-ink`, `option-${hue}-soft`, TEXT],
   ]),
+  ["text-muted", "option-default-soft", TEXT],
+  ["text-body", "well", TEXT],
 ];
 
 describe("ground tokens", () => {
@@ -339,11 +356,32 @@ describe("ground tokens", () => {
     });
   });
 
+  // An option given no colour, or grey, keeps its word in the body text: no colour still reads
+  // as no colour in a filled chip.
+  it.each([...byScope.keys()])("default and gray chips keep the body text on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    for (const hue of ["default", "gray"])
+      expect(tokens.get(`--lf-option-${hue}-ink`), hue).toBe("var(--lf-text-body)");
+  });
+
+  // Without a dot, `default` and `gray` are told apart by their washes alone: grey stands further
+  // from the ground (darker in the light, lighter in the dark) and visibly apart from no colour.
+  it.each([...byScope.keys()])("a gray chip is deeper than a default one on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const [gray, none] = [
+      tokens.get("--lf-option-gray-soft")!,
+      tokens.get("--lf-option-default-soft")!,
+    ];
+    const ground = tokens.get("--lf-ground")!;
+    expect(contrast(gray, ground)).toBeGreaterThan(contrast(none, ground));
+    expect(contrast(gray, none)).toBeGreaterThanOrEqual(1.2);
+  });
+
   describe.each([...byScope.keys()])("contrast on %s", (scope) => {
     const tokens = byScope.get(scope)!;
     it.each(pairs)("%s on %s is at least %s:1", (foreground, background, minimum) => {
-      const fg = tokens.get(`--lf-${foreground}`);
-      const bg = tokens.get(`--lf-${background}`);
+      const fg = resolve(tokens, `--lf-${foreground}`);
+      const bg = resolve(tokens, `--lf-${background}`);
       expect(fg, `--lf-${foreground} on ${scope}`).toMatch(/^#[0-9a-f]{6}$/);
       expect(bg, `--lf-${background} on ${scope}`).toMatch(/^#[0-9a-f]{6}$/);
       expect(contrast(fg!, bg!)).toBeGreaterThanOrEqual(minimum);

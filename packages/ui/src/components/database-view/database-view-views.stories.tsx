@@ -1,0 +1,528 @@
+import { AlertDiamondIcon, Bug01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, fn, waitFor, within } from "storybook/test";
+
+import { Card, CardBar } from "@/components/card/card";
+
+import { DatabaseView } from "./database-view";
+import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewSwitch, type DatabaseViewSwitchProps } from "./database-view-switch";
+import {
+  DatabaseViewFilter,
+  DatabaseViewNew,
+  DatabaseViewOptions,
+  DatabaseViewSearch,
+  DatabaseViewSort,
+  DatabaseViewToolbar,
+  DatabaseViewToolbarSpacer,
+} from "./database-view-toolbar";
+import type {
+  DatabaseItem,
+  DatabaseProperty,
+  DatabaseViewAbilities,
+  DatabaseViewConfig,
+} from "./types";
+
+// Views made and edited in the browser: the bug reports an app sends (NeatPass), kept by the page
+// with their views. „+“ makes a view, each view has a menu, and in a card's bar the views stand
+// as a `SectionSelect` in its corner.
+const meta = {
+  title: "Components/DatabaseViewViews",
+  parameters: {
+    layout: "padded",
+    visual: { viewport: { width: 1290, height: 620 } },
+  },
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj;
+
+const STATUS: DatabaseProperty = {
+  id: "status",
+  label: "Status",
+  type: "status",
+  options: [
+    { id: "neu", label: "Neu", color: "gray", phase: "todo" },
+    { id: "pruefung", label: "In Prüfung", color: "orange", phase: "doing" },
+    { id: "behoben", label: "Behoben", color: "green", phase: "done" },
+  ],
+};
+
+const SEVERITY: DatabaseProperty = {
+  id: "schwere",
+  label: "Schwere",
+  type: "select",
+  icon: AlertDiamondIcon,
+  options: [
+    { id: "kritisch", label: "Kritisch", color: "red" },
+    { id: "hoch", label: "Hoch", color: "orange" },
+    { id: "mittel", label: "Mittel", color: "yellow" },
+    { id: "niedrig", label: "Niedrig", color: "gray" },
+  ],
+};
+
+const KIND: DatabaseProperty = {
+  id: "art",
+  label: "Art",
+  type: "select",
+  icon: Bug01Icon,
+  options: [
+    { id: "absturz", label: "Absturz", color: "red" },
+    { id: "anzeige", label: "Anzeige", color: "blue" },
+    { id: "leistung", label: "Leistung", color: "purple" },
+  ],
+};
+
+const DEVICE: DatabaseProperty = {
+  id: "geraet",
+  label: "Gerät",
+  type: "text",
+  icon: SmartPhone01Icon,
+  readOnly: true,
+};
+
+const SENT: DatabaseProperty = { id: "gemeldet", label: "Gemeldet", type: "date", readOnly: true };
+
+const PROPERTIES = [STATUS, SEVERITY, KIND, DEVICE, SENT];
+
+const report = (
+  id: string,
+  title: string,
+  status: string,
+  schwere: string,
+  art: string,
+  geraet: string,
+  gemeldet: string,
+): DatabaseItem => ({ id, title, values: { status, schwere, art, geraet, gemeldet } });
+
+const ITEMS: DatabaseItem[] = [
+  report(
+    "r1",
+    "Pass lässt sich nicht in Wallet laden",
+    "neu",
+    "kritisch",
+    "absturz",
+    "iPhone 15",
+    "2026-12-12",
+  ),
+  report(
+    "r2",
+    "Barcode nach dem Drehen abgeschnitten",
+    "pruefung",
+    "hoch",
+    "anzeige",
+    "Pixel 8",
+    "2026-12-11",
+  ),
+  report(
+    "r3",
+    "Liste lädt beim ersten Start langsam",
+    "neu",
+    "mittel",
+    "leistung",
+    "iPhone 12",
+    "2026-12-10",
+  ),
+  report(
+    "r4",
+    "Dunkles Logo auf dunklem Pass",
+    "behoben",
+    "niedrig",
+    "anzeige",
+    "iPad Air",
+    "2026-12-08",
+  ),
+  report(
+    "r5",
+    "Absturz beim Teilen eines Passes",
+    "pruefung",
+    "kritisch",
+    "absturz",
+    "Galaxy S23",
+    "2026-12-07",
+  ),
+  report(
+    "r6",
+    "Ablaufdatum in falscher Zeitzone",
+    "neu",
+    "hoch",
+    "anzeige",
+    "iPhone 15",
+    "2026-12-06",
+  ),
+];
+
+const VIEWS: DatabaseViewConfig[] = [
+  {
+    id: "alle",
+    label: "Alle Berichte",
+    type: "list",
+    shown: ["status", "schwere", "art", "gemeldet"],
+    sort: { property: "gemeldet", direction: "desc" },
+  },
+  {
+    id: "status",
+    label: "Nach Status",
+    type: "board",
+    groupBy: "status",
+    shown: ["schwere", "art", "geraet"],
+  },
+];
+
+const viewsChanged = fn();
+
+type DemoProps = {
+  views?: DatabaseViewConfig[];
+  can?: DatabaseViewAbilities;
+  open?: DatabaseViewSwitchProps["defaultOpen"];
+  options?: boolean;
+};
+
+/** The reports and their views, both kept by the page, as the hub keeps them. */
+function Demo({ views: initial = VIEWS, can, open, options }: DemoProps) {
+  const [views, setViews] = useState(initial);
+  const [items, setItems] = useState(ITEMS);
+  return (
+    <DatabaseView
+      aria-label="Fehlerberichte"
+      properties={PROPERTIES}
+      items={items}
+      onItemsChange={setItems}
+      views={views}
+      onViewsChange={(next) => {
+        viewsChanged(next);
+        setViews(next);
+      }}
+      can={{ create: false, rename: false, delete: false, ...can }}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch defaultOpen={open} />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewFilter />
+        <DatabaseViewSort />
+        <DatabaseViewOptions defaultOpen={options} />
+        <DatabaseViewSearch />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+    </DatabaseView>
+  );
+}
+
+/** The views kept by the page: „+“ at the end of the switch makes one, each has its menu. */
+export const Default: Story = {
+  render: () => <Demo />,
+};
+
+/** „+“ open: the new view's name, ready to be typed over, its layout, and „Anlegen“. */
+export const NewViewOpen: Story = {
+  render: () => <Demo open="new" />,
+};
+
+/** A board asked for in the form: what its columns are made of, the view's own grouping first. */
+export const NewBoardOpen: Story = {
+  render: () => <Demo open="new" views={[VIEWS[1]!, VIEWS[0]!]} />,
+};
+
+/** The menu of a view: rename, duplicate, its layout, and delete. */
+export const ViewMenuOpen: Story = {
+  render: () => <Demo open="menu" />,
+};
+
+/** „Ansicht“ open with the view at its foot: rename, duplicate, delete. */
+export const OptionsOpen: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 720 } } },
+  render: () => <Demo options />,
+};
+
+/** A page that keeps views but lets nobody make or edit them: no „+“, no menus. */
+export const Fixed: Story = {
+  render: () => <Demo can={{ views: false }} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await step("no „+“ and no ⋯", async () => {
+      await expect(canvas.queryByRole("button", { name: "Neue Ansicht" })).toBeNull();
+      await userEvent.hover(canvas.getByRole("button", { name: "Alle Berichte" }));
+      await expect(
+        canvasElement.querySelector('[data-slot="database-view-switch-menu-key"]'),
+      ).toBeNull();
+    });
+    await step("F2 renames nothing", async () => {
+      canvas.getByRole("button", { name: "Alle Berichte" }).focus();
+      await userEvent.keyboard("{F2}");
+      await expect(within(document.body).queryByRole("dialog")).toBeNull();
+    });
+  },
+};
+
+const body = () => within(document.body);
+
+/** „+“, a name, a board grouped by „Schwere“, Enter: a new view, shown at once. */
+export const AddView: Story = {
+  render: () => <Demo />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    viewsChanged.mockClear();
+    await step("„+“ opens the form, the name selected", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Neue Ansicht" }));
+      const form = await body().findByRole("dialog", { name: "Neue Ansicht" });
+      const name = within(form).getByRole("textbox", { name: "Name" });
+      await waitFor(() => expect(name).toHaveFocus());
+      await expect(name).toHaveValue("Neue Ansicht");
+    });
+    const form = body().getByRole("dialog", { name: "Neue Ansicht" });
+    await step("typing replaces the name", async () => {
+      await userEvent.keyboard("Kritische Berichte");
+      await expect(within(form).getByRole("textbox", { name: "Name" })).toHaveValue(
+        "Kritische Berichte",
+      );
+    });
+    await step("a board asks what its columns are made of", async () => {
+      await expect(within(form).queryByRole("combobox", { name: "Gruppieren nach" })).toBeNull();
+      await userEvent.click(within(form).getByRole("button", { name: "Board" }));
+      const group = await within(form).findByRole("combobox", { name: "Gruppieren nach" });
+      await userEvent.click(group);
+      await userEvent.click(await body().findByRole("option", { name: "Schwere" }));
+      await waitFor(() => expect(group).toHaveTextContent("Schwere"));
+    });
+    await step("Enter makes it, and it is shown", async () => {
+      await userEvent.click(within(form).getByRole("button", { name: "Board" }));
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+      const segment = canvas.getByRole("button", { name: "Kritische Berichte" });
+      await expect(segment).toHaveAttribute("aria-pressed", "true");
+      await expect(canvasElement.querySelector('[data-slot="database-view"]')).toHaveAttribute(
+        "data-view",
+        "board",
+      );
+      await expect(canvasElement.querySelector('[data-board-column="kritisch"]')).not.toBeNull();
+    });
+    await step(
+      "the page is handed the new view, with the filters and sort it started from",
+      async () => {
+        const views = viewsChanged.mock.lastCall?.[0] as DatabaseViewConfig[];
+        await expect(views.map((view) => view.label)).toEqual([
+          "Alle Berichte",
+          "Nach Status",
+          "Kritische Berichte",
+        ]);
+        await expect(views[2]).toMatchObject({
+          type: "board",
+          groupBy: "schwere",
+          sort: { property: "gemeldet", direction: "desc" },
+        });
+      },
+    );
+  },
+};
+
+/** „+“, a name, „Tabelle“, Enter: the reports as a table, the new view shown. */
+export const AddTable: Story = {
+  render: () => <Demo />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    await step("the form offers the three layouts", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Neue Ansicht" }));
+      const form = await body().findByRole("dialog", { name: "Neue Ansicht" });
+      await waitFor(() =>
+        expect(within(form).getByRole("textbox", { name: "Name" })).toHaveFocus(),
+      );
+      await userEvent.keyboard("Tabelle der Berichte");
+      for (const name of ["Liste", "Board", "Tabelle"]) {
+        await expect(within(form).getByRole("button", { name })).toBeVisible();
+      }
+      await userEvent.click(within(form).getByRole("button", { name: "Tabelle" }));
+      await expect(within(form).queryByRole("combobox", { name: "Gruppieren nach" })).toBeNull();
+    });
+    await step("Enter makes it, and the table is shown", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+      await expect(canvas.getByRole("button", { name: "Tabelle der Berichte" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(canvasElement.querySelector('[data-slot="database-view"]')).toHaveAttribute(
+        "data-view",
+        "table",
+      );
+    });
+  },
+};
+
+/** F2 on a view renames it in a popover; its menu duplicates it. */
+export const RenameAndDuplicate: Story = {
+  render: () => <Demo />,
+  play: async ({ canvas, userEvent, step }) => {
+    await step("F2 opens the name, Enter keeps the new one", async () => {
+      canvas.getByRole("button", { name: "Nach Status" }).focus();
+      await userEvent.keyboard("{F2}");
+      const form = await body().findByRole("dialog", { name: "Ansicht umbenennen" });
+      const name = within(form).getByRole("textbox", { name: "Name" });
+      await waitFor(() => expect(name).toHaveFocus());
+      await userEvent.keyboard("Tafel{Enter}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+      await expect(canvas.getByRole("button", { name: "Tafel" })).toHaveFocus();
+    });
+    await step("Escape keeps the old name", async () => {
+      await userEvent.keyboard("{F2}");
+      await body().findByRole("dialog", { name: "Ansicht umbenennen" });
+      await userEvent.keyboard("Weg{Escape}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+      await expect(canvas.getByRole("button", { name: "Tafel" })).toBeVisible();
+    });
+    await step("the context menu duplicates it, and the copy is shown", async () => {
+      await userEvent.pointer({
+        keys: "[MouseRight]",
+        target: canvas.getByRole("button", { name: "Tafel" }),
+      });
+      const menu = await body().findByRole("menu", { name: "Ansicht „Tafel“" });
+      await userEvent.click(within(menu).getByRole("menuitem", { name: "Duplizieren" }));
+      const copy = await canvas.findByRole("button", { name: "Tafel (Kopie)" });
+      await expect(copy).toHaveAttribute("aria-pressed", "true");
+    });
+  },
+};
+
+/** Deleting views down to the last: the view shown goes to its neighbour; the last one stays. */
+export const DeleteToLast: Story = {
+  render: () => (
+    <Demo
+      views={[
+        ...VIEWS,
+        {
+          id: "kritisch",
+          label: "Kritisch",
+          type: "list",
+          filters: [{ property: "schwere", values: ["kritisch"] }],
+        },
+      ]}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const menuKey = () =>
+      canvasElement.querySelector<HTMLElement>('[data-slot="database-view-switch-menu-key"]');
+    /** A press on a view's ⋯, as a browser sends it: to the segment, where the ⋯ is drawn. */
+    const pressMenuKey = async (name: string) => {
+      const segment = canvas.getByRole("button", { name });
+      await userEvent.hover(segment);
+      await waitFor(() => expect(menuKey()).not.toBeNull());
+      const box = menuKey()!.getBoundingClientRect();
+      await userEvent.pointer({
+        keys: "[MouseLeft]",
+        target: segment,
+        coords: { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 },
+      });
+      return body().findByRole("menu", { name: `Ansicht „${name}“` });
+    };
+    const remove = async (name: string) => {
+      const menu = await pressMenuKey(name);
+      await userEvent.click(within(menu).getByRole("menuitem", { name: "Löschen" }));
+      await waitFor(() => expect(canvas.queryByRole("button", { name })).toBeNull());
+    };
+    await step("the view shown, deleted, gives way to its neighbour after it", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Nach Status" }));
+      await remove("Nach Status");
+      await expect(canvas.getByRole("button", { name: "Kritisch" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+    await step("another view, deleted, leaves the one shown", async () => {
+      await remove("Alle Berichte");
+      await expect(canvas.getByRole("button", { name: "Kritisch" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      // Its segment is gone: the focus goes to the view shown, not to the page.
+      await waitFor(() => expect(canvas.getByRole("button", { name: "Kritisch" })).toHaveFocus());
+    });
+    await step("the last view refuses „Löschen“ and says why", async () => {
+      const menu = await pressMenuKey("Kritisch");
+      const item = within(menu).getByRole("menuitem", { name: /Löschen/ });
+      await expect(item).toHaveAttribute("aria-disabled", "true");
+      await expect(item).toHaveTextContent("Eine Ansicht bleibt immer.");
+      await userEvent.keyboard("{Escape}");
+    });
+  },
+};
+
+/** The views in the corner of a card's bar, as the hub's inbox shows them. */
+function CornerDemo({ open }: { open?: DatabaseViewSwitchProps["defaultOpen"] }) {
+  const [views, setViews] = useState(VIEWS);
+  return (
+    <DatabaseView
+      aria-label="Fehlerberichte"
+      properties={PROPERTIES}
+      defaultItems={ITEMS}
+      views={views}
+      onViewsChange={setViews}
+      can={{ create: false, rename: false, delete: false }}
+    >
+      <Card className="overflow-hidden">
+        <CardBar>
+          <DatabaseViewSwitch variant="corner" defaultOpen={open} />
+          <div className="flex items-center gap-1">
+            <DatabaseViewFilter />
+            <DatabaseViewSort />
+            <DatabaseViewOptions />
+          </div>
+        </CardBar>
+        <div className="p-3">
+          <DatabaseViewContent />
+        </div>
+      </Card>
+    </DatabaseView>
+  );
+}
+
+/** The view shown, as a quiet label in the corner of the card's bar. */
+export const Corner: Story = {
+  render: () => <CornerDemo />,
+};
+
+/** The corner's list: every view, „Neue Ansicht“ at its foot. */
+export const CornerOpen: Story = {
+  render: () => <CornerDemo open="menu" />,
+};
+
+/** From the corner's list: „Neue Ansicht“ opens the same form, and the view made is shown. */
+export const CornerNewView: Story = {
+  render: () => <CornerDemo />,
+  play: async ({ canvas, userEvent, step }) => {
+    await step("the list holds the views and „Neue Ansicht“", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: /^Ansichten:/ }));
+      const list = await body().findByRole("menu", { name: "Ansichten" });
+      await expect(within(list).getAllByRole("menuitemradio")).toHaveLength(2);
+      await userEvent.click(within(list).getByRole("menuitem", { name: "Neue Ansicht" }));
+    });
+    await step("the form takes the focus; Enter makes a list", async () => {
+      const form = await body().findByRole("dialog", { name: "Neue Ansicht" });
+      const name = within(form).getByRole("textbox", { name: "Name" });
+      await waitFor(() => expect(name).toHaveFocus());
+      await userEvent.keyboard("Neueste{Enter}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+      await expect(canvas.getByRole("button", { name: /^Ansichten:/ })).toHaveTextContent(
+        "Neueste",
+      );
+    });
+  },
+};
+
+/** A page that shows views but keeps none: the switch as it always was, no „+“. */
+export const NotKept: Story = {
+  render: () => (
+    <DatabaseView
+      aria-label="Fehlerberichte"
+      properties={PROPERTIES}
+      defaultItems={ITEMS}
+      views={VIEWS}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewNew />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+    </DatabaseView>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: "Neue Ansicht" })).toBeNull();
+  },
+};

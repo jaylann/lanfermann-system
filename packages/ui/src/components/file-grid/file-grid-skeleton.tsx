@@ -11,6 +11,8 @@ export type FileGridSkeletonProps = Omit<SkeletonGroupProps, "children"> & {
   size?: "sm" | "md";
   /** How many rows of tiles wait: about as many as the folder usually shows at once. */
   rows?: number;
+  /** The shape of the tiles' pictures, width over height, as on the `FileGrid` it stands in for. */
+  previewRatio?: number;
 };
 
 // Name and fact lines of unequal length, in an order that does not look like a pattern: real
@@ -31,6 +33,7 @@ const PER_ROW = 12;
 export function FileGridSkeleton({
   size = "md",
   rows = 2,
+  previewRatio,
   className,
   ...props
 }: FileGridSkeletonProps) {
@@ -51,6 +54,7 @@ export function FileGridSkeleton({
             className="mb-6"
             nameWidth={NAMES[index % NAMES.length]}
             metaWidth={FACTS[index % FACTS.length]}
+            previewRatio={previewRatio}
           />
         ))}
       </div>

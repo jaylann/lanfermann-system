@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useId, useMemo, useRef } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
@@ -13,7 +13,30 @@ import { useLocale } from "@/locale/locale";
 import { itemOfPlace, useDatabaseView } from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
-import type { DatabaseGroup } from "./types";
+import type { DatabaseGroup, DatabaseItem } from "./types";
+
+/**
+ * What the root of a `Menu` in a DatabaseView takes. A modal menu lays a backdrop over the page
+ * that takes a press only to close itself, so among the view's many menu keys the next one
+ * wanted a second press. Not modal, a press outside closes the open menu and also does what it
+ * does where it lands (DESIGN.md, DatabaseView); Escape and the focus's way back stay the same.
+ *
+ * Left out: the menus of the bar of what is chosen (`DatabaseViewSelectionBar`) stay modal. The
+ * bar is there only for what is chosen, and a press beside its menus meant to close one would
+ * throw that away (a row pressed chooses that row alone, a tap on a phone opens it) or act at
+ * once („Löschen“ in the same bar). A `ContextMenu` is always modal in Base UI and takes no such
+ * prop.
+ */
+export const nonModal = { modal: false } as const;
+
+/**
+ * The `lang` of a record's title wherever it is drawn: its own language, or nothing while it has
+ * no title (the stand-in „Ohne Titel“ is the page's word). The field that renames it takes
+ * `titleLang` as it is: `EditableName` leaves an empty field in the page's language itself.
+ */
+export function titleLangOf(item: DatabaseItem): string | undefined {
+  return item.title === "" ? undefined : item.titleLang;
+}
 
 /** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
 export function sectionName(section: DatabaseSection, noValue: string): string {
@@ -107,6 +130,85 @@ export function ItemMark({ icon, scope }: { icon?: ReactNode; scope: "row" | "ca
       </span>
     </span>
   );
+}
+
+/**
+ * The unread mark's own place, before a row's mark (a card hangs its dot in its padding): a
+ * small dot in the accent where the record is unread, the same room left empty where it is read,
+ * so the marks after it line up. It stands apart from the symbol and the selection's checkbox, which take
+ * turns in their place, so it stays while records are chosen. Only drawn while the view marks
+ * unread at all (`marksUnread`). The dot never says it alone: the title's weight and the word
+ * for assistive tech (`UnreadWord`) do as well.
+ */
+export function UnreadMark({ unread }: { unread: boolean }) {
+  const { marksUnread } = useDatabaseView("UnreadMark");
+  if (!marksUnread) return null;
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-unread"
+      data-unread={unread ? "" : undefined}
+      // 6px, and 6px to what follows in a row's 10px gap.
+      className="-me-1 flex w-1.5 shrink-0 items-center justify-center"
+    >
+      {unread && <UnreadDot />}
+    </span>
+  );
+}
+
+/** The unread dot itself: 6px in the accent, the text's colour in forced colours. */
+export function UnreadDot() {
+  return <span className="size-1.5 rounded-full bg-accent forced-colors:bg-[CanvasText]" />;
+}
+
+/**
+ * A card's title is medium, except a read one in a view that marks unread, which is regular, so
+ * the unread ones stand out by their weight, as rows' titles do.
+ */
+export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean): string {
+  return marksUnread && item.unread !== true ? "font-normal" : "font-medium";
+}
+
+/**
+ * How a row or a card is named: by its title element (`titleId`), which carries the title's
+ * language (a string would be read in the page's), and an unread one by „Ungelesen“ first
+ * (`UnreadWord` with `unreadId`, beside the title, so the title's `lang` does not take it in).
+ * While the title is being changed the field takes its place, and the record is named by its
+ * title as written. Spread `nameProps` on the row or card.
+ */
+export function useRecordName(item: { title: string; unread?: boolean }, renaming: boolean) {
+  const { messages } = useLocale();
+  const titleId = useId();
+  const unreadId = useId();
+  const unread = item.unread === true;
+  return {
+    unread,
+    titleId,
+    unreadId,
+    nameProps: {
+      "data-unread": unread ? "" : undefined,
+      "aria-label": renaming ? item.title || messages.databaseView.untitled : undefined,
+      "aria-labelledby": renaming ? undefined : unread ? `${unreadId} ${titleId}` : titleId,
+    },
+  };
+}
+
+/**
+ * The keys of a row that show with it: under the pointer, while it has the keyboard's focus, and
+ * while one of its menus is open (the ⋯ key, the quick keys before it).
+ */
+export const rowKeyShown =
+  "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 group-has-data-popup-open/row:opacity-100 focus-visible:opacity-100";
+
+/**
+ * „Ungelesen“ right before an unread record's title, for assistive tech only. It stands beside
+ * the title's element, not in it, since the title may carry a `lang` of its own.
+ */
+export function UnreadWord({ unread, id }: { unread: boolean; id: string }) {
+  const { messages } = useLocale();
+  return unread ? (
+    <span id={id} className="sr-only">{`${messages.databaseView.unread}, `}</span>
+  ) : null;
 }
 
 export type DraftFieldProps = {

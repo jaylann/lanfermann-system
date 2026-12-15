@@ -5,17 +5,27 @@ import {
   ArrowDown01Icon,
   ArrowUp01Icon,
   FilterHorizontalIcon,
-  KanbanIcon,
-  LeftToRightListBulletIcon,
+  MinusSignCircleIcon,
+  Search01Icon,
   SlidersHorizontalIcon,
   SortingIcon,
 } from "@hugeicons/core-free-icons";
-import type { ComponentProps, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
 import { Chip } from "@/components/chip/chip";
 import { ChipGroup } from "@/components/chip/chip-group";
+import { chipFace, chipMotion, chipRemoveKey, chipShape } from "@/components/chip/chip-variants";
 import { Icon } from "@/components/icon/icon";
 import {
   Menu,
@@ -33,17 +43,30 @@ import {
   MenuTrigger,
 } from "@/components/menu/menu";
 import { SearchField } from "@/components/search-field/search-field";
-import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
+import { Shortcut, useShortcuts } from "@/components/shortcut/shortcut";
+import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
+import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
-import { canGroupBy, NO_VALUE, optionById, personById, propertyById } from "./model";
-import { OptionChip } from "./option-chip";
-import type { DatabaseFilter, DatabaseProperty, DatabaseViewConfig } from "./types";
-
-/** The symbol each type of view brings, where the view names none. */
-const viewIcons = { list: LeftToRightListBulletIcon, board: KanbanIcon } as const;
+import {
+  DatabaseSearchDockContext,
+  DEFAULT_DOCK_KEYS,
+  searchKeyOf,
+  useDatabaseView,
+  useSearchDock,
+} from "./database-view-context";
+import {
+  RenameViewPopover,
+  useViewActions,
+  type ViewAction,
+  ViewMenuEntries,
+} from "./database-view-switch";
+import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
+import { OptionChip, type OptionChipLook } from "./option-chip";
+import { nonModal } from "./parts";
+import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
+import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -56,6 +79,17 @@ function Count({ value }: { value: number }) {
     </span>
   ) : null;
 }
+
+/** What the keys of the toolbar that open a list (Filter, Sort, View) take. */
+type ToolbarListProps = {
+  className?: string;
+  /** Open from the start, for a still picture. */
+  defaultOpen?: boolean;
+};
+
+export type DatabaseViewFilterProps = ToolbarListProps;
+export type DatabaseViewSortProps = ToolbarListProps;
+export type DatabaseViewOptionsProps = ToolbarListProps;
 
 /** Whether a property can be filtered by a list of values. */
 const filterable = (property: DatabaseProperty) =>
@@ -98,9 +132,16 @@ function valueName(
 }
 
 function AppliedChips() {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewToolbar");
+  const { view, properties, updateView, query, setQuery } = useDatabaseView("DatabaseViewToolbar");
+  const host = useContext(DatabaseSearchDockContext);
+  const dock = host?.dock ?? null;
+  const attach = host?.attach;
+  // Here a kept search is said: the dock leaves out its pill.
+  useLayoutEffect(() => attach?.("chips"), [attach]);
   const { messages } = useLocale();
   const words = messages.databaseView;
+  // A search kept while its dock is closed is said here, once.
+  const kept = dock !== null && !dock.open && query.trim() !== "" ? dock : null;
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
   const sortProperty =
     view.sort && view.sort.property !== "title"
@@ -111,12 +152,17 @@ function AppliedChips() {
       ? words.title
       : sortProperty?.label
     : undefined;
-  if (filters.length === 0 && !sortName) return null;
+  if (filters.length === 0 && !sortName && !kept) return null;
   return (
-    <ChipGroup
-      aria-label={`${words.filter}, ${words.sort}`}
-      className="flex flex-wrap items-center gap-1.5"
-    >
+    <ChipGroup aria-label={words.applied} className="flex flex-wrap items-center gap-1.5">
+      {kept && (
+        <SearchChip
+          key="search"
+          query={query.trim()}
+          onRaise={kept.raise}
+          onClear={() => setQuery("")}
+        />
+      )}
       {view.sort && sortName && (
         <Chip
           key="sort"
@@ -133,7 +179,7 @@ function AppliedChips() {
         return (
           <Chip
             key={filter.property}
-            icon={FilterHorizontalIcon}
+            icon={propertyIcon(property)}
             removeName={`${property.label}: ${names}`}
             onRemove={() =>
               updateView({
@@ -149,44 +195,76 @@ function AppliedChips() {
   );
 }
 
-export type DatabaseViewSwitchProps = {
-  className?: string;
-};
-
 /**
- * The switch between the views, each with its symbol and name. The thumb travels to the view
- * that is shown.
+ * The chip of a search kept while its dock is closed: „Suche: tisch“. Drawn from the chip's
+ * recipe rather than as a `Chip`, whose label clips: here the whole face is a key that raises
+ * the dock (its focus ring, its hover, a finger's full target), and the cross beside it clears
+ * the search. The two stand in a `touch-row`, so each keeps its own press.
  */
-export function DatabaseViewSwitch({ className }: DatabaseViewSwitchProps) {
-  const { views, view, setView } = useDatabaseView("DatabaseViewSwitch");
+function SearchChip({
+  query,
+  onRaise,
+  onClear,
+}: {
+  query: string;
+  onRaise: () => void;
+  onClear: () => void;
+}) {
   const { messages } = useLocale();
+  const words = messages.searchDock;
   return (
-    <SegmentedControl
-      aria-label={messages.databaseView.views}
-      value={view.id}
-      onValueChange={setView}
-      className={className}
+    <span
+      data-slot="database-view-search-chip"
+      className={cn(chipShape, chipFace.plug, chipMotion, "touch-row gap-0 p-0")}
     >
-      {views.map((entry: DatabaseViewConfig) => (
-        <Segment key={entry.id} value={entry.id}>
-          <span className="inline-flex items-center gap-1.5">
-            {entry.icon ?? <Icon icon={viewIcons[entry.type]} size={16} />}
-            {entry.label}
-          </span>
-        </Segment>
-      ))}
-    </SegmentedControl>
+      <button
+        type="button"
+        data-slot="database-view-search-chip-open"
+        aria-description={words.open}
+        onClick={onRaise}
+        className={cn(
+          "touch-target relative flex h-full min-w-0 items-center gap-1 rounded-sm ps-2 pe-1",
+          "transition-colors spring-seat hover:bg-hover hover:spring-snap",
+          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+        )}
+      >
+        <Icon icon={Search01Icon} size={12} className="-ml-0.5 text-fg-muted" />
+        <span className="text-fg-muted">{words.label}:</span>
+        <span className="max-w-48 truncate">{query}</span>
+      </button>
+      <button
+        type="button"
+        data-slot="chip-remove"
+        aria-label={words.clearAll}
+        onClick={(event) => {
+          // The chip leaves: the keyboard goes to the toolbar's key, where the search lives on.
+          if (event.currentTarget === document.activeElement) {
+            searchKeyOf(event.currentTarget)?.focus();
+          }
+          onClear();
+        }}
+        className={cn(chipRemoveKey, "me-0.5")}
+      >
+        <CloseGlyph width={8} height={8} />
+      </button>
+    </span>
   );
 }
 
 export type DatabaseViewSearchProps = {
   className?: string;
-  /** The keys that reach the field from anywhere on the page, as a `Shortcut`'s. */
-  shortcut?: string;
+  /**
+   * The keys that reach the field from anywhere on the page, as a `Shortcut`'s: one (`"/"`) or
+   * several (`["/", "mod+k"]`). The field shows the first.
+   */
+  shortcut?: string | readonly string[];
 };
 
 /**
  * Finds records by their title, their texts, and the names of their options and people.
+ *
+ * A view searches in this field or in a dock (`DatabaseViewSearchDock`, with
+ * `DatabaseViewSearchKey` in its place here), not both.
  *
  * Below 40rem it takes what is left of its row, but not less than the 11rem it has in a wide
  * window (or the whole row, where the row is narrower): where a row leaves it less, it goes to
@@ -197,19 +275,93 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
   const { query, setQuery, visible } = useDatabaseView("DatabaseViewSearch");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const field = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  const docked = useSearchDock() !== null;
+  useEffect(() => {
+    // Guarded: a page loaded without a bundler has no `process`.
+    if (docked && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+      console.warn(
+        "A DatabaseView holds both <DatabaseViewSearch> and <DatabaseViewSearchDock>. Use one form of the search; with the dock, put <DatabaseViewSearchKey> in the toolbar.",
+      );
+    }
+  }, [docked]);
+  // The field binds and shows the first key; the others are bound here, and rest as its own
+  // does while it has the focus.
+  const [first, ...more] = shortcut === undefined ? [] : alternatives(shortcut);
+  useShortcuts(
+    [
+      {
+        keys: more,
+        onPress: () => {
+          field.current?.focus();
+          field.current?.select();
+        },
+      },
+    ],
+    { enabled: more.length > 0 && !focused, owner: field },
+  );
   return (
     <SearchField
+      ref={field}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       size="sm"
       value={query}
       onValueChange={setQuery}
       aria-label={words.search}
       placeholder={words.searchPlaceholder}
-      shortcut={shortcut}
+      shortcut={first}
       count={query.trim() ? words.found(visible.length) : undefined}
       className={cn("w-44 max-sm:w-auto max-sm:min-w-[min(100%,11rem)] max-sm:flex-1", className)}
     />
   );
 }
+
+export type DatabaseViewSearchKeyProps = {
+  className?: string;
+};
+
+/**
+ * The search's key in the toolbar, where the view searches in a dock (`DatabaseViewSearchDock`):
+ * the magnifier and the key that raises the dock from anywhere (F). A press raises it. Put it
+ * where `DatabaseViewSearch` would stand; with it there, the dock leaves out its own round key.
+ *
+ * Without a dock in the view it draws nothing. The server cannot know the dock yet: its page
+ * shows the key with F until the browser has taken over, and then the dock's own first key.
+ */
+export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps) {
+  const host = useContext(DatabaseSearchDockContext);
+  const dock = host?.dock ?? null;
+  const attach = host?.attach;
+  const { messages } = useLocale();
+  useLayoutEffect(() => attach?.("key"), [attach]);
+  const hydrated = useSyncExternalStore(subscribeNever, isClient, isServer);
+  if (dock === null && hydrated) return null;
+  // Before the dock has said its keys (on the server), its default.
+  const first = dock ? dock.keys[0] : DEFAULT_DOCK_KEYS[0];
+  return (
+    <Button
+      variant="quiet"
+      size="sm"
+      data-slot="database-view-search-key"
+      aria-label={messages.databaseView.search}
+      data-popup-open={dock?.open ? "" : undefined}
+      // While the dock is open the press keeps the focus in its field: taken away, the dock
+      // would close and the press open it again, the search's chip flashing between.
+      onMouseDown={dock?.open ? (event) => event.preventDefault() : undefined}
+      onClick={dock?.raise}
+      className={cn(toolKey, className)}
+    >
+      <Icon icon={Search01Icon} size={16} />
+      {first !== undefined && <Shortcut keys={first} className="pointer-coarse:hidden" />}
+    </Button>
+  );
+}
+
+const subscribeNever = () => () => {};
+const isClient = () => true;
+const isServer = () => false;
 
 /** A person's face before their name in a menu. */
 function Face({ name, src }: { name: string; src?: string }) {
@@ -224,6 +376,7 @@ function Face({ name, src }: { name: string; src?: string }) {
 function choicesOf(
   property: DatabaseProperty,
   words: { yes: string; no: string; noValue: string },
+  look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
   if (property.type === "checkbox") {
     return [
@@ -236,7 +389,7 @@ function choicesOf(
     return [
       ...property.options.map((option) => ({
         value: option.id,
-        label: <OptionChip option={option} />,
+        label: <OptionChip option={option} look={look} />,
       })),
       empty,
     ];
@@ -262,8 +415,8 @@ function choicesOf(
  * „Filter“: for each property of options, people or a tick, the values a record must hold one
  * of. Applied, each stands as a chip under the toolbar.
  */
-export function DatabaseViewFilter({ className }: { className?: string }) {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewFilter");
+export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
+  const { view, properties, updateView, look } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const filters = view.filters ?? [];
@@ -273,7 +426,7 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
     updateView({ filters: values.length > 0 ? [...rest, { property, values }] : rest });
   };
   return (
-    <Menu>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={FilterHorizontalIcon} size={16} />
         <span className="max-sm:sr-only">{words.filter}</span>
@@ -284,11 +437,14 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
           const held = filters.find((filter) => filter.property === property.id)?.values ?? [];
           return (
             <MenuSub key={property.id}>
-              <MenuSubTrigger detail={held.length > 0 ? held.length : undefined}>
+              <MenuSubTrigger
+                icon={propertyIcon(property)}
+                detail={held.length > 0 ? held.length : undefined}
+              >
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
-                {choicesOf(property, words).map((choice) => (
+                {choicesOf(property, words, look.chips).map((choice) => (
                   <MenuCheckboxItem
                     key={String(choice.value)}
                     checked={held.includes(choice.value)}
@@ -322,13 +478,13 @@ export function DatabaseViewFilter({ className }: { className?: string }) {
 const MANUAL = "__manual__";
 
 /** „Sortieren“: the records' own order (which dragging changes), or by a property, either way. */
-export function DatabaseViewSort({ className }: { className?: string }) {
+export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewSort");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const sort = view.sort ?? null;
   return (
-    <Menu>
+    <Menu defaultOpen={defaultOpen} {...nonModal}>
       <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
         <Icon icon={SortingIcon} size={16} />
         <span className="max-sm:sr-only">{words.sort}</span>
@@ -343,10 +499,14 @@ export function DatabaseViewSort({ className }: { className?: string }) {
             })
           }
         >
-          <MenuRadioItem value={MANUAL}>{words.manual}</MenuRadioItem>
-          <MenuRadioItem value="title">{words.title}</MenuRadioItem>
+          <MenuRadioItem value={MANUAL} icon={ownOrderIcon}>
+            {words.manual}
+          </MenuRadioItem>
+          <MenuRadioItem value="title" icon={titleIcon}>
+            {words.title}
+          </MenuRadioItem>
           {properties.map((property) => (
-            <MenuRadioItem key={property.id} value={property.id}>
+            <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
               {property.label}
             </MenuRadioItem>
           ))}
@@ -373,13 +533,25 @@ export function DatabaseViewSort({ className }: { className?: string }) {
 const NO_GROUPS = "__none__";
 
 /**
- * „Ansicht“: what the records are grouped by (a board's columns), which properties a row or a
- * card shows, and the groups that are hidden.
+ * „Ansicht“: how the view is laid out (list, board or table, in a submenu that shows the one it
+ * is now), what the records are grouped by (a board's columns), which properties a row or a card
+ * shows, and the groups that are hidden. Where views may be edited (`can.views`), the view
+ * itself at its foot: rename, duplicate, delete, as its menu in the switch has them (and the only
+ * way to them where the switch stands in a card's corner).
  */
-export function DatabaseViewOptions({ className }: { className?: string }) {
-  const { view, properties, updateView, hiddenSections } = useDatabaseView("DatabaseViewOptions");
+export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOptionsProps) {
+  const { view, properties, updateView, hiddenSections, can } =
+    useDatabaseView("DatabaseViewOptions");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const actions = useViewActions();
+  const [renaming, setRenaming] = useState(false);
+  // The rename's popover takes the focus as the menu closes; the key does not take it back.
+  const keepFocus = useRef(false);
+  const act = (action: ViewAction) => {
+    keepFocus.current = actions.run(view.id, action, () => setRenaming(true)) === false;
+  };
   const shown = view.shown ?? properties.filter((p) => p.id !== view.groupBy).map((p) => p.id);
   const groupable = properties.filter(canGroupBy);
   const group = propertyById(properties, view.groupBy);
@@ -389,77 +561,137 @@ export function DatabaseViewOptions({ className }: { className?: string }) {
     return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
   };
   return (
-    <Menu>
-      <MenuTrigger render={<Button variant="quiet" size="sm" className={cn(toolKey, className)} />}>
-        <Icon icon={SlidersHorizontalIcon} size={16} />
-        <span className="max-sm:sr-only">{words.options}</span>
-      </MenuTrigger>
-      <MenuContent align="end">
-        <MenuGroup>
-          <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
-          <MenuRadioGroup
-            value={view.groupBy ?? NO_GROUPS}
-            onValueChange={(value: string) =>
-              updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
-            }
-          >
-            {view.type === "list" && (
-              <MenuRadioItem value={NO_GROUPS}>{words.noGroups}</MenuRadioItem>
-            )}
-            {groupable.map((property) => (
-              <MenuRadioItem key={property.id} value={property.id}>
-                {property.label}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
-        </MenuGroup>
-        <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>{words.properties}</MenuGroupLabel>
-          {properties.map((property) => (
-            <MenuCheckboxItem
-              key={property.id}
-              checked={shown.includes(property.id)}
-              onCheckedChange={(checked) =>
-                updateView({
-                  shown: checked
-                    ? properties
-                        .map((p) => p.id)
-                        .filter((id) => id === property.id || shown.includes(id))
-                    : shown.filter((id) => id !== property.id),
-                })
+    <>
+      <Menu defaultOpen={defaultOpen} {...nonModal}>
+        <MenuTrigger
+          render={
+            <Button ref={triggerRef} variant="quiet" size="sm" className={cn(toolKey, className)} />
+          }
+        >
+          <Icon icon={SlidersHorizontalIcon} size={16} />
+          <span className="max-sm:sr-only">{words.options}</span>
+        </MenuTrigger>
+        <MenuContent
+          align="end"
+          finalFocus={() => {
+            const keep = keepFocus.current;
+            keepFocus.current = false;
+            return !keep;
+          }}
+        >
+          <MenuSub>
+            <MenuSubTrigger icon={viewIcons[view.type]} detail={words.layouts[view.type]}>
+              {words.layout}
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup
+                value={view.type}
+                onValueChange={(value: DatabaseViewType) => {
+                  const patch = layoutPatch(properties, view, value);
+                  if (patch) updateView(patch);
+                }}
+              >
+                {viewLayouts.map((type) => (
+                  <MenuRadioItem
+                    key={type}
+                    value={type}
+                    icon={viewIcons[type]}
+                    // A board needs a property to make its columns of.
+                    disabled={type === "board" && !properties.some(canGroupBy)}
+                  >
+                    {words.layouts[type]}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
+            <MenuRadioGroup
+              value={view.groupBy ?? NO_GROUPS}
+              onValueChange={(value: string) =>
+                updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
               }
             >
-              {property.label}
-            </MenuCheckboxItem>
-          ))}
-        </MenuGroup>
-        {hiddenSections.length > 0 && (
-          <>
-            <MenuSeparator />
-            <MenuGroup>
-              <MenuGroupLabel>{words.hiddenGroups}</MenuGroupLabel>
-              {hiddenSections.map((section) => (
-                <MenuCheckboxItem
-                  key={section.key}
-                  checked={false}
-                  onCheckedChange={() =>
-                    updateView({
-                      hiddenGroups: (view.hiddenGroups ?? []).filter((key) => key !== section.key),
-                    })
-                  }
-                >
-                  {nameOf(section.key)}
-                  <span className="ms-auto ps-3 text-fg-muted tabular-nums">
-                    {section.items.length}
-                  </span>
-                </MenuCheckboxItem>
+              {view.type !== "board" && (
+                <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
+                  {words.noGroups}
+                </MenuRadioItem>
+              )}
+              {groupable.map((property) => (
+                <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
+                  {property.label}
+                </MenuRadioItem>
               ))}
-            </MenuGroup>
-          </>
-        )}
-      </MenuContent>
-    </Menu>
+            </MenuRadioGroup>
+          </MenuGroup>
+          <MenuSeparator />
+          <MenuGroup>
+            <MenuGroupLabel>{words.properties}</MenuGroupLabel>
+            {properties.map((property) => (
+              <MenuCheckboxItem
+                key={property.id}
+                icon={propertyIcon(property)}
+                checked={shown.includes(property.id)}
+                onCheckedChange={(checked) =>
+                  updateView({
+                    shown: checked
+                      ? properties
+                          .map((p) => p.id)
+                          .filter((id) => id === property.id || shown.includes(id))
+                      : shown.filter((id) => id !== property.id),
+                  })
+                }
+              >
+                {property.label}
+              </MenuCheckboxItem>
+            ))}
+          </MenuGroup>
+          {hiddenSections.length > 0 && (
+            <>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>{words.hiddenGroups}</MenuGroupLabel>
+                {hiddenSections.map((section) => (
+                  <MenuCheckboxItem
+                    key={section.key}
+                    checked={false}
+                    onCheckedChange={() =>
+                      updateView({
+                        hiddenGroups: (view.hiddenGroups ?? []).filter(
+                          (key) => key !== section.key,
+                        ),
+                      })
+                    }
+                  >
+                    {nameOf(section.key)}
+                    <span className="ms-auto ps-3 text-fg-muted tabular-nums">
+                      {section.items.length}
+                    </span>
+                  </MenuCheckboxItem>
+                ))}
+              </MenuGroup>
+            </>
+          )}
+          {can.views && (
+            <>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>{words.viewMenu(view.label)}</MenuGroupLabel>
+                {/* „Darstellung“ stands at the menu's top already. */}
+                <ViewMenuEntries id={view.id} layout={false} onSelect={act} />
+              </MenuGroup>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      <RenameViewPopover
+        id={renaming ? view.id : null}
+        anchor={() => triggerRef.current}
+        onClose={() => setRenaming(false)}
+      />
+    </>
   );
 }
 
@@ -483,12 +715,12 @@ export function DatabaseViewNew({
   const { sections, setDraft, view, can } = useDatabaseView("DatabaseViewNew");
   const { messages } = useLocale();
   if (!can.create) return null;
-  // The first group a record can be written into: on a board its first column, in a list the
-  // first group that is shown (or the whole run).
+  // The first group a record can be written into: on a board its first column, in a list or a
+  // table the first group that is shown (or the whole run).
   const first =
-    view.type === "list"
-      ? (sections.find((section) => section.items.length > 0) ?? sections[0])
-      : (sections.find((section) => section.key !== NO_VALUE) ?? sections[0]);
+    view.type === "board"
+      ? (sections.find((section) => section.key !== NO_VALUE) ?? sections[0])
+      : (sections.find((section) => section.items.length > 0) ?? sections[0]);
   return (
     <Button
       variant={variant}

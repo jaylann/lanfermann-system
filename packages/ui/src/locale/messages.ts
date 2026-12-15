@@ -136,6 +136,29 @@ const german = {
     to: "bis",
     /** The name of a preset from `lastDays(7)` that was given none of its own. */
     lastDays: (count: number) => `Letzte ${count} Tage`,
+    /** With `granularity="month"`: around an example the field would read („Sept. – Nov. 2026“). */
+    invalidMonths: (example: string) =>
+      `Gib einen Monat oder einen Zeitraum ein, zum Beispiel ${example}.`,
+    /** With `granularity="month"` and `singleMonth`: around „Nov. 2026“. */
+    invalidMonth: (example: string) => `Gib einen Monat ein, zum Beispiel ${example}.`,
+    /** With `granularity="month"`: a month outside `min` and `max`, handed months („Sept. 2026“). */
+    monthLimits: {
+      between: (min: string, max: string) => `Wähle einen Monat zwischen ${min} und ${max}.`,
+      from: (min: string) => `Wähle einen Monat ab ${min}.`,
+      until: (max: string) => `Wähle einen Monat bis ${max}.`,
+    },
+    /** With `calendar={false}`: text that is no preset's name. */
+    invalidPreset: "Wähle einen der Zeiträume aus der Liste.",
+    /** With `calendar={false}`: the key at the end of the field, which opens the list alone. */
+    openPresets: "Liste öffnen",
+    /** With `steps`: the group of the arrows and the field, for assistive tech. */
+    steps: "Zeitraum",
+    /** With `steps`: the arrows, which move the range by its own length. */
+    previous: "Vorheriger Zeitraum",
+    next: "Nächster Zeitraum",
+    /** With `steps` and `granularity="month"`, while the range is one month. */
+    previousMonth: "Vorheriger Monat",
+    nextMonth: "Nächster Monat",
   },
   fileGrid: {
     loading: "Die Dateien werden geladen.",
@@ -254,6 +277,10 @@ const german = {
     search: "Einträge durchsuchen",
     searchPlaceholder: "Suchen",
     found: (count: number) => (count === 1 ? "1 Treffer" : `${count} Treffer`),
+    /** The word after the number of a search dock's count. */
+    hits: (_count: number) => "Treffer",
+    /** The name of the chips under the toolbar: what searches, filters and sorts the view. */
+    applied: "Suche, Filter und Sortierung",
     nothingFound: (query: string) => `Nichts gefunden für „${query}“.`,
     noMatch: "Kein Eintrag passt zu den Filtern.",
     filter: "Filter",
@@ -265,7 +292,16 @@ const german = {
     ascending: "Aufsteigend",
     descending: "Absteigend",
     title: "Titel",
+    /** The entries of a table's column header menu. */
+    sortAscending: "Aufsteigend sortieren",
+    sortDescending: "Absteigend sortieren",
+    hideProperty: "Eigenschaft ausblenden",
+    /** The column of a table's rows that holds their menus, for a screen reader. */
+    actions: "Aktionen",
     options: "Ansicht",
+    /** The row of „Ansicht“ that lays the view out anew, and its three layouts. */
+    layout: "Darstellung",
+    layouts: { list: "Liste", board: "Board", table: "Tabelle" },
     groupBy: "Gruppieren nach",
     noGroups: "Nicht gruppieren",
     properties: "Eigenschaften",
@@ -277,6 +313,10 @@ const german = {
     noValue: "Ohne Angabe",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
+    /** Said before the title of a record that has not been seen yet. */
+    unread: "Ungelesen",
+    /** The key beside an address in the details that opens it in a new tab. */
+    openLink: "Link öffnen",
     more: "Weitere Aktionen",
     rename: "Umbenennen",
     duplicate: "Duplizieren",
@@ -309,6 +349,21 @@ const german = {
       count === 1 ? "1 Eintrag gelöscht." : `${count} Einträge gelöscht.`,
     moveHint: "Alt und die Pfeiltasten verschieben den Eintrag.",
     carrying: (count: number) => (count === 1 ? "1 Eintrag" : `${count} Einträge`),
+    /** The switch's „+“, the form it opens, the name a new view starts with, the list's foot. */
+    newView: "Neue Ansicht",
+    /** The field of a view's name, in the new-view form and when it is renamed. */
+    viewName: "Name",
+    /** The key that makes the view in the new-view form. */
+    createView: "Anlegen",
+    renameView: "Ansicht umbenennen",
+    /** A view's menu, for assistive tech. */
+    viewMenu: (view: string) => `Ansicht „${view}“`,
+    /** The name of a duplicated view. */
+    viewCopy: (view: string) => `${view} (Kopie)`,
+    /** Why the last view cannot be deleted, under „Löschen“. */
+    lastView: "Eine Ansicht bleibt immer.",
+    viewCreated: (view: string) => `Ansicht „${view}“ angelegt.`,
+    viewDeleted: (view: string) => `Ansicht „${view}“ gelöscht.`,
   },
   cta: {
     send: "Nachricht senden",
@@ -512,6 +567,9 @@ const german = {
     /** What a day's name carries for assistive tech: "Heute, Samstag, 14. November 2026". */
     today: "Heute",
     selected: "ausgewählt",
+    /** The keys beside the year over a grid of months. */
+    previousYear: "Zum vorherigen Jahr",
+    nextYear: "Zum nächsten Jahr",
   },
   dateField: {
     /**
@@ -729,6 +787,20 @@ export const en: Messages = {
     from: "From",
     to: "to",
     lastDays: (count) => `Last ${count} days`,
+    invalidMonths: (example) => `Enter a month or a range, for example ${example}.`,
+    invalidMonth: (example) => `Enter a month, for example ${example}.`,
+    monthLimits: {
+      between: (min, max) => `Choose a month between ${min} and ${max}.`,
+      from: (min) => `Choose a month from ${min} on.`,
+      until: (max) => `Choose a month up to ${max}.`,
+    },
+    invalidPreset: "Choose one of the ranges in the list.",
+    openPresets: "Open list",
+    steps: "Date range",
+    previous: "Previous period",
+    next: "Next period",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
   },
   fileGrid: {
     loading: "The files are loading.",
@@ -830,6 +902,8 @@ export const en: Messages = {
     search: "Search entries",
     searchPlaceholder: "Search",
     found: (count) => (count === 1 ? "1 result" : `${count} results`),
+    hits: (count) => (count === 1 ? "result" : "results"),
+    applied: "Search, filters and sort",
     nothingFound: (query) => `Nothing found for “${query}”.`,
     noMatch: "No entry matches the filters.",
     filter: "Filter",
@@ -841,7 +915,13 @@ export const en: Messages = {
     ascending: "Ascending",
     descending: "Descending",
     title: "Title",
+    sortAscending: "Sort ascending",
+    sortDescending: "Sort descending",
+    hideProperty: "Hide property",
+    actions: "Actions",
     options: "View",
+    layout: "Layout",
+    layouts: { list: "List", board: "Board", table: "Table" },
     groupBy: "Group by",
     noGroups: "No grouping",
     properties: "Properties",
@@ -853,6 +933,8 @@ export const en: Messages = {
     noValue: "Not set",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
+    unread: "Unread",
+    openLink: "Open link",
     more: "More actions",
     rename: "Rename",
     duplicate: "Duplicate",
@@ -883,6 +965,15 @@ export const en: Messages = {
     deleted: (count) => (count === 1 ? "1 entry deleted." : `${count} entries deleted.`),
     moveHint: "Alt and the arrow keys move the entry.",
     carrying: (count) => (count === 1 ? "1 entry" : `${count} entries`),
+    newView: "New view",
+    viewName: "Name",
+    createView: "Create",
+    renameView: "Rename view",
+    viewMenu: (view) => `View “${view}”`,
+    viewCopy: (view) => `${view} (copy)`,
+    lastView: "One view always stays.",
+    viewCreated: (view) => `View “${view}” created.`,
+    viewDeleted: (view) => `View “${view}” deleted.`,
   },
   cta: {
     send: "Send message",
@@ -1052,6 +1143,8 @@ export const en: Messages = {
   calendar: {
     today: "Today",
     selected: "selected",
+    previousYear: "Go to the previous year",
+    nextYear: "Go to the next year",
   },
   dateField: {
     invalid: (example) => `Enter a date, for example ${example}.`,

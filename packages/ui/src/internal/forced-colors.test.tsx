@@ -79,6 +79,9 @@ describe("a list row, in forced colours", () => {
     expect(classes).toContain("forced-colors:before:hidden");
     // A whole `outline`: the row's `outline-hidden` sets every outline utility's style to none.
     expect(classes).toContain("forced-colors:data-selected:[outline:1px_solid_CanvasText]");
+    // A menu's radio row says chosen with `data-checked`.
+    expect(classes).toContain("forced-colors:data-checked:[outline:1px_solid_CanvasText]");
+    expect(classes).toContain("data-checked:before:opacity-100");
     expect(cn(listItem, listTint).split(" ")).toEqual(
       expect.arrayContaining(["forced-colors:outline-0", "forced-colors:before:hidden"]),
     );
