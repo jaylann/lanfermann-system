@@ -349,7 +349,8 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
                 done.count,
               ),
       );
-      return ordered.map((id) => placeKey(done.to.key, id, several));
+      // The grabbed card's place first: the copy lands on it.
+      return moving.map((id) => placeKey(done.to.key, id, several));
     },
     onCancel: (key) =>
       announce(

@@ -531,8 +531,13 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   grows past the others pushes the wells' floor down on `glide`, the one height that eases. Near
   an edge the board and the page scroll by themselves, gently at first. Let go, the change is
   written at once, everything glides on from where it is seen, and the copy flies into the
-  card's new place on `seat` with the speed it was let go at. Escape, a lost pointer or a
-  hidden page send it home the same way. Chosen cards travel as a stack with their count. A
+  card's new place on `seat` with the speed it was let go at. Escape, a lost pointer, a hidden
+  page or a place the view refuses send it home the same way. Chosen cards travel as a stack
+  with their count, which lands on the grabbed card; the cards under it stand in their places
+  from the release while their copies fade. A copy hands over to the card it stood in for at
+  once: the card shows in the frame the copy goes, with no fade in of its own, which left it
+  see-through for a moment, a blink (#313). What the copy does not show, the pointer's
+  highlight and the chosen mark, then comes in on its own `snap` (Claude, 2026-12-15). A
   finger that holds a card and lets go without moving gets the card's menu; the menu's own long
   press stays only where the board lifts nothing, as on the selection mark. Under reduced
   motion nothing leans, rises or flies: the copy goes and the card stands in its place.
