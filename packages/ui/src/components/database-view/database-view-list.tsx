@@ -99,23 +99,34 @@ const hideAt = (index: number, table: boolean) => {
 const subgrid = "col-span-full grid grid-cols-subgrid";
 
 /**
- * A property's cell in a row. In a table it is as high as its row, with a light rule before it
- * (the rules of the rows meet in one line, under the header's), and its chips stay on one line,
- * cut where the column is narrower, so every row keeps one height.
+ * A table is a grid as Notion's: a light rule after the title and after every property (the
+ * header's included, so each column's rule runs from the header's top to the last row's line),
+ * and one under the header and under every row. No rule before the first column.
  */
-const tableCell =
-  "self-stretch border-s border-line px-3 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden";
+const tableRule = "self-stretch border-e border-line";
 
 /**
- * A table's title column keeps 16rem (or 40% of a narrow table) however many columns it shows:
- * the columns share what is left and cut their values, where the list's title would give way to
- * nothing. Narrower still, columns leave as the list's do.
+ * A property's cell in a table: as high as its row, its chips on one line, cut where the column
+ * is narrower, so every row keeps one height. 8px of padding, and the value's key 4px more, puts
+ * the value where its column's name starts (or, a number, ends).
  */
-const TABLE_TITLE = "minmax(min(16rem,40%),1fr)";
+const tableCell = cn(
+  tableRule,
+  "px-2 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden",
+);
+
+/**
+ * A table's title column: 15rem (or 45% of a narrow table), growing to 22rem where there is
+ * room. The properties stand right after it, each as wide as its type asks, and what is left of
+ * the width stays empty after the last column, as in Notion: a wide page does not pull the
+ * columns apart.
+ */
+const TABLE_TITLE = "minmax(min(15rem,45%),22rem)";
 
 /**
  * A table's column for a property: a date, a number, a tick or faces keep their whole width
- * (cut, they would say something else), texts and options take the cut where space runs out.
+ * (cut, they would say something else); texts, options and addresses take up to 14rem and the
+ * cut where space runs out.
  */
 function tableColumn(property: DatabaseProperty): string {
   switch (property.type) {
@@ -129,7 +140,7 @@ function tableColumn(property: DatabaseProperty): string {
     case "multiSelect":
     case "text":
     case "url":
-      return "auto";
+      return "fit-content(14rem)";
     default: {
       const never: never = property;
       return never;
@@ -161,11 +172,12 @@ export type DatabaseViewTableProps = {
 
 /**
  * The records as a table, Notion's: the list's rows (chosen, opened, renamed, moved and changed
- * as there) under a header row that names each column with its symbol, a light rule between the
- * columns. A press on a column's name sorts by it either way or hides it; the column the view is
- * sorted by carries an arrow after its name. The header stays in sight while the rows scroll
- * under it (`--database-view-stuck` moves it down, under a bar of the page's own), and narrows
- * with the rows: their columns leave together.
+ * as there) on a grid of light rules, under a header row that names each column with its
+ * symbol. Grouped, each group is a small table of its own under its heading, with its own
+ * header. A press on a column's name sorts by it either way or hides it; the column the view is
+ * sorted by carries an arrow after its name. A header stays in sight while its rows scroll under
+ * it (`--database-view-stuck` moves it down, under a bar of the page's own), and narrows with
+ * the rows: their columns leave together.
  */
 export function DatabaseViewTable({ className, defaultOpenHeader }: DatabaseViewTableProps) {
   return <RecordRows className={className} table defaultOpenHeader={defaultOpenHeader} />;
@@ -356,15 +368,19 @@ function RecordRows({
       data-choosing={selected.size > 0 ? "" : undefined}
       aria-label={label}
       {...selection.containerProps}
-      className={cn("group/view @container/list grid min-w-0 content-start", className)}
+      className={cn(
+        "group/view @container/list grid min-w-0 content-start",
+        // A table's columns keep their widths: the rest of the width stays empty after them.
+        table && "justify-start",
+        className,
+      )}
       style={{
         gridTemplateColumns: table
           ? `${TABLE_TITLE} ${shown.map(tableColumn).join(" ")} auto`
           : `minmax(0,1fr) repeat(${shown.length}, auto) auto`,
       }}
     >
-      {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} />}
-      {groups.map((section) => (
+      {groups.map((section, index) => (
         <ListGroup
           key={section.key}
           section={section}
@@ -389,6 +405,8 @@ function RecordRows({
           left={left}
           onMoveKey={moveByKey}
           table={table}
+          // One menu open at a time: the first group's header holds it.
+          defaultOpenHeader={index === 0 ? defaultOpenHeader : undefined}
         />
       ))}
       <GlideFrame
@@ -444,9 +462,15 @@ type ListGroupProps = {
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
   table: boolean;
+  /** In a table, the column whose header menu stands open from the start. */
+  defaultOpenHeader?: string;
 };
 
-/** One group of rows under its header, which folds it shut and open. */
+/**
+ * One group of rows under its heading, which folds it shut and open. In a table the group's
+ * rows stand under a header of their own, closed by a rule under the last row, with „Neu“
+ * below it.
+ */
 function ListGroup({
   section,
   places,
@@ -461,6 +485,7 @@ function ListGroup({
   left,
   onMoveKey,
   table,
+  defaultOpenHeader,
 }: ListGroupProps) {
   const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
@@ -494,7 +519,13 @@ function ListGroup({
       <div
         key={`draft-${drafting.index}`}
         role="row"
-        className={cn(subgrid, "min-h-(--control-lg) items-center rounded-md bg-hover px-2")}
+        className={cn(
+          subgrid,
+          "items-center bg-hover",
+          table
+            ? "min-h-(--control-md) border-b border-line ps-2 pointer-coarse:min-h-11"
+            : "min-h-(--control-lg) rounded-md px-2",
+        )}
       >
         <div role="gridcell" className="col-span-full flex min-w-0 items-center gap-2.5">
           <span aria-hidden className="size-(--check-size) shrink-0" />
@@ -515,7 +546,7 @@ function ListGroup({
       role="rowgroup"
       aria-label={grouped ? name : undefined}
       data-slot="database-view-group"
-      className={cn(subgrid, grouped && "not-first:mt-4")}
+      className={cn(subgrid, grouped && (table ? "not-first:mt-6" : "not-first:mt-4"))}
     >
       {grouped && (
         <div role="row" className={cn(subgrid, "group/header")}>
@@ -571,7 +602,9 @@ function ListGroup({
           "grid-rows-[1fr] transition-[grid-template-rows] spring-settle data-folded:grid-rows-[0fr] motion-reduce:transition-none",
         )}
       >
-        <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-hidden")}>
+        {/* Clipped, not a scroller: a table's header still sticks to the page's scroll. */}
+        <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-clip")}>
+          {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} />}
           {rows}
           {more > 0 && (
             <div role="row" className={subgrid}>
@@ -579,7 +612,12 @@ function ListGroup({
                 <button
                   type="button"
                   onClick={onMore}
-                  className="flex h-8 w-full items-center rounded-md px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn(
+                    "flex w-full items-center px-2 ps-[calc(0.5rem+var(--check-size)+0.625rem)] text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    table
+                      ? "h-(--control-md) border-b border-line pointer-coarse:h-11"
+                      : "h-8 rounded-md",
+                  )}
                 >
                   {words.showMore(more)}
                 </button>
@@ -593,7 +631,11 @@ function ListGroup({
                   type="button"
                   data-slot="database-view-add"
                   onClick={() => setDraft({ section: section.key, index: section.items.length })}
-                  className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                    // Under the table's last rule, on its rows' height.
+                    table ? "h-(--control-md) pointer-coarse:h-11" : "h-8 rounded-md",
+                  )}
                 >
                   <span className="flex size-(--check-size) items-center justify-center">
                     <Icon icon={Add01Icon} size={14} />
@@ -670,20 +712,29 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
         render={<div />}
         className={cn(
           subgrid,
-          "group/row relative min-h-(--control-lg) cursor-default items-center rounded-md px-2 select-none",
-          // Brought into view with the keys, a table's row stops below its sticky header.
-          table &&
-            "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
+          "group/row relative cursor-default items-center select-none",
+          table
+            ? [
+                // One line on the control's height, a rule under it.
+                "min-h-(--control-md) border-b border-line pointer-coarse:min-h-11",
+                // Brought into view with the keys, a table's row stops below its sticky header.
+                "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
+              ]
+            : "min-h-(--control-lg) rounded-md px-2",
           "hover:bg-hover data-popup-open:bg-hover",
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
           listTint,
           glidePlace,
-          "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
+          !table &&
+            "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
         )}
       >
         <div
           role="gridcell"
-          className={cn("flex min-w-0 items-center gap-2.5 py-1", table && "pe-3")}
+          className={cn(
+            "flex min-w-0 items-center gap-2.5",
+            table ? cn(tableRule, "px-2") : "py-1",
+          )}
         >
           <ItemMark icon={item.icon} scope="row" />
           {renaming ? (
@@ -742,16 +793,22 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             role="gridcell"
             data-slot="database-view-cell"
             className={cn(
-              "flex max-w-56 min-w-0 items-center",
-              table ? tableCell : "ps-4",
+              "flex min-w-0 items-center",
+              table ? tableCell : "max-w-56 ps-4",
               property.type === "number" && "justify-end",
               hideAt(index, table),
             )}
           >
-            <PropertyEditor item={item} property={property} place="row" />
+            <PropertyEditor
+              item={item}
+              property={property}
+              place="row"
+              // A tick has no key around it: 4px more puts it where its column's name starts.
+              className={table && property.type === "checkbox" ? "px-1" : undefined}
+            />
           </div>
         ))}
-        <div role="gridcell" className="flex items-center ps-2">
+        <div role="gridcell" className={cn("flex items-center", table ? "px-1" : "ps-2")}>
           <Menu {...menu} {...nonModal}>
             <MenuTrigger
               render={
@@ -787,7 +844,8 @@ type TableHeaderProps = {
 
 /**
  * A table's header: the title's column and each shown property's, named with their symbols, in
- * the rows' own columns. It stays at the top of what scrolls while the rows pass under it.
+ * the rows' own columns, between two rules. It stays at the top of what scrolls while its rows
+ * pass under it; in a grouped table it leaves with its group.
  */
 function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
@@ -816,7 +874,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
       data-slot="database-view-header"
       className={cn(
         subgrid,
-        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-b border-line px-2",
+        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-line",
         // The view's ground unless the page sets another (a header over a tinted region).
         "bg-[var(--database-view-head,var(--color-ground))]",
         // On a touch screen each key is a finger high.
@@ -879,12 +937,7 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }
     <div
       role="columnheader"
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
-      className={cn(
-        "flex min-w-0",
-        // The title's key reaches over the row's padding to its edge.
-        title ? "-ms-2" : "max-w-56 border-s border-line",
-        className,
-      )}
+      className={cn("flex min-w-0", tableRule, className)}
     >
       <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger
@@ -894,7 +947,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, numeric, className }
               data-slot="database-view-header-key"
               className={cn(
                 "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
-                title ? "gap-2.5 ps-2 pe-3" : "gap-1.5 px-3",
+                // On the cells' padding: the name starts (a number's ends) where the values do.
+                title ? "gap-2.5 px-2" : "gap-1.5 px-3",
                 numeric && "justify-end",
                 "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
