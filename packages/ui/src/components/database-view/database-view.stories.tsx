@@ -349,7 +349,8 @@ export const DetailsPadded: Story = {
 
 /**
  * On a phone the details are a sheet from the bottom, not a pane over the list: the list keeps
- * the window's width behind it, and the sheet is named as the pane is.
+ * the window's width behind it. The sheet opens on the record's own title; the pane's name
+ * („Auftrag“) is its name for assistive tech only.
  */
 export const DetailsPhone: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
@@ -371,9 +372,9 @@ function DetailsOnAPhone() {
 
 /**
  * The details on a phone, as a test (it runs at a phone's width): they stand in a sheet named
- * as the pane is, with the sheet's spacing at their sides; no pane stands beside the list; the
- * sheet's key closes it and Enter on a row opens it again; Escape gives the focus back to the
- * row.
+ * as the pane is, with the sheet's spacing at their sides; that name is not drawn, and the
+ * record's title starts under the close key; no pane stands beside the list; the sheet's key
+ * closes it and Enter on a row opens it again; Escape gives the focus back to the row.
  */
 export const DetailsPhoneSheet: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
@@ -391,6 +392,26 @@ export const DetailsPhoneSheet: Story = {
       const [inner, outer] = [details.getBoundingClientRect(), sheet.getBoundingClientRect()];
       await expect(Math.abs(inner.left - outer.left - 24)).toBeLessThanOrEqual(1.5);
       await expect(Math.abs(outer.right - inner.right - 24)).toBeLessThanOrEqual(1.5);
+    });
+
+    await step("the pane's name is not drawn: the sheet opens on the record's title", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      const outer = sheet.getBoundingClientRect();
+      // The name is there for assistive tech, a pixel large.
+      const name = partOf(sheet, '[data-slot="drawer-title"]').getBoundingClientRect();
+      await expect(Math.max(name.width, name.height)).toBeLessThanOrEqual(1);
+      // The close key in the corner, the handle in the middle of the top, as with a title.
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(Math.abs(key.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - key.right - 12)).toBeLessThanOrEqual(1.5);
+      const handle = partOf(sheet, '[data-slot="drawer-grabber"]').getBoundingClientRect();
+      await expect(Math.abs(handle.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(
+        Math.abs(handle.left + handle.width / 2 - (outer.left + outer.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      // The record's title starts under the key, so a long one does not run under it.
+      const title = partOf(sheet, '[data-slot="database-view-details"] h2');
+      await expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(key.bottom);
     });
 
     await step("no pane stands beside the list, which keeps the window's width", async () => {

@@ -1765,12 +1765,16 @@ Every component belongs to one of the four matters, and takes its treatment from
   other columns moves its tiles to their new rows once, with the edge (Motion). A window
   narrower than 48rem (where a `Sidebar` gives way too) has no room beside the content: a
   layout the page can close (`onOpenChange`) then leaves the content its width and draws the
-  pane as the kit's `Drawer` from the bottom, with the pane's name as the sheet's title; its
-  key, Escape, a press beside it or a swipe down ask the page to close it, and the sheet leaves
-  showing what it showed. A layout without `onOpenChange` keeps the pane beside the content at
-  every width, since a pane that always shows something would be a sheet nobody could close
-  (Justin, 2026-12-15, #263: the kit switches by itself; the width and the sheet's look are
-  still his to pick on a phone). **DescriptionGrid** is the few facts of one thing in such a pane: label over
+  pane as the kit's `Drawer` from the bottom. The sheet opens straight on what the pane holds
+  (a record's own title): the pane's name („Auftrag“) is the sheet's name for assistive tech
+  only, a title that is not drawn, so no second heading stands over the content's; what the
+  pane holds starts under the close key in the corner, so a long first line does not run under
+  it. Its key, Escape, a press beside it or a swipe down ask the page to close it, and the
+  sheet leaves showing what it showed. A layout without `onOpenChange` keeps the pane beside
+  the content at every width, since a pane that always shows something would be a sheet nobody
+  could close (Justin, 2026-12-15, #263: the kit switches by itself, to a bottom sheet and not
+  a page of its own, below 48rem, with the pane's name hidden; open: „Details“ as the name of
+  a pane that has none). **DescriptionGrid** is the few facts of one thing in such a pane: label over
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a

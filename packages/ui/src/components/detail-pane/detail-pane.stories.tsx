@@ -524,7 +524,8 @@ export const StickyStays: Story = {
 
 /**
  * On a phone there is no room beside the list: a layout the page can close (`onOpenChange`)
- * draws its pane as a sheet from the bottom, named as the pane is. The list keeps its width.
+ * draws its pane as a sheet from the bottom. It opens on what the pane holds; the pane's name
+ * is the sheet's for assistive tech only. The list keeps its width.
  */
 export const Phone: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
@@ -537,8 +538,9 @@ export const Phone: Story = {
 
 /**
  * The sheet on a phone, as a test (it runs at a phone's width): the pane's content stands in a
- * sheet with the pane's name, 24px from its sides; the layout opens no column; Escape closes
- * the sheet through the page, and a press on a row opens it again with that row.
+ * sheet with the pane's name (not drawn), 24px from its sides and under the close key; the
+ * layout opens no column; Escape closes the sheet through the page, and a press on a row opens
+ * it again with that row.
  */
 export const PhoneSheet: Story = {
   globals: { viewport: { value: "mobile2", isRotated: false } },
@@ -559,6 +561,12 @@ export const PhoneSheet: Story = {
       const number = content.firstElementChild?.getBoundingClientRect();
       const outer = sheet.getBoundingClientRect();
       await expect(Math.abs((number?.left ?? 0) - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      // The pane's name is not drawn (a pixel for assistive tech): the sheet opens on what
+      // the pane holds, which starts under the close key in the corner.
+      const name = sheet.querySelector('[data-slot="drawer-title"]')?.getBoundingClientRect();
+      await expect(Math.max(name?.width ?? 0, name?.height ?? 0)).toBeLessThanOrEqual(1);
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(number?.top ?? 0).toBeGreaterThanOrEqual(key.bottom);
     });
 
     await step("the layout opens no column and draws no pane", async () => {

@@ -13,13 +13,7 @@ import {
 } from "react";
 
 import { Card } from "@/components/card/card";
-import {
-  Drawer,
-  DrawerBody,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/drawer/drawer";
+import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from "@/components/drawer/drawer";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { WidthChangeContext, WidthChanges } from "@/internal/width-change";
 import { cn } from "@/lib/cn";
@@ -92,7 +86,8 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
  *
  * A window narrower than 48rem has no room for both. With `onOpenChange` the layout then keeps
  * the content at its whole width and draws the pane as a `Drawer` from the bottom, named as
- * the pane is, which the page closes when it is dismissed. A server cannot know the window, so
+ * the pane is for assistive tech (the name is not drawn: the sheet opens on the content's own
+ * title), which the page closes when it is dismissed. A server cannot know the window, so
  * a pane that is open on load is drawn beside the content first and becomes the sheet once the
  * page has hydrated.
  */
@@ -206,7 +201,7 @@ function useShown(children: ReactNode): ReactNode {
 }
 
 type PaneDrawerProps = {
-  /** The sheet's title and name; „Details“ where the pane has none. */
+  /** The sheet's name for assistive tech, never drawn; „Details“ where the pane has none. */
   label: string | undefined;
   /**
    * What it holds brings its own spacing at the sides (a `CardContent`): the sheet's body adds
@@ -221,6 +216,10 @@ type PaneDrawerProps = {
 /**
  * The pane on a narrow window: a `Drawer` from the bottom, open while the layout is, which asks
  * the page to close it when it is dismissed.
+ *
+ * The sheet opens straight on what the pane holds (a record's own title): the pane's name is
+ * the sheet's name for assistive tech only, a title that is not drawn (Justin, 2026-12-15), so
+ * no second heading stands over the content's.
  */
 function PaneDrawer({ label, bleed = false, bodyRef, children }: PaneDrawerProps) {
   const { open, onOpenChange } = use(PaneContext);
@@ -228,10 +227,17 @@ function PaneDrawer({ label, bleed = false, bodyRef, children }: PaneDrawerProps
   return (
     <Drawer side="bottom" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
       <DrawerContent data-detail-pane="">
-        <DrawerHeader>
-          <DrawerTitle>{label ?? messages.detailPane.label}</DrawerTitle>
-        </DrawerHeader>
-        <DrawerBody ref={bodyRef} className={bleed ? "px-0" : undefined}>
+        {/* Out of the flow: it takes no room and no gap before the body. */}
+        <DrawerTitle className="sr-only">{label ?? messages.detailPane.label}</DrawerTitle>
+        <DrawerBody
+          ref={bodyRef}
+          // Without a title's line the content would start beside the close key in the corner
+          // (12px from the top, a small control high) and a long first line would run under
+          // it: 12px more (8px here in place of the body's own -4px) puts its top under the
+          // key. Content with spacing of its own (`bleed`, a `CardContent`'s 20px) is clear of
+          // it already.
+          className={bleed ? "px-0" : "mt-2"}
+        >
           {children}
         </DrawerBody>
       </DrawerContent>
@@ -248,8 +254,8 @@ export type DetailPaneProps = ComponentProps<"aside">;
  * laid out at the pane's full width, so it never reflows while the column moves.
  *
  * Where the layout draws it as a `Drawer` (a narrow window, see `DetailPaneLayout`), what it
- * holds stands on the sheet under the pane's `aria-label` as the sheet's title, and `className`
- * and the other props of the `aside` are not used.
+ * holds stands on the sheet, the pane's `aria-label` is the sheet's name for assistive tech (it
+ * is not drawn), and `className` and the other props of the `aside` are not used.
  */
 export function DetailPane({ className, children, ...props }: DetailPaneProps) {
   const { open, resting, drawer } = use(PaneContext);
@@ -307,8 +313,9 @@ export type StickyDetailPaneProps = Omit<DetailPaneProps, "aria-label"> & {
  * something keeps its layout `open` and swaps its content instead of closing.
  *
  * Where the layout draws it as a `Drawer` (a narrow window, see `DetailPaneLayout`), the sheet
- * takes the card's place: `label` is its title, the content keeps its spacing from the sheet's
- * edge, and it scrolls inside the sheet.
+ * takes the card's place: `label` is its name for assistive tech (not drawn: the sheet opens on
+ * the content's own title), the content keeps its spacing from the sheet's edge, and it scrolls
+ * inside the sheet.
  */
 export function StickyDetailPane(props: StickyDetailPaneProps) {
   const { drawer } = use(PaneContext);
