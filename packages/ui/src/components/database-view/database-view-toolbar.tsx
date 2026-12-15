@@ -8,16 +8,27 @@ import {
   KanbanIcon,
   LeftToRightListBulletIcon,
   MinusSignCircleIcon,
+  Search01Icon,
   SlidersHorizontalIcon,
   SortingIcon,
   TableIcon,
 } from "@hugeicons/core-free-icons";
-import type { ComponentProps, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
 import { Chip } from "@/components/chip/chip";
 import { ChipGroup } from "@/components/chip/chip-group";
+import { chipFace, chipMotion, chipRemoveKey, chipShape } from "@/components/chip/chip-variants";
 import { Icon } from "@/components/icon/icon";
 import {
   Menu,
@@ -36,10 +47,19 @@ import {
 } from "@/components/menu/menu";
 import { SearchField } from "@/components/search-field/search-field";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
+import { Shortcut, useShortcuts } from "@/components/shortcut/shortcut";
+import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
+import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
+import {
+  DatabaseSearchDockContext,
+  DEFAULT_DOCK_KEYS,
+  searchKeyOf,
+  useDatabaseView,
+  useSearchDock,
+} from "./database-view-context";
 import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
@@ -125,9 +145,16 @@ function valueName(
 }
 
 function AppliedChips() {
-  const { view, properties, updateView } = useDatabaseView("DatabaseViewToolbar");
+  const { view, properties, updateView, query, setQuery } = useDatabaseView("DatabaseViewToolbar");
+  const host = useContext(DatabaseSearchDockContext);
+  const dock = host?.dock ?? null;
+  const attach = host?.attach;
+  // Here a kept search is said: the dock leaves out its pill.
+  useLayoutEffect(() => attach?.("chips"), [attach]);
   const { messages } = useLocale();
   const words = messages.databaseView;
+  // A search kept while its dock is closed is said here, once.
+  const kept = dock !== null && !dock.open && query.trim() !== "" ? dock : null;
   const filters = (view.filters ?? []).filter((filter) => filter.values.length > 0);
   const sortProperty =
     view.sort && view.sort.property !== "title"
@@ -138,12 +165,17 @@ function AppliedChips() {
       ? words.title
       : sortProperty?.label
     : undefined;
-  if (filters.length === 0 && !sortName) return null;
+  if (filters.length === 0 && !sortName && !kept) return null;
   return (
-    <ChipGroup
-      aria-label={`${words.filter}, ${words.sort}`}
-      className="flex flex-wrap items-center gap-1.5"
-    >
+    <ChipGroup aria-label={words.applied} className="flex flex-wrap items-center gap-1.5">
+      {kept && (
+        <SearchChip
+          key="search"
+          query={query.trim()}
+          onRaise={kept.raise}
+          onClear={() => setQuery("")}
+        />
+      )}
       {view.sort && sortName && (
         <Chip
           key="sort"
@@ -173,6 +205,62 @@ function AppliedChips() {
         );
       })}
     </ChipGroup>
+  );
+}
+
+/**
+ * The chip of a search kept while its dock is closed: „Suche: tisch“. Drawn from the chip's
+ * recipe rather than as a `Chip`, whose label clips: here the whole face is a key that raises
+ * the dock (its focus ring, its hover, a finger's full target), and the cross beside it clears
+ * the search. The two stand in a `touch-row`, so each keeps its own press.
+ */
+function SearchChip({
+  query,
+  onRaise,
+  onClear,
+}: {
+  query: string;
+  onRaise: () => void;
+  onClear: () => void;
+}) {
+  const { messages } = useLocale();
+  const words = messages.searchDock;
+  return (
+    <span
+      data-slot="database-view-search-chip"
+      className={cn(chipShape, chipFace.plug, chipMotion, "touch-row gap-0 p-0")}
+    >
+      <button
+        type="button"
+        data-slot="database-view-search-chip-open"
+        aria-description={words.open}
+        onClick={onRaise}
+        className={cn(
+          "touch-target relative flex h-full min-w-0 items-center gap-1 rounded-sm ps-2 pe-1",
+          "transition-colors spring-seat hover:bg-hover hover:spring-snap",
+          "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+        )}
+      >
+        <Icon icon={Search01Icon} size={12} className="-ml-0.5 text-fg-muted" />
+        <span className="text-fg-muted">{words.label}:</span>
+        <span className="max-w-48 truncate">{query}</span>
+      </button>
+      <button
+        type="button"
+        data-slot="chip-remove"
+        aria-label={words.clearAll}
+        onClick={(event) => {
+          // The chip leaves: the keyboard goes to the toolbar's key, where the search lives on.
+          if (event.currentTarget === document.activeElement) {
+            searchKeyOf(event.currentTarget)?.focus();
+          }
+          onClear();
+        }}
+        className={cn(chipRemoveKey, "me-0.5")}
+      >
+        <CloseGlyph width={8} height={8} />
+      </button>
+    </span>
   );
 }
 
@@ -208,12 +296,18 @@ export function DatabaseViewSwitch({ className }: DatabaseViewSwitchProps) {
 
 export type DatabaseViewSearchProps = {
   className?: string;
-  /** The keys that reach the field from anywhere on the page, as a `Shortcut`'s. */
-  shortcut?: string;
+  /**
+   * The keys that reach the field from anywhere on the page, as a `Shortcut`'s: one (`"/"`) or
+   * several (`["/", "mod+k"]`). The field shows the first.
+   */
+  shortcut?: string | readonly string[];
 };
 
 /**
  * Finds records by their title, their texts, and the names of their options and people.
+ *
+ * A view searches in this field or in a dock (`DatabaseViewSearchDock`, with
+ * `DatabaseViewSearchKey` in its place here), not both.
  *
  * Below 40rem it takes what is left of its row, but not less than the 11rem it has in a wide
  * window (or the whole row, where the row is narrower): where a row leaves it less, it goes to
@@ -224,19 +318,93 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
   const { query, setQuery, visible } = useDatabaseView("DatabaseViewSearch");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const field = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  const docked = useSearchDock() !== null;
+  useEffect(() => {
+    // Guarded: a page loaded without a bundler has no `process`.
+    if (docked && typeof process !== "undefined" && process.env.NODE_ENV !== "production") {
+      console.warn(
+        "A DatabaseView holds both <DatabaseViewSearch> and <DatabaseViewSearchDock>. Use one form of the search; with the dock, put <DatabaseViewSearchKey> in the toolbar.",
+      );
+    }
+  }, [docked]);
+  // The field binds and shows the first key; the others are bound here, and rest as its own
+  // does while it has the focus.
+  const [first, ...more] = shortcut === undefined ? [] : alternatives(shortcut);
+  useShortcuts(
+    [
+      {
+        keys: more,
+        onPress: () => {
+          field.current?.focus();
+          field.current?.select();
+        },
+      },
+    ],
+    { enabled: more.length > 0 && !focused, owner: field },
+  );
   return (
     <SearchField
+      ref={field}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       size="sm"
       value={query}
       onValueChange={setQuery}
       aria-label={words.search}
       placeholder={words.searchPlaceholder}
-      shortcut={shortcut}
+      shortcut={first}
       count={query.trim() ? words.found(visible.length) : undefined}
       className={cn("w-44 max-sm:w-auto max-sm:min-w-[min(100%,11rem)] max-sm:flex-1", className)}
     />
   );
 }
+
+export type DatabaseViewSearchKeyProps = {
+  className?: string;
+};
+
+/**
+ * The search's key in the toolbar, where the view searches in a dock (`DatabaseViewSearchDock`):
+ * the magnifier and the key that raises the dock from anywhere (F). A press raises it. Put it
+ * where `DatabaseViewSearch` would stand; with it there, the dock leaves out its own round key.
+ *
+ * Without a dock in the view it draws nothing. The server cannot know the dock yet: its page
+ * shows the key with F until the browser has taken over, and then the dock's own first key.
+ */
+export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps) {
+  const host = useContext(DatabaseSearchDockContext);
+  const dock = host?.dock ?? null;
+  const attach = host?.attach;
+  const { messages } = useLocale();
+  useLayoutEffect(() => attach?.("key"), [attach]);
+  const hydrated = useSyncExternalStore(subscribeNever, isClient, isServer);
+  if (dock === null && hydrated) return null;
+  // Before the dock has said its keys (on the server), its default.
+  const first = dock ? dock.keys[0] : DEFAULT_DOCK_KEYS[0];
+  return (
+    <Button
+      variant="quiet"
+      size="sm"
+      data-slot="database-view-search-key"
+      aria-label={messages.databaseView.search}
+      data-popup-open={dock?.open ? "" : undefined}
+      // While the dock is open the press keeps the focus in its field: taken away, the dock
+      // would close and the press open it again, the search's chip flashing between.
+      onMouseDown={dock?.open ? (event) => event.preventDefault() : undefined}
+      onClick={dock?.raise}
+      className={cn(toolKey, className)}
+    >
+      <Icon icon={Search01Icon} size={16} />
+      {first !== undefined && <Shortcut keys={first} className="pointer-coarse:hidden" />}
+    </Button>
+  );
+}
+
+const subscribeNever = () => () => {};
+const isClient = () => true;
+const isServer = () => false;
 
 /** A person's face before their name in a menu. */
 function Face({ name, src }: { name: string; src?: string }) {
