@@ -13,7 +13,7 @@ import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { MenuItem, MenuSeparator } from "@/components/menu/menu";
 
 import { FileTile, type FileTileStatus } from "./file-tile";
-import { ARRIVING, FILES, FOLDERS, SEE_THROUGH, type StoryEntry } from "./story-files";
+import { ARRIVING, FILES, FOLDERS, PORTRAIT, SEE_THROUGH, type StoryEntry } from "./story-files";
 
 const meta = {
   title: "Components/FileTile",
@@ -191,7 +191,8 @@ export const DropTarget: Story = {
 /**
  * A picture that may be see-through (here an SVG for a light page, its `_dark` twin, a PNG
  * badge and a 32px favicon) lies on the quiet checker, behind the picture only, so the black
- * mark shows in the dark and the white one in the light. The favicon keeps its own size.
+ * mark shows in the dark and the white one in the light. The favicon keeps its own size, in the
+ * middle of the full well.
  */
 export const Transparent: Story = {
   render: () => (
@@ -273,6 +274,77 @@ export const PictureBox: Story = {
     const hero = await drawnSize(wide);
     await expect(Math.abs(hero.width - hero.wellWidth)).toBeLessThanOrEqual(1);
     await expect(hero.height).toBeLessThan(hero.wellHeight - 10);
+  },
+};
+
+/** Pictures smaller than the well both ways: a 32px favicon and a 64px portrait. */
+const SMALL: StoryEntry[] = [
+  SEE_THROUGH[3]!,
+  {
+    id: "portrait",
+    name: "gast_bewertung.jpg",
+    type: "image/jpeg",
+    src: PORTRAIT,
+    meta: "4 KB · 30.11.",
+  },
+];
+
+/**
+ * A picture smaller than the well both ways (a 32px favicon, a 64px portrait) is no frame of its
+ * own: it stands at its own size in the middle of the full well, which keeps its colour, corners
+ * and hairline, as a symbol does, at a tile's width and at the small grid's. Beside them a
+ * picture that fills the well, which stays its own frame.
+ */
+export const SmallPicture: Story = {
+  parameters: { visual: { viewport: { width: 920, height: 300 } } },
+  render: () => (
+    <div className="grid grid-cols-[repeat(3,11rem)_repeat(2,8rem)] items-start gap-3">
+      {[...SMALL, SEE_THROUGH[2]!].map(({ id, ...file }) => (
+        <FileTile key={id} {...file} />
+      ))}
+      {SMALL.map(({ id, ...file }) => (
+        <FileTile key={`${id}-small`} {...file} />
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * As a test: a picture smaller than the well leaves the well its colour and hairline and draws
+ * no frame of its own; one that fills the well is its own frame, and the well gives way.
+ */
+export const SmallPictureWell: Story = {
+  render: () => (
+    <Row>
+      {[SEE_THROUGH[3]!, SEE_THROUGH[2]!].map(({ id, ...file }) => (
+        <FileTile key={id} {...file} />
+      ))}
+    </Row>
+  ),
+  play: async ({ canvasElement }) => {
+    const [favicon, badge] = canvasElement.querySelectorAll('[data-slot="file-tile"]');
+    const small = pictureOf(favicon);
+    const large = pictureOf(badge);
+    if (!small || !large) throw new Error("a tile has no picture");
+    await waitFor(() => expect(small).toHaveAttribute("data-small"));
+    await waitFor(() => expect(large).toHaveAttribute("data-loaded"));
+    await expect(large).not.toHaveAttribute("data-small");
+
+    const smallWell = small.parentElement;
+    const largeWell = large.parentElement;
+    if (!smallWell || !largeWell) throw new Error("a picture has no well");
+    // The full well keeps its colour and its edge; the small picture draws none of its own.
+    await waitFor(() =>
+      expect(getComputedStyle(smallWell).backgroundColor).not.toBe("rgba(0, 0, 0, 0)"),
+    );
+    await expect(getComputedStyle(smallWell, "::after").display).not.toBe("none");
+    await expect(getComputedStyle(small).outlineStyle).toBe("none");
+    // The picture that fills its well is the frame instead.
+    await waitFor(() =>
+      expect(getComputedStyle(largeWell).backgroundColor).toBe("rgba(0, 0, 0, 0)"),
+    );
+    await expect(getComputedStyle(largeWell, "::after").display).toBe("none");
+    await expect(getComputedStyle(large).outlineStyle).toBe("solid");
   },
 };
 

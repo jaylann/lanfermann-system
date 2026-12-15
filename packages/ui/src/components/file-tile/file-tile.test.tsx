@@ -7,6 +7,7 @@ import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
+import { pictureFillsWell } from "./file-tile-shape";
 
 const stop = () => {};
 
@@ -223,17 +224,27 @@ describe("a file's picture in a tile", () => {
 
   it("is its own frame, and the well gives way to it once it has loaded", () => {
     const html = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
-    expect(imgTagOf(html)).toContain("rounded-md");
-    expect(imgTagOf(html)).toContain("bg-well");
-    expect(imgTagOf(html)).toContain("outline-hairline");
-    // Before it loads the well stands as its place: the frame waits for `data-loaded`.
+    expect(imgTagOf(html)).toContain("not-data-small:rounded-md");
+    expect(imgTagOf(html)).toContain("not-data-small:bg-well");
+    expect(imgTagOf(html)).toContain("not-data-small:outline-hairline");
+    // Before it loads the well stands as its place: the frame waits for `data-loaded`, and
+    // whether it is smaller than the well is measured only then.
     expect(imgTagOf(html)).not.toContain("data-loaded=");
-    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]]";
+    expect(imgTagOf(html)).not.toContain("data-small=");
+    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]";
     expect(wellTagOf(html)).toContain(`${loaded}:bg-transparent`);
     // In the middle both ways, loaded or not: a favicon does not stick to the top.
     expect(wellTagOf(html)).toContain("items-center");
     expect(wellTagOf(html)).not.toContain(`${loaded}:items-start`);
     expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]:");
+  });
+
+  it("leaves the full well, with its colour, corners and edge, to one smaller than it", () => {
+    const html = renderToStaticMarkup(<FileTile name="favicon-32.png" src="/favicon-32.png" />);
+    // The well gives way only to a loaded picture that is not `data-small`; it keeps its edge.
+    expect(wellTagOf(html)).toContain(":not([data-small])]:bg-transparent");
+    expect(wellTagOf(html)).toContain(":not([data-small])]:after:hidden");
+    expect(wellTagOf(html)).not.toMatch(/\[data-small\]\]:/);
   });
 
   it("leaves the whole well to a failure", () => {
@@ -249,5 +260,25 @@ describe("a file's picture in a tile", () => {
     );
     expect(html).toContain("Die Verbindung wurde unterbrochen.");
     expect(html).not.toMatch(/line-clamp-\d/);
+  });
+});
+
+describe("whether a picture fills its well", () => {
+  const well = { width: 168, height: 126 };
+
+  it("does where it reaches the well's width or height", () => {
+    expect(pictureFillsWell({ width: 1600, height: 900 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 168, height: 20 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 20, height: 126 }, well)).toBe(true);
+  });
+
+  it("does not where it is smaller both ways (a favicon at its own size)", () => {
+    expect(pictureFillsWell({ width: 32, height: 32 }, well)).toBe(false);
+    expect(pictureFillsWell({ width: 167, height: 125 }, well)).toBe(false);
+  });
+
+  it("counts a picture or a well with no size yet as filling", () => {
+    expect(pictureFillsWell({ width: 0, height: 0 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 32, height: 32 }, { width: 0, height: 0 })).toBe(true);
   });
 });
