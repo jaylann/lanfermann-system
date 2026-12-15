@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
  * How the words of every `EaseWidth` below give way when they change. Internal, not part of the
  * library: only the board story that puts the three side by side sets it, so the two Justin does
  * not pick can be deleted without changing what the library exports (DESIGN.md, „Button
- * resize“).
+ * word change“).
  */
 export const WordChangeContext = createContext<WordChange>("letters");
 
@@ -69,8 +69,10 @@ export function EaseWidth({ children, className }: { children: ReactNode; classN
         "[--word-blur:4px]",
         // The box reaches 0.5rem into the padding on either side, and fades out there: at rest
         // the fade lies where nothing is drawn, while it is narrower than the label it softens
-        // the cut instead of slicing letters.
-        "-mx-2 [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-0.5rem),transparent)] px-2",
+        // the cut instead of slicing letters. Up and down the mask is not cut to the box
+        // (`no-clip`; it repeats there), so a word that rises or blurs keeps its descenders and
+        // its halo.
+        "-mx-2 [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-0.5rem),transparent)] [mask-clip:no-clip] px-2",
       )}
     >
       <span

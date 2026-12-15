@@ -31,6 +31,19 @@ describe("letterPairs", () => {
     }
   });
 
+  it("keeps a run whole rather than lending a letter of it to another word", () => {
+    // A longest common subsequence would pair the „l“ of „laden“ with the one of „Alle“.
+    expect(staying("laden", "Alle laden")).toBe("·····laden");
+    expect(staying("Alle laden", "laden")).toBe("laden");
+    expect(letterPairs(graphemes("laden"), graphemes("Alle laden"))).toEqual([
+      [0, 5],
+      [1, 6],
+      [2, 7],
+      [3, 8],
+      [4, 9],
+    ]);
+  });
+
   it("pairs nothing between labels with nothing in common", () => {
     expect(letterPairs(["a", "b"], ["c", "d"])).toEqual([]);
     expect(letterPairs([], ["c"])).toEqual([]);
@@ -51,6 +64,14 @@ describe("stayingPairs", () => {
   it("keeps a symbol on its own", () => {
     const symbol = (key: string) => (key === "icon" ? 2 : weight(key));
     expect(stayingPairs(["icon", "a"], ["icon", "b"], symbol)).toEqual([[0, 0]]);
+  });
+
+  it("lets a single letter of a word the run leaves behind fade with its word", () => {
+    // „e zeigen“ is the longest run, but its „e“ would tear „Alle“ apart.
+    expect(staying("Alle zeigen", "Angebote zeigen")).toBe("········ zeigen");
+    expect(staying("Daten laden", "Daten l")).toBe("Daten ·");
+    // Two letters of a word are a run of their own and stay.
+    expect(staying("Vorjahr zeigen", "Dieses Jahr zeigen")).toBe("········ahr zeigen");
   });
 
   it("does not count spaces towards a run", () => {
