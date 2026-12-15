@@ -279,6 +279,61 @@ const rowOf = (root: HTMLElement, id: string) => {
   return row;
 };
 
+/** Two senders whose names take two lines on a card: one unread, one read. */
+const LONG_NAMES = MESSAGES.map((item) =>
+  item.id === "m7"
+    ? { ...item, title: "Hausverwaltung Kern, Objekt Gartenstraße 12", unread: true }
+    : item.id === "m5"
+      ? { ...item, title: "Café Lindenblüte am Marktplatz in Prien" }
+      : item,
+);
+
+/**
+ * Unread and read cards side by side, a name on two lines in each kind: the dot stands in the
+ * title's line, on its first line's middle, so an unread title starts after it and a read one
+ * at the card's edge.
+ */
+export const BoardTwoLines: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 760 } } },
+  render: () => <Inbox view="quellen" records={LONG_NAMES} />,
+};
+
+/**
+ * As a test: an unread card's dot is on its title's first line's middle and 6px before the
+ * title, its name says „Ungelesen“ once, and a read card's title starts where the dot does.
+ */
+export const BoardUnreadPlace: Story = {
+  render: () => <Inbox view="quellen" records={LONG_NAMES} />,
+  play: async ({ canvas, canvasElement }) => {
+    const card = (id: string) => rowOf(canvasElement, id);
+    const box = (element: Element | null | undefined) => {
+      if (!element) throw new Error("missing part");
+      return element.getBoundingClientRect();
+    };
+    const unread = card("m7");
+    const read = card("m5");
+    const dot = box(unread.querySelector('[data-slot="database-view-unread"] > span'));
+    const title = unread.querySelector<HTMLElement>('[data-slot="database-view-title"]')!;
+    // A flex item is one box: its lines are counted by its line height.
+    const line = Number.parseFloat(getComputedStyle(title).lineHeight);
+    await expect(Math.round(box(title).height / line)).toBe(2);
+    const firstMiddle = box(title).top + line / 2;
+    await expect(Math.abs(dot.top + dot.height / 2 - firstMiddle)).toBeLessThan(1);
+    await expect(Math.abs(box(title).left - dot.right - 6)).toBeLessThanOrEqual(0.5);
+    // A read card has no dot, and its title starts at the card's edge, where the dot does.
+    await expect(read.querySelector('[data-slot="database-view-unread"]')).toBeNull();
+    const readTitle = box(read.querySelector('[data-slot="database-view-title"]'));
+    await expect(Math.abs(readTitle.left - dot.left)).toBeLessThanOrEqual(0.5);
+    // „Ungelesen“ is said once, in the card's name.
+    await expect(
+      canvas.getByRole("row", {
+        name: "Ungelesen, Hausverwaltung Kern, Objekt Gartenstraße 12",
+      }),
+    ).toBeVisible();
+    await expect(unread.textContent?.match(/Ungelesen/g) ?? []).toHaveLength(1);
+  },
+};
+
 /**
  * The letters on a focused row and on what is chosen, never in a field; the menu of several
  * chosen messages acts on all of them; a quick key acts on its own row.
