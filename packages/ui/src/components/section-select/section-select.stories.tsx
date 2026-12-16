@@ -524,11 +524,21 @@ export const KeyboardInGroups: StoryObj<{ onValueChange: (value: Service) => voi
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
 
-    await step("The trigger reads the chosen section and shows its logo", async () => {
-      const trigger = canvas.getByRole("button", { name: "Dienst: Gemini" });
-      await waitFor(() => expect(trigger).toHaveFocus());
-      await expect(trigger.querySelector('[data-logo="gemini"]')).not.toBeNull();
-      await expect(canvas.getByText(/Bildbeschreibungen für die Mediathek/)).toBeVisible();
+    await step(
+      "The trigger reads the chosen section with its group, and shows its logo",
+      async () => {
+        const trigger = canvas.getByRole("button", { name: "Dienst (Dienste): Gemini" });
+        await waitFor(() => expect(trigger).toHaveFocus());
+        await expect(trigger.querySelector('[data-logo="gemini"]')).not.toBeNull();
+        await expect(canvas.getByText(/Bildbeschreibungen für die Mediathek/)).toBeVisible();
+      },
+    );
+
+    await step("The list keeps its own name, without the group", async () => {
+      await userEvent.keyboard("{Enter}");
+      await screen.findByRole("menu", { name: "Dienst" });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     });
   },
 };
@@ -548,7 +558,7 @@ export const KeyboardInLongList: Story = {
     };
 
     await userEvent.tab();
-    await expect(canvas.getByRole("button", { name: "Dimension: Seite" })).toHaveFocus();
+    await expect(canvas.getByRole("button", { name: "Dimension (Inhalt): Seite" })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     const sheet = await screen.findByRole("menu", { name: "Dimension" });
     const first = screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ });
@@ -619,7 +629,7 @@ export const Busy: Story = {
 export const ChosenInView: Story = {
   render: () => <DimensionsCard initial="Verbindung" />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Dimension: Verbindung" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Dimension (Technik): Verbindung" }));
     const sheet = await screen.findByRole("menu", { name: "Dimension" });
     const chosen = screen.getByRole("menuitemradio", { name: /^Verbindung/ });
     await expect(chosen).toHaveAttribute("aria-checked", "true");
@@ -655,7 +665,9 @@ export const KeyboardOpensAtTop: Story = {
     });
     try {
       await userEvent.tab();
-      await expect(canvas.getByRole("button", { name: "Dimension: Verbindung" })).toHaveFocus();
+      await expect(
+        canvas.getByRole("button", { name: "Dimension (Technik): Verbindung" }),
+      ).toHaveFocus();
       await userEvent.keyboard("{Enter}");
       await waitFor(() =>
         expect(screen.getByRole("menuitemradio", { name: /^Seite(?!n)/ })).toHaveFocus(),

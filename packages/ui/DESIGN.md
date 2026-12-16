@@ -938,7 +938,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   badge's words, and the name must hold every word that shows. Sections of kinds (services and
   integrations) are grouped in `sections` as `{ label, sections }`: each group is a radio group
   of the menu under its group label, the arrows and typeahead run on across the headings, which
-  are not rows, and sections given before the groups stand at the top without one. A section
+  are not rows, and sections given before the groups stand at the top without one. A chosen
+  section in a group adds the group's heading to the trigger's unseen name („Dienst (Dienste):
+  Anrufe aus“), so two sections of one name in two groups are told apart (hub#1409); the list
+  keeps `label` alone as its name. A section
   may carry a `mark` in place of its symbol (a service's logo chip, a coloured tile), drawn as
   a `Select` draws its pictures: a square of the icon's size, in a column as wide as the most
   any section carries, so the labels start in one line beside symbols too; the trigger shows
