@@ -204,6 +204,10 @@ const german = {
   drawer: {
     close: "Schließen",
   },
+  detailPane: {
+    /** The title of the sheet a pane without a name of its own is drawn as on a narrow window. */
+    label: "Details",
+  },
   secretField: {
     reveal: "Anzeigen",
     hide: "Verbergen",
@@ -296,6 +300,11 @@ const german = {
     sortAscending: "Aufsteigend sortieren",
     sortDescending: "Absteigend sortieren",
     hideProperty: "Eigenschaft ausblenden",
+    /** The name of the edge at a table column's end that sets its width, for assistive tech. */
+    columnWidth: (column: string) => `Breite der Spalte „${column}“`,
+    /** What that edge says its value is: no width set, or the width that is. */
+    columnAutomatic: "Automatisch",
+    columnPixels: (px: number) => `${px} Pixel`,
     /** The column of a table's rows that holds their menus, for a screen reader. */
     actions: "Aktionen",
     options: "Ansicht",
@@ -567,6 +576,13 @@ const german = {
     /** What a day's name carries for assistive tech: "Heute, Samstag, 14. November 2026". */
     today: "Heute",
     selected: "ausgewählt",
+    /**
+     * A calendar that only shows a range (`readOnly`): the name of a month's grid, around the
+     * month („November 2026, Vorschau“), and what a day in the range carries after its name
+     * („Mittwoch, 18. November 2026, im Zeitraum“). Justin's words, 2026-12-15.
+     */
+    preview: (month: string) => `${month}, Vorschau`,
+    shown: "im Zeitraum",
     /** The keys beside the year over a grid of months. */
     previousYear: "Zum vorherigen Jahr",
     nextYear: "Zum nächsten Jahr",
@@ -840,6 +856,9 @@ export const en: Messages = {
   drawer: {
     close: "Close",
   },
+  detailPane: {
+    label: "Details",
+  },
   secretField: {
     reveal: "Show",
     hide: "Hide",
@@ -918,6 +937,9 @@ export const en: Messages = {
     sortAscending: "Sort ascending",
     sortDescending: "Sort descending",
     hideProperty: "Hide property",
+    columnWidth: (column) => `Width of column “${column}”`,
+    columnAutomatic: "Automatic",
+    columnPixels: (px) => `${px} pixels`,
     actions: "Actions",
     options: "View",
     layout: "Layout",
@@ -1143,6 +1165,8 @@ export const en: Messages = {
   calendar: {
     today: "Today",
     selected: "selected",
+    preview: (month) => `${month}, preview`,
+    shown: "in the range",
     previousYear: "Go to the previous year",
     nextYear: "Go to the next year",
   },

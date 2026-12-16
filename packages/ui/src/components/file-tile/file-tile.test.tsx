@@ -7,6 +7,7 @@ import { FileGridContext } from "@/components/file-grid/file-grid-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { FileTile } from "./file-tile";
+import { pictureFillsWell } from "./file-tile-shape";
 
 const stop = () => {};
 
@@ -223,12 +224,14 @@ describe("a file's picture in a tile", () => {
 
   it("is its own frame, and the well gives way to it once it has loaded", () => {
     const html = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
-    expect(imgTagOf(html)).toContain("rounded-md");
-    expect(imgTagOf(html)).toContain("bg-well");
-    expect(imgTagOf(html)).toContain("outline-hairline");
-    // Before it loads the well stands as its place: the frame waits for `data-loaded`.
+    expect(imgTagOf(html)).toContain("not-data-small:rounded-md");
+    expect(imgTagOf(html)).toContain("not-data-small:bg-well");
+    expect(imgTagOf(html)).toContain("not-data-small:outline-hairline");
+    // Before it loads the well stands as its place: the frame waits for `data-loaded`, and
+    // whether it is smaller than the well is measured only then.
     expect(imgTagOf(html)).not.toContain("data-loaded=");
-    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]]";
+    expect(imgTagOf(html)).not.toContain("data-small=");
+    const loaded = "has-[[data-slot=file-tile-picture][data-loaded]:not([data-small])]";
     expect(wellTagOf(html)).toContain(`${loaded}:bg-transparent`);
     // In the middle both ways, loaded or not: a favicon does not stick to the top.
     expect(wellTagOf(html)).toContain("items-center");
@@ -236,11 +239,81 @@ describe("a file's picture in a tile", () => {
     expect(wellTagOf(html)).not.toContain("has-data-[slot=file-tile-picture]:");
   });
 
-  it("leaves the whole well to a failure", () => {
-    const html = renderToStaticMarkup(
+  it("leaves the full well, with its colour, corners and edge, to one smaller than it", () => {
+    const html = renderToStaticMarkup(<FileTile name="favicon-32.png" src="/favicon-32.png" />);
+    // The well gives way only to a loaded picture that is not `data-small`; it keeps its edge.
+    expect(wellTagOf(html)).toContain(":not([data-small])]:bg-transparent");
+    expect(wellTagOf(html)).toContain(":not([data-small])]:after:hidden");
+    expect(wellTagOf(html)).not.toMatch(/\[data-small\]\]:/);
+  });
+
+  it("keeps the picture's frame under a failure, which wears the well's edge itself", () => {
+    const failed = renderToStaticMarkup(
       <FileTile name="hero.webp" src="/hero.webp" status="error" error="Abgebrochen." />,
     );
-    expect(wellTagOf(html)).not.toContain("file-tile-picture]");
+    const done = renderToStaticMarkup(<FileTile name="hero.webp" src="/hero.webp" />);
+    // The well is the same failed or not, so nothing snaps back under a failure that fades
+    // (#290).
+    expect(wellTagOf(failed)).toBe(wellTagOf(done));
+    const framed = "[[data-slot=file-tile-picture][data-loaded]:not([data-small])]";
+    expect(wellTagOf(failed)).toContain(`has-${framed}:after:hidden`);
+    // The failure covers the well and draws the hairline the well gave up, with its corners,
+    // and only then: a well that kept its edge would get a second one.
+    const overlay = /<div[^>]*data-slot="file-tile-error"[^>]*>/.exec(failed)?.[0] ?? "";
+    expect(overlay).toContain("inset-0");
+    expect(overlay).toContain("rounded-[inherit]");
+    expect(overlay).toContain(`group-has-${framed}/well:inset-ring `);
+    expect(overlay).toContain(`group-has-${framed}/well:inset-ring-hairline`);
+    expect(overlay).not.toMatch(/(?:^|\s|")inset-ring(?:\s|")/);
+    expect(wellTagOf(failed)).toContain("group/well");
+  });
+
+  it("places the marks by the picture's frame, and by the well until one is measured", () => {
+    const html = renderToStaticMarkup(
+      <FileTile
+        name="hero.webp"
+        src="/hero.webp"
+        status="uploading"
+        progress={0.4}
+        onCancel={stop}
+      />,
+    );
+    // Nothing is measured on the server: the picture writes the two properties itself once it
+    // has loaded, and until then every place falls back to the well's corners (`0px`).
+    expect(wellTagOf(html)).not.toContain("style=");
+    expect(html).toContain("top-[calc(var(--frame-y,0px)+0.5rem)]");
+    expect(html).toContain("left-[calc(var(--mark-x)+0.5rem)]");
+    expect(html).toContain("inset-x-[calc(var(--frame-x,0px)+0.5rem)]");
+    expect(html).toContain("bottom-[calc(var(--frame-y,0px)+0.5rem)]");
+  });
+
+  it("keeps the mark and the cancel key a finger's target apart on a narrow frame", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="ofen.jpg" src="/ofen.jpg" status="uploading" onCancel={stop} />,
+    );
+    // Both stand `--mark-x` in, which is the frame's inset but never more than leaves their
+    // middles 2.75rem apart: the well's width less 2.75rem, less twice the 0.5rem and the half
+    // mark from an edge to a middle, halved. Never less than nothing, on a well narrower still.
+    expect(wellTagOf(html)).toContain(
+      "[--mark-x:max(0px,min(var(--frame-x,0px),calc((100%_-_3.75rem_-_var(--check-size))_/_2)))]",
+    );
+    const cancel = /<span[^>]*class="([^"]*)"[^>]*><button[^>]*data-slot="file-tile-cancel"/.exec(
+      html,
+    )?.[1];
+    expect(cancel).toContain("right-[calc(var(--mark-x)+0.5rem+var(--check-size)/2-0.75rem)]");
+    // The bar has no target and spans the frame itself.
+    expect(html).not.toContain("inset-x-[calc(var(--mark-x)");
+  });
+
+  it("shows a reason that does not fit in its tooltip, never in a `title`", () => {
+    const html = renderToStaticMarkup(
+      <FileTile name="hero.webp" status="error" error="Die Verbindung wurde unterbrochen." />,
+    );
+    // The tile keeps its own slot and gets no stop of its own for Tab, and no browser hint is
+    // left anywhere; when the tooltip opens is the stories' to test, in a browser.
+    expect(tileTagOf(html)).toContain('data-slot="file-tile"');
+    expect(tileTagOf(html)).not.toContain("tabindex");
+    expect(html).not.toContain("title=");
   });
 
   it("never cuts a failure's reason", () => {
@@ -249,5 +322,25 @@ describe("a file's picture in a tile", () => {
     );
     expect(html).toContain("Die Verbindung wurde unterbrochen.");
     expect(html).not.toMatch(/line-clamp-\d/);
+  });
+});
+
+describe("whether a picture fills its well", () => {
+  const well = { width: 168, height: 126 };
+
+  it("does where it reaches the well's width or height", () => {
+    expect(pictureFillsWell({ width: 1600, height: 900 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 168, height: 20 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 20, height: 126 }, well)).toBe(true);
+  });
+
+  it("does not where it is smaller both ways (a favicon at its own size)", () => {
+    expect(pictureFillsWell({ width: 32, height: 32 }, well)).toBe(false);
+    expect(pictureFillsWell({ width: 167, height: 125 }, well)).toBe(false);
+  });
+
+  it("counts a picture or a well with no size yet as filling", () => {
+    expect(pictureFillsWell({ width: 0, height: 0 }, well)).toBe(true);
+    expect(pictureFillsWell({ width: 32, height: 32 }, { width: 0, height: 0 })).toBe(true);
   });
 });

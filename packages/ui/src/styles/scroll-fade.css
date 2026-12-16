@@ -6,7 +6,8 @@
  * from the scroll position. A box that fits has no mask.
  *
  * `--scroll-fade-size` is how deep the fade is (40px). The two lengths the mask is drawn from
- * are registered, so they can move between nothing and that depth on `settle`.
+ * are registered, so they can move between nothing and that depth on `settle`, from the second
+ * frame on (`data-scroll-live`): on page load the edges stand.
  *
  * The mask cuts everything the box paints, its outline too: a box that takes the keyboard
  * focus has its outline drawn by a box around it (`Table`). What takes the focus inside is
@@ -27,7 +28,8 @@
 }
 
 @layer components {
-  [data-scroll-fade] {
+  /* Only once the box is live (`useScrollEdges`): the edges it has when it first shows stand. */
+  [data-scroll-fade][data-scroll-live] {
     transition:
       --scroll-fade-start var(--transition-duration-spring-settle) var(--ease-spring-settle),
       --scroll-fade-end var(--transition-duration-spring-settle) var(--ease-spring-settle);

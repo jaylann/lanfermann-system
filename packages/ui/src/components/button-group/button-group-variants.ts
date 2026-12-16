@@ -26,12 +26,12 @@ export const buttonGroupVariants = cva(
       variant: {
         /** The neutral fitting. The default. */
         secondary:
-          "bg-raised depth-raised text-fg [--key-hover:var(--color-hover)] [--key-pressed:var(--color-raised-pressed)]",
+          "bg-raised depth-raised text-fg [--key-hover:var(--lf-hover)] [--key-pressed:var(--lf-raised-pressed)]",
         /** The committed action with a second way beside it: the dark key, split. */
         primary:
-          "bg-key depth-raised text-on-key depth-tone-key [--key-hover:color-mix(in_srgb,currentColor_9%,transparent)] [--key-pressed:var(--color-key-pressed)]",
+          "bg-key depth-raised text-on-key depth-tone-key [--key-hover:color-mix(in_srgb,currentColor_9%,transparent)] [--key-pressed:var(--lf-key-pressed)]",
         /** The ask, split. Indigo, at most once per view. */
-        ask: "bg-accent depth-raised text-on-accent depth-tone-accent [--key-hover:color-mix(in_srgb,currentColor_12%,transparent)] [--key-pressed:var(--color-accent-pressed)]",
+        ask: "bg-accent depth-raised text-on-accent depth-tone-accent [--key-hover:color-mix(in_srgb,currentColor_12%,transparent)] [--key-pressed:var(--lf-accent-pressed)]",
       },
       size: {
         sm: "rounded-sm text-sm",
@@ -44,6 +44,28 @@ export const buttonGroupVariants = cva(
 );
 
 export type ButtonGroupVariants = VariantProps<typeof buttonGroupVariants>;
+
+/**
+ * For a fitting with a field as one of its segments (`data-group-field`, a `DateRangeField`
+ * with `steps`): the fitting wears that field's states. While the field's text has the focus,
+ * the accent's edge and the field's halo stand around the whole fitting, following its corners;
+ * text that cannot be read turns the edge to danger, and its halo is the danger's.
+ *
+ * They lie on a layer over the fitting (`::after`), not in the fitting's own shadow: the edge
+ * and the halo ease in on `snap` as every field's do, whatever the fitting's lift under the
+ * pointer is doing on `seat`, and nothing changes size. Forced colours drop the layer; the text
+ * shows its own outline there.
+ *
+ * Justin's pick (2026-12-15, #303) over a key's ring around the fitting and a ring inside the
+ * field, and over a ring that appears at once or on `settle`.
+ */
+export const buttonGroupFieldStates = [
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-field-blank after:content-['']",
+  "after:transition-[box-shadow] after:spring-snap",
+  "has-[[data-group-field]_[data-field-control]:focus]:after:shadow-field-focus",
+  "has-[[data-group-field]_[data-field-control][data-invalid]]:after:shadow-field-invalid",
+  "has-[[data-group-field]_[data-field-control][data-invalid]:focus]:after:shadow-field-invalid-focus",
+].join(" ");
 
 /**
  * A key that cannot be pressed: a flat patch in the fitting, its label still readable. Left out
@@ -68,7 +90,6 @@ export const buttonGroupKeyVariants = cva(
     // The key that opened a popup stays marked while it is open.
     "data-popup-open:bg-(--key-hover)",
     // With the keyboard on it a key rounds all four corners, so its ring closes around that key.
-    // It stands over a field between keys too, which lies over the face (`z-1`).
     "focus-visible:z-2 focus-visible:rounded-[inherit] focus-visible:outline-2 focus-visible:outline-accent",
     "pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']",
     // The fitting is a `touch-row`: there the target lies under the faces, as a

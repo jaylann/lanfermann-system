@@ -4,19 +4,42 @@
  * popup mounted until its transition has finished.
  *
  * The sheet grows out of its trigger (`--transform-origin`) on `settle` and leaves on the shorter
- * `leave`, without travel. `data-instant` (keyboard navigation, moving between neighbouring
- * triggers) skips the animation altogether.
+ * `leave`, without travel. `data-instant` (opened by a key, moving between neighbouring
+ * triggers) skips the animation altogether, except `data-instant="dismiss"`: Base UI sets it on
+ * a close by Escape, and a `Popover`, a `Menu` and the date fields' sheets fade on `leave` then
+ * like every other close, as a `Select`, which never sets it, always did. A `Tooltip` and a
+ * `HoverCard` add `popupInstant`: they keep vanishing at once on Escape and on a press of their
+ * trigger, where Base UI marks the close `dismiss` too.
  */
 export const popupMotion = [
   "origin-(--transform-origin) transition-[opacity,scale] spring-settle",
   "data-starting-style:scale-(--motion-enter-scale) data-starting-style:opacity-0",
   "data-ending-style:opacity-0 data-ending-style:spring-leave",
-  "data-instant:transition-none",
+  "data-instant:not-data-[instant=dismiss]:transition-none",
 ].join(" ");
+
+/** Every `data-instant` skips the animation, `dismiss` too: for `Tooltip` and `HoverCard`. */
+export const popupInstant = "data-instant:transition-none";
 
 /** The face of a sheet that holds a list (menu, select): 4px of padding around its rows. */
 // `outline-hidden`, not `outline-none`: it keeps an outline for forced-colours mode.
 export const listSheet = "rounded-xl bg-sheet p-1 text-fg depth-floating outline-hidden";
+
+/**
+ * The keycaps in a highlighted row (a `Kbd`: a menu row's `shortcut`, the enter hint of a
+ * `SearchDock` row), in forced colours. The row paints its own colours there
+ * (`forced-color-adjust: none`, which its children inherit), so a cap kept its authored face,
+ * gloss and shadow while its letter turned HighlightText: a blank white box in the light
+ * palette. The cap gives up all three and keeps an edge in the row's text colour, so it is still
+ * a key. Each class is written out whole: Tailwind finds classes by reading this file.
+ */
+export const listItemKeys = [
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:bg-transparent",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:bg-none",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:[box-shadow:none]",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:[outline:1px_solid_currentColor]",
+  "forced-colors:data-highlighted:**:data-[slot=kbd]:-outline-offset-1",
+].join(" ");
 
 /**
  * A row in such a list. It takes the concentric radius of the sheet. The highlight is instant: it
@@ -36,6 +59,7 @@ export const listItem = [
   // what says where the keyboard is, so the ring goes.
   "forced-colors:data-highlighted:bg-[color:Highlight] forced-colors:data-highlighted:text-[color:HighlightText] forced-colors:data-highlighted:[forced-color-adjust:none] forced-colors:data-highlighted:**:text-inherit!",
   "forced-colors:outline-0",
+  listItemKeys,
   "data-disabled:text-on-disabled",
 ].join(" ");
 

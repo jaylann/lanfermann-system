@@ -101,6 +101,113 @@ export const Stacked: Story = {
   ),
 };
 
+const dollar = { style: "currency", currency: "USD" } as const;
+
+// What the paid services cost per day in dollars: on most days only one of them was used.
+const spendDays = [
+  { tag: "2026-12-01", claude: 0, cloudfront: 0, s3: 0, gemini: 5.91, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-02", claude: 0, cloudfront: 0, s3: 0, gemini: 0, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-03", claude: 0, cloudfront: 0, s3: 0, gemini: 4.37, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-04", claude: 2.18, cloudfront: 0, s3: 0, gemini: 6.02, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-05", claude: 0, cloudfront: 0, s3: 0, gemini: 3.64, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-06", claude: 0, cloudfront: 0, s3: 0, gemini: 1.12, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-07", claude: 0, cloudfront: 0, s3: 0, gemini: 5.08, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-08", claude: 0, cloudfront: 0, s3: 0.03, gemini: 7.45, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-09", claude: 0, cloudfront: 0, s3: 0, gemini: 4.9, openai: 0, elevenlabs: 0 },
+  { tag: "2026-12-10", claude: 0, cloudfront: 0, s3: 0, gemini: 5.91, openai: 0, elevenlabs: 0 },
+];
+
+// The same days with a fraction of a cent of OpenAI on the 3rd, which the format writes „0,00 $“.
+const spendDaysWithFraction = spendDays.map((day) =>
+  day.tag === "2026-12-03" ? { ...day, openai: 0.004 } : day,
+);
+
+const spendChart = (days: typeof spendDays) => (
+  <BarChart
+    className="w-[42rem] max-w-full"
+    label="Ausgaben pro Tag nach Dienst"
+    layout="stacked"
+    data={days}
+    x="tag"
+    categoryLabel={(row) => `${Number(row.tag.slice(8))}.`}
+    series={[
+      { key: "claude", label: "Claude API" },
+      { key: "cloudfront", label: "CloudFront" },
+      { key: "s3", label: "Amazon S3" },
+      { key: "gemini", label: "Gemini API" },
+      { key: "openai", label: "OpenAI API" },
+      { key: "elevenlabs", label: "ElevenLabs" },
+    ]}
+    format={dollar}
+  />
+);
+
+/**
+ * A stack whose parts are mostly nought: the readout of a day names the services that cost
+ * something, not six lines of „0,00 $“, and the sum only where there are two of them. The
+ * legend keeps every service.
+ */
+export const StackedMostlyZero: Story = {
+  name: "Stacked, mostly zero",
+  render: () => spendChart(spendDays),
+};
+
+/**
+ * What a day of a mostly empty stack says: one service alone without the sum, two or more with
+ * it, the sum alone on a day without any, and no line for a part that is written as nought.
+ * The table behind the chart keeps every value.
+ */
+export const StackedMostlyZeroKeyboard: Story = {
+  name: "Stacked, mostly zero: keyboard",
+  render: () => spendChart(spendDaysWithFraction),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    canvas.getByRole("group", { name: /Ausgaben pro Tag nach Dienst/ }).focus();
+
+    await step("A day with one paid service names it alone, without the sum", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^1\.: Gemini API 5,91\s\$$/));
+      // The day, then the row's value and name: „1. · 5,91 $ Gemini API“.
+      await waitFor(() => expect(readout()).toHaveTextContent(/^1\.5,91\s\$Gemini API$/));
+    });
+
+    await step("A day without any cost is its sum alone", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^2\.: Summe 0,00\s\$$/));
+      // The readout of the day before leaves first; then only the sum stands.
+      await waitFor(() => expect(readout()).toHaveTextContent(/^2\.0,00\s\$Summe$/));
+    });
+
+    await step("A part that is written as nought has no line", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      // OpenAI cost 0,004 $ that day: left out, so Gemini stands alone and without the sum.
+      await waitFor(() => expect(said()).toHaveTextContent(/^3\.: Gemini API 4,37\s\$$/));
+      await waitFor(() => expect(readout()).toHaveTextContent(/^3\.4,37\s\$Gemini API$/));
+    });
+
+    await step("Two paid services are named in the order of the stack, then the sum", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() =>
+        expect(said()).toHaveTextContent(
+          /^4\.: Claude API 2,18\s\$, Gemini API 6,02\s\$, Summe 8,20\s\$$/,
+        ),
+      );
+      await waitFor(() =>
+        expect(readout()).toHaveTextContent(
+          /^4\.2,18\s\$Claude API6,02\s\$Gemini API8,20\s\$Summe$/,
+        ),
+      );
+    });
+
+    await step("The table behind the chart keeps every value, nought too", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody tr:nth-child(2) td")];
+      await expect(cells).toHaveLength(6);
+      for (const cell of cells) await expect(cell).toHaveTextContent(/^0,00\s\$$/);
+    });
+  },
+};
+
 const result = [
   { monat: "2026-06-01", ergebnis: 4_200 },
   { monat: "2026-07-01", ergebnis: 2_900 },
@@ -126,7 +233,6 @@ export const NegativeValues: Story = {
   ),
 };
 
-const dollar = { style: "currency", currency: "USD" } as const;
 const smallCosts = [
   { dienst: "Speicher", kosten: 0.83 },
   { dienst: "Bilder", kosten: 0.41 },

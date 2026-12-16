@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode, type SyntheticEvent } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
 
 import { MenuItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger } from "./menu";
 
@@ -35,9 +36,10 @@ interface MenuEntryBase<Id extends string> {
    */
   disabled?: boolean;
   /**
-   * Cannot be chosen now, and why, in one sentence under the words: what to do first
-   * ("Nimm zuerst die Veröffentlichung zurück."), not that it fails. The row is disabled, the
-   * arrow keys still reach it, and it is read as it stands: its words, then the reason.
+   * Cannot be chosen now, and why, in one sentence under the words (or in a tooltip, with
+   * `reasons="tooltip"` on the list): what to do first ("Nimm zuerst die Veröffentlichung
+   * zurück."), not that it fails. The row is disabled, the arrow keys still reach it, and it is
+   * read as it stands: its words, then the reason.
    */
   refused?: string;
 }
@@ -99,6 +101,14 @@ export interface MenuEntriesProps<Id extends string = string> {
    * row and a submenu's row never call it.
    */
   onSelect: (id: Id) => void;
+  /**
+   * Where a refused row says why. `under` (the default): under its words in `text-sm`, muted,
+   * widening the sheet up to 16rem and wrapping after that. `tooltip`: in a tooltip beside the
+   * row while the pointer or the keyboard is on it, so the row keeps the height of the others.
+   * A touch screen never shows a tooltip, so keep `under` for a menu that is used on phones.
+   * Assistive tech hears the same in both: the row's words, then the reason.
+   */
+  reasons?: "under" | "tooltip";
 }
 
 /**
@@ -135,14 +145,18 @@ const touchOnlyClass = "pointer-fine:hidden";
 /**
  * The rows of a menu from a list of entries, in order, with a rule between groups: a row ends
  * with its keys, a destructive one takes the danger tone, one that removes something the trash
- * symbol as well, a refused one says why under its words, and a submenu shows its current
- * answer. Inside a `MenuContent` or a
- * `ContextMenuContent`, alone or after rows of their own. `onSelect` hears the row chosen.
+ * symbol as well, a refused one says why under its words (or in a tooltip, `reasons`), and a
+ * submenu shows its current answer. Inside a `MenuContent` or a `ContextMenuContent`, alone or
+ * after rows of their own. `onSelect` hears the row chosen.
  *
  * When the sheet opens inside something that answers a click (a table row, a tile), spread
  * `menuSheetProps` on it.
  */
-export function MenuEntries<Id extends string>({ entries, onSelect }: MenuEntriesProps<Id>) {
+export function MenuEntries<Id extends string>({
+  entries,
+  onSelect,
+  reasons = "under",
+}: MenuEntriesProps<Id>) {
   const rules = menuEntryRules(entries);
   return (
     <>
@@ -153,7 +167,7 @@ export function MenuEntries<Id extends string>({ entries, onSelect }: MenuEntrie
             {rule !== "none" && (
               <MenuSeparator className={rule === "touch" ? touchOnlyClass : undefined} />
             )}
-            <EntryRow entry={entry} onSelect={onSelect} />
+            <EntryRow entry={entry} onSelect={onSelect} reasons={reasons} />
           </Fragment>
         );
       })}
@@ -164,9 +178,11 @@ export function MenuEntries<Id extends string>({ entries, onSelect }: MenuEntrie
 function EntryRow<Id extends string>({
   entry,
   onSelect,
+  reasons,
 }: {
   entry: MenuEntry<Id>;
   onSelect: (id: Id) => void;
+  reasons: "under" | "tooltip";
 }) {
   // An empty reason (a missing translation) still refuses: only the line under the words is
   // left out.
@@ -180,9 +196,19 @@ function EntryRow<Id extends string>({
     disabled: entry.disabled === true || refused,
     className: entry.touchOnly === true ? touchOnlyClass : undefined,
   };
+  const tip = reason !== undefined && reasons === "tooltip";
   const words =
     reason === undefined ? (
       entry.label
+    ) : tip ? (
+      // The reason stays in the row for assistive tech, which a tooltip never reaches; the
+      // tooltip only shows it.
+      <span data-slot="menu-entries-label" className="min-w-0">
+        {entry.label}
+        <span data-slot="menu-entries-reason" className="sr-only">
+          {` ${reason}`}
+        </span>
+      </span>
     ) : (
       <span data-slot="menu-entries-label" className="flex min-w-0 flex-col">
         <span>{entry.label}</span>
@@ -195,29 +221,56 @@ function EntryRow<Id extends string>({
       </span>
     );
 
+  // An open tooltip marks its trigger `data-popup-open`, which on a submenu's row reads as its
+  // submenu being open (`data-popup-open:bg-hover`). The row's own `undefined` wins over the
+  // trigger's when the two are merged, so the row never says it.
+  const quiet = tip ? { "data-popup-open": undefined } : {};
+  const row =
+    entry.kind === "submenu" ? (
+      <MenuSubTrigger {...shared} {...quiet} detail={entry.value}>
+        {words}
+      </MenuSubTrigger>
+    ) : (
+      <MenuItem
+        {...shared}
+        {...quiet}
+        tone={entry.tone}
+        remove={entry.remove}
+        shortcut={entry.shortcut === "" ? undefined : entry.shortcut}
+        onClick={shared.disabled ? undefined : () => onSelect(entry.id)}
+      >
+        {words}
+      </MenuItem>
+    );
+  // The row itself is the tooltip's trigger: a disabled menu row still takes the pointer and,
+  // reached by the arrow keys, the focus, which open it. Beside the row, so it covers none of
+  // the rows above or below.
+  const shown = tip ? (
+    <Tooltip>
+      {/* The row keeps its own slot: the trigger's would take its place. */}
+      <TooltipTrigger
+        render={row}
+        data-slot={entry.kind === "submenu" ? "menu-sub-trigger" : "menu-item"}
+      />
+      <TooltipContent side="right" data-slot="menu-entries-reason-tip" className="text-pretty">
+        {reason}
+      </TooltipContent>
+    </Tooltip>
+  ) : (
+    row
+  );
+
   if (entry.kind === "submenu") {
     return (
       <MenuSub>
-        <MenuSubTrigger {...shared} detail={entry.value}>
-          {words}
-        </MenuSubTrigger>
+        {shown}
         <MenuSubContent>
           <SubmenuRows render={entry.render} />
         </MenuSubContent>
       </MenuSub>
     );
   }
-  return (
-    <MenuItem
-      {...shared}
-      tone={entry.tone}
-      remove={entry.remove}
-      shortcut={entry.shortcut === "" ? undefined : entry.shortcut}
-      onClick={shared.disabled ? undefined : () => onSelect(entry.id)}
-    >
-      {words}
-    </MenuItem>
-  );
+  return shown;
 }
 
 /** The submenu's rows, built only while it is open (its sheet mounts then). */

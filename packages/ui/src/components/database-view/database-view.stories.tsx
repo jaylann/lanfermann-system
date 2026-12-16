@@ -2,12 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { Card } from "@/components/card/card";
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { Ground } from "@/components/ground/ground";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
-import type { DatabaseViewLook } from "./database-view-context";
+import { type DatabaseViewLook, placeKey } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
 import { DatabaseViewTable } from "./database-view-list";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
@@ -49,6 +51,8 @@ type DemoProps = {
   items?: DatabaseItem[];
   loading?: boolean;
   details?: string | null;
+  /** The records chosen at first. */
+  selected?: readonly string[];
   look?: Partial<DatabaseViewLook>;
   onChange?: (change: DatabaseChange) => void;
   onOpen?: (id: string) => void;
@@ -71,6 +75,7 @@ function Demo({
   items: initial = ITEMS,
   loading,
   details: initialDetails = null,
+  selected,
   look,
   onChange,
   onOpen,
@@ -103,6 +108,7 @@ function Demo({
       }}
       views={views}
       defaultView={view}
+      defaultSelected={selected}
       loading={loading}
       look={look}
       can={can}
@@ -121,9 +127,16 @@ function Demo({
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       {initialDetails !== null ? (
-        <DetailPaneLayout open={details !== null}>
+        // Closed by the page: on a phone the layout draws the pane as a sheet, which asks for it.
+        <DetailPaneLayout
+          open={details !== null}
+          onOpenChange={(open) => {
+            if (!open) setDetails(null);
+          }}
+        >
           {content}
-          <StickyDetailPane label="Auftrag">
+          {/* The details bring no spacing of their own: the pane gives them the card's. */}
+          <StickyDetailPane label="Auftrag" padded>
             {details !== null && <DatabaseViewDetails id={details} />}
           </StickyDetailPane>
         </DetailPaneLayout>
@@ -310,6 +323,133 @@ export const Details: Story = {
  */
 export const DetailsLink: Story = {
   render: () => <Demo view="liste" details="a1" />,
+};
+
+/**
+ * The details' spacing, as a test: the pane gives them the card's inner spacing (`padded`), so
+ * the title and every property's symbol stand 24px from the card's sides and 20px from its top.
+ */
+export const DetailsPadded: Story = {
+  render: () => <Demo view="liste" details="a3" />,
+  play: async ({ canvasElement }) => {
+    const pane = partOf(canvasElement, '[data-slot="detail-pane"]');
+    const body = partOf(pane, '[data-slot="detail-pane-body"]').getBoundingClientRect();
+    const scroller = partOf(pane, '[data-slot="detail-pane-scroll"]').getBoundingClientRect();
+    const details = partOf(pane, '[data-slot="database-view-details"]').getBoundingClientRect();
+    // The spacing reaches from edge to edge of the card's scrolling box.
+    await expect(Math.abs(body.left - scroller.left)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - scroller.right)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.left - body.left - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.right - details.right - 24)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(details.top - body.top - 20)).toBeLessThanOrEqual(0.5);
+    await expect(Math.abs(body.bottom - details.bottom - 20)).toBeLessThanOrEqual(0.5);
+    for (const symbol of pane.querySelectorAll("dt svg")) {
+      await expect(
+        Math.abs(symbol.getBoundingClientRect().left - body.left - 24),
+      ).toBeLessThanOrEqual(0.5);
+    }
+  },
+};
+
+/**
+ * On a phone the details are a sheet from the bottom, not a pane over the list: the list keeps
+ * the window's width behind it. The sheet opens on the record's own title; the pane's name
+ * („Auftrag“) is its name for assistive tech only.
+ */
+export const DetailsPhone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <DetailsOnAPhone />,
+};
+
+/**
+ * A record opened in the list, inside a page's 16px margin, as an app carries the view on a
+ * phone (see `PhoneToolbar`).
+ */
+function DetailsOnAPhone() {
+  return (
+    <div className="px-4">
+      <Demo view="liste" details="a3" />
+    </div>
+  );
+}
+
+/**
+ * The details on a phone, as a test (it runs at a phone's width): they stand in a sheet named
+ * as the pane is, with the sheet's spacing at their sides; that name is not drawn, and the
+ * record's title starts under the close key; no pane stands beside the list; the sheet's key
+ * closes it and Enter on a row opens it again; Escape gives the focus back to the row.
+ */
+export const DetailsPhoneSheet: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  render: () => <DetailsOnAPhone />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const layout = partOf(canvasElement, '[data-slot="detail-pane-layout"]');
+
+    await step("the details stand in a sheet named as the pane is", async () => {
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveAttribute("data-detail-pane");
+      await expect(sheet).toHaveTextContent("Treppe ölen und zwei Stufen tauschen");
+      // 24px from the sheet's sides, as from a card's (the sheet's edge may take a pixel).
+      const details = partOf(sheet, '[data-slot="database-view-details"]');
+      const [inner, outer] = [details.getBoundingClientRect(), sheet.getBoundingClientRect()];
+      await expect(Math.abs(inner.left - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - inner.right - 24)).toBeLessThanOrEqual(1.5);
+    });
+
+    await step("the pane's name is not drawn: the sheet opens on the record's title", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      const outer = sheet.getBoundingClientRect();
+      // The name is there for assistive tech, a pixel large.
+      const name = partOf(sheet, '[data-slot="drawer-title"]').getBoundingClientRect();
+      await expect(Math.max(name.width, name.height)).toBeLessThanOrEqual(1);
+      // The close key in the corner, the handle in the middle of the top, as with a title.
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(Math.abs(key.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(Math.abs(outer.right - key.right - 12)).toBeLessThanOrEqual(1.5);
+      const handle = partOf(sheet, '[data-slot="drawer-grabber"]').getBoundingClientRect();
+      await expect(Math.abs(handle.top - outer.top - 12)).toBeLessThanOrEqual(1.5);
+      await expect(
+        Math.abs(handle.left + handle.width / 2 - (outer.left + outer.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      // The record's title starts under the key, so a long one does not run under it.
+      const title = partOf(sheet, '[data-slot="database-view-details"] h2');
+      await expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(key.bottom);
+    });
+
+    await step("no pane stands beside the list, which keeps the window's width", async () => {
+      await expect(layout).toHaveAttribute("data-drawer");
+      await expect(layout).not.toHaveAttribute("data-open");
+      await expect(canvasElement.querySelector('[data-slot="detail-pane"]')).toBeNull();
+      const list = partOf(canvasElement, '[data-slot="database-view-list"]');
+      await expect(
+        Math.abs(list.getBoundingClientRect().width - layout.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(0.5);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+
+    await step("the sheet's key closes it", async () => {
+      const sheet = body.getByRole("dialog", { name: "Auftrag" });
+      await userEvent.click(within(sheet).getByRole("button", { name: "Schließen" }));
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    });
+
+    // Looked for once the sheet has gone: under it the page is out of reach.
+    const record = await within(canvasElement).findByRole("row", { name: "Haustür einpassen" });
+    await step("Enter on a row opens its details in the sheet", async () => {
+      record.focus();
+      await userEvent.keyboard("{Enter}");
+      const sheet = await body.findByRole("dialog", { name: "Auftrag" });
+      await expect(sheet).toHaveTextContent("Haustür einpassen");
+    });
+
+    await step("Escape closes it, and the focus is on the row again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(record).toHaveFocus());
+    });
+  },
 };
 
 /** Filtered to two states and sorted by the date: both stand as chips under the toolbar. */
@@ -639,6 +779,192 @@ export const TableWidths: Story = {
   },
 };
 
+/** A column's edge in a table's header, and the property of the table its width is written to. */
+const columnEdge = '[data-slot="database-view-column-resize"]';
+const columnWidthOf = (index: number) => `--database-view-column-width-${index}`;
+
+/** The table with widths someone has set: a wide title, a narrow „Art“, room for the date. */
+const RESIZED: DatabaseViewConfig = {
+  id: "tabelle",
+  label: "Tabelle",
+  type: "table",
+  shown: ["status", "art", "wer", "termin", "betrag", "bezahlt"],
+  widths: { title: 416, art: 112, termin: 176 },
+};
+
+/**
+ * Columns set to widths of their own, kept with the view: the title has room for its longest
+ * name, „Art“ is cut to make it, „Termin“ is wider than its dates. Each column's edge in the
+ * header is pulled to change it; under the pointer, with the focus and while held it shows in
+ * the accent. A double click fits a column to its widest value.
+ */
+export const TableResized: Story = {
+  parameters: {
+    visual: {
+      // The edge after „Art“, the third column's.
+      target: `${header} > :nth-child(3) ${columnEdge}`,
+      motion: [{ name: "edge", hover: `${header} > :nth-child(3) ${columnEdge}`, frames: 6 }],
+    },
+  },
+  render: () => <Demo view="tabelle" views={[RESIZED]} />,
+};
+
+/**
+ * A column's edge with the keyboard, as a test: it says the column's width, Left and Right move
+ * it by 16px and with Shift by 64px, never under the column's least, Home takes the column to
+ * its least, Enter fits it to its widest value, and Enter on a fitted column gives it back to
+ * its automatic width.
+ */
+export const TableResizeKeys: Story = {
+  // Three properties, so the table has room to spare and every column is as wide as it is set.
+  render: () => (
+    <Demo
+      view="tabelle"
+      views={[
+        { id: "tabelle", label: "Tabelle", type: "table", shown: ["status", "art", "termin"] },
+      ]}
+    />
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+    const head = partOf(canvasElement, header);
+    const edge = (name: string) =>
+      within(head).getByRole("separator", { name: `Breite der Spalte „${name}“` });
+    const drawn = (name: string) =>
+      within(head).getByRole("columnheader", { name }).getBoundingClientRect().width;
+    const said = (name: string) => Number(edge(name).getAttribute("aria-valuenow"));
+    /** The column is said and drawn at a width. */
+    const stands = (name: string, px: number) =>
+      waitFor(async () => {
+        await expect(said(name)).toBe(px);
+        await expect(edge(name)).toHaveAttribute("aria-valuetext", `${px} Pixel`);
+        await expect(Math.abs(drawn(name) - px)).toBeLessThanOrEqual(1);
+      });
+
+    await step("every column has an edge, which says its width is automatic", async () => {
+      await expect(within(head).getAllByRole("separator")).toHaveLength(4);
+      await expect(edge("Art")).toHaveAttribute("aria-orientation", "vertical");
+      await expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch");
+      await expect(edge("Art")).toHaveAttribute("aria-valuemin", "96");
+      await expect(edge("Titel")).toHaveAttribute("aria-valuemin", "160");
+    });
+
+    // „Art“ is the third column: the title's is 0.
+    const automatic = Math.round(drawn("Art"));
+    await step("with the focus it says the width the column has", async () => {
+      edge("Art").focus();
+      await waitFor(() => expect(said("Art")).toBe(automatic));
+      // Wide enough for the steps below to stay above the least.
+      await expect(automatic).toBeGreaterThanOrEqual(128);
+    });
+
+    await step("Left takes 16px, and the width is kept with the view", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await stands("Art", automatic - 16);
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe(`${automatic - 16}px`);
+      await expect(edge("Art")).toHaveFocus();
+    });
+
+    await step("Shift and Left take 64px, but never under the least", async () => {
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", Math.max(96, automatic - 80));
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await stands("Art", 96);
+    });
+
+    await step("Right gives 16px back; Home goes to the least", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await stands("Art", 112);
+      await userEvent.keyboard("{Home}");
+      await stands("Art", 96);
+    });
+
+    await step("Enter fits the column to its widest value", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(said("Art")).toBeGreaterThan(96));
+      const fitted = said("Art");
+      await stands("Art", fitted);
+      // No value of the column is cut at that width.
+      for (const value of canvasElement.querySelectorAll<HTMLElement>(
+        `${row} > [data-slot="database-view-row-body"] > :nth-child(3) .truncate`,
+      )) {
+        await expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth + 1);
+      }
+    });
+
+    await step("Enter on a fitted column gives it back to its automatic width", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(edge("Art")).toHaveAttribute("aria-valuetext", "Automatisch"));
+      await expect(table.style.getPropertyValue(columnWidthOf(2))).toBe("");
+      await waitFor(() => expect(Math.abs(drawn("Art") - automatic)).toBeLessThanOrEqual(1));
+    });
+
+    await step("the title's column has a least of its own", async () => {
+      edge("Titel").focus();
+      await userEvent.keyboard("{Home}");
+      await stands("Titel", 160);
+    });
+  },
+};
+
+/**
+ * A table whose every column has a width set, in boxes from a phone's width to a wide window, as
+ * a test: a set width is the most a column takes, so the columns narrow and leave before the
+ * table grows wider than its box, and a column that has left takes no room.
+ */
+export const TableResizedWidths: Story = {
+  render: () => (
+    <div data-testid="box">
+      <Demo
+        view="alle"
+        views={[
+          {
+            ...EVERY_TYPE,
+            widths: {
+              title: 480,
+              ...Object.fromEntries(PROPERTIES.map((property) => [property.id, 240])),
+            },
+          },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    for (const rem of [20, 30, 40, 44, 50, 56, 60, 66, 72, 78, 180]) {
+      box.style.width = `${rem}rem`;
+      const table = partOf(canvasElement, '[data-slot="database-view-table"]');
+      await waitFor(() =>
+        expect(table.scrollWidth, `at ${rem}rem`).toBeLessThanOrEqual(box.clientWidth + 0.5),
+      );
+      // What is shown ends inside the table: no column stands past its end.
+      const shown = [...canvasElement.querySelectorAll<HTMLElement>(`${header} > *`)].filter(
+        (cell) => cell.offsetParent !== null,
+      );
+      const end = Math.max(...shown.map((cell) => cell.getBoundingClientRect().right));
+      await expect(end, `at ${rem}rem`).toBeLessThanOrEqual(
+        table.getBoundingClientRect().right + 0.5,
+      );
+    }
+    // With room for all of them, every column is as wide as it is set.
+    const head = partOf(canvasElement, header);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Titel" }).getBoundingClientRect().width -
+          480,
+      ),
+    ).toBeLessThanOrEqual(1);
+    await expect(
+      Math.abs(
+        within(head).getByRole("columnheader", { name: "Kunde" }).getBoundingClientRect().width -
+          240,
+      ),
+    ).toBeLessThanOrEqual(1);
+  },
+};
+
 /**
  * A table in a box of its own height, as a test: scrolled, its header stays at the box's top
  * while the rows pass under it.
@@ -661,6 +987,18 @@ export const TableSticky: Story = {
     const first = partOf(canvasElement, row);
     await expect(first.getBoundingClientRect().top).toBeLessThan(head.getBoundingClientRect().top);
   },
+};
+
+/**
+ * A table in a dark region of a light page (`<Ground mode="dark">`): the header takes the dark
+ * ground, as the rows do, with no light band across the top.
+ */
+export const TableInADarkScope: Story = {
+  render: () => (
+    <Ground ground="paper" mode="dark" className="rounded-xl bg-ground p-6 text-fg">
+      <Demo view="tabelle" />
+    </Ground>
+  ),
 };
 
 /** No records yet: what will stand here, and the first step. */
@@ -687,9 +1025,11 @@ export const Tall: Story = {
   render: () => <Demo boardClassName="h-[30rem]" />,
 };
 
+type HeldArgs = Pick<DemoProps, "selected" | "look">;
+
 /** A finger or a hand on a card, as the stills show it: lifted over the second column. */
-export const Held: Story = {
-  render: function Render() {
+export const Held: StoryObj<HeldArgs> = {
+  render: function Render({ selected, look }) {
     const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
       const root = box.current;
@@ -723,10 +1063,25 @@ export const Held: Story = {
     }, []);
     return (
       <div ref={box}>
-        <Demo />
+        <Demo selected={selected} look={look} />
       </div>
     );
   },
+};
+
+/**
+ * The same with the card chosen: the copy the hand carries wears the chosen edge as the card
+ * does, so nothing changes where it hands over to the card.
+ */
+export const HeldChosen: StoryObj<HeldArgs> = {
+  ...Held,
+  args: { selected: ["a3"] },
+};
+
+/** A chosen card carried on a board of flat cards: the copy keeps the 2px ring inside it. */
+export const HeldChosenFlat: StoryObj<HeldArgs> = {
+  ...Held,
+  args: { selected: ["a3"], look: { cards: "flat" } },
 };
 
 const pointer = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, isPrimary: true };
@@ -889,6 +1244,231 @@ export const Cancelled: Story = {
     await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
     await fireEvent.pointerUp(card, { ...start, buttons: 0 });
     await expect(changes).not.toHaveBeenCalled();
+  },
+};
+
+const carryLayer = '[data-slot="database-view-carry"]';
+
+/** One animation frame around a landing: the carried copy, and the places watched. */
+type LandingFrame = {
+  time: number;
+  /** Where the copy stands (its `--carry-x/y`) while it is over the page, else `null`. */
+  copy: { x: number; y: number; landing: boolean } | null;
+  /** Each watched place as painted: its opacity, its corner, and whether it is on its way out. */
+  places: Record<string, { opacity: number; x: number; y: number; leaving: boolean }>;
+};
+
+/**
+ * Samples, on every animation frame until it is stopped, the copy and the computed opacity and
+ * corner of the places `keys`: what a card does around its landing, frame by frame. Each frame is
+ * read once its animation frame callbacks have run (in a task after them), so what is read is
+ * what the frame painted, whichever callback ran first.
+ */
+function watchLanding(root: HTMLElement, keys: readonly string[]) {
+  const frames: LandingFrame[] = [];
+  let watching = true;
+  const sample = () => {
+    if (!watching) return;
+    const layer = document.querySelector<HTMLElement>(carryLayer);
+    const places: LandingFrame["places"] = {};
+    for (const key of keys) {
+      const place = root.querySelector(`[data-board-place="${CSS.escape(key)}"]`);
+      const box = place?.getBoundingClientRect();
+      places[key] = {
+        opacity: place ? Number(getComputedStyle(place).opacity) : Number.NaN,
+        x: box?.left ?? Number.NaN,
+        y: box?.top ?? Number.NaN,
+        leaving: place?.hasAttribute("data-leaving") ?? false,
+      };
+    }
+    frames.push({
+      time: performance.now(),
+      copy: layer && {
+        x: Number(layer.style.getPropertyValue("--carry-x")),
+        y: Number(layer.style.getPropertyValue("--carry-y")),
+        landing: layer.hasAttribute("data-landing"),
+      },
+      places,
+    });
+    requestAnimationFrame(next);
+  };
+  const next = () => setTimeout(sample, 0);
+  requestAnimationFrame(next);
+  return {
+    /** Waits for the copy to go, and 800 ms more (a fade on `settle` takes about 480 ms). */
+    async landed(): Promise<LandingFrame[]> {
+      await waitFor(() => expect(document.querySelector(carryLayer)).toBeNull(), {
+        timeout: 2500,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      watching = false;
+      return frames;
+    },
+  };
+}
+
+/**
+ * What a landing must look like: the copy flew onto the place of the grabbed card (`key`), and
+ * from the frame it is gone, every watched place stands at full opacity on every frame, with no
+ * fade in from nothing: the copy and the card never both missing. `fromRelease` lists the places
+ * that stand at full opacity from the release on wherever they are there and not on their way
+ * out (a stack's cards under the grabbed one).
+ */
+async function expectLanded(
+  frames: LandingFrame[],
+  key: string,
+  fromRelease: readonly string[] = [],
+) {
+  const carried = frames.findIndex((frame) => frame.copy !== null);
+  const gone = frames.findIndex((frame, index) => index > carried && frame.copy === null);
+  await expect(carried).toBeGreaterThanOrEqual(0);
+  await expect(gone).toBeGreaterThan(carried);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The copy flew (under reduced motion it goes at once), and onto the grabbed card's place.
+    const last = frames[gone - 1];
+    await expect(frames.slice(carried, gone).some((frame) => frame.copy?.landing)).toBe(true);
+    await expect(Math.abs((last?.copy?.x ?? 0) - (last?.places[key]?.x ?? 0))).toBeLessThan(2);
+    await expect(Math.abs((last?.copy?.y ?? 0) - (last?.places[key]?.y ?? 0))).toBeLessThan(2);
+  }
+  const after = frames.slice(gone);
+  await expect((after.at(-1)?.time ?? 0) - (after[0]?.time ?? 0)).toBeGreaterThan(700);
+  const keys = Object.keys(frames[0]?.places ?? {});
+  const dips = after.flatMap((frame, index) =>
+    keys
+      .filter((each) => frame.places[each]?.opacity !== 1)
+      .map((each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the copy`),
+  );
+  const released = frames.findIndex(
+    (frame, index) => index > carried && (frame.copy === null || frame.copy.landing),
+  );
+  const holes = frames.slice(released).flatMap((frame, index) =>
+    fromRelease
+      .filter((each) => {
+        const place = frame.places[each];
+        return place && !place.leaving && !Number.isNaN(place.opacity) && place.opacity !== 1;
+      })
+      .map(
+        (each) => `${each} at ${frame.places[each]?.opacity} in frame ${index} after the release`,
+      ),
+  );
+  await expect(holes).toEqual([]);
+  await expect(dips).toEqual([]);
+}
+
+/**
+ * A carried card hands over to its place without a blink, wherever it lands: let go in another
+ * column, let go where it stood, carried as a stack. The copy flies onto the grabbed card, and
+ * the card stands there at full opacity from the frame the copy is gone; the cards under it in
+ * a stack stand in their places from the release.
+ */
+export const Landed: Story = {
+  render: () => <Demo onChange={changes} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    await step("let go in another column, it stands there at once", async () => {
+      const watch = watchLanding(canvasElement, ["a3"]);
+      await dragCard(canvasElement, "a3", "a7");
+      await expectLanded(await watch.landed(), "a3");
+      await expect(changes).toHaveBeenCalledTimes(1);
+    });
+    await step("let go where it stood, it goes home and stands there at once", async () => {
+      const card = partOf(canvasElement, '[data-board-place="a1"]');
+      const from = card.getBoundingClientRect();
+      const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+      const watch = watchLanding(canvasElement, ["a1"]);
+      await fireEvent.pointerDown(card, start);
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 60 });
+      await waitFor(() => expect(card).toHaveAttribute("data-carried"));
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 2 });
+      await fireEvent.pointerUp(card, { ...start, clientX: start.clientX + 2, buttons: 0 });
+      await expectLanded(await watch.landed(), "a1");
+      await expect(changes).toHaveBeenCalledTimes(1);
+    });
+    await step("a stack lands on the grabbed card, the one under it stands there", async () => {
+      const under = partOf(canvasElement, '[data-board-place="a8"]');
+      await userEvent.click(partOf(canvasElement, '[data-board-place="a11"]'));
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(under);
+      await userEvent.keyboard("{/Meta}");
+      await waitFor(() => expect(under).toHaveAttribute("data-selected"));
+      const watch = watchLanding(canvasElement, ["a11", "a8"]);
+      await dragCard(canvasElement, "a11", "a13");
+      await waitFor(() => expect(changes).toHaveBeenCalledTimes(2));
+      const change = changes.mock.calls[1]?.[0] as DatabaseChange;
+      await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
+      await expectLanded(await watch.landed(), "a11", ["a8"]);
+    });
+  },
+};
+
+/** The jobs by who does them: a record stands in a column for each of its people. */
+const BY_PERSON: DatabaseViewConfig[] = [
+  { id: "leute", label: "Nach Person", type: "board", groupBy: "wer", shown: ["kunde", "termin"] },
+];
+
+/** The key of the place of record `id` in the column of `person`, on a board by person. */
+const personPlace = (person: string, id: string) => placeKey(person, id, true);
+
+/**
+ * On a board by person a card carried to another person's column is a new place there. Carried
+ * as a stack, it lands as anywhere: the copy onto the grabbed card, which stands there at once
+ * when the copy goes, and the card under it in its new place from the release.
+ */
+export const LandedByPerson: Story = {
+  render: () => <Demo views={BY_PERSON} view="leute" onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const place = (person: string, id: string) =>
+      partOf(canvasElement, `[data-board-place="${CSS.escape(personPlace(person, id))}"]`);
+    await userEvent.click(place("lena", "a7"));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(place("lena", "a2"));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(place("lena", "a2")).toHaveAttribute("data-selected"));
+    const grabbed = personPlace("jonas", "a7");
+    const under = personPlace("jonas", "a2");
+    const watch = watchLanding(canvasElement, [grabbed, under]);
+    await dragCard(canvasElement, personPlace("lena", "a7"), personPlace("jonas", "a12"));
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a2", "a7"]);
+    await expect(change.type === "move" && change.group?.value).toBe("jonas");
+    await expectLanded(await watch.landed(), grabbed, [under]);
+  },
+};
+
+/**
+ * A stack's save refused on a board by person: the cards' new places go, their places in the old
+ * column come back, the card under the grabbed one stands there again at once, and the copy turns
+ * round and lands on the grabbed card, which has the focus back there.
+ */
+export const RefusedByPerson: Story = {
+  render: () => <Demo views={BY_PERSON} view="leute" refuse onChange={changes} />,
+  play: async ({ canvasElement, userEvent }) => {
+    changes.mockClear();
+    const home = personPlace("lena", "a7");
+    const under = personPlace("lena", "a2");
+    const place = (key: string) => partOf(canvasElement, `[data-board-place="${CSS.escape(key)}"]`);
+    // Chosen from the card under it to the grabbed one, which keeps the focus as it is carried.
+    await userEvent.click(place(under));
+    await userEvent.keyboard("{Meta>}");
+    await userEvent.click(place(home));
+    await userEvent.keyboard("{/Meta}");
+    await waitFor(() => expect(place(home)).toHaveAttribute("data-selected"));
+    await expect(place(under)).toHaveAttribute("data-selected");
+    await expect(place(home)).toHaveFocus();
+    const watch = watchLanding(canvasElement, [home, under]);
+    await dragCard(canvasElement, home, personPlace("jonas", "a12"));
+    await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
+    const change = changes.mock.calls[0]?.[0] as DatabaseChange;
+    await expect(change.type === "move" && change.ids).toEqual(["a2", "a7"]);
+    await expectLanded(await watch.landed(), home, [under]);
+    await expect(place(home)).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+      ).toHaveTextContent("nicht gespeichert"),
+    );
   },
 };
 
@@ -1165,14 +1745,14 @@ export const MenuToMenuCards: Story = {
   },
 };
 
-/** Drags the card `id` by the mouse to just above the card `over`, and lets go. */
+/** Drags the card of the place `id` by the mouse to just above the card `over`, and lets go. */
 async function dragCard(root: HTMLElement, id: string, over: string) {
-  const card = root.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+  const card = root.querySelector<HTMLElement>(`[data-board-place="${CSS.escape(id)}"]`)!;
   const from = card.getBoundingClientRect();
   const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
   await fireEvent.pointerDown(card, start);
   const target = root
-    .querySelector<HTMLElement>(`[data-board-place="${over}"]`)!
+    .querySelector<HTMLElement>(`[data-board-place="${CSS.escape(over)}"]`)!
     .getBoundingClientRect();
   const end = { ...pointer, clientX: target.left + 30, clientY: target.top + 8 };
   for (let move = 1; move <= 6; move += 1) {
@@ -1190,6 +1770,7 @@ export const Refused: Story = {
   render: () => <Demo refuse onChange={changes} />,
   play: async ({ canvasElement }) => {
     changes.mockClear();
+    const watch = watchLanding(canvasElement, ["a3"]);
     await dragCard(canvasElement, "a3", "a7");
     await waitFor(() => expect(changes).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -1209,6 +1790,8 @@ export const Refused: Story = {
         canvasElement.querySelector('[data-slot="database-view-announcer"]'),
       ).toHaveTextContent("nicht gespeichert"),
     );
+    // Drawn anew in its old column while its copy flew, the card is where the copy lands.
+    await expectLanded(await watch.landed(), "a3");
   },
 };
 
@@ -1259,6 +1842,55 @@ export const Stack: Story = {
     const change = changes.mock.calls[0]?.[0] as DatabaseChange;
     await expect(change.type === "move" && change.ids).toEqual(["a8", "a11"]);
     await expect(change.type === "move" && change.group?.value).toBe("abnahme");
+  },
+};
+
+/**
+ * The copy of a chosen card wears the chosen edge, as the card does: the accent is there while
+ * it is carried, not only from the hand-over on. The copy of a card that is not chosen has none.
+ */
+export const CarriedChosen: Story = {
+  render: () => <Demo selected={["a3"]} onChange={changes} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    changes.mockClear();
+    const face = '[data-slot="database-view-carry"] [data-slot="database-view-carry-face"]';
+    /** Lifts the card of `id`, hands its copy's face to `check`, and sends the card home. */
+    const carry = async (id: string, check: (copy: HTMLElement) => Promise<void>) => {
+      const card = partOf(canvasElement, `[data-board-place="${id}"]`);
+      const from = card.getBoundingClientRect();
+      const start = { ...pointer, clientX: from.left + 30, clientY: from.top + 16 };
+      await fireEvent.pointerDown(card, start);
+      await fireEvent.pointerMove(card, { ...start, clientX: start.clientX + 12 });
+      await waitFor(() => expect(document.querySelector(face)).not.toBeNull());
+      await check(partOf(document.body, face));
+      await userEvent.keyboard("{Escape}");
+      await fireEvent.pointerUp(card, { ...start, buttons: 0 });
+      await waitFor(
+        () => expect(document.querySelector('[data-slot="database-view-carry"]')).toBeNull(),
+        { timeout: 2500 },
+      );
+    };
+    const chosen = partOf(canvasElement, '[data-board-place="a3"]');
+    const plain = partOf(canvasElement, '[data-board-place="a1"]');
+    await expect(chosen).toHaveAttribute("data-selected");
+    await expect(plain).not.toHaveAttribute("data-selected");
+
+    await step("the copy of a chosen card has the chosen edge", async () => {
+      await carry("a3", async (copy) => {
+        await expect(copy).toHaveAttribute("data-selected");
+        await expect(copy).toHaveClass("data-selected:depth-bevel-chosen");
+        // Drawn, not only named: its shadows are not those of a card that is not chosen.
+        await expect(getComputedStyle(copy).boxShadow).not.toBe(getComputedStyle(plain).boxShadow);
+      });
+    });
+
+    await step("the copy of a card that is not chosen has none", async () => {
+      await carry("a1", async (copy) => {
+        await expect(copy).not.toHaveAttribute("data-selected");
+        await expect(getComputedStyle(copy).boxShadow).toBe(getComputedStyle(plain).boxShadow);
+      });
+    });
+    await expect(changes).not.toHaveBeenCalled();
   },
 };
 
@@ -1409,6 +2041,29 @@ export const LookColumns: Story = {
       a={["Ruhig", { columns: "plain" }]}
       b={["Getönt", { columns: "tinted" }]}
     />
+  ),
+};
+
+/**
+ * A board in a card, both looks of its columns: each column keeps its well, quiet or tinted, in
+ * front of the card's own surface.
+ */
+export const BoardInACard: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1640 } } },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {(
+        [
+          ["Ruhig", "plain"],
+          ["Getönt", "tinted"],
+        ] as const
+      ).map(([name, columns]) => (
+        <Card key={columns} className="gap-3 p-6">
+          <p className="text-sm font-medium text-fg-muted">{name}</p>
+          <Demo label={`Aufträge, ${name.toLowerCase()}`} views={threeColumns} look={{ columns }} />
+        </Card>
+      ))}
+    </div>
   ),
 };
 

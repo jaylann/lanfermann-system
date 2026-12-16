@@ -70,8 +70,9 @@ function keyBeside(key: HTMLElement) {
  * a `Badge`, which is flat.
  *
  * Give it `onRemove` and it carries a key that takes it away. Put the chips of a row into a
- * `ChipGroup`: there a chip that leaves fades while the row closes its place, one that joins
- * opens its place first, and the keyboard focus goes to the chip beside the one that left.
+ * `ChipGroup`: there a chip that leaves fades where it stood while the chips after it glide
+ * into its place, one that joins takes its place at once and seats in, and the keyboard focus
+ * goes to the chip beside the one that left.
  */
 export function Chip({
   icon,

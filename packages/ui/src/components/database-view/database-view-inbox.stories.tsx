@@ -65,6 +65,7 @@ const PROPERTIES: DatabaseProperty[] = [
   SOURCE,
   { id: "betreff", label: "Betreff", type: "text", readOnly: true },
   { id: "eingang", label: "Eingang", type: "date", readOnly: true },
+  { id: "fotos", label: "Fotos", type: "number", readOnly: true },
 ];
 
 const VIEWS: DatabaseViewConfig[] = [
@@ -92,6 +93,9 @@ const VIEWS: DatabaseViewConfig[] = [
   },
 ];
 
+/** How many photos came with a message: a figure, the narrowest column. */
+const PHOTOS: Record<string, number> = { m2: 2, m3: 6, m6: 1, m7: 3 };
+
 const message = (
   id: string,
   title: string,
@@ -103,7 +107,7 @@ const message = (
   id,
   title,
   unread,
-  values: { quelle: source, betreff: subject, eingang: date },
+  values: { quelle: source, betreff: subject, eingang: date, fotos: PHOTOS[id] ?? null },
 });
 
 const MESSAGES: DatabaseItem[] = [
@@ -131,6 +135,8 @@ type InboxProps = {
   docked?: boolean;
   /** Other messages than the joinery's. */
   records?: DatabaseItem[];
+  /** Other views than the inbox's three. */
+  views?: DatabaseViewConfig[];
 };
 
 /** The page: it keeps the messages, marks them read or unread and archives them. */
@@ -140,6 +146,7 @@ function Inbox({
   menuOn,
   docked = false,
   records = MESSAGES,
+  views = VIEWS,
 }: InboxProps) {
   const [items, setItems] = useState(records);
   const mark = (ids: string[], unread: boolean) =>
@@ -196,7 +203,7 @@ function Inbox({
       properties={PROPERTIES}
       items={items}
       onItemsChange={(next) => setItems(next)}
-      views={VIEWS}
+      views={views}
       defaultView={view}
       defaultSelected={defaultSelected}
       can={{ create: false, rename: false, duplicate: false, reorder: false }}
@@ -233,19 +240,41 @@ function Inbox({
   );
 }
 
+const ROW = '[data-selection-item="m2"]';
+
 /**
  * Unread messages: the title in medium weight after a dot in the accent; read ones in regular
- * weight, the dot's place kept. Under the pointer a row shows its quick keys before ⋯; the last
- * one, which is kept, has one key only, and its ⋯ stands where every other row's does.
+ * weight, the dot's place kept. Under the pointer or the keyboard's focus a row's quick keys
+ * come before ⋯, over its date, which fades out under them; the last row, which is kept, has
+ * one key only, and its ⋯ stands where every other row's does.
  */
 export const List: Story = {
-  parameters: { visual: { target: '[data-selection-item="m2"]' } },
+  parameters: {
+    visual: {
+      target: ROW,
+      // The keys and the date's fade come as one, on `snap`.
+      motion: [{ name: "keys", hover: ROW, frames: 8 }],
+    },
+  },
   render: () => <Inbox />,
 };
 
-/** Two unread messages chosen: the dot stays beside the checkbox that took the symbol's place. */
+/**
+ * Two unread messages chosen: the dot stays beside the checkbox that took the symbol's place. A
+ * chosen row's keys lie over its date on the tint as on the page.
+ */
 export const Choosing: Story = {
+  parameters: { visual: { target: '[data-selection-item="m1"]' } },
   render: () => <Inbox defaultSelected={["m1", "m4"]} />,
+};
+
+/**
+ * In a narrow window the date's column leaves first: the keys lie over the subject's end, which
+ * fades under them as the date did.
+ */
+export const ListNarrow: Story = {
+  parameters: { visual: { viewport: { width: 640, height: 620 }, target: ROW } },
+  render: () => <Inbox />,
 };
 
 /** A row's menu: the page's actions with their letters, its own entries, then the view's. */
@@ -255,10 +284,11 @@ export const RowMenuOpen: Story = {
 
 /**
  * The same messages as a table: the dot before the title in its own place (the header's title
- * keeps it free), the quick keys before ⋯ in the last column, the menus as in the list.
+ * keeps it free), the quick keys before ⋯ over the date's column, whose rule stays, the menus as
+ * in the list.
  */
 export const Table: Story = {
-  parameters: { visual: { target: '[data-selection-item="m2"]' } },
+  parameters: { visual: { target: ROW } },
   render: () => <Inbox view="tabelle" />,
 };
 
@@ -273,10 +303,123 @@ export const Board: Story = {
   render: () => <Inbox view="quellen" />,
 };
 
+/** One view, laid out as a list or a table, that shows these properties. */
+const only = (type: "list" | "table", shown: string[]): DatabaseViewConfig[] => [
+  {
+    id: "eingang",
+    label: "Eingang",
+    type,
+    shown,
+    sort: { property: "eingang", direction: "desc" },
+  },
+];
+
+/**
+ * The photos' figure, the narrowest column, last: it keeps the keys' room (and their fade's), so
+ * they lie over it alone and „Öffnen“ at the title's end stays clear of them.
+ */
+export const NarrowLastColumn: Story = {
+  parameters: { visual: { target: ROW } },
+  render: () => <Inbox views={only("list", ["quelle", "fotos"])} />,
+};
+
+/** The same in a table: the subject's rule stays whole under the pointer. */
+export const TableNarrowLastColumn: Story = {
+  parameters: { visual: { target: ROW } },
+  render: () => <Inbox views={only("table", ["quelle", "betreff", "fotos"])} />,
+};
+
+/** No property shown: the keys lie over the title's cell, and „Öffnen“ stands clear of them. */
+export const TitleOnly: Story = {
+  parameters: { visual: { target: ROW } },
+  render: () => <Inbox views={only("list", [])} />,
+};
+
 const rowOf = (root: HTMLElement, id: string) => {
   const row = root.querySelector<HTMLElement>(`[data-selection-item="${id}"]`);
   if (!row) throw new Error(`No row for ${id}`);
   return row;
+};
+
+const partOf = (row: HTMLElement, selector: string) => {
+  const part = row.querySelector<HTMLElement>(selector);
+  if (!part) throw new Error(`No ${selector} in the row`);
+  return part;
+};
+/** The box of a row's title and values, which its quick keys lie over. */
+const bodyOf = (row: HTMLElement) => partOf(row, '[data-slot="database-view-row-body"]');
+const keysOf = (row: HTMLElement) => partOf(row, '[data-slot="database-view-row-actions"]');
+/** The row's last value: the date, at a desktop's width. */
+const lastCell = (row: HTMLElement) => partOf(row, '[data-slot="database-view-cell"]:last-child');
+const keysOut = (row: HTMLElement) =>
+  waitFor(async () => {
+    await expect(getComputedStyle(bodyOf(row)).getPropertyValue("--row-keys").trim()).toBe("1");
+    await expect(getComputedStyle(keysOf(row)).pointerEvents).toBe("auto");
+  });
+
+/**
+ * Takes Playwright's pointer off the rows, onto the search: it stays where the step or the story
+ * before left it, and its `:hover` would bring a row's keys that a test means the keyboard to.
+ */
+const pointerAway = async (root: HTMLElement) => {
+  if (!("__vitest_browser__" in globalThis)) return;
+  const { userEvent: mouse } = await import("vitest/browser");
+  await mouse.hover(within(root).getByRole("searchbox"));
+};
+
+/** Two senders whose names take two lines on a card: one unread, one read. */
+const LONG_NAMES = MESSAGES.map((item) =>
+  item.id === "m7"
+    ? { ...item, title: "Hausverwaltung Kern, Objekt Gartenstraße 12", unread: true }
+    : item.id === "m5"
+      ? { ...item, title: "Café Lindenblüte am Marktplatz in Prien" }
+      : item,
+);
+
+/**
+ * Unread and read cards side by side, a name on two lines in each kind: the dot stands in the
+ * title's line, on its first line's middle, so an unread title starts after it and a read one
+ * at the card's edge.
+ */
+export const BoardTwoLines: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 760 } } },
+  render: () => <Inbox view="quellen" records={LONG_NAMES} />,
+};
+
+/**
+ * As a test: an unread card's dot is on its title's first line's middle and 6px before the
+ * title, its name says „Ungelesen“ once, and a read card's title starts where the dot does.
+ */
+export const BoardUnreadPlace: Story = {
+  render: () => <Inbox view="quellen" records={LONG_NAMES} />,
+  play: async ({ canvas, canvasElement }) => {
+    const card = (id: string) => rowOf(canvasElement, id);
+    const box = (element: Element | null | undefined) => {
+      if (!element) throw new Error("missing part");
+      return element.getBoundingClientRect();
+    };
+    const unread = card("m7");
+    const read = card("m5");
+    const dot = box(unread.querySelector('[data-slot="database-view-unread"] > span'));
+    const title = unread.querySelector<HTMLElement>('[data-slot="database-view-title"]')!;
+    // A flex item is one box: its lines are counted by its line height.
+    const line = Number.parseFloat(getComputedStyle(title).lineHeight);
+    await expect(Math.round(box(title).height / line)).toBe(2);
+    const firstMiddle = box(title).top + line / 2;
+    await expect(Math.abs(dot.top + dot.height / 2 - firstMiddle)).toBeLessThan(1);
+    await expect(Math.abs(box(title).left - dot.right - 6)).toBeLessThanOrEqual(0.5);
+    // A read card has no dot, and its title starts at the card's edge, where the dot does.
+    await expect(read.querySelector('[data-slot="database-view-unread"]')).toBeNull();
+    const readTitle = box(read.querySelector('[data-slot="database-view-title"]'));
+    await expect(Math.abs(readTitle.left - dot.left)).toBeLessThanOrEqual(0.5);
+    // „Ungelesen“ is said once, in the card's name.
+    await expect(
+      canvas.getByRole("row", {
+        name: "Ungelesen, Hausverwaltung Kern, Objekt Gartenstraße 12",
+      }),
+    ).toBeVisible();
+    await expect(unread.textContent?.match(/Ungelesen/g) ?? []).toHaveLength(1);
+  },
 };
 
 /**
@@ -288,6 +431,38 @@ export const Keyboard: Story = {
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     acted.mockClear();
     const body = within(document.body);
+    await step("a row at rest hides its keys, and its date is whole", async () => {
+      await pointerAway(canvasElement);
+      const row = rowOf(canvasElement, "m4");
+      await expect(
+        getComputedStyle(within(row).getByRole("button", { name: "Archivieren" })).opacity,
+      ).toBe("0");
+      // Hidden, they take no press: what they cover stays pressable.
+      await expect(getComputedStyle(keysOf(row)).pointerEvents).toBe("none");
+      // The mask stays, opaque all over: `--row-keys` 0 leaves nothing under the keys.
+      await expect(getComputedStyle(bodyOf(row)).getPropertyValue("--row-keys").trim()).toBe("0");
+    });
+    await step("a point at a row's edge is that row's, not the next one's", async () => {
+      const m1 = rowOf(canvasElement, "m1");
+      const m2 = rowOf(canvasElement, "m2");
+      const above = m1.getBoundingClientRect();
+      const below = m2.getBoundingClientRect();
+      // The next row's body reaches over this row's last few px (`--row-bleed`).
+      await expect(bodyOf(m2).getBoundingClientRect().top).toBeLessThan(above.bottom - 4);
+      const rowAt = (x: number, y: number) =>
+        document.elementFromPoint(x, y)?.closest("[data-selection-item]");
+      for (const x of [above.left + 12, above.left + above.width / 2, above.right - 12]) {
+        await expect(rowAt(x, above.bottom - 2)).toBe(m1);
+        await expect(rowAt(x, above.bottom - 4)).toBe(m1);
+        await expect(rowAt(x, below.top + 2)).toBe(m2);
+      }
+      // And the box still holds what a cell draws past its edge: the mark's rim and shadow.
+      const mark = partOf(m2, '[data-slot="database-view-mark-toggle"]').getBoundingClientRect();
+      const box = bodyOf(m2).getBoundingClientRect();
+      await expect(box.left).toBeLessThanOrEqual(mark.left - 4);
+      await expect(box.top).toBeLessThanOrEqual(mark.top - 4);
+      await expect(box.bottom).toBeGreaterThanOrEqual(mark.bottom + 4);
+    });
     await step("an unread row says so before its name", async () => {
       await expect(canvas.getByRole("row", { name: "Ungelesen, Maria Huber" })).toBeVisible();
       await expect(canvas.getByRole("row", { name: "Paul Brandt" })).toBeVisible();
@@ -363,25 +538,56 @@ export const Keyboard: Story = {
         await mouse.hover(row);
         const key = within(row).getByRole("button", { name: "Archivieren" });
         await waitFor(() => expect(getComputedStyle(key).opacity).toBe("1"));
+      } else {
+        row.focus();
       }
+      await keysOut(row);
       await userEvent.click(within(row).getByRole("button", { name: "Als gelesen markieren" }));
       await expect(acted).toHaveBeenLastCalledWith("read", ["m2"]);
       await waitFor(() => expect(rowOf(canvasElement, "m2")).not.toHaveAttribute("data-unread"));
     });
-    await step("the keyboard's focus on a row shows its keys, out of the Tab order", async () => {
+    await step("the keyboard's focus on a row lays its keys over the date", async () => {
+      await pointerAway(canvasElement);
       const row = rowOf(canvasElement, "m1");
       row.focus();
-      await userEvent.keyboard("{ArrowDown}");
       const next = rowOf(canvasElement, "m2");
+      const date = lastCell(next);
+      const before = date.getBoundingClientRect().left;
+      await userEvent.keyboard("{ArrowDown}");
       await expect(next).toHaveFocus();
       const key = within(next).getByRole("button", { name: "Archivieren" });
       await waitFor(() => expect(getComputedStyle(key).opacity).toBe("1"));
-      await expect(key).toHaveAttribute("tabindex", "-1");
       await waitFor(() =>
         expect(
           getComputedStyle(within(next).getByRole("button", { name: "Weitere Aktionen" })).opacity,
         ).toBe("1"),
       );
+      // Over the date, which stays where it stood, and fades out under them.
+      await expect(keysOf(next).getBoundingClientRect().left).toBeLessThan(
+        date.getBoundingClientRect().right,
+      );
+      await expect(date.getBoundingClientRect().left).toBe(before);
+      await waitFor(() => expect(getComputedStyle(bodyOf(next)).maskImage).toMatch(/gradient/));
+      await keysOut(next);
+    });
+    await step("Tab goes past the keys", async () => {
+      const key = within(rowOf(canvasElement, "m2")).getByRole("button", { name: "Archivieren" });
+      await expect(key).toHaveAttribute("tabindex", "-1");
+      await userEvent.tab();
+      await expect(document.activeElement).not.toBe(key);
+      await expect(
+        document.activeElement?.closest('[data-slot="database-view-row-actions"]'),
+      ).toBeNull();
+    });
+    await step("the row's ⋯ menu holds its keys out while it is open", async () => {
+      const row = rowOf(canvasElement, "m6");
+      await userEvent.click(within(row).getByRole("button", { name: "Weitere Aktionen" }));
+      await body.findByRole("menu");
+      await waitFor(() =>
+        expect(getComputedStyle(bodyOf(row)).getPropertyValue("--row-keys").trim()).toBe("1"),
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("menu")).toBeNull());
     });
     await step("a letter leaves out chosen records the search hides", async () => {
       acted.mockClear();
@@ -396,6 +602,29 @@ export const Keyboard: Story = {
       rowOf(canvasElement, "m1").focus();
       await userEvent.keyboard("u");
       await expect(acted).toHaveBeenLastCalledWith("read", ["m1"]);
+    });
+  },
+};
+
+/**
+ * As a test: one narrow column (the photos' figure) at a desktop's width. The keys and their fade
+ * lie over its cell alone, never over the title's, where „Öffnen“ stands.
+ */
+export const KeysRoom: Story = {
+  render: () => <Inbox views={only("list", ["fotos"])} />,
+  play: async ({ canvasElement, step }) => {
+    await step("the keys and their fade stay on the figure's cell", async () => {
+      await pointerAway(canvasElement);
+      const row = rowOf(canvasElement, "m2");
+      row.focus();
+      await keysOut(row);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const fade = parseFloat(getComputedStyle(row).getPropertyValue("--row-keys-fade")) * rem;
+      const reach = keysOf(row).getBoundingClientRect().left - fade;
+      await expect(reach).toBeGreaterThanOrEqual(lastCell(row).getBoundingClientRect().left - 0.5);
+      const open = partOf(row, '[data-slot="database-view-open"]').getBoundingClientRect();
+      await expect(open.width).toBeGreaterThan(0);
+      await expect(open.right).toBeLessThanOrEqual(reach + 0.5);
     });
   },
 };
@@ -469,10 +698,24 @@ export const TableKeyboard: Story = {
           .getBoundingClientRect().left;
       await expect(Math.abs(more("m1") - more("m7"))).toBeLessThanOrEqual(0.5);
     });
+    await step("the keyboard's focus lays the keys over the date's column", async () => {
+      await pointerAway(canvasElement);
+      const row = rowOf(canvasElement, "m1");
+      // Tab first, so the focus put on the row is the keyboard's.
+      await userEvent.tab();
+      row.focus();
+      await keysOut(row);
+      await expect(keysOf(row).getBoundingClientRect().left).toBeLessThan(
+        lastCell(row).getBoundingClientRect().right,
+      );
+      await expect(getComputedStyle(bodyOf(row)).maskImage).toMatch(/gradient/);
+    });
     await step("u on a focused row marks it, a quick key acts on its row", async () => {
       rowOf(canvasElement, "m6").focus();
       await userEvent.keyboard("u");
       await expect(acted).toHaveBeenLastCalledWith("unread", ["m6"]);
+      rowOf(canvasElement, "m2").focus();
+      await keysOut(rowOf(canvasElement, "m2"));
       await userEvent.click(
         within(rowOf(canvasElement, "m2")).getByRole("button", { name: "Als gelesen markieren" }),
       );

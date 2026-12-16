@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -197,6 +197,8 @@ const pairs: [string, string, number][] = [
   ["text", "tint", TEXT],
   ["text-body", "tint", TEXT],
   ["text-muted", "tint", TEXT],
+  // The accent symbol of an `IconTile tone="accent"` on its wash: decoration, a mark.
+  ["accent", "tint", MARK],
   ["on-accent", "accent", TEXT],
   ["on-accent", "accent-hover", TEXT],
   ["on-accent", "accent-pressed", TEXT],
@@ -219,11 +221,18 @@ const pairs: [string, string, number][] = [
     [status, "ground", TEXT],
     [status, "surface", TEXT],
     [status, `${status}-soft`, TEXT],
+    // An alert's and a banner's title and sentence stand on the wash; their close key's glyph
+    // is muted, a mark.
+    ["text", `${status}-soft`, TEXT],
+    ["text-body", `${status}-soft`, TEXT],
+    ["text-muted", `${status}-soft`, MARK],
     [`on-${status}`, `${status}-solid`, TEXT],
   ]),
   // A destructive row of a menu: the danger text on the sheet it lies on. Highlighted, it stands
   // on its wash, which the loop above already holds.
   ["danger", "sheet", TEXT],
+  // Its keys: the danger text on the raised face of each cap (`Kbd`).
+  ["danger", "raised", TEXT],
   // Code: each syntax colour on each face of a block and on each line wash. Line numbers are
   // the muted text on the block's face; the signs of a diff are the status text on its wash.
   ...codeRoles.flatMap((role) =>
@@ -318,6 +327,32 @@ describe("ground tokens", () => {
     expect(blocks).toBeGreaterThan(12);
   });
 
+  // The `--color-*` aliases live in `@theme inline`: Tailwind writes their values into its own
+  // classes (`bg-ground`), where they follow the scope. Read by hand (`var(--color-ground)` in an
+  // arbitrary value, a style or a stylesheet, or `bg-(--color-ground)`), an alias is the value
+  // resolved on `:root`, so a `<Ground mode="dark">` on a light page keeps the light colour.
+  // A hand-written read takes the ground's token instead: `var(--lf-ground)`.
+  it("no source reads a --color-* alias by hand", () => {
+    // The library and the workshop's own stories: a page copies its colours from either.
+    const roots = [new URL("../", import.meta.url), new URL("../../stories/", import.meta.url)];
+    const files = roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file))
+        .map((file) => new URL(file, root)),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    const reads = files.flatMap((file) => {
+      const text = readFileSync(file, "utf8");
+      if (!text.includes("(--color-")) return [];
+      return text
+        .split("\n")
+        .flatMap((line, index) =>
+          line.includes("(--color-") ? [`${file.pathname}:${index + 1}`] : [],
+        );
+    });
+    expect(reads).toEqual([]);
+  });
+
   // A highlighted destructive row of a menu: the usual highlight lies over the danger wash, so
   // the face its words stand on is the two mixed (`dangerRow` in menu.tsx).
   it.each([...byScope.keys()])("a highlighted danger row reads on %s", (scope) => {
@@ -334,6 +369,29 @@ describe("ground tokens", () => {
       .map((channel) => channel.toString(16).padStart(2, "0"))
       .join("");
     expect(contrast(tokens.get("--lf-danger")!, `#${face}`)).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  // A chosen watermark card (`choiceCardWatermark`): its words stand on the surface under a wash
+  // of the accent (8%). They do not stand on the symbol: over a stroke of it, quiet text is
+  // below 4.5:1 on Paper and Indigo at any strength worth drawing (3.7:1 and 3:1 at 0.22), so
+  // the sentence ends before the symbol's corner (`ChoiceCardBody`).
+  it.each([...byScope.keys()])("a chosen watermark card reads on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const accent = resolve(tokens, "--lf-accent")!;
+    const over = (top: string, base: string, alpha: number) => {
+      const [a, b] = [Number.parseInt(top.slice(1), 16), Number.parseInt(base.slice(1), 16)];
+      return `#${[16, 8, 0]
+        .map((shift) =>
+          Math.round(((a >> shift) & 255) * alpha + ((b >> shift) & 255) * (1 - alpha)),
+        )
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")}`;
+    };
+    const wash = over(accent, resolve(tokens, "--lf-surface")!, 0.08);
+    for (const text of ["--lf-text", "--lf-text-muted"]) {
+      const colour = resolve(tokens, text)!;
+      expect(contrast(colour, wash), `${text} on the wash`).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 
   // A value written in a `HeatGrid` cell stands on a step of the heat scale: the hue (series 1,
@@ -354,6 +412,43 @@ describe("ground tokens", () => {
       const face = mixOklab(hue, base, (STEP_MIX[step] ?? 0) / 100);
       expect(contrast(on!, face)).toBeGreaterThanOrEqual(TEXT);
     });
+  });
+
+  // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`.
+  // It reads at 3:1 (WCAG exempts disabled controls; Justin, 2026-12-15) on the trough and in
+  // the thumb (`raised`), where a chosen disabled segment rests and every one the thumb passes is
+  // drawn again. On the trough it is no darker than a segment's label at rest (the muted text),
+  // or it would stand out from the segments that can be chosen. This pair alone has the lower
+  // floor.
+  const segmentSource = readFileSync(
+    new URL("../components/segmented-control/segmented-control.tsx", import.meta.url),
+    "utf8",
+  );
+  it("draws a disabled segment from the text colour and the fade", () => {
+    expect(segmentSource).toContain("group-data-disabled:text-fg ");
+    expect(segmentSource).toContain("group-data-disabled:opacity-(--lf-segment-fade)");
+  });
+  it.each([...byScope.keys()])("a disabled segment's label reads at 3:1 on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const fade = Number(tokens.get("--lf-segment-fade"));
+    expect(fade).toBeGreaterThan(0);
+    expect(fade).toBeLessThan(1);
+    const [text, muted, trough, thumb] = [
+      resolve(tokens, "--lf-text")!,
+      resolve(tokens, "--lf-text-muted")!,
+      tokens.get("--lf-trough")!,
+      resolve(tokens, "--lf-raised")!,
+    ];
+    const channels = (hex: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    const fadedOn = (below: string) =>
+      `#${channels(text)
+        .map((channel, index) => Math.round(channel * fade + channels(below)[index]! * (1 - fade)))
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")}`;
+    expect(contrast(fadedOn(trough), trough), "on the trough").toBeGreaterThanOrEqual(MARK);
+    expect(contrast(fadedOn(thumb), thumb), "in the thumb").toBeGreaterThanOrEqual(MARK);
+    expect(contrast(fadedOn(trough), trough)).toBeLessThanOrEqual(contrast(muted, trough));
   });
 
   // An option given no colour, or grey, keeps its word in the body text: no colour still reads

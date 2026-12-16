@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { movesBetween } from "./glide";
+import { laidWidth, movesBetween, placesChange } from "./glide";
 
 const at = (entries: [string, number, number][]) =>
   new Map(entries.map(([key, x, y]) => [key, { x, y }]));
@@ -51,5 +51,53 @@ describe("movesBetween", () => {
     expect(movesBetween(at([["a", 0, 0.5]]), at([["a", 0, 0]]))).toEqual([
       { key: "a", x: 0, y: 0.5 },
     ]);
+  });
+});
+
+describe("placesChange", () => {
+  const place = (key: string, leaving = false) => ({ item: key, key, leaving, joining: false });
+
+  it("is the order of the places", () => {
+    expect(placesChange([place("a"), place("b")])).toBe("a\nb");
+  });
+
+  it("sees a place that starts to leave only where leaving parts free their place", () => {
+    const staying = [place("a"), place("b"), place("c")];
+    const leaving = [place("a"), place("b", true), place("c")];
+    // A grid holds the place while it fades: nothing glides until it has gone.
+    expect(placesChange(leaving)).toBe(placesChange(staying));
+    // A row of chips frees it at once: the rest glide the moment it starts to leave.
+    expect(placesChange(leaving, { leaving: true })).not.toBe(
+      placesChange(staying, { leaving: true }),
+    );
+  });
+
+  it("tells a key that leaves from a key that is named so", () => {
+    expect(placesChange([place("b", true)], { leaving: true })).not.toBe(
+      placesChange([place("-b")], { leaving: true }),
+    );
+  });
+});
+
+describe("laidWidth", () => {
+  const style = (width: string, boxSizing: string) => ({
+    width,
+    boxSizing,
+    paddingLeft: "10px",
+    paddingRight: "10.5px",
+    borderLeftWidth: "1px",
+    borderRightWidth: "0.8px",
+  });
+
+  it("is the computed width of a border box, to the fraction", () => {
+    expect(laidWidth(style("873.25px", "border-box"))).toBe(873.25);
+  });
+
+  it("adds padding and borders to the width of a content box", () => {
+    expect(laidWidth(style("873.25px", "content-box"))).toBeCloseTo(895.55);
+  });
+
+  it("is not a number where the box has no width", () => {
+    expect(laidWidth(style("auto", "border-box"))).toBeNaN();
   });
 });

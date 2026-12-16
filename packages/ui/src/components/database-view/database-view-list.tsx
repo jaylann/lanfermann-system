@@ -10,7 +10,14 @@ import {
   TableIcon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
-import { type KeyboardEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/button/button";
 import {
@@ -40,6 +47,13 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import {
+  ColumnResize,
+  ColumnSpan,
+  columnTrack,
+  columnTrackVar,
+  columnWidthVar,
+} from "./database-view-column-resize";
+import {
   movesBetweenGroups,
   ordersByHand,
   placeKey,
@@ -47,10 +61,13 @@ import {
 } from "./database-view-context";
 import { ItemMenuEntries } from "./item-menu";
 import {
+  clampWidth,
+  type DatabaseColumnType,
   type DatabaseSection,
   hideProperty,
   holdsSeveral,
   type KeyStep,
+  minColumnWidth,
   placeAt,
   shownProperties,
   stepTarget,
@@ -70,8 +87,8 @@ import {
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
-import { RowActionKeys } from "./row-actions";
-import type { DatabaseItem, DatabaseProperty } from "./types";
+import { quickActions, RowActionKeys } from "./row-actions";
+import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -106,6 +123,26 @@ const tableHides = [
 const hideAt = (index: number, table: boolean) => {
   const steps = table ? tableHides : narrowHides;
   return steps[Math.min(index, steps.length - 1)] ?? "";
+};
+
+/**
+ * Where a row has quick keys, its last shown cell keeps their room (`--row-keys-room`, the keys
+ * and their fade, `row-keys.css`), so they lie over that cell alone: a narrow last column (a
+ * tick, a figure) widens rather than let them reach the column before, its rule or „Öffnen“.
+ * Always, not under the pointer only, so nothing moves when they come. Which cell is last
+ * follows the steps of `hideAt`: the last one, and one whose next cell leaves at a wider step.
+ */
+const roomBelow: Record<string, string> = {
+  "@max-2xs/list:hidden": "@max-2xs/list:[--row-cell-room:var(--row-keys-room,0px)]",
+  "@max-md/list:hidden": "@max-md/list:[--row-cell-room:var(--row-keys-room,0px)]",
+  "@max-2xl/list:hidden": "@max-2xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
+  "@max-4xl/list:hidden": "@max-4xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
+  "@max-6xl/list:hidden": "@max-6xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
+};
+const keysRoomAt = (index: number, count: number, table: boolean) => {
+  if (index === count - 1) return "[--row-cell-room:var(--row-keys-room,0px)]";
+  const next = hideAt(index + 1, table);
+  return next === hideAt(index, table) ? "" : (roomBelow[next] ?? "");
 };
 
 /** Every part of the list lines up on the list's own columns: the title, each property, the key. */
@@ -160,6 +197,39 @@ function tableColumn(property: DatabaseProperty): string {
       return never;
     }
   }
+}
+
+/**
+ * A table's columns: the title's, each shown property's, and the rows' keys'. Each column's
+ * track is a property of the table with its automatic track as the fallback, so a column
+ * someone has set a width for (the view's `widths`) takes that, and a pull on a column's edge
+ * can write one on every move (`database-view-column-resize.tsx`). A set width is the most a
+ * column takes: the table still never grows wider than its box.
+ */
+function tableStyle(
+  shown: readonly DatabaseProperty[],
+  widths: DatabaseViewConfig["widths"],
+): CSSProperties {
+  const columns: { id: string; type: DatabaseColumnType; automatic: string }[] = [
+    { id: "title", type: "title", automatic: TABLE_TITLE },
+    ...shown.map((property) => ({
+      id: property.id,
+      type: property.type,
+      automatic: tableColumn(property),
+    })),
+  ];
+  const set: Record<string, string> = {};
+  columns.forEach(({ id, type }, index) => {
+    const kept = widths?.[id];
+    if (kept === undefined) return;
+    const width = clampWidth(type, kept);
+    set[columnTrackVar(index)] = columnTrack(type, width);
+    set[columnWidthVar(index)] = `${width}px`;
+  });
+  const tracks = columns.map(
+    ({ automatic }, index) => `var(${columnTrackVar(index)},${automatic})`,
+  );
+  return { ...set, gridTemplateColumns: `${tracks.join(" ")} auto` };
 }
 
 export type DatabaseViewListProps = { className?: string };
@@ -388,11 +458,14 @@ function RecordRows({
         table && "justify-start",
         className,
       )}
-      style={{
-        gridTemplateColumns: table
-          ? `${TABLE_TITLE} ${shown.map(tableColumn).join(" ")} auto`
-          : `minmax(0,1fr) repeat(${shown.length}, auto) auto`,
-      }}
+      style={
+        table
+          ? tableStyle(shown, view.widths)
+          : {
+              // Not `repeat(0, auto)`, which is no template at all: ⋯ then fell to a line of its own.
+              gridTemplateColumns: `minmax(0,1fr) ${"auto ".repeat(shown.length)}auto`,
+            }
+      }
     >
       {groups.map((section, index) => (
         <ListGroup
@@ -681,10 +754,12 @@ type ListRowProps = {
 
 /**
  * A row: its mark, its title, its properties in the list's columns, its menu. Each is a cell of
- * its own, so a table's column header names the cells under it.
+ * its own, so a table's column header names the cells under it. The title and the properties
+ * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
 function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowProps) {
-  const { editing, setEditing, commit, open, can } = useDatabaseView("DatabaseViewList");
+  const { editing, setEditing, commit, open, can, rowActions } =
+    useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const { item } = place.item;
@@ -696,6 +771,9 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
   const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
+  const quick = quickActions(rowActions(item));
+  // None while the title is renamed: the field's end and its caret could stand under them.
+  const keys = quick.length > 0 && !renaming;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -749,123 +827,156 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
         )}
       >
+        {/* The title's and the properties' columns: what the quick keys lie over at its end
+            fades out under them (`row-keys.css`). */}
         <div
-          role="gridcell"
-          className={cn(
-            "flex min-w-0 items-center gap-2.5",
-            table ? cn(tableRule, "px-2") : "py-1",
-          )}
+          data-slot="database-view-row-body"
+          data-quick={keys ? "" : undefined}
+          style={keys ? ({ "--row-quick": quick.length } as CSSProperties) : undefined}
+          className="col-[1/-2] grid grid-cols-subgrid items-center self-stretch"
         >
-          <UnreadMark unread={unread} />
-          <ItemMark icon={item.icon} scope="row" />
-          {renaming ? (
-            <EditableName
-              value={item.title}
-              editing
-              select="all"
-              label={words.title}
-              lang={item.titleLang}
-              onEditingChange={(next) => {
-                if (!next) setEditing(null);
-              }}
-              onRename={(title) => {
-                commit({ type: "update", ids: [item.id], patch: { title } });
-                return undefined;
-              }}
-              className="min-w-0 flex-1 text-control text-fg"
-            />
-          ) : (
-            <>
-              <UnreadWord unread={unread} id={unreadId} />
-              <span
-                id={titleId}
-                data-slot="database-view-title"
-                lang={titleLangOf(item)}
-                className={cn(
-                  // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
-                  "min-w-0 flex-1 truncate text-control",
-                  item.title ? "text-fg" : "text-fg-muted",
-                  unread && "font-medium",
-                )}
-              >
-                {item.title || words.untitled}
-              </span>
-            </>
-          )}
-          {open && !renaming && (
-            <button
-              type="button"
-              data-slot="database-view-open"
-              // For the pointer only: Enter on the row opens it. As a Tab stop it would show
-              // when the row has the focus and vanish as soon as Tab left the row for it,
-              // dropping the focus on the page.
-              tabIndex={-1}
-              onClick={() => open(item.id)}
-              className={cn(
-                "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
-                // At the title cell's end edge, so it has the same x in every row (and in any
-                // layout that reuses this cell). Under the pointer or the keyboard's focus only,
-                // and out of the way until then: the title has the whole cell.
-                "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
-                "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-              )}
-            >
-              <Icon icon={SidebarRight01Icon} size={12} />
-              {words.open}
-            </button>
-          )}
-        </div>
-        {shown.map((property, index) => (
           <div
-            key={property.id}
             role="gridcell"
-            data-slot="database-view-cell"
             className={cn(
-              "flex min-w-0 items-center",
-              table ? tableCell : "max-w-56 ps-4",
-              // In a narrow table (a phone's, two columns at most) a column that takes the cut
-              // keeps 6rem, so a short chip stays whole beside a title that would take it all.
-              table && tableColumn(property) !== "max-content" && "@max-2xl/list:min-w-24",
-              // A list puts a figure at its column's end; a table starts every value at the left,
-              // as its column's name does (Notion's).
-              !table && property.type === "number" && "justify-end",
-              hideAt(index, table),
+              "flex min-w-0 items-center gap-2.5",
+              table ? cn(tableRule, "px-2") : "py-1",
             )}
           >
-            <PropertyEditor
-              item={item}
-              property={property}
-              place="row"
-              // A tick has no key around it: 4px more puts it where its column's name starts.
-              className={table && property.type === "checkbox" ? "px-1" : undefined}
-            />
+            <UnreadMark unread={unread} />
+            <ItemMark icon={item.icon} scope="row" />
+            {renaming ? (
+              <EditableName
+                value={item.title}
+                editing
+                select="all"
+                label={words.title}
+                lang={item.titleLang}
+                onEditingChange={(next) => {
+                  if (!next) setEditing(null);
+                }}
+                onRename={(title) => {
+                  commit({ type: "update", ids: [item.id], patch: { title } });
+                  return undefined;
+                }}
+                className="min-w-0 flex-1 text-control text-fg"
+              />
+            ) : (
+              <>
+                <UnreadWord unread={unread} id={unreadId} />
+                <span
+                  id={titleId}
+                  data-slot="database-view-title"
+                  lang={titleLangOf(item)}
+                  className={cn(
+                    // It takes the rest of the cell, so „Öffnen“ after it stands at the cell's end.
+                    "min-w-0 flex-1 truncate text-control",
+                    item.title ? "text-fg" : "text-fg-muted",
+                    unread && "font-medium",
+                  )}
+                >
+                  {item.title || words.untitled}
+                </span>
+              </>
+            )}
+            {open && !renaming && (
+              <button
+                type="button"
+                data-slot="database-view-open"
+                // For the pointer only: Enter on the row opens it. As a Tab stop it would show
+                // when the row has the focus and vanish as soon as Tab left the row for it,
+                // dropping the focus on the page.
+                tabIndex={-1}
+                onClick={() => open(item.id)}
+                className={cn(
+                  "touch-target relative inline-flex h-6 shrink-0 items-center gap-1 rounded-sm bg-raised depth-plug px-1.5 text-xs font-medium text-fg-body",
+                  // At the title cell's end edge, so it has the same x in every row (and in any
+                  // layout that reuses this cell). Under the pointer or the keyboard's focus only,
+                  // and out of the way until then: the title has the whole cell.
+                  "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
+                  "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                  // Where the title's cell is the last before ⋯ (no property shown, or all hidden
+                  // below 18rem, as `narrowHides` hides the first), the quick keys lie over its
+                  // end: „Öffnen“ stands clear of them and their fade.
+                  keys &&
+                    (shown.length === 0
+                      ? "me-(--row-keys-clear)"
+                      : "@max-2xs/list:me-(--row-keys-clear)"),
+                )}
+              >
+                <Icon icon={SidebarRight01Icon} size={12} />
+                {words.open}
+              </button>
+            )}
           </div>
-        ))}
-        {/* At the end: the ⋯ key has one x in every row, however many keys stand before it. */}
+          {shown.map((property, index) => (
+            <div
+              key={property.id}
+              role="gridcell"
+              data-slot="database-view-cell"
+              className={cn(
+                // At least its `--row-cell-min` and its `--row-cell-room`, else nothing.
+                "flex min-w-[max(var(--row-cell-min,0px),var(--row-cell-room,0px))] items-center",
+                table ? tableCell : "max-w-56 ps-4",
+                // In a narrow table (a phone's, two columns at most) a column that takes the cut
+                // keeps 6rem, so a short chip stays whole beside a title that would take it all.
+                table &&
+                  tableColumn(property) !== "max-content" &&
+                  "@max-2xl/list:[--row-cell-min:6rem]",
+                keys && keysRoomAt(index, shown.length, table),
+                // A list puts a figure at its column's end; a table starts every value at the left,
+                // as its column's name does (Notion's).
+                !table && property.type === "number" && "justify-end",
+                hideAt(index, table),
+              )}
+            >
+              <PropertyEditor
+                item={item}
+                property={property}
+                place="row"
+                // A tick has no key around it: 4px more puts it where its column's name starts.
+                className={table && property.type === "checkbox" ? "px-1" : undefined}
+              />
+            </div>
+          ))}
+        </div>
+        {/* At the end, in the last column: the ⋯ key has one x in every row. The quick keys
+            stand before it, over the body's end, and take no room of their own. */}
         {/* 2px apart: where their targets grow (a coarse pointer), each keeps its own press. */}
         <div
           role="gridcell"
-          className={cn("touch-row flex items-center justify-end gap-0.5", table ? "px-1" : "ps-2")}
+          data-slot="database-view-row-end"
+          className={cn(
+            "touch-row col-[-2/-1] flex items-center justify-end",
+            table ? "px-(--row-end-pad)" : "ps-(--row-end-pad)",
+          )}
         >
-          <RowActionKeys item={item} />
-          <Menu {...menu} {...nonModal}>
-            <MenuTrigger
-              render={
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  iconOnly
-                  aria-label={words.more}
-                  className={cn(rowKeyShown, "pointer-coarse:opacity-100")}
-                />
-              }
-            >
-              <Icon icon={MoreHorizontalIcon} size={16} />
-            </MenuTrigger>
-            <MenuContent align="end">
-              <ItemMenuEntries id={item.id} onRename={rename} />
-            </MenuContent>
-          </Menu>
+          {/* What the quick keys are placed from: they stand 2px before it. */}
+          <span data-slot="database-view-row-keys" className="relative flex">
+            <RowActionKeys item={item} actions={keys ? quick : []} />
+            <Menu {...menu} {...nonModal}>
+              <MenuTrigger
+                render={
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    aria-label={words.more}
+                    data-slot="database-view-row-more"
+                    // It also shows while a value's popup is open, and always on a touch screen.
+                    className={cn(
+                      rowKeyShown,
+                      "group-has-data-popup-open/row:opacity-100 pointer-coarse:opacity-100",
+                    )}
+                  />
+                }
+              >
+                <Icon icon={MoreHorizontalIcon} size={16} />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <ItemMenuEntries id={item.id} onRename={rename} />
+              </MenuContent>
+            </Menu>
+          </span>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
@@ -915,13 +1026,15 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         subgrid,
         "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-hairline",
         // The view's ground unless the page sets another (a header over a tinted region).
-        "bg-[var(--database-view-head,var(--color-ground))]",
+        "bg-[var(--database-view-head,var(--lf-ground))]",
         // On a touch screen each key is a finger high.
         "pointer-coarse:min-h-11",
       )}
     >
       <HeaderCell
         id="title"
+        index={0}
+        type="title"
         label={words.title}
         icon={titleIcon}
         defaultOpen={defaultOpen === "title"}
@@ -930,6 +1043,9 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         <HeaderCell
           key={property.id}
           id={property.id}
+          // The title's column is the first.
+          index={index + 1}
+          type={property.type}
           label={property.label}
           icon={propertyIcon(property)}
           defaultOpen={defaultOpen === property.id}
@@ -941,8 +1057,9 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
           className={hideAt(index, true)}
         />
       ))}
-      {/* Over the rows' menu keys: named for a screen reader, which counts the columns. */}
-      <div role="columnheader">
+      {/* Over the rows' menu keys, in the last column as theirs: named for a screen reader,
+          which counts the columns. */}
+      <div role="columnheader" className="col-[-2/-1]">
         <span className="sr-only">{words.actions}</span>
       </div>
     </div>
@@ -952,6 +1069,10 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
 type HeaderCellProps = {
   /** The property's id, or `title`. */
   id: string;
+  /** The column's place in the table, the title's being 0. */
+  index: number;
+  /** What the column holds: its property's type, or `title`. */
+  type: DatabaseColumnType;
   label: string;
   icon: IconSvgElement;
   defaultOpen: boolean;
@@ -963,8 +1084,18 @@ type HeaderCellProps = {
 /**
  * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
  * without `onHide`) puts its symbol where the rows' marks stand and its name over their titles.
+ * On its end edge stands the edge that sets the column's width (`ColumnResize`).
  */
-function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderCellProps) {
+function HeaderCell({
+  id,
+  index,
+  type,
+  label,
+  icon,
+  defaultOpen,
+  onHide,
+  className,
+}: HeaderCellProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -973,8 +1104,17 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
   return (
     <div
       role="columnheader"
+      // Named by its column alone: the edge inside it has a name of its own, which is not the
+      // column's.
+      aria-label={label}
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
-      className={cn("flex min-w-0", tableRule, className)}
+      // One cell that holds the key and, under it, what asks for a set width (`ColumnSpan`).
+      className={cn("relative grid min-w-0 grid-cols-[minmax(0,1fr)]", tableRule, className)}
+      // A property's column with a width keeps its type's least where the table runs out of
+      // room. The title's least is its track's own (45% of a narrow table).
+      style={
+        title || view.widths?.[id] === undefined ? undefined : { minWidth: minColumnWidth(type) }
+      }
     >
       <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger
@@ -983,7 +1123,7 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
               type="button"
               data-slot="database-view-header-key"
               className={cn(
-                "flex min-w-0 flex-1 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
+                "col-start-1 row-start-1 flex min-w-0 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
                 // On the cells' padding: the name starts where the values do.
                 title ? "gap-2.5 px-2" : "gap-1.5 px-3",
                 "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
@@ -1036,6 +1176,8 @@ function HeaderCell({ id, label, icon, defaultOpen, onHide, className }: HeaderC
           )}
         </MenuContent>
       </Menu>
+      {!title && <ColumnSpan index={index} />}
+      <ColumnResize id={id} index={index} type={type} label={label} />
     </div>
   );
 }

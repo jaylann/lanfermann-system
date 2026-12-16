@@ -11,11 +11,23 @@
  *
  * A key is whatever carries `data-group-key` (a `Button` or a `SelectTrigger` inside a group),
  * and it must be a child of the fitting: the corners are inherited from it.
+ *
+ * A field between keys (`data-group-field`, an `InputGroup` in a `DateRangeField` with `steps`)
+ * is a segment of the same face: it has no edge of its own either, and a seam divides it from
+ * the key before it as it divides two keys. The key after it draws its own seam.
+ *
+ * Every rule here asks what comes before or after among all siblings (`~`), never what stands
+ * right beside (`+`, `:first-child`, `:last-child`): a popup's trigger gets hidden siblings
+ * while its popup is open (Base UI's focus guards), and a rule that counted them would move a
+ * seam or a margin as the popup opens (#303).
  */
 @layer components {
   [data-group-key] {
     border: 0 solid var(--d-edge, var(--depth-surface-edge));
     border-radius: 0;
+  }
+  [data-group-field] {
+    border: 0 solid var(--depth-surface-edge);
   }
 
   /* The keys carry no tone of their own (the fitting does), so a seam in the key's or the ask's
@@ -42,9 +54,8 @@
     }
   }
 
-  /* A field between keys (an InputGroup) draws its own edge: the key after it has no seam. */
-  :not([data-orientation="vertical"]) > [data-group-field] + [data-group-key] {
-    border-inline-start-width: 0;
+  :not([data-orientation="vertical"]) > [data-group-field]:is([data-group-key] ~ *) {
+    border-inline-start-width: 1px;
   }
 
   /* One over the other. */
@@ -62,9 +73,14 @@
     }
   }
 
+  [data-orientation="vertical"] > [data-group-field]:is([data-group-key] ~ *) {
+    border-block-start-width: 1px;
+  }
+
   /* Forced colours drop the face and the washes: the seams stay as lines. */
   @media (forced-colors: active) {
-    [data-group-key] {
+    [data-group-key],
+    [data-group-field] {
       border-color: ButtonBorder;
     }
   }

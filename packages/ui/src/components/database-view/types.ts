@@ -154,10 +154,11 @@ export type DatabaseItem = {
 
 /**
  * Something a page lets people do to a record, beside what the view itself offers: „Archivieren“,
- * „Als gelesen markieren“. Given as data, so the view can draw it where it fits: a key at the
- * row's end under the pointer (`quick`), an entry at the top of the record's menus (always,
- * so a touch screen, where nothing is under a pointer, and several chosen records reach it as
- * well), and a letter on the keyboard (`shortcut`).
+ * „Als gelesen markieren“. Given as data, so the view can draw it where it fits: a key before
+ * the row's ⋯ under the pointer or the keyboard's focus (`quick`), laid over the row's last
+ * value (the date), which fades out under it, an entry at the top of the record's menus
+ * (always, so a touch screen, where nothing is under a pointer, and several chosen records reach
+ * it as well), and a letter on the keyboard (`shortcut`).
  */
 export type DatabaseRowAction = {
   /** Tells the actions of a record apart; stable from render to render. */
@@ -184,8 +185,9 @@ export type DatabaseRowAction = {
    */
   shortcut?: string;
   /**
-   * `false` keeps it out of the row's end, in its menus and on its letter only: for what is
-   * done seldom. One or two keys at most stand there.
+   * `false` keeps it off the row, in its menus and on its letter only: for what is done seldom.
+   * One or two keys at most stand there: they cover the end of the row's last value while they
+   * show, and what they cover cannot be pressed then.
    */
   quick?: boolean;
 };
@@ -258,6 +260,15 @@ export type DatabaseViewConfig = {
   filters?: readonly DatabaseFilter[];
   /** Groups that are not shown, by key (`groupKey`). */
   hiddenGroups?: readonly string[];
+  /**
+   * The widths of a table's columns someone has set, in px, by property id (`title` for the
+   * title's column). A column without one keeps its automatic width. Written when a column's
+   * edge is let go, so a page that keeps its views (`onViewsChange`) keeps the widths with them.
+   * A width is the most its column takes: where the table has less room the column is narrower,
+   * since a table never scrolls sideways. Read only by the `table` layout; a width below its
+   * type's minimum or above the maximum is drawn at that bound.
+   */
+  widths?: Readonly<Record<string, number>>;
 };
 
 /** A group of a grouped view: a property and one of its values, `null` for the empty ones. */

@@ -32,8 +32,10 @@ export type ButtonProps = ButtonPrimitive.Props &
     done?: boolean;
     /**
      * The label changes while the button is on screen („Vorjahr zeigen“, then „Dieses Jahr
-     * zeigen“): the button eases to its new width instead of jumping, and what stands beside it
-     * moves along. Off by default; most labels never change.
+     * zeigen“): the button eases to its new width instead of jumping, what stands beside it
+     * moves along, and the words change smoothly (how exactly is still being picked). For
+     * labels that change at reading pace, not for a figure that counts (`RollingNumber`). Off
+     * by default; most labels never change.
      */
     resize?: boolean;
   } & (
@@ -73,9 +75,16 @@ export function Button({
   const group = useButtonGroup();
   const resolvedVariant = variant ?? "secondary";
   const resolvedSize = group?.size ?? size ?? "md";
-  const label = resize && !iconOnly ? <EaseWidth>{children}</EaseWidth> : children;
+  const eased = resize && !iconOnly;
+  const label = eased ? <EaseWidth>{children}</EaseWidth> : children;
   const busy = loading || done;
   const layered = useStateLayer(busy);
+  // A resizing label is always wrapped, so the layer coming and going never changes the tree
+  // around its `EaseWidth`, which would start it afresh: a label that changes as `loading` ends
+  // („Speichern“, then „Gespeichert“) keeps its width ease and its words' change. Any other
+  // label is wrapped only while the layer is drawn: a wrapper would hold children that a
+  // caller spreads across the button (`justify-between`, `ml-auto`) together.
+  const wrapped = eased || layered;
   return (
     <ButtonPrimitive
       data-slot="button"
@@ -102,44 +111,44 @@ export function Button({
       )}
       {...props}
     >
-      {layered ? (
-        <>
-          {/* Still laid out and still the accessible name while busy; only its ink is gone. It
-              sinks away fast and seats back with the button's release bounce. */}
-          <span
-            data-slot="button-label"
-            className={cn(
-              "inline-flex items-center gap-[inherit] transition-[opacity,scale] spring-seat motion-reduce:scale-100",
-              busy && "scale-92 opacity-0 spring-snap starting:scale-100 starting:opacity-100",
-            )}
-          >
-            {label}
-          </span>
-          <span
-            aria-hidden
-            data-slot="button-state"
-            className="pointer-events-none absolute inset-0 grid place-items-center *:col-start-1 *:row-start-1"
-          >
-            <span
-              data-slot="button-spinner"
-              className={cn(
-                "flex scale-80 opacity-0 transition-[opacity,scale] spring-leave motion-reduce:scale-100",
-                loading &&
-                  "scale-100 opacity-100 spring-settle starting:scale-80 starting:opacity-0 motion-reduce:starting:scale-100",
-              )}
-            >
-              <Spinner size={spinnerSize[resolvedSize]} />
-            </span>
-            <TickGlyph
-              data-slot="button-tick"
-              width={spinnerSize[resolvedSize]}
-              height={spinnerSize[resolvedSize]}
-              strokeWidth={21 / spinnerSize[resolvedSize]}
-            />
-          </span>
-        </>
+      {wrapped ? (
+        // Still laid out and still the accessible name while busy; only its ink is gone. It sinks
+        // away fast and seats back with the button's release bounce.
+        <span
+          data-slot="button-label"
+          className={cn(
+            "inline-flex items-center gap-[inherit] transition-[opacity,scale] spring-seat motion-reduce:scale-100",
+            busy && "scale-92 opacity-0 spring-snap starting:scale-100 starting:opacity-100",
+          )}
+        >
+          {label}
+        </span>
       ) : (
         label
+      )}
+      {layered && (
+        <span
+          aria-hidden
+          data-slot="button-state"
+          className="pointer-events-none absolute inset-0 grid place-items-center *:col-start-1 *:row-start-1"
+        >
+          <span
+            data-slot="button-spinner"
+            className={cn(
+              "flex scale-80 opacity-0 transition-[opacity,scale] spring-leave motion-reduce:scale-100",
+              loading &&
+                "scale-100 opacity-100 spring-settle starting:scale-80 starting:opacity-0 motion-reduce:starting:scale-100",
+            )}
+          >
+            <Spinner size={spinnerSize[resolvedSize]} />
+          </span>
+          <TickGlyph
+            data-slot="button-tick"
+            width={spinnerSize[resolvedSize]}
+            height={spinnerSize[resolvedSize]}
+            strokeWidth={21 / spinnerSize[resolvedSize]}
+          />
+        </span>
       )}
     </ButtonPrimitive>
   );

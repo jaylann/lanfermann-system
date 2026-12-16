@@ -1,7 +1,8 @@
 import type { useRender } from "@base-ui/react/use-render";
 import { type ComponentProps, type ReactNode, useId } from "react";
 
-import { linkVariants } from "@/components/link/link-variants";
+import { buttonVariants } from "@/components/button/button-variants";
+import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import { renderAs } from "@/internal/render-as";
 import { cn } from "@/lib/cn";
 import { Localized } from "@/locale/localized";
@@ -22,9 +23,9 @@ export type CursorPagerProps = Omit<ComponentProps<"nav">, "children"> & {
    * link puts its own address (`firstHref`, `nextHref`) over the element's.
    */
   render?: useRender.RenderProp;
-  /** The words of the link back to the first page. Left out: „Erste Seite“. */
+  /** The words of the key back to the first page. Left out: „Erste Seite“. */
   firstLabel?: ReactNode;
-  /** The words of the link on to the next page. Left out: „Nächste Seite“. */
+  /** The words of the key on to the next page. Left out: „Nächste Seite“. */
   nextLabel?: ReactNode;
   /**
    * The name of the navigation for assistive tech. Left out, it is the word of the nearest
@@ -36,7 +37,8 @@ export type CursorPagerProps = Omit<ComponentProps<"nav">, "children"> & {
 /**
  * The way through a list that a provider pages by a token rather than by number (Notion, a
  * queue of reports): back to the first page while a later one shows, and on to the next while
- * there is one. With neither address it draws nothing. It stands under the list, at its end.
+ * there is one. With neither address it draws nothing. It stands under the list, at its end:
+ * two small keys with arrows, as a compact `Pagination` turns its pages, the way back first.
  * Where the pages are counted, use `Pagination`, which can say where a page stands.
  *
  * Keep the token in the address, so a page can be opened in a new tab and found again with the
@@ -69,9 +71,22 @@ export function CursorPager({
         rel: to === "next" ? "next" : undefined,
         "data-slot": "cursor-pager-link",
         "data-to": to,
-        // A text link stands alone here: on a touch screen it reaches 44px.
-        className: cn(linkVariants(), "touch-target relative"),
-        children: words,
+        // A link with a key's look, never `<a>` through `Button`: it keeps link semantics. The
+        // recipe carries the 44px reach on a touch screen.
+        className: buttonVariants({ variant: "secondary", size: "sm" }),
+        // The arrow points the way it leads, before the words back and after the words on.
+        children:
+          to === "first" ? (
+            <>
+              <ChevronLeftGlyph />
+              {words}
+            </>
+          ) : (
+            <>
+              {words}
+              <ChevronRightGlyph />
+            </>
+          ),
       },
       { href },
     );
@@ -80,7 +95,7 @@ export function CursorPager({
       data-slot="cursor-pager"
       aria-label={label}
       aria-labelledby={named ? undefined : wordId}
-      className={cn("flex items-baseline justify-end gap-x-4 text-sm", className)}
+      className={cn("flex items-center justify-end gap-2", className)}
       {...props}
     >
       {/* The table's word, hidden, as the navigation's name: an attribute cannot follow the

@@ -29,10 +29,20 @@ import { Shortcut, usePlatform } from "@/components/shortcut/shortcut";
 import { Spinner } from "@/components/spinner/spinner";
 import { measureDocked, useToasterLift } from "@/components/toast/toaster-lift";
 import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
+import {
+  Glide,
+  glideAlong,
+  GlideFrame,
+  glideRow,
+  onFaded,
+  placeInRow,
+  placesChange,
+  useLeaveWhenFaded,
+} from "@/internal/glide";
 import { CloseGlyph } from "@/internal/glyphs";
 import { useKeyboardInset } from "@/internal/keyboard-inset";
 import { listGroupLabel, listItem } from "@/internal/popup";
-import { placeInRow, placeProps, useLive, usePresence } from "@/internal/presence";
+import { placeProps, useLive, usePresence } from "@/internal/presence";
 import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
 import { isTypingTarget, matchesShortcut } from "@/lib/shortcut";
@@ -364,6 +374,12 @@ export function SearchDock({
       (document.activeElement as HTMLElement | null)?.blur();
     }
   };
+  // The memory is one opening's: once the dock is closed, by any way (a press elsewhere, or a
+  // page that holds `open`), it is gone, so a later press on the pill's cross does not send the
+  // focus to where an earlier opening began.
+  useEffect(() => {
+    if (!open) cameFrom.current = null;
+  }, [open]);
   const close = (reason: SearchDockOpenReason, returnFocus: boolean) => {
     if (!open) return;
     if (returnFocus) giveBack();
@@ -530,10 +546,13 @@ export function SearchDock({
     }
   };
 
-  // The chips that leave fade where they stood while their neighbours close up; only those
-  // that join after the dock stood seat in.
+  // The chips that leave fade where they stood while the chips after them and the words glide
+  // into their place; only those that join after the dock stood seat in.
   const live = useLive();
+  const [chipsGlide] = useState(() => new Glide(chipsRow, { leaving: "free", wraps: true }));
   const { places, left } = usePresence(value.tokens, tokenKey, chipsRow);
+  // Gone once its fade looks finished: the row keeps its height until then.
+  useLeaveWhenFaded(places, left);
   const removeChip = (token: SearchDockToken, key: string) => {
     const holding = document.activeElement?.closest('[data-slot="chip-place"]');
     change({ ...value, tokens: removeToken(value.tokens, token) }, "token-remove");
@@ -706,7 +725,13 @@ export function SearchDock({
           data-theme={ground}
           data-open={showPill ? "" : undefined}
           inert={!showPill}
-          className="pointer-events-auto dock-motion relative flex h-9 max-w-full items-center justify-self-center rounded-full bg-raised depth-dock text-sm text-fg"
+          className={cn(
+            "pointer-events-auto dock-motion relative flex h-9 max-w-full items-center justify-self-center rounded-full bg-raised depth-dock text-sm text-fg",
+            // The face's keyboard focus is shown by the whole pill: one ring along its outline,
+            // round at both ends. The face's own box ends square where the cross begins
+            // (Justin, 2026-12-16, #345). The cross keeps a ring of its own.
+            "has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-2 has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-offset-2 has-[[data-slot=search-dock-pill-open]:focus-visible]:outline-accent",
+          )}
         >
           <button
             type="button"
@@ -718,7 +743,9 @@ export function SearchDock({
             className={cn(
               "group/pill touch-target relative flex h-full min-w-0 items-center gap-2 pr-1.5 pl-3.5 font-medium",
               "rounded-l-full",
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+              // No ring of its own: the pill draws it, as a real outline. A zero width, since
+              // `outline-hidden` would leave a second, square ring here in forced colours.
+              "focus-visible:outline-0",
             )}
           >
             <Icon
@@ -873,45 +900,49 @@ export function SearchDock({
                 <div
                   ref={chipsRow}
                   data-slot="search-dock-chips"
+                  data-glide-box=""
                   data-live={live ? "" : undefined}
                   role={value.tokens.length > 0 ? "group" : undefined}
                   aria-label={value.tokens.length > 0 ? words.filters : undefined}
                   onKeyDown={onChipsKeyDown}
-                  className="flex min-w-0 flex-1 flex-wrap items-center gap-(--chip-gap) py-[calc((var(--search-dock-field)-1.375rem)/2)] pl-2.5 [--chip-gap:0.25rem]"
+                  className={cn(
+                    "flex min-w-0 flex-1 flex-wrap items-center gap-1 py-[calc((var(--search-dock-field)-1.375rem)/2)] pl-2.5",
+                    glideRow,
+                  )}
                 >
                   {places.map((chipPlace) => {
                     const token = chipPlace.item;
                     const { name, value: shown } = tokenLabel(token, filters);
+                    const own = placeProps(chipPlace, left);
                     return (
                       <span
                         key={chipPlace.key}
                         data-slot="chip-place"
-                        {...placeProps(chipPlace, left)}
+                        data-glide={`chip:${chipPlace.key}`}
+                        {...own}
+                        onTransitionEnd={onFaded(own.onTransitionEnd)}
+                        onTransitionCancel={onFaded(own.onTransitionCancel)}
                         className={placeInRow}
                       >
-                        <span className="flex min-w-0 *:shrink-0">
-                          <Chip
-                            data-slot="search-dock-chip"
-                            variant="plug"
-                            onRemove={() => removeChip(token, chipPlace.key)}
-                            className={cn(
-                              "max-w-56",
-                              chipPlace.leaving &&
-                                "opacity-0 transition-opacity spring-leave starting:opacity-100",
-                            )}
-                          >
-                            {name !== undefined && (
-                              <span className="font-normal text-fg-muted">{name} </span>
-                            )}
-                            {shown}
-                          </Chip>
-                        </span>
+                        <Chip
+                          data-slot="search-dock-chip"
+                          variant="plug"
+                          onRemove={() => removeChip(token, chipPlace.key)}
+                          className="max-w-56"
+                        >
+                          {name !== undefined && (
+                            <span className="font-normal text-fg-muted">{name} </span>
+                          )}
+                          {shown}
+                        </Chip>
                       </span>
                     );
                   })}
                   <AutocompletePrimitive.Input
                     ref={input}
                     data-slot="search-dock-input"
+                    // It moves with the chips before it.
+                    data-glide="input"
                     type="text"
                     inputMode="search"
                     enterKeyHint="search"
@@ -930,18 +961,22 @@ export function SearchDock({
                     }
                     onKeyDown={onInputKeyDown}
                     className={cn(
-                      "h-[1.375rem] min-w-24 flex-1 bg-transparent px-1 text-control text-fg focus:outline-hidden",
+                      "h-[1.375rem] min-w-24 flex-1 bg-transparent pr-1 text-control text-fg focus:outline-hidden",
                       "placeholder:text-fg-muted placeholder:italic pointer-coarse:text-base",
-                      // Alone in the field its text starts where the chips would.
-                      "first:pl-0",
+                      // Alone in the field its text starts where the chips would. Told by the
+                      // filters, not by its place: a chip that leaves stands before it until it
+                      // has faded, and the text would move after the glide had settled.
+                      value.tokens.length === 0 ? "pl-0" : "pl-1",
                       // Positioned where a finger's targets are, and later than the chips: where
                       // a chip's cross reaches its target into the words, the words win, so a
                       // tap at their start puts the caret there instead of taking the filter
                       // away. Not at a fine pointer, where positioned it is drawn a little
                       // differently (touch.css).
                       "in-data-[pointer=coarse]:relative pointer-coarse:relative",
+                      glideAlong,
                     )}
                   />
+                  <GlideFrame glide={chipsGlide} change={placesChange(places, { leaving: true })} />
                 </div>
                 <p
                   data-slot="search-dock-count"

@@ -8,7 +8,10 @@ import {
   ChoiceCardBody,
   choiceCardEdge,
   type ChoiceCardText,
+  ChoiceCardWatermark,
+  choiceCardWatermark,
   choiceControl,
+  choiceControlUnseen,
   followPointer,
 } from "@/internal/choice-card";
 import { TickGlyph } from "@/internal/glyphs";
@@ -24,6 +27,13 @@ export type CheckboxCardProps = Omit<
      * mark. `mark`: the mark alone.
      */
     chosen?: "edge" | "mark";
+    /**
+     * `watermark`: no box is drawn. The card's `icon` stands small before the title and lies
+     * large and faint in the bottom corner, and a card that is on takes the accent as its edge,
+     * a wash of it and the title in a heavier weight. For a grid of kinds to pick from. Give
+     * every card an `icon`; `chosen` has no part in it.
+     */
+    variant?: "default" | "watermark";
     className?: string;
   };
 
@@ -43,40 +53,59 @@ export function CheckboxCard({
   detail,
   icon,
   chosen = "edge",
+  variant = "default",
   className,
   children,
   ...props
 }: CheckboxCardProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const mark = variant === "watermark";
   return (
     <label
       data-slot="checkbox-card"
+      data-variant={variant}
       onPointerMove={followPointer}
-      className={cn(choiceCard, chosen === "edge" && choiceCardEdge, className)}
+      className={cn(
+        choiceCard,
+        mark && choiceCardWatermark,
+        (mark || chosen === "edge") && choiceCardEdge,
+        className,
+      )}
     >
-      <CheckboxPrimitive.Root
-        data-slot="choice-control"
-        aria-labelledby={titleId}
-        aria-describedby={description === undefined ? undefined : descriptionId}
-        className={cn(
-          choiceControl,
-          // The checkbox's socket and plug (checkbox.tsx); the press comes from the card.
-          "rounded-xs bg-surface text-on-accent depth-socket transition-[box-shadow,background-color,scale]",
-          "data-checked:bg-accent data-checked:depth-plug data-checked:depth-tone-accent",
-          "data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled",
-        )}
-        {...props}
-      >
-        <CheckboxPrimitive.Indicator
-          keepMounted
-          data-slot="checkbox-card-indicator"
-          className="flex items-center justify-center"
+      {mark && icon && <ChoiceCardWatermark slot="checkbox-card" icon={icon} />}
+      {!mark ? (
+        <CheckboxPrimitive.Root
+          data-slot="choice-control"
+          aria-labelledby={titleId}
+          aria-describedby={description === undefined ? undefined : descriptionId}
+          className={cn(
+            choiceControl,
+            // The checkbox's socket and plug (checkbox.tsx); the press comes from the card.
+            "rounded-xs bg-surface text-on-accent depth-socket transition-[box-shadow,background-color,scale]",
+            "data-checked:bg-accent data-checked:depth-plug data-checked:depth-tone-accent",
+            "data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled",
+          )}
+          {...props}
         >
-          {/* The tick draws in (short leg first) and simply fades out: an exit never performs. */}
-          <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked/control:opacity-100 group-data-checked/control:[stroke-dashoffset:0]" />
-        </CheckboxPrimitive.Indicator>
-      </CheckboxPrimitive.Root>
+          <CheckboxPrimitive.Indicator
+            keepMounted
+            data-slot="checkbox-card-indicator"
+            className="flex items-center justify-center"
+          >
+            {/* The tick draws in (short leg first) and simply fades out: an exit never performs. */}
+            <TickGlyph className="opacity-0 transition-[stroke-dashoffset,opacity] spring-snap [stroke-dasharray:1] [stroke-dashoffset:1] group-data-checked/control:opacity-100 group-data-checked/control:[stroke-dashoffset:0]" />
+          </CheckboxPrimitive.Indicator>
+        </CheckboxPrimitive.Root>
+      ) : (
+        <CheckboxPrimitive.Root
+          data-slot="choice-control"
+          aria-labelledby={titleId}
+          aria-describedby={description === undefined ? undefined : descriptionId}
+          className={choiceControlUnseen}
+          {...props}
+        />
+      )}
       <ChoiceCardBody
         slot="checkbox-card"
         titleId={titleId}
@@ -85,6 +114,7 @@ export function CheckboxCard({
         description={description}
         detail={detail}
         icon={icon}
+        watermark={mark}
       >
         {children}
       </ChoiceCardBody>

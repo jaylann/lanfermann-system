@@ -21,11 +21,28 @@
 [data-board-tail][data-far] {
   transition: none;
 }
-/* The card the hand holds is the copy in the layer; its place stays, unseen. */
+/*
+ * The card the hand holds is the copy in the layer; its place stays, unseen. It shows again at
+ * once (`data-instant`, for that one change): the copy goes in the same frame, so a fade in on
+ * the place's own `settle` would leave it see-through just where the copy had landed.
+ */
 [data-board-place][data-carried],
 [data-board-place][data-landing] {
   opacity: 0;
   transition: none;
+}
+[data-board-place][data-instant] {
+  transition: none;
+}
+/*
+ * Unseen, a place shows nothing of the pointer over it and no mark, which the copy does not
+ * show either: handed over, the card takes its highlight and its mark on their own `snap`, as
+ * a card does that the pointer comes onto, instead of at once. The chosen edge is not one of
+ * these: the copy of a chosen card wears it too, so it is there before and after the hand-over.
+ */
+[data-board-place]:is([data-carried], [data-landing])::after,
+[data-board-place]:is([data-carried], [data-landing]) [data-slot="database-view-mark-toggle"] {
+  opacity: 0;
 }
 /* A finger holding a card before it lifts: the card takes the highlight. */
 [data-board-place][data-pressing]::after {
@@ -79,7 +96,10 @@
   translate: -4px 10px;
   rotate: calc(var(--carry-tilt, 0) * 1deg + 2.5deg);
 }
-/* Landing, the cards under the grabbed one merge into their places. */
+/*
+ * Landing, the cards under the grabbed one merge into their places: those stand there from the
+ * release, and the copies fade as the stack flies to the grabbed card's place.
+ */
 [data-slot="database-view-carry"][data-landing]
   > [data-slot="database-view-carry-card"]:not([data-depth="0"]),
 [data-slot="database-view-carry"][data-landing] > [data-slot="database-view-carry-count"] {

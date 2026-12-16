@@ -23,13 +23,12 @@ export const chipDisabledLook =
   "data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled";
 
 /**
- * In a row that is live it seats into its place once that has begun to open, and leaves by
- * fading before the place closes: an exit does not scale back.
+ * In a row that is live it seats into its place, a moment after the chips beside it have set off
+ * to make room. It leaves with its place, which fades where it stood: an exit does not scale
+ * back.
  */
-export const chipMotion = [
-  "transition-[opacity,scale] delay-75 spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-0 motion-reduce:in-data-live:starting:scale-100",
-  "in-data-leaving:opacity-0 in-data-leaving:delay-0 in-data-leaving:spring-leave",
-].join(" ");
+export const chipMotion =
+  "transition-[opacity,scale] delay-75 spring-seat in-data-live:starting:scale-90 in-data-live:starting:opacity-0 motion-reduce:in-data-live:starting:scale-100";
 
 /** The key that takes the chip away: 18px in the chip, a finger's target around it. */
 export const chipRemoveKey = [

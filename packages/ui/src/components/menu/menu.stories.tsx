@@ -9,6 +9,8 @@ import {
   FolderAddIcon,
   FolderMoveToIcon,
   FolderUpIcon,
+  MailOpen01Icon,
+  Notification01Icon,
   PaintBoardIcon,
   Pdf01Icon,
   PencilEdit02Icon,
@@ -18,9 +20,10 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import { Icon } from "@/components/icon/icon";
 import { ShortcutProvider } from "@/components/shortcut/shortcut";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 
@@ -31,8 +34,11 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
+  MenuLinkItem,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRow,
+  MenuRowKey,
   MenuSeparator,
   MenuSub,
   MenuSubContent,
@@ -265,26 +271,35 @@ function PointedAt() {
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <Menu defaultOpen modal={false}>
-      <MenuTrigger
-        render={
-          <Button>
-            Datei
-            <ChevronDownGlyph className="text-fg-muted" />
-          </Button>
-        }
-      />
-      <MenuContent>
-        <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
-        <MenuItem icon={Download01Icon}>Herunterladen</MenuItem>
-        <MenuSeparator />
-        <MenuItem remove>In den Papierkorb</MenuItem>
-      </MenuContent>
-    </Menu>
+    <ShortcutProvider platform="apple">
+      <Menu defaultOpen modal={false}>
+        <MenuTrigger
+          render={
+            <Button>
+              Datei
+              <ChevronDownGlyph className="text-fg-muted" />
+            </Button>
+          }
+        />
+        <MenuContent>
+          <MenuItem icon={PencilEdit02Icon}>Umbenennen</MenuItem>
+          <MenuItem icon={Download01Icon} shortcut="mod+s">
+            Herunterladen
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem remove shortcut="mod+backspace">
+            In den Papierkorb
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    </ShortcutProvider>
   );
 }
 
-/** The destructive row under the pointer: the danger wash in place of the grey highlight. */
+/**
+ * The destructive row under the pointer: the danger wash in place of the grey highlight, and its
+ * keys in the danger colour with its words and symbol.
+ */
 export const DestructiveHighlighted: Story = {
   parameters: { visual: { viewport: { width: 380, height: 250 }, clip: "viewport" } },
   render: () => <PointedAt />,
@@ -530,7 +545,7 @@ export const SubmenuSide: Story = {
 
 /**
  * A file menu whose rows show the keys that do the same on the page, at their ends: muted,
- * darker on the highlighted row, flat on a disabled one, in their own colour on the destructive
+ * darker on the highlighted row, flat on a disabled one, in the danger colour on the destructive
  * one, and in the column of a submenu's chevron. The page binds the keys itself.
  */
 export const Shortcuts: Story = {
@@ -590,4 +605,202 @@ export const Shortcuts: Story = {
       </Menu>
     </ShortcutProvider>
   ),
+};
+
+const MESSAGES = [
+  { id: "rechnung", subject: "Rechnung 2026-0412", text: "Rechnung 2026-0412 wurde bezahlt" },
+  {
+    id: "angebot",
+    subject: "Angebot 2026-0418",
+    text: "Schreinerei Huber hat das Angebot 2026-0418 angenommen",
+  },
+  { id: "export", subject: "Export", text: "Der Export der Kundenliste ist fertig" },
+] as const;
+
+const markedRead = fn<(id: string) => void>();
+const deleted = fn<(id: string) => void>();
+
+/**
+ * The messages behind a bell: each row opens its message, and carries the two things done to a
+ * message without opening it.
+ */
+function Inbox({ open, links }: { open?: boolean; links?: boolean }) {
+  return (
+    <Menu defaultOpen={open} modal={open ? false : undefined}>
+      <MenuTrigger
+        render={
+          <Button>
+            <Icon icon={Notification01Icon} size={16} />
+            Mitteilungen
+          </Button>
+        }
+      />
+      <MenuContent className="w-80">
+        <MenuGroup>
+          <MenuGroupLabel>Ungelesen</MenuGroupLabel>
+          {MESSAGES.map((message) => (
+            <MenuRow key={message.id}>
+              {links ? (
+                <MenuLinkItem href={`#mitteilung-${message.id}`}>{message.text}</MenuLinkItem>
+              ) : (
+                <MenuItem>{message.text}</MenuItem>
+              )}
+              <MenuRowKey
+                icon={MailOpen01Icon}
+                label={`${message.subject} als gelesen markieren`}
+                // The row stays, so the next one can be marked without opening the menu again.
+                closeOnClick={false}
+                onClick={() => markedRead(message.id)}
+              />
+              <MenuRowKey
+                remove
+                label={`${message.subject} löschen`}
+                onClick={() => deleted(message.id)}
+              />
+            </MenuRow>
+          ))}
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuItem>Alle Mitteilungen anzeigen</MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/**
+ * Rows with keys at their ends (`MenuRow`, `MenuRowKey`): the keys are quiet until their row is
+ * reached, and a message of two lines keeps them in the middle of its height.
+ */
+export const Rows: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 300 },
+      clip: "viewport",
+      target: '[data-slot="menu-row"] [data-slot="menu-item"]',
+    },
+  },
+  render: () => <Inbox open links />,
+};
+
+/** Points at the second row's last key once the menu stands, for a still picture. */
+function InboxPointedAt() {
+  useEffect(() => {
+    let frame = requestAnimationFrame(function point() {
+      const key = document.querySelectorAll('[data-slot="menu-row"]')[1]?.lastElementChild;
+      if (!key) {
+        frame = requestAnimationFrame(point);
+        return;
+      }
+      for (const type of ["pointermove", "mousemove"])
+        key.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 1, clientY: 1 }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <Inbox open links />;
+}
+
+/**
+ * A key under the pointer: its row wears one highlight for its whole width, its keys show, and
+ * the key that removes takes the danger wash on its own face.
+ */
+export const RowsHighlighted: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 300 }, clip: "viewport" } },
+  render: () => <InboxPointedAt />,
+};
+
+/**
+ * The keyboard path of a row with keys, as a test: ArrowDown walks from a row's words to its
+ * keys and on to the next row; the row is lit once for all three, and the reached key wears a
+ * ring. A key that keeps the menu open leaves the focus where it is; one that closes it hands
+ * the focus back to the trigger.
+ */
+export const RowsKeyboard: Story = {
+  render: () => <Inbox />,
+  play: async ({ canvas, userEvent, step }) => {
+    markedRead.mockClear();
+    deleted.mockClear();
+    const trigger = canvas.getByRole("button", { name: "Mitteilungen" });
+    const row = (index: number) => {
+      const found = document.querySelectorAll<HTMLElement>('[data-slot="menu-row"]')[index];
+      if (!found) throw new Error(`no row ${index}`);
+      return found;
+    };
+    /** A row's items in the order the arrow keys walk them: its words, then its keys. */
+    const items = (index: number) => within(row(index)).getAllByRole("menuitem");
+    const item = (index: number, at: number) => {
+      const found = items(index)[at];
+      if (!found) throw new Error(`no item ${at} in row ${index}`);
+      return found;
+    };
+    const lit = (element: Element) =>
+      getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)";
+    const face = (key: Element) => {
+      const found = key.querySelector('[data-slot="menu-row-key-face"]');
+      if (!found) throw new Error("a key without a face");
+      return found;
+    };
+
+    await step(
+      "Enter opens the menu on the first row's words: the row is lit, not the item",
+      async () => {
+        await userEvent.tab();
+        await expect(trigger).toHaveFocus();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(item(0, 0)).toHaveFocus());
+        await expect(items(0)).toHaveLength(3);
+        await expect(item(0, 0)).toHaveAccessibleName("Rechnung 2026-0412 wurde bezahlt");
+        await expect(lit(row(0))).toBe(true);
+        await expect(lit(item(0, 0))).toBe(false);
+        await expect(getComputedStyle(item(0, 1)).opacity).toBe("1");
+        await expect(lit(row(1))).toBe(false);
+        await expect(getComputedStyle(item(1, 1)).opacity).toBe("0");
+      },
+    );
+
+    await step(
+      "ArrowDown reaches the row's keys, each with a ring on a row still lit",
+      async () => {
+        await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(item(0, 1)).toHaveFocus());
+        await expect(item(0, 1)).toHaveAccessibleName("Rechnung 2026-0412 als gelesen markieren");
+        await expect(lit(row(0))).toBe(true);
+        await expect(lit(face(item(0, 1)))).toBe(true);
+        await expect(getComputedStyle(face(item(0, 1))).outlineStyle).toBe("solid");
+        await expect(getComputedStyle(face(item(0, 2))).outlineStyle).toBe("none");
+        await userEvent.keyboard("{ArrowDown}");
+        await waitFor(() => expect(item(0, 2)).toHaveFocus());
+        await expect(item(0, 2)).toHaveAccessibleName("Rechnung 2026-0412 löschen");
+        await expect(item(0, 2)).toHaveAttribute("data-tone", "danger");
+        await expect(lit(row(0))).toBe(true);
+      },
+    );
+
+    await step("then the next row, and the first goes quiet again", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      await waitFor(() => expect(item(1, 0)).toHaveFocus());
+      await expect(lit(row(1))).toBe(true);
+      await expect(lit(row(0))).toBe(false);
+      await expect(getComputedStyle(item(0, 1)).opacity).toBe("0");
+    });
+
+    await step("a key that keeps the menu open is pressed and keeps the focus", async () => {
+      await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+      await waitFor(() => expect(item(0, 1)).toHaveFocus());
+      await userEvent.keyboard("{Enter}");
+      await expect(markedRead).toHaveBeenCalledTimes(1);
+      await expect(markedRead).toHaveBeenCalledWith("rechnung");
+      await expect(screen.getByRole("menu")).toBeVisible();
+      await expect(item(0, 1)).toHaveFocus();
+    });
+
+    await step("the key that removes closes the menu and hands the focus back", async () => {
+      await userEvent.keyboard("{ArrowDown}");
+      await waitFor(() => expect(item(0, 2)).toHaveFocus());
+      await userEvent.keyboard("{Enter}");
+      await expect(deleted).toHaveBeenCalledTimes(1);
+      await expect(deleted).toHaveBeenCalledWith("rechnung");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await expect(trigger).toHaveFocus();
+    });
+  },
 };

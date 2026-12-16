@@ -197,6 +197,18 @@ function useGlide(span: Span | undefined, grid: SelectionGrid): RefObject<HTMLSp
   return element;
 }
 
+/** The part of a range that lies in a month, or `undefined` where none of it does. */
+export function withinMonth(
+  range: { from: Date; to: Date },
+  month: Date,
+): { from: Date; to: Date } | undefined {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const from = range.from > first ? range.from : first;
+  const to = range.to < last ? range.to : last;
+  return from > to ? undefined : { from, to };
+}
+
 /** Today's ring where the day stands on the selection: inside, in the colour that reads there. */
 export const ringOnSelection =
   "after:pointer-events-none after:absolute after:inset-[3px] after:rounded-[calc(var(--radius-md)-3px)] after:inset-ring-[1.5px] after:inset-ring-on-accent/60";
@@ -219,6 +231,7 @@ export function CalendarSelection({
   month,
   chosen,
   today,
+  outside = true,
 }: {
   /** The month the grid shows. */
   month: Date;
@@ -226,8 +239,15 @@ export function CalendarSelection({
   chosen: { from: Date; to: Date } | undefined;
   /** The day that counts as today, as an ISO date. */
   today: string;
+  /**
+   * Whether the grid shows the days of the months before and after in its first and last
+   * weeks. Where it does not (two months side by side), the shape keeps to the month's own
+   * days: over the empty cells it would stand on nothing, and be drawn in both grids.
+   */
+  outside?: boolean;
 }) {
-  const place = chosen ? rangeInGrid(month, chosen.from, chosen.to) : undefined;
+  const drawn = chosen && (outside ? chosen : withinMonth(chosen, month));
+  const place = drawn ? rangeInGrid(month, drawn.from, drawn.to) : undefined;
   return (
     <SelectionShape place={place} grid={DAYS}>
       {gridDays(month).map((date) => {

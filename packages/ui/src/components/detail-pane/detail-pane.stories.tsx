@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import {
   AppShell,
@@ -23,7 +23,7 @@ import {
 } from "@/components/description-list/description-list";
 import { FileGrid, FileGridSection } from "@/components/file-grid/file-grid";
 import { FileTile } from "@/components/file-tile/file-tile";
-import { FILES } from "@/components/file-tile/story-files";
+import { ARRIVING, FILES, FOLDERS, SEE_THROUGH } from "@/components/file-tile/story-files";
 import { Heading } from "@/components/heading/heading";
 import { Link } from "@/components/link/link";
 import { PageHeader, PageHeaderTitle } from "@/components/page-header/page-header";
@@ -55,25 +55,65 @@ const meta = {
 export default meta;
 type Story = StoryObj;
 
-/** A folder of files: a press on a tile chooses it and opens the pane, a second press closes it. */
-function Folder({ initial }: { initial?: string }) {
+/** Every file of the whole folder, after its subfolders: three or four rows of tiles. */
+const ALL_FILES = [...FILES, ...SEE_THROUGH];
+
+/**
+ * A folder of files: a press on a tile chooses it and opens the pane, a second press closes it.
+ * `whole` shows the whole folder, its subfolders and every file, in two sections; with
+ * `arriving` a file joins it at the front just after the pane opens, and leaves again just after
+ * it closes: a change of the list in the middle of either movement.
+ */
+function Folder({
+  initial,
+  whole = false,
+  arriving = false,
+}: {
+  initial?: string;
+  whole?: boolean;
+  arriving?: boolean;
+}) {
   const [chosen, setChosen] = useState<string | undefined>(initial);
-  const file = FILES.find((entry) => entry.id === chosen);
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (!arriving) return;
+    const timer = window.setTimeout(() => setArrived(chosen !== undefined), 80);
+    return () => window.clearTimeout(timer);
+  }, [arriving, chosen]);
+  const files = arrived ? [ARRIVING, ...ALL_FILES] : ALL_FILES;
+  const file = [...FOLDERS, ...files].find((entry) => entry.id === chosen);
+  const choose = (id: string) => () => setChosen(chosen === id ? undefined : id);
   return (
     <DetailPaneLayout open={file !== undefined}>
       <Card>
         <CardContent>
           <FileGrid aria-label="Dateien in kunden/huber">
-            <FileGridSection>
-              {FILES.slice(0, 6).map(({ id, ...entry }) => (
-                <FileTile
-                  key={id}
-                  {...entry}
-                  selected={chosen === id}
-                  onClick={() => setChosen(chosen === id ? undefined : id)}
-                />
-              ))}
-            </FileGridSection>
+            {whole ? (
+              [
+                <FileGridSection key="ordner" label="Ordner">
+                  {FOLDERS.map(({ id, ...folder }) => (
+                    <FileTile
+                      key={id}
+                      variant="folder"
+                      {...folder}
+                      selected={chosen === id}
+                      onClick={choose(id)}
+                    />
+                  ))}
+                </FileGridSection>,
+                <FileGridSection key="dateien" label="Dateien">
+                  {files.map(({ id, ...entry }) => (
+                    <FileTile key={id} {...entry} selected={chosen === id} onClick={choose(id)} />
+                  ))}
+                </FileGridSection>,
+              ]
+            ) : (
+              <FileGridSection>
+                {FILES.slice(0, 6).map(({ id, ...entry }) => (
+                  <FileTile key={id} {...entry} selected={chosen === id} onClick={choose(id)} />
+                ))}
+              </FileGridSection>
+            )}
           </FileGrid>
         </CardContent>
       </Card>
@@ -83,7 +123,7 @@ function Folder({ initial }: { initial?: string }) {
             <Heading level={2} size="sub" className="break-words">
               {file?.name}
             </Heading>
-            <Text size="sm">Geändert am 31. März, 2 KB.</Text>
+            <Text size="sm">{whole ? file?.meta : "Geändert am 31. März, 2 KB."}</Text>
           </CardContent>
         </Card>
       </DetailPane>
@@ -96,6 +136,101 @@ export const Closed: Story = { render: () => <Folder /> };
 
 /** One file chosen: the pane stands beside the folder, which is narrower by it. */
 export const Open: Story = { render: () => <Folder initial={FILES[1]!.id} /> };
+
+/** The third file of the folder's first row, as the motion presses it: it keeps its place. */
+const MIDDLE_FILE = '[data-slot="file-tile"]:has-text("badge_neu.webp")';
+
+const manyParameters = {
+  visual: {
+    viewport: { width: 1100, height: 980 },
+    motion: [
+      { name: "open", click: MIDDLE_FILE, frames: 10 },
+      {
+        name: "open, then back",
+        click: MIDDLE_FILE,
+        frames: 12,
+        then: { click: MIDDLE_FILE, at: 100 },
+      },
+    ],
+  },
+};
+
+/**
+ * The whole folder, three rows of tiles under its subfolders. Opening the pane, the folder loses
+ * two columns and the tiles move to their new rows in one movement with the pane's edge.
+ */
+export const ManyFiles: Story = { parameters: manyParameters, render: () => <Folder whole /> };
+
+/**
+ * The whole folder with a file chosen: four columns, three rows of files under the subfolders.
+ * Closing, they spread out again over six.
+ */
+export const ManyFilesOpen: Story = {
+  parameters: {
+    visual: {
+      // The strip is cropped where the motion ends, and closing, the folder gets shorter: the
+      // whole window keeps the rows it starts with in every frame.
+      viewport: { width: 1100, height: 800 },
+      clip: "viewport",
+      motion: [{ name: "close", click: MIDDLE_FILE, frames: 10 }],
+    },
+  },
+  render: () => <Folder whole initial="badge" />,
+};
+
+/**
+ * As a test: a file joins while the pane opens (and leaves while it closes), and the pane is
+ * turned round part way. The tiles end where the grid lays them out itself, with nothing of the
+ * move left on them.
+ */
+export const MovingTiles: Story = {
+  render: () => <Folder whole arriving />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const grid = canvasElement.querySelector<HTMLElement>('[data-slot="file-grid"]');
+    const tile = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="file-tile"]')].find(
+      (each) => each.textContent?.includes("badge_neu.webp"),
+    );
+    if (!grid || !tile) throw new Error("the story has no grid or no tile");
+    const settled = async (columns: string) => {
+      await waitFor(
+        async () => {
+          await expect(grid.style.length).toBe(0);
+          for (const place of grid.querySelectorAll<HTMLElement>("[data-glide]")) {
+            await expect(getComputedStyle(place).translate).toBe("none");
+          }
+          await expect(grid).toHaveAttribute("data-columns", columns);
+        },
+        { timeout: 3000 },
+      );
+    };
+
+    await step("a file joins while the pane opens", async () => {
+      await userEvent.click(tile);
+      // The tracks stand at their final count from the first frame and move from there.
+      await expect(grid.style.gridTemplateColumns.split(" ")).toHaveLength(4);
+      await waitFor(() => expect(grid).toHaveTextContent(ARRIVING.name));
+      await settled("4");
+    });
+
+    await step("closed and opened again part way", async () => {
+      await userEvent.click(tile);
+      await new Promise((done) => setTimeout(done, 60));
+      await userEvent.click(tile);
+      await settled("4");
+    });
+
+    await step("closed and opened again before the pane has moved", async () => {
+      const layout = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-layout"]');
+      tile.click();
+      // React writes a click's change in a microtask: the pane is closing, not a frame later.
+      await Promise.resolve();
+      await expect(layout).not.toHaveAttribute("data-open");
+      tile.click();
+      await waitFor(() => expect(layout).toHaveAttribute("data-open"));
+      await settled("4");
+    });
+  },
+};
 
 /** The pane opens with a choice and closes with the last one taken back, out of reach then. */
 export const Choosing: Story = {
@@ -206,7 +341,13 @@ function Invoices({ initial, history = false }: { initial?: string; history?: bo
           <PageHeader>
             <PageHeaderTitle>Rechnungen.</PageHeaderTitle>
           </PageHeader>
-          <DetailPaneLayout open={invoice !== undefined}>
+          <DetailPaneLayout
+            open={invoice !== undefined}
+            // The page takes the choice back: on a phone the pane is a sheet, which asks for it.
+            onOpenChange={(open) => {
+              if (!open) setChosen(undefined);
+            }}
+          >
             <Card>
               <Table aria-label="Rechnungen">
                 <TableHeader>
@@ -377,6 +518,81 @@ export const StickyStays: Story = {
       await userEvent.click(other);
       await waitFor(() => expect(scroller.scrollTop).toBe(0));
       window.scrollTo({ top: 0 });
+    });
+  },
+};
+
+/**
+ * On a phone there is no room beside the list: a layout the page can close (`onOpenChange`)
+ * draws its pane as a sheet from the bottom. It opens on what the pane holds; the pane's name
+ * is the sheet's for assistive tech only. The list keeps its width.
+ */
+export const Phone: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: {
+    layout: "fullscreen",
+    visual: { viewport: { width: 390, height: 844 }, clip: "viewport", motion: [] },
+  },
+  render: () => <Invoices initial="RE-2026-116" />,
+};
+
+/**
+ * The sheet on a phone, as a test (it runs at a phone's width): the pane's content stands in a
+ * sheet with the pane's name (not drawn), 24px from its sides and under the close key; the
+ * layout opens no column; Escape closes the sheet through the page, and a press on a row opens
+ * it again with that row.
+ */
+export const PhoneSheet: Story = {
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-116" />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const layout = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-layout"]');
+    if (!layout) throw new Error("the story has no layout");
+
+    await step("the pane's content stands in a sheet with the pane's name", async () => {
+      const sheet = await body.findByRole("dialog", { name: "Rechnung" });
+      await expect(sheet).toHaveAttribute("data-detail-pane");
+      await expect(sheet).toHaveTextContent("RE-2026-116");
+      // Its own `CardContent` keeps it 24px from the sheet's sides, not 48px.
+      const content = sheet.querySelector<HTMLElement>('[data-slot="card-content"]');
+      if (!content) throw new Error("the sheet holds no content");
+      const number = content.firstElementChild?.getBoundingClientRect();
+      const outer = sheet.getBoundingClientRect();
+      await expect(Math.abs((number?.left ?? 0) - outer.left - 24)).toBeLessThanOrEqual(1.5);
+      // The pane's name is not drawn (a pixel for assistive tech): the sheet opens on what
+      // the pane holds, which starts under the close key in the corner.
+      const name = sheet.querySelector('[data-slot="drawer-title"]')?.getBoundingClientRect();
+      await expect(Math.max(name?.width ?? 0, name?.height ?? 0)).toBeLessThanOrEqual(1);
+      const key = within(sheet).getByRole("button", { name: "Schließen" }).getBoundingClientRect();
+      await expect(number?.top ?? 0).toBeGreaterThanOrEqual(key.bottom);
+    });
+
+    await step("the layout opens no column and draws no pane", async () => {
+      await expect(layout).toHaveAttribute("data-drawer");
+      await expect(layout).not.toHaveAttribute("data-open");
+      await expect(canvasElement.querySelector('[data-slot="detail-pane"]')).toBeNull();
+      const card = layout.querySelector<HTMLElement>('[data-slot="card"]');
+      await expect(
+        Math.abs((card?.getBoundingClientRect().width ?? 0) - layout.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(0.5);
+    });
+
+    await step("Escape closes the sheet: the page takes the choice back", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+      await expect(layout).not.toHaveAttribute("data-open");
+    });
+
+    await step("a press on a row opens the sheet with that row", async () => {
+      const other = canvasElement.querySelector<HTMLElement>('a[href="#RE-2026-110"]');
+      if (!other) throw new Error("the story has no such row");
+      await userEvent.click(other);
+      const sheet = await body.findByRole("dialog", { name: "Rechnung" });
+      await expect(sheet).toHaveTextContent("RE-2026-110");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     });
   },
 };

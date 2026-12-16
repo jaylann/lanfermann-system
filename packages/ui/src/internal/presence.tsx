@@ -1,6 +1,14 @@
 "use client";
 
-import { type RefObject, type TransitionEvent, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type RefObject,
+  type TransitionEvent,
+  useEffect,
+  useState,
+} from "react";
+
+import { cn } from "@/lib/cn";
 
 /**
  * Whether a list has stood for a frame. Page load does not animate: what is there when a list
@@ -16,6 +24,19 @@ export function useLive(): boolean {
   return live;
 }
 
+/**
+ * `useLive` for a part that must stay server-safe (it takes functions as props, so it cannot be
+ * a client component itself): a box of `display: contents` around its parts that turns
+ * `data-live` a frame after it first showed. The parts gate their entrance with
+ * `in-data-live:starting:*`, so what stands there when the page opens stands still and only
+ * what joins later comes in. Being `contents`, it adds no box: the parts stay the items of the
+ * part's own flex or grid, and `first:` counts among them.
+ */
+export function LiveContents({ className, ...props }: ComponentProps<"span">) {
+  const live = useLive();
+  return <span data-live={live || undefined} className={cn("contents", className)} {...props} />;
+}
+
 /** One place of a row or a list: what stands in it, and whether that is on its way out. */
 export type Place<Item> = {
   item: Item;
@@ -29,8 +50,65 @@ export type Place<Item> = {
   joining: boolean;
 };
 
-/** Something its owner has stopped rendering, kept until it has left, and where it stood. */
-type Leaver<Item> = { item: Item; key: string; index: number };
+/**
+ * Something its owner has stopped rendering, kept until it has left, and where it stands: after
+ * the place with the key `after` that its owner still holds, or first (`null`).
+ */
+export type Leaver<Item> = { item: Item; key: string; after: string | null };
+
+/**
+ * What leaves when the owner's list changes: every place drawn last whose key the owner no
+ * longer holds, each after the nearest place before it that stays. What was leaving already
+ * keeps its order among them, so two that go one after the other stand as they stood. (Kept by
+ * an index in the owner's list, the second would land before the first, and React would move
+ * the first: a moved element loses its running fade.)
+ */
+export function leaversAfter<Item>(
+  drawn: readonly Place<Item>[],
+  stays: ReadonlySet<string>,
+): Leaver<Item>[] {
+  const leavers: Leaver<Item>[] = [];
+  let after: string | null = null;
+  for (const place of drawn) {
+    if (stays.has(place.key)) after = place.key;
+    else leavers.push({ item: place.item, key: place.key, after });
+  }
+  return leavers;
+}
+
+/** The places to draw: the owner's items in its order, each leaver after its place. */
+export function arrange<Item>(
+  items: readonly Item[],
+  keys: readonly string[],
+  leavers: readonly Leaver<Item>[],
+  joining: (key: string) => boolean = () => false,
+): Place<Item>[] {
+  const after = new Map<string | null, Place<Item>[]>();
+  for (const { item, key, after: anchor } of leavers) {
+    const place = { item, key, leaving: true, joining: false };
+    after.set(anchor, [...(after.get(anchor) ?? []), place]);
+  }
+  const take = (anchor: string | null) => {
+    const found = after.get(anchor) ?? [];
+    after.delete(anchor);
+    return found;
+  };
+  const places: Place<Item>[] = take(null);
+  items.forEach((item, index) => {
+    const key = keys[index] ?? "";
+    places.push({ item, key, leaving: false, joining: joining(key) }, ...take(key));
+  });
+  // A leaver whose place has gone too (it cannot, while the owner's list stands) goes last.
+  for (const rest of after.values()) places.push(...rest);
+  return places;
+}
+
+/** What a `usePresence` drew last: the owner's list, what is leaving it and what joined it. */
+type Shown<Item> = {
+  before: readonly Item[];
+  leavers: readonly Leaver<Item>[];
+  joined: ReadonlySet<string>;
+};
 
 /**
  * The items of a row, and with them those that were just taken out of it: what its owner removes
@@ -50,25 +128,29 @@ export function usePresence<Item>(
   keyOf: (item: Item) => string,
   boxRef: RefObject<HTMLElement | null>,
 ) {
-  const [before, setBefore] = useState(items);
-  const [leavers, setLeavers] = useState<readonly Leaver<Item>[]>([]);
-  const [joined, setJoined] = useState<ReadonlySet<string>>(() => new Set());
+  // What was drawn last, kept as one: React may drop an update made while rendering when an
+  // older one is still waiting (it rebases on the state before), and then the owner's list as
+  // it was comes back with the leavers as they were, so the change is simply found again.
+  // Kept apart, the list would stay new and a leaver found by it would be lost.
+  const [shown, setShown] = useState<Shown<Item>>(() => ({
+    before: items,
+    leavers: [],
+    joined: new Set(),
+  }));
 
   // Compared while rendering, as React asks for state that follows a prop.
   const keys = items.map(keyOf);
+  let { before, leavers, joined } = shown;
   if (before !== items) {
     const was = before.map(keyOf);
     if (was.join("\n") !== keys.join("\n")) {
-      const stays = new Set(keys);
-      const gone = before
-        .map((item, index) => ({ item, key: keyOf(item), index }))
-        .filter(({ key }) => !stays.has(key));
       // What comes back while it is leaving is simply there again.
-      setLeavers((old) => [...old.filter(({ key }) => !stays.has(key)), ...gone]);
+      leavers = leaversAfter(arrange(before, was, leavers), new Set(keys));
       const known = new Set(was);
-      setJoined(new Set(keys.filter((key) => !known.has(key))));
+      joined = new Set(keys.filter((key) => !known.has(key)));
     }
-    setBefore(items);
+    before = items;
+    setShown({ before, leavers, joined });
   }
 
   // A place says when its transition has ended (`left`). Where none runs at all, nothing would
@@ -81,30 +163,17 @@ export function usePresence<Item>(
       boxRef.current?.querySelectorAll<HTMLElement>("[data-leaving][data-key]").forEach((place) => {
         if (place.getAnimations().length > 0) moving.add(place.dataset.key);
       });
-      setLeavers((old) => {
-        const next = old.filter(({ key }) => moving.has(key));
-        return next.length === old.length ? old : next;
-      });
+      // Nothing to drop is not sent: an update that changes nothing still waits in React's queue.
+      if (leavers.every(({ key }) => moving.has(key))) return;
+      setShown((old) => ({ ...old, leavers: old.leavers.filter(({ key }) => moving.has(key)) }));
     });
     return () => cancelAnimationFrame(frame);
   }, [leavers, boxRef]);
 
-  const left = (key: string) => setLeavers((old) => old.filter((leaver) => leaver.key !== key));
+  const left = (key: string) =>
+    setShown((old) => ({ ...old, leavers: old.leavers.filter((leaver) => leaver.key !== key) }));
 
-  const places: Place<Item>[] = items.map((item, index) => ({
-    item,
-    key: keys[index] ?? "",
-    leaving: false,
-    joining: joined.has(keys[index] ?? ""),
-  }));
-  for (const { item, key, index } of leavers) {
-    places.splice(Math.min(index, places.length), 0, {
-      item,
-      key,
-      leaving: true,
-      joining: false,
-    });
-  }
+  const places = arrange(items, keys, leavers, (key) => joined.has(key));
   return { places, left };
 }
 
@@ -124,16 +193,3 @@ export function placeProps(place: Place<unknown>, left: (key: string) => void) {
     onTransitionCancel: ended,
   };
 }
-
-/**
- * A place in a row: a grid of one column that opens from nothing and closes to nothing. What
- * stands in it keeps its size all the while; only its place changes, which moves its
- * neighbours. The row's gap is the variable `--chip-gap`, because a place that closes has to
- * take its gap with it. What stands inside has faded before the place closes (the delay), so it
- * is never seen under a neighbour.
- */
-export const placeInRow = [
-  "inline-grid grid-cols-[1fr] transition-[grid-template-columns,margin] spring-settle",
-  "in-data-live:starting:-mr-(--chip-gap) in-data-live:starting:grid-cols-[0fr]",
-  "data-leaving:-mr-(--chip-gap) data-leaving:grid-cols-[0fr] data-leaving:delay-75",
-].join(" ");

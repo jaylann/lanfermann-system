@@ -29,7 +29,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A later page of the list: back to the first, and on to the next. */
+/** A later page of the list: back to the first and on to the next, two small keys with arrows. */
 export const Default: Story = {};
 
 /** The first page: only the way on. */

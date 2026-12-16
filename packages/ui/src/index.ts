@@ -439,6 +439,7 @@ export {
   FieldLabel,
   type FieldLabelProps,
   FieldRow,
+  FieldRowGroup,
 } from "./components/field/field";
 export { Fieldset, FieldsetLegend, type FieldsetLegendProps } from "./components/fieldset/fieldset";
 export { Figure, FigureCaption, FigureFrame } from "./components/figure/figure";
@@ -558,7 +559,12 @@ export {
   type HoverCardTriggerProps,
 } from "./components/hover-card/hover-card";
 export { Icon, type IconProps, type IconSvgElement } from "./components/icon/icon";
-export { IconTile, type IconTileProps } from "./components/icon-tile/icon-tile";
+export {
+  IconTile,
+  IconTileImage,
+  type IconTileImageProps,
+  type IconTileProps,
+} from "./components/icon-tile/icon-tile";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,
@@ -590,6 +596,9 @@ export {
   MenuLinkItem,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRow,
+  MenuRowKey,
+  type MenuRowKeyProps,
   MenuSeparator,
   MenuSub,
   MenuSubContent,

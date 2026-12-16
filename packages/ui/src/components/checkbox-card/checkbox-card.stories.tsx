@@ -1,3 +1,9 @@
+import {
+  Mail01Icon,
+  Message01Icon,
+  Notification03Icon,
+  SmartPhone01Icon,
+} from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 
@@ -92,6 +98,59 @@ export const Disabled: Story = {
 export const Phone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 460 } } },
   render: () => <Uses />,
+};
+
+/**
+ * `variant="watermark"`: no box. Each card's symbol lies large and faint in its corner, and
+ * every card that is on takes the accent as its edge, a wash of it and a heavier title.
+ */
+export const Watermark: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 640, height: 250 },
+      target: '[data-slot="checkbox-card"]:nth-of-type(3)',
+      motion: [
+        { name: "choose", click: '[data-slot="checkbox-card"]:nth-of-type(3)', frames: 8 },
+        { name: "hover", hover: '[data-slot="checkbox-card"]:nth-of-type(3)', frames: 6 },
+      ],
+    },
+  },
+  render: () => (
+    <CheckboxGroup
+      aria-label="Worüber möchten Sie benachrichtigt werden?"
+      defaultValue={["mail", "telefon"]}
+      className="grid gap-3 sm:grid-cols-2"
+    >
+      <CheckboxCard
+        value="mail"
+        variant="watermark"
+        icon={Mail01Icon}
+        title="Per E-Mail"
+        description="Jede Meldung einzeln, an Ihre Adresse."
+      />
+      <CheckboxCard
+        value="nachricht"
+        variant="watermark"
+        icon={Message01Icon}
+        title="Im Team-Chat"
+        description="In den Kanal, den Sie in der Regel nennen."
+      />
+      <CheckboxCard
+        value="telefon"
+        variant="watermark"
+        icon={SmartPhone01Icon}
+        title="Auf dem Telefon"
+        description="Als Mitteilung, auch wenn die App zu ist."
+      />
+      <CheckboxCard
+        value="glocke"
+        variant="watermark"
+        icon={Notification03Icon}
+        title="Im Posteingang"
+        description="Gesammelt, bis Sie das nächste Mal hineinsehen."
+      />
+    </CheckboxGroup>
+  ),
 };
 
 /** What the group reports in the test below. */
