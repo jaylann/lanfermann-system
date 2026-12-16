@@ -15,7 +15,7 @@ import { Badge } from "@/components/badge/badge";
 import { Icon } from "@/components/icon/icon";
 
 import { IconTile, IconTileImage } from "./icon-tile";
-import { STORY_PROVIDERS, StoryLogo } from "./story-marks";
+import { STORY_PROVIDERS, STORY_TILE_PROVIDERS, StoryLogo, StoryTileLogo } from "./story-marks";
 
 const meta = {
   title: "Components/IconTile",
@@ -128,7 +128,7 @@ function ServiceRow({ tile, name, line }: { tile: ReactNode; name: string; line:
  * the product's own parts in the accent tone. One outer size, one optical size.
  */
 export const Logos: Story = {
-  parameters: { visual: { viewport: { width: 420, height: 400 } } },
+  parameters: { visual: { viewport: { width: 420, height: 480 } } },
   render: () => (
     <ul className="flex w-full max-w-sm flex-col">
       {OWN_PARTS.map((part) => (
@@ -157,16 +157,31 @@ export const Logos: Story = {
           }
         />
       ))}
+      {STORY_TILE_PROVIDERS.map((provider) => (
+        <ServiceRow
+          key={provider.id}
+          name={provider.name}
+          line={provider.line}
+          tile={
+            <IconTile size="xs" variant="raised">
+              <IconTileImage fill>
+                <StoryTileLogo provider={provider.id} />
+              </IconTileImage>
+            </IconTile>
+          }
+        />
+      ))}
     </ul>
   ),
 };
 
 /**
  * Flat beside raised, at two sizes: raised where the plate stands among raised parts, with a
- * clear bevel (a lit top edge, a darker foot).
+ * clear bevel (a lit top edge, a darker foot). A logo that is a square of its own fills a
+ * raised tile (`IconTileImage fill`), and the same cut lies over it.
  */
 export const Variants: Story = {
-  parameters: { visual: { viewport: { width: 320, height: 150 } } },
+  parameters: { visual: { viewport: { width: 320, height: 200 } } },
   render: () => (
     <div className="grid w-fit grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
       {(["flat", "raised"] as const).map((variant) => (
@@ -180,6 +195,52 @@ export const Variants: Story = {
           </IconTile>
         </div>
       ))}
+      <span>Erhaben, Bild</span>
+      <IconTile variant="raised">
+        <IconTileImage fill>
+          <StoryTileLogo provider="wolkenlager" />
+        </IconTileImage>
+      </IconTile>
+      <IconTile variant="raised" size="sm">
+        <IconTileImage fill>
+          <StoryTileLogo provider="datenkiste" />
+        </IconTileImage>
+      </IconTile>
+    </div>
+  ),
+};
+
+/**
+ * A picture as the whole face of a raised tile, at every size: the cut of a raised tile (its
+ * light, shade and gloss) lies over the picture, in the tile's tone, or in the key's tone given
+ * on the tile (`depth-tone-key`), as the hub's integration tiles wore it. For review from the
+ * pictures (hub#1411).
+ */
+export const Pictures: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 260 } } },
+  render: () => (
+    <div className="grid w-fit grid-cols-[auto_auto_auto_auto] items-center gap-x-6 gap-y-4 text-sm text-fg-muted">
+      {(
+        [
+          ["Kachel", undefined],
+          ["Taste", "depth-tone-key"],
+        ] as const
+      ).map(([name, tone]) =>
+        STORY_TILE_PROVIDERS.map((provider) => (
+          <div key={`${name}-${provider.id}`} className="contents">
+            <span>
+              {name}, {provider.name}
+            </span>
+            {(["md", "sm", "xs"] as const).map((size) => (
+              <IconTile key={size} variant="raised" size={size} className={tone}>
+                <IconTileImage fill>
+                  <StoryTileLogo provider={provider.id} />
+                </IconTileImage>
+              </IconTile>
+            ))}
+          </div>
+        )),
+      )}
     </div>
   ),
 };
