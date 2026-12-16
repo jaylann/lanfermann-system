@@ -232,7 +232,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
 - **Functions and values:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`,
   `containerVariants`, `navigationMenuEntryVariants`, `siteFooterLinkClass`, `menuSheetProps`,
   `reflowGridColumns`, `toast`, `toastManager`, `formatNumber`, `formatMoney`, `formatPercent`,
-  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `initialsOf`, `siteOf`,
+  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `presetId`, `initialsOf`, `siteOf`,
   files (`kindOf`, `formatFileSize`, `formatFileProgress`, `acceptsFile`, `sortFiles`,
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a

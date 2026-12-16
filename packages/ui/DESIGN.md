@@ -1064,7 +1064,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   writes them with AM and PM. On a dashboard a `DateRangeField` carries `presets`
   (`lastDays(7)`, 28, 90), worked out from today: a column of rows at the left of the calendar
   with the chosen-row disc, taken with one press, and the field names the range it is („Letzte
-  28 Tage“) and reads the name back when it is typed. A range that runs through today opens
+  28 Tage“) and reads the name back when it is typed. `onPresetPick` hands the page the id of
+  every preset taken (`presetId`: its `id`, else `last-28`), pressed or typed by name, before
+  `onValueChange` and also when the range stays the same. A range that runs through today opens
   the calendar on today's month. Under a `LocaleProvider` with `en` the two date fields are
   typed and written the American way, month first ("11/30/2026", "11/30", "11/14 to 11/30"),
   and `lastDays` is named "Last 28 days"; the clock stays the field's own. With
