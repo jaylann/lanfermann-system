@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { IconTile, IconTileImage } from "./icon-tile";
 
-/** The classes of the tile's element. */
-const classesOf = (html: string) => /class="([^"]*)"/.exec(html)?.[1]?.split(" ") ?? [];
+/** The classes of the tile's element, as written (the markup escapes `>`). */
+const classesOf = (html: string) =>
+  /class="([^"]*)"/.exec(html)?.[1]?.replaceAll("&gt;", ">").split(" ") ?? [];
 
 describe("an icon tile", () => {
   it("keeps an edge in forced colours, which drop its ring", () => {
@@ -65,6 +68,38 @@ describe("an icon tile", () => {
     ]);
   });
 
+  it("draws its raised cut over a picture that fills it, at every size and in either tone", () => {
+    const over = "has-[>[data-slot=icon-tile-image][data-fill]]:depth-raised-over";
+    for (const size of ["md", "sm", "xs"] as const)
+      for (const tone of ["muted", "accent"] as const) {
+        const classes = classesOf(
+          renderToStaticMarkup(
+            <IconTile variant="raised" size={size} tone={tone}>
+              <IconTileImage fill src="/cloudfront.svg" />
+            </IconTile>,
+          ),
+        );
+        // Positioned for its `::after`; the cut under the picture stays for any other content.
+        expect(classes).toEqual(
+          expect.arrayContaining(["relative", "depth-raised", over, "depth-tone-tile"]),
+        );
+      }
+    // A flat tile has no cut to draw over anything.
+    const flat = classesOf(renderToStaticMarkup(<IconTile />));
+    expect(flat).not.toContain(over);
+    expect(flat).not.toContain("relative");
+    // The hub's tone for the cut over a picture: on the tile, it replaces the tile's own.
+    const keyed = classesOf(
+      renderToStaticMarkup(
+        <IconTile variant="raised" className="depth-tone-key">
+          <IconTileImage fill src="/s3.svg" />
+        </IconTile>,
+      ),
+    );
+    expect(keyed).toEqual(expect.arrayContaining([over, "depth-tone-key"]));
+    expect(keyed).not.toContain("depth-tone-tile");
+  });
+
   it("is muted unless asked for the accent tone", () => {
     const html = renderToStaticMarkup(<IconTile />);
     expect(html).toContain('data-tone="muted"');
@@ -94,6 +129,39 @@ describe("an icon tile", () => {
   });
 });
 
+describe("the raised cut over a picture", () => {
+  const depth = readFileSync(new URL("../../styles/depth.css", import.meta.url), "utf8");
+  const rule = /@utility depth-raised-over \{([\s\S]*?)\n\}/.exec(depth)?.[1] ?? "";
+
+  it("keeps the edge and the shadows on the tile and draws light, shade and gloss over it", () => {
+    expect(rule).toContain("@apply shadow-raised inset-shadow-flat;");
+    expect(rule).toContain("background-image: none;");
+    const after = /&::after \{([\s\S]*?)\n {2}\}/.exec(rule)?.[1] ?? "";
+    for (const line of [
+      'content: "";',
+      "position: absolute;",
+      "inset: 0;",
+      "border-radius: inherit;",
+      "pointer-events: none;",
+      "background-image: var(--over-face);",
+      "inset 0 1px 0 0 var(--over-hi)",
+      "inset 0 -1px 0 0 var(--over-lo)",
+    ])
+      expect(after).toContain(line);
+  });
+
+  it("takes the tile's tone, which does not inherit, through properties that do", () => {
+    expect(rule).toContain("--over-hi: var(--d-hi, var(--depth-surface-hi));");
+    expect(rule).toContain("--over-lo: var(--d-lo, var(--depth-surface-lo));");
+    expect(rule).toContain("--over-face: var(--d-face, var(--depth-surface-face));");
+    expect(depth).not.toMatch(/@property --over-/);
+  });
+
+  it("keeps an outline in forced colours, as every raised cut does", () => {
+    expect(rule).toMatch(/forced-colors: active\) \{\s*outline: 1px solid ButtonBorder;/);
+  });
+});
+
 describe("a logo in an icon tile", () => {
   it("takes the side of the tile's symbol, and 16px outside a tile", () => {
     const classes = classesOf(renderToStaticMarkup(<IconTileImage src="/logo.svg" />));
@@ -109,6 +177,24 @@ describe("a logo in an icon tile", () => {
     );
     expect(html).toContain('aria-hidden="true"');
     expect(html).toMatch(/<img src="\/logo\.svg" alt=""\/>/);
+  });
+
+  it("fills the whole face with `fill`, cut to the tile's corners", () => {
+    const html = renderToStaticMarkup(<IconTileImage fill src="/cloudfront.svg" />);
+    const classes = classesOf(html);
+    expect(html).toContain('data-fill=""');
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "size-full",
+        "overflow-hidden",
+        "rounded-[inherit]",
+        "*:size-full",
+        "*:object-cover",
+      ]),
+    );
+    expect(classes).not.toContain("size-(--icon-tile-symbol,1rem)");
+    expect(classes).not.toContain("*:object-contain");
+    expect(renderToStaticMarkup(<IconTileImage src="/logo.svg" />)).not.toContain("data-fill");
   });
 
   it("holds a logo drawn inline, and the caller's classes", () => {

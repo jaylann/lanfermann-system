@@ -43,6 +43,51 @@ const shapes: Record<StoryProvider, ReactNode> = {
   ),
 };
 
+export type StoryTileProvider = "wolkenlager" | "datenkiste";
+
+/**
+ * Made-up providers whose logo is a square of its own, opaque to its edges (as a cloud
+ * service's tile is): what `IconTileImage fill` shows as the tile's whole face.
+ */
+export const STORY_TILE_PROVIDERS: ReadonlyArray<{
+  id: StoryTileProvider;
+  name: string;
+  line: string;
+}> = [
+  { id: "wolkenlager", name: "Wolkenlager", line: "Dateien ausliefern" },
+  { id: "datenkiste", name: "Datenkiste", line: "Ablage" },
+];
+
+const tiles: Record<StoryTileProvider, ReactNode> = {
+  // A cloud on orange.
+  wolkenlager: (
+    <>
+      <rect width="14" height="14" fill="#e8590c" />
+      <path
+        d="M4.2 10h5.9a2.2 2.2 0 0 0 .3-4.4 3 3 0 0 0-5.7-.6A2.5 2.5 0 0 0 4.2 10z"
+        fill="#fff"
+      />
+    </>
+  ),
+  // A crate on green.
+  datenkiste: (
+    <>
+      <rect width="14" height="14" fill="#2b8a3e" />
+      <path d="M3 5.5L7 3.5l4 2v4L7 11.5l-4-2z" fill="none" stroke="#fff" strokeWidth="1.2" />
+      <path d="M3 5.5l4 2 4-2M7 7.5v4" fill="none" stroke="#fff" strokeWidth="1.2" />
+    </>
+  ),
+};
+
+/** A made-up provider's logo that is a square to its edges, 14px unless something sizes it. */
+export function StoryTileLogo({ provider }: { provider: StoryTileProvider }) {
+  return (
+    <svg viewBox="0 0 14 14" width={14} height={14} data-logo={provider}>
+      {tiles[provider]}
+    </svg>
+  );
+}
+
 /** A made-up provider's logo in its own colours, 14px unless something sizes it. */
 export function StoryLogo({ provider }: { provider: StoryProvider }) {
   return (

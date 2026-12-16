@@ -640,6 +640,35 @@
     outline-offset: -1px;
   }
 }
+/* A fitting whose content covers its face: a picture to its edges (`IconTileImage fill` in a
+   raised `IconTile`). Under the picture the face's gloss, light and shade would be hidden, so
+   they are drawn on `::after`, over the content, as a trough draws its shade over its fill; the
+   edge and the shadows stay on the part, outside the picture. The cut is the raised one, in the
+   part's tone: `depth-tone-*` on the part re-tints it. The knobs do not inherit, so the part
+   hands the light, shade and gloss its tone resolves to on to `::after` (`--over-*`), as
+   `depth-swatch` hands on its face. The part must be positioned. */
+@utility depth-raised-over {
+  @apply shadow-raised inset-shadow-flat;
+  background-image: none;
+  --over-hi: var(--d-hi, var(--depth-surface-hi));
+  --over-lo: var(--d-lo, var(--depth-surface-lo));
+  --over-face: var(--d-face, var(--depth-surface-face));
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: var(--over-face);
+    box-shadow:
+      inset 0 1px 0 0 var(--over-hi),
+      inset 0 -1px 0 0 var(--over-lo);
+  }
+  @media (forced-colors: active) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+}
 @utility depth-pressed {
   @apply shadow-pressed inset-shadow-pressed;
   background-image: none;

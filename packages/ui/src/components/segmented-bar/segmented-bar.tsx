@@ -3,7 +3,7 @@
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 
 import { forcedBox } from "@/internal/chart/forced-colors";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -32,8 +32,11 @@ export type SegmentedBarProps = Omit<ComponentProps<"div">, "children"> & {
    * it fits.
    */
   size?: "thin" | "tall";
-  /** How amounts are written, as `Intl.NumberFormat` options. */
-  format?: Intl.NumberFormatOptions;
+  /**
+   * How amounts are written: `Intl.NumberFormat` options, or bands of them by size
+   * (`ChartNumberFormat`) for amounts that span orders of magnitude.
+   */
+  format?: ChartNumberFormat;
   locale?: string;
   /** The names of the parts under the bar, with their shares. Leave it off beside a list that names them. */
   legend?: boolean;

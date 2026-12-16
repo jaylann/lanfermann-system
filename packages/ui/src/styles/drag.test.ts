@@ -57,6 +57,37 @@ describe("drag layers", () => {
     expect(drag).not.toMatch(/(?:top|left|right|bottom|inset[\w-]*)\s*:\s*[^;]*--drag-/);
   });
 
+  it("keeps an anchor at its point: a box of no size, moved by translate from plain numbers", () => {
+    const anchor = body(drag, "@utility anchor-layer");
+    expect(anchor).toContain("position: absolute;");
+    expect(anchor).toContain("top: 0; left: 0;");
+    expect(anchor).toContain("width: 0; height: 0;");
+    expect(anchor).toContain("translate: calc(var(--anchor-x) * 1px) calc(var(--anchor-y) * 1px);");
+    // Its coordinates feed `translate` only, never an inset.
+    expect(drag).not.toMatch(/(?:top|left|right|bottom|inset[\w-]*)\s*:\s*[^;]*--anchor-/);
+  });
+
+  it("registers the anchor's point as numbers of its own, nought until written", () => {
+    for (const name of ["x", "y"])
+      expect(body(drag, `@property --anchor-${name}`)).toBe(
+        'syntax: "<number>"; inherits: false; initial-value: 0;',
+      );
+  });
+
+  it("lets an anchor take the pointer, under the drag layers and the popups", () => {
+    const anchor = body(drag, "@utility anchor-layer");
+    const z = (block: string) => Number(/z-index: (\d+);/.exec(block)?.[1]);
+    expect(anchor).toContain("pointer-events: auto;");
+    expect(z(anchor)).toBeLessThan(50);
+    expect(z(anchor)).toBeLessThan(z(body(drag, "@utility drop-layer")));
+    expect(z(anchor)).toBeLessThan(z(layer));
+  });
+
+  it("keeps an anchor in forced colours and asks for no layer of its own", () => {
+    const anchor = body(drag, "@utility anchor-layer");
+    expect(anchor).not.toMatch(/display|opacity|visibility|will-change|forced-colors/);
+  });
+
   it("keeps an edge in a system colour in forced colours", () => {
     expect(body(layer, "@media (forced-colors: active)")).toBe(
       "outline: 1px solid CanvasText; outline-offset: -1px;",

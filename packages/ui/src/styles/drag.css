@@ -78,3 +78,43 @@
     outline-offset: -2px;
   }
 }
+
+/*
+ * A layer that stands at a fixed point of a surface and does not follow the pointer
+ * (`anchor-layer`): a key at the middle of a canvas's edge, the empty anchor a menu opens from
+ * where a wire was let go, a label at an input (hub#1279). Not a drag: what it holds is pressed.
+ *
+ *   --anchor-x, --anchor-y   the point, as plain numbers of the surface's pixels
+ *
+ * Numbers, not lengths (`120`, not `120px`), as the drag layers take them; a length is no
+ * number and the layer stands at the surface's corner. The layer is a box of no size at that
+ * point, absolute in the nearest positioned box: inside a transformed surface (xyflow's
+ * `EdgeLabelRenderer` or `ViewportPortal`) write that surface's coordinates, and its z-index
+ * counts only inside it. What it holds is placed from the point (`-translate-1/2` centres a
+ * key on it) and takes the pointer, unlike a drag layer: a label that must let presses through
+ * to what lies under it says `pointer-events-none` itself. It stays in forced colours, where a
+ * list's travelling mark (`travels`) is gone, and it is not moved on every frame, so it asks
+ * for no layer of its own (`will-change`). Under the drag layers and the popups: what is
+ * carried or opened stands over it.
+ */
+@property --anchor-x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --anchor-y {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@utility anchor-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  translate: calc(var(--anchor-x) * 1px) calc(var(--anchor-y) * 1px);
+  pointer-events: auto;
+}

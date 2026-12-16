@@ -246,6 +246,81 @@ export const KeyboardPresets: Story = {
   },
 };
 
+/** A field with presets that writes down what it reports, in the order it reports it. */
+function PickedPresets() {
+  const [value, setValue] = useState<DateRange>({ from: "2026-11-02", to: "2026-11-06" });
+  const [log, setLog] = useState<string[]>([]);
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField
+        value={value}
+        onValueChange={(next) => {
+          setValue(next);
+          setLog((before) => [...before, `Wert ${iso(next)}`]);
+        }}
+        onPresetPick={(id) => setLog((before) => [...before, `Gewählt ${id}`])}
+        today="2026-11-14"
+        presets={lookBack}
+      />
+      <FieldDescription>
+        Gemeldet: <span data-testid="log">{log.join(", ")}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * As a test of `onPresetPick`: a preset pressed is reported by its id before the value, a
+ * press on the preset already shown is reported although the value stays, a preset's name
+ * typed is a pick, and days that are a preset's, or the shown name left as it is, are not.
+ */
+export const KeyboardPresetPick: Story = {
+  render: () => <PickedPresets />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitraum");
+    const log = canvas.getByTestId("log");
+    const press = async (name: string) => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await userEvent.click(within(sheet).getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    };
+
+    await step("A pressed preset is told by its id, before the value", async () => {
+      await press("Letzte 28 Tage");
+      await expect(log).toHaveTextContent(/^Gewählt last-28, Wert 2026-10-18\/2026-11-14$/);
+    });
+
+    await step("The preset already shown, pressed again, is told; the value is not", async () => {
+      await press("Letzte 28 Tage");
+      await expect(log).toHaveTextContent(
+        /^Gewählt last-28, Wert 2026-10-18\/2026-11-14, Gewählt last-28$/,
+      );
+    });
+
+    await step("A preset's name typed is a pick; the shown name left alone is not", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "letzte 7 tage{Enter}");
+      await expect(input).toHaveValue("Letzte 7 Tage");
+      await expect(log).toHaveTextContent(/Gewählt last-7, Wert 2026-11-08\/2026-11-14$/);
+      await userEvent.click(input);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.tab();
+      await expect(log).toHaveTextContent(/Gewählt last-7, Wert 2026-11-08\/2026-11-14$/);
+    });
+
+    await step("Days typed that are a preset's are no pick", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "18.10.-14.11.{Enter}");
+      await expect(input).toHaveValue("Letzte 28 Tage");
+      await expect(log).toHaveTextContent(
+        /Gewählt last-7, Wert 2026-11-08\/2026-11-14, Wert 2026-10-18\/2026-11-14$/,
+      );
+    });
+  },
+};
+
 /**
  * As a test: a press into the text opens the sheet, presets and calendar, and leaves the focus
  * in the text, so the range can still be typed; a second press keeps it open, Enter reads the

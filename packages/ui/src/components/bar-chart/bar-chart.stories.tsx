@@ -259,6 +259,69 @@ export const SmallAmounts: Story = {
   ),
 };
 
+// What each paid service cost in a quiet week: from a millionth of a dollar to a dollar and a half.
+const spreadCosts = [
+  { dienst: "Protokolle", kosten: 0.000001 },
+  { dienst: "Domains", kosten: 0.05 },
+  { dienst: "E-Mail", kosten: 0.3 },
+  { dienst: "Speicher", kosten: 1.5 },
+];
+
+/**
+ * Values in bands: under a cent with two significant digits, the rest in whole cents. Each
+ * value keeps its own digits („0,000001 $“ beside „1,50 $“); the axis takes the last band's
+ * options and only the decimals its lines need.
+ */
+const bandedDollar = [
+  { below: 0.01, options: { ...dollar, maximumSignificantDigits: 2 } },
+  { options: { ...dollar, minimumFractionDigits: 2 } },
+];
+
+const spreadChart = () => (
+  <BarChart
+    className="w-[42rem] max-w-full"
+    label="Kosten pro Dienst in dieser Woche"
+    data={spreadCosts}
+    x="dienst"
+    series={[{ key: "kosten", label: "Kosten" }]}
+    format={bandedDollar}
+  />
+);
+
+/** Amounts that span orders of magnitude, written in bands (`ChartNumberFormat`). */
+export const AmountsInBands: Story = {
+  name: "Amounts in bands",
+  render: spreadChart,
+};
+
+/** As a test: each value is written in its band, and the axis in the last band's options. */
+export const AmountsInBandsKeyboard: Story = {
+  name: "Amounts in bands: keyboard",
+  render: spreadChart,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    canvas.getByRole("group", { name: /Kosten pro Dienst in dieser Woche/ }).focus();
+
+    await step("Each value keeps the digits of its band", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Protokolle: Kosten 0,000001\s\$$/));
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Domains: Kosten 0,05\s\$$/));
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^E-Mail: Kosten 0,30\s\$$/));
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Speicher: Kosten 1,50\s\$$/));
+    });
+
+    await step("The table behind the chart writes the same", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody td")].map((cell) =>
+        cell.textContent?.replace(/\s/g, " "),
+      );
+      await expect(cells).toEqual(["0,000001 $", "0,05 $", "0,30 $", "1,50 $"]);
+    });
+  },
+};
+
 // Visitors per minute over the last half hour on a quiet site: mostly none or one.
 const halfHour = [
   0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,

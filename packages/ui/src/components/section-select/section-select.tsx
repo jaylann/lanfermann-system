@@ -124,7 +124,8 @@ export interface SectionSelectProps<V extends string> {
   /**
    * What it chooses among („Ansicht“, „Bereich“), for assistive tech. It names the list, and goes
    * unseen before the section in the trigger's name („Bereich: Kommentare 3“), so the name still
-   * holds every word the trigger shows, the badge's too.
+   * holds every word the trigger shows, the badge's too. A section in a group adds the group's
+   * heading there („Bereich (Dienste): Anrufe aus“); the list keeps `label` alone.
    */
   label: string;
   /** The end of the card's bar it sits at. */
@@ -181,6 +182,9 @@ export function SectionSelect<V extends string>({
   const runs = runsOf(sections);
   const flat = runs.flatMap((run) => run.sections);
   const current = flat.find((section) => section.value === value) ?? flat[0];
+  // The heading the chosen section stands under, if it has one: two sections of one name in two
+  // groups („Anrufe aus“ under Dienste and under Integrationen) are told apart by it.
+  const group = runs.find((run) => current && run.sections.includes(current))?.label;
   const column = pictureColumn(flat);
   const choose = (next: unknown) => {
     const section = flat.find((each) => each.value === next);
@@ -215,8 +219,11 @@ export function SectionSelect<V extends string>({
         }
       >
         {/* Named from its content, with `label` unseen before it („Bereich: Kommentare 3“): an
-            `aria-label` would leave out the badge's words, which the name must hold as shown. */}
-        <span className="sr-only">{`${label}: `}</span>
+            `aria-label` would leave out the badge's words, which the name must hold as shown.
+            A section under a heading takes the heading too („Bereich (Dienste): Anrufe aus“). */}
+        <span className="sr-only">
+          {group === undefined ? `${label}: ` : `${label} (${group}): `}
+        </span>
         {atEnd ? chevron : null}
         {/* Only the chosen section's own picture: the trigger keeps no column for the others. */}
         <Pictures

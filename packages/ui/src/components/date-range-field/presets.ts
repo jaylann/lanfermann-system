@@ -16,16 +16,37 @@ export type DateRangePreset = {
    * `label`, which a helper without hooks can only say in German.
    */
   days?: number;
+  /**
+   * What the page calls it when it is picked (`onPresetPick`): a key that stays when the
+   * label changes language, such as `"last-28"`. Without one, `presetId` gives `last-<days>`
+   * for a preset that counts days, else its `label`.
+   */
+  id?: string;
 };
+
+/**
+ * What a `DateRangeField` reports to `onPresetPick` for a preset: its `id`, else `last-<days>`
+ * where it counts days (`lastDays`), else its `label`.
+ */
+export function presetId(preset: DateRangePreset): string {
+  if (preset.id !== undefined) return preset.id;
+  return preset.days === undefined ? preset.label : `last-${preset.days}`;
+}
 
 /**
  * The last `count` days, today included: `lastDays(7)` on 21 November is 15 to 21 November. The
  * range a dashboard looks back over, „Letzte 7 Tage“, 28 or 90. Without a `label` the field
- * names it in the language of its `LocaleProvider`; a `label` is said as it is.
+ * names it in the language of its `LocaleProvider`; a `label` is said as it is. The second
+ * argument may also be `{ label, id }`; the id is `last-<count>` unless given, a label or not.
  */
-export function lastDays(count: number, label?: string): DateRangePreset {
+export function lastDays(
+  count: number,
+  named?: string | { label?: string; id?: string },
+): DateRangePreset {
+  const { label, id } = typeof named === "string" ? { label: named, id: undefined } : (named ?? {});
   return {
     label: label ?? `Letzte ${count} Tage`,
+    id: id ?? `last-${count}`,
     ...(label === undefined ? { days: count } : null),
     range: (today) => {
       const end = parseIsoDate(today);
