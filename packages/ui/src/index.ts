@@ -342,7 +342,7 @@ export {
   type DateRangeFieldLabels,
   type DateRangeFieldProps,
 } from "./components/date-range-field/date-range-field";
-export { type DateRangePreset, lastDays } from "./components/date-range-field/presets";
+export { type DateRangePreset, lastDays, presetId } from "./components/date-range-field/presets";
 export {
   DescriptionGrid,
   DescriptionGridItem,

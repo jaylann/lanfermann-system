@@ -55,7 +55,7 @@ import { worded, type Wording } from "@/internal/wording";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { type DateRangePreset, presetOf } from "./presets";
+import { type DateRangePreset, presetId, presetOf } from "./presets";
 import { stepDays, type StepDirection, stepMonths } from "./steps";
 
 /**
@@ -199,6 +199,14 @@ export type DateRangeFieldProps = Omit<
      * of the same two days) are the same to the field, which names the first.
      */
     presets?: readonly DateRangePreset[];
+    /**
+     * A preset was taken: pressed in the sheet, or its name typed and the text read. Handed
+     * its `presetId` (`"last-28"`). It is called for every pick, also of the preset the field
+     * already shows, where `onValueChange` stays silent because the range did not change; when
+     * both are called, this comes first. Days that happen to be a preset's, typed or picked in
+     * the calendar, are no pick, and neither is a step of the arrows.
+     */
+    onPresetPick?: (id: string) => void;
     /** Names the presets for assistive tech. */
     presetsLabel?: string;
     /** Any of the field's other words, in place of the language's (`DateRangeFieldLabels`). */
@@ -271,6 +279,7 @@ export function DateRangeField({
   steps = false,
   today,
   presets,
+  onPresetPick,
   presetsLabel,
   labels,
   disabled,
@@ -353,6 +362,11 @@ export function DateRangeField({
     if (preset) return nameOf(preset);
     return months ? formatMonthRange(range, locale) : formatRange(range, locale, hourCycle);
   };
+  /** The preset whose name the text is, typed in any case; none on a day not known yet. */
+  const presetNamed = (text: string) =>
+    named && todayIso
+      ? presets?.find((each) => nameOf(each).toLowerCase() === text.trim().toLowerCase())
+      : undefined;
   const typed = useTypedValue({
     // Inside, the range is its interval string: one value to compare and to submit.
     value: value && toIsoInterval(value),
@@ -365,10 +379,7 @@ export function DateRangeField({
     keepsShown: alone || singleMonth,
     read: (text) => {
       // A preset's name, typed, is that preset.
-      const preset =
-        named && todayIso
-          ? presets?.find((each) => nameOf(each).toLowerCase() === text.trim().toLowerCase())
-          : undefined;
+      const preset = presetNamed(text);
       if (preset) {
         const range = daysOf(preset, todayIso);
         const problem = outside(range.from) ?? outside(range.to);
@@ -429,6 +440,8 @@ export function DateRangeField({
   /** A preset is the whole answer: its days, with the times the sheet holds, and the sheet goes. */
   const pick = (preset: DateRangePreset) => {
     const days = daysOf(preset, todayIso);
+    // Before the value: a pick of the preset already shown changes no value and is still told.
+    onPresetPick?.(presetId(preset));
     typed.set(
       toIsoInterval(
         settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, withTime),
@@ -441,6 +454,19 @@ export function DateRangeField({
     const days = daysOf(preset, todayIso);
     if (days.from === "") return true;
     return (outside(days.from) ?? outside(days.to)) !== undefined;
+  };
+  /**
+   * Typing has ended. A preset's name typed over what the field showed is a pick, told before
+   * the text is read and the value reported; the shown text committed again (leaving the field,
+   * Enter in it) is not.
+   */
+  const commit = () => {
+    const preset =
+      onPresetPick && typed.text !== showOn(todayIso)(typed.value)
+        ? presetNamed(typed.text)
+        : undefined;
+    if (preset && !unavailable(preset)) onPresetPick?.(presetId(preset));
+    return typed.commit();
   };
   const list = presets &&
     presets.length > 0 && {
@@ -494,7 +520,7 @@ export function DateRangeField({
             placeholder={example ? messages.dateField.example(example) : undefined}
             text={typed.text}
             onTextChange={typed.setText}
-            onCommit={typed.commit}
+            onCommit={commit}
             // A value given that is not whole months is submitted as the months it is shown as.
             formValue={months ? toIsoInterval(wholeMonths(range)) : typed.value}
             problem={typed.problem}
