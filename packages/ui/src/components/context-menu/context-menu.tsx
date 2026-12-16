@@ -3,7 +3,7 @@
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
-import { listSheet } from "@/internal/popup";
+import { listSheet, listSheetFits } from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
 /**
@@ -49,6 +49,7 @@ export function ContextMenuContent({ className, ...props }: ContextMenuContentPr
           className={mergeClassName(
             [
               listSheet,
+              listSheetFits,
               // No `data-instant` here: Base UI takes every right click for a keyboard press
               // (its event counts no clicks), and the sheet would never fade.
               "min-w-48 transition-opacity spring-snap data-starting-style:opacity-0",
