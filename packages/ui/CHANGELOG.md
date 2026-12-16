@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.24.0](https://github.com/jaylann/lanfermann-system/compare/v0.23.0...v0.24.0) (2026-12-16)
+
+
+### Features
+
+* **ui:** add an anchor-layer utility for a layer at a fixed point ([4226964](https://github.com/jaylann/lanfermann-system/commit/422696430aefc83ffbb7919d14586aad0b5546e7))
+* **ui:** add an anchor-layer utility for a layer at a fixed point ([66a2483](https://github.com/jaylann/lanfermann-system/commit/66a24836539244b8b84f29868de2bfd483fb3f2c))
+* **ui:** draw a raised icon tile's cut over a picture that fills it ([9faea55](https://github.com/jaylann/lanfermann-system/commit/9faea55d46b3ce8b7fd4bd9fc017eaebd883b504))
+* **ui:** report a date range preset pick with its id ([bbf99eb](https://github.com/jaylann/lanfermann-system/commit/bbf99ebd2cd1b3bd02fe7ef26c32b049f907c15d))
+* **ui:** write chart values in bands by size ([7339f0a](https://github.com/jaylann/lanfermann-system/commit/7339f0af552a3eb0da8adbfc301cb5933044bcf7))
+
+
+### Bug Fixes
+
+* **ui:** name a section select's group in its trigger ([f4697da](https://github.com/jaylann/lanfermann-system/commit/f4697dae792fe23e07af55afd9a0821cbc1b4dd8))
+
 ## [0.23.0](https://github.com/jaylann/lanfermann-system/compare/v0.22.0...v0.23.0) (2026-12-16)
 
 
