@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.23.0](https://github.com/jaylann/lanfermann-system/compare/v0.22.0...v0.23.0) (2026-12-16)
+
+
+### Features
+
+* **ui:** add a watermark variant to RadioCard and CheckboxCard ([#362](https://github.com/jaylann/lanfermann-system/issues/362)) ([3e3a560](https://github.com/jaylann/lanfermann-system/commit/3e3a560c96d951034f682a44bc48b6dcf709fc5f)), closes [#257](https://github.com/jaylann/lanfermann-system/issues/257)
+* **ui:** change a resize button's words smoothly ([#355](https://github.com/jaylann/lanfermann-system/issues/355)) ([f1e909c](https://github.com/jaylann/lanfermann-system/commit/f1e909c2db112298013f7915877ed915f29e0db9))
+* **ui:** file tile and chart picks of 15 Dec ([#343](https://github.com/jaylann/lanfermann-system/issues/343)) ([00f035b](https://github.com/jaylann/lanfermann-system/commit/00f035bc1f1ff94a023249e8672ac15f705207e7))
+* **ui:** form and control picks of 15 Dec ([#347](https://github.com/jaylann/lanfermann-system/issues/347)) ([86057c8](https://github.com/jaylann/lanfermann-system/commit/86057c84273317e08c166e265471f29b912fd5dc))
+* **ui:** glide chips into the place of one that leaves ([#352](https://github.com/jaylann/lanfermann-system/issues/352)) ([d5ef2a0](https://github.com/jaylann/lanfermann-system/commit/d5ef2a0f5bd1192f19a756cdf13ee40c7272315b)), closes [#328](https://github.com/jaylann/lanfermann-system/issues/328)
+* **ui:** keep one alignment across the rows of a settings card ([#351](https://github.com/jaylann/lanfermann-system/issues/351)) ([ad1c16b](https://github.com/jaylann/lanfermann-system/commit/ad1c16bccd7f2759a7d128bfacd7c0b03da556ec))
+* **ui:** lay a row's quick keys over its date ([#349](https://github.com/jaylann/lanfermann-system/issues/349)) ([736eec5](https://github.com/jaylann/lanfermann-system/commit/736eec5be275470b7a4086e933c8f73631e3e777))
+* **ui:** make the dock's pill the default for a kept search ([#346](https://github.com/jaylann/lanfermann-system/issues/346)) ([ba08f72](https://github.com/jaylann/lanfermann-system/commit/ba08f723a3b0f5d8f872b12b6368c118705257c8))
+* **ui:** mark a DatabaseView status property with the dashed circle ([ba08f72](https://github.com/jaylann/lanfermann-system/commit/ba08f723a3b0f5d8f872b12b6368c118705257c8))
+* **ui:** menu row with keys, 24px icon tile with an accent tone ([#359](https://github.com/jaylann/lanfermann-system/issues/359)) ([5b786fb](https://github.com/jaylann/lanfermann-system/commit/5b786fb5c80d9029b0f9bf56ed42dcfef9ef195f))
+* **ui:** move tiles beside an opening pane in one movement ([#342](https://github.com/jaylann/lanfermann-system/issues/342)) ([7a45cff](https://github.com/jaylann/lanfermann-system/commit/7a45cff3741c120516686d18e25e33f1ed937ee4))
+* **ui:** raise a stepped date field's middle, preview a range in a read-only calendar ([#361](https://github.com/jaylann/lanfermann-system/issues/361)) ([be2af89](https://github.com/jaylann/lanfermann-system/commit/be2af8930a73bb111f3dc9cafda75248eb535337))
+* **ui:** resizable table columns kept with the view, details as a sheet on a phone ([#360](https://github.com/jaylann/lanfermann-system/issues/360)) ([54515b2](https://github.com/jaylann/lanfermann-system/commit/54515b24f2753188f2de8aefb37523ecae7cbf61))
+* **ui:** stand a DatabaseView card's unread dot in its title line ([ba08f72](https://github.com/jaylann/lanfermann-system/commit/ba08f723a3b0f5d8f872b12b6368c118705257c8))
+
+
+### Bug Fixes
+
+* **ui:** bring the dark washes back to their first values ([#340](https://github.com/jaylann/lanfermann-system/issues/340)) ([4c776a8](https://github.com/jaylann/lanfermann-system/commit/4c776a823003fdaea77a27531742a4863732e6c6)), closes [#324](https://github.com/jaylann/lanfermann-system/issues/324)
+* **ui:** fade a disabled segment down to 3:1 so it shows on every ground ([#350](https://github.com/jaylann/lanfermann-system/issues/350)) ([354d9e6](https://github.com/jaylann/lanfermann-system/commit/354d9e685b1395c991a04a5df7963ec4d39067a2))
+* **ui:** follow a dark Ground on a light page, keep a board column's well ([#341](https://github.com/jaylann/lanfermann-system/issues/341)) ([9a9303d](https://github.com/jaylann/lanfermann-system/commit/9a9303d9e7c406cd674073389ad70148ca3153d5))
+* **ui:** keep a failed FileTile's picture frame, close FileThumb and forced-colours gaps ([#358](https://github.com/jaylann/lanfermann-system/issues/358)) ([88bb915](https://github.com/jaylann/lanfermann-system/commit/88bb915c3ef2fe5df218f78ca5a6394d592c3b48)), closes [#290](https://github.com/jaylann/lanfermann-system/issues/290)
+* **ui:** keep a live table's height while its rows glide up ([#354](https://github.com/jaylann/lanfermann-system/issues/354)) ([46cbedc](https://github.com/jaylann/lanfermann-system/commit/46cbedcf0a04e726ecf680420bdd42f24438b1bd))
+* **ui:** keep a squeezed stat tab's value inside its tab ([#353](https://github.com/jaylann/lanfermann-system/issues/353)) ([f922833](https://github.com/jaylann/lanfermann-system/commit/f922833dc151218434219a6f31e9b2452391fb31))
+* **ui:** keep the focus in sight when the search dock's pill lets it go ([ba08f72](https://github.com/jaylann/lanfermann-system/commit/ba08f723a3b0f5d8f872b12b6368c118705257c8))
+* **ui:** leave parts at zero out of a stacked bar chart's readout ([#357](https://github.com/jaylann/lanfermann-system/issues/357)) ([cf3c861](https://github.com/jaylann/lanfermann-system/commit/cf3c861cf8f10c5af10834f374822a5ec10c19d1)), closes [#304](https://github.com/jaylann/lanfermann-system/issues/304)
+* **ui:** motion picks of 15 Dec (soft page errors, still under reduced motion and on load, Escape fades) ([#348](https://github.com/jaylann/lanfermann-system/issues/348)) ([cc8ac84](https://github.com/jaylann/lanfermann-system/commit/cc8ac84fdf18e583c2c9d8cff2f747a3fc72d654))
+* **ui:** ring the whole search pill and keep a carried card's chosen edge ([#363](https://github.com/jaylann/lanfermann-system/issues/363)) ([8bf9117](https://github.com/jaylann/lanfermann-system/commit/8bf9117790efbeb364044f944620949780b44dcb)), closes [#339](https://github.com/jaylann/lanfermann-system/issues/339)
+* **ui:** show a dropped board card at once where its copy lands ([#344](https://github.com/jaylann/lanfermann-system/issues/344)) ([8539898](https://github.com/jaylann/lanfermann-system/commit/853989859611eaac6d6f438d1aa941b77f6ba476))
+* **ui:** write a month range in one year with the year once, record kept layout transitions ([#338](https://github.com/jaylann/lanfermann-system/issues/338)) ([9a9394f](https://github.com/jaylann/lanfermann-system/commit/9a9394fb873ec58b621477c69363a3438226da10))
+
 ## [0.22.0](https://github.com/jaylann/lanfermann-system/compare/v0.21.0...v0.22.0) (2026-12-15)
 
 
