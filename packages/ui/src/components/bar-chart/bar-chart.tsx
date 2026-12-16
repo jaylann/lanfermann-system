@@ -14,7 +14,12 @@ import {
 import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
-import { chartFormat, writesWhole } from "@/internal/chart/format";
+import {
+  axisFormat,
+  chartFormat,
+  type ChartNumberFormat,
+  writesWhole,
+} from "@/internal/chart/format";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -56,8 +61,12 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    * about. A series that names its own `color` wears that instead.
    */
   tone?: "neutral" | "accent";
-  /** How values are written, as `Intl.NumberFormat` options. */
-  format?: Intl.NumberFormatOptions;
+  /**
+   * How values are written: `Intl.NumberFormat` options, or bands of them by size
+   * (`ChartNumberFormat`) for values that span orders of magnitude („0,000001 $“ beside
+   * „1,50 $“). The value axis takes the last band's.
+   */
+  format?: ChartNumberFormat;
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the axis then marks
    * whole numbers only, so a quiet minute's top of 1 reads 0 and 1, not quarters. On where
@@ -397,7 +406,9 @@ export function BarChart<Row>({
             </span>
           ))}
         </div>
-        {data.length > 0 && <AxisLabels ticks={ticks} locale={locale ?? tag} format={format} />}
+        {data.length > 0 && (
+          <AxisLabels ticks={ticks} locale={locale ?? tag} format={axisFormat(format)} />
+        )}
 
         <div
           data-slot="bar-chart-plot"

@@ -11,7 +11,7 @@ import {
 
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { forcedWash } from "@/internal/chart/forced-colors";
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
 import { useLive } from "@/internal/presence";
 import { useReducedMotion } from "@/internal/reduced-motion";
 import { renderAs } from "@/internal/render-as";
@@ -38,8 +38,11 @@ export type BarListItem = {
 
 export type BarListProps = Omit<ComponentProps<"ul">, "children"> & {
   data: readonly BarListItem[];
-  /** How values are written, as `Intl.NumberFormat` options. */
-  format?: Intl.NumberFormatOptions;
+  /**
+   * How values are written: `Intl.NumberFormat` options, or bands of them by size
+   * (`ChartNumberFormat`) for values that span orders of magnitude.
+   */
+  format?: ChartNumberFormat;
   locale?: string;
   /** Largest first (the default). `false` keeps the order given, for rows with an order of their own. */
   sort?: boolean;

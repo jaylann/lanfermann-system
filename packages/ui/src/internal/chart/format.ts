@@ -18,6 +18,57 @@ export type ChartFormat = {
 };
 
 /**
+ * One band of a chart's `format`: the values whose size (`Math.abs`) is under `below` are
+ * written with `options`. A band without `below` is the rest.
+ */
+export type ChartFormatBand = { below?: number; options: Intl.NumberFormatOptions };
+
+/**
+ * How a chart writes its values: one set of `Intl.NumberFormat` options for all of them, or
+ * bands by size, for values that span orders of magnitude („0,000001 $“ beside „1,50 $“):
+ *
+ * ```ts
+ * [
+ *   { below: 0.01, options: { style: "currency", currency: "USD", maximumSignificantDigits: 2 } },
+ *   { options: { style: "currency", currency: "USD", minimumFractionDigits: 2 } },
+ * ]
+ * ```
+ *
+ * A value takes the first band whose `below` is above its size, or that has none; past every
+ * band it takes the last. The axis is written with the last band's options, as the lines
+ * decide their decimals themselves. Plain data, so a Server Component can pass it.
+ */
+export type ChartNumberFormat = Intl.NumberFormatOptions | readonly ChartFormatBand[];
+
+function isBanded(format: ChartNumberFormat): format is readonly ChartFormatBand[] {
+  return Array.isArray(format);
+}
+
+/** The bands of a format; one set of options is a single band for every value. */
+function bandsOf(format: ChartNumberFormat | undefined): readonly ChartFormatBand[] {
+  if (format === undefined) return [{ options: {} }];
+  if (!isBanded(format)) return [{ options: format }];
+  return format.length > 0 ? format : [{ options: {} }];
+}
+
+/**
+ * The band a value falls in: the first whose `below` is above its size, or that has none;
+ * past every band, the last.
+ */
+function bandFor<Band extends { below?: number }>(
+  bands: readonly Band[],
+  value: number,
+): Band | undefined {
+  const size = Math.abs(value);
+  return bands.find((each) => each.below === undefined || size < each.below) ?? bands.at(-1);
+}
+
+/** The options an axis starts from: the last band's, the one of the largest values. */
+export function axisFormat(format: ChartNumberFormat | undefined): Intl.NumberFormatOptions {
+  return bandsOf(format).at(-1)?.options ?? {};
+}
+
+/**
  * The most decimals an axis is asked for. Three covers every step down to 0.001 and a quarter
  * of a compact unit („1,25 Mio.“); it also is what keeps float noise (0.30000000000000004) out
  * of the count.
@@ -31,13 +82,24 @@ const MOST_DIGITS = 3;
  */
 const SAME_DIGITS_ON_EVERY_LINE = false;
 
+/**
+ * An axis' own form of the caller's options. The caller's significant digits go with its
+ * fraction digits: they would round the lines (`maximumSignificantDigits: 2` writes 1.25 as
+ * „1,3“) and win over the decimals the lines need.
+ */
 function compact(
   options: Intl.NumberFormatOptions,
   most: number,
   least: number,
 ): Intl.NumberFormatOptions {
+  const {
+    minimumSignificantDigits: _least,
+    maximumSignificantDigits: _most,
+    roundingPriority: _priority,
+    ...rest
+  } = options;
   return {
-    ...options,
+    ...rest,
     notation: "compact",
     useGrouping: "always",
     maximumFractionDigits: most,
@@ -71,8 +133,8 @@ export function axisDigits(
 /**
  * How a line of an axis writes its number, given all the lines of that axis: compact, with the
  * decimals its lines need (`axisDigits`), and always grouped (German groups four digits only in
- * compact form, „8000“ beside „15.000“). The caller's own fraction digits do not apply to an
- * axis: they are for a value read on its own.
+ * compact form, „8000“ beside „15.000“). The caller's own fraction and significant digits do
+ * not apply to an axis: they are for a value read on its own.
  */
 export function axisOptions(
   options: Intl.NumberFormatOptions = {},
@@ -86,10 +148,13 @@ export function axisOptions(
 /**
  * Whether a chart's values are whole numbers by the way the caller writes them: without
  * decimals (`maximumFractionDigits: 0`), and not as a percent, whose whole percents are
- * hundredths. The default of a chart's `integer`.
+ * hundredths; in bands, every band so. The default of a chart's `integer`.
  */
-export function writesWhole(options: Intl.NumberFormatOptions | undefined): boolean {
-  return options?.maximumFractionDigits === 0 && options.style !== "percent";
+export function writesWhole(format: ChartNumberFormat | undefined): boolean {
+  if (format === undefined) return false;
+  return bandsOf(format).every(
+    ({ options }) => options.maximumFractionDigits === 0 && options.style !== "percent",
+  );
 }
 
 /** How a share of a whole is written: „38 %“. */
@@ -100,24 +165,32 @@ export const shareOptions: Intl.NumberFormatOptions = {
 
 const cache = new Map<string, ChartFormat>();
 
+/**
+ * How a chart writes its numbers in `locale` by its `format`: a value in its band's options,
+ * an axis in the last band's (`ChartNumberFormat`).
+ */
 export function chartFormat(
   locale: Intl.LocalesArgument = "de-DE",
-  options: Intl.NumberFormatOptions = {},
+  format: ChartNumberFormat = {},
 ): ChartFormat {
-  const key = JSON.stringify([locale, options]);
+  const key = JSON.stringify([locale, format]);
   const found = cache.get(key);
   if (found) return found;
-  const full = numberFormat(locale, options);
+  const axisFrom = axisFormat(format);
   const percent = numberFormat(locale, shareOptions);
-  const format: ChartFormat = {
-    value: (value) => full.format(value),
+  const bands = bandsOf(format).map(({ below, options }) => ({
+    below,
+    writer: numberFormat(locale, options),
+  }));
+  const chart: ChartFormat = {
+    value: (value) => bandFor(bands, value)?.writer.format(value) ?? String(value),
     // Nothing is kept per set of lines: the format behind it is the cached one of its options.
     axisFor: (ticks) => {
-      const axis = numberFormat(locale, axisOptions(options, ticks, locale));
+      const axis = numberFormat(locale, axisOptions(axisFrom, ticks, locale));
       return (value) => axis.format(value);
     },
     share: (value) => percent.format(value),
   };
-  cache.set(key, format);
-  return format;
+  cache.set(key, chart);
+  return chart;
 }
