@@ -155,6 +155,22 @@ What the app provides, and what it gets:
   outline.style.setProperty("--drag-h", String(box.height));
   ```
 
+- **Anchor layer:** `anchor-layer` stands a layer at a fixed point of a surface, one that does
+  not follow the pointer: a key at the middle of a canvas's edge, the empty anchor a menu opens
+  from where a wire was let go. It is a box of no size, `absolute` in the nearest positioned box
+  and moved by `translate` from `--anchor-x` and `--anchor-y`, plain numbers of that surface's
+  pixels (in xyflow's `EdgeLabelRenderer` or `ViewportPortal`, the flow's coordinates). Place
+  what it holds from the point (`-translate-x-1/2 -translate-y-1/2` centres it there). Unlike a
+  drag layer it takes the pointer (a label that must let presses through adds
+  `pointer-events-none`), stays in forced colours, where `travels` is hidden, and stands under
+  the drag layers and the popups (z 40).
+
+  ```tsx
+  <div className="anchor-layer" style={{ "--anchor-x": labelX, "--anchor-y": labelY }}>
+    <Button iconOnly size="sm" className="-translate-x-1/2 -translate-y-1/2" />
+  </div>
+  ```
+
 - **Grounds:** `data-theme="paper | tint | ink | indigo"` on `<html>` or on any element switches
   the colour scope; `.dark` is an alias for Ink. For a nested region that opens popups, use
   `<Ground ground="ink">` so they keep that ground.
@@ -232,7 +248,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
 - **Functions and values:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`,
   `containerVariants`, `navigationMenuEntryVariants`, `siteFooterLinkClass`, `menuSheetProps`,
   `reflowGridColumns`, `toast`, `toastManager`, `formatNumber`, `formatMoney`, `formatPercent`,
-  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `initialsOf`, `siteOf`,
+  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `presetId`, `initialsOf`, `siteOf`,
   files (`kindOf`, `formatFileSize`, `formatFileProgress`, `acceptsFile`, `sortFiles`,
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a

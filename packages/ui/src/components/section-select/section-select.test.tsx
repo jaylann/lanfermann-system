@@ -136,11 +136,37 @@ describe("SectionSelect", () => {
         <SectionSelect value={value} onValueChange={() => {}} sections={sections} label="Dienst" />,
       );
 
-    it("finds the current section inside a group", () => {
+    it("finds the current section inside a group, and names the group only unseen", () => {
       const html = renderCalls("github");
       expect(html).toContain(">GitHub<");
-      // Only the section: the group's heading is the list's, not the trigger's.
-      expect(html).not.toContain("Integrationen");
+      // The group's heading is in the trigger's name, not in what it shows.
+      expect(html).toContain('<span class="sr-only">Dienst (Integrationen): </span>');
+      expect(html.match(/Integrationen/g)).toHaveLength(1);
+    });
+
+    it("names no group for a section that stands under none", () => {
+      expect(renderCalls("alle")).toContain('<span class="sr-only">Dienst: </span>');
+    });
+
+    it("tells two sections of one name in two groups apart by their group", () => {
+      type Call = "dienste-aus" | "integrationen-aus";
+      const twins: readonly SectionEntry<Call>[] = [
+        { label: "Dienste", sections: [{ value: "dienste-aus", label: "Anrufe aus" }] },
+        { label: "Integrationen", sections: [{ value: "integrationen-aus", label: "Anrufe aus" }] },
+      ];
+      const name = (value: Call) =>
+        /<span class="sr-only">([^<]*)<\/span>/.exec(
+          renderToStaticMarkup(
+            <SectionSelect
+              value={value}
+              onValueChange={() => {}}
+              sections={twins}
+              label="Quelle"
+            />,
+          ),
+        )?.[1];
+      expect(name("dienste-aus")).toBe("Quelle (Dienste): ");
+      expect(name("integrationen-aus")).toBe("Quelle (Integrationen): ");
     });
 
     it("shows the current section's mark in the trigger, in a square of the trigger's icon size", () => {

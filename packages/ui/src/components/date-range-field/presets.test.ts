@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastDays, presetOf } from "./presets";
+import { lastDays, presetId, presetOf } from "./presets";
 
 describe("presets", () => {
   it("counts the last days with today", () => {
@@ -18,6 +18,28 @@ describe("presets", () => {
   it("is named in German unless named otherwise", () => {
     expect(lastDays(28).label).toBe("Letzte 28 Tage");
     expect(lastDays(28, "4 Wochen").label).toBe("4 Wochen");
+  });
+
+  it("keeps an id that does not change with the label", () => {
+    expect(lastDays(28).id).toBe("last-28");
+    expect(lastDays(28, "4 Wochen").id).toBe("last-28");
+    expect(lastDays(28, { label: "4 Wochen" })).toMatchObject({ label: "4 Wochen", id: "last-28" });
+    expect(lastDays(28, { id: "month" })).toMatchObject({
+      label: "Letzte 28 Tage",
+      days: 28,
+      id: "month",
+    });
+    expect(lastDays(28, { label: "4 Wochen" }).days).toBeUndefined();
+  });
+
+  it("reports a preset by its id, its days or its label", () => {
+    expect(presetId(lastDays(7))).toBe("last-7");
+    expect(presetId(lastDays(7, { id: "week" }))).toBe("week");
+    const range = () => ({ from: "2026-11-01", to: "2026-11-30" });
+    expect(presetId({ label: "Dieser Monat", range })).toBe("Dieser Monat");
+    expect(presetId({ label: "Dieser Monat", range, id: "this-month" })).toBe("this-month");
+    expect(presetId({ label: "Zwei Wochen", range, days: 14 })).toBe("last-14");
+    expect(presetId({ label: "", range, id: "" })).toBe("");
   });
 
   it("knows no range on a day it does not know", () => {

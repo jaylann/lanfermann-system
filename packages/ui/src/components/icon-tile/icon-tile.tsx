@@ -23,6 +23,9 @@ export const iconTile = {
   face: `${plate} ${flat}`,
 } as const;
 
+/** A raised tile whose face is a picture (`IconTileImage fill`) wears its cut over it. */
+const FILLED_BY_PICTURE = "has-[>[data-slot=icon-tile-image][data-fill]]:depth-raised-over";
+
 const iconTileVariants = cva(
   // In forced colours the plate has no ground of its own: on the canvas that changes nothing,
   // and in a highlighted row of a list, which draws the system's selection colours itself
@@ -37,8 +40,10 @@ const iconTileVariants = cva(
         // more clearly than a button (`depth-tone-tile`: a white top light, a darker foot, edge
         // and contact shadow). A button's quiet cut read as flat on a plate this small, and on
         // the accent wash a neutral fitting has no top light at all (Justin, 2026-12-15).
-        // `depth-raised` keeps a `ButtonBorder` outline in forced colours.
-        raised: "bg-raised depth-raised depth-tone-tile",
+        // `depth-raised` keeps a `ButtonBorder` outline in forced colours. Holding a picture to
+        // its edges (`IconTileImage fill`) it draws the same cut over the picture, which would
+        // hide it (`depth-raised-over`, on `::after`, so the tile is positioned): hub#1411.
+        raised: ["relative bg-raised depth-raised depth-tone-tile", FILLED_BY_PICTURE],
       },
       // `--icon-tile-symbol` is the side of the symbol each size is made for; an
       // `IconTileImage` takes it, so a logo keeps the inset a symbol has.
@@ -70,7 +75,8 @@ export type IconTileProps = ComponentProps<"span"> & {
   /**
    * `flat` (the default): a hairline on the surface, for a symbol that is only looked at.
    * `raised`: the face of a fitting with a clear bevel, for a mark that stands beside raised
-   * parts, such as the logo of an integration among the company's raised chips.
+   * parts, such as the logo of an integration among the company's raised chips. Its face may
+   * be a picture (`IconTileImage fill`): the cut is then drawn over it (`depth-raised-over`).
    */
   variant?: "flat" | "raised";
   /**
@@ -114,20 +120,39 @@ export type IconTileImageProps = Omit<ComponentProps<"span">, "children"> & {
   src?: string;
   /** Or the logo drawn inline: one `<svg>`, which is stretched to the symbol's room. */
   children?: ReactNode;
+  /**
+   * The picture is the tile's whole face: a logo that is a square of its own (a cloud
+   * service's tile), drawn to the tile's edges and cut to its corners (`object-fit: cover`).
+   * In a raised tile the cut, its light, shade and gloss, is drawn over the picture, in the
+   * tile's tone; a `depth-tone-*` class on the tile re-tints it. A flat tile's hairline lies
+   * under the picture, so use a raised one.
+   */
+  fill?: boolean;
 };
 
 /**
  * A logo in an `IconTile`, in place of an `Icon`: a box of the side the tile's size gives its
  * symbol (20px in `md`, 18 in `sm`, 12 in `xs`), which the picture fills. Pass a file as `src`
  * or an inline `<svg>` as its child; a logo keeps its own colours, so leave the tile's tone
- * muted. Outside a tile the box is 16px. Server-safe.
+ * muted. Outside a tile the box is 16px. With `fill` the picture is the tile's whole face.
+ * Server-safe.
  */
-export function IconTileImage({ src, className, children, ...props }: IconTileImageProps) {
+export function IconTileImage({
+  src,
+  fill = false,
+  className,
+  children,
+  ...props
+}: IconTileImageProps) {
   return (
     <span
       data-slot="icon-tile-image"
+      data-fill={fill ? "" : undefined}
       className={cn(
-        "flex size-(--icon-tile-symbol,1rem) shrink-0 items-center justify-center *:size-full *:object-contain",
+        "flex shrink-0 items-center justify-center *:size-full",
+        fill
+          ? "size-full overflow-hidden rounded-[inherit] *:object-cover"
+          : "size-(--icon-tile-symbol,1rem) *:object-contain",
         className,
       )}
       {...props}

@@ -76,6 +76,32 @@ export const Shares: Story = {
   ),
 };
 
+const dollar = { style: "currency", currency: "USD" } as const;
+
+/**
+ * Costs that span orders of magnitude, written in bands: under a cent with two significant
+ * digits („0,000001 $“), the rest in whole cents („1,50 $“).
+ */
+export const AmountsInBands: Story = {
+  name: "Amounts in bands",
+  render: () => (
+    <BarList
+      className="w-[30rem] max-w-full"
+      aria-label="Kosten pro Dienst in dieser Woche"
+      data={[
+        { name: "Speicher", value: 1.5 },
+        { name: "E-Mail", value: 0.3 },
+        { name: "Domains", value: 0.05 },
+        { name: "Protokolle", value: 0.000001 },
+      ]}
+      format={[
+        { below: 0.01, options: { ...dollar, maximumSignificantDigits: 2 } },
+        { options: { ...dollar, minimumFractionDigits: 2 } },
+      ]}
+    />
+  ),
+};
+
 /**
  * The three bars: a wash behind the name for the lists of an analytics page, a thin bar for a
  * compact list in a card, a `Meter`'s trough for parts of a whole.

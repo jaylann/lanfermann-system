@@ -11,6 +11,7 @@ import { springNames } from "@/motion/springs";
 export const depthNames = [
   "raised",
   "raised-hover",
+  "raised-over",
   "pressed",
   "flat",
   "plug",

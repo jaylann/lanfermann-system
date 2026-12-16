@@ -342,7 +342,7 @@ export {
   type DateRangeFieldLabels,
   type DateRangeFieldProps,
 } from "./components/date-range-field/date-range-field";
-export { type DateRangePreset, lastDays } from "./components/date-range-field/presets";
+export { type DateRangePreset, lastDays, presetId } from "./components/date-range-field/presets";
 export {
   DescriptionGrid,
   DescriptionGridItem,
@@ -1088,6 +1088,7 @@ export {
   type WaterfallStep,
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
+export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
 export { type FieldLayout } from "./internal/field-layout";

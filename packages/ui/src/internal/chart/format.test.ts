@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { axisDigits, axisOptions, chartFormat, writesWhole } from "./format";
+import {
+  axisDigits,
+  axisOptions,
+  chartFormat,
+  type ChartNumberFormat,
+  writesWhole,
+} from "./format";
 import { valueAxis } from "./scale";
+import { stackReading } from "./stack";
 
 const euro = { style: "currency", currency: "EUR" } as const;
 const dollar = { style: "currency", currency: "USD" } as const;
 const percent = { style: "percent" } as const;
 
 /** The labels of an axis as a reader sees them: the no-break spaces of a format as plain ones. */
-function labels(
-  ticks: readonly number[],
-  locale: string,
-  options?: Intl.NumberFormatOptions,
-): string[] {
+function labels(ticks: readonly number[], locale: string, options?: ChartNumberFormat): string[] {
   const label = chartFormat(locale, options).axisFor(ticks);
   return ticks.map((tick) => label(tick).replace(/[\u00a0\u202f]/g, " "));
 }
@@ -76,6 +79,80 @@ describe("the options of an axis", () => {
       maximumFractionDigits: 0,
       minimumFractionDigits: 0,
     });
+  });
+
+  it("drop the caller's significant digits, which would round the lines", () => {
+    const options = axisOptions(
+      {
+        ...dollar,
+        minimumSignificantDigits: 1,
+        maximumSignificantDigits: 2,
+        roundingPriority: "lessPrecision",
+      },
+      [0, 1.25, 2.5],
+    );
+    expect(options).not.toHaveProperty("minimumSignificantDigits");
+    expect(options).not.toHaveProperty("maximumSignificantDigits");
+    expect(options).not.toHaveProperty("roundingPriority");
+    expect(options.maximumFractionDigits).toBe(2);
+    expect(labels([0, 1.25, 2.5], "en-US", { ...dollar, maximumSignificantDigits: 2 })).toEqual([
+      "$0",
+      "$1.25",
+      "$2.5",
+    ]);
+  });
+});
+
+describe("a format in bands", () => {
+  const bands = [
+    { below: 0.01, options: { ...dollar, maximumSignificantDigits: 2 } },
+    { options: { ...dollar, minimumFractionDigits: 2 } },
+  ] as const;
+
+  it("writes each value in the first band above its size", () => {
+    const { value } = chartFormat("en-US", bands);
+    expect([0.000001, 0.05, 0.3, 1.5].map(value)).toEqual(["$0.000001", "$0.05", "$0.30", "$1.50"]);
+    expect(value(0.0042)).toBe("$0.0042");
+    expect(value(0.01)).toBe("$0.01");
+    // By its size: below zero as above it, and nought in the first band.
+    expect(value(-0.0042)).toBe("-$0.0042");
+    expect(value(-2)).toBe("-$2.00");
+    expect(value(0)).toBe("$0");
+  });
+
+  it("writes a value past every band in the last one", () => {
+    const { value } = chartFormat("de-DE", [
+      { below: 1, options: { maximumFractionDigits: 2 } },
+      { below: 1000, options: { maximumFractionDigits: 0 } },
+    ]);
+    expect(value(0.123)).toBe("0,12");
+    expect(value(12.6)).toBe("13");
+    expect(value(123_456.7)).toBe("123.457");
+  });
+
+  it("writes the axis in the last band's options, with the decimals its lines need", () => {
+    expect(labels([0, 1, 2], "en-US", bands)).toEqual(["$0", "$1", "$2"]);
+    expect(labels([0, 0.25, 0.5], "en-US", bands)).toEqual(["$0", "$0.25", "$0.5"]);
+  });
+
+  it("is one set of options when it has no band", () => {
+    expect(chartFormat("en-US", []).value(1.5)).toBe(chartFormat("en-US").value(1.5));
+  });
+
+  it("names a part of a stack that its band writes as more than nought", () => {
+    const { value } = chartFormat("en-US", bands);
+    const reading = stackReading([0.000001, 0, 1.5], (part) => part, value);
+    expect(reading.parts).toEqual([0.000001, 1.5]);
+    expect(reading.summed).toBe(true);
+    const plain = chartFormat("en-US", { ...dollar, minimumFractionDigits: 2 });
+    expect(stackReading([0.000001, 0, 1.5], (part) => part, plain.value).parts).toEqual([1.5]);
+  });
+
+  it("counts as whole numbers only where every band writes them", () => {
+    const whole = { maximumFractionDigits: 0 };
+    expect(writesWhole([{ below: 10, options: whole }, { options: whole }])).toBe(true);
+    expect(writesWhole(bands)).toBe(false);
+    expect(writesWhole([{ options: { ...percent, maximumFractionDigits: 0 } }])).toBe(false);
   });
 });
 
