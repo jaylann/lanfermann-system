@@ -619,7 +619,11 @@ One spring table (`src/motion/springs.ts`) feeds CSS (`spring-*` utilities, gene
   the layer has no transition, so reduced motion has nothing to take away;
   it takes no pointer events, so what lies under it still answers the hit test. In forced colours
   the copy keeps an edge in `CanvasText` and the outline 2px of `Highlight`. `travels` stays a
-  list's mark, gone in forced colours as before.
+  list's mark, gone in forced colours as before. What stands still at a point of a surface (a
+  key at a canvas edge's middle, a menu's anchor where a wire was let go) is an `anchor-layer`:
+  `absolute`, of no size, at `--anchor-x` and `--anchor-y` (plain numbers, registered, nought
+  until written), never moved by a transition, taking the pointer, kept in forced colours and
+  under the drag layers and popups (hub#1279).
 - **A figure rolls.** A `RollingNumber` moves each digit as a column of the ten digits, and every
   column rolls the way the number moves: 9 goes forward into 0 like an odometer, and a change
   that arrives mid-roll is a new goal for the same transition. The column's position is a
