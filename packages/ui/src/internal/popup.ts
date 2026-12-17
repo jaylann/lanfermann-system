@@ -26,6 +26,15 @@ export const popupInstant = "data-instant:transition-none";
 export const listSheet = "rounded-xl bg-sheet p-1 text-fg depth-floating outline-hidden";
 
 /**
+ * A menu's sheet is never taller than the room on its side (Base UI's `--available-height`,
+ * between the trigger and the window's edge): a long menu over a toolbar low in the window
+ * scrolls inside the sheet instead of leaving the window at its top, where its first rows could
+ * not be reached. The focused row is scrolled into view, clear of the padding.
+ */
+export const listSheetFits =
+  "max-h-(--available-height) scroll-py-1 overflow-y-auto overscroll-contain";
+
+/**
  * The keycaps in a highlighted row (a `Kbd`: a menu row's `shortcut`, the enter hint of a
  * `SearchDock` row), in forced colours. The row paints its own colours there
  * (`forced-color-adjust: none`, which its children inherit), so a cap kept its authored face,
