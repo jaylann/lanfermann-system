@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.0](https://github.com/jaylann/lanfermann-system/compare/v0.24.1...v0.25.0) (2026-12-17)
+
+
+### Features
+
+* **ui:** add TokenField, a text field with values as chips ([7fe0697](https://github.com/jaylann/lanfermann-system/commit/7fe069724c0378b16b28c9fc0875ecd7681ac709))
+* **ui:** add TokenField, a text field with values as chips ([d8ea301](https://github.com/jaylann/lanfermann-system/commit/d8ea301c0938cff94b8b28cd1acccb937b043116))
+
 ## [0.24.1](https://github.com/jaylann/lanfermann-system/compare/v0.24.0...v0.24.1) (2026-12-17)
 
 
