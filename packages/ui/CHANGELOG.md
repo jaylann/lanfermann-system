@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.1](https://github.com/jaylann/lanfermann-system/compare/v0.24.0...v0.24.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ui:** keep a long menu inside the window and scroll it ([63b0efb](https://github.com/jaylann/lanfermann-system/commit/63b0efbad56a3853cb35d3de097089fa05eeda9e))
+* **ui:** keep a long menu inside the window and scroll it ([8e0c1eb](https://github.com/jaylann/lanfermann-system/commit/8e0c1eb2bd8f914a967b31a330f937ddf7600513))
+
 ## [0.24.0](https://github.com/jaylann/lanfermann-system/compare/v0.23.0...v0.24.0) (2026-12-16)
 
 
