@@ -275,6 +275,14 @@ const german = {
   editableName: {
     label: "Name",
   },
+  tokenField: {
+    /** The list's line when nothing matches what was typed after the trigger. */
+    empty: "Nichts gefunden.",
+    /** The name of the list, for assistive tech. */
+    list: "Werte",
+    /** Said with the field where a list can be opened: which key opens it. */
+    hint: (trigger: string) => `Mit ${trigger} einen Wert einfügen.`,
+  },
   databaseView: {
     /** The name of the switch between the views. */
     views: "Ansichten",
@@ -915,6 +923,11 @@ export const en: Messages = {
   },
   editableName: {
     label: "Name",
+  },
+  tokenField: {
+    empty: "Nothing found.",
+    list: "Values",
+    hint: (trigger) => `Type ${trigger} to insert a value.`,
   },
   databaseView: {
     views: "Views",

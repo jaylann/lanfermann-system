@@ -232,7 +232,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `CheckboxCard`, `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack`
   draws nothing: it only stacks a `SearchDock` over an `ActionBar`.
 - **Socket**, anything that takes a value: `Input`, `TextField`, `InputGroup`, `SearchField`,
-  `Textarea`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,
+  `Textarea`, `TokenField`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,
   `SecretField`, `StoredSecretField`, `CopyField`, `ColorField`, `ColorSwatch`, `PromptInput`,
   `Checkbox`, `CheckboxGroup`, `Radio`, `Switch`, `Slider`, `Progress`, `Meter`, `FileUpload`.
 - **Sheet**, anything temporary: `Menu`, `MenuEntries`, `ThemeMenuItems`, `ContextMenu`, `Popover`,
