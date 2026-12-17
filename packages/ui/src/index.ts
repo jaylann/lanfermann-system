@@ -1049,6 +1049,13 @@ export { useToasterLift } from "./components/toast/toaster-lift";
 export { Toggle, type ToggleProps } from "./components/toggle/toggle";
 export { ToggleGroup, type ToggleGroupProps } from "./components/toggle-group/toggle-group";
 export {
+  TokenField,
+  type TokenFieldHandle,
+  type TokenFieldOption,
+  type TokenFieldProps,
+  type TokenFieldToken,
+} from "./components/token-field/token-field";
+export {
   Toolbar,
   ToolbarButton,
   type ToolbarButtonProps,
