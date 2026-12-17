@@ -17,6 +17,7 @@ import {
   listItemIcon,
   listSeparator,
   listSheet,
+  listSheetFits,
   popupMotion,
 } from "@/internal/popup";
 import { cn, mergeClassName } from "@/lib/cn";
@@ -73,7 +74,7 @@ export function MenuContent({
           data-slot="menu-content"
           data-theme={ground}
           data-mode={groundMode}
-          className={mergeClassName([listSheet, popupMotion, "min-w-48"], className)}
+          className={mergeClassName([listSheet, listSheetFits, popupMotion, "min-w-48"], className)}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -493,7 +494,7 @@ export function MenuSubContent({
           data-slot="menu-content"
           data-theme={ground}
           data-mode={groundMode}
-          className={mergeClassName([listSheet, popupMotion, "min-w-40"], className)}
+          className={mergeClassName([listSheet, listSheetFits, popupMotion, "min-w-40"], className)}
           {...props}
         />
       </MenuPrimitive.Positioner>

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Copy01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { describe, expect, it } from "vitest";
 
-import { listItem } from "@/internal/popup";
+import { listItem, listSheetFits } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 
 import { rowLook } from "./menu";
@@ -13,6 +13,10 @@ import { rowLook } from "./menu";
  * classes where they are written.
  */
 const source = readFileSync(new URL("./menu.tsx", import.meta.url), "utf8");
+const contextSource = readFileSync(
+  new URL("../context-menu/context-menu.tsx", import.meta.url),
+  "utf8",
+);
 
 /** What every state of a highlighted danger row is written under. */
 const highlightedDanger = "data-[tone=danger]:not-data-disabled:data-highlighted:";
@@ -116,5 +120,16 @@ describe("the keys of a danger row", () => {
   it("stay grey on a disabled danger row, as its words do", () => {
     expect(source).toContain("group-data-disabled:[&_kbd]:text-on-disabled");
     expect(source).not.toMatch(/group-data-\[tone=danger\]:\[&_kbd\]:text-danger/);
+  });
+});
+
+describe("a long menu", () => {
+  it("is never taller than the room on its side, and scrolls inside instead", () => {
+    expect(listSheetFits.split(" ")).toEqual(
+      expect.arrayContaining(["max-h-(--available-height)", "overflow-y-auto"]),
+    );
+    // The menu's sheet and a submenu's.
+    expect(source.match(/\[listSheet, listSheetFits, popupMotion/g)).toHaveLength(2);
+    expect(contextSource).toContain("listSheetFits,");
   });
 });
