@@ -31,4 +31,14 @@ export function labelAlong(x: number): CSSProperties {
   return { translate: `${round((1 - x) * 100)}% 0` };
 }
 
+/**
+ * The `translate` of a mark that stands centred on its mark at `x` (a flag on its hairline) and,
+ * by the right edge, slides along so it never reaches past the plot: the smaller of half its
+ * width and the room to the plot's edge. Set on the mark, at its lane's corner, inside a plot
+ * that is a size container (`@container`), whose width `cqw` is.
+ */
+export function centredAlong(x: number): CSSProperties {
+  return { translate: `min(50%, ${round((1 - x) * 100)}cqw) 0` };
+}
+
 const round = (value: number) => Math.round(value * 1000) / 1000;

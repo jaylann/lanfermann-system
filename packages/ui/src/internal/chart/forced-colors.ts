@@ -88,6 +88,24 @@ export const forcedFill: Record<MarkInk, string | undefined> = {
   kept: undefined,
 };
 
+/**
+ * A marker's flag on a time chart, and its disc in a readout. One in the muted text colour is
+ * the system's text colour, its count the ground: set by hand, as the browser would put a plate
+ * of the ground behind the count and hide it. One in a series colour keeps it with an edge, as
+ * series do. A quiet one is hollow, a ring that turns the system's grey.
+ */
+export const forcedFlag: Record<MarkInk, string> = {
+  text: `forced-colors:forced-color-adjust-none ${forcedBox.text} forced-colors:text-[Canvas]!`,
+  kept: forcedBox.kept,
+  quiet: "forced-colors:border-[GrayText]",
+};
+
+/**
+ * A span marked on a time chart: its wash is gone with every background, so its two ends are
+ * lines of the system's grey.
+ */
+export const forcedSpan = "forced-colors:border-x forced-colors:border-[GrayText]";
+
 /** A line of the value axis, a target, the line that joins two marks: the system's grey. */
 export const forcedRule = "forced-colors:bg-[GrayText]";
 
