@@ -819,3 +819,235 @@ export const CallersStep: Story = {
     </div>
   ),
 };
+
+const release = { at: "2026-11-09", label: "Neue Website online" } as const;
+
+/**
+ * A moment marked on the chart: a hairline across the plot and a small flag above it. The
+ * readout, the table and the keys name it with the day's values.
+ */
+export const Marker: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      variant="area"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[release]}
+    />
+  ),
+};
+
+/** Markers on one day share a flag with their count; the readout lists each of them. */
+export const GroupedMarkers: Story = {
+  name: "Grouped markers",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      variant="area"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        release,
+        { at: "2026-11-09T18:30", label: "Newsletter an 1.200 Leser verschickt" },
+        { at: "2026-11-16", label: "Bericht in der Lokalzeitung", tone: 2 },
+        { at: "2026-11-16T14:00", label: "Interview im Radio", tone: 2 },
+        { at: "2026-11-16T20:00", label: "Beitrag auf Instagram", tone: 2 },
+      ]}
+    />
+  ),
+};
+
+/** A span: a quiet band over the days a campaign ran, its flag where it began. */
+export const Span: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      variant="area"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-11-02", until: "2026-11-08", label: "Herbstaktion: 15 % auf alle Kurse" },
+        { at: "2026-11-16", label: "Preise angepasst" },
+      ]}
+    />
+  ),
+};
+
+/**
+ * A quiet marker beside a plain one: kept for the record, it explains nothing yet. Its flag is
+ * hollow and its hairline fainter.
+ */
+export const QuietMarker: Story = {
+  name: "Quiet marker",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      variant="area"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        release,
+        { at: "2026-11-13", label: "Sprung, bisher ohne Erklärung", quiet: true },
+        { at: "2026-10-27", until: "2026-10-29", label: "Kasse ausgefallen", quiet: true },
+      ]}
+    />
+  ),
+};
+
+const quarter = revenueDays(90);
+
+/**
+ * Three months of days with what happened in them: flags stand close but each keeps its point,
+ * groups count, and a campaign lies under the lines. Two series, so the markers name their
+ * tones from the series colours.
+ */
+export const ManyMarkers: Story = {
+  name: "Many markers",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag, mit dem Vormonat"
+      data={quarter}
+      x="tag"
+      series={[
+        { key: "umsatz", label: "Umsatz" },
+        { key: "vormonat", label: "Vormonat", kind: "comparison" },
+      ]}
+      format={euro}
+      markers={[
+        { at: "2026-08-24", label: "Sommerpause vorbei" },
+        { at: "2026-08-31", label: "Neue Kurse online", tone: 1 },
+        { at: "2026-09-01", label: "Newsletter verschickt" },
+        { at: "2026-09-07", until: "2026-09-20", label: "Herbstaktion" },
+        { at: "2026-09-14", label: "Bericht in der Lokalzeitung", tone: 2 },
+        { at: "2026-09-15", label: "Interview im Radio", tone: 2 },
+        { at: "2026-09-28", label: "Preise angepasst" },
+        { at: "2026-10-05", label: "Neue Website online", tone: 1 },
+        { at: "2026-10-05", label: "Newsletter verschickt" },
+        { at: "2026-10-05", label: "Beitrag auf Instagram" },
+        { at: "2026-10-12", label: "Sprung, bisher ohne Erklärung", quiet: true },
+        { at: "2026-10-26", label: "Kasse ausgefallen", quiet: true },
+        { at: "2026-11-02", label: "Winterkurse buchbar", tone: 1 },
+        { at: "2026-11-09", label: "Newsletter verschickt" },
+        { at: "2026-11-19", label: "Messe in Leipzig" },
+        { at: "2026-12-01", label: "Adventsmarkt" },
+      ]}
+    />
+  ),
+};
+
+/** The pointer on a day with markers: the readout lists them under the values. */
+export const ReadoutOverAMarker: Story = {
+  name: "Readout over a marker",
+  parameters: {
+    visual: { motion: [{ name: "read", hover: '[data-slot="time-series-chart-plot"]' }] },
+  },
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[
+        { key: "umsatz", label: "November" },
+        { key: "vormonat", label: "Oktober", kind: "comparison" },
+      ]}
+      format={euro}
+      markers={[
+        { at: "2026-11-02", until: "2026-11-08", label: "Herbstaktion: 15 % auf alle Kurse" },
+        { at: "2026-11-05", label: "Bericht in der Lokalzeitung", tone: 2 },
+        { at: "2026-11-05", label: "Sprung, bisher ohne Erklärung", quiet: true },
+      ]}
+    />
+  ),
+};
+
+/**
+ * The keys reach a marked day as any other: its readout and what is said name the markers, the
+ * hidden table has a column for them, and Enter follows the day's link.
+ */
+export const MarkerKeyboard: Story = {
+  name: "Marker, keyboard",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-11-19", label: "Neue Website online", href: "#neue-website" },
+        { at: "2026-11-18", label: "Preise angepasst" },
+        { at: "2026-11-18", label: "Newsletter verschickt" },
+        { at: "2026-12-01", label: "Messe in Leipzig" },
+      ]}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+
+    await step("Only the markers in range are drawn, two days on one flag", async () => {
+      const flags = canvasElement.querySelectorAll('[data-slot="time-series-chart-flag"]');
+      await expect(flags).toHaveLength(2);
+      await expect([...flags].map((flag) => flag.textContent)).toEqual(["2", ""]);
+    });
+
+    await step("The table has a column for them", async () => {
+      const table = canvasElement.querySelector("table")!;
+      await expect(table.querySelector("thead")).toHaveTextContent("Ereignisse");
+      const cells = [...table.querySelectorAll("tbody tr")].map((row) => row.lastElementChild);
+      await expect(cells.at(-3)).toHaveTextContent("Preise angepasst, Newsletter verschickt");
+      await expect(cells.at(-2)?.querySelector("a")).toHaveAttribute("href", "#neue-website");
+      await expect(cells.at(-1)).toHaveTextContent(/^$/);
+    });
+
+    await step("A day without markers says only its values", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("Fr., 20. Nov."));
+      await expect(said()).toHaveTextContent(/^Fr\., 20\. Nov\.: Umsatz .+ €$/);
+    });
+
+    await step("A marked day names its markers in the readout and aloud", async () => {
+      await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("Mi., 18. Nov."));
+      const notes = canvasElement.querySelector('[data-slot="chart-readout-notes"]');
+      await expect(notes).toHaveTextContent("Preise angepasst");
+      await expect(notes).toHaveTextContent("Newsletter verschickt");
+      await expect(said()).toHaveTextContent(
+        /^Mi\., 18\. Nov\.: Umsatz .+ €\. Ereignisse: Preise angepasst, Newsletter verschickt$/,
+      );
+    });
+
+    await step("Enter follows the link of the day's only linked marker", async () => {
+      // The link is clicked, and the click kept from leaving the test's page.
+      const followed: string[] = [];
+      canvasElement.querySelector("table")!.addEventListener("click", (event) => {
+        event.preventDefault();
+        const link = event.target instanceof Element ? event.target.closest("a") : null;
+        if (link) followed.push(link.getAttribute("href") ?? "");
+      });
+      await userEvent.keyboard("{Enter}");
+      await expect(followed).toEqual([]);
+      await userEvent.keyboard("{ArrowRight}{Enter}");
+      await waitFor(() => expect(followed).toEqual(["#neue-website"]));
+    });
+  },
+};

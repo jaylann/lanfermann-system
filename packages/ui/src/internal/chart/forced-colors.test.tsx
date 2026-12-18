@@ -30,10 +30,12 @@ import {
   forcedDotRing,
   forcedEmpty,
   forcedFill,
+  forcedFlag,
   forcedKeyLine,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
+  forcedSpan,
   forcedStripCell,
   forcedStroke,
   forcedWash,
@@ -100,6 +102,8 @@ const recipeClasses = [
   ...Object.values(forcedStroke),
   ...Object.values(forcedFill),
   ...Object.values(forcedPointerDot),
+  ...Object.values(forcedFlag),
+  forcedSpan,
   forcedRule,
   forcedBand,
   forcedPointer,
@@ -178,7 +182,12 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
   ],
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
+  "forced-colors:border-x": [
+    "border-inline-style: var(--tw-border-style); border-inline-width: 1px",
+  ],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
+  "forced-colors:border-[GrayText]": ["border-color: GrayText"],
+  "forced-colors:text-[Canvas]!": ["color: Canvas !important"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
@@ -334,6 +343,23 @@ const sources: [name: string, draw: ReactNode][] = [
   [
     "a TimeSeriesChart of several",
     <TimeSeriesChart key="lines" data={months} x="month" series={two} label="Umsatz" />,
+  ],
+  [
+    "a TimeSeriesChart with markers, a span and a quiet one",
+    <TimeSeriesChart
+      key="markers"
+      data={months}
+      x="month"
+      series={one}
+      label="Umsatz"
+      markers={[
+        { at: "2026-10-01", label: "Version 2.3" },
+        { at: "2026-10-05", label: "Pressebericht", tone: 2 },
+        { at: "2026-11-01", label: "Sprung", quiet: true },
+        { at: "2026-11-01", until: "2026-12-01", label: "Herbstaktion" },
+        { at: "2026-12-01", label: "Preise angepasst", tone: 3 },
+      ]}
+    />,
   ],
   ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
   [
@@ -623,6 +649,46 @@ describe("the lines of a time series in forced colours", () => {
     const discs = filled(html);
     expect(discs.length).toBeGreaterThan(0);
     for (const disc of discs) expect(wears(disc, forcedBox.text)).toBe(true);
+  });
+});
+
+describe("the markers of a time series in forced colours", () => {
+  const html = renderToStaticMarkup(
+    <TimeSeriesChart
+      data={months}
+      x="month"
+      series={one}
+      label="Umsatz"
+      markers={[
+        { at: "2026-10-01", label: "Version 2.3" },
+        { at: "2026-11-01", label: "Pressebericht", tone: 2 },
+        { at: "2026-12-01", label: "Sprung", quiet: true },
+        { at: "2026-10-01", until: "2026-11-01", label: "Herbstaktion" },
+      ]}
+    />,
+  );
+  const slot = (name: string) => withAttribute(html, `data-slot="time-series-chart-${name}"`);
+
+  it("draws a moment's hairline in the text colour, a quiet one in the grey", () => {
+    const [plain, toned, quiet] = slot("marker");
+    expect(plain && wears(plain, forcedBox.text)).toBe(true);
+    expect(toned && wears(toned, forcedBox.text)).toBe(true);
+    expect(quiet && wears(quiet, forcedBox.quiet)).toBe(true);
+  });
+
+  it("inks a flag as text, keeps a toned one's colour, and rings a quiet one in grey", () => {
+    const [group, toned, quiet] = slot("flag");
+    // The first point's flag holds the moment and the span: two of the muted text colour.
+    expect(group && wears(group, forcedFlag.text)).toBe(true);
+    expect(group?.classes).toContain("forced-colors:text-[Canvas]!");
+    expect(toned && wears(toned, forcedFlag.kept)).toBe(true);
+    expect(quiet && wears(quiet, forcedFlag.quiet)).toBe(true);
+    expect(quiet?.style).not.toContain("background-color");
+  });
+
+  it("edges a span at both ends, as its wash is gone", () => {
+    const [span] = slot("span");
+    expect(span && wears(span, forcedSpan)).toBe(true);
   });
 });
 

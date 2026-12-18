@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 
 import { cn } from "@/lib/cn";
 
-import { forcedBox, forcedEmpty, forcedKeyLine, type MarkInk } from "./forced-colors";
+import { forcedBox, forcedEmpty, forcedFlag, forcedKeyLine, type MarkInk } from "./forced-colors";
 
 export type ReadoutRow = {
   key: string;
@@ -31,10 +31,26 @@ function forcedMark(row: ReadoutRow): string | undefined {
   return (row.mark === "line" ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
 }
 
-type Content = { title: string; rows: readonly ReadoutRow[] };
+/**
+ * Something noted where the reader is (a release, a campaign that runs), under the values: a
+ * small disc in its colour and its words.
+ */
+export type ReadoutNote = {
+  key: string;
+  label: string;
+  /** Its colour, as a CSS value; it resolves inside the readout, so on Ink. */
+  color: string;
+  /**
+   * What its disc becomes in forced colours (`forcedFlag`). A `quiet` one is hollow, a ring
+   * that turns the system's grey, on every ground.
+   */
+  forced: MarkInk;
+};
 
-/** The words of a readout: when or what (muted, above), then a row per series. */
-function Body({ title, rows }: Content) {
+type Content = { title: string; rows: readonly ReadoutRow[]; notes?: readonly ReadoutNote[] };
+
+/** The words of a readout: when or what (muted, above), a row per series, then what is marked. */
+function Body({ title, rows, notes = [] }: Content) {
   return (
     <div className="px-2.5 pt-1.5 pb-2">
       <p className="mb-1 text-xs whitespace-nowrap text-fg-muted">{title}</p>
@@ -60,6 +76,31 @@ function Body({ title, rows }: Content) {
           </li>
         ))}
       </ul>
+      {notes.length > 0 && (
+        <ul
+          data-slot="chart-readout-notes"
+          className="mt-1.5 flex flex-col gap-0.5 border-t border-hairline pt-1.5"
+        >
+          {notes.map((note) => (
+            <li key={note.key} className="flex max-w-60 items-start gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-1.5 size-2 shrink-0 rounded-full",
+                  note.forced === "quiet" ? "border" : undefined,
+                  forcedFlag[note.forced],
+                )}
+                style={
+                  note.forced === "quiet"
+                    ? { borderColor: note.color }
+                    : { backgroundColor: note.color }
+                }
+              />
+              <span>{note.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -82,6 +123,7 @@ function Body({ title, rows }: Content) {
 export function Readout({
   title,
   rows,
+  notes,
   swap,
   way = 1,
   className,
@@ -96,12 +138,12 @@ export function Readout({
   style?: CSSProperties;
 }) {
   // What stood when the last swap happened: it is what leaves at the next one.
-  const [shown, setShown] = useState({ swap, title, rows, step: 0, way });
+  const [shown, setShown] = useState({ swap, title, rows, notes, step: 0, way });
   const [leaving, setLeaving] = useState<(Content & { step: number; way: 1 | -1 }) | null>(null);
   // Compared while rendering, as React asks for state that follows a prop.
   if (swap !== undefined && swap !== shown.swap) {
-    setLeaving({ title: shown.title, rows: shown.rows, step: shown.step, way });
-    setShown({ swap, title, rows, step: shown.step + 1, way });
+    setLeaving({ title: shown.title, rows: shown.rows, notes: shown.notes, step: shown.step, way });
+    setShown({ swap, title, rows, notes, step: shown.step + 1, way });
   }
 
   // A block that leaves is dropped once its motion is over.
@@ -148,7 +190,7 @@ export function Readout({
               className="absolute inset-x-0 top-0 translate-x-[calc(var(--way)*-0.75rem)] opacity-0 transition-[translate,opacity] spring-leave motion-reduce:translate-x-0 starting:translate-x-0 starting:opacity-100"
               style={{ "--way": leaving.way } as CSSProperties}
             >
-              <Body title={leaving.title} rows={leaving.rows} />
+              <Body title={leaving.title} rows={leaving.rows} notes={leaving.notes} />
             </div>
           )}
           <div
@@ -161,7 +203,7 @@ export function Readout({
             )}
             style={{ "--way": shown.way } as CSSProperties}
           >
-            <Body title={title} rows={rows} />
+            <Body title={title} rows={rows} notes={notes} />
           </div>
         </div>
       </div>

@@ -98,6 +98,8 @@ const german = {
     total: "Summe",
     running: "Stand",
     time: "Zeitpunkt",
+    /** The column of a time chart's table, and its announcement, for what is marked on it. */
+    markers: "Ereignisse",
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -780,6 +782,7 @@ export const en: Messages = {
     total: "Total",
     running: "Running total",
     time: "Time",
+    markers: "Events",
     category: "Category",
     step: "Step",
     row: "Row",
