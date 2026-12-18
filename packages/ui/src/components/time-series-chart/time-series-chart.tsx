@@ -18,16 +18,26 @@ import {
   forcedBand,
   forcedBox,
   forcedDotRing,
+  forcedFlag,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
+  forcedSpan,
   forcedStroke,
   type MarkInk,
   markInkOf,
 } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
-import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
+import { centredAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
+import {
+  type ChartMarker,
+  flagLook,
+  markerInk,
+  markerPaint,
+  type MarkerPlaces,
+  placeMarkers,
+} from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -37,7 +47,7 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
-import { Readout, type ReadoutRow } from "@/internal/chart/readout";
+import { Readout, type ReadoutNote, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
@@ -75,6 +85,16 @@ export type TimeSeriesChartSeries<Row> = {
 };
 
 export type TimeSeriesChartActive<Row> = { index: number; row: Row };
+
+/**
+ * A moment or a span marked on the chart (`markers`): a release, a press article, a price
+ * change, a campaign. `at` and `until` take the forms `x` does. Its `label` is worded already
+ * („Version 2.3 im App Store“): the chart writes it in its readout, its table and what it says.
+ * `tone` is one of the series colours or `muted` (without it, the muted text colour); `quiet`
+ * draws it fainter, for one kept for the record that explains nothing; `href` makes its flag a
+ * link.
+ */
+export type TimeSeriesChartMarker = ChartMarker;
 
 export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children" | "onChange"> & {
   /** One row per moment, oldest first (they are sorted if not). */
@@ -138,6 +158,16 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   zero?: boolean;
   /** A level to reach or stay under, drawn as a quiet line with its name. */
   target?: { value: number; label: string };
+  /**
+   * What happened when: a hairline across the plot with a small flag above it, or a quiet band
+   * over a span (`until`). Each belongs to the point whose stretch holds it (the `interval`
+   * decides: on a chart of days, the whole day; on one of quarters, the quarter); several on
+   * one point share a flag with their
+   * count. One outside the data's range is not drawn. The readout, the table and the keyboard's
+   * announcement name the markers of each point, and Enter follows the link of a point's only
+   * linked marker.
+   */
+  markers?: readonly TimeSeriesChartMarker[];
   /** The last point is still being counted (today, this month): its stretch is dashed. */
   incomplete?: boolean;
   /** Whether a readout follows the pointer. Leave it on unless the figure above shows the value. */
@@ -150,14 +180,15 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   empty?: ReactNode;
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
-   * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`) and
-   * the head of the table's first column (`time`). Each one left out is the provider's.
+   * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
+   * head of the table's first column (`time`) and what the markers are called in the table and
+   * when the keyboard reaches them (`markers`). Each one left out is the provider's.
    */
   words?: Partial<TimeSeriesChartWords>;
 };
 
 /** The words a `TimeSeriesChart` says on its own (`words`). */
-export type TimeSeriesChartWords = { chart: string; hint: string; time: string };
+export type TimeSeriesChartWords = { chart: string; hint: string; time: string; markers: string };
 
 type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
 
@@ -184,6 +215,10 @@ const value = (row: unknown, key: string): number | null => {
  *
  * Keyboard: the plot is one stop; the arrows walk the points, Home and End jump, Escape leaves,
  * and each point is said aloud. A visually hidden table carries every value as well.
+ *
+ * `markers` say what happened when (a release, a campaign), so a jump in the line can be read
+ * against it. Word their labels for the reader, short; mark what explains the figures, not
+ * every change.
  */
 export function TimeSeriesChart<Row>({
   data,
@@ -205,6 +240,7 @@ export function TimeSeriesChart<Row>({
   height = 240,
   zero = true,
   target,
+  markers,
   incomplete = false,
   readout = true,
   onActiveChange,
@@ -220,6 +256,7 @@ export function TimeSeriesChart<Row>({
     chart: messages.charts.chart,
     hint: messages.charts.hintValues,
     time: messages.charts.time,
+    markers: messages.charts.markers,
     ...wordsProp,
   };
   // An id that may stand in `url(#…)`.
@@ -316,6 +353,18 @@ export function TimeSeriesChart<Row>({
     lone.some((dot) => dot.entry === entry && dot.index === index);
 
   const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
+
+  // Each marker keeps its place in the caller's list as its key.
+  const places = useMemo(
+    () =>
+      placeMarkers(
+        (markers ?? []).map((marker, key) => ({ ...marker, key })),
+        times,
+        interval,
+      ),
+    [markers, times, interval],
+  );
+  const flagged = places.flags.length > 0;
   const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
 
   // --- the point under the pointer ------------------------------------------------------------
@@ -334,12 +383,24 @@ export function TimeSeriesChart<Row>({
         label: entry.label,
         forced: inkOf(entry),
       }));
-  const sentence = (index: number) =>
-    `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${readoutRows(
-      index,
-    )
+  const readoutNotes = (index: number): ReadoutNote[] =>
+    places.at(index).map((marker) => ({
+      key: String(marker.key),
+      label: marker.label,
+      color: markerPaint(marker.tone).fill,
+      forced: markerInk(marker),
+    }));
+  const sentence = (index: number) => {
+    const values = readoutRows(index)
       .map((row) => `${row.label} ${row.value}`)
-      .join(", ")}`;
+      .join(", ");
+    const marked = places.at(index).map((marker) => marker.label);
+    return `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${values}${
+      marked.length > 0 ? `. ${words.markers}: ${marked.join(", ")}` : ""
+    }`;
+  };
+  // The table's links: Enter on a point follows the one of its only linked marker.
+  const table = useRef<HTMLTableElement>(null);
 
   // The caller hears of a change of point, and of the readout going: from the event itself.
   const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
@@ -413,6 +474,15 @@ export function TimeSeriesChart<Row>({
       hide();
       return;
     }
+    if (event.key === "Enter" && from !== null) {
+      const linked = places.at(from).filter((marker) => marker.href);
+      if (linked.length !== 1) return;
+      event.preventDefault();
+      table.current
+        ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
+        ?.click();
+      return;
+    }
     if (to === undefined) return;
     event.preventDefault();
     show(to, { keyboard: true });
@@ -453,7 +523,12 @@ export function TimeSeriesChart<Row>({
 
       <div
         ref={axisGridRef}
-        className={cn("relative grid grid-rows-[auto_auto] gap-x-3 gap-y-2", axisGrid)}
+        className={cn(
+          "relative grid grid-rows-[auto_auto] gap-x-3 gap-y-2",
+          // Room above the plot for the markers' flags.
+          flagged && "pt-5",
+          axisGrid,
+        )}
       >
         {/* The axis' column is as wide as its widest label: every label once, unseen. */}
         <div
@@ -492,6 +567,8 @@ export function TimeSeriesChart<Row>({
           onBlur={hide}
           className={cn(
             "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
+            // The flags are kept inside the plot's width by its own (`MarkerLayer`).
+            flagged && "@container",
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
@@ -500,6 +577,14 @@ export function TimeSeriesChart<Row>({
             <AxisLines
               ticks={valueTicks}
               line={(value) => (value === 0 && axis.domain[0] < 0 ? "bg-line" : "bg-hairline")}
+            />
+          )}
+
+          {flagged && (
+            <MarkerLayer
+              places={places}
+              xs={xs}
+              className={cn("transition-opacity spring-settle", pending && "opacity-45")}
             />
           )}
 
@@ -768,6 +853,7 @@ export function TimeSeriesChart<Row>({
                       withYear,
                     })}
                     rows={readoutRows(active.index)}
+                    notes={readoutNotes(active.index)}
                     className={cn(
                       "absolute top-0 right-0 transition-[translate] spring-settle motion-reduce:transition-none",
                       activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
@@ -804,7 +890,7 @@ export function TimeSeriesChart<Row>({
           Safari draws a caption outside that box, so the caption showed over the plot. */}
       {rows.length > 0 && (
         <div className="sr-only">
-          <table>
+          <table ref={table}>
             <caption>{label}</caption>
             <thead>
               <tr>
@@ -814,10 +900,11 @@ export function TimeSeriesChart<Row>({
                     {entry.label}
                   </th>
                 ))}
+                {flagged && <th scope="col">{words.markers}</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ row, time }) => (
+              {rows.map(({ row, time }, index) => (
                 <tr key={time}>
                   <th scope="row">
                     {pointLabel(time, interval, { locale: locale ?? tag, withYear: true })}
@@ -826,6 +913,24 @@ export function TimeSeriesChart<Row>({
                     const number = value(row, entry.key);
                     return <td key={entry.key}>{number === null ? "–" : numbers.value(number)}</td>;
                   })}
+                  {flagged && (
+                    <td>
+                      {places.at(index).map((marker, order) => (
+                        <span key={marker.key}>
+                          {order > 0 && ", "}
+                          {marker.href ? (
+                            // Out of the tab order, as the table is unseen: the keyboard reaches
+                            // it with Enter on the plot, a screen reader in the table.
+                            <a href={marker.href} data-marker={marker.key} tabIndex={-1}>
+                              {marker.label}
+                            </a>
+                          ) : (
+                            marker.label
+                          )}
+                        </span>
+                      ))}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -844,4 +949,106 @@ function morphless(shape: Shape, kind: "line" | "area") {
   return kind === "area"
     ? areaPath(shape.points, shape.base, shape.curve)
     : linePath(shape.points, shape.curve);
+}
+
+type KeyedMarker = TimeSeriesChartMarker & { key: number };
+
+/**
+ * The markers, under the lines: a quiet band over each span, a hairline at each moment, and a
+ * small flag above the plot for each point that has any: a disc for one, its count for several.
+ * A flag stands centred on its hairline, and by the right edge slides along so it never reaches
+ * past the plot (`cqw` is the plot's width). Pointing at a flag reads its point, as anywhere in
+ * the plot; one of a single linked marker is that link.
+ */
+function MarkerLayer({
+  places,
+  xs,
+  className,
+}: {
+  places: MarkerPlaces<KeyedMarker>;
+  xs: readonly number[];
+  className?: string;
+}) {
+  const last = xs.length - 1;
+  // Half way to the neighbouring point: a span covers the whole stretch of its first and last.
+  const before = (index: number) => (index > 0 ? (xs[index - 1]! + xs[index]!) / 2 : 0);
+  const after = (index: number) => (index < last ? (xs[index]! + xs[index + 1]!) / 2 : 1);
+  const item = "transition-opacity spring-settle in-data-live:starting:opacity-0";
+  return (
+    <div aria-hidden data-slot="time-series-chart-markers" className={cn(lane, className)}>
+      {places.spans.map(({ from, to, marker }) => {
+        const left = before(from);
+        const right = after(to);
+        return (
+          <div key={marker.key} className={cn(lane, item)} style={laneAt(right)}>
+            <div
+              data-slot="time-series-chart-span"
+              data-quiet={marker.quiet || undefined}
+              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan)}
+              style={
+                {
+                  width: `${(right - left) * 100}%`,
+                  "--marker-wash": `color-mix(in oklab, ${markerPaint(marker.tone).fill} ${marker.quiet ? 4 : 7}%, transparent)`,
+                } as CSSProperties
+              }
+            />
+          </div>
+        );
+      })}
+      {places.flags.map(({ index, markers, moments }) => {
+        const x = xs[index]!;
+        const line = flagLook(moments);
+        const look = flagLook(markers);
+        const paint = markerPaint(look.tone);
+        const link = markers.length === 1 ? markers[0]!.href : undefined;
+        const ink = markerInk(look);
+        const Flag = link ? "a" : "span";
+        const flag = cn(
+          // A ring of the ground parts two flags on neighbouring points, as it parts a dot from
+          // a line.
+          "pointer-events-auto absolute right-0 bottom-full flex items-center justify-center rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
+          // Both centred 10px above the plot, where the hairline ends.
+          markers.length > 1
+            ? "mb-0.5 h-4 min-w-4 px-1 text-xs leading-none font-medium tabular-nums"
+            : "mb-1.5 size-2",
+          ink === "quiet"
+            ? "border bg-ground text-fg-muted in-data-[slot=card]:bg-surface"
+            : undefined,
+          forcedFlag[ink],
+          forcedDotRing,
+          link && "touch-target",
+        );
+        return (
+          <div key={index} className={cn(lane, item)} style={laneAt(x)}>
+            {moments.length > 0 && (
+              <div
+                data-slot="time-series-chart-marker"
+                data-quiet={line.quiet || undefined}
+                className={cn(
+                  "absolute -top-2.5 right-0 bottom-0 w-px translate-x-1/2",
+                  line.quiet ? "opacity-25" : "opacity-50",
+                  forcedBox[line.quiet ? "quiet" : "text"],
+                )}
+                style={{ backgroundColor: markerPaint(line.tone).fill }}
+              />
+            )}
+            <Flag
+              href={link}
+              tabIndex={link ? -1 : undefined}
+              data-slot="time-series-chart-flag"
+              className={flag}
+              style={{
+                ...centredAlong(x),
+                ...(ink === "quiet"
+                  ? { borderColor: paint.fill }
+                  : { backgroundColor: paint.fill, color: paint.on }),
+              }}
+            >
+              {markers.length > 1 ? markers.length : null}
+            </Flag>
+          </div>
+        );
+      })}
+    </div>
+  );
 }

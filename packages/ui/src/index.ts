@@ -1026,6 +1026,7 @@ export {
 export {
   TimeSeriesChart,
   type TimeSeriesChartActive,
+  type TimeSeriesChartMarker,
   type TimeSeriesChartProps,
   type TimeSeriesChartSeries,
   type TimeSeriesChartWords,

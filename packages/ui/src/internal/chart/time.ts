@@ -96,6 +96,27 @@ const FINEST: Record<TimeInterval, number> = {
   year: 10,
 };
 
+/** Moves `date` on by one `unit` on the calendar, in local time (a week is seven days). */
+export function stepOn(date: Date, unit: TimeInterval): void {
+  switch (unit) {
+    case "hour":
+      date.setHours(date.getHours() + 1);
+      return;
+    case "day":
+      date.setDate(date.getDate() + 1);
+      return;
+    case "week":
+      date.setDate(date.getDate() + 7);
+      return;
+    case "month":
+      date.setMonth(date.getMonth() + 1);
+      return;
+    case "year":
+      date.setFullYear(date.getFullYear() + 1);
+      return;
+  }
+}
+
 /** Every moment of the finest set a level needs, from `start` to `end`. */
 function walk(unit: Level["unit"], start: number, end: number): Date[] {
   const date = new Date(start);
@@ -109,10 +130,7 @@ function walk(unit: Level["unit"], start: number, end: number): Date[] {
   const moments: Date[] = [];
   while (date.getTime() <= end) {
     if (date.getTime() >= start) moments.push(new Date(date));
-    if (unit === "hour") date.setHours(date.getHours() + 1);
-    else if (unit === "day") date.setDate(date.getDate() + 1);
-    else if (unit === "month") date.setMonth(date.getMonth() + 1);
-    else date.setFullYear(date.getFullYear() + 1);
+    stepOn(date, unit);
     if (unit !== "hour") date.setHours(0, 0, 0, 0);
   }
   return moments;

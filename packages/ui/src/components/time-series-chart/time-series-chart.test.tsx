@@ -1,0 +1,154 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { Readout } from "@/internal/chart/readout";
+import { LocaleProvider } from "@/locale/locale";
+
+import { TimeSeriesChart, type TimeSeriesChartMarker } from "./time-series-chart";
+
+/** Five days, 16 to 20 November 2026. */
+const days = [16, 17, 18, 19, 20].map((date) => ({ tag: `2026-11-${date}`, umsatz: date * 100 }));
+
+const draw = (markers?: readonly TimeSeriesChartMarker[], words?: { markers: string }) =>
+  renderToStaticMarkup(
+    <TimeSeriesChart
+      label="Umsatz pro Tag"
+      data={days}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      markers={markers}
+      words={words}
+    />,
+  );
+
+const count = (html: string, slot: string) => html.split(`data-slot="${slot}"`).length - 1;
+
+/** The hidden table's cells of the markers' column, one per point. */
+const markerCells = (html: string) =>
+  [...html.matchAll(/<tr><th scope="row">[^<]*<\/th><td>[^<]*<\/td><td>(.*?)<\/td><\/tr>/g)].map(
+    ([, cell]) => cell?.replace(/<[^>]+>/g, ""),
+  );
+
+describe("a TimeSeriesChart without markers", () => {
+  it("draws no flags, leaves no room for them and has no column for them", () => {
+    for (const html of [draw(), draw([])]) {
+      expect(count(html, "time-series-chart-markers")).toBe(0);
+      expect(html).not.toContain("pt-5");
+      expect(html).not.toContain(">Ereignisse</th>");
+    }
+  });
+
+  it("draws nothing for markers outside its range, and keeps no column for them", () => {
+    const html = draw([
+      { at: "2026-11-15", label: "Davor" },
+      { at: "2026-11-21", label: "Danach" },
+    ]);
+    expect(count(html, "time-series-chart-flag")).toBe(0);
+    expect(html).not.toContain(">Ereignisse</th>");
+  });
+});
+
+describe("a TimeSeriesChart with markers", () => {
+  const markers: TimeSeriesChartMarker[] = [
+    { at: "2026-11-17T09:00", label: "Version 2.3" },
+    { at: "2026-11-17T18:00", label: "Pressebericht", href: "https://example.org/bericht" },
+    { at: "2026-11-19", label: "Preise angepasst", tone: 3 },
+    { at: "2026-11-18", until: "2026-11-19", label: "Herbstaktion", quiet: true },
+    { at: "2026-11-25", label: "Danach" },
+  ];
+  const html = draw(markers);
+
+  it("flags each marked point once, with the count of a group", () => {
+    expect(count(html, "time-series-chart-flag")).toBe(3);
+    const flags = [...html.matchAll(/data-slot="time-series-chart-flag"[^>]*>([^<]*)</g)].map(
+      ([, text]) => text,
+    );
+    expect(flags).toEqual(["2", "", ""]);
+  });
+
+  it("draws a hairline at each moment and a band over each span", () => {
+    // The 17th and the 19th; the 18th has only the span's flag.
+    expect(count(html, "time-series-chart-marker")).toBe(2);
+    expect(count(html, "time-series-chart-span")).toBe(1);
+    expect(html).toMatch(/data-slot="time-series-chart-span" data-quiet="true"/);
+  });
+
+  it("makes no flag of a group a link, even where one of them has one", () => {
+    expect(html).not.toMatch(/<a[^>]*data-slot="time-series-chart-flag"/);
+    const alone = draw([{ at: "2026-11-17", label: "Pressebericht", href: "https://example.org" }]);
+    expect(alone).toMatch(
+      /<a href="https:\/\/example.org" tabindex="-1" data-slot="time-series-chart-flag"/,
+    );
+  });
+
+  it("leaves room above the plot for the flags", () => {
+    expect(html).toContain("pt-5");
+  });
+
+  it("gives the hidden table a column with every point's markers, a span on each of its days", () => {
+    expect(html).toContain('<th scope="col">Ereignisse</th>');
+    expect(markerCells(html)).toEqual([
+      "",
+      "Version 2.3, Pressebericht",
+      "Herbstaktion",
+      "Preise angepasst, Herbstaktion",
+      "",
+    ]);
+    expect(html).toContain('<a href="https://example.org/bericht" data-marker="1" tabindex="-1">');
+  });
+
+  it("names the column in the provider's language, or the caller's word", () => {
+    const english = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <TimeSeriesChart
+          label="Revenue"
+          data={days}
+          x="tag"
+          series={[{ key: "umsatz", label: "Revenue" }]}
+          markers={markers}
+        />
+      </LocaleProvider>,
+    );
+    expect(english).toContain('<th scope="col">Events</th>');
+    expect(draw(markers, { markers: "Meilensteine" })).toContain(
+      '<th scope="col">Meilensteine</th>',
+    );
+  });
+});
+
+describe("a readout with notes", () => {
+  it("lists them under the values, a quiet one hollow", () => {
+    const html = renderToStaticMarkup(
+      <Readout
+        title="Di., 17. Nov."
+        rows={[
+          {
+            key: "umsatz",
+            color: "var(--lf-text)",
+            mark: "line",
+            value: "1.700 €",
+            label: "Umsatz",
+          },
+        ]}
+        notes={[
+          { key: "0", label: "Version 2.3", color: "var(--lf-text-muted)", forced: "text" },
+          {
+            key: "1",
+            label: "Sprung, bisher ohne Erklärung",
+            color: "var(--lf-series-2)",
+            forced: "quiet",
+          },
+        ]}
+      />,
+    );
+    const notes = html.slice(html.indexOf('data-slot="chart-readout-notes"'));
+    expect(notes.indexOf("Version 2.3")).toBeLessThan(notes.indexOf("Sprung"));
+    expect(notes).toContain('style="background-color:var(--lf-text-muted)"');
+    expect(notes).toContain('style="border-color:var(--lf-series-2)"');
+  });
+
+  it("has no notes block without notes", () => {
+    const html = renderToStaticMarkup(<Readout title="Di., 17. Nov." rows={[]} />);
+    expect(html).not.toContain("chart-readout-notes");
+  });
+});
