@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.0](https://github.com/jaylann/lanfermann-system/compare/v0.25.0...v0.26.0) (2026-12-18)
+
+
+### Features
+
+* **ui:** markers and spans on TimeSeriesChart ([2a9fd7b](https://github.com/jaylann/lanfermann-system/commit/2a9fd7be132462f0ad3dec9d39e3e08c1a57ac08))
+* **ui:** markers and spans on TimeSeriesChart ([8c42466](https://github.com/jaylann/lanfermann-system/commit/8c424660e27ad6612a31633cc140f781b972d13f))
+
 ## [0.25.0](https://github.com/jaylann/lanfermann-system/compare/v0.24.1...v0.25.0) (2026-12-17)
 
 
