@@ -146,16 +146,16 @@ describe("points that are not at the start of their unit", () => {
     const evenings = [day(2026, 1, 31, 19), day(2026, 2, 28, 19)];
     const places = placeMarkers(
       [
-        mark("2026-01-05", { label: "Januar" }),
-        mark("2026-02-10", { label: "Februar" }),
+        mark("2026-01-05", { label: "Kursstart" }),
+        mark("2026-02-10", { label: "Preise angepasst" }),
         mark("2026-03-02", { label: "März" }),
       ],
       evenings,
       "month",
     );
     expect(flagsOf(places)).toEqual([
-      [0, ["Januar"]],
-      [1, ["Februar"]],
+      [0, ["Kursstart"]],
+      [1, ["Preise angepasst"]],
     ]);
     expect(stretchEnd(day(2026, 1, 31, 19), "month")).toBe(day(2026, 2, 1));
   });
