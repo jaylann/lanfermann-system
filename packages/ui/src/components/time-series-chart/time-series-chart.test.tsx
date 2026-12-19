@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { Readout } from "@/internal/chart/readout";
 import { LocaleProvider } from "@/locale/locale";
 
-import { TimeSeriesChart, type TimeSeriesChartMarker } from "./time-series-chart";
+import {
+  TimeSeriesChart,
+  type TimeSeriesChartIncomplete,
+  type TimeSeriesChartMarker,
+} from "./time-series-chart";
 
 /** Five days, 16 to 20 November 2026. */
 const days = [16, 17, 18, 19, 20].map((date) => ({ tag: `2026-11-${date}`, umsatz: date * 100 }));
@@ -150,5 +154,70 @@ describe("a readout with notes", () => {
   it("has no notes block without notes", () => {
     const html = renderToStaticMarkup(<Readout title="Di., 17. Nov." rows={[]} />);
     expect(html).not.toContain("chart-readout-notes");
+  });
+});
+
+describe("a TimeSeriesChart with points still being counted", () => {
+  const line = (incomplete?: TimeSeriesChartIncomplete, data = days) =>
+    renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Umsatz pro Tag"
+        variant="area"
+        data={data}
+        x="tag"
+        series={[{ key: "umsatz", label: "Umsatz" }]}
+        incomplete={incomplete}
+      />,
+    );
+  /** Where the dashed run starts, in the plot's 1000 units; null where nothing is dashed. */
+  const dashFrom = (html: string) => {
+    const open = /<clipPath id="[^"]+-open"><rect x="([^"]+)"/.exec(html);
+    return open ? Number(open[1]) : null;
+  };
+  const dashed = (html: string) => html.split('stroke-dasharray="1 5"').length - 1;
+
+  it("dashes only the last stretch with true, as before", () => {
+    const html = line(true);
+    expect(dashFrom(html)).toBe(750);
+    expect(dashed(html)).toBe(1);
+    expect(html).toContain('width="1750"');
+    expect(line({ last: 1 })).toBe(html);
+  });
+
+  it("dashes nothing without it", () => {
+    for (const html of [line(), line(false), line({ last: 0 })]) {
+      expect(dashFrom(html)).toBeNull();
+      expect(dashed(html)).toBe(0);
+      expect(html).not.toContain("clipPath");
+    }
+  });
+
+  it("dashes from the point before the one that holds a moment", () => {
+    // From the 18th, noon: the 18th is still counted, so the line is dashed from the 17th.
+    expect(dashFrom(line({ from: "2026-11-18T12:00" }))).toBe(250);
+    expect(dashFrom(line({ from: "2026-11-18" }))).toBe(250);
+    expect(dashFrom(line({ last: 3 }))).toBe(250);
+  });
+
+  it("dashes the whole line from a moment before the data, or a count larger than it", () => {
+    for (const html of [line({ from: "2026-11-01" }), line({ last: 12 })]) {
+      expect(dashFrom(html)).toBe(-1000);
+      // The solid part is clipped to nothing.
+      expect(html).toMatch(/<clipPath id="[^"]+-done"><rect x="-1000" y="-1000" width="0"/);
+    }
+  });
+
+  it("dashes nothing from a moment after the data", () => {
+    expect(dashFrom(line({ from: "2026-11-21" }))).toBeNull();
+  });
+
+  it("keeps the wash under the dashed run", () => {
+    const html = line({ last: 3 });
+    expect(html).toContain('data-shape="area"');
+    expect(html).not.toMatch(/data-shape="area"[^>]*clip-path/);
+  });
+
+  it("dashes nothing on a single point, which is a disc", () => {
+    expect(dashFrom(line({ from: "2026-11-01" }, days.slice(0, 1)))).toBeNull();
   });
 });
