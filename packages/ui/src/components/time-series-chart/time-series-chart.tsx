@@ -234,6 +234,22 @@ type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; key
 const pointerFade =
   "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
 
+/**
+ * Where a run still being counted starts dashing a line, as a share of the width: at the point
+ * before the first one still being counted, so the dash runs into it; before the plot (-1) where
+ * every point is; null where the line stays solid. Only a line can be dashed: a single point is a
+ * disc.
+ */
+const splitAt = (
+  run: TimeSeriesChartIncomplete,
+  times: readonly number[],
+  interval: TimeInterval,
+  xs: readonly number[],
+): number | null => {
+  const counting = times.length >= 2 ? firstIncomplete(run, times, interval) : null;
+  return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
+};
+
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown>)[key];
   if (raw === null || raw === undefined || raw === "") return null;
@@ -562,17 +578,11 @@ export function TimeSeriesChart<Row>({
       return next;
     });
 
-  // Where each series' dashed run starts, as a share of the width: at the point before the first
-  // one still being counted, so the dash runs into it; before the plot where every point is; null
-  // where its line stays solid. A series' own `incomplete` wins over the chart's. Only a line can
-  // be dashed: a single point is a disc.
-  const splits = useMemo(() => {
-    const splitOf = (run: TimeSeriesChartIncomplete) => {
-      const counting = times.length >= 2 ? firstIncomplete(run, times, interval) : null;
-      return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
-    };
-    return new Map(series.map((entry) => [entry.key, splitOf(entry.incomplete ?? incomplete)]));
-  }, [series, incomplete, times, interval, xs]);
+  // The chart's dashed run, which a series without its own `incomplete` takes.
+  const chartSplit = useMemo(
+    () => splitAt(incomplete, times, interval, xs),
+    [incomplete, times, interval, xs],
+  );
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
 
@@ -676,7 +686,10 @@ export function TimeSeriesChart<Row>({
               {drawn.map((entry, order) => {
                 const shape = shapes[order]!;
                 const color = colorOf(entry);
-                const split = splits.get(entry.key) ?? null;
+                const split =
+                  entry.incomplete === undefined
+                    ? chartSplit
+                    : splitAt(entry.incomplete, times, interval, xs);
                 // By its place, not its key, which may hold a space or a bracket.
                 const run = `${id}-${order}`;
                 const line = {
