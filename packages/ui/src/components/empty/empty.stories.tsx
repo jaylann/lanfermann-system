@@ -1,6 +1,7 @@
 import {
   Analytics01Icon,
   Invoice01Icon,
+  Mail01Icon,
   NoteEditIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
@@ -72,6 +73,33 @@ export const Bare: Story = {
       </EmptyActions>
     </Empty>
   ),
+};
+
+/**
+ * `EmptyMedia variant="faint"`: the page's empty state stands open, with no card, under a large
+ * faint symbol, as a watermark card draws its own, and the first step right under the text.
+ */
+export const Faint: Story = {
+  render: (args) => (
+    <Empty {...args}>
+      <EmptyMedia variant="faint">
+        <Icon icon={Mail01Icon} />
+      </EmptyMedia>
+      <EmptyTitle>Sie haben noch keine Adresse angelegt.</EmptyTitle>
+      <EmptyText>
+        Sobald Sie eine Adresse angelegt haben, erscheinen hier Ihre Nachrichten.
+      </EmptyText>
+      <EmptyActions>
+        <Button variant="primary">Erste Adresse anlegen</Button>
+      </EmptyActions>
+    </Empty>
+  ),
+};
+
+/** The faint empty state on a phone: the lines wrap under the symbol, the key stays whole. */
+export const FaintNarrow: Story = {
+  ...Faint,
+  parameters: { visual: { viewport: { width: 390, height: 420 } } },
 };
 
 /**
