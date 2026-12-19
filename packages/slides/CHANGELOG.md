@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/jaylann/lanfermann-system/compare/slides-v0.3.0...slides-v0.28.1) (2026-12-19)
+
+
+### Chores
+
+* **ui:** release the faint empty symbol as 0.28.1 ([40231de](https://github.com/jaylann/lanfermann-system/commit/40231de1ec9a6a9c2feebe14a58d78430af84845))
+
 ## [0.3.0](https://github.com/jaylann/lanfermann-system/compare/slides-v0.2.0...slides-v0.3.0) (2026-11-29)
 
 
