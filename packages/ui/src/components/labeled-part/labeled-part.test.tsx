@@ -50,12 +50,12 @@ describe("a labelled part", () => {
       </LabeledPart>,
     );
     expect(html).toMatch(
-      /labeled-part-bar.*<h3[^>]*>Öffentliche Adresse<\/h3><div data-slot="labeled-part-actions"[^>]*><button type="button">Kopieren<\/button><\/div><\/div>lanfermann\.dev\/a\/7/,
+      /labeled-part-bar[^>]*><div data-slot="labeled-part-label"[^>]*><h3[^>]*>Öffentliche Adresse<\/h3><\/div><div data-slot="labeled-part-actions"[^>]*><button type="button">Kopieren<\/button><\/div><\/div>lanfermann\.dev\/a\/7/,
     );
     expect(html).not.toContain("labeled-part-count");
     // The label goes by the part's width, not the window's.
     expect(html).toMatch(/data-slot="labeled-part-bar" class="[^"]*@container\/labeled-part/);
-    expect(html).toMatch(/<h3[^>]*class="[^"]*@sm\/labeled-part:basis-0/);
+    expect(html).toMatch(/data-slot="labeled-part-label" class="[^"]*@sm\/labeled-part:basis-0/);
   });
 
   it("takes the actions' room of the label's line only, so the label does not move", () => {
@@ -85,9 +85,6 @@ describe("a labelled part", () => {
     expect(html).toMatch(
       /labeled-part-bar[^>]*><div data-slot="labeled-part-label"[^>]*><h3[^>]*>Rechnungen<\/h3><span data-slot="labeled-part-count"[^>]*>12 offen<\/span><\/div><div data-slot="labeled-part-actions"[^>]*><button type="button">Neue Rechnung<\/button><\/div>/,
     );
-    // The pair takes the row's room as the label alone would; the label itself does not.
-    expect(html).toMatch(/data-slot="labeled-part-label" class="[^"]*@sm\/labeled-part:basis-0/);
-    expect(html).not.toMatch(/<h3[^>]*basis-0/);
   });
 
   it("keeps a count's row as it was when there are no actions", () => {

@@ -50,19 +50,17 @@ function InvoiceList() {
   );
 }
 
-/** The two files a transcript downloads as, small keys side by side. */
-function DownloadKeys() {
+/** A recording's public address under its label, with the key that copies it. */
+function AddressPart({ title, url }: { title: string; url: string }) {
   return (
-    <>
-      <Button variant="secondary" size="sm">
-        <Icon icon={Download04Icon} size={14} />
-        TXT
-      </Button>
-      <Button variant="secondary" size="sm">
-        <Icon icon={Download04Icon} size={14} />
-        SRT
-      </Button>
-    </>
+    <LabeledPart
+      title={title}
+      actions={<CopyButton text={url} copyLabel="Adresse kopieren" size="sm" />}
+    >
+      <Text size="sm" className="break-all">
+        {url}
+      </Text>
+    </LabeledPart>
   );
 }
 
@@ -104,20 +102,10 @@ export const WithAction: Story = {
       <Heading level={2} size="sub">
         Begrüßung der Warteschleife
       </Heading>
-      <LabeledPart
+      <AddressPart
         title="Öffentliche Adresse"
-        actions={
-          <CopyButton
-            text="https://cdn.lanfermann.dev/audio/begruessung.mp3"
-            copyLabel="Adresse kopieren"
-            size="sm"
-          />
-        }
-      >
-        <Text size="sm" className="break-all">
-          https://cdn.lanfermann.dev/audio/begruessung.mp3
-        </Text>
-      </LabeledPart>
+        url="https://cdn.lanfermann.dev/audio/begruessung.mp3"
+      />
     </Card>
   ),
 };
@@ -215,21 +203,22 @@ export const Narrow: Story = {
       <Heading level={2} size="sub">
         Rückruf Frau Berger
       </Heading>
+      <AddressPart title="Adresse" url="https://cdn.lanfermann.dev/audio/rueckruf.mp3" />
       <LabeledPart
-        title="Adresse"
+        title="Transkript"
         actions={
-          <CopyButton
-            text="https://cdn.lanfermann.dev/audio/rueckruf.mp3"
-            copyLabel="Adresse kopieren"
-            size="sm"
-          />
+          <>
+            <Button variant="secondary" size="sm">
+              <Icon icon={Download04Icon} size={14} />
+              TXT
+            </Button>
+            <Button variant="secondary" size="sm">
+              <Icon icon={Download04Icon} size={14} />
+              SRT
+            </Button>
+          </>
         }
       >
-        <Text size="sm" className="break-all">
-          https://cdn.lanfermann.dev/audio/rueckruf.mp3
-        </Text>
-      </LabeledPart>
-      <LabeledPart title="Transkript" actions={<DownloadKeys />}>
         <Text size="sm">
           Guten Tag, hier ist Anna Berger. Ich bitte um Rückruf wegen der Lieferung am Freitag.
         </Text>

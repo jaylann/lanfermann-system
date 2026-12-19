@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 
 import { Heading } from "@/components/heading/heading";
 import { Muted } from "@/components/text/text";
+import { controlOnLine } from "@/internal/control-on-line";
 import { drawn } from "@/internal/drawn";
 import { cn } from "@/lib/cn";
 
@@ -29,13 +30,6 @@ export type LabeledPartProps = Omit<ComponentProps<"section">, "title"> & {
 };
 
 /**
- * The label (with its count) beside the actions takes the row's room. In a part 24rem wide or
- * more it wraps its own words beside them, so the controls keep the end of its first line; in a
- * narrower part it keeps its line, and the controls go under it as soon as both do not fit.
- */
-const labelBesideActions = "grow @sm/labeled-part:basis-0";
-
-/**
  * One part of a pane or a card under its label: the uptime of a check, the latest events, the
  * facts. The label is a small heading with, at the end of its row, how many the part holds
  * (`count`) or what can be done with it (`actions`); what the part shows goes inside, 12px under
@@ -60,13 +54,7 @@ export function LabeledPart({
   const counted = drawn(count);
   const acting = drawn(actions);
   const heading = (
-    <Heading
-      id={headingId}
-      level={level}
-      size="label"
-      data-slot="labeled-part-title"
-      className={acting && !counted ? labelBesideActions : undefined}
-    >
+    <Heading id={headingId} level={level} size="label" data-slot="labeled-part-title">
       {title}
     </Heading>
   );
@@ -86,24 +74,19 @@ export function LabeledPart({
           data-slot="labeled-part-bar"
           className="@container/labeled-part flex flex-wrap items-start gap-x-3 gap-y-2"
         >
-          {counted ? (
-            <div
-              data-slot="labeled-part-label"
-              className={cn("flex items-baseline gap-2", labelBesideActions)}
-            >
-              {heading}
-              {countPart}
-            </div>
-          ) : (
-            heading
-          )}
-          {/* In the label's text size, so `1lh` is the label's line (24px). A small control
-              (26 or 28px) takes the room of that line and stands out of it by a pixel or two
-              above and below: its middle is the line's middle, and the label and what follows
-              stand where they stand in a part without actions. */}
+          {/* From 24rem the label wraps its words beside the actions; narrower, it keeps its
+              line and the actions go under it once both do not fit. */}
+          <div
+            data-slot="labeled-part-label"
+            className="flex grow items-baseline gap-2 @sm/labeled-part:basis-0"
+          >
+            {heading}
+            {counted ? countPart : null}
+          </div>
+          {/* In the label's text size, so the controls take the room of its line. */}
           <div
             data-slot="labeled-part-actions"
-            className="touch-row -my-[calc((var(--control-sm)-1lh)/2)] ms-auto flex min-h-(--control-sm) flex-wrap items-center justify-end gap-2 text-base"
+            className={`touch-row ms-auto flex min-h-(--control-sm) flex-wrap items-center justify-end gap-2 text-base ${controlOnLine}`}
           >
             {actions}
           </div>
