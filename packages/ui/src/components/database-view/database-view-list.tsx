@@ -37,6 +37,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/menu/menu";
+import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import type { Selection } from "@/components/selection/use-selection";
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
 import { Glide, GlideFrame, glidePlace, onFaded, useLeaveWhenFaded } from "@/internal/glide";
@@ -88,6 +89,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
+import { useStuckHeaders } from "./stuck-header";
 import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
@@ -120,7 +122,9 @@ const tableHides = [
   "@max-4xl/list:hidden",
   "@max-6xl/list:hidden",
 ];
-const hideAt = (index: number, table: boolean) => {
+const hideAt = (index: number, table: boolean, scrolls = false) => {
+  // A table that scrolls sideways keeps every column.
+  if (scrolls) return "";
   const steps = table ? tableHides : narrowHides;
   return steps[Math.min(index, steps.length - 1)] ?? "";
 };
@@ -139,8 +143,9 @@ const roomBelow: Record<string, string> = {
   "@max-4xl/list:hidden": "@max-4xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
   "@max-6xl/list:hidden": "@max-6xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
 };
-const keysRoomAt = (index: number, count: number, table: boolean) => {
+const keysRoomAt = (index: number, count: number, table: boolean, scrolls = false) => {
   if (index === count - 1) return "[--row-cell-room:var(--row-keys-room,0px)]";
+  if (scrolls) return "";
   const next = hideAt(index + 1, table);
   return next === hideAt(index, table) ? "" : (roomBelow[next] ?? "");
 };
@@ -165,6 +170,36 @@ const tableCell = cn(
   tableRule,
   "px-2 [&_[data-slot=database-view-value]]:flex-nowrap [&_[data-slot=database-view-value]]:overflow-hidden",
 );
+
+/**
+ * How a table stands in a box narrower than its columns (`DatabaseViewTable`'s `narrow`).
+ * `hide`: columns leave, the last ones first. `scroll`: every column stays and the table scrolls
+ * sideways inside its box; while it does, its header leaves with the page. `scroll-stuck`: the same, and the header keeps its place under the
+ * page's bar (`useStuckHeaders`).
+ */
+export type DatabaseTableNarrow = "hide" | "scroll" | "scroll-stuck";
+
+/**
+ * The title's cell of a table that scrolls sideways and pins it (the box says so with
+ * `data-overflow` and `data-pin`): it
+ * stays at the start while the other columns pass under it, on the view's ground.
+ */
+const pinned = [
+  "group-[[data-overflow][data-pin]]/view:sticky group-[[data-overflow][data-pin]]/view:left-0 group-[[data-overflow][data-pin]]/view:z-1",
+  "group-[[data-overflow][data-pin]]/view:bg-[var(--database-view-head,var(--lf-ground))]",
+].join(" ");
+
+/**
+ * A row's pinned title wears what its row wears, since it covers the row there: the wash under
+ * the pointer (a layer over the ground, as the row's is over the page) and the tint of a chosen
+ * row.
+ */
+const pinnedInRow = [
+  pinned,
+  "group-[[data-overflow][data-pin]]/view:group-hover/row:bg-linear-to-r group-[[data-overflow][data-pin]]/view:group-hover/row:from-hover group-[[data-overflow][data-pin]]/view:group-hover/row:to-hover",
+  "group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:bg-linear-to-r group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:from-hover group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:to-hover",
+  "group-[[data-overflow][data-pin]]/view:group-data-selected/row:bg-tint",
+].join(" ");
 
 /**
  * A table's title column: 15rem (or 45% of a narrow table), growing to 22rem where there is
@@ -252,6 +287,18 @@ export type DatabaseViewTableProps = {
    * a still picture.
    */
   defaultOpenHeader?: string;
+  /**
+   * What a table does in a box narrower than its columns. `hide` (the default) takes columns
+   * away from the end. `scroll` keeps them all and scrolls the table sideways inside its box,
+   * its header leaving with the page. `scroll-stuck` does the same and keeps the header under
+   * the page's bar. A table that fits is the same in all three.
+   */
+  narrow?: DatabaseTableNarrow;
+  /**
+   * In a table that scrolls sideways, the title's column stays at the start while the others
+   * pass under it. Without it (the default) the title scrolls away with them.
+   */
+  pinTitle?: boolean;
 };
 
 /**
@@ -263,8 +310,21 @@ export type DatabaseViewTableProps = {
  * it (`--database-view-stuck` moves it down, under a bar of the page's own), and narrows with
  * the rows: their columns leave together.
  */
-export function DatabaseViewTable({ className, defaultOpenHeader }: DatabaseViewTableProps) {
-  return <RecordRows className={className} table defaultOpenHeader={defaultOpenHeader} />;
+export function DatabaseViewTable({
+  className,
+  defaultOpenHeader,
+  narrow = "hide",
+  pinTitle = false,
+}: DatabaseViewTableProps) {
+  return (
+    <RecordRows
+      className={className}
+      table
+      defaultOpenHeader={defaultOpenHeader}
+      narrow={narrow}
+      pinTitle={pinTitle}
+    />
+  );
 }
 
 /** The rows of a list, and of a table with its header (`table`). */
@@ -272,11 +332,17 @@ function RecordRows({
   className,
   table = false,
   defaultOpenHeader,
+  narrow = "hide",
+  pinTitle = false,
 }: {
   className?: string;
   table?: boolean;
   defaultOpenHeader?: string;
+  narrow?: DatabaseTableNarrow;
+  pinTitle?: boolean;
 }) {
+  const scrolls = table && narrow !== "hide";
+  const pins = scrolls && pinTitle;
   const state = useDatabaseView(table ? "DatabaseViewTable" : "DatabaseViewList");
   const {
     sections,
@@ -328,6 +394,12 @@ function RecordRows({
     [groups, limits, several],
   );
   const box = useRef<HTMLDivElement>(null);
+  // A table that scrolls sideways: the box says with `data-overflow` that its columns are wider
+  // than it is, and only then scrolls, so a table that fits keeps the header that sticks to
+  // the page. The edge where more columns wait fades.
+  const none = useRef<HTMLDivElement>(null);
+  useScrollEdges(scrolls ? box : none, "x", loading);
+  useStuckHeaders(box, scrolls && narrow === "scroll-stuck", loading);
   const { places, left } = usePresence(entries, entryKey, box);
   useLeaveWhenFaded(places, left);
   const live = useLive();
@@ -450,12 +522,18 @@ function RecordRows({
       data-slot={table ? "database-view-table" : "database-view-list"}
       data-live={live ? "" : undefined}
       data-choosing={selected.size > 0 ? "" : undefined}
+      data-narrow={scrolls ? narrow : undefined}
+      data-scroll-fade={scrolls ? "x" : undefined}
+      // The start is the pinned title, which never fades; one that scrolls away fades too.
+      data-fade-edges={pins ? "end" : undefined}
+      data-pin={pins ? "" : undefined}
       aria-label={label}
       {...selection.containerProps}
       className={cn(
         "group/view @container/list grid min-w-0 content-start",
         // A table's columns keep their widths: the rest of the width stays empty after them.
         table && "justify-start",
+        scrolls && "data-overflow:overflow-x-auto data-overflow:overscroll-x-contain",
         className,
       )}
       style={
@@ -492,6 +570,7 @@ function RecordRows({
           left={left}
           onMoveKey={moveByKey}
           table={table}
+          scrolls={scrolls}
           // One menu open at a time: the first group's header holds it.
           defaultOpenHeader={index === 0 ? defaultOpenHeader : undefined}
         />
@@ -549,6 +628,8 @@ type ListGroupProps = {
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
   table: boolean;
+  /** The table scrolls sideways when narrow: no column leaves. */
+  scrolls: boolean;
   /** In a table, the column whose header menu stands open from the start. */
   defaultOpenHeader?: string;
 };
@@ -572,6 +653,7 @@ function ListGroup({
   left,
   onMoveKey,
   table,
+  scrolls,
   defaultOpenHeader,
 }: ListGroupProps) {
   const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
@@ -590,6 +672,7 @@ function ListGroup({
       left={left}
       onMoveKey={onMoveKey}
       table={table}
+      scrolls={scrolls}
     />
   ));
   if (drafting) {
@@ -638,7 +721,16 @@ function ListGroup({
     >
       {grouped && (
         <div role="row" className={cn(subgrid, "group/header")}>
-          <div role="gridcell" className="col-span-full flex min-h-9 items-center gap-2 px-1">
+          <div
+            role="gridcell"
+            className={cn(
+              "col-span-full flex min-h-9 items-center gap-2 px-1",
+              // In a table that scrolls sideways the heading stays in sight: as wide as the
+              // box, at its start.
+              scrolls &&
+                "group-data-overflow/view:sticky group-data-overflow/view:left-0 group-data-overflow/view:w-[100cqi]",
+            )}
+          >
             <button
               type="button"
               aria-expanded={!folded}
@@ -692,7 +784,7 @@ function ListGroup({
       >
         {/* Clipped, not a scroller: a table's header still sticks to the page's scroll. */}
         <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-clip")}>
-          {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} />}
+          {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} scrolls={scrolls} />}
           {rows}
           {more > 0 && (
             <div role="row" className={subgrid}>
@@ -750,6 +842,7 @@ type ListRowProps = {
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
   table: boolean;
+  scrolls: boolean;
 };
 
 /**
@@ -757,7 +850,7 @@ type ListRowProps = {
  * its own, so a table's column header names the cells under it. The title and the properties
  * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
-function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowProps) {
+function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
   const { editing, setEditing, commit, open, can, rowActions } =
     useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
@@ -840,6 +933,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
             className={cn(
               "flex min-w-0 items-center gap-2.5",
               table ? cn(tableRule, "px-2") : "py-1",
+              scrolls && pinnedInRow,
             )}
           >
             <UnreadMark unread={unread} />
@@ -900,7 +994,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
                   keys &&
                     (shown.length === 0
                       ? "me-(--row-keys-clear)"
-                      : "@max-2xs/list:me-(--row-keys-clear)"),
+                      : !scrolls && "@max-2xs/list:me-(--row-keys-clear)"),
                 )}
               >
                 <Icon icon={SidebarRight01Icon} size={12} />
@@ -921,12 +1015,15 @@ function ListRow({ place, shown, selection, left, onMoveKey, table }: ListRowPro
                 // keeps 6rem, so a short chip stays whole beside a title that would take it all.
                 table &&
                   tableColumn(property) !== "max-content" &&
-                  "@max-2xl/list:[--row-cell-min:6rem]",
-                keys && keysRoomAt(index, shown.length, table),
+                  // One that scrolls sideways has the room: 10rem, a state's chip whole.
+                  (scrolls
+                    ? "@max-4xl/list:[--row-cell-min:10rem]"
+                    : "@max-2xl/list:[--row-cell-min:6rem]"),
+                keys && keysRoomAt(index, shown.length, table, scrolls),
                 // A list puts a figure at its column's end; a table starts every value at the left,
                 // as its column's name does (Notion's).
                 !table && property.type === "number" && "justify-end",
-                hideAt(index, table),
+                hideAt(index, table, scrolls),
               )}
             >
               <PropertyEditor
@@ -990,6 +1087,8 @@ type TableHeaderProps = {
   shown: readonly DatabaseProperty[];
   /** The column whose menu stands open from the start. */
   defaultOpen?: string;
+  /** The table scrolls sideways when narrow: no column leaves. */
+  scrolls: boolean;
 };
 
 /**
@@ -997,7 +1096,7 @@ type TableHeaderProps = {
  * the rows' own columns, between two rules. It stays at the top of what scrolls while its rows
  * pass under it; in a grouped table it leaves with its group.
  */
-function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
+function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -1029,6 +1128,9 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         "bg-[var(--database-view-head,var(--lf-ground))]",
         // On a touch screen each key is a finger high.
         "pointer-coarse:min-h-11",
+        // Where the table scrolls sideways and its header is kept under the page's bar by
+        // script (`useStuckHeaders`): moved down by as far as the page has scrolled past it.
+        scrolls && "[translate:0_var(--database-view-head-y,0px)]",
       )}
     >
       <HeaderCell
@@ -1038,6 +1140,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
         label={words.title}
         icon={titleIcon}
         defaultOpen={defaultOpen === "title"}
+        className={scrolls ? pinned : undefined}
       />
       {shown.map((property, index) => (
         <HeaderCell
@@ -1054,7 +1157,7 @@ function TableHeader({ shown, defaultOpen }: TableHeaderProps) {
             refocus.current = index + 1;
             updateView({ shown: hideProperty(properties, view, property.id) });
           }}
-          className={hideAt(index, true)}
+          className={hideAt(index, true, scrolls)}
         />
       ))}
       {/* Over the rows' menu keys, in the last column as theirs: named for a screen reader,

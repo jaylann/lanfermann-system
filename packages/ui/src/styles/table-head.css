@@ -1,0 +1,35 @@
+/*
+ * The header of a `DatabaseView` table that scrolls sideways and keeps its header in sight
+ * (`narrow="scroll-stuck"`). The table's box scrolls sideways, which takes `position: sticky`
+ * from the page: its header would leave with the page. Here the header is moved down by as far
+ * as the page has scrolled past it, by an animation that the page's scroll drives
+ * (`animation-timeline: scroll()`), so the browser moves it with the scroll itself and it
+ * never trails a frame behind, as a header moved by script on each scroll event does.
+ *
+ * `useStuckHeaders` measures, when the layout changes and never while scrolling, where each
+ * header's travel begins on the page (`--database-view-head-from`) and how far it may go inside
+ * its group (`--database-view-head-most`), and marks the header `data-head="timeline"`. Where
+ * the browser has no scroll timelines, or the view stands in a box of the app's that scrolls
+ * instead of the page, the hook writes `--database-view-head-y` on every scroll as before.
+ *
+ * Not motion: the header keeps its place on the screen, so it stays under reduced motion.
+ */
+@layer components {
+  @supports (animation-timeline: scroll()) {
+    [data-slot="database-view-header"][data-head="timeline"] {
+      animation: database-view-head linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--database-view-head-from, 0px)
+        calc(var(--database-view-head-from, 0px) + var(--database-view-head-most, 0px));
+    }
+  }
+}
+
+@keyframes database-view-head {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 var(--database-view-head-most, 0px);
+  }
+}
