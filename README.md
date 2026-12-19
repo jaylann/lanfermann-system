@@ -244,7 +244,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
 - **Hooks:** `useTheme`, `useThemeNames`, `useLocale`, `useGround`, `useGroundMode`,
   `useMediaQuery`, `useNow`, `useActivity`, `usePlatform`, `useShortcut`, `useShortcuts`,
   `useSelection`, `useDropTarget`, `useItemDrag`, `useScrollEdges`, `useToasterLift`,
-  `useConsent`, `useConversation`, `useDatabaseView`.
+  `useConsent`, `useConversation`, `useDatabaseView`, `useSavedDatabaseItems`.
 - **Functions and values:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`,
   `containerVariants`, `navigationMenuEntryVariants`, `siteFooterLinkClass`, `menuSheetProps`,
   `reflowGridColumns`, `toast`, `toastManager`, `formatNumber`, `formatMoney`, `formatPercent`,
@@ -252,7 +252,8 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   files (`kindOf`, `formatFileSize`, `formatFileProgress`, `acceptsFile`, `sortFiles`,
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a
-  `DatabaseView` (`applyDatabaseChange`, `reflectsDatabaseChange`, `databaseOptionColors`),
+  `DatabaseView` (`applyDatabaseChange`, `reflectsDatabaseChange`, `databaseOptionColors`,
+  `databaseViewOf`),
   `weekByHour`, `firstDayOfWeek`, the heat scale (`heatSteps`, `heatStepBounds`, `heatStepOf`,
   `heatStepColor`, `heatStepTextColor`), `isTypingTarget`, `isOverlayTarget`, `readClipboard`,
   `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),

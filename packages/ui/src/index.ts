@@ -331,8 +331,10 @@ export {
   type DatabaseValue,
   type DatabaseViewAbilities,
   type DatabaseViewConfig,
+  databaseViewOf,
   type DatabaseViewType,
 } from "./components/database-view/types";
+export { useSavedDatabaseItems } from "./components/database-view/use-saved-database-items";
 export {
   DateField,
   type DateFieldLabels,
