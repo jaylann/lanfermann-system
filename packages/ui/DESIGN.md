@@ -1379,7 +1379,13 @@ Every component belongs to one of the four matters, and takes its treatment from
   is a brand (Lanfermann's, a project's) gives it `wordmark` and `mark`: the word stands where
   the symbol and the name stood and gives its place to the mark on the rail, the crossfade of
   `SidebarBrand`, while the row keeps its look, its chevrons and its tooltip. On a narrow window
-  the same content is a drawer from the left that can be swiped back.
+  the same content is a drawer from the left that can be swiped back. An app with a list of
+  its own under one place (its settings) shows it as a second level (`SidebarContent`'s
+  `level`) with a `SidebarBack` on top: the new list takes the old one's place, pushed in on
+  `settle`, 24px from the end going deeper and from the start coming back, fading in (only the
+  fade under reduced motion). A page that loads on a level shows it still. The tint is placed
+  anew on the entering list, which starts at its top, and the focus goes from the entry that
+  left to the new level's current entry (#230).
 - **AppFramePreview** is a picture of an app on a ground: a sidebar, open or on its rail, with
   the brand in its header, on the page's ground behind a hairline or, with
   `sidebarSurface="quiet"`, on a quieter surface of its own (where the current row stands on

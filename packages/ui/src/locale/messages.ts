@@ -39,6 +39,8 @@ const german = {
   sidebar: {
     close: "Schließen",
     trigger: "Seitenleiste",
+    /** The entry that leads from an inner level back to the one above (`SidebarBack`). */
+    back: "Zurück",
   },
   searchField: {
     clear: "Suche leeren",
@@ -737,6 +739,7 @@ export const en: Messages = {
   sidebar: {
     close: "Close",
     trigger: "Sidebar",
+    back: "Back",
   },
   searchField: {
     clear: "Clear search",

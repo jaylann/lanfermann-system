@@ -3,14 +3,17 @@
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
 import type { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { useRender } from "@base-ui/react/use-render";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   createContext,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -301,52 +304,138 @@ export function SidebarFooter({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
+/** Whichever entry wears the tint (`useTravellingMark`'s `current`). */
+const CURRENT_ENTRY =
+  ':is([data-slot="sidebar-item"], [data-slot="sidebar-sub-item"], [data-slot="sidebar-menu"])[data-current]';
+/** Any entry a level can hand the focus to. */
+const ANY_ENTRY =
+  ':is([data-slot="sidebar-item"], [data-slot="sidebar-sub-item"], [data-slot="sidebar-menu"])';
+
+export type SidebarContentProps = ComponentProps<"nav"> & {
+  /**
+   * Which level of the navigation the entries are: 0 the app's places, 1 a list of its own that
+   * takes their place (the settings, with a `SidebarBack` on top), and so on. When it changes,
+   * the new entries are pushed in: a deeper level from the end, the way back from the start.
+   * Give the entries of that level as `children` in the same render.
+   */
+  level?: number;
+};
+
 /**
  * The entries: `SidebarGroup`s, or `SidebarItem`s without a group. It is the navigation, named
  * by the sidebar's `aria-label`, and it scrolls inside itself when the entries do not fit,
  * fading at the end that has more.
+ *
+ * With `level` it shows one level of several at a time. A change of level pushes the new list
+ * in on `settle` (it slides 24px by direction and fades in; under reduced motion it only
+ * fades), starts at its top, and places the travelling tint anew on it. A page that loads on a
+ * level shows it still. Where the focus stood on an entry that leaves, it goes to the new
+ * level's current entry, or its first.
  */
-export function SidebarContent({ className, children, ...props }: ComponentProps<"nav">) {
+export function SidebarContent({ level = 0, className, children, ...props }: SidebarContentProps) {
   const { label } = useContext(SidebarLayoutContext);
-  const list = useRef<HTMLUListElement>(null);
-  const mark = useRef<HTMLLIElement>(null);
-  useTravellingMark(list, mark, {
-    // Whichever entry wears the tint says so with `data-current`: a page, a subpage, or the
-    // page above a subpage that cannot wear it (`SidebarItem`). Of a page and its subpage the
-    // page comes first.
-    current:
-      ':is([data-slot="sidebar-item"], [data-slot="sidebar-sub-item"], [data-slot="sidebar-menu"])[data-current]',
-    attribute: "data-current",
-    still: "data-folding",
-    folds: '[data-slot="sidebar-sub"]',
-  });
+  // The side the shown level came in from; none while it is the one the sidebar mounted on.
+  // State that follows a prop, compared while rendering, so the level and its entrance change
+  // in one render.
+  const [was, setWas] = useState(level);
+  const [from, setFrom] = useState<"start" | "end" | null>(null);
+  if (level !== was) {
+    setWas(level);
+    setFrom(level > was ? "end" : "start");
+  }
+  const scroller = useRef<HTMLDivElement>(null);
+  // Whether the focus stands in the navigation. An entry that is taken out of the page with
+  // the focus on it says nothing: this still knows.
+  const focusWithin = useRef(false);
   return (
     <nav
       data-slot="sidebar-content"
       aria-label={label}
       className={cn("flex min-h-0 flex-1 flex-col", className)}
       {...props}
+      onFocus={(event) => {
+        focusWithin.current = true;
+        props.onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        focusWithin.current = event.currentTarget.contains(event.relatedTarget);
+        props.onBlur?.(event);
+      }}
     >
       <ScrollFade
+        ref={scroller}
         axis="y"
         className="min-h-0 flex-1 [scrollbar-width:none] overscroll-contain px-2 py-2"
       >
-        <ul
-          ref={list}
-          data-slot="sidebar-list"
-          className="relative isolate flex flex-col gap-4 data-placed:[--sidebar-current:transparent]"
-        >
+        {/* A new level is a new list: it mounts, so its entrance runs and the tint is placed anew. */}
+        <SidebarLevel key={level} from={from} scroller={scroller} focusWithin={focusWithin}>
           {children}
-          <li
-            ref={mark}
-            aria-hidden
-            role="presentation"
-            data-slot="sidebar-mark"
-            className="travels -z-10 rounded-md bg-tint"
-          />
-        </ul>
+        </SidebarLevel>
       </ScrollFade>
     </nav>
+  );
+}
+
+/** One level's list of entries, with the tint that travels on it. */
+function SidebarLevel({
+  from,
+  scroller,
+  focusWithin,
+  children,
+}: {
+  from: "start" | "end" | null;
+  scroller: RefObject<HTMLDivElement | null>;
+  focusWithin: RefObject<boolean>;
+  children: ReactNode;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const mark = useRef<HTMLLIElement>(null);
+  useTravellingMark(list, mark, {
+    // Whichever entry wears the tint says so with `data-current`: a page, a subpage, or the
+    // page above a subpage that cannot wear it (`SidebarItem`). Of a page and its subpage the
+    // page comes first.
+    current: CURRENT_ENTRY,
+    attribute: "data-current",
+    still: "data-folding",
+    folds: '[data-slot="sidebar-sub"]',
+  });
+  useLayoutEffect(() => {
+    // The level the sidebar mounted on: nothing to do.
+    if (from === null) return;
+    scroller.current?.scrollTo({ top: 0 });
+    if (!focusWithin.current) return;
+    // The entry that had the focus has left with its level, and the focus fell to the page.
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const entry =
+      list.current?.querySelector<HTMLElement>(CURRENT_ENTRY) ??
+      list.current?.querySelector<HTMLElement>(ANY_ENTRY);
+    entry?.focus({ preventScroll: true });
+  }, [from, scroller, focusWithin]);
+  return (
+    <ul
+      ref={list}
+      data-slot="sidebar-list"
+      data-from={from ?? undefined}
+      className={cn(
+        "relative isolate flex flex-col gap-4 data-placed:[--sidebar-current:transparent]",
+        // Pushed in: only a level that took another's place, never the one a page loads on.
+        from !== null && "transition-[translate,opacity] spring-settle starting:opacity-0",
+        from === "end" &&
+          "motion-safe:starting:translate-x-6 rtl:motion-safe:starting:-translate-x-6",
+        from === "start" &&
+          "motion-safe:starting:-translate-x-6 rtl:motion-safe:starting:translate-x-6",
+      )}
+    >
+      {children}
+      <li
+        ref={mark}
+        aria-hidden
+        role="presentation"
+        data-slot="sidebar-mark"
+        className="travels -z-10 rounded-md bg-tint"
+      />
+    </ul>
   );
 }
 
@@ -762,6 +851,25 @@ export function SidebarItem({
         </div>
       ) : null}
     </li>
+  );
+}
+
+export type SidebarBackProps = Omit<
+  SidebarItemProps,
+  "icon" | "iconMotion" | "media" | "current" | "sub" | "open"
+>;
+
+/**
+ * The way back on an inner level of the navigation (`SidebarContent`'s `level`): the first
+ * entry there, an arrow and „Zurück“ unless it is given other words. Pass the router's link to
+ * where the reader came from as `render`; the app changes the `level` when it has gone there.
+ */
+export function SidebarBack({ children, ...props }: SidebarBackProps) {
+  const { messages } = useLocale();
+  return (
+    <SidebarItem icon={ArrowLeft02Icon} data-back="" {...props}>
+      {children ?? messages.sidebar.back}
+    </SidebarItem>
   );
 }
 

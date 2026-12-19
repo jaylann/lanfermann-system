@@ -56,6 +56,7 @@ import { ShortcutProvider } from "@/components/shortcut/shortcut";
 
 import {
   Sidebar,
+  SidebarBack,
   SidebarBrand,
   SidebarButton,
   SidebarContent,
@@ -1095,5 +1096,188 @@ export const PhoneShortcut: Story = {
     await userEvent.keyboard("{Control>}b{/Control}");
     await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  },
+};
+
+/** The settings' own places: the second level of the navigation. */
+const settings: readonly Required<Place>[] = [
+  { name: "Betrieb", icon: Store01Icon },
+  { name: "Team", icon: UserGroupIcon },
+  { name: "Abrechnung", icon: CreditCardIcon },
+  { name: "Benachrichtigungen", icon: Notification01Icon },
+];
+
+const places: readonly (Required<Place> & { page: Page })[] = [
+  { page: "uebersicht", name: pages.uebersicht, icon: Home01Icon },
+  { page: "posteingang", name: pages.posteingang, icon: InboxIcon },
+  { page: "angebote", name: pages.angebote, icon: NoteEditIcon },
+  { page: "rechnungen", name: pages.rechnungen, icon: Invoice01Icon },
+  { page: "kunden", name: pages.kunden, icon: UserMultipleIcon },
+];
+
+/**
+ * A sidebar on two levels: the app's places, and the settings' own list with a way back on
+ * top. `inner` opens it on the settings, as a page under them loads.
+ */
+function TwoLevels({ inner = false, ...props }: Partial<SidebarProps> & { inner?: boolean }) {
+  const [at, setAt] = useState<string>(inner ? "Team" : "angebote");
+  const [back, setBack] = useState<string>("angebote");
+  const inSettings = settings.some((entry) => entry.name === at);
+  const go = (next: string) => (event: MouseEvent) => {
+    event.preventDefault();
+    if (!inSettings) setBack(at);
+    setAt(next);
+  };
+  return (
+    <Sidebar aria-label="Hauptnavigation" {...props}>
+      <SidebarHeader>
+        <SidebarBrand href="#uebersicht" />
+      </SidebarHeader>
+      <SidebarContent level={inSettings ? 1 : 0}>
+        {inSettings ? (
+          <>
+            <SidebarGroup>
+              <SidebarBack href={`#${back}`} onClick={go(back)} />
+            </SidebarGroup>
+            <SidebarGroup title="Einstellungen">
+              {settings.map(({ name, icon }) => (
+                <SidebarItem
+                  key={name}
+                  icon={icon}
+                  href={`#${name}`}
+                  current={at === name}
+                  onClick={go(name)}
+                >
+                  {name}
+                </SidebarItem>
+              ))}
+            </SidebarGroup>
+          </>
+        ) : (
+          <>
+            <SidebarGroup>
+              {places.map(({ page, name, icon }) => (
+                <SidebarItem
+                  key={page}
+                  icon={icon}
+                  href={`#${page}`}
+                  current={at === page}
+                  onClick={go(page)}
+                >
+                  {name}
+                </SidebarItem>
+              ))}
+            </SidebarGroup>
+            <SidebarGroup title="Betrieb">
+              <SidebarItem icon={Settings01Icon} href="#Betrieb" onClick={go("Betrieb")}>
+                {pages.einstellungen}
+              </SidebarItem>
+            </SidebarGroup>
+          </>
+        )}
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+const toSettings = 'a[href="#Betrieb"]';
+const wayBack = '[data-slot="sidebar-item"][data-back]';
+
+/**
+ * Two levels (`SidebarContent`'s `level`). „Einstellungen“ gives way to the settings' own list:
+ * it is pushed in from the end, with the tint on its current entry at once.
+ */
+export const Levels: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "push in", click: toSettings, frames: 8 },
+        {
+          name: "push in, then back",
+          click: toSettings,
+          frames: 10,
+          then: { click: wayBack, at: 100 },
+        },
+      ],
+    },
+  },
+  render: (args) => <TwoLevels {...args} />,
+};
+
+/**
+ * A page under the settings, as it loads: the inner level stands still, „Zurück“ on top.
+ * Pressed, the app's places come back from the start.
+ */
+export const LevelsInner: Story = {
+  parameters: {
+    visual: {
+      target: wayBack,
+      motion: [{ name: "push back", click: wayBack, frames: 8 }],
+    },
+  },
+  render: (args) => <TwoLevels {...args} inner />,
+};
+
+/** The inner level on the rail: the way back is its arrow, named in a tooltip. */
+export const LevelsRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <TwoLevels {...args} inner />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/**
+ * Levels, as a test: a page that loads on a level shows it without an entrance; a change of
+ * level mounts a new list that comes in from its side, and the focus goes from the entry that
+ * left to the new level's current entry.
+ */
+export const LevelsKeyboard: Story = {
+  render: (args) => <TwoLevels {...args} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const list = () => canvasElement.querySelector<HTMLElement>('[data-slot="sidebar-list"]')!;
+
+    await step("the level it loads on stands still", async () => {
+      await expect(list()).not.toHaveAttribute("data-from");
+      await expect(list().className).not.toContain("starting:");
+    });
+
+    await step(
+      "into the settings: a new list from the end, the focus on its current entry",
+      async () => {
+        const first = list();
+        const entry = canvas.getByRole("link", { name: "Einstellungen" });
+        entry.focus();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(list()).toHaveAttribute("data-from", "end"));
+        await expect(list()).not.toBe(first);
+        const current = canvas.getByRole("link", { name: "Betrieb" });
+        await expect(current).toHaveAttribute("aria-current", "page");
+        await expect(current).toHaveFocus();
+        // The tint is placed on the new list.
+        await waitFor(() => expect(list()).toHaveAttribute("data-placed"));
+      },
+    );
+
+    await step("back: the places from the start, the focus on the page left before", async () => {
+      const back = canvas.getByRole("link", { name: "Zurück" });
+      back.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(list()).toHaveAttribute("data-from", "start"));
+      await expect(canvas.getByRole("link", { name: "Angebote" })).toHaveFocus();
+    });
+
+    await step("a press elsewhere keeps the focus where it went", async () => {
+      const outside = document.createElement("button");
+      outside.textContent = "Außerhalb";
+      canvasElement.append(outside);
+      outside.focus();
+      canvas.getByRole("link", { name: "Einstellungen" }).click();
+      await waitFor(() => expect(list()).toHaveAttribute("data-from", "end"));
+      await expect(outside).toHaveFocus();
+      outside.remove();
+    });
   },
 };

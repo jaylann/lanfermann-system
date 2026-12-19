@@ -860,11 +860,14 @@ export {
 } from "./components/side-nav/side-nav-tree";
 export {
   Sidebar,
+  SidebarBack,
+  type SidebarBackProps,
   SidebarBrand,
   type SidebarBrandProps,
   SidebarButton,
   type SidebarButtonProps,
   SidebarContent,
+  type SidebarContentProps,
   SidebarFooter,
   SidebarGroup,
   type SidebarGroupProps,
