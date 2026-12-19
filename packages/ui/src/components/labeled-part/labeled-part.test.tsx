@@ -113,7 +113,7 @@ describe("a labelled part", () => {
   it("is named by its label alone, not by its actions", () => {
     const html = renderToStaticMarkup(
       <LabeledPart
-        title="Transkript"
+        title="Mitschrift"
         count="3"
         actions={<button type="button">Als TXT laden</button>}
       />,
@@ -121,7 +121,7 @@ describe("a labelled part", () => {
     const { heading, section } = naming(html);
     expect(heading).toBeDefined();
     expect(section).toBe(heading);
-    expect(html).toMatch(/<h3[^>]*>Transkript<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*>Mitschrift<\/h3>/);
   });
 
   it("leaves the naming to the caller who names it", () => {
