@@ -87,7 +87,7 @@ export const Faint: Story = {
       </EmptyMedia>
       <EmptyTitle>Sie haben noch keine Adresse angelegt.</EmptyTitle>
       <EmptyText>
-        Sobald Sie eine Adresse angelegt haben, erscheinen hier ihre Nachrichten.
+        Sobald Sie eine Adresse angelegt haben, erscheinen hier Ihre Nachrichten.
       </EmptyText>
       <EmptyActions>
         <Button variant="primary">Erste Adresse anlegen</Button>
