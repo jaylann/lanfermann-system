@@ -264,6 +264,7 @@ export {
   type DatabaseViewDetailsProps,
 } from "./components/database-view/database-view-details";
 export {
+  type DatabaseTableNarrow,
   DatabaseViewList,
   type DatabaseViewListProps,
   DatabaseViewTable,

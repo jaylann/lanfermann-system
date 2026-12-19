@@ -5,13 +5,14 @@ import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 import { Card } from "@/components/card/card";
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
 import { Ground } from "@/components/ground/ground";
+import { SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
 import { type DatabaseViewLook, placeKey } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
-import { DatabaseViewTable } from "./database-view-list";
+import { type DatabaseTableNarrow, DatabaseViewTable } from "./database-view-list";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import { DatabaseViewSwitch } from "./database-view-switch";
 import {
@@ -65,6 +66,10 @@ type DemoProps = {
   menu?: "filter" | "sort" | "options";
   /** The column of a table whose header menu stands open, for the stills. */
   headerMenu?: string;
+  /** What a table does in a box narrower than its columns. */
+  tableNarrow?: DatabaseTableNarrow;
+  /** Whether a table that scrolls sideways keeps its title at the start. */
+  tablePinTitle?: boolean;
 };
 
 /** The records kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -85,12 +90,18 @@ function Demo({
   can,
   menu,
   headerMenu,
+  tableNarrow,
+  tablePinTitle,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails);
   const content =
     headerMenu === undefined ? (
-      <DatabaseViewContent boardClassName={boardClassName} />
+      <DatabaseViewContent
+        boardClassName={boardClassName}
+        tableNarrow={tableNarrow}
+        tablePinTitle={tablePinTitle}
+      />
     ) : (
       <DatabaseViewTable defaultOpenHeader={headerMenu} />
     );
@@ -567,6 +578,163 @@ export const TableEveryType: Story = {
 export const TableNarrow: Story = {
   parameters: { visual: { viewport: { width: 390, height: 844 } } },
   render: () => <Demo view="tabelle" />,
+};
+
+const phone = { visual: { viewport: { width: 390, height: 844 } } };
+
+/** The grouped table of every column, long enough for the page to scroll under its headers. */
+const WIDE_GROUPS: DatabaseViewConfig[] = [
+  {
+    id: "gruppen",
+    label: "Nach Status",
+    type: "table",
+    groupBy: "status",
+    shown: ["art", "wer", "termin", "betrag", "bezahlt"],
+  },
+];
+
+/**
+ * On a phone, scrolling sideways (`narrow="scroll"`): every column stays and the table scrolls
+ * inside its box, the edges where more wait fading. The header leaves with the page.
+ */
+export const TableNarrowScroll: Story = {
+  parameters: phone,
+  render: () => <Demo view="tabelle" tableNarrow="scroll" />,
+};
+
+/** The same with the header kept under the page's bar by script (`narrow="scroll-stuck"`). */
+export const TableNarrowScrollStuck: Story = {
+  parameters: phone,
+  render: () => <Demo view="tabelle" tableNarrow="scroll-stuck" />,
+};
+
+/** Scrolling sideways with the title's column kept at the start (`pinTitle`). */
+export const TableNarrowScrollPinned: Story = {
+  parameters: phone,
+  render: () => <Demo view="tabelle" tableNarrow="scroll" tablePinTitle />,
+};
+
+/** Grouped and scrolling sideways: each group's heading stays at the start of the box. */
+export const TableNarrowScrollGrouped: Story = {
+  parameters: phone,
+  render: () => <Demo view="gruppen" views={WIDE_GROUPS} tableNarrow="scroll" />,
+};
+
+/** The three ways and the title's two on one page: switches above the table. */
+function NarrowSwitch({ grouped = false }: { grouped?: boolean }) {
+  const [narrow, setNarrow] = useState<DatabaseTableNarrow>("scroll");
+  const [title, setTitle] = useState<"fest" | "scrollt">("scrollt");
+  const pin = title === "fest";
+  return (
+    <div className="flex flex-col gap-4">
+      <SegmentedControl
+        aria-label="Titelspalte"
+        value={title}
+        onValueChange={setTitle}
+        items={[
+          { value: "fest", label: "Titel fest" },
+          { value: "scrollt", label: "Titel scrollt" },
+        ]}
+      />
+      <SegmentedControl
+        aria-label="Schmale Tabelle"
+        value={narrow}
+        onValueChange={setNarrow}
+        items={[
+          { value: "hide", label: "Spalten weg" },
+          { value: "scroll", label: "Scrollt" },
+          { value: "scroll-stuck", label: "Kopf bleibt" },
+        ]}
+      />
+      {grouped ? (
+        <Demo
+          key={`${narrow} ${title}`}
+          view="gruppen"
+          views={WIDE_GROUPS}
+          items={LONG_ITEMS}
+          tableNarrow={narrow}
+          tablePinTitle={pin}
+        />
+      ) : (
+        <Demo
+          key={`${narrow} ${title}`}
+          view="tabelle"
+          tableNarrow={narrow}
+          tablePinTitle={pin}
+          items={LONG_ITEMS}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Enough records for the page to scroll well past the table's header. */
+const LONG_ITEMS: DatabaseItem[] = [0, 1, 2].flatMap((round) =>
+  ITEMS.map((item) => ({ ...item, id: `${item.id}-${round}` })),
+);
+
+/**
+ * To try on a phone: a narrow table that hides columns (the default), scrolls sideways with its
+ * header leaving, or scrolls sideways with its header kept, each with the title pinned or not.
+ * Scroll the page and the table in each.
+ */
+export const TableNarrowSwitch: Story = {
+  tags: ["visual-skip"],
+  parameters: phone,
+  render: () => <NarrowSwitch />,
+};
+
+/** The same on a grouped table: each group has its own header. */
+export const TableNarrowSwitchGrouped: Story = {
+  tags: ["visual-skip"],
+  parameters: phone,
+  render: () => <NarrowSwitch grouped />,
+};
+
+/**
+ * As a test: a table that scrolls sideways keeps every column and, asked to, pins its title, one that fits
+ * its box does not scroll and keeps the sticky header, and a kept header follows the page.
+ */
+export const TableNarrowScrolls: Story = {
+  parameters: phone,
+  // In a box of a phone's width: the test's window is as wide as it likes.
+  render: () => (
+    <div className="w-[358px]">
+      <Demo view="tabelle" tableNarrow="scroll-stuck" tablePinTitle items={LONG_ITEMS} />
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const table = canvasElement.querySelector<HTMLElement>('[data-slot="database-view-table"]')!;
+    const header = table.querySelector<HTMLElement>('[data-slot="database-view-header"]')!;
+    const row = table.querySelector<HTMLElement>('[data-slot="database-view-row"]')!;
+    const title = row.querySelector<HTMLElement>('[role="gridcell"]')!;
+
+    await step("every column stays and the box scrolls", async () => {
+      await waitFor(() => expect(table).toHaveAttribute("data-overflow", "end"));
+      await expect(getComputedStyle(table).overflowX).toBe("auto");
+      const cells = [...row.querySelectorAll<HTMLElement>('[data-slot="database-view-cell"]')];
+      await expect(cells).toHaveLength(6);
+      for (const cell of cells) await expect(getComputedStyle(cell).display).not.toBe("none");
+      // The page itself never scrolls sideways.
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+
+    await step("the title stays at the start while the columns pass under it", async () => {
+      const before = title.getBoundingClientRect().left;
+      table.scrollLeft = 200;
+      await waitFor(() => expect(table.dataset.overflow).toContain("start"));
+      await expect(title.getBoundingClientRect().left).toBeCloseTo(before, 0);
+      table.scrollLeft = 0;
+    });
+
+    await step("the header follows the page", async () => {
+      const scroller = document.scrollingElement!;
+      scroller.scrollTop = 400;
+      await waitFor(() => expect(header.getBoundingClientRect().top).toBeCloseTo(0, 0));
+      scroller.scrollTop = 0;
+      await waitFor(() => expect(header.style.getPropertyValue("--database-view-head-y")).toBe(""));
+    });
+  },
 };
 
 /** Grouped by the state: each group a small table under its heading, with a header of its own. */
