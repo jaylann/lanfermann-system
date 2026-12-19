@@ -1,6 +1,6 @@
 /**
- * The shape of the records a `DatabaseView` shows, and of what it asks the page to change. Types
- * only, so a Server Component can build the data it hands over.
+ * The shape of the records a `DatabaseView` shows, and of what it asks the page to change. No
+ * hooks and no client code, so a Server Component can build the data it hands over.
  */
 import type { ReactNode } from "react";
 
@@ -270,6 +270,19 @@ export type DatabaseViewConfig = {
    */
   widths?: Readonly<Record<string, number>>;
 };
+
+/**
+ * The view to show: the one `asked` for (by the address, `?view=`), else the first of `views`,
+ * so a view that was removed or never existed falls back instead of showing nothing. `fallback`
+ * only while there is no view at all. For the `view` of a page that keeps its views.
+ */
+export function databaseViewOf(
+  asked: string | undefined,
+  views: readonly DatabaseViewConfig[],
+  fallback: string,
+): string {
+  return views.find((view) => view.id === asked)?.id ?? views[0]?.id ?? fallback;
+}
 
 /** A group of a grouped view: a property and one of its values, `null` for the empty ones. */
 export type DatabaseGroup = { property: string; value: string | null };
