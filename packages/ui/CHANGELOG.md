@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.28.1](https://github.com/jaylann/lanfermann-system/compare/v0.28.0...v0.28.1) (2026-12-19)
+
+
+### Features
+
+* **ui:** an empty state's symbol can stand faint and large, without a tile ([74e298e](https://github.com/jaylann/lanfermann-system/commit/74e298eedf21cf96e48e388ecb15fffeae7e3522))
+* **ui:** an empty state's symbol can stand faint and large, without a tile ([9e66c97](https://github.com/jaylann/lanfermann-system/commit/9e66c976c6e0a7d96999a7d00ad7c648515037a8))
+
+
+### Chores
+
+* **ui:** release the faint empty symbol as 0.28.1 ([40231de](https://github.com/jaylann/lanfermann-system/commit/40231de1ec9a6a9c2feebe14a58d78430af84845))
+
 ## [0.28.0](https://github.com/jaylann/lanfermann-system/compare/v0.27.0...v0.28.0) (2026-12-19)
 
 
