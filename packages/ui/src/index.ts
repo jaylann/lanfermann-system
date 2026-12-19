@@ -1031,6 +1031,7 @@ export {
 export {
   TimeSeriesChart,
   type TimeSeriesChartActive,
+  type TimeSeriesChartIncomplete,
   type TimeSeriesChartMarker,
   type TimeSeriesChartProps,
   type TimeSeriesChartSeries,

@@ -7,6 +7,8 @@ import { Heading } from "@/components/heading/heading";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
+import { Text } from "@/components/text/text";
+import { share } from "@/internal/chart/scale";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
 import {
@@ -14,13 +16,14 @@ import {
   firstRevenueMonths,
   ratingWeeks,
   requestHours,
+  type RevenueDay,
   revenueDays,
   revenueDaysWithAnOutage,
   revenueDaysWithGaps,
   revenueMonths,
   visitDays,
 } from "./story-data";
-import { TimeSeriesChart } from "./time-series-chart";
+import { TimeSeriesChart, type TimeSeriesChartActive } from "./time-series-chart";
 
 const meta = {
   title: "Components/TimeSeriesChart",
@@ -219,6 +222,62 @@ export const TargetAndToday: Story = {
       format={euro}
       target={{ value: 5000, label: "Ziel 5.000 €" }}
       incomplete
+    />
+  ),
+};
+
+/** The old form: only today is still being counted, so only the stretch into it is dashed. */
+export const IncompleteToday: Story = {
+  name: "Incomplete, today",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag, heute noch offen"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      incomplete
+    />
+  ),
+};
+
+/**
+ * Estimated from a moment on (`incomplete={{ from: "2026-11-17" }}`), as a provider that reports
+ * its last days late: the line is dashed into the 17th and on to the end, its wash and colour
+ * kept, so the same measure stays one line.
+ */
+export const IncompleteFromAMoment: Story = {
+  name: "Incomplete from a moment",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag, ab dem 17. November geschätzt"
+      variant="area"
+      tone="accent"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      incomplete={{ from: "2026-11-17" }}
+    />
+  ),
+};
+
+/** The last few points still open (`incomplete={{ last: 2 }}`): two months not yet invoiced. */
+export const IncompleteLastPoints: Story = {
+  name: "Incomplete, last points",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Monat, die letzten zwei Monate vorläufig"
+      variant="area"
+      crosshair="band"
+      data={revenueMonths()}
+      x="monat"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      incomplete={{ last: 2 }}
     />
   ),
 };
@@ -822,6 +881,18 @@ export const CallersStep: Story = {
 
 const release = { at: "2026-11-09", label: "Neue Website online" } as const;
 
+/** The links clicked inside `element`, each kept from leaving the test's page. */
+function linksFollowed(element: Element): string[] {
+  const followed: string[] = [];
+  element.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link) return;
+    event.preventDefault();
+    followed.push(link.getAttribute("href") ?? "");
+  });
+  return followed;
+}
+
 /**
  * A moment marked on the chart: a hairline across the plot and a small flag above it. The
  * readout, the table and the keys name it with the day's values.
@@ -1037,17 +1108,138 @@ export const MarkerKeyboard: Story = {
     });
 
     await step("Enter follows the link of the day's only linked marker", async () => {
-      // The link is clicked, and the click kept from leaving the test's page.
-      const followed: string[] = [];
-      canvasElement.querySelector("table")!.addEventListener("click", (event) => {
-        event.preventDefault();
-        const link = event.target instanceof Element ? event.target.closest("a") : null;
-        if (link) followed.push(link.getAttribute("href") ?? "");
-      });
+      const followed = linksFollowed(canvasElement.querySelector("table")!);
       await userEvent.keyboard("{Enter}");
       await expect(followed).toEqual([]);
       await userEvent.keyboard("{ArrowRight}{Enter}");
       await waitFor(() => expect(followed).toEqual(["#neue-website"]));
+    });
+  },
+};
+
+// The 18th is missing: its marker belongs to the nearest point, the 19th.
+const withoutThe18th = revenue.filter((day) => day.tag !== "2026-11-18");
+const clickMarkers = [
+  { at: "2026-11-18T15:00", label: "Preise angepasst" },
+  { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
+];
+
+/** A point as the story writes it: its day and its markers. */
+const written = (point: TimeSeriesChartActive<RevenueDay> | null) =>
+  point
+    ? [
+        pointLabel(toTime(point.row.tag), "day"),
+        ...point.markers.map((marker) => marker.label),
+      ].join(", ")
+    : "keiner";
+
+function PointChoice() {
+  const [chosen, setChosen] = useState<TimeSeriesChartActive<RevenueDay> | null>(null);
+  const [active, setActive] = useState<TimeSeriesChartActive<RevenueDay> | null>(null);
+  return (
+    <div className="flex w-[42rem] max-w-full flex-col gap-4">
+      <TimeSeriesChart
+        label="Umsatz pro Tag"
+        data={withoutThe18th}
+        x="tag"
+        series={[{ key: "umsatz", label: "Umsatz" }]}
+        format={euro}
+        markers={clickMarkers}
+        onActiveChange={setActive}
+        onPointClick={setChosen}
+      />
+      <Text size="sm" data-testid="active">
+        Unter dem Zeiger: {written(active)}
+      </Text>
+      <Text size="sm" data-testid="chosen">
+        Gewählt: {written(chosen)}
+      </Text>
+    </div>
+  );
+}
+
+/**
+ * A click or a tap on the plot chooses the point under it (`onPointClick`), with its markers; a
+ * tap still names it after the finger lifted. Enter chooses the point the keys are on, unless it
+ * follows the point's only link.
+ */
+export const PointClick: Story = {
+  name: "Point click",
+  render: () => <PointChoice />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const chosen = canvas.getByTestId("chosen");
+    const active = canvas.getByTestId("active");
+    const range: [number, number] = [
+      toTime(withoutThe18th[0]!.tag),
+      toTime(withoutThe18th.at(-1)!.tag),
+    ];
+    /** Where a day stands across the plot, in the window's pixels. */
+    const at = (tag: string) => {
+      const box = plot.getBoundingClientRect();
+      const across = share(toTime(tag), range) * box.width;
+      return {
+        clientX: box.left + Math.min(box.width - 1, Math.max(1, across)),
+        clientY: box.top + box.height / 2,
+      };
+    };
+    const clickAt = (tag: string) =>
+      userEvent.pointer([
+        { target: plot, coords: at(tag) },
+        { keys: "[MouseLeft]", target: plot, coords: at(tag) },
+      ]);
+
+    await step("The pointer's point carries its markers, one of a missing day too", async () => {
+      await userEvent.pointer({ target: plot, coords: at("2026-11-19") });
+      await waitFor(() =>
+        expect(active).toHaveTextContent("Unter dem Zeiger: Do., 19. Nov., Preise angepasst"),
+      );
+    });
+
+    await step("A click names the point under the pointer", async () => {
+      await clickAt("2026-11-20");
+      await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Fr., 20. Nov."));
+      await clickAt("2026-11-19");
+      await waitFor(() =>
+        expect(chosen).toHaveTextContent("Gewählt: Do., 19. Nov., Preise angepasst"),
+      );
+      await userEvent.unhover(plot);
+    });
+
+    await step("A tap names its point after the finger lifted and the point went", async () => {
+      const options = { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true };
+      plot.dispatchEvent(new PointerEvent("pointerdown", { ...options, ...at("2026-11-10") }));
+      await waitFor(() => expect(active).toHaveTextContent("Unter dem Zeiger: Di., 10. Nov."));
+      plot.dispatchEvent(new PointerEvent("pointerup", { ...options, ...at("2026-11-10") }));
+      await waitFor(() => expect(active).toHaveTextContent("Unter dem Zeiger: keiner"));
+      // The browser's click of a tap comes after the finger lifted.
+      plot.dispatchEvent(new MouseEvent("click", { bubbles: true, ...at("2026-11-10") }));
+      await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Di., 10. Nov."));
+    });
+
+    const followed = linksFollowed(canvasElement);
+
+    await step("Enter chooses the point the keys are on, unless it follows its link", async () => {
+      plot.focus();
+      await userEvent.keyboard("{Home}{Enter}");
+      await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt."));
+      // The 9th has a link: Enter follows it, and the point chosen stays.
+      await userEvent.keyboard("{ArrowRight>18/}");
+      await waitFor(() =>
+        expect(active).toHaveTextContent("Unter dem Zeiger: Mo., 9. Nov., Neue Website online"),
+      );
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(followed).toEqual(["#neue-website"]));
+      await expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt.");
+    });
+
+    await step("A click on a flag's link is the link's, not the point's", async () => {
+      const flag = canvasElement.querySelector<HTMLElement>(
+        'a[data-slot="time-series-chart-flag"]',
+      )!;
+      await userEvent.click(flag);
+      await waitFor(() => expect(followed).toEqual(["#neue-website", "#neue-website"]));
+      await expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt.");
     });
   },
 };

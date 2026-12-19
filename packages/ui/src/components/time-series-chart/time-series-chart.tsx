@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   useId,
@@ -28,6 +29,7 @@ import {
   markInkOf,
 } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
+import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
 import { centredAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import {
@@ -84,7 +86,23 @@ export type TimeSeriesChartSeries<Row> = {
   color?: SeriesColor;
 };
 
-export type TimeSeriesChartActive<Row> = { index: number; row: Row };
+/** A point the pointer, a finger or the keys are on (`onActiveChange`), or chose (`onPointClick`). */
+export type TimeSeriesChartActive<Row> = {
+  /** Its place among the rows, sorted oldest first. */
+  index: number;
+  row: Row;
+  /**
+   * The markers on it, as the readout lists them: the caller's own objects, in the caller's
+   * order, a span on every point it covers. Empty where there are none.
+   */
+  markers: readonly TimeSeriesChartMarker[];
+};
+
+/**
+ * Which points are still being counted (`incomplete`): `true` the last one, `{ from }` every point
+ * from a moment on (in the forms `x` takes), `{ last }` the last few.
+ */
+export type TimeSeriesChartIncomplete = ChartIncomplete;
 
 /**
  * A moment or a span marked on the chart (`markers`): a release, a press article, a price
@@ -168,12 +186,24 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * linked marker.
    */
   markers?: readonly TimeSeriesChartMarker[];
-  /** The last point is still being counted (today, this month): its stretch is dashed. */
-  incomplete?: boolean;
+  /**
+   * Points still being counted or estimated: the line into the first of them and on to the end
+   * is dashed, its wash and colour kept. `true` is the last point (today, this month);
+   * `{ from: "2026-12-17" }` every point from a moment on, in the forms `x` takes, the point whose
+   * stretch holds it included (on a chart of days, the whole 17th); `{ last: 3 }` the last three.
+   * A moment before the data, or a count as large as it, dashes the whole line.
+   */
+  incomplete?: TimeSeriesChartIncomplete;
   /** Whether a readout follows the pointer. Leave it on unless the figure above shows the value. */
   readout?: boolean;
   /** Told when the point under the pointer or the keyboard changes, and `null` when it leaves. */
   onActiveChange?: (active: TimeSeriesChartActive<Row> | null) => void;
+  /**
+   * Told which point a click or a tap on the plot chose: the one the pointer or the finger stood
+   * on, also after the finger lifted. Enter on a point does the same, unless it follows the point's
+   * only link. A click on a marker's link is that link's, not the point's.
+   */
+  onPointClick?: (active: TimeSeriesChartActive<Row>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
   /** What stands in the plot without any data. */
@@ -244,6 +274,7 @@ export function TimeSeriesChart<Row>({
   incomplete = false,
   readout = true,
   onActiveChange,
+  onPointClick,
   pending = false,
   empty,
   words: wordsProp,
@@ -354,11 +385,11 @@ export function TimeSeriesChart<Row>({
 
   const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
 
-  // Each marker keeps its place in the caller's list as its key.
+  // Each marker keeps its place in the caller's list as its key, and the caller's own object.
   const places = useMemo(
     () =>
       placeMarkers(
-        (markers ?? []).map((marker, key) => ({ ...marker, key })),
+        (markers ?? []).map((marker, key) => ({ ...marker, key, own: marker })),
         times,
         interval,
       ),
@@ -401,10 +432,15 @@ export function TimeSeriesChart<Row>({
   };
   // The table's links: Enter on a point follows the one of its only linked marker.
   const table = useRef<HTMLTableElement>(null);
+  const pointAt = (index: number): TimeSeriesChartActive<Row> => ({
+    index,
+    row: rows[index]!.row,
+    markers: places.at(index).map((marker) => marker.own),
+  });
 
   // The caller hears of a change of point, and of the readout going: from the event itself.
   const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
-    if (activeIndex !== index) onActiveChange?.({ index, row: rows[index]!.row });
+    if (activeIndex !== index) onActiveChange?.(pointAt(index));
     setScrub((old) => ({
       index,
       shown: true,
@@ -420,7 +456,8 @@ export function TimeSeriesChart<Row>({
     setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
   };
 
-  const indexAt = (event: PointerEvent<HTMLElement>) => {
+  // A click's own place too: a tap's click comes where the finger lifted, after the point went.
+  const indexAt = (event: MouseEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return nearest(xs, box.width > 0 ? (event.clientX - box.left) / box.width : 0);
   };
@@ -439,6 +476,12 @@ export function TimeSeriesChart<Row>({
     const index = indexAt(event);
     if (scrub?.shown && scrub.index === index) return;
     show(index, { touch: event.pointerType !== "mouse" });
+  };
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!onPointClick || rows.length === 0) return;
+    // A marker's flag that is a link goes there; the point is not chosen with it.
+    if (event.target instanceof Element && event.target.closest("a")) return;
+    onPointClick(pointAt(indexAt(event)));
   };
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
@@ -476,11 +519,16 @@ export function TimeSeriesChart<Row>({
     }
     if (event.key === "Enter" && from !== null) {
       const linked = places.at(from).filter((marker) => marker.href);
-      if (linked.length !== 1) return;
-      event.preventDefault();
-      table.current
-        ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
-        ?.click();
+      if (linked.length === 1) {
+        event.preventDefault();
+        table.current
+          ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
+          ?.click();
+      } else if (onPointClick) {
+        // A point without a link, or with several (whose flag is no link), is chosen.
+        event.preventDefault();
+        onPointClick(pointAt(from));
+      }
       return;
     }
     if (to === undefined) return;
@@ -506,7 +554,14 @@ export function TimeSeriesChart<Row>({
       return next;
     });
 
-  const lastSplit = incomplete && rows.length >= 2 ? xs[rows.length - 2]! : null;
+  // Where the dashed run starts, as a share of the width: at the point before the first one
+  // still being counted, so the dash runs into it; before the plot where every point is. Only a
+  // line can be dashed: a single point is a disc.
+  const counting = useMemo(
+    () => (times.length >= 2 ? firstIncomplete(incomplete, times, interval) : null),
+    [incomplete, times, interval],
+  );
+  const split = counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
 
@@ -563,10 +618,13 @@ export function TimeSeriesChart<Row>({
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
           onPointerLeave={onPointerEnd}
+          onClick={onClick}
           onKeyDown={onKeyDown}
           onBlur={hide}
           className={cn(
             "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
+            // A plot whose points can be chosen says so under the pointer.
+            onPointClick && "cursor-pointer",
             // The flags are kept inside the plot's width by its own (`MarkerLayer`).
             flagged && "@container",
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
@@ -604,13 +662,13 @@ export function TimeSeriesChart<Row>({
                 drawIn && "chart-draw",
               )}
             >
-              {lastSplit !== null && (
+              {split !== null && (
                 <defs>
                   <clipPath id={`${id}-done`}>
-                    <rect x={-SIZE} y={-SIZE} width={SIZE + lastSplit * SIZE} height={3 * SIZE} />
+                    <rect x={-SIZE} y={-SIZE} width={SIZE + split * SIZE} height={3 * SIZE} />
                   </clipPath>
                   <clipPath id={`${id}-open`}>
-                    <rect x={lastSplit * SIZE} y={-SIZE} width={2 * SIZE} height={3 * SIZE} />
+                    <rect x={split * SIZE} y={-SIZE} width={3 * SIZE} height={3 * SIZE} />
                   </clipPath>
                 </defs>
               )}
@@ -675,10 +733,10 @@ export function TimeSeriesChart<Row>({
                     <path
                       {...line}
                       d={morphless(shape, "line")}
-                      clipPath={lastSplit !== null ? `url(#${`${id}-done`})` : undefined}
+                      clipPath={split !== null ? `url(#${`${id}-done`})` : undefined}
                       style={{ stroke: color }}
                     />
-                    {lastSplit !== null && (
+                    {split !== null && (
                       <path
                         {...line}
                         d={morphless(shape, "line")}
@@ -951,7 +1009,7 @@ function morphless(shape: Shape, kind: "line" | "area") {
     : linePath(shape.points, shape.curve);
 }
 
-type KeyedMarker = TimeSeriesChartMarker & { key: number };
+type KeyedMarker = TimeSeriesChartMarker & { key: number; own: TimeSeriesChartMarker };
 
 /**
  * The markers, under the lines: a quiet band over each span, a hairline at each moment, and a
