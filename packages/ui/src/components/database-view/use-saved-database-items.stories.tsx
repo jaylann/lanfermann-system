@@ -36,9 +36,12 @@ const LATER: DatabaseItem[] = [
   },
 ];
 
-/** The page's view: the records as saved here, the view as the address asks for it. */
-function Records({ items, asked }: { items: DatabaseItem[]; asked: string | undefined }) {
-  const [view, setView] = useState(asked);
+/**
+ * The page's view: the records as saved here, the view as the address asks for it (an old link's
+ * „archiv“ at first, a view no longer there).
+ */
+function Records({ items }: { items: DatabaseItem[] }) {
+  const [asked, setAsked] = useState("archiv");
   const [shown, save] = useSavedDatabaseItems(items);
   return (
     <DatabaseView
@@ -46,10 +49,10 @@ function Records({ items, asked }: { items: DatabaseItem[]; asked: string | unde
       properties={PROPERTIES}
       items={shown}
       // The story's server keeps no rename, so its next records show what it holds.
-      onItemsChange={(next) => save(next)}
+      onItemsChange={save}
       views={VIEWS}
-      view={databaseViewOf(view, VIEWS, "liste")}
-      onViewChange={setView}
+      view={databaseViewOf(asked, VIEWS, "liste")}
+      onViewChange={setAsked}
     >
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
@@ -60,7 +63,7 @@ function Records({ items, asked }: { items: DatabaseItem[]; asked: string | unde
 }
 
 /** The page, drawn again by „Neu zeichnen“ and given the server's next records by „Neu laden“. */
-function Page({ asked }: { asked?: string }) {
+function Page() {
   const [items, setItems] = useState(ITEMS);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   return (
@@ -69,7 +72,7 @@ function Page({ asked }: { asked?: string }) {
         <Button onClick={redraw}>Neu zeichnen</Button>
         <Button onClick={() => setItems(LATER)}>Neu laden</Button>
       </div>
-      <Records items={items} asked={asked} />
+      <Records items={items} />
     </div>
   );
 }
@@ -79,7 +82,7 @@ function Page({ asked }: { asked?: string }) {
  * while the page draws again with the same records, and gives way to the server's next ones.
  */
 export const SavedItems: Story = {
-  render: () => <Page asked="archiv" />,
+  render: () => <Page />,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const rowOf = (name: string) => canvas.getByRole("row", { name });
     await step("a removed view asked for shows the first, the board", async () => {

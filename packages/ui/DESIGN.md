@@ -2124,14 +2124,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   A page that keeps the records on a server writes a change into them with
   `applyDatabaseChange` and asks with `reflectsDatabaseChange` whether they already show it;
   `databaseOptionColors` lists the option colours in the order a picker offers them.
-  The app keeps the views and the records (on its server, saved as it likes); the kit does the
-  two steps every such page repeats. `databaseViewOf(asked, views, fallback)` picks the view to
-  show: the one the address asks for, else the first, so an old link to a removed view still
-  opens on something (`fallback` only while there are no views). `useSavedDatabaseItems(items)`
-  holds a change saved here: `save` shows it at once, it stays while the page draws again with
-  the same records, and the server's next `items` (another array) replace it, so a saved change
-  never jumps back while the refresh is on its way and the server has the last word (moved from
-  the hub, where three pages used them: jaylann/hub#1710).
+  The app keeps the views and the records; the kit does the two steps every such page repeats:
+  `databaseViewOf` picks the view the address asks for, else the first, so an old link to a
+  removed view still opens on one, and `useSavedDatabaseItems` holds a change saved here until
+  the server's next `items` replace it, so it never jumps back while the refresh is on its way
+  (jaylann/hub#1710).
   Every property stands with its type's symbol where it is listed (the Sort, Filter and View
   menus, the filter chips, the labels of the details), or with the page's own (`icon`: a device
   for „Gerät“). An option may carry a symbol in its chip (`icon`), none by default. The toolbar's
