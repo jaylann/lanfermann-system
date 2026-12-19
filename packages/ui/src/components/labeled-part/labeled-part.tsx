@@ -19,7 +19,9 @@ export type LabeledPartProps = Omit<ComponentProps<"section">, "title"> & {
    * What the part's reader can do with it, at the end of the label's row: small controls
    * (`size="sm"` keys, a menu's trigger, a `SectionSelect`), a few at most, named for what they
    * do („Adresse kopieren“). They stand on the label's line; where the part is too narrow for
-   * both, they go under the label, still at the row's end.
+   * both, they go under the label, still at the row's end. That row goes by the part's width (a
+   * container query) and lends the part none of its own: in a box as wide as its content (a
+   * popover, a `w-fit` card), give the part a width.
    */
   actions?: ReactNode;
   /**
