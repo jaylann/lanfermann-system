@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.28.0](https://github.com/jaylann/lanfermann-system/compare/v0.27.0...v0.28.0) (2026-12-19)
+
+
+### Features
+
+* **ui:** a LabeledPart takes actions at the end of its label's row ([c4b53f3](https://github.com/jaylann/lanfermann-system/commit/c4b53f349c1ffc5f376ebe9fc7b4690110092133))
+* **ui:** a LabeledPart takes actions at the end of its label's row ([1a08801](https://github.com/jaylann/lanfermann-system/commit/1a088010297084c4cd29a15abfe5a20a6db4b993))
+* **ui:** a time chart's series can keep out of the dashed run ([713b912](https://github.com/jaylann/lanfermann-system/commit/713b9124cafe9fb18f5a319b27bf9c8a1841ff2d))
+* **ui:** a time chart's series can keep out of the dashed run ([efefeec](https://github.com/jaylann/lanfermann-system/commit/efefeec36b696e6b682f0500279788df4f48ed5a))
+* **ui:** add DiffView, a read-only unified diff ([64c7899](https://github.com/jaylann/lanfermann-system/commit/64c7899f6d9b15dac9f1f78a66c8bc8d86d65744))
+* **ui:** add DiffView, a read-only unified diff ([258b977](https://github.com/jaylann/lanfermann-system/commit/258b977edbc1caf71ab4983d6a294f1f7ca87f5e))
+* **ui:** the database view picks the asked view and holds saved items ([65d5ea9](https://github.com/jaylann/lanfermann-system/commit/65d5ea9de0d73070d159fc7aa8a42110562ab9a3))
+* **ui:** the database view picks the asked view and holds saved items ([d257d42](https://github.com/jaylann/lanfermann-system/commit/d257d42b03de9b331a9d3c29c6e1ce6e89a9a90d))
+
 ## [0.27.0](https://github.com/jaylann/lanfermann-system/compare/v0.26.0...v0.27.0) (2026-12-19)
 
 
