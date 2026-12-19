@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.27.0](https://github.com/jaylann/lanfermann-system/compare/v0.26.0...v0.27.0) (2026-12-19)
+
+
+### Features
+
+* **ui:** a detail pane the reader resizes ([d54cdc9](https://github.com/jaylann/lanfermann-system/commit/d54cdc997184f7e0d9f7e13c23c4d5bf54cda8c6))
+* **ui:** a detail pane the reader resizes ([bb42e27](https://github.com/jaylann/lanfermann-system/commit/bb42e2775b4b11f24a8b7dda6cd5f0dad7657f05)), closes [#378](https://github.com/jaylann/lanfermann-system/issues/378)
+* **ui:** a narrow table can scroll sideways ([d7af957](https://github.com/jaylann/lanfermann-system/commit/d7af9577063875b69108d68a3979bb47bb7cdb2c))
+* **ui:** a narrow table can scroll sideways ([0507c83](https://github.com/jaylann/lanfermann-system/commit/0507c8313cd9b20d2b0d73d048fc1a806f6db09e))
+* **ui:** dash a run of a time chart's points and name a chosen point ([604db35](https://github.com/jaylann/lanfermann-system/commit/604db35bfb3a7e454c783d4176a31f9b3e6aa3c9))
+* **ui:** dash a run of a time chart's points and name a chosen point ([5a4a9dc](https://github.com/jaylann/lanfermann-system/commit/5a4a9dcb2bd17d6638a1f97f8b29b892058a7ab3))
+* **ui:** let DatabaseViewSearchKey leave out its shortcut letter ([7d835ac](https://github.com/jaylann/lanfermann-system/commit/7d835ac4f18f0401ec1cdca92a9d746b1d07594b))
+* **ui:** let DatabaseViewSearchKey leave out its shortcut letter ([b041c7b](https://github.com/jaylann/lanfermann-system/commit/b041c7ba4d99610c556b367725357ae74e34b21b)), closes [#374](https://github.com/jaylann/lanfermann-system/issues/374)
+* **ui:** sidebar levels with a push ([aaa061e](https://github.com/jaylann/lanfermann-system/commit/aaa061e61b14d44f88facf968f20d091eacdf04f))
+* **ui:** sidebar levels with a push ([75ef0fc](https://github.com/jaylann/lanfermann-system/commit/75ef0fc45b348dbbe4a0485de66e6215d4e49ec6)), closes [#230](https://github.com/jaylann/lanfermann-system/issues/230)
+
 ## [0.26.0](https://github.com/jaylann/lanfermann-system/compare/v0.25.0...v0.26.0) (2026-12-18)
 
 
