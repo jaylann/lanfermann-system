@@ -108,6 +108,8 @@ type DemoProps = {
   keptSearch?: "pill" | "chip";
   /** What opening a record does: the test's spy unless given. */
   onOpen?: (id: string) => void;
+  /** The toolbar's key without the letter of its shortcut. */
+  bare?: boolean;
 };
 
 /** A long list of jobs that searches in a dock, as a page would compose it. */
@@ -120,6 +122,7 @@ function Demo({
   records = LONG,
   keptSearch,
   onOpen = opened,
+  bare = false,
 }: DemoProps) {
   const [items, setItems] = useState(records);
   return (
@@ -141,7 +144,11 @@ function Demo({
         <DatabaseViewFilter />
         <DatabaseViewSort />
         <DatabaseViewOptions />
-        {field === undefined ? <DatabaseViewSearchKey /> : <DatabaseViewSearch shortcut={field} />}
+        {field === undefined ? (
+          <DatabaseViewSearchKey shortcut={!bare} />
+        ) : (
+          <DatabaseViewSearch shortcut={field} />
+        )}
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       <DatabaseViewContent />
@@ -219,6 +226,30 @@ export const Resting: Story = {
     },
   },
   render: () => <Demo />,
+};
+
+/** The toolbar's key as the magnifier alone (`shortcut={false}`): F raises the dock all the same. */
+export const RestingBare: Story = {
+  parameters: { visual: { target: searchKey } },
+  render: () => <Demo bare />,
+};
+
+/** As a test: the bare key shows no letter, and both a press and F still raise the dock. */
+export const BareKey: Story = {
+  render: () => <Demo bare />,
+  play: async ({ canvasElement, userEvent }) => {
+    const key = canvasElement.querySelector<HTMLElement>(searchKey)!;
+    const isOpen = () => canvasElement.querySelector(dock)?.hasAttribute("data-open");
+    await expect(key.querySelector('[data-slot="shortcut"]')).toBeNull();
+    await expect(key.querySelectorAll("svg")).toHaveLength(1);
+    await userEvent.click(key);
+    await waitFor(() => expect(isOpen()).toBe(true));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(isOpen()).toBe(false));
+    canvasElement.querySelector<HTMLElement>('[data-key="a1"]')!.focus();
+    await userEvent.keyboard("f");
+    await waitFor(() => expect(isOpen()).toBe(true));
+  },
 };
 
 /** What some jobs carry: a photo of the site, or the quote as a document. */
