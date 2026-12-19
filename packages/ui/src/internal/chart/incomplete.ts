@@ -30,7 +30,7 @@ export function firstIncomplete(
   times: readonly number[],
   interval: TimeInterval,
 ): number | null {
-  if (incomplete === undefined || incomplete === false || times.length === 0) return null;
+  if (!incomplete || times.length === 0) return null;
   if (incomplete === true) return times.length - 1;
   if ("last" in incomplete) {
     const count = Math.floor(incomplete.last);

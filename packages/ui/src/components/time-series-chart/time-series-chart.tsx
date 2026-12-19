@@ -456,41 +456,32 @@ export function TimeSeriesChart<Row>({
     setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
   };
 
-  const indexAt = (event: PointerEvent<HTMLElement>) => {
+  // A click's own place too: a tap's click comes where the finger lifted, after the point went.
+  const indexAt = (event: MouseEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return nearest(xs, box.width > 0 ? (event.clientX - box.left) / box.width : 0);
   };
   const finger = useRef<number | null>(null);
-  // The point the pointer or the finger last stood on, kept after a finger lifts and lets the
-  // point go: the tap's click comes after that, and names it.
-  const pointed = useRef<number | null>(null);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (rows.length === 0) return;
-    if (event.pointerType === "mouse") {
-      pointed.current = indexAt(event);
-      return;
-    }
+    if (event.pointerType === "mouse" || rows.length === 0) return;
     // One finger owns the scrub until it lifts; a second one is ignored.
     if (finger.current !== null) return;
     finger.current = event.pointerId;
-    pointed.current = indexAt(event);
-    show(pointed.current, { touch: true });
+    show(indexAt(event), { touch: true });
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (rows.length === 0) return;
     if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
     const index = indexAt(event);
-    pointed.current = index;
     if (scrub?.shown && scrub.index === index) return;
     show(index, { touch: event.pointerType !== "mouse" });
   };
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    const index = pointed.current;
-    if (!onPointClick || index === null || !rows[index]) return;
+    if (!onPointClick || rows.length === 0) return;
     // A marker's flag that is a link goes there; the point is not chosen with it.
     if (event.target instanceof Element && event.target.closest("a")) return;
-    onPointClick(pointAt(index));
+    onPointClick(pointAt(indexAt(event)));
   };
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
@@ -566,7 +557,10 @@ export function TimeSeriesChart<Row>({
   // Where the dashed run starts, as a share of the width: at the point before the first one
   // still being counted, so the dash runs into it; before the plot where every point is. Only a
   // line can be dashed: a single point is a disc.
-  const counting = rows.length >= 2 ? firstIncomplete(incomplete, times, interval) : null;
+  const counting = useMemo(
+    () => (times.length >= 2 ? firstIncomplete(incomplete, times, interval) : null),
+    [incomplete, times, interval],
+  );
   const split = counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
@@ -624,7 +618,7 @@ export function TimeSeriesChart<Row>({
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
           onPointerLeave={onPointerEnd}
-          onClick={onPointClick ? onClick : undefined}
+          onClick={onClick}
           onKeyDown={onKeyDown}
           onBlur={hide}
           className={cn(

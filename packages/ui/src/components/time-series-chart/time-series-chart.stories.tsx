@@ -8,6 +8,7 @@ import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import { Text } from "@/components/text/text";
+import { share } from "@/internal/chart/scale";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
 import {
@@ -880,6 +881,18 @@ export const CallersStep: Story = {
 
 const release = { at: "2026-11-09", label: "Neue Website online" } as const;
 
+/** The links clicked inside `element`, each kept from leaving the test's page. */
+function linksFollowed(element: Element): string[] {
+  const followed: string[] = [];
+  element.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link) return;
+    event.preventDefault();
+    followed.push(link.getAttribute("href") ?? "");
+  });
+  return followed;
+}
+
 /**
  * A moment marked on the chart: a hairline across the plot and a small flag above it. The
  * readout, the table and the keys name it with the day's values.
@@ -1095,13 +1108,7 @@ export const MarkerKeyboard: Story = {
     });
 
     await step("Enter follows the link of the day's only linked marker", async () => {
-      // The link is clicked, and the click kept from leaving the test's page.
-      const followed: string[] = [];
-      canvasElement.querySelector("table")!.addEventListener("click", (event) => {
-        event.preventDefault();
-        const link = event.target instanceof Element ? event.target.closest("a") : null;
-        if (link) followed.push(link.getAttribute("href") ?? "");
-      });
+      const followed = linksFollowed(canvasElement.querySelector("table")!);
       await userEvent.keyboard("{Enter}");
       await expect(followed).toEqual([]);
       await userEvent.keyboard("{ArrowRight}{Enter}");
@@ -1163,16 +1170,24 @@ export const PointClick: Story = {
     const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
     const chosen = canvas.getByTestId("chosen");
     const active = canvas.getByTestId("active");
-    const times = withoutThe18th.map((day) => toTime(day.tag));
+    const range: [number, number] = [
+      toTime(withoutThe18th[0]!.tag),
+      toTime(withoutThe18th.at(-1)!.tag),
+    ];
     /** Where a day stands across the plot, in the window's pixels. */
     const at = (tag: string) => {
       const box = plot.getBoundingClientRect();
-      const share = (toTime(tag) - times[0]!) / (times.at(-1)! - times[0]!);
+      const across = share(toTime(tag), range) * box.width;
       return {
-        clientX: box.left + Math.min(box.width - 1, Math.max(1, share * box.width)),
+        clientX: box.left + Math.min(box.width - 1, Math.max(1, across)),
         clientY: box.top + box.height / 2,
       };
     };
+    const clickAt = (tag: string) =>
+      userEvent.pointer([
+        { target: plot, coords: at(tag) },
+        { keys: "[MouseLeft]", target: plot, coords: at(tag) },
+      ]);
 
     await step("The pointer's point carries its markers, one of a missing day too", async () => {
       await userEvent.pointer({ target: plot, coords: at("2026-11-19") });
@@ -1182,13 +1197,9 @@ export const PointClick: Story = {
     });
 
     await step("A click names the point under the pointer", async () => {
-      await userEvent.pointer([
-        { target: plot, coords: at("2026-11-20") },
-        { keys: "[MouseLeft]", target: plot, coords: at("2026-11-20") },
-      ]);
+      await clickAt("2026-11-20");
       await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Fr., 20. Nov."));
-      await userEvent.pointer({ target: plot, coords: at("2026-11-19") });
-      await userEvent.pointer({ keys: "[MouseLeft]", target: plot, coords: at("2026-11-19") });
+      await clickAt("2026-11-19");
       await waitFor(() =>
         expect(chosen).toHaveTextContent("Gewählt: Do., 19. Nov., Preise angepasst"),
       );
@@ -1206,21 +1217,14 @@ export const PointClick: Story = {
       await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Di., 10. Nov."));
     });
 
-    // A link that is followed is kept from leaving the test's page.
-    const followed: string[] = [];
-    canvasElement.addEventListener("click", (event) => {
-      const link = event.target instanceof Element ? event.target.closest("a") : null;
-      if (!link) return;
-      event.preventDefault();
-      followed.push(link.getAttribute("href") ?? "");
-    });
+    const followed = linksFollowed(canvasElement);
 
     await step("Enter chooses the point the keys are on, unless it follows its link", async () => {
       plot.focus();
       await userEvent.keyboard("{Home}{Enter}");
       await waitFor(() => expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt."));
       // The 9th has a link: Enter follows it, and the point chosen stays.
-      for (let day = 0; day < 18; day++) await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("{ArrowRight>18/}");
       await waitFor(() =>
         expect(active).toHaveTextContent("Unter dem Zeiger: Mo., 9. Nov., Neue Website online"),
       );
