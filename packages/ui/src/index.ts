@@ -379,6 +379,15 @@ export {
   DialogTitle,
   DialogTrigger,
 } from "./components/dialog/dialog";
+export {
+  type DiffHunk,
+  type DiffLine,
+  type DiffLineKind,
+  DiffView,
+  type DiffViewProps,
+  type DiffViewWords,
+  type FileDiff,
+} from "./components/diff-view/diff-view";
 export { DockStack, type DockStackProps } from "./components/dock-stack/dock-stack";
 export {
   DocsLayout,
