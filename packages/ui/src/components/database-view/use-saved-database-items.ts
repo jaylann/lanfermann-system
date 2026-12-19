@@ -12,7 +12,9 @@ import type { DatabaseItem } from "./types";
  * afterwards has the last word. Hand `shown` to the view's `items`; to take a refused change
  * back, `save` the server's `items` again.
  *
- * New means another array: the same `items` drawn again keep what was saved here.
+ * New means another array: the same `items` drawn again keep what was saved here. Any new array
+ * replaces the whole of it, also a refresh that answers an earlier save while a later one is
+ * still on its way, so a page that saves often refreshes once its last save is done.
  */
 export function useSavedDatabaseItems<T extends readonly DatabaseItem[]>(
   items: T,
