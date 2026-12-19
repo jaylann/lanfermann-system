@@ -327,6 +327,7 @@ story `Patterns/Specimen`.
 | Small icon tile           | `IconTile size="xs"` is 22px with a 6px radius (`rounded-sm`), and `tone="accent"` is the ground's own soft accent wash (`bg-tint`) under an accent symbol (his picks on the board; not taken: 24, 26 and 28px, 5px, 8px and round, the accent mixed 8, 14 or 20% into the raised face). Its symbol is 12px, an even 5px inset (13px stands half a pixel off). In a `Select` with `marks="tile"` each tile gets a 22px square, 4px apart. Raised, it wears the clear bevel of every raised tile (see „Raised icon tile“).                                                                                                                                                                                                                                                                                                                                 | Justin, 2026-12-15                                     |
 | Picture as a tile's face  | A logo that is a square of its own fills a raised `IconTile` (`IconTileImage fill`, cut to its corners), and the cut follows the raised tile: the same edge and shadows, and its light, shade and gloss drawn over the picture (`depth-raised-over`, on `::after`) in the tile's tone, at every size; a `depth-tone-*` on the tile re-tints it (the hub's key tone). Nothing new to the look. Justin reviews it from the screenshots of the batch of 16 Dec (hub#1411).                                                                                                                                                                                                                                                                                                                                                                                   | Claude, 2026-12-16; pending Justin                     |
 | Narrow table              | A `DatabaseView` table whose columns no longer fit hides them from the end unless the app asks otherwise (`narrow`): `scroll` keeps every column and scrolls the table sideways in its box, `scroll-stuck` also keeps its header under the page's bar, moved by the page's own scroll (`animation-timeline: scroll()`), since moved by script it trailed a frame behind ("a bit laggy"). The title scrolls away with the other columns unless the app pins it (`pinTitle`). Tried on the phone from a story that switches all of them.                                                                                                                                                                                                                                                                                                                    | Justin, 2026-12-19                                     |
+| Labelled part actions     | `LabeledPart` takes `actions` (hub#1685): small controls at the end of the label's row, a count beside the label then. They stand on the middle of the label's line and out of it by a pixel or two above and below, as a `Banner`'s action does, not on its baseline as the count does (a key with only a symbol has none and would push the label down): the label keeps its place and the row the label's height. Where the part is too narrow for both they go under the label, still at its end; by the part's width, not the window's. In a part of 24rem or more a long label wraps beside them instead. No fixed width under which they always go under: a short label and one key fit side by side in a narrow card.                                                                                                                             | Justin, 2026-12-19; axis and 24rem pending Justin      |
 
 ## Colour
 
@@ -1915,7 +1916,21 @@ Every component belongs to one of the four matters, and takes its treatment from
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a
-  `<section>` named by that heading.
+  `<section>` named by that heading. What can be done with the part (`actions`: small keys, a
+  menu's trigger, a `SectionSelect`) stands at the end of the label's row, and a count then
+  stands beside the label. The controls share the label's axis as a `Banner`'s action and
+  `FirstLine` do: they take the room of the label's line (24px) and stand out of it by a pixel
+  or two above and below, so their middle is the line's middle, the label keeps the baseline it
+  has without them and what the part shows starts where it would. Not on the label's baseline
+  as the count is: a key's words sit lower in its face than the label's in its line, and a key
+  with only a symbol has no baseline, so either would push the label down and the row taller.
+  Where the row is too narrow for both, the controls go under the label, still at its end, by
+  the part's own width (a container query on the row), never the window's: in a part of 24rem
+  or more a label too long for the row wraps its words beside them, so they keep the end of its
+  first line; in a narrower part the label keeps its line and the controls give way as soon as
+  both do not fit. No fixed width under which they always go under, as `PageHeader`'s 36rem: a
+  short label and one key fit side by side in a narrow card, and a line for the key alone would
+  be a line for nothing.
   **StickyDetailPane** is the pane beside a list longer than the window: its content on one
   card that stays under the app's bar (`--app-shell-top`, which `AppShellPage` sets), 1.5rem
   from it as the page's own gutter is, never taller than the window. What is longer scrolls
