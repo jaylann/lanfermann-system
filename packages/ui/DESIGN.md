@@ -1890,7 +1890,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   the content at every width, since a pane that always shows something would be a sheet nobody
   could close (Justin, 2026-12-15, #263: the kit switches by itself, to a bottom sheet and not
   a page of its own, below 48rem, with the pane's name hidden; open: „Details“ as the name of
-  a pane that has none). **DescriptionGrid** is the few facts of one thing in such a pane: label over
+  a pane that has none). With `resize` the reader sets the width of a pane beside the content:
+  a grip lies in the gutter in front of the pane, a short bar that grows and takes the accent
+  under the pointer, with the focus and while it is held. Dragged, the pane follows the hand
+  with no glide; the arrow keys move it by a rem (four with Shift), Home and End go to its
+  bounds, Enter or a double press gives the pane its own width back, Escape takes a drag back.
+  The width stays inside its bounds and leaves the content its room, so a narrower window
+  narrows the pane and gives the width back when it widens; where it is kept is the app's
+  (#378). **DescriptionGrid** is the few facts of one thing in such a pane: label over
   value, two to a row, no lines; `items` as on a `DescriptionList`, a `wide` fact across the row.
   **LabeledPart** is one part of such a pane or of a card under its label: a small heading
   (level 3 by default) with how many the part holds at the end of its row, the part a
