@@ -209,6 +209,8 @@ const german = {
   detailPane: {
     /** The title of the sheet a pane without a name of its own is drawn as on a narrow window. */
     label: "Details",
+    /** The grip that sets the width of a pane the reader resizes. */
+    resize: "Breite der Seitenleiste",
   },
   secretField: {
     reveal: "Anzeigen",
@@ -869,6 +871,7 @@ export const en: Messages = {
   },
   detailPane: {
     label: "Details",
+    resize: "Width of the side pane",
   },
   secretField: {
     reveal: "Show",

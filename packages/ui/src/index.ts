@@ -365,6 +365,7 @@ export {
   StickyDetailPane,
   type StickyDetailPaneProps,
 } from "./components/detail-pane/detail-pane";
+export { type DetailPaneResize } from "./components/detail-pane/pane-resize";
 export {
   Dialog,
   DialogBody,

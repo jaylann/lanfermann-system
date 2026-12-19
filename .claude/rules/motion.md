@@ -38,6 +38,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
     corners and its edge; the shell is empty and stands alone, and its blurred float only moves,
     scales and fades (DESIGN.md, "What moves is a
     transform").
+  - A `DetailPaneLayout`'s column while its reader resizes the pane (`resize`): written on
+    every move of the grip with no transition (`data-resizing`), as anything held is; the
+    column's glide is for opening and closing only.
   - `ReflowGrid`'s height after a tile goes: what stands below glides up with it; the tiles
     themselves move by `translate`.
   - `NavigationMenu`'s popup size and place (the popup's width and height from Base UI's

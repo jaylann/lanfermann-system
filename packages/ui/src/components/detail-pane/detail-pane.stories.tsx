@@ -39,6 +39,7 @@ import { Text } from "@/components/text/text";
 import { Timeline, TimelineItem } from "@/components/timeline/timeline";
 
 import { DetailPane, DetailPaneLayout, StickyDetailPane } from "./detail-pane";
+import type { DetailPaneResize } from "./pane-resize";
 
 const meta = {
   title: "Components/DetailPane",
@@ -321,7 +322,16 @@ function PageScrolled({ by, children }: { by: number; children: ReactNode }) {
  * The invoices of a workshop inside an app's shell: a press on a row opens its details in the
  * pane, which stays under the bar while the list scrolls on.
  */
-function Invoices({ initial, history = false }: { initial?: string; history?: boolean }) {
+function Invoices({
+  initial,
+  history = false,
+  resize,
+}: {
+  initial?: string;
+  history?: boolean;
+  /** The reader may resize the pane: its bounds, the content's room and where it starts. */
+  resize?: DetailPaneResize;
+}) {
   const [chosen, setChosen] = useState<string | undefined>(initial);
   const invoice = INVOICES.find((entry) => entry.id === chosen);
   return (
@@ -343,6 +353,7 @@ function Invoices({ initial, history = false }: { initial?: string; history?: bo
           </PageHeader>
           <DetailPaneLayout
             open={invoice !== undefined}
+            resize={resize}
             // The page takes the choice back: on a phone the pane is a sheet, which asks for it.
             onOpenChange={(open) => {
               if (!open) setChosen(undefined);
@@ -634,6 +645,123 @@ export const StickyKeyboard: Story = {
       await userEvent.tab({ shift: true });
       await expect(last).toHaveFocus();
       await waitFor(() => expect(scroller).not.toHaveAttribute("tabindex"));
+    });
+  },
+};
+
+const grip = '[data-slot="detail-pane-grip"]';
+const RESIZE = { min: 18, max: 36, room: 28 } satisfies DetailPaneResize;
+
+/**
+ * A pane the reader resizes (`resize`): a grip stands in the gutter in front of the pane. Drag
+ * it, or move it with the arrow keys; a double press or Enter gives the pane its own width back.
+ */
+export const Resizable: Story = {
+  parameters: { ...stickyParameters, visual: { ...stickyParameters.visual, target: grip } },
+  render: () => <Invoices initial="RE-2026-116" resize={RESIZE} />,
+};
+
+/** Left wider by its reader (`defaultWidth`, as an app reads it from where it keeps it). */
+export const ResizableWide: Story = {
+  parameters: stickyParameters,
+  render: () => <Invoices initial="RE-2026-116" resize={{ ...RESIZE, defaultWidth: 30 }} />,
+};
+
+/**
+ * A narrower window: the list keeps its room (28rem), so the pane the reader left at 30rem is
+ * narrower here, and takes its width back when the window widens.
+ */
+export const ResizableNarrow: Story = {
+  parameters: {
+    ...stickyParameters,
+    visual: { ...stickyParameters.visual, viewport: { width: 860, height: 700 } },
+  },
+  render: () => <Invoices initial="RE-2026-116" resize={{ ...RESIZE, defaultWidth: 30 }} />,
+};
+
+/**
+ * The grip, as a test: a separator with the pane's width in rem; the arrows move it by a rem
+ * (four with Shift), Home and End go to its bounds, Enter and a double press give the pane its
+ * own width back; a drag follows the pointer and Escape takes it back.
+ */
+export const ResizableKeyboard: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-116" resize={RESIZE} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const layout = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-layout"]');
+    const handle = canvasElement.querySelector<HTMLElement>(grip);
+    const content = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-content"]');
+    if (!layout || !handle || !content) throw new Error("the story has no layout or no grip");
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // The pane's width as drawn: its box without the gutter in front.
+    const drawn = () => (content.offsetWidth - handle.offsetWidth) / rem;
+    const value = () => handle.getAttribute("aria-valuenow");
+
+    await step("a separator that says the pane's width", async () => {
+      await expect(handle).toHaveAttribute("role", "separator");
+      await expect(handle).toHaveAccessibleName("Breite der Seitenleiste");
+      await waitFor(() => expect(value()).toBe("20"));
+      await expect(handle).toHaveAttribute("aria-valuemin", "18");
+      await expect(handle.offsetWidth / rem).toBeCloseTo(1.5, 2);
+    });
+
+    await step("the arrows, Home and End", async () => {
+      handle.focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(value()).toBe("21"));
+      await expect(drawn()).toBeCloseTo(21, 1);
+      await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+      await waitFor(() => expect(value()).toBe("25"));
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(value()).toBe("24"));
+      await userEvent.keyboard("{Home}");
+      await waitFor(() => expect(value()).toBe("18"));
+      await expect(drawn()).toBeCloseTo(18, 1);
+      await userEvent.keyboard("{End}");
+      await waitFor(() => expect(Number(value())).toBeGreaterThan(24));
+      // Never past its bounds, nor into the list's room.
+      await expect(Number(value())).toBeLessThanOrEqual(36);
+    });
+
+    await step("Enter gives the pane its own width back", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(value()).toBe("20"));
+      await expect(layout.style.getPropertyValue("--detail-pane-width")).toBe("");
+    });
+
+    const at = (x: number) => ({
+      clientX: x,
+      clientY: 300,
+      pointerId: 7,
+      button: 0,
+      bubbles: true,
+    });
+    await step("a drag follows the pointer, without the column's glide", async () => {
+      const x = handle.getBoundingClientRect().left + 4;
+      handle.dispatchEvent(new PointerEvent("pointerdown", at(x)));
+      await waitFor(() => expect(layout).toHaveAttribute("data-resizing"));
+      handle.dispatchEvent(new PointerEvent("pointermove", at(x - 4 * rem)));
+      await expect(drawn()).toBeCloseTo(24, 1);
+      handle.dispatchEvent(new PointerEvent("pointerup", at(x - 4 * rem)));
+      await waitFor(() => expect(value()).toBe("24"));
+      await waitFor(() => expect(layout).not.toHaveAttribute("data-resizing"));
+      await expect(drawn()).toBeCloseTo(24, 1);
+    });
+
+    await step("Escape takes a drag back", async () => {
+      const x = handle.getBoundingClientRect().left + 4;
+      handle.dispatchEvent(new PointerEvent("pointerdown", at(x)));
+      handle.dispatchEvent(new PointerEvent("pointermove", at(x + 3 * rem)));
+      await expect(drawn()).toBeCloseTo(21, 1);
+      handle.focus();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(drawn()).toBeCloseTo(24, 1));
+      await expect(value()).toBe("24");
+    });
+
+    await step("a double press resets it", async () => {
+      await userEvent.dblClick(handle);
+      await waitFor(() => expect(value()).toBe("20"));
     });
   },
 };

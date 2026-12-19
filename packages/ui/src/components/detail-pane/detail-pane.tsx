@@ -20,6 +20,8 @@ import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
+import { type DetailPaneResize, PaneGrip, type PaneGripProps, usePaneResize } from "./pane-resize";
+
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
@@ -46,6 +48,8 @@ type PaneState = {
   drawer: boolean;
   /** Asks the page to close the pane (the drawer was dismissed). */
   onOpenChange: ((open: boolean) => void) | undefined;
+  /** The grip of a pane the reader resizes, if it has one. */
+  grip?: PaneGripProps;
 };
 
 const PaneContext = createContext<PaneState>({
@@ -67,6 +71,14 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
    * something has to (a sheet nobody could close would lock the page).
    */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * The reader may set the pane's width: a grip stands in the gutter in front of the pane,
+   * dragged, moved by the arrow keys (a rem, four with Shift), Home and End, and reset to the
+   * pane's own width with Enter or a double press. The bounds and the room the content keeps
+   * are in rem; the width is the app's to keep (`onWidthChange`), or the layout's own. Not
+   * where the pane is a sheet.
+   */
+  resize?: DetailPaneResize;
 };
 
 /**
@@ -90,16 +102,25 @@ export type DetailPaneLayoutProps = ComponentProps<"div"> & {
  * title), which the page closes when it is dismissed. A server cannot know the window, so
  * a pane that is open on load is drawn beside the content first and becomes the sheet once the
  * page has hydrated.
+ *
+ * With `resize` the reader sets the pane's width, which the layout writes as
+ * `--detail-pane-width`. While the width follows the grip, and for the moment a key, a reset or
+ * a narrower window changes it, the layout carries `data-resizing` and its column does not
+ * glide: content that follows its own width can read that and stand still as well.
  */
 export function DetailPaneLayout({
   open: shows,
   onOpenChange,
+  resize,
   className,
+  style,
   children,
   ref,
   ...props
 }: DetailPaneLayoutProps) {
   const box = useRef<HTMLDivElement>(null);
+  const { messages } = useLocale();
+  const resized = usePaneResize(resize, box, messages.detailPane.resize);
   // The caller's ref is filled beside the layout's own, which stays one object on the element.
   useImperativeHandle(ref, () => box.current!, []);
   const drawer = useMediaQuery(NARROW) && onOpenChange !== undefined;
@@ -160,13 +181,15 @@ export function DetailPaneLayout({
   }, [open, changes]);
 
   return (
-    <PaneContext value={{ open: shows, resting, drawer, onOpenChange }}>
+    <PaneContext value={{ open: shows, resting, drawer, onOpenChange, grip: resized.grip }}>
       <WidthChangeContext value={changes}>
         <div
           ref={box}
           data-slot="detail-pane-layout"
           data-open={open ? "" : undefined}
           data-drawer={drawer ? "" : undefined}
+          data-resizing={resized.resizing ? "" : undefined}
+          style={{ ...resized.style, ...style }}
           onTransitionEnd={(event) => {
             if (event.target === event.currentTarget) setResting(true);
           }}
@@ -178,6 +201,8 @@ export function DetailPaneLayout({
             "grid-cols-[minmax(0,1fr)_0rem] transition-[grid-template-columns] spring-leave",
             "data-open:grid-cols-[minmax(0,1fr)_calc(var(--detail-pane-width)+var(--detail-pane-gap))] data-open:spring-settle",
             "motion-reduce:transition-none",
+            // A width the reader sets is drawn at once: the pane follows the hand (motion.md).
+            "data-resizing:transition-none",
             className,
           )}
           {...props}
@@ -258,7 +283,7 @@ export type DetailPaneProps = ComponentProps<"aside">;
  * is not drawn), and `className` and the other props of the `aside` are not used.
  */
 export function DetailPane({ className, children, ...props }: DetailPaneProps) {
-  const { open, resting, drawer } = use(PaneContext);
+  const { open, resting, drawer, grip } = use(PaneContext);
   const shown = useShown(children);
   if (drawer) return <PaneDrawer label={props["aria-label"]}>{shown}</PaneDrawer>;
   return (
@@ -274,9 +299,11 @@ export function DetailPane({ className, children, ...props }: DetailPaneProps) {
         className={cn(
           "flex max-h-full min-h-0 w-[calc(var(--detail-pane-width)+var(--detail-pane-gap))] flex-col pl-(--detail-pane-gap)",
           "transition-opacity",
+          grip && "relative",
           open ? "opacity-100 spring-settle" : "opacity-0 spring-leave",
         )}
       >
+        {grip && <PaneGrip {...grip} />}
         {/* Laid out at the pane's full width: what it holds never follows the column. */}
         <WidthChangeContext value={null}>{shown}</WidthChangeContext>
       </div>
