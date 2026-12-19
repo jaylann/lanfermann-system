@@ -264,6 +264,29 @@ export const IncompleteFromAMoment: Story = {
   ),
 };
 
+/**
+ * An estimate that only this month holds: the chart dashes November from the 17th on, and
+ * October, a period that is closed, keeps its line solid with `incomplete: false` on its series.
+ * A series' own `incomplete` wins over the chart's, a run of its own (`{ from }`) as well.
+ */
+export const IncompleteOnChosenSeries: Story = {
+  name: "Incomplete on chosen series",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag, ab dem 17. November geschätzt, mit dem Oktober"
+      data={revenue}
+      x="tag"
+      series={[
+        { key: "umsatz", label: "November" },
+        { key: "vormonat", label: "Oktober", kind: "comparison", incomplete: false },
+      ]}
+      format={euro}
+      incomplete={{ from: "2026-11-17" }}
+    />
+  ),
+};
+
 /** The last few points still open (`incomplete={{ last: 2 }}`): two months not yet invoiced. */
 export const IncompleteLastPoints: Story = {
   name: "Incomplete, last points",

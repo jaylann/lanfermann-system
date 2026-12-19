@@ -84,6 +84,13 @@ export type TimeSeriesChartSeries<Row> = {
    * and the grey for a `comparison`. Name the colour of every series of a chart, or of none.
    */
   color?: SeriesColor;
+  /**
+   * Which of this series' points are still being counted, in the forms of the chart's
+   * `incomplete`, which it wins over. Left out, the series takes the chart's run; `false` keeps
+   * its line solid where the chart dashes the others (a period before, which holds no
+   * estimate); a run of its own (`{ from }`, `{ last }`, `true`) is dashed instead of the chart's.
+   */
+  incomplete?: TimeSeriesChartIncomplete;
 };
 
 /** A point the pointer, a finger or the keys are on (`onActiveChange`), or chose (`onPointClick`). */
@@ -191,7 +198,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * is dashed, its wash and colour kept. `true` is the last point (today, this month);
    * `{ from: "2026-12-17" }` every point from a moment on, in the forms `x` takes, the point whose
    * stretch holds it included (on a chart of days, the whole 17th); `{ last: 3 }` the last three.
-   * A moment before the data, or a count as large as it, dashes the whole line.
+   * A moment before the data, or a count as large as it, dashes the whole line. Every series
+   * takes it, unless the series says otherwise (its own `incomplete`).
    */
   incomplete?: TimeSeriesChartIncomplete;
   /** Whether a readout follows the pointer. Leave it on unless the figure above shows the value. */
@@ -225,6 +233,22 @@ type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; key
 /** How the pointer's layers (the crosshair, its dots and the readout) come and go. */
 const pointerFade =
   "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
+
+/**
+ * Where a run still being counted starts dashing a line, as a share of the width: at the point
+ * before the first one still being counted, so the dash runs into it; before the plot (-1) where
+ * every point is; null where the line stays solid. Only a line can be dashed: a single point is a
+ * disc.
+ */
+const splitAt = (
+  run: TimeSeriesChartIncomplete,
+  times: readonly number[],
+  interval: TimeInterval,
+  xs: readonly number[],
+): number | null => {
+  const counting = times.length >= 2 ? firstIncomplete(run, times, interval) : null;
+  return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
+};
 
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown>)[key];
@@ -554,14 +578,11 @@ export function TimeSeriesChart<Row>({
       return next;
     });
 
-  // Where the dashed run starts, as a share of the width: at the point before the first one
-  // still being counted, so the dash runs into it; before the plot where every point is. Only a
-  // line can be dashed: a single point is a disc.
-  const counting = useMemo(
-    () => (times.length >= 2 ? firstIncomplete(incomplete, times, interval) : null),
-    [incomplete, times, interval],
+  // The chart's dashed run, which a series without its own `incomplete` takes.
+  const chartSplit = useMemo(
+    () => splitAt(incomplete, times, interval, xs),
+    [incomplete, times, interval, xs],
   );
-  const split = counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
 
@@ -662,19 +683,15 @@ export function TimeSeriesChart<Row>({
                 drawIn && "chart-draw",
               )}
             >
-              {split !== null && (
-                <defs>
-                  <clipPath id={`${id}-done`}>
-                    <rect x={-SIZE} y={-SIZE} width={SIZE + split * SIZE} height={3 * SIZE} />
-                  </clipPath>
-                  <clipPath id={`${id}-open`}>
-                    <rect x={split * SIZE} y={-SIZE} width={3 * SIZE} height={3 * SIZE} />
-                  </clipPath>
-                </defs>
-              )}
               {drawn.map((entry, order) => {
                 const shape = shapes[order]!;
                 const color = colorOf(entry);
+                const split =
+                  entry.incomplete === undefined
+                    ? chartSplit
+                    : splitAt(entry.incomplete, times, interval, xs);
+                // By its place, not its key, which may hold a space or a bracket.
+                const run = `${id}-${order}`;
                 const line = {
                   "data-series": entry.key,
                   "data-shape": "line",
@@ -730,10 +747,20 @@ export function TimeSeriesChart<Row>({
                         />
                       </>
                     )}
+                    {split !== null && (
+                      <defs>
+                        <clipPath id={`${run}-done`}>
+                          <rect x={-SIZE} y={-SIZE} width={SIZE + split * SIZE} height={3 * SIZE} />
+                        </clipPath>
+                        <clipPath id={`${run}-open`}>
+                          <rect x={split * SIZE} y={-SIZE} width={3 * SIZE} height={3 * SIZE} />
+                        </clipPath>
+                      </defs>
+                    )}
                     <path
                       {...line}
                       d={morphless(shape, "line")}
-                      clipPath={split !== null ? `url(#${`${id}-done`})` : undefined}
+                      clipPath={split !== null ? `url(#${run}-done)` : undefined}
                       style={{ stroke: color }}
                     />
                     {split !== null && (
@@ -741,7 +768,7 @@ export function TimeSeriesChart<Row>({
                         {...line}
                         d={morphless(shape, "line")}
                         strokeDasharray="1 5"
-                        clipPath={`url(#${`${id}-open`})`}
+                        clipPath={`url(#${run}-open)`}
                         style={{ stroke: color }}
                       />
                     )}

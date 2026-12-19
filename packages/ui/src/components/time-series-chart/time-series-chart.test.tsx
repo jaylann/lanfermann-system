@@ -27,6 +27,9 @@ const draw = (markers?: readonly TimeSeriesChartMarker[], words?: { markers: str
 
 const count = (html: string, slot: string) => html.split(`data-slot="${slot}"`).length - 1;
 
+/** How many lines are dashed. */
+const dashed = (html: string) => html.split('stroke-dasharray="1 5"').length - 1;
+
 /** The hidden table's cells of the markers' column, one per point. */
 const markerCells = (html: string) =>
   [...html.matchAll(/<tr><th scope="row">[^<]*<\/th><td>[^<]*<\/td><td>(.*?)<\/td><\/tr>/g)].map(
@@ -174,7 +177,6 @@ describe("a TimeSeriesChart with points still being counted", () => {
     const open = /<clipPath id="[^"]+-open"><rect x="([^"]+)"/.exec(html);
     return open ? Number(open[1]) : null;
   };
-  const dashed = (html: string) => html.split('stroke-dasharray="1 5"').length - 1;
 
   it("dashes only the last stretch with true, as before", () => {
     const html = line(true);
@@ -219,5 +221,74 @@ describe("a TimeSeriesChart with points still being counted", () => {
 
   it("dashes nothing on a single point, which is a disc", () => {
     expect(dashFrom(line({ from: "2026-11-01" }, days.slice(0, 1)))).toBeNull();
+  });
+});
+
+describe("a TimeSeriesChart whose series choose their own run", () => {
+  /** The same five days, with the month before to compare with. */
+  const compared = days.map((day) => ({ ...day, vormonat: day.umsatz - 50 }));
+  const chart = (
+    incomplete: TimeSeriesChartIncomplete | undefined,
+    own: { umsatz?: TimeSeriesChartIncomplete; vormonat?: TimeSeriesChartIncomplete },
+  ) =>
+    renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Umsatz pro Tag, mit dem Vormonat"
+        data={compared}
+        x="tag"
+        series={[
+          { key: "umsatz", label: "November", incomplete: own.umsatz },
+          { key: "vormonat", label: "Oktober", kind: "comparison", incomplete: own.vormonat },
+        ]}
+        incomplete={incomplete}
+      />,
+    );
+  /** Where a series' dashed run starts, in the plot's 1000 units; null where its line is solid. */
+  const dashOf = (html: string, key: string) => {
+    const path = new RegExp(
+      `<path data-series="${key}" data-shape="line"[^>]*stroke-dasharray="1 5" clip-path="url\\(#([^)]+)\\)"`,
+    ).exec(html);
+    if (!path) return null;
+    const open = new RegExp(`<clipPath id="${path[1]}"><rect x="([^"]+)"`).exec(html);
+    return open ? Number(open[1]) : null;
+  };
+
+  it("takes the chart's run where a series says nothing", () => {
+    const html = chart({ from: "2026-11-18" }, {});
+    expect(dashOf(html, "umsatz")).toBe(250);
+    expect(dashOf(html, "vormonat")).toBe(250);
+    expect(dashed(html)).toBe(2);
+  });
+
+  it("keeps a series that says false solid, and dashes the others", () => {
+    const html = chart({ from: "2026-11-18" }, { vormonat: false });
+    expect(dashOf(html, "umsatz")).toBe(250);
+    expect(dashOf(html, "vormonat")).toBeNull();
+    expect(dashed(html)).toBe(1);
+    // Its solid line is not clipped to the run's start either.
+    expect(html).not.toMatch(/<path data-series="vormonat" data-shape="line"[^>]*clip-path/);
+  });
+
+  it("dashes a series' own run instead of the chart's", () => {
+    const html = chart(
+      { from: "2026-11-18" },
+      { umsatz: { last: 1 }, vormonat: { from: "2026-11-01" } },
+    );
+    expect(dashOf(html, "umsatz")).toBe(750);
+    expect(dashOf(html, "vormonat")).toBe(-1000);
+  });
+
+  it("dashes a series' own run where the chart has none", () => {
+    const html = chart(undefined, { umsatz: { from: "2026-11-19" } });
+    expect(dashOf(html, "umsatz")).toBe(500);
+    expect(dashOf(html, "vormonat")).toBeNull();
+  });
+
+  it("gives each series' run clip paths of its own", () => {
+    const html = chart({ from: "2026-11-18" }, { umsatz: true });
+    const ids = [...html.matchAll(/<clipPath id="([^"]+)"/g)].map(([, id]) => id);
+    expect(new Set(ids).size).toBe(4);
+    expect(dashOf(html, "umsatz")).toBe(750);
+    expect(dashOf(html, "vormonat")).toBe(250);
   });
 });
