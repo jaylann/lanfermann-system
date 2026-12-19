@@ -274,7 +274,7 @@ const german = {
     label: "Code",
     /** The key that unfolds a long block. */
     fold: (hidden: number) => `${hidden} weitere Zeilen`,
-    /** What a changed line is marked with (`CodeLines`, an attribute). */
+    /** What a changed line is marked with (`CodeLines`, an attribute; `DiffView`'s signs). */
     added: "hinzugefügt",
     removed: "entfernt",
   },
@@ -537,6 +537,19 @@ const german = {
   audioPlayer: {
     /** Under the bar, when the browser cannot load or play the clip. */
     failed: "Die Aufnahme lässt sich nicht abspielen.",
+  },
+  diffView: {
+    /** A file's kind of change, in its badge. */
+    added: "Neu",
+    removed: "Entfernt",
+    changed: "Geändert",
+    /** The unchanged lines folded between two hunks. */
+    folded: (lines: number) =>
+      lines === 1 ? "Eine unveränderte Zeile" : `${lines} unveränderte Zeilen`,
+    /** A changed file whose lines are the same: only its final line break came or went. */
+    onlyNewline: "Nur der Zeilenumbruch am Ende hat sich geändert.",
+    /** An empty file that was added or removed. */
+    emptyFile: "Die Datei ist leer.",
   },
   parameterList: {
     required: "erforderlich",
@@ -1145,6 +1158,14 @@ export const en: Messages = {
   },
   audioPlayer: {
     failed: "The recording cannot be played.",
+  },
+  diffView: {
+    added: "Added",
+    removed: "Removed",
+    changed: "Changed",
+    folded: (lines) => (lines === 1 ? "One unchanged line" : `${lines} unchanged lines`),
+    onlyNewline: "Only the line break at the end changed.",
+    emptyFile: "The file is empty.",
   },
   parameterList: {
     required: "required",

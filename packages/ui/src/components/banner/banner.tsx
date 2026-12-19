@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/button/button";
 import { Grow } from "@/components/grow/grow";
 import { Icon } from "@/components/icon/icon";
+import { controlOnLine } from "@/internal/control-on-line";
 import { CloseGlyph } from "@/internal/glyphs";
 import { useLive } from "@/internal/presence";
 import { statusIcons, statusIconTone } from "@/internal/status-icon";
@@ -36,14 +37,6 @@ const edge: Record<BannerTone, string> = {
   warning: "shadow-[inset_0_-1px_0] shadow-warning/30",
   danger: "shadow-[inset_0_-1px_0] shadow-danger/25",
 };
-
-/**
- * A small control that takes the room of one line of the strip's text, standing out above and
- * below it by the same amount, so its middle is the middle of the line. (`1lh` is read where
- * this is set: on a box in the strip's text size, not on the button.) The action repeats it
- * under a container query.
- */
-const oneLine = "-my-[calc((var(--control-sm)-1lh)/2)]";
 
 export type BannerProps = Omit<ComponentProps<"div">, "title"> & {
   tone?: BannerTone;
@@ -199,8 +192,9 @@ export function Banner({
                 {children !== undefined && <> {children}</>}
               </p>
               {action !== undefined && (
-                // Beside the sentence it keeps to the first line; under it, it takes its full
-                // height, so the strip's padding below it is as wide as above the sentence.
+                // Beside the sentence it keeps to the first line (`controlOnLine`, written out
+                // under the container query); under it, it takes its full height, so the strip's
+                // padding below it is as wide as above the sentence.
                 <div
                   data-slot="banner-action"
                   className="shrink-0 @lg/banner:-my-[calc((var(--control-sm)-1lh)/2)]"
@@ -210,7 +204,7 @@ export function Banner({
               )}
             </div>
             {dismissible && (
-              <div className={cn("shrink-0", oneLine)}>
+              <div className={cn("shrink-0", controlOnLine)}>
                 <Button
                   data-slot="banner-close"
                   iconOnly
