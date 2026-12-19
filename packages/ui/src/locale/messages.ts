@@ -39,6 +39,8 @@ const german = {
   sidebar: {
     close: "Schließen",
     trigger: "Seitenleiste",
+    /** The entry that leads from an inner level back to the one above (`SidebarBack`). */
+    back: "Zurück",
   },
   searchField: {
     clear: "Suche leeren",
@@ -209,6 +211,8 @@ const german = {
   detailPane: {
     /** The title of the sheet a pane without a name of its own is drawn as on a narrow window. */
     label: "Details",
+    /** The grip that sets the width of a pane the reader resizes. */
+    resize: "Breite der Seitenleiste",
   },
   secretField: {
     reveal: "Anzeigen",
@@ -735,6 +739,7 @@ export const en: Messages = {
   sidebar: {
     close: "Close",
     trigger: "Sidebar",
+    back: "Back",
   },
   searchField: {
     clear: "Clear search",
@@ -869,6 +874,7 @@ export const en: Messages = {
   },
   detailPane: {
     label: "Details",
+    resize: "Width of the side pane",
   },
   secretField: {
     reveal: "Show",

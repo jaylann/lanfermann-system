@@ -5,22 +5,40 @@ import { cn } from "@/lib/cn";
 
 import { DatabaseViewBoard } from "./database-view-board";
 import { useDatabaseView } from "./database-view-context";
-import { DatabaseViewList, DatabaseViewTable } from "./database-view-list";
+import {
+  type DatabaseTableNarrow,
+  DatabaseViewList,
+  DatabaseViewTable,
+} from "./database-view-list";
 import type { DatabaseViewType } from "./types";
 
 export type DatabaseViewContentProps = {
   className?: string;
   /** Classes for the board alone: a height (`h-[70vh]`) keeps its columns' heads in sight. */
   boardClassName?: string;
+  /** What a table does in a box narrower than its columns (`DatabaseViewTable`'s `narrow`). */
+  tableNarrow?: DatabaseTableNarrow;
+  /** Whether a table that scrolls sideways keeps its title at the start (`pinTitle`). */
+  tablePinTitle?: boolean;
 };
 
 /** The part that lays out a view of each type. */
-function Layout({ type, boardClassName }: { type: DatabaseViewType; boardClassName?: string }) {
+function Layout({
+  type,
+  boardClassName,
+  tableNarrow,
+  tablePinTitle,
+}: {
+  type: DatabaseViewType;
+  boardClassName?: string;
+  tableNarrow?: DatabaseTableNarrow;
+  tablePinTitle?: boolean;
+}) {
   switch (type) {
     case "board":
       return <DatabaseViewBoard className={boardClassName} />;
     case "table":
-      return <DatabaseViewTable />;
+      return <DatabaseViewTable narrow={tableNarrow} pinTitle={tablePinTitle} />;
     case "list":
       return <DatabaseViewList />;
     default: {
@@ -35,7 +53,12 @@ function Layout({ type, boardClassName }: { type: DatabaseViewType; boardClassNa
  * fades the new one in where the old one stood (only once the page stands: on load it is simply
  * there).
  */
-export function DatabaseViewContent({ className, boardClassName }: DatabaseViewContentProps) {
+export function DatabaseViewContent({
+  className,
+  boardClassName,
+  tableNarrow,
+  tablePinTitle,
+}: DatabaseViewContentProps) {
   const { view } = useDatabaseView("DatabaseViewContent");
   const live = useLive();
   return (
@@ -49,7 +72,12 @@ export function DatabaseViewContent({ className, boardClassName }: DatabaseViewC
         className,
       )}
     >
-      <Layout type={view.type} boardClassName={boardClassName} />
+      <Layout
+        type={view.type}
+        boardClassName={boardClassName}
+        tableNarrow={tableNarrow}
+        tablePinTitle={tablePinTitle}
+      />
     </div>
   );
 }

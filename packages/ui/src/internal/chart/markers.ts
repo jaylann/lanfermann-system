@@ -94,7 +94,7 @@ const UNIT: Record<TimeInterval, number> = {
 };
 
 /** How many units of `interval` the points usually stand apart (the middle gap), at least one. */
-function unitsApart(times: readonly number[], interval: TimeInterval): number {
+export function unitsApart(times: readonly number[], interval: TimeInterval): number {
   if (times.length < 2) return 1;
   const gaps = times
     .slice(1)

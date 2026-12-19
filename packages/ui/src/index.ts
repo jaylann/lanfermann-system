@@ -264,6 +264,7 @@ export {
   type DatabaseViewDetailsProps,
 } from "./components/database-view/database-view-details";
 export {
+  type DatabaseTableNarrow,
   DatabaseViewList,
   type DatabaseViewListProps,
   DatabaseViewTable,
@@ -365,6 +366,7 @@ export {
   StickyDetailPane,
   type StickyDetailPaneProps,
 } from "./components/detail-pane/detail-pane";
+export { type DetailPaneResize } from "./components/detail-pane/pane-resize";
 export {
   Dialog,
   DialogBody,
@@ -859,11 +861,14 @@ export {
 } from "./components/side-nav/side-nav-tree";
 export {
   Sidebar,
+  SidebarBack,
+  type SidebarBackProps,
   SidebarBrand,
   type SidebarBrandProps,
   SidebarButton,
   type SidebarButtonProps,
   SidebarContent,
+  type SidebarContentProps,
   SidebarFooter,
   SidebarGroup,
   type SidebarGroupProps,
@@ -1026,6 +1031,7 @@ export {
 export {
   TimeSeriesChart,
   type TimeSeriesChartActive,
+  type TimeSeriesChartIncomplete,
   type TimeSeriesChartMarker,
   type TimeSeriesChartProps,
   type TimeSeriesChartSeries,

@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 import { Logomark } from "@/components/logo/logomark";
 import { Wordmark } from "@/components/logo/wordmark";
 
-import { SidebarBrand, SidebarButton } from "./sidebar";
+import {
+  Sidebar,
+  SidebarBack,
+  SidebarBrand,
+  SidebarButton,
+  SidebarContent,
+  SidebarGroup,
+  SidebarItem,
+} from "./sidebar";
 
 /** The opening tag of the part with this `data-slot`, or "" without one. */
 const tag = (html: string, slot: string) =>
@@ -62,5 +70,34 @@ describe("SidebarButton without a wordmark", () => {
     expect(classesOf(tag(html, "sidebar-label"))).not.toContain("sr-only");
     expect(html).not.toContain("sidebar-brand");
     expect(tag(html, "sidebar-button")).not.toContain("data-brand");
+  });
+});
+
+describe("SidebarContent with a level", () => {
+  const html = renderToStaticMarkup(
+    <Sidebar aria-label="Hauptnavigation">
+      <SidebarContent level={1}>
+        <SidebarGroup>
+          <SidebarBack href="/" />
+        </SidebarGroup>
+        <SidebarGroup title="Einstellungen">
+          <SidebarItem href="/team" current>
+            Team
+          </SidebarItem>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>,
+  );
+
+  it("shows the level a page loads on without an entrance", () => {
+    const list = tag(html, "sidebar-list");
+    expect(list).not.toBe("");
+    expect(list).not.toContain("data-from");
+    expect(classesOf(list).some((name) => name.includes("starting:"))).toBe(false);
+  });
+
+  it("has the way back as an entry, with the library's word", () => {
+    expect(html).toMatch(/data-back=""/);
+    expect(html).toMatch(/data-slot="sidebar-label"[^>]*>Zurück</);
   });
 });

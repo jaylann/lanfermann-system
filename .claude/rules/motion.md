@@ -7,7 +7,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
 - State changes and popups are **CSS transitions** with a `spring-*` utility:
   `transition-[translate] spring-glide`. They can be reversed mid-flight; keyframe animations
   cannot. The only keyframes are for what runs by itself: the spinner, the indeterminate
-  progress fill and its breathing under reduced motion (`motion.css`).
+  progress fill and its breathing under reduced motion (`motion.css`). One more is driven by
+  the page's scroll and not by time: the header of a table that scrolls sideways
+  (`table-head.css`), which keeps its place on the screen and so is no motion.
 - **Animate `translate`, `scale` and `opacity`, not `width`, `height`, insets or padding.** A
   layout property is laid out on every frame and stutters on a 120Hz phone. A fill is a bar
   pushed out of its trough (`troughFill`), a thumb a box moved by `translate` (`slider.css`).
@@ -38,6 +40,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
     corners and its edge; the shell is empty and stands alone, and its blurred float only moves,
     scales and fades (DESIGN.md, "What moves is a
     transform").
+  - A `DetailPaneLayout`'s column while its reader resizes the pane (`resize`): written on
+    every move of the grip with no transition (`data-resizing`), as anything held is; the
+    column's glide is for opening and closing only.
   - `ReflowGrid`'s height after a tile goes: what stands below glides up with it; the tiles
     themselves move by `translate`.
   - `NavigationMenu`'s popup size and place (the popup's width and height from Base UI's

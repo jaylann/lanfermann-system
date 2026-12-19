@@ -321,6 +321,11 @@ export function DatabaseViewSearch({ className, shortcut }: DatabaseViewSearchPr
 }
 
 export type DatabaseViewSearchKeyProps = {
+  /**
+   * `false` leaves the letter of the shortcut out, for a toolbar that shows the magnifier
+   * alone. The key and the shortcut itself keep working.
+   */
+  shortcut?: boolean;
   className?: string;
 };
 
@@ -332,7 +337,7 @@ export type DatabaseViewSearchKeyProps = {
  * Without a dock in the view it draws nothing. The server cannot know the dock yet: its page
  * shows the key with F until the browser has taken over, and then the dock's own first key.
  */
-export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps) {
+export function DatabaseViewSearchKey({ shortcut = true, className }: DatabaseViewSearchKeyProps) {
   const host = useContext(DatabaseSearchDockContext);
   const dock = host?.dock ?? null;
   const attach = host?.attach;
@@ -356,7 +361,9 @@ export function DatabaseViewSearchKey({ className }: DatabaseViewSearchKeyProps)
       className={cn(toolKey, className)}
     >
       <Icon icon={Search01Icon} size={16} />
-      {first !== undefined && <Shortcut keys={first} className="pointer-coarse:hidden" />}
+      {shortcut && first !== undefined && (
+        <Shortcut keys={first} className="pointer-coarse:hidden" />
+      )}
     </Button>
   );
 }
