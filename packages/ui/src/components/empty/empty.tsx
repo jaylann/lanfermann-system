@@ -65,12 +65,16 @@ export function EmptyCard({ children, ...props }: EmptyCardProps) {
 export type EmptyMediaProps = ComponentProps<"div"> & {
   /**
    * `tile` (the default): the symbol stands in a small plate with a hairline. `bare`: the
-   * symbol alone.
+   * symbol alone. `faint`: the symbol alone, large and faint, for a page-size `Empty` that
+   * stands open on the page with no card around it.
    */
-  variant?: "tile" | "bare";
+  variant?: "tile" | "bare" | "faint";
 };
 
-/** The symbol above the title: an `Icon` at 20px (18px in an inline one). It is decoration. */
+/**
+ * The symbol above the title: an `Icon` at 20px (18px in an inline one). A `faint` one sets
+ * its own size and stroke, so its `Icon` needs neither. It is decoration.
+ */
 export function EmptyMedia({ variant = "tile", className, ...props }: EmptyMediaProps) {
   return (
     <div
@@ -85,6 +89,11 @@ export function EmptyMedia({ variant = "tile", className, ...props }: EmptyMedia
           iconTile.md,
           "group-data-[size=inline]/empty:size-9 group-data-[size=inline]/empty:rounded-md",
         ],
+        // As a watermark card's symbol is drawn: quiet text, faint (a quarter of its strength
+        // here, with nothing behind it), and its stroke 5.5% of the size where an icon's is
+        // 7.5%: 1.32 on Hugeicons' 24px grid, CSS over the attributes `Icon` writes, so 3.5px
+        // at 64. A big symbol keeps more room to the title.
+        variant === "faint" && "mb-4 opacity-25 [&_svg]:size-16 [&_svg_*]:[stroke-width:1.32]",
         className,
       )}
       {...props}
