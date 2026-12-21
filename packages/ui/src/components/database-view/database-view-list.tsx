@@ -1256,9 +1256,11 @@ function HeaderCell({
         </MenuTrigger>
         <MenuContent align="start">
           {/* A choice here is done at once, as an action is: the menu closes on it. */}
-          <MenuRadioGroup
+          {/* Typed by the direction: unsorted (`null`) is still a controlled value, with no row
+              chosen; `undefined` would let the group keep a choice of its own. */}
+          <MenuRadioGroup<typeof direction>
             value={direction}
-            onValueChange={(value: string) =>
+            onValueChange={(value) =>
               updateView({ sort: { property: id, direction: value === "desc" ? "desc" : "asc" } })
             }
           >
