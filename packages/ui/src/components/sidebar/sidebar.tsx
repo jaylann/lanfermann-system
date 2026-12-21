@@ -475,15 +475,35 @@ const groupTitleStrip = cn(
 
 const groupList = "flex flex-col gap-0.5";
 
+/**
+ * The chevron of a group that folds: quiet until its name is pointed at, then it comes in on
+ * `settle` and goes on `leave`, as the names do on the rail. Keyboard focus on the name brings it
+ * out as well. A finger has no pointer to bring it out, so on touch it always stands. Over the
+ * name only, not the whole group: chosen by Justin (DESIGN.md, "Folding groups").
+ */
+const groupChevron = [
+  "ml-auto flex opacity-0 transition-opacity spring-leave",
+  "group-hover:opacity-100 group-hover:spring-settle",
+  "group-focus-visible:opacity-100 group-focus-visible:spring-settle",
+  "in-data-[pointer=coarse]:opacity-100 pointer-coarse:opacity-100",
+].join(" ");
+
 export type SidebarGroupProps = Omit<ComponentProps<"li">, "title"> & {
   /** What the entries below have in common: a noun ("Arbeit", "Verwaltung"). */
   title?: ReactNode;
-  /** The group can be folded under its name. */
+  /**
+   * The group can be folded under its name. A chevron comes out at the end of the name under
+   * the pointer (on touch it always stands), and a press on the name folds the entries away or
+   * brings them back. To keep it folded from one visit to the next, the app keeps the state
+   * (`open`, `onOpenChange`), best in a cookie the server reads, so the page arrives folded and
+   * nothing folds after it has loaded.
+   */
   collapsible?: boolean;
   /** Whether a group that folds is open (controlled). */
   open?: boolean;
   /** Whether a group that folds is open at first. Open unless said otherwise. */
   defaultOpen?: boolean;
+  /** Called when the name is pressed. Not when the rail opens a folded group by itself. */
   onOpenChange?: (open: boolean) => void;
 };
 
@@ -491,6 +511,11 @@ export type SidebarGroupProps = Omit<ComponentProps<"li">, "title"> & {
  * Entries that belong together, under their name. Without a `title` they simply stand apart
  * from the group before. A group that is `collapsible` folds under its name; use it for a
  * group that is long and not needed every day, and leave the main one alone.
+ *
+ * A folded group that holds the page being read keeps its name in the text colour, as the page
+ * above a subpage does: the part of the app one is in can still be told. It stays folded; only
+ * the reader opens it. On the rail there are no names to fold under, so there every group shows
+ * its symbols, and a folded one folds again under its name when the sidebar expands.
  */
 export function SidebarGroup({
   title,
@@ -504,11 +529,24 @@ export function SidebarGroup({
 }: SidebarGroupProps) {
   const id = useId();
   const { rail } = useContext(SidebarLayoutContext);
+  const [kept, setKept] = useState(defaultOpen);
+  const shown = (open ?? kept) || rail;
   // While the panel moves it clips its entries, and the travelling tint is not inside it: for
-  // that time the current entry wears the tint itself (`useTravellingMark`, `still`).
+  // that time the current entry wears the tint itself (`useTravellingMark`, `still`). It moves
+  // when the name is pressed and when the rail opens a folded group. State that follows the
+  // open state, compared while rendering, so the panel and the tint change in one render.
+  const [was, setWas] = useState(shown);
   const [folding, setFolding] = useState(false);
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(rest.current), []);
+  if (shown !== was) {
+    setWas(shown);
+    setFolding(true);
+  }
+  // Should the panel never say that it has arrived (no transition at all).
+  useEffect(() => {
+    if (!folding) return;
+    const timer = setTimeout(() => setFolding(false), 900);
+    return () => clearTimeout(timer);
+  }, [folding, shown]);
 
   if (!collapsible || title === undefined) {
     return (
@@ -525,57 +563,70 @@ export function SidebarGroup({
     );
   }
 
-  const settled = () => {
-    clearTimeout(rest.current);
-    setFolding(false);
-  };
-
   return (
     <CollapsiblePrimitive.Root
       render={<li {...props} />}
       data-slot="sidebar-group"
       data-folding={folding ? "" : undefined}
-      open={open}
-      defaultOpen={defaultOpen}
+      open={shown}
       // On the rail the name is not there to be pressed.
       disabled={rail}
       onOpenChange={(next) => {
+        setKept(next);
         onOpenChange?.(next);
-        setFolding(true);
-        clearTimeout(rest.current);
-        // Should the panel never say that it has arrived (no transition at all).
-        rest.current = setTimeout(settled, 900);
       }}
       className={cn(
-        "flex flex-col gap-0.5 data-folding:[--sidebar-current:var(--lf-tint)]",
+        // No gap between the name and the panel: it is the list's own padding, inside what the
+        // panel measures, or it would vanish in one step as the panel is hidden.
+        "group/section flex flex-col data-folding:[--sidebar-current:var(--lf-tint)]",
         className,
       )}
     >
       <CollapsiblePrimitive.Trigger
         id={id}
         data-slot="sidebar-group-title"
-        className={cn(groupTitle, "group select-none hover:text-fg", focusRing)}
+        className={cn(
+          groupTitle,
+          "group select-none hover:text-fg",
+          // Folded over the page being read (its entries stay in the page, hidden): the name
+          // stays in the text colour, as the page above a subpage does.
+          "not-data-panel-open:group-has-[[aria-current]]/section:text-fg",
+          focusRing,
+        )}
       >
         <span className={groupTitleStrip}>
           {title}
-          <ChevronRightGlyph
-            width={10}
-            height={10}
-            // Always there, not only under the pointer: a finger has no pointer to show it.
-            className={cn(disclosureChevron, "ml-auto group-data-panel-open:rotate-90")}
-          />
+          <span data-slot="sidebar-group-chevron" className={groupChevron}>
+            <ChevronRightGlyph
+              width={10}
+              height={10}
+              className={cn(disclosureChevron, "group-data-panel-open:rotate-90")}
+            />
+          </span>
         </span>
       </CollapsiblePrimitive.Trigger>
       <CollapsiblePrimitive.Panel
         data-slot="sidebar-group-panel"
+        // Folded, the entries stay in the page, hidden: so the name can tell that the page being
+        // read is among them, and the tint, which does not stand on a hidden entry, comes back
+        // to it when the group opens.
+        keepMounted
         onTransitionEnd={(event) => {
-          if (event.target === event.currentTarget && event.propertyName === "height") settled();
+          if (event.target === event.currentTarget && event.propertyName === "height") {
+            setFolding(false);
+          }
         }}
-        // The panel clips: it is 4px larger than its entries on every side, so the focus outline
-        // of an entry at its edge is whole.
-        className={cn("-m-1 h-(--collapsible-panel-height) p-1", disclosurePanel)}
+        // It clips only while it moves (`data-folding`), so at rest the focus outline of an entry
+        // at its edge is whole without a padding. A padding would keep the panel that tall while
+        // its height goes on to 0: what stands below would stop short and move on at the end.
+        className={cn(
+          "h-(--collapsible-panel-height)",
+          disclosurePanel,
+          // Closed it clips as well, should it stop moving a frame before it is hidden.
+          "overflow-visible group-data-folding/section:overflow-hidden data-closed:overflow-hidden",
+        )}
       >
-        <ul aria-labelledby={id} className={groupList}>
+        <ul aria-labelledby={id} className={cn(groupList, "pt-0.5")}>
           {children}
         </ul>
       </CollapsiblePrimitive.Panel>
