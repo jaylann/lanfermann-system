@@ -354,7 +354,7 @@ function LoadingList() {
 
 /**
  * A file list that is still loading. The table is a shape only (`TableSkeleton`): it is no
- * region, has no name and is no stop for the keyboard; the group says what is on its way.
+ * group, has no name and is no stop for the keyboard; the group says what is on its way.
  */
 export const Loading: Story = {
   parameters: { visual: { viewport: { width: 640, height: 360 }, motion: [] } },
@@ -373,6 +373,7 @@ export const LoadingIsQuiet: Story = {
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByRole("status")).toHaveTextContent("Die Dateien werden geladen.");
     await expect(canvas.queryByRole("region")).toBeNull();
+    await expect(canvas.queryByRole("group")).toBeNull();
     await expect(canvas.queryByRole("table")).toBeNull();
     await userEvent.tab();
     await expect(document.activeElement?.closest('[data-slot="skeleton-group"]')).toBeNull();

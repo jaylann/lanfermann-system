@@ -153,6 +153,58 @@ describe("the table's box", () => {
   });
 });
 
+describe("the box a table scrolls in", () => {
+  it("is a named group the keyboard stops at, and no landmark", () => {
+    const html = table(undefined);
+    const box = /<[^>]*data-slot="table-scroll"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(box).toContain('role="group"');
+    expect(box).toContain('aria-label="Angebote"');
+    expect(box).toContain('tabindex="0"');
+    expect(html).not.toContain('role="region"');
+  });
+
+  it("has no role, no name and no stop while the table is only a shape", () => {
+    const html = renderToStaticMarkup(
+      <TableSkeleton>
+        <TableBody>
+          <TableRow>
+            <TableCell />
+          </TableRow>
+        </TableBody>
+      </TableSkeleton>,
+    );
+    const box = /<[^>]*data-slot="table-scroll"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(box).not.toMatch(/role=|aria-label|tabindex/);
+  });
+});
+
+describe("a heading without visible words", () => {
+  const head = (hideLabel: boolean, Box: typeof Table | typeof TableSkeleton = Table) =>
+    renderToStaticMarkup(
+      <Box aria-label="Angebote">
+        <TableHeader>
+          <TableRow>
+            <TableHead hideLabel={hideLabel}>Aktionen</TableHead>
+          </TableRow>
+        </TableHeader>
+      </Box>,
+    );
+
+  it("keeps its words for assistive tech, visually hidden", () => {
+    expect(head(true)).toMatch(
+      /<th\b[^>]*>(<!-- -->)?<span class="sr-only">Aktionen<\/span><\/th>/,
+    );
+  });
+
+  it("keeps them in a table that is still loading", () => {
+    expect(head(true, TableSkeleton)).toContain('<span class="sr-only">Aktionen</span>');
+  });
+
+  it("draws its words otherwise", () => {
+    expect(head(false)).toMatch(/<th\b[^>]*>Aktionen<\/th>/);
+  });
+});
+
 describe("a stacked table", () => {
   // Below `sm` a stacked cell is a block; that `block` comes after `max-sm:hidden` in the
   // stylesheet and would show the column again on the phone that was to fold it away.

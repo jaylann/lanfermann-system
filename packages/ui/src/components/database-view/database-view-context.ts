@@ -2,6 +2,8 @@
 
 import { createContext, type ReactNode, useContext } from "react";
 
+import type { IconSvgElement } from "@/components/icon/icon";
+
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -38,6 +40,18 @@ export type DatabaseViewLook = {
   rows: "plain" | "lines";
   /** How a card that is let go seats into its place: with a little bounce, or without. */
   landing: "seat" | "settle";
+  /**
+   * How a banded number says its band (`bands` on a number property): `dot` (the default), a
+   * dot in the band's tone before the number, which keeps the text colour; or `text`, the
+   * number itself in the tone, as Lighthouse writes a score.
+   */
+  bands: "dot" | "text";
+  /**
+   * Where a number's change stands in a table's column (`change` on a number property): `end`
+   * (the default), at the column's end, so the numbers line up at its start and the changes at
+   * its end; or `beside`, right after its number, as in a list's row and on a card.
+   */
+  changes: "end" | "beside";
 };
 
 export const defaultLook: DatabaseViewLook = {
@@ -48,6 +62,8 @@ export const defaultLook: DatabaseViewLook = {
   slot: "socket",
   rows: "plain",
   landing: "seat",
+  bands: "dot",
+  changes: "end",
 };
 
 /** A record that is being written into a group: the title field in its place. */
@@ -56,11 +72,80 @@ export type DatabaseDraft = {
   section: string;
   /** Its place among the section's records as they are shown. */
   index: number;
+  /**
+   * In a calendar: the day, or the day and time, it is written on (`"2026-12-21"`,
+   * `"2026-12-21T09:30"`). Its section is `CALENDAR_SECTION` then.
+   */
+  at?: string;
+};
+
+/** The section of a draft that is written on a calendar's day. */
+export const CALENDAR_SECTION = "calendar";
+
+/** The day a calendar view shows and the clock it reads, kept by the `DatabaseView`. */
+export type DatabaseCalendarState = {
+  /** The day whose month, week or day is shown; `""` until the reader's day is known. */
+  date: string;
+  /**
+   * The first day in sight, `""` while there is no `date`. Of a week: the first of the seven
+   * days its grid draws, the Monday of `date`'s week or the day two fingers moved the week to
+   * (`weekFrom`). Of a month: the Monday of the first of its `weeks` rows, the month's first
+   * week or where the scroll left the run of weeks (`monthFrom`). What a gesture set holds for
+   * as long as `date` is in sight from it and the span stays. A day does not read it.
+   */
+  first: string;
+  /**
+   * How many rows of weeks a month has in sight: what its box holds (`setWeeks`), and until it
+   * has said so, the weeks of `date`'s month. `1` for a week and a day.
+   */
+  weeks: number;
+  /**
+   * Shows another day's period (`onCalendarDateChange`). With `first` the days in sight start
+   * there; without, they stay where they are if they hold the day, and else start anew (a week
+   * on its Monday, a month at its first week).
+   */
+  setDate: (day: string, first?: string) => void;
+  /** Says how many rows of weeks a month's box holds. */
+  setWeeks: (weeks: number) => void;
+  /** Today as an ISO day; `""` on the server and in the first render unless the page gave it. */
+  today: string;
+  /** The clock the page gave (`now`), as a moment; the reader's own where it gave none. */
+  now: string | undefined;
+};
+
+/** A database of a view that holds several, as the switch lists it. */
+export type DatabaseSummary = {
+  id: string;
+  /** „Läufe“, „Profile“. */
+  name: string;
+  icon?: IconSvgElement;
+  properties: readonly DatabaseProperty[];
+  /** Its views as the view keeps them, changes from the toolbar included. */
+  views: readonly DatabaseViewConfig[];
+  /** The view it shows: the one on screen, or the one it showed last. */
+  view: string;
+  /** Its views may be made and edited in the switch (`can.views`). */
+  editsViews: boolean;
 };
 
 export type DatabaseViewState = {
-  /** The name of the whole for assistive tech („Aufträge“). */
+  /** The name of the records on screen for assistive tech („Aufträge“, a database's „Läufe“). */
   label: string;
+  /** The id of the database on screen; `""` where the view holds one. */
+  database: string;
+  /** Every database, in the order of the switch; none where the view holds one. */
+  databases: readonly DatabaseSummary[];
+  /**
+   * Shows another database at one of its views (the one it showed last, unless `view`), or
+   * another view of the one on screen.
+   */
+  setDatabase: (id: string, view?: string) => void;
+  /** `writeViews` for any database: another's views are kept and handed to its page. */
+  writeDatabaseViews: (
+    database: string,
+    views: readonly DatabaseViewConfig[],
+    show?: string,
+  ) => void;
   properties: readonly DatabaseProperty[];
   /** Every record, with the changes the page has not written in yet laid over them. */
   items: readonly DatabaseItem[];
@@ -97,7 +182,8 @@ export type DatabaseViewState = {
   /**
    * Makes a record with a title in a group, at a place among its records, and returns its id.
    * It starts with the group's values, or with `copied` (a duplicate). `titleLang` is the
-   * title's language, which a duplicate keeps.
+   * title's language, which a duplicate keeps. `extra` is written over either: the day a
+   * calendar's record is made on.
    */
   create: (
     title: string,
@@ -106,19 +192,33 @@ export type DatabaseViewState = {
     index: number,
     copied?: DatabaseItem["values"],
     titleLang?: string,
+    extra?: DatabaseItem["values"],
   ) => string;
   /** Opens a record (`onOpen`); `null` where the page opens nothing. */
   open: ((id: string) => void) | null;
+  /** A plain click with a mouse opens a record (`openOn="click"`); else it chooses it. */
+  opensOnClick: boolean;
   /** The record whose title is being changed. */
   editing: string | null;
   setEditing: (id: string | null) => void;
   draft: DatabaseDraft | null;
   setDraft: (draft: DatabaseDraft | null) => void;
+  /**
+   * Starts a new record at a place, as every „Neu“ does: its title field there (`setDraft`), or,
+   * where the page makes records itself (`onCreate`), the page's call with its values and place.
+   * Enter in a draft goes on with `setDraft`, since only a draft chains.
+   */
+  startNew: (start: DatabaseDraft) => void;
+  /** The words of every „Neu“: the page's `newLabel`, else the locale's „Neu“. */
+  newLabel: string;
   /** Says something once to assistive tech. */
   announce: (text: string) => void;
   look: DatabaseViewLook;
   loading: boolean;
-  /** What people may do beside changing values, every ability spelled out. */
+  /**
+   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`
+   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`).
+   */
   can: Required<DatabaseViewAbilities>;
   /** Some record says whether it is read: rows and cards keep the unread dot's place. */
   marksUnread: boolean;
@@ -126,6 +226,8 @@ export type DatabaseViewState = {
   rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
   itemMenu: ((ids: string[]) => ReactNode) | null;
+  /** A calendar view's day and clock. */
+  calendar: DatabaseCalendarState;
 };
 
 /** Every ability allowed: a view of records the page makes, names and erases here. */

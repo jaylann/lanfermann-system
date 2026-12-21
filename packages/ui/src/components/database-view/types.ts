@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
+import type { Band } from "@/lib/bands";
 
 /**
  * The colour of an option, by Notion's names, so records synced from Notion keep theirs. The
@@ -48,6 +49,14 @@ export type DatabaseOption = {
    * none.
    */
   icon?: IconSvgElement;
+  /**
+   * The address of a square picture in place of the symbol, for an option that stands for
+   * something with a mark of its own: a project with its app icon. Drawn whole at 16px wherever
+   * the `icon` would be, in its own shape (never cut to a circle). While it cannot be loaded the
+   * `icon` stands in, or nothing, and the word keeps its place. Like `icon`: give every option
+   * of a property a symbol of either kind, or none.
+   */
+  src?: string;
 };
 
 /** Someone a person property can name. */
@@ -91,7 +100,15 @@ export type DatabasePersonProperty = PropertyBase & {
   multiple?: boolean;
 };
 
-export type DatabaseDateProperty = PropertyBase & { type: "date" };
+export type DatabaseDateProperty = PropertyBase & {
+  type: "date";
+  /**
+   * Its values may carry a time of day (`"2026-12-04T09:30"`, the wall clock, no zone): an
+   * appointment, not only a day. Its editor then sets a time under the calendar, and a calendar
+   * view's week and day put the record at its hour. A value without a time stays a day.
+   */
+  time?: boolean;
+};
 
 /** Free text, or an address (`url`), which is shown as a link. */
 export type DatabaseTextProperty = PropertyBase & { type: "text" | "url" };
@@ -100,9 +117,56 @@ export type DatabaseCheckboxProperty = PropertyBase & { type: "checkbox" };
 
 export type DatabaseNumberProperty = PropertyBase & {
   type: "number";
-  /** `plain` (the default), `money` (with `currency`, euros by default) or `percent` (0.25 is 25 %). */
-  format?: "plain" | "money" | "percent";
+  /**
+   * `plain` (the default), `money` (with `currency`, euros by default), `percent` (0.25 is
+   * 25 %) or `duration`: how long something took, written short in its two largest units
+   * („12 min 34 s“, „1 h 5 min“) and sorted by the number as any other.
+   */
+  format?: "plain" | "money" | "percent" | "duration";
   currency?: string;
+  /**
+   * What a `duration`'s number counts: seconds (`s`, the default) or milliseconds (`ms`), as
+   * the system it comes from keeps it. Read only with `format: "duration"`.
+   */
+  unit?: "s" | "ms";
+  /**
+   * What the number means by the range it falls in (`Band`, `bandOf`): a score that is good
+   * from 90 and poor under 50, a load time that is good up to 2500 ms. The cell shows the band's
+   * tone beside the number (`DatabaseViewLook`'s `bands`: a dot before it, or the number in the
+   * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
+   */
+  bands?: readonly Band[];
+  /**
+   * The number is shown with how it changed: „1.317 ↘ −39,9 %“. See `DatabaseNumberChange`.
+   */
+  change?: DatabaseNumberChange;
+};
+
+/**
+ * How a number property shows its change against an earlier number. The earlier number is one
+ * more value of the record, so the values stay plain: `{ views: 1317, viewsBefore: 2191 }` with
+ * `change: { from: "viewsBefore" }`. The view works the change out: for a count, an amount or a
+ * length of time the relative change in percent, for a share (`format: "percent"`) the
+ * difference in percentage points. A record without an earlier number, or with an earlier 0,
+ * shows its number alone: a new channel did not grow by „0 %“.
+ */
+export type DatabaseNumberChange = {
+  /**
+   * The key in a record's `values` that holds the earlier number. It needs no property of its
+   * own; give it one only where the earlier number should be a column as well.
+   */
+  from: string;
+  /**
+   * Which way is good news, which only the page knows: `up` (the default: views, revenue),
+   * `down` (costs, errors, a load time) or `none` (neither: the change is shown in the muted
+   * tone). A change that rounds to nothing is muted either way.
+   */
+  good?: "up" | "down" | "none";
+  /**
+   * What the number is held against, in a few words in sentence case: „Gegenüber den 30 Tagen
+   * davor“. Said once, in the column's menu and in the details, never in every cell.
+   */
+  context?: string;
 };
 
 /** One column of the records: what kind of value it holds decides how it is shown and edited. */
@@ -118,8 +182,9 @@ export type DatabasePropertyType = DatabaseProperty["type"];
 
 /**
  * A value of a record. By its property's type: an option's id (`status`, `select`), several
- * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`), a
- * string (`text`, `url`), a number, a boolean (`checkbox`). `null` (or a missing key) is empty.
+ * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`; with
+ * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number, a boolean
+ * (`checkbox`). `null` (or a missing key) is empty.
  */
 export type DatabaseValue = string | readonly string[] | number | boolean | null;
 
@@ -150,6 +215,13 @@ export type DatabaseItem = {
    * so the marks line up, and only while some record says either.
    */
   unread?: boolean;
+  /**
+   * The properties whose values are still on their way, by id: numbers that a slower read
+   * brings after the rows. Such a cell shows a placeholder in the figure's place while it has
+   * no value, so the row stands as it will; once the value is there (or the id is gone) the
+   * cell shows what it holds.
+   */
+  pending?: readonly string[];
 };
 
 /**
@@ -195,24 +267,49 @@ export type DatabaseRowAction = {
 /**
  * How a view lays its records out: `list` (rows, the properties lined up at their end), `board`
  * (a column of cards for each group) or `table` (the list's rows under a header row that names
- * each column, with a light rule between the columns).
+ * each column, with a light rule between the columns) or `calendar` (the records on the days
+ * of a date property: a month, a week or a day).
  */
-export type DatabaseViewType = "list" | "board" | "table";
+export type DatabaseViewType = "list" | "board" | "table" | "calendar";
+
+/** How much time a calendar view shows at once: a month of days, or a week or a day of hours. */
+export type DatabaseCalendarSpan = "month" | "week" | "day";
+
+/** What a calendar view is made of, kept with the view. */
+export type DatabaseCalendarConfig = {
+  /** The date property whose values put the records on their days. */
+  date: string;
+  /** `month` unless given. */
+  span?: DatabaseCalendarSpan;
+};
+
+/**
+ * An ability over records: `true` or `false` for every record, or a test that answers per
+ * record, for a view whose records mostly take it and a few never do: system workflows among
+ * the user's own (`(item) => item.values.origin !== "system"`). Keep the test quick and pure: it
+ * runs as a menu opens and as the bar of what is chosen is drawn, and the latest one given is
+ * always the one asked. One written inline redraws the view with every render of the page;
+ * wrap it in `useCallback` where that matters.
+ */
+export type DatabaseRecordAbility = boolean | ((item: DatabaseItem) => boolean);
 
 /**
  * What people may do with the records beside changing their values, each allowed unless set to
  * `false`: for records that come from elsewhere (bug reports an app sends, orders a shop takes),
- * whose titles are someone else's words and which are made and erased elsewhere.
+ * whose titles are someone else's words and which are made and erased elsewhere. `rename`,
+ * `duplicate` and `delete` may also be a test per record (`DatabaseRecordAbility`): a record it
+ * refuses is not offered the action, and of several chosen records only those it takes are acted
+ * on.
  */
 export type DatabaseViewAbilities = {
   /** „Neu“ in the toolbar, at a group's foot and in the empty view. */
   create?: boolean;
   /** F2, „Umbenennen“ in a record's menu, and a press on the title in the details. */
-  rename?: boolean;
+  rename?: DatabaseRecordAbility;
   /** „Duplizieren“ in a record's menu. */
-  duplicate?: boolean;
+  duplicate?: DatabaseRecordAbility;
   /** „Löschen“ in a record's menu and in the bar of what is chosen. */
-  delete?: boolean;
+  delete?: DatabaseRecordAbility;
   /**
    * Moving a record to another place in its own group, by hand or with Alt and the arrows. Off,
    * a record moves only into another group, and the records keep the page's order or the view's
@@ -228,8 +325,18 @@ export type DatabaseViewAbilities = {
   views?: boolean;
 };
 
-/** An order by one property (or by `title`), the empty ones last either way. */
-export type DatabaseSort = { property: string; direction: "asc" | "desc" };
+/**
+ * An order by one property (or by `title`), the empty ones last either way.
+ */
+export type DatabaseSort = {
+  property: string;
+  direction: "asc" | "desc";
+  /**
+   * `change`: by how much a number property with a `change` moved, not by the number itself:
+   * ascending puts the biggest drop first. Records without a change come last.
+   */
+  by?: "change";
+};
 
 /**
  * Records whose property holds any of these values: option or person ids, `true` or `false` for
@@ -269,6 +376,12 @@ export type DatabaseViewConfig = {
    * type's minimum or above the maximum is drawn at that bound.
    */
   widths?: Readonly<Record<string, number>>;
+  /**
+   * A calendar's date property and its span. A `calendar` view needs it; the other layouts keep
+   * it untouched, so a view laid out as a list and back is the calendar it was. The day it
+   * shows is not the view's but the page's (`calendarDate` on the `DatabaseView`).
+   */
+  calendar?: DatabaseCalendarConfig;
 };
 
 /**

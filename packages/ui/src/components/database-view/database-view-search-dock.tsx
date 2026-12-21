@@ -21,13 +21,15 @@ import type { DockPosition } from "@/internal/dock";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
+import { momentOf } from "./calendar/calendar-time";
 import {
   DatabaseSearchDockContext,
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
   useDatabaseView,
 } from "./database-view-context";
-import { type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
+import { formatDateValue } from "./database-view-value";
+import { calendarOf, type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseItem, DatabaseOption, DatabaseProperty, DatabaseViewConfig } from "./types";
 
@@ -69,6 +71,33 @@ export function firstShown(sections: readonly DatabaseSection[], limit: number):
     }
   }
   return found;
+}
+
+/**
+ * The first `limit` matches of a calendar, in the order someone looks for them: what lies ahead
+ * from today on, the nearest first, then what has gone by, the latest first, then the records
+ * without a date. A calendar shows one period, so most matches are out of sight: the dock is
+ * how they are reached.
+ */
+export function firstDated(
+  items: readonly DatabaseItem[],
+  property: string,
+  today: string,
+  limit: number,
+): { item: DatabaseItem; day: string | null }[] {
+  const ahead: { item: DatabaseItem; day: string; value: string }[] = [];
+  const gone: { item: DatabaseItem; day: string; value: string }[] = [];
+  const undated: { item: DatabaseItem; day: null }[] = [];
+  for (const item of items) {
+    const value = item.values[property];
+    const moment = momentOf(value);
+    if (!moment || typeof value !== "string") undated.push({ item, day: null });
+    else (moment.day >= today ? ahead : gone).push({ item, day: moment.day, value });
+  }
+  // A day and a day with a time order as strings: „2026-12-17“ before „2026-12-17T09:30“.
+  ahead.sort((a, b) => a.value.localeCompare(b.value));
+  gone.sort((a, b) => b.value.localeCompare(a.value));
+  return [...ahead, ...gone, ...undated].slice(0, limit);
 }
 
 /** Whether `element` stands in the dock's place (the dock, its key), `box` being the dock. */
@@ -117,7 +146,7 @@ function standInOf(box: HTMLElement | null): HTMLElement | null {
   if (!view) return null;
   const records = [
     ...view.querySelectorAll<HTMLElement>(
-      '[data-slot="database-view-row"], [data-slot="database-view-card"]',
+      '[data-slot="database-view-row"], [data-slot="database-view-card"], [data-calendar-entry]',
     ),
   ].filter((record) => !record.closest("[inert]") && inSight(record));
   return records.find((record) => record.tabIndex === 0) ?? records[0] ?? null;
@@ -152,8 +181,10 @@ export type DatabaseViewSearchDockProps = {
    */
   shortcut?: string | readonly string[] | false;
   /**
-   * Where it stands (`SearchDock`): `sticky` at the foot of the view by default, as the bar of
-   * what is chosen. With that bar, put both into a `DockStack`, which then decides.
+   * Where it stands (`SearchDock`): `column` by default, as the bar of what is chosen: at the
+   * window's foot across the view (clear of a `DetailPane` in it) while the view is in the
+   * window, so typing down to nothing and clearing again never moves it. With that bar, put both
+   * into a `DockStack`, which then decides.
    */
   position?: DockPosition;
   /** What it is cut from (`SearchDock`): the light sheet unless given. */
@@ -187,7 +218,10 @@ export type DatabaseViewSearchDockProps = {
  * The view's search as a dock at the foot of the window, for a list too long to scroll back to
  * the toolbar: F (or `/`) raises it from anywhere, and the records filter as it is typed into,
  * the dock counting them. Where the view opens records (`onOpen`), it lists the first matches
- * as a quick finder: the arrows move through them and Enter opens one. Escape clears the search
+ * as a quick finder: the arrows move through them and Enter opens one. In a calendar it lists
+ * them always, each with its date, what lies ahead first: a pick shows the period its day lies
+ * in and chooses the record there (and opens it where the view opens records), since most
+ * matches of a calendar lie outside the period in sight. Escape clears the search
  * and closes the dock. Closed some other way (a press elsewhere, a search, an opened match) it
  * keeps the search and becomes its pill, which says it and raises the dock again or clears it;
  * with `keptSearch="chip"` the toolbar says it instead, in a chip under it („Suche: tisch“).
@@ -197,13 +231,13 @@ export type DatabaseViewSearchDockProps = {
  *
  * Put `DatabaseViewSearchKey` in the toolbar where `DatabaseViewSearch` would stand, and this
  * inside the `DatabaseView`, after the content; with a `DatabaseViewSelectionBar`, both into a
- * `DockStack` (`position="sticky"`), the dock first. A view searches in one form, the dock or
+ * `DockStack`, the dock first. A view searches in one form, the dock or
  * the field (`DatabaseViewSearch`), not both; and one dock on a page, as two would both answer
  * to F.
  */
 export function DatabaseViewSearchDock({
   shortcut,
-  position = "sticky",
+  position,
   ground,
   trigger,
   thumb,
@@ -221,7 +255,14 @@ export function DatabaseViewSearchDock({
     properties,
     view,
     look,
+    calendar,
+    setSelected,
   } = useDatabaseView("DatabaseViewSearchDock");
+  const { tag } = useLocale();
+  // A calendar's matches are listed whether or not the view opens records: most lie in another
+  // period, and a pick shows the period of the one picked.
+  const dated = view.type === "calendar" ? calendarOf(properties, view) : null;
+  const datedBy = dated?.property.id ?? null;
   const host = useContext(DatabaseSearchDockContext);
   const setDock = host?.setDock;
   const { messages } = useLocale();
@@ -312,7 +353,29 @@ export function DatabaseViewSearchDock({
   const value = useMemo<SearchDockValue>(() => ({ text: query, tokens: [] }), [query]);
 
   const items = useMemo<SearchDockItem[] | undefined>(() => {
-    if (openRecord === null || query.trim() === "") return undefined;
+    if (query.trim() === "") return undefined;
+    if (datedBy !== null) {
+      return firstDated(visible, datedBy, calendar.today, MATCHES).map(({ item, day }) => {
+        const title = item.title.trim();
+        return {
+          value: item.id,
+          label: title || words.untitled,
+          lang: title ? item.titleLang : undefined,
+          thumb: thumb?.(item),
+          // When it is: what tells two appointments of one name apart, and where a pick leads.
+          detail:
+            day === null ? (
+              <span className="text-sm text-fg-muted">{words.calendar.undated}</span>
+            ) : (
+              <span className="text-sm text-fg-muted tabular-nums">
+                {formatDateValue(String(item.values[datedBy]), tag)}
+              </span>
+            ),
+          action: day === null ? undefined : words.calendar.show,
+        };
+      });
+    }
+    if (openRecord === null) return undefined;
     return firstShown(sections, MATCHES).map((item) => {
       const hint = matchHint(item, properties, view);
       const title = item.title.trim();
@@ -326,7 +389,33 @@ export function DatabaseViewSearchDock({
         action: words.open,
       };
     });
-  }, [openRecord, query, sections, properties, view, look.chips, words, thumb]);
+  }, [
+    openRecord,
+    query,
+    sections,
+    properties,
+    view,
+    look.chips,
+    words,
+    thumb,
+    datedBy,
+    visible,
+    calendar.today,
+    tag,
+  ]);
+
+  const pick = (id: string) => {
+    if (datedBy === null) {
+      openRecord?.(id);
+      return;
+    }
+    // In a calendar a pick leads to the record: the period its day lies in is shown and the
+    // record is chosen there, so the eye finds it. Where the view opens records, it opens too.
+    const day = momentOf(visible.find((item) => item.id === id)?.values[datedBy])?.day;
+    if (day !== undefined) calendar.setDate(day);
+    setSelected([id]);
+    openRecord?.(id);
+  };
 
   return (
     <SearchDock
@@ -357,7 +446,7 @@ export function DatabaseViewSearchDock({
         setOpen(next);
       }}
       items={items}
-      onItemPick={(item) => openRecord?.(item.value)}
+      onItemPick={(item) => pick(item.value)}
       count={visible.length}
       busy={loading}
       shortcut={keys}

@@ -292,8 +292,8 @@ export function QuoteList({
           <TableHeader>
             <TableRow>
               {selectable && (
-                <TableHead className="w-0">
-                  <span className="sr-only">Auswahl</span>
+                <TableHead hideLabel className="w-0">
+                  Auswahl
                 </TableHead>
               )}
               <TableHead>Kunde</TableHead>

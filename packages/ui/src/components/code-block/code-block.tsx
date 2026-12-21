@@ -47,8 +47,8 @@ export type CodeBlockProps = CodeLinesOptions &
 /**
  * A block of code as it is read in documentation: coloured like the ground it stands on, with
  * its file name above it and a copy button that confirms with a drawn tick. Long lines scroll
- * inside the block; long code can be folded. A shell command on one line becomes a single row
- * with a prompt.
+ * inside the block; long code can be folded. Code on one line becomes a single row with its copy
+ * key beside it, as tall as a control; a shell command gets a prompt before it as well.
  *
  * Mark the lines a text talks about (`marked`), show a change with `added` and `removed`, and
  * keep the file name as it is (`quote-form.tsx`). For a word in running text, use `Code`.
@@ -78,6 +78,8 @@ export function CodeBlock({
 }: CodeBlockProps) {
   const lineCount = trimCode(code).split("\n").length;
   const prompt = isShell(language) && lineCount === 1 && !title;
+  // A row has room for the copy key only: a block with more keys keeps them in its corner.
+  const oneLine = lineCount === 1 && !title && !keyOptions.download && !keyOptions.wrapToggle;
   return (
     <CodeBlockFrame
       copyText={copyText(code, removed)}
@@ -86,6 +88,7 @@ export function CodeBlock({
       icon={icon ?? codeSymbol(language)}
       mark={mark}
       prompt={prompt}
+      oneLine={oneLine}
       label={label}
       fold={fold}
       foldLabel={fold === undefined ? undefined : foldLabel?.(lineCount - fold)}

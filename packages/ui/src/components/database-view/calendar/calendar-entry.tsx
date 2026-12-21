@@ -1,0 +1,360 @@
+"use client";
+
+import { Calendar03Icon } from "@hugeicons/core-free-icons";
+import { type KeyboardEvent, type ReactNode, useRef } from "react";
+
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "@/components/context-menu/context-menu";
+import { EditableName } from "@/components/editable-name/editable-name";
+import { Icon } from "@/components/icon/icon";
+import { MenuItem } from "@/components/menu/menu";
+import { Popover, PopoverContent } from "@/components/popover/popover";
+import { listTint } from "@/internal/list-mark";
+import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
+
+import { may } from "../abilities";
+import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
+import { ItemMenuEntries } from "../item-menu";
+import { optionById, valuesOf } from "../model";
+import { optionHue, StatusMark } from "../option-chip";
+import { OptionSymbol } from "../option-symbol";
+import { titleLangOf, UnreadWord, useRecordName } from "../parts";
+import { DateSheet } from "../property-editor";
+import type { DatabaseItem, DatabaseOption } from "../types";
+import { type DatabaseCalendarRoom, useCalendarScope } from "./calendar-scope";
+import type { CalendarEntry } from "./calendar-time";
+import { clockTime } from "./calendar-words";
+
+const PART = "DatabaseViewCalendar";
+
+/** The option that marks an entry: its status's or its select's, where the view shows one. */
+function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
+  const { mark } = useCalendarScope();
+  return mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
+}
+
+/**
+ * The mark before an entry, in its option's hue: the option's own symbol where it has one (a
+ * project's, a kind's), else the record's own (`icon`), else the system's mark, a ring for
+ * where a status stands or a dot. A symbol says more than a hue alone, and a view marked by a
+ * select whose options carry symbols reads by them.
+ */
+export function EntryMark({ item, option }: { item: DatabaseItem; option?: DatabaseOption }) {
+  if (option?.src) {
+    return <OptionSymbol option={option} size="mark" />;
+  }
+  if (option?.icon) {
+    return (
+      <Icon
+        icon={option.icon}
+        size={14}
+        data-slot="database-view-calendar-mark"
+        className="shrink-0 text-(--option-mark,var(--option))"
+      />
+    );
+  }
+  if (item.icon !== undefined) {
+    return (
+      <span
+        aria-hidden
+        data-slot="database-view-calendar-mark"
+        className="flex size-3.5 shrink-0 items-center justify-center text-(--option-mark,var(--option)) [&>svg]:size-3.5"
+      >
+        {item.icon}
+      </span>
+    );
+  }
+  return <StatusMark phase={option?.phase} className="shrink-0" />;
+}
+
+/**
+ * What an entry shows, without its keys: its mark in its option's hue, its time where it has
+ * one, its title. One line in a month's cell, in the strip of days alone and in a list; in a
+ * grid of hours the time stands over the title, which takes the lines the card has. The copy a
+ * hand carries is the same face.
+ */
+export function EntryFace({
+  item,
+  time,
+  room,
+  title,
+}: {
+  item: DatabaseItem;
+  time: string | null;
+  room: DatabaseCalendarRoom;
+  /** What stands in the title's place: the title, or its field while it is renamed. */
+  title: ReactNode;
+}) {
+  const { tag } = useLocale();
+  const { renderEntry } = useCalendarScope();
+  const option = useMarkOption(item);
+  if (renderEntry) return <>{renderEntry(item, { room, time })}</>;
+  const clock = time === null ? null : clockTime(time, tag);
+  if (room === "week" || room === "day") {
+    return (
+      <span className="flex min-h-0 min-w-0 flex-1 flex-col px-2 py-1">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-(--entry-quiet) tabular-nums">
+          <EntryMark item={item} option={option} />
+          <span className="truncate">{clock}</span>
+        </span>
+        <span
+          className={cn(
+            "min-w-0 text-sm leading-5 font-medium break-words",
+            room === "day" ? "line-clamp-2" : "truncate",
+          )}
+        >
+          {title}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5">
+      <EntryMark item={item} option={option} />
+      {clock !== null && (
+        <span className="shrink-0 text-xs text-(--entry-quiet) tabular-nums">{clock}</span>
+      )}
+      <span className="min-w-0 flex-1 truncate text-sm">{title}</span>
+    </span>
+  );
+}
+
+/**
+ * The cut of an entry by its room. On the cell it is a quiet line that takes the highlight; in
+ * a grid of hours it stands on its option's wash, the word in the hue's ink. `--entry-quiet` is
+ * the colour of its time.
+ */
+export function entryCut(room: DatabaseCalendarRoom): string {
+  if (room === "week" || room === "day") {
+    return cn(
+      "h-full rounded-md [--entry-quiet:var(--option-ink)] forced-colors:outline",
+      "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)]",
+      // A hairline of the ground between cards that stand side by side or under each other.
+      "ring-1 ring-ground",
+    );
+  }
+  return "h-6 rounded-sm text-fg [--entry-quiet:var(--lf-text-muted)]";
+}
+
+export type CalendarEntryItemProps = {
+  entry: CalendarEntry;
+  room: DatabaseCalendarRoom;
+  className?: string;
+};
+
+/**
+ * One record on its day: chosen as a row is (a click, Cmd, Shift, the arrows), opened with
+ * Enter or a double click, renamed in place (F2), moved to another day with Alt and the arrows
+ * or by carrying it there, and with a menu of its own. „Verschieben auf …“ in that menu opens
+ * its date beside it.
+ */
+export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemProps) {
+  const { item, time } = entry;
+  const scope = useCalendarScope();
+  const { selection, calendar } = scope;
+  const { editing, setEditing, commit, can } = useDatabaseView(PART);
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const option = useMarkOption(item);
+  const own = selection.itemProps(item.id);
+  const chosen = selection.isSelected(item.id);
+  const menu = selection.menuProps(item.id);
+  const renaming = editing === item.id;
+  const rename = () => setEditing(item.id);
+  const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
+  const anchor = useRef<HTMLElement | null>(null);
+  const dating = scope.dating === item.id;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target === event.currentTarget) {
+      if (event.key === "F2" && may(can, "rename", item)) {
+        event.preventDefault();
+        rename();
+        return;
+      }
+      if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        scope.moveByKey(entry, event.key, room);
+        return;
+      }
+    }
+    own.onKeyDown(event);
+  };
+
+  const title = renaming ? (
+    <EditableName
+      value={item.title}
+      editing
+      select="all"
+      label={words.title}
+      lang={item.titleLang}
+      onEditingChange={(next) => {
+        if (!next) setEditing(null);
+      }}
+      onRename={(next) => {
+        commit({ type: "update", ids: [item.id], patch: { title: next } });
+        return undefined;
+      }}
+      className="min-w-0 flex-1"
+    />
+  ) : (
+    <>
+      <UnreadWord unread={unread} id={unreadId} />
+      <span
+        id={titleId}
+        data-slot="database-view-title"
+        lang={titleLangOf(item)}
+        className={cn(unread && "font-medium", !item.title && "opacity-70")}
+      >
+        {item.title || words.untitled}
+      </span>
+    </>
+  );
+
+  const entries = (
+    <ItemMenuEntries id={item.id} onRename={rename}>
+      {calendar.moves ? (
+        <MenuItem icon={Calendar03Icon} onClick={() => scope.setDating(item.id)}>
+          {words.calendar.moveOn}
+        </MenuItem>
+      ) : null}
+    </ItemMenuEntries>
+  );
+
+  return (
+    <>
+      <ContextMenu {...menu}>
+        <ContextMenuTrigger
+          {...own}
+          ref={(node: HTMLElement | null) => {
+            anchor.current = node;
+            own.ref(node);
+          }}
+          onKeyDown={onKeyDown}
+          onTouchStart={(event) => {
+            // The carry's long press lifts the entry: Base UI's own long press would open the
+            // menu beside it (see the board's card).
+            if (!scope.takesTouch(event)) return;
+            event.preventBaseUIHandler();
+            event.stopPropagation();
+          }}
+          role="row"
+          data-slot="database-view-calendar-entry"
+          data-calendar-entry={scope.still ? undefined : item.id}
+          data-room={room}
+          data-selected={chosen ? "" : undefined}
+          data-carried={scope.carried === item.id ? "" : undefined}
+          {...nameProps}
+          render={<div />}
+          className={cn(
+            "group/card relative flex min-w-0 cursor-default touch-manipulation items-stretch select-none [-webkit-touch-callout:none]",
+            optionHue[option?.color ?? "default"],
+            entryCut(room),
+            // Under the pointer the face takes the highlight, laid over it.
+            "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover after:opacity-0 after:transition-opacity after:spring-snap hover:after:opacity-100 data-popup-open:after:opacity-100",
+            "focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+            // Chosen: the tint on the cell, the accent's edge on a wash.
+            room === "week" || room === "day"
+              ? "data-selected:inset-ring-2 data-selected:inset-ring-accent"
+              : listTint,
+            // While a hand carries its copy the entry keeps its place, unseen.
+            "data-carried:opacity-0",
+            className,
+          )}
+        >
+          <div role="gridcell" className="flex min-w-0 flex-1 items-stretch">
+            <EntryFace item={item} time={time} room={room} title={title} />
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>{entries}</ContextMenuContent>
+      </ContextMenu>
+      {calendar.moves && (
+        <Popover
+          open={dating}
+          onOpenChange={(open) => {
+            if (!open) scope.setDating(null);
+          }}
+        >
+          <PopoverContent
+            anchor={anchor}
+            align="start"
+            aria-label={words.calendar.moveOn}
+            className="w-auto gap-2 p-2"
+          >
+            <DateSheet
+              value={item.values[calendar.property.id]}
+              time={calendar.property.type === "date" && calendar.property.time === true}
+              save={(next) =>
+                commit({
+                  type: "update",
+                  ids: [item.id],
+                  patch: { values: { [calendar.property.id]: next } },
+                })
+              }
+              onDone={() => scope.setDating(null)}
+            />
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/**
+ * The title field of a record that is being written on a day or at a time. Enter makes it and
+ * opens the next field in the same place; Escape, or leaving it empty, drops it; leaving it with
+ * a title makes it.
+ */
+export function CalendarDraft({ at, className }: { at: string; className?: string }) {
+  const { create, setDraft, draft, visible } = useDatabaseView(PART);
+  const { calendar } = useCalendarScope();
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const byEnter = useRef(false);
+  const made = useRef(false);
+  const index = draft?.index ?? 0;
+  return (
+    <div
+      // A new field after each record made, so the next title starts empty.
+      key={index}
+      data-slot="database-view-draft"
+      className={cn(
+        "flex h-6 min-w-0 items-center rounded-sm bg-surface px-1.5 text-sm text-fg inset-ring-2 inset-ring-accent",
+        className,
+      )}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDownCapture={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) byEnter.current = true;
+        else if (event.key === "Escape") byEnter.current = false;
+      }}
+    >
+      <EditableName
+        value=""
+        editing
+        select="all"
+        label={words.titlePlaceholder}
+        placeholder={words.titlePlaceholder}
+        onEditingChange={(editing) => {
+          if (editing) return;
+          const next = byEnter.current && made.current;
+          byEnter.current = false;
+          made.current = false;
+          setDraft(next ? { section: CALENDAR_SECTION, index: index + 1, at } : null);
+        }}
+        onRename={(title) => {
+          const ids = visible.map((item) => item.id);
+          create(title, null, ids, ids.length, undefined, undefined, {
+            [calendar.property.id]: at,
+          });
+          made.current = true;
+          return undefined;
+        }}
+        className="w-full min-w-0"
+      />
+    </div>
+  );
+}

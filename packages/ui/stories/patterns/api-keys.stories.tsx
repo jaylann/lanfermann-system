@@ -171,9 +171,7 @@ function Keys({ show = "list" }: { show?: Shown }) {
             <TableHead>Schlüssel</TableHead>
             <TableHead>Erstellt</TableHead>
             <TableHead>Zuletzt verwendet</TableHead>
-            <TableHead>
-              <span className="sr-only">Aktionen</span>
-            </TableHead>
+            <TableHead hideLabel>Aktionen</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

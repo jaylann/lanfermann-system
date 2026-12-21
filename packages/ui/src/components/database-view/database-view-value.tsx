@@ -4,12 +4,24 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { AvatarGroup } from "@/components/avatar-group/avatar-group";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { StatChange } from "@/components/stat/stat";
 import { TickGlyph } from "@/internal/glyphs";
+import { type Band, bandOf, type BandTone } from "@/lib/bands";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import { formatDate, formatDuration, formatMoney, formatNumber, formatPercent } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
-import { isEmpty, optionById, personById, valuesOf } from "./model";
+import { momentOf } from "./calendar/calendar-time";
+import { clockTime } from "./calendar/calendar-words";
+import {
+  changeOf,
+  type DatabaseValueChange,
+  isEmpty,
+  optionById,
+  personById,
+  valuesOf,
+} from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseValue } from "./types";
 
@@ -31,6 +43,24 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
    * stands on a key of its own, where a link inside would be a second stop nested in the first.
    */
   link?: boolean;
+  /**
+   * For a number property with a `change`: the earlier number (the record's value under
+   * `change.from`). With it the change stands after the number, without it the number alone.
+   */
+  earlier?: DatabaseValue;
+  /**
+   * How a banded number says its band: `dot` (the default) or `text` (`DatabaseViewLook`'s
+   * `bands`).
+   */
+  bandLook?: "dot" | "text";
+  /**
+   * `spread`: a number and its change stand at the two ends of the box, which is as wide as
+   * its place: a table's column, where the changes then line up at the column's end. `inline`
+   * (the default): the change right after the number, and left out whole where the place is
+   * too narrow for both. `wrap`: the change goes under the number there instead, for a place
+   * that may grow taller (a record's details).
+   */
+  layout?: "inline" | "spread" | "wrap";
 };
 
 /** An address as it is read: its host without „www.“, „huber-holz.de“. */
@@ -42,7 +72,15 @@ export function hostOf(url: string): string {
   }
 }
 
-/** A number in its property's format: money in euros unless said otherwise, a share as percent. */
+/** The seconds one of a duration property's own unit holds. */
+export function durationUnit(property: Extract<DatabaseProperty, { type: "number" }>): number {
+  return property.unit === "ms" ? 0.001 : 1;
+}
+
+/**
+ * A number in its property's format: money in euros unless said otherwise, a share as percent, a
+ * length of time in its units.
+ */
 export function formatValueNumber(
   property: Extract<DatabaseProperty, { type: "number" }>,
   value: number,
@@ -52,10 +90,83 @@ export function formatValueNumber(
     case "money":
       return formatMoney(value, { locale, currency: property.currency ?? "EUR" });
     case "percent":
-      return formatPercent(value, { locale });
+      // Whole from ten percent on; below, a tenth says what a whole number would round away
+      // („2,7 %“, not „3 %“).
+      return formatPercent(value, { locale, maximumFractionDigits: Math.abs(value) < 0.1 ? 1 : 0 });
+    case "duration":
+      return formatDuration(value * durationUnit(property), { locale });
     default:
       return formatNumber(value, { locale });
   }
+}
+
+/**
+ * A date value as it is written: the day („4. Dez. 2026“), and after a comma its time of day
+ * where it carries one („4. Dez. 2026, 09:30“). What is no date is written as the page's
+ * formatter reads it.
+ */
+export function formatDateValue(value: string, locale: string): string {
+  const moment = momentOf(value);
+  if (!moment) return formatDate(value, { locale });
+  const day = formatDate(moment.day, { locale });
+  return moment.time === null ? day : `${day}, ${clockTime(moment.time, locale)}`;
+}
+
+/**
+ * A change as it is written: a share with its sign („−39,9 %“, a decimal under a hundred
+ * percent), or percentage points („+1,2 Pkt.“; `points` puts the word after the amount). One
+ * that rounds to nothing has no sign.
+ */
+export function formatValueChange(
+  change: Pick<DatabaseValueChange, "amount" | "kind">,
+  locale: string,
+  points: (amount: string) => string,
+): string {
+  if (change.kind === "points") {
+    return points(
+      formatNumber(change.amount, {
+        locale,
+        signDisplay: "exceptZero",
+        maximumFractionDigits: 1,
+      }),
+    );
+  }
+  return formatPercent(change.amount, {
+    locale,
+    signDisplay: "exceptZero",
+    maximumFractionDigits: Math.abs(change.amount) < 1 ? 1 : 0,
+  });
+}
+
+/** A band's tone as the number's colour, and as its dot's. */
+const bandText: Record<BandTone, string> = {
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  neutral: "text-fg-body",
+};
+const bandDot: Record<BandTone, string> = {
+  success: "bg-success-solid",
+  warning: "bg-warning-solid",
+  danger: "bg-danger-solid",
+  neutral: "bg-fg-muted",
+};
+
+/**
+ * The placeholder of a value that is still on its way, about a figure wide and one line of the
+ * cell's text high, so the row is as tall while it waits as when the value has come. It shows
+ * only after a fifth of a second, as a `StatValue`'s does, and breathes.
+ */
+export function DatabaseViewValuePending({ label }: { label: string }) {
+  return (
+    <span
+      data-slot="database-view-value-pending"
+      className="inline-flex w-12 max-w-full text-sm transition-opacity delay-200 spring-snap starting:opacity-0"
+    >
+      <Skeleton className="w-full animate-breathe in-data-[slot=skeleton-group]:animate-none" />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 /** Whether a value draws anything at all: an unticked box and an empty one draw nothing. */
@@ -85,10 +196,13 @@ export function DatabaseViewValue({
   density = "full",
   look,
   link = true,
+  earlier,
+  bandLook = "dot",
+  layout = "inline",
   className,
   ...props
 }: DatabaseViewValueProps) {
-  const { tag } = useLocale();
+  const { tag, messages } = useLocale();
   if (!showsValue(property, value)) return null;
   const shell = (content: ReactNode, extra?: string) => (
     <span
@@ -156,17 +270,71 @@ export function DatabaseViewValue({
     case "date":
       return shell(
         <span className="truncate text-sm text-fg-body tabular-nums">
-          {formatDate(String(value), { locale: tag })}
+          {formatDateValue(String(value), tag)}
         </span>,
       );
-    case "number":
-      return typeof value === "number"
-        ? shell(
-            <span className="truncate text-sm text-fg-body tabular-nums">
-              {formatValueNumber(property, value, tag)}
-            </span>,
-          )
-        : null;
+    case "number": {
+      if (typeof value !== "number") return null;
+      const band: Band | undefined = bandOf(value, property.bands);
+      const tone = band?.tone ?? "neutral";
+      const change = changeOf(property, {
+        [property.id]: value,
+        [property.change?.from ?? ""]: earlier ?? null,
+      });
+      const figure = (
+        <span
+          data-slot="database-view-number"
+          data-band={band ? tone : undefined}
+          className="inline-flex min-w-0 items-center gap-1.5"
+        >
+          {band && bandLook === "dot" && tone !== "neutral" && (
+            <span
+              aria-hidden
+              data-slot="database-view-band"
+              className={cn(
+                "size-1.5 shrink-0 rounded-full forced-colors:bg-[CanvasText]",
+                bandDot[tone],
+              )}
+            />
+          )}
+          <span
+            className={cn(
+              "truncate text-sm tabular-nums",
+              bandLook === "text"
+                ? cn(bandText[tone], band && tone !== "neutral" && "font-medium")
+                : "text-fg-body",
+            )}
+          >
+            {formatValueNumber(property, value, tag)}
+          </span>
+          {/* A colour says nothing to assistive tech: the band's word after the number. */}
+          {band && tone !== "neutral" && (
+            <span className="sr-only">{`, ${band.label ?? messages.bands[tone]}`}</span>
+          )}
+        </span>
+      );
+      if (!change) return shell(figure, layout === "spread" ? "w-full" : undefined);
+      return shell(
+        <>
+          {figure}
+          <StatChange
+            render={<span />}
+            trend={change.trend}
+            tone={change.tone}
+            className="shrink-0 flex-nowrap whitespace-nowrap"
+          >
+            {formatValueChange(change, tag, messages.databaseView.changePoints)}
+          </StatChange>
+        </>,
+        // One line high, and what does not fit goes to a second line that is not shown: where
+        // its place is too narrow for both, the change is left out whole, never cut.
+        cn(
+          "flex-wrap gap-x-2.5 text-sm",
+          layout !== "wrap" && "max-h-[1lh] overflow-hidden",
+          layout === "spread" && "w-full justify-between",
+        ),
+      );
+    }
     case "text":
       return shell(<span className="truncate text-sm text-fg-body">{String(value)}</span>);
     case "url": {

@@ -102,12 +102,24 @@ const german = {
     time: "Zeitpunkt",
     /** The column of a time chart's table, and its announcement, for what is marked on it. */
     markers: "Ereignisse",
+    /** In the place of a value at a moment a time chart knows and has no value for. */
+    quiet: "Kein Wert",
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
     /** What a funnel's rate is measured against, said after it. */
     ratePrevious: "vom Schritt davor",
     rateFirst: "vom ersten Schritt",
+    /** Said for the dash of a funnel's step that is also entered from elsewhere (`rate: false`). */
+    rateNone: "kein Anteil vom Schritt davor",
+    /** The words of a funnel's marked step, shown and said. */
+    marked: "Schwächster Schritt",
+    /** Before the name of a door into a funnel (`FunnelDoors`), for assistive tech. */
+    door: "Eingang",
+    /** The name of the flow the doors join, over it. */
+    joined: "Gemeinsam",
+    /** Before the doors' parts of the joined flow's first step: „davon 390 Website“. */
+    origin: "davon",
     /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
     hintFlows: "Mit den Pfeiltasten dem Fluss folgen, mit der Eingabetaste festhalten.",
     from: "Von",
@@ -290,6 +302,13 @@ const german = {
     hint: (trigger: string) => `Mit ${trigger} einen Wert einfügen.`,
   },
   databaseView: {
+    /** A change in percentage points, after its amount: „+1,2 Pkt.“. */
+    changePoints: (amount: string) => `${amount}\u00a0Pkt.`,
+    /** A column with a change, sorted by it, in its menu. */
+    sortChangeAscending: "Größter Rückgang zuerst",
+    sortChangeDescending: "Größter Anstieg zuerst",
+    /** What a value that is still on its way says to assistive tech. */
+    valuePending: "Wird geladen",
     /** The name of the switch between the views. */
     views: "Ansichten",
     search: "Einträge durchsuchen",
@@ -324,13 +343,14 @@ const german = {
     options: "Ansicht",
     /** The row of „Ansicht“ that lays the view out anew, and its three layouts. */
     layout: "Darstellung",
-    layouts: { list: "Liste", board: "Board", table: "Tabelle" },
+    layouts: { list: "Liste", board: "Board", table: "Tabelle", calendar: "Kalender" },
     groupBy: "Gruppieren nach",
     noGroups: "Nicht gruppieren",
     properties: "Eigenschaften",
     hiddenGroups: "Ausgeblendete Gruppen",
     new: "Neu",
-    newIn: (group: string) => `Neu in „${group}“`,
+    /** The „+“ of a group's head: the page's word for „Neu“ (`newLabel`) where it gave one. */
+    newIn: (group: string, label = "Neu") => `${label} in „${group}“`,
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
@@ -344,6 +364,9 @@ const german = {
     rename: "Umbenennen",
     duplicate: "Duplizieren",
     delete: "Löschen",
+    /** „Duplizieren“ and „Löschen“ where only some of the chosen records take them. */
+    duplicateSome: (count: number, of: number) => `${count} von ${of} duplizieren`,
+    deleteSome: (count: number, of: number) => `${count} von ${of} löschen`,
     choose: "Auswählen",
     moveTo: "Verschieben nach",
     assign: "Zuweisen",
@@ -370,10 +393,17 @@ const german = {
     refused: "Die Änderung konnte nicht gespeichert werden.",
     deleted: (count: number) =>
       count === 1 ? "1 Eintrag gelöscht." : `${count} Einträge gelöscht.`,
+    /** Said after `deleted` where some of the chosen records stay, and stay chosen. */
+    notDeleted: (count: number) =>
+      count === 1
+        ? "1 Eintrag bleibt, er kann nicht gelöscht werden."
+        : `${count} Einträge bleiben, sie können nicht gelöscht werden.`,
     moveHint: "Alt und die Pfeiltasten verschieben den Eintrag.",
     carrying: (count: number) => (count === 1 ? "1 Eintrag" : `${count} Einträge`),
     /** The switch's „+“, the form it opens, the name a new view starts with, the list's foot. */
     newView: "Neue Ansicht",
+    /** The same with several databases: the database the new view is made in. */
+    newViewIn: (database: string) => `Neue Ansicht in „${database}“`,
     /** The field of a view's name, in the new-view form and when it is renamed. */
     viewName: "Name",
     /** The key that makes the view in the new-view form. */
@@ -387,6 +417,61 @@ const german = {
     lastView: "Eine Ansicht bleibt immer.",
     viewCreated: (view: string) => `Ansicht „${view}“ angelegt.`,
     viewDeleted: (view: string) => `Ansicht „${view}“ gelöscht.`,
+    /** A view laid out as a calendar: a month, a week or a day of a date property's values. */
+    calendar: {
+      /** The row of „Ansicht“ that names the date property the calendar stands on. */
+      dateBy: "Datum nach",
+      /** The switch between a month, a week and a day, and its name for assistive tech. */
+      span: "Zeitraum",
+      spans: { month: "Monat", week: "Woche", day: "Tag" },
+      /** The keys beside the period's title: the name of their group, then each key's. */
+      turn: "Im Kalender blättern",
+      previous: {
+        month: "Zum vorherigen Monat",
+        week: "Zur vorherigen Woche",
+        day: "Zum vorherigen Tag",
+      },
+      next: { month: "Zum nächsten Monat", week: "Zur nächsten Woche", day: "Zum nächsten Tag" },
+      today: "Heute",
+      /** A week's number, short before a month's row and after a week's dates, and in full. */
+      week: (week: number) => `KW ${week}`,
+      weekLong: (week: number) => `Kalenderwoche ${week}`,
+      openWeek: (week: number) => `Kalenderwoche ${week} öffnen`,
+      /** A day's number in a month, around the day in full: „Mittwoch, 16. Dezember 2026 öffnen“. */
+      openDay: (day: string) => `${day} öffnen`,
+      /** What a day carries after its name for assistive tech. */
+      entries: (count: number) =>
+        count === 0 ? "keine Einträge" : count === 1 ? "1 Eintrag" : `${count} Einträge`,
+      /** The line under a day's entries that do not fit, and its name. */
+      more: (count: number) => `+${count} weitere`,
+      moreOn: (count: number, day: string) =>
+        count === 1 ? `1 weiterer Eintrag am ${day}` : `${count} weitere Einträge am ${day}`,
+      /**
+       * The key that writes a new record on a day, or at a time of it: „Neu“, or the page's word
+       * for it (`newLabel`, „Neuer Termin am …“).
+       */
+      newOn: (day: string, label = "Neu") => `${label} am ${day}`,
+      newAt: (day: string, time: string, label = "Neu") => `${label} am ${day} um ${time}`,
+      /** The strip over a week's hours for the records that have a day and no time. */
+      allDay: "Ganztägig",
+      /** The key that lists the records the calendar cannot place, and that list's name. */
+      undated: "Ohne Termin",
+      undatedList: "Einträge ohne Termin",
+      /** What a match in the search dock does in a calendar: shows the period its day lies in. */
+      show: "Zeigen",
+      /** The entry of a record's menu that opens its date. */
+      moveOn: "Verschieben auf …",
+      movedTo: (title: string, day: string) => `„${title}“ steht jetzt am ${day}.`,
+      movedToAt: (title: string, day: string, time: string) =>
+        `„${title}“ steht jetzt am ${day} um ${time}.`,
+      /** Why „Kalender“ cannot be chosen, under the layout. */
+      noDate: "Die Einträge haben kein Datum.",
+      /** In today's cell while the calendar holds nothing. */
+      emptyHint: "Ein Klick auf einen Tag legt einen Eintrag an.",
+      /** Under the calendar of a date with a time: the field's name, and the key that closes. */
+      time: "Uhrzeit",
+      done: "Fertig",
+    },
   },
   cta: {
     send: "Nachricht senden",
@@ -556,6 +641,21 @@ const german = {
     optional: "optional",
     default: "Standard:",
   },
+  bands: {
+    /** What a band's tone means where the page gave it no word, for assistive tech. */
+    success: "Gut",
+    warning: "Mittel",
+    danger: "Schlecht",
+  },
+  scoreRing: {
+    /** In the ring of a score that was not measured, and what assistive tech hears there. */
+    none: "n/a",
+    notMeasured: "Nicht gemessen",
+  },
+  masked: {
+    /** What assistive tech hears in the place of a value that is masked (a privacy mode). */
+    hidden: "Ausgeblendet",
+  },
   stat: {
     /** Which way a change went, for assistive tech. */
     up: "Gestiegen",
@@ -563,6 +663,14 @@ const german = {
     flat: "Unverändert",
     /** What a figure that is still on its way says to assistive tech. */
     loading: "Wird geladen",
+  },
+  writtenSummary: {
+    /** A run in progress. */
+    writing: "Wird geschrieben",
+    /** Who wrote the text, in its foot. */
+    writtenBy: (name: string) => `Geschrieben von ${name}`,
+    /** The text is older than the numbers it speaks of. */
+    stale: "Vor den neuesten Zahlen",
   },
   steps: {
     /** Where a step stands, for assistive tech. */
@@ -801,11 +909,17 @@ export const en: Messages = {
     running: "Running total",
     time: "Time",
     markers: "Events",
+    quiet: "No value",
     category: "Category",
     step: "Step",
     row: "Row",
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
+    rateNone: "not a share of the previous step",
+    marked: "Weakest step",
+    door: "Entry",
+    joined: "Combined",
+    origin: "of which",
     hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
     from: "From",
     to: "To",
@@ -952,6 +1066,10 @@ export const en: Messages = {
     hint: (trigger) => `Type ${trigger} to insert a value.`,
   },
   databaseView: {
+    changePoints: (amount) => `${amount}\u00a0pts`,
+    sortChangeAscending: "Biggest drop first",
+    sortChangeDescending: "Biggest rise first",
+    valuePending: "Loading",
     views: "Views",
     search: "Search entries",
     searchPlaceholder: "Search",
@@ -978,13 +1096,13 @@ export const en: Messages = {
     actions: "Actions",
     options: "View",
     layout: "Layout",
-    layouts: { list: "List", board: "Board", table: "Table" },
+    layouts: { list: "List", board: "Board", table: "Table", calendar: "Calendar" },
     groupBy: "Group by",
     noGroups: "No grouping",
     properties: "Properties",
     hiddenGroups: "Hidden groups",
     new: "New",
-    newIn: (group) => `New in “${group}”`,
+    newIn: (group, label = "New") => `${label} in “${group}”`,
     titlePlaceholder: "Enter a title",
     untitled: "Untitled",
     noValue: "Not set",
@@ -996,6 +1114,8 @@ export const en: Messages = {
     rename: "Rename",
     duplicate: "Duplicate",
     delete: "Delete",
+    duplicateSome: (count, of) => `Duplicate ${count} of ${of}`,
+    deleteSome: (count, of) => `Delete ${count} of ${of}`,
     choose: "Select",
     moveTo: "Move to",
     assign: "Assign",
@@ -1020,9 +1140,14 @@ export const en: Messages = {
     cancelled: (title) => `Not moved. “${title}” is back in its place.`,
     refused: "The change could not be saved.",
     deleted: (count) => (count === 1 ? "1 entry deleted." : `${count} entries deleted.`),
+    notDeleted: (count) =>
+      count === 1
+        ? "1 entry stays: it cannot be deleted."
+        : `${count} entries stay: they cannot be deleted.`,
     moveHint: "Alt and the arrow keys move the entry.",
     carrying: (count) => (count === 1 ? "1 entry" : `${count} entries`),
     newView: "New view",
+    newViewIn: (database) => `New view in “${database}”`,
     viewName: "Name",
     createView: "Create",
     renameView: "Rename view",
@@ -1031,6 +1156,37 @@ export const en: Messages = {
     lastView: "One view always stays.",
     viewCreated: (view) => `View “${view}” created.`,
     viewDeleted: (view) => `View “${view}” deleted.`,
+    calendar: {
+      dateBy: "Date by",
+      span: "Period",
+      spans: { month: "Month", week: "Week", day: "Day" },
+      turn: "Move through the calendar",
+      previous: { month: "Previous month", week: "Previous week", day: "Previous day" },
+      next: { month: "Next month", week: "Next week", day: "Next day" },
+      today: "Today",
+      week: (week) => `W${week}`,
+      weekLong: (week) => `Week ${week}`,
+      openWeek: (week) => `Open week ${week}`,
+      openDay: (day) => `Open ${day}`,
+      entries: (count) =>
+        count === 0 ? "no entries" : count === 1 ? "1 entry" : `${count} entries`,
+      more: (count) => `+${count} more`,
+      moreOn: (count, day) =>
+        count === 1 ? `1 more entry on ${day}` : `${count} more entries on ${day}`,
+      newOn: (day, label = "New") => `${label} on ${day}`,
+      newAt: (day, time, label = "New") => `${label} on ${day} at ${time}`,
+      allDay: "All day",
+      undated: "No date",
+      undatedList: "Entries without a date",
+      show: "Show",
+      moveOn: "Move to …",
+      movedTo: (title, day) => `“${title}” is now on ${day}.`,
+      movedToAt: (title, day, time) => `“${title}” is now on ${day} at ${time}.`,
+      noDate: "The entries have no date.",
+      emptyHint: "Click a day to create an entry.",
+      time: "Time",
+      done: "Done",
+    },
   },
   cta: {
     send: "Send message",
@@ -1172,11 +1328,28 @@ export const en: Messages = {
     optional: "optional",
     default: "Default:",
   },
+  bands: {
+    success: "Good",
+    warning: "Fair",
+    danger: "Poor",
+  },
+  scoreRing: {
+    none: "n/a",
+    notMeasured: "Not measured",
+  },
+  masked: {
+    hidden: "Hidden",
+  },
   stat: {
     up: "Up",
     down: "Down",
     flat: "Unchanged",
     loading: "Loading",
+  },
+  writtenSummary: {
+    writing: "Writing",
+    writtenBy: (name: string) => `Written by ${name}`,
+    stale: "Before the latest numbers",
   },
   steps: {
     done: "Done",

@@ -1,0 +1,95 @@
+/*
+ * The glyphs that stand for a value that is not shown (`MaskedGlyphs`, a masked
+ * `RollingNumber`): made-up letters, so the row reads as something written that cannot be read.
+ *
+ * A glyph takes the place of a digit. Its box is as wide as the text's own zero (written
+ * unseen, the tabular one) and one line tall; the shape is as tall as the text's capitals and
+ * stands on its baseline, since an empty inline block sits on the baseline by itself and no
+ * font's metrics are guessed. The shapes are drawn here (eight of them, strokes with square
+ * ends on a grid of six by eight) and laid over the text colour as masks, so they take the
+ * colour, the size and the ground of the text. `--masked-glyph-width` is a shape's width in
+ * the text's `em`.
+ *
+ * A box can hold several glyphs one above the other (`--reel`), its own last and in its place:
+ * a `RollingNumber` rolls through them (`rolling-number.css`).
+ */
+@layer components {
+  [data-slot="masked-glyph"] {
+    display: inline-grid;
+    grid-template-columns: 1fr;
+    height: 1lh;
+    /* `clip`, not `hidden`: a box that scrolls would sit on its bottom edge, not its baseline. */
+    overflow: clip;
+    /* The tabular zero everywhere, so the glyphs of a name and of an amount stand as far apart. */
+    font-variant-numeric: tabular-nums;
+
+    &::before {
+      grid-area: 1 / 1;
+      visibility: hidden;
+      content: "0";
+    }
+  }
+
+  [data-slot="masked-glyph-reel"] {
+    display: block;
+    grid-area: 1 / 1;
+    /* The last of its glyphs is the one in the box. */
+    translate: 0 calc((1 - var(--reel, 1)) * 1lh);
+
+    > span {
+      display: block;
+      height: 1lh;
+      text-align: center;
+
+      &::before {
+        display: inline-block;
+        width: var(--masked-glyph-width, 0.46em);
+        height: 1cap;
+        background-color: currentColor;
+        mask: var(--masked-shape) center / 100% 100% no-repeat;
+        content: "";
+
+        /* A background is dropped in forced colours: the shape is the text's system colour. */
+        @media (forced-colors: active) {
+          background-color: CanvasText;
+          forced-color-adjust: none;
+        }
+      }
+    }
+
+    [data-shape="0"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M0.7,0.7H5.3V7.3M5.3,4H1.7' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="1"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M5.3,0.7H0.7V4H5.3V7.3H0.7' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="2"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M5.3,7.3V0.7H0.7V4H5.3' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="3"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M0.7,0.7H5.3V7.3' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="4"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M0.7,0.7V7.3H5.3M3,4H5.3' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="5"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M5.3,0.7V7.3H0.7' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="6"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M0.7,0.7V7.3H5.3V3' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+    [data-shape="7"] {
+      --masked-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 8' preserveAspectRatio='none'%3E%3Cpath d='M0.7,0.7H5.3M3,0.7V7.3H5.3' fill='none' stroke='black' stroke-width='1.15' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    }
+  }
+
+  /* What a `Masked` holds and its glyphs change places in a short fade, not a flicker. */
+  [data-slot="masked"] {
+    transition: opacity var(--transition-duration-spring-snap) var(--ease-spring-snap);
+
+    &[data-swapping] {
+      opacity: 0;
+      transition: none;
+    }
+  }
+}

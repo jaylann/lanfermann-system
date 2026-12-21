@@ -22,7 +22,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import {
   AppShell,
@@ -131,8 +131,10 @@ type EntriesProps = Partial<SidebarProps> & {
   start?: Page;
   /** The subpage of that page that is being worked on, if any. */
   subpage?: string;
-  /** Whether the last group folds. */
+  /** Whether the groups with a name fold under it. */
   folds?: boolean;
+  /** With `folds`: „Verwaltung“ is folded at first, as a reader left it. */
+  folded?: boolean;
   /** Whether the menu beside the sidebar is open at first, so it shows in a still picture. */
   moreOpen?: boolean;
   /** The product's mark in the header, in place of the workspace's menu. */
@@ -207,6 +209,7 @@ function Entries({
   start = "angebote",
   subpage,
   folds = false,
+  folded = false,
   moreOpen = false,
   brand = false,
   brandMenu = false,
@@ -303,7 +306,7 @@ function Entries({
           <SidebarItem icon={Home01Icon} {...item("uebersicht")} />
           <SidebarItem icon={InboxIcon} detail="3" {...item("posteingang")} />
         </SidebarGroup>
-        <SidebarGroup title="Arbeit">
+        <SidebarGroup title="Arbeit" collapsible={folds}>
           <SidebarItem icon={NoteEditIcon} iconMotion="tilt" detail="12" {...item("angebote")} />
           <SidebarItem icon={Invoice01Icon} iconMotion="tilt" {...item("rechnungen")} />
           <SidebarItem icon={UserMultipleIcon} {...item("kunden")} />
@@ -332,7 +335,7 @@ function Entries({
             Mehr
           </SidebarMenu>
         </SidebarGroup>
-        <SidebarGroup title="Verwaltung" collapsible={folds}>
+        <SidebarGroup title="Verwaltung" collapsible={folds} defaultOpen={!folded}>
           <SidebarItem icon={Analytics01Icon} {...item("auswertung")} />
           <SidebarItem icon={Settings01Icon} iconMotion="turn" {...item("einstellungen")} />
         </SidebarGroup>
@@ -509,14 +512,114 @@ export const Hidden: Story = {
   ),
 };
 
-/** A group that folds under its name. The tint goes with the entry it stands on. */
+const ARBEIT = 'button[data-slot="sidebar-group-title"]:has-text("Arbeit")';
+const VERWALTUNG = 'button[data-slot="sidebar-group-title"]:has-text("Verwaltung")';
+
+/**
+ * Groups that fold under their name. Point at a name: the chevron comes out at its end; press
+ * the name and the entries fold away, press it again and they come back. The tint goes with the
+ * entry it stands on.
+ */
 export const Folding: Story = {
   parameters: {
     visual: {
-      motion: [{ name: "fold", click: 'button[data-slot="sidebar-group-title"]', frames: 8 }],
+      target: ARBEIT,
+      motion: [
+        { name: "reveal", hover: ARBEIT, frames: 6 },
+        { name: "fold", click: VERWALTUNG, frames: 8 },
+      ],
     },
   },
   render: (args) => <Entries {...args} start="auswertung" folds />,
+};
+
+/**
+ * „Verwaltung“ folded, as the reader left it, over the page being read: its name stays in the
+ * text colour, so the part of the app one is in can still be told. Collapse the sidebar with
+ * the button in the bar: on the rail every group shows its symbols, and „Verwaltung“ folds again
+ * when the sidebar comes back.
+ */
+export const Folded: Story = {
+  parameters: { visual: { ...shell, target: VERWALTUNG } },
+  render: (args) => (
+    <AppShell>
+      <Entries {...args} start="auswertung" folds folded />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** The same on the rail: the folded group shows its symbols, and the tint stands on its page. */
+export const FoldedRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} start="auswertung" folds folded />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** What a folded group tells its app, kept across runs of the test below. */
+const foldChanges = fn();
+
+/**
+ * As a test: the rail opens a folded group without telling the app, which keeps it folded, and
+ * the group folds again when the sidebar comes back. A press on its name opens it and says so.
+ */
+export const FoldingOnTheRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell>
+      <Sidebar {...args}>
+        <SidebarContent>
+          <SidebarGroup
+            title="Verwaltung"
+            collapsible
+            defaultOpen={false}
+            onOpenChange={foldChanges}
+          >
+            <SidebarItem icon={Analytics01Icon} href="#auswertung" current>
+              Auswertung
+            </SidebarItem>
+            <SidebarItem icon={Settings01Icon} href="#einstellungen">
+              Einstellungen
+            </SidebarItem>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    foldChanges.mockClear();
+    const name = canvas.getByRole("button", { name: "Verwaltung" });
+    const trigger = canvas.getByRole("button", { name: "Seitenleiste" });
+
+    await step("folded, its pages are out of reach", async () => {
+      await expect(name).toHaveAttribute("aria-expanded", "false");
+      await expect(canvas.queryByRole("link", { name: "Auswertung" })).toBeNull();
+    });
+
+    await step("on the rail it shows its symbols, and tells the app nothing", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(canvas.getByRole("link", { name: "Auswertung" })).toBeVisible());
+      await expect(foldChanges).not.toHaveBeenCalled();
+    });
+
+    await step("back from the rail it is folded again", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(name).toHaveAttribute("aria-expanded", "false"));
+      await expect(foldChanges).not.toHaveBeenCalled();
+    });
+
+    await step("a press on its name opens it and says so", async () => {
+      await userEvent.click(name);
+      await expect(name).toHaveAttribute("aria-expanded", "true");
+      await expect(foldChanges).toHaveBeenCalledTimes(1);
+      await expect(foldChanges).toHaveBeenCalledWith(true);
+    });
+  },
 };
 
 /**
@@ -766,6 +869,147 @@ export const BrandMenuNames: Story = {
     await waitFor(() => expect(named()).toBeNull());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  },
+};
+
+/**
+ * The workspace's switcher and the person's row of an app, each named by what it shows and a
+ * word after it for assistive tech alone (`srSuffix`): „NeatPass (Arbeitsbereich)“, „Dev Login
+ * (Konto)“. Their avatars are not read.
+ */
+function NamedTriggers(props: Partial<SidebarProps>) {
+  return (
+    <Sidebar aria-label="Hauptnavigation" {...props}>
+      <SidebarHeader>
+        <Menu>
+          <MenuTrigger
+            render={
+              <SidebarButton
+                menu
+                media={<Avatar size="sm" shape="square" name="NeatPass" />}
+                srSuffix="Arbeitsbereich"
+                className="font-medium text-fg"
+              />
+            }
+          >
+            NeatPass
+          </MenuTrigger>
+          <MenuContent side="bottom" align="start" className="min-w-56">
+            <MenuRadioGroup defaultValue="neatpass">
+              <MenuRadioItem value="lanfermann">Lanfermann</MenuRadioItem>
+              <MenuRadioItem value="neatpass">NeatPass</MenuRadioItem>
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarItem icon={Home01Icon} href="#uebersicht" current>
+            {pages.uebersicht}
+          </SidebarItem>
+          <SidebarItem icon={InboxIcon} href="#posteingang" detail="3">
+            {pages.posteingang}
+          </SidebarItem>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <Menu>
+          <MenuTrigger
+            render={
+              <SidebarButton menu media={<Avatar size="sm" name="Dev Login" />} srSuffix="Konto" />
+            }
+          >
+            Dev Login
+          </MenuTrigger>
+          <MenuContent side="top" className="min-w-56">
+            <MenuItem>
+              <Icon icon={Logout01Icon} size={16} className="text-fg-muted" />
+              Abmelden
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
+
+/**
+ * axe's check that a control's name holds its visible text („label in name“) is still
+ * experimental and off by default; these stories turn it on. A story's `rules` replace the
+ * preview's, so its two entries are repeated here.
+ */
+const labelInName = {
+  a11y: {
+    config: {
+      rules: [
+        {
+          id: "aria-hidden-focus",
+          selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+        },
+        {
+          id: "aria-command-name",
+          selector:
+            '[role="link"]:not([data-base-ui-focus-guard]), [role="button"]:not([data-base-ui-focus-guard]), [role="menuitem"]:not([data-base-ui-focus-guard])',
+        },
+        { id: "label-content-name-mismatch", enabled: true },
+      ],
+    },
+  },
+};
+
+/** The two names, as assistive tech computes them: the text first, the word after it. */
+const triggerNames = ["NeatPass (Arbeitsbereich)", "Dev Login (Konto)"] as const;
+
+/**
+ * As a test: the workspace's switcher and the person's row are named „NeatPass
+ * (Arbeitsbereich)“ and „Dev Login (Konto)“, by their text and not by an `aria-label`, and the
+ * initials on their avatars are seen but not read.
+ */
+export const TriggerNames: Story = {
+  parameters: { visual: shell, ...labelInName },
+  render: (args) => (
+    <AppShell>
+      <NamedTriggers {...args} />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas }) => {
+    for (const name of triggerNames) {
+      const trigger = canvas.getByRole("button", { name });
+      await expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+      await expect(trigger).not.toHaveAttribute("aria-label");
+    }
+    await expect(canvas.getByText("DL")).toBeVisible();
+    await expect(canvas.getByText("N")).toBeVisible();
+    await expect(canvas.getByText("(Konto)", { exact: false })).toHaveClass("sr-only");
+  },
+};
+
+/**
+ * On the rail, as a test: the two keep their names, and each one's tooltip shows the name alone,
+ * without the word that only assistive tech hears.
+ */
+export const TriggerNamesRail: Story = {
+  parameters: { visual: shell, ...labelInName },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <NamedTriggers {...args} />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const named = () => document.querySelector('[data-slot="tooltip-content"]');
+    // The keyboard first, so a focus shows the tooltip as it does for a reader who tabs.
+    await userEvent.tab();
+    for (const [name, shown] of [
+      [triggerNames[0], "NeatPass"],
+      [triggerNames[1], "Dev Login"],
+    ] as const) {
+      const trigger = canvas.getByRole("button", { name });
+      await expect(trigger).not.toHaveAttribute("aria-label");
+      trigger.focus();
+      await waitFor(() => expect(named()?.textContent).toBe(shown), { timeout: 3000 });
+    }
   },
 };
 

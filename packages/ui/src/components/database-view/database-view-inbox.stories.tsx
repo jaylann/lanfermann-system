@@ -229,7 +229,7 @@ function Inbox({
       </DatabaseViewToolbar>
       <DatabaseViewContent />
       {docked ? (
-        <DockStack position="sticky">
+        <DockStack>
           <DatabaseViewSearchDock />
           <DatabaseViewSelectionBar />
         </DockStack>

@@ -129,6 +129,48 @@ export function formatPercent(share: number, { locale, ...options }: FormatOptio
   return numberFormatter(locale, { style: "percent", ...options }).format(share);
 }
 
+/** One step of a span's units: how many seconds it holds, and its symbol. */
+const durationUnits = [
+  { seconds: 86_400, symbol: "d" },
+  { seconds: 3600, symbol: "h" },
+  { seconds: 60, symbol: "min" },
+  { seconds: 1, symbol: "s" },
+] as const;
+
+/**
+ * A span of seconds as it is read, short, in its two largest units: „850 ms“, „2,4 s“, „42 s“,
+ * „12 min 34 s“, „1 h 5 min“, „2 d 4 h“. For how long something took (a run, a build, a call);
+ * a position in a recording is a `formatClock`. A unit that is zero is left out („12 min“), and
+ * the span is rounded to its smaller unit first, so 59,6 minutes are „1 h“ and never
+ * „59 min 60 s“. Under ten seconds a tenth is kept, under one the milliseconds. The symbols
+ * are the international ones, the same in every language; only the decimal mark follows
+ * `locale`. Each number keeps its symbol on its line (a no-break space). A span below zero, or
+ * one that is no finite number, is „0 s“.
+ */
+export function formatDuration(
+  seconds: number,
+  { locale }: { locale?: Intl.LocalesArgument } = {},
+): string {
+  const span = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const write = (amount: number, symbol: string, digits = 0) =>
+    `${numberFormatter(locale, { maximumFractionDigits: digits }).format(amount)}\u00a0${symbol}`;
+  if (span === 0) return write(0, "s");
+  if (span < 0.9995) return write(Math.round(span * 1000), "ms");
+  if (span < 9.95) return write(span, "s", 1);
+  // The larger of the two units it is written in, and the one below it, which it is rounded to.
+  const top = durationUnits.findIndex((unit, index) => {
+    const below = durationUnits[index + 1]?.seconds ?? 1;
+    return Math.round(span / below) * below >= unit.seconds;
+  });
+  const large = durationUnits[top === -1 ? durationUnits.length - 1 : top]!;
+  const small = durationUnits[durationUnits.indexOf(large) + 1];
+  if (!small) return write(Math.round(span), large.symbol);
+  const rounded = Math.round(span / small.seconds) * small.seconds;
+  const rest = (rounded % large.seconds) / small.seconds;
+  const first = write(Math.floor(rounded / large.seconds), large.symbol);
+  return rest === 0 ? first : `${first} ${write(rest, small.symbol)}`;
+}
+
 /**
  * A span of milliseconds as a clock reads it, without a unit: „0:42“, „12:05“, „1:02:03“. For a
  * position and a length side by side, as a player writes its time („0:42 / 3:10“). The seconds

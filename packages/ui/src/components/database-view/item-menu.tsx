@@ -20,6 +20,7 @@ import {
 } from "@/components/menu/menu";
 import { useLocale } from "@/locale/locale";
 
+import { may, takenBy } from "./abilities";
 import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
 import { holdsSeveral, NO_VALUE, placeAt, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
@@ -29,21 +30,34 @@ import { actionTargets, RowActionEntries } from "./row-actions";
  * What a record's menu does: the ⋯ key's, the right click's and the long press's are one list.
  * A menu on a chosen record acts on everything chosen in sight (`useSelection` chooses a record alone
  * as its menu opens on it), so „Status“ and „Löschen“ apply to all of them, as in a file manager.
+ * Where the page tests a record before it is deleted or duplicated (`can`), only the targets it
+ * takes are acted on (`deletable`, `duplicable`); the others stay, and stay chosen.
  */
 export function useItemActions(id: string) {
   const state = useDatabaseView("ItemMenu");
-  const { selected, items, visible, commit, sections, groupProperty, announce } = state;
+  const { selected, items, visible, commit, sections, groupProperty, announce, can } = state;
   const { messages } = useLocale();
+  const words = messages.databaseView;
   const targets = actionTargets(id, selected, visible);
+  const deletable = takenBy(can, "delete", targets, items);
+  const duplicable = takenBy(can, "duplicate", targets, items);
   return {
     targets,
+    deletable,
+    duplicable,
     remove: () => {
-      commit({ type: "delete", ids: targets });
-      state.setSelected([...selected].filter((other) => !targets.includes(other)));
-      announce(messages.databaseView.deleted(targets.length));
+      if (deletable.length === 0) return;
+      commit({ type: "delete", ids: deletable });
+      state.setSelected([...selected].filter((other) => !deletable.includes(other)));
+      const kept = targets.length - deletable.length;
+      announce(
+        kept > 0
+          ? `${words.deleted(deletable.length)} ${words.notDeleted(kept)}`
+          : words.deleted(deletable.length),
+      );
     },
     duplicate: () => {
-      for (const target of targets) {
+      for (const target of duplicable) {
         const item = items.find((entry) => entry.id === target);
         if (!item) continue;
         const section = sections.find((entry) => entry.items.some((other) => other.id === target));
@@ -87,13 +101,15 @@ export type ItemMenuEntriesProps = {
   id: string;
   /** Begins changing the record's title in place. */
   onRename: () => void;
+  /** Entries of the layout's own, after the view's and before „Löschen“: a calendar's move. */
+  children?: ReactNode;
 };
 
 /**
  * The rows of a record's menu: first the page's (its row actions, then `itemMenu`), then the
  * view's own: open, rename, its group, duplicate, delete.
  */
-export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
+export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps) {
   const { open, groupProperty, items, look, commit, can, rowActions, itemMenu } =
     useDatabaseView("ItemMenu");
   const { messages } = useLocale();
@@ -115,8 +131,13 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
   const pageActions = item ? rowActions(item) : [];
   const pageEntries = itemMenu?.(actions.targets);
   const fromPage = pageActions.length > 0 || holdsEntries(pageEntries);
-  const ownAbove =
-    (open !== null && single) || (single && can.rename) || groupChoices.length > 0 || can.duplicate;
+  const renames = single && may(can, "rename", item);
+  const duplicates = actions.duplicable.length > 0;
+  const deletes = actions.deletable.length > 0;
+  // Of several chosen, where only some take it: how many of how many.
+  const some = (count: number, all: string, part: (count: number, of: number) => string) =>
+    count === actions.targets.length ? all : part(count, actions.targets.length);
+  const ownAbove = (open !== null && single) || renames || groupChoices.length > 0 || duplicates;
   return (
     <>
       <RowActionEntries actions={pageActions} targets={actions.targets} />
@@ -127,7 +148,7 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
           {words.open}
         </MenuItem>
       )}
-      {single && can.rename && (
+      {renames && (
         <MenuItem icon={PencilEdit02Icon} onClick={onRename}>
           {words.rename}
         </MenuItem>
@@ -177,16 +198,17 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
           </MenuSubContent>
         </MenuSub>
       )}
-      {can.duplicate && (
+      {duplicates && (
         <MenuItem icon={Copy01Icon} onClick={actions.duplicate}>
-          {words.duplicate}
+          {some(actions.duplicable.length, words.duplicate, words.duplicateSome)}
         </MenuItem>
       )}
-      {can.delete && (
+      {children}
+      {deletes && (
         <>
-          {(fromPage || ownAbove) && <MenuSeparator />}
+          {(fromPage || ownAbove || holdsEntries(children)) && <MenuSeparator />}
           <MenuItem remove onClick={actions.remove}>
-            {words.delete}
+            {some(actions.deletable.length, words.delete, words.deleteSome)}
           </MenuItem>
         </>
       )}

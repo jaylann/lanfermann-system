@@ -10,7 +10,8 @@ import {
 } from "react";
 
 import { stackLift, toastColumnLeft, useToasterLift } from "@/components/toast/toaster-lift";
-import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
+import { dockPlace, dockPlaces, type DockPosition, dockRoom } from "@/internal/dock";
+import { useDockColumn, useDockPosition } from "@/internal/dock-column";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
@@ -49,7 +50,11 @@ function measureStack(column: HTMLElement): number {
 }
 
 export type DockStackProps = Omit<ComponentProps<"div">, "children"> & {
-  /** Where the stack stands, as an `ActionBar` does on its own (`fixed`, `sticky`, `absolute`). */
+  /**
+   * Where the stack stands, as an `ActionBar` does on its own (`fixed`, `column`, `sticky`,
+   * `absolute`): `fixed` by default, and `column` inside a `DatabaseView`, at the window's foot
+   * across the view, where no change of its records moves it.
+   */
   position?: DockPosition;
   /** The parts, from the top down: a `SearchDock`, then an `ActionBar`. */
   children: ReactNode;
@@ -65,13 +70,16 @@ export type DockStackProps = Omit<ComponentProps<"div">, "children"> & {
  * Put the parts inside from the top down. They leave their own `position` to the stack.
  */
 export function DockStack({
-  position = "fixed",
+  position: positionProp,
   className,
   children,
   ref,
   ...props
 }: DockStackProps) {
+  const position = useDockPosition(positionProp);
   const column = useRef<HTMLDivElement>(null);
+  const room = useRef<HTMLDivElement>(null);
+  const away = useDockColumn(column, room, position === "column");
 
   // The bar's place, measured, so a part above it knows how far to come down while the bar is
   // gone. The bar has no part that grows (`Grow`), so a size observer is safe here.
@@ -94,18 +102,24 @@ export function DockStack({
   useToasterLift(column, true, measureStack);
 
   return (
-    <div
-      ref={mergeRefs(column, ref)}
-      data-slot="dock-stack"
-      className={cn(
-        dockPlace,
-        dockPlaces[position],
-        "group/dock-stack flex-col items-center gap-3",
-        className,
+    <>
+      <div
+        ref={mergeRefs(column, ref)}
+        data-slot="dock-stack"
+        data-dock-away={position === "column" && away ? "" : undefined}
+        className={cn(
+          dockPlace,
+          dockPlaces[position],
+          "group/dock-stack flex-col items-center gap-3",
+          className,
+        )}
+        {...props}
+      >
+        <DockStackContext value={true}>{children}</DockStackContext>
+      </div>
+      {position === "column" && (
+        <div ref={room} aria-hidden data-slot="dock-stack-room" className={dockRoom} />
       )}
-      {...props}
-    >
-      <DockStackContext value={true}>{children}</DockStackContext>
-    </div>
+    </>
   );
 }

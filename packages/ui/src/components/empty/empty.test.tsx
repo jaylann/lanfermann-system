@@ -1,11 +1,81 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EmptyMedia } from "./empty";
+import { Empty, EmptyActions, EmptyCard, EmptyMedia } from "./empty";
 
-/** The classes of the media's element, as written (the markup escapes `&`). */
+/** The classes of the first element with a class, as written (the markup escapes `&`). */
 const classesOf = (html: string) =>
   /class="([^"]*)"/.exec(html)?.[1]?.replaceAll("&amp;", "&").split(" ") ?? [];
+
+/** The classes of the `Empty` in some markup, wherever it stands in it. */
+const emptyClassesOf = (html: string) =>
+  /data-slot="empty"[^>]*class="([^"]*)"/.exec(html)?.[1]?.replaceAll("&amp;", "&").split(" ") ??
+  [];
+
+/** What sets an empty state's measure, and what widens it while it holds a first step. */
+const measure = "max-w-(--empty-measure)";
+const narrow = "[--empty-measure:24rem]";
+const widened = "has-data-[slot=empty-actions]:[--empty-measure:36rem]";
+
+describe("an empty state", () => {
+  it("stands in the middle of a flex column's free room when it is the size of a page", () => {
+    const classes = classesOf(renderToStaticMarkup(<Empty />));
+    expect(classes).toContain("m-auto");
+    expect(classes).not.toContain("mx-auto");
+  });
+
+  it("is only centred across when it is inline", () => {
+    const classes = classesOf(renderToStaticMarkup(<Empty size="inline" />));
+    expect(classes).toContain("mx-auto");
+    expect(classes).not.toContain("m-auto");
+  });
+
+  it("keeps its lines to 24rem and widens them to 36rem with a first step, at either size", () => {
+    for (const size of ["page", "inline"] as const) {
+      const classes = classesOf(renderToStaticMarkup(<Empty size={size} />));
+      expect(classes, size).toEqual(expect.arrayContaining([measure, narrow, widened]));
+      expect(classes, size).not.toContain("max-w-sm");
+    }
+  });
+
+  it("takes a measure of the caller's in place of its own, with a step or without", () => {
+    const classes = classesOf(
+      renderToStaticMarkup(
+        <Empty className="max-w-md">
+          <EmptyActions />
+        </Empty>,
+      ),
+    );
+    expect(classes).toContain("max-w-md");
+    expect(classes).not.toContain(measure);
+  });
+
+  it("keeps a caller's vertical margin beside its own centring", () => {
+    const classes = classesOf(renderToStaticMarkup(<Empty className="my-0" />));
+    expect(classes).toEqual(expect.arrayContaining(["m-auto", "my-0"]));
+  });
+});
+
+describe("an empty state's first step", () => {
+  it("spans the measure, so a block in it can fill the widened lines, and centres its keys", () => {
+    const classes = classesOf(renderToStaticMarkup(<EmptyActions />));
+    expect(classes).toEqual(expect.arrayContaining(["self-stretch", "justify-center"]));
+  });
+});
+
+describe("an empty state on a card", () => {
+  it("widens as every empty state does, with no rule of its own, its lines clear of the edges", () => {
+    const html = renderToStaticMarkup(
+      <EmptyCard>
+        <EmptyActions />
+      </EmptyCard>,
+    );
+    const classes = emptyClassesOf(html);
+    expect(html).toContain('data-size="inline"');
+    expect(classes).toEqual(expect.arrayContaining(["px-5", measure, narrow, widened]));
+    expect(classes).not.toContain("has-data-[slot=empty-actions]:max-w-xl");
+  });
+});
 
 describe("an empty state's symbol", () => {
   it("stands on the tile's plate by default", () => {

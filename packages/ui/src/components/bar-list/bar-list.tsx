@@ -10,8 +10,11 @@ import {
 } from "react";
 
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
+import { useMasked } from "@/components/masked/mask-context";
+import { maskUnit } from "@/components/masked/mask-unit";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { forcedWash } from "@/internal/chart/forced-colors";
-import { chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
+import { axisFormat, chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
 import { useLive } from "@/internal/presence";
 import { useReducedMotion } from "@/internal/reduced-motion";
 import { renderAs } from "@/internal/render-as";
@@ -69,6 +72,13 @@ export type BarListProps = Omit<ComponentProps<"ul">, "children"> & {
    * (the default, Justin 2026-11-20). Off under reduced motion.
    */
   drawIn?: boolean;
+  /**
+   * Whether the numbers are hidden: glyphs stand in their place and assistive tech hears
+   * „Ausgeblendet“, while the bars keep their lengths. So the shape still says how the rows
+   * compare, and nothing says how large they are. Left out, it follows the nearest
+   * `MaskProvider`.
+   */
+  masked?: boolean;
 };
 
 /**
@@ -91,11 +101,13 @@ export function BarList({
   tone = "neutral",
   variant: bar = "wash",
   drawIn = true,
+  masked: maskedProp,
   className,
   ref,
   ...props
 }: BarListProps) {
-  const { tag } = useLocale();
+  const { tag, messages } = useLocale();
+  const masked = useMasked(maskedProp);
   const live = useLive();
   const still = useReducedMotion();
   const list = useRef<HTMLUListElement>(null);
@@ -114,16 +126,24 @@ export function BarList({
 
   // A row that changes place glides there: measured before and after, moved back by the
   // difference, then let go on `glide` (FLIP). Only `translate`, so nothing is laid out again.
+  // Only where the rows changed their order: a row that stands elsewhere because the page was
+  // laid out anew since it was measured (a window resized, a column that wrapped) has not moved
+  // in its list, and a render for another reason (masking its figures) must not send it gliding.
   const places = useRef(new Map<string, number>());
+  const sequence = useRef("");
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
     const now = new Map<string, number>();
-    for (const row of box.querySelectorAll<HTMLElement>(":scope > [data-key]")) {
+    const found = [...box.querySelectorAll<HTMLElement>(":scope > [data-key]")];
+    const keys = found.map((row) => row.dataset.key).join("\u0000");
+    const moved = keys !== sequence.current;
+    sequence.current = keys;
+    for (const row of found) {
       const key = row.dataset.key!;
       now.set(key, row.offsetTop);
       const before = places.current.get(key);
-      if (still || before === undefined || before === row.offsetTop) continue;
+      if (!moved || still || before === undefined || before === row.offsetTop) continue;
       row.style.transition = "none";
       row.style.translate = `0 ${before - row.offsetTop}px`;
       // Read layout so the move back is a change of its own, then let the row go.
@@ -188,10 +208,18 @@ export function BarList({
         );
         const figures = (
           <>
-            <span className="text-right whitespace-nowrap text-fg tabular-nums">
-              {numbers.value(item.value)}
+            <span className="relative text-right whitespace-nowrap text-fg tabular-nums">
+              {masked ? (
+                <>
+                  <span className="sr-only">{messages.masked.hidden}</span>
+                  <MaskedValue unit={maskUnit(locale ?? tag, axisFormat(format))} />
+                </>
+              ) : (
+                numbers.value(item.value)
+              )}
             </span>
-            {share && (
+            {/* A share says how the rows compare, as the bars do; masked, it goes with the figure. */}
+            {share && !masked && (
               <span className="w-[4ch] text-right whitespace-nowrap text-fg-muted tabular-nums">
                 {numbers.share(total > 0 ? amount(item) / total : 0)}
               </span>

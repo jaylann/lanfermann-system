@@ -49,7 +49,10 @@ import { cn } from "@/lib/cn";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
+import { inSight } from "./calendar/calendar-time";
+import { calendarSpans } from "./database-view-calendar-nav";
 import {
+  CALENDAR_SECTION,
   DatabaseSearchDockContext,
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
@@ -62,11 +65,25 @@ import {
   type ViewAction,
   ViewMenuEntries,
 } from "./database-view-switch";
-import { canGroupBy, layoutPatch, NO_VALUE, optionById, personById, propertyById } from "./model";
+import {
+  calendarOf,
+  canDateBy,
+  canGroupBy,
+  layoutPatch,
+  NO_VALUE,
+  optionById,
+  personById,
+  propertyById,
+} from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
-import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
+import type {
+  DatabaseCalendarSpan,
+  DatabaseFilter,
+  DatabaseProperty,
+  DatabaseViewType,
+} from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -564,6 +581,8 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const shown = view.shown ?? properties.filter((p) => p.id !== view.groupBy).map((p) => p.id);
   const groupable = properties.filter(canGroupBy);
   const group = propertyById(properties, view.groupBy);
+  // A calendar is made of a span and a date property, not of groups.
+  const calendar = view.type === "calendar" ? calendarOf(properties, view) : null;
   const nameOf = (key: string) => {
     if (!group) return key;
     if (key === NO_VALUE) return words.noValue;
@@ -605,8 +624,8 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
                     key={type}
                     value={type}
                     icon={viewIcons[type]}
-                    // A board needs a property to make its columns of.
-                    disabled={type === "board" && !properties.some(canGroupBy)}
+                    // A board needs a property to make its columns of, a calendar one of dates.
+                    disabled={!layoutPatch(properties, view, type)}
                   >
                     {words.layouts[type]}
                   </MenuRadioItem>
@@ -615,26 +634,70 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
             </MenuSubContent>
           </MenuSub>
           <MenuSeparator />
-          <MenuGroup>
-            <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
-            <MenuRadioGroup
-              value={view.groupBy ?? NO_GROUPS}
-              onValueChange={(value: string) =>
-                updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
-              }
-            >
-              {view.type !== "board" && (
-                <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
-                  {words.noGroups}
-                </MenuRadioItem>
-              )}
-              {groupable.map((property) => (
-                <MenuRadioItem key={property.id} value={property.id} icon={propertyIcon(property)}>
-                  {property.label}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuGroup>
+          {calendar ? (
+            <>
+              <MenuGroup>
+                <MenuGroupLabel>{words.calendar.span}</MenuGroupLabel>
+                <MenuRadioGroup
+                  value={calendar.span}
+                  onValueChange={(value: DatabaseCalendarSpan) =>
+                    updateView({ calendar: { date: calendar.property.id, span: value } })
+                  }
+                >
+                  {calendarSpans.map((value) => (
+                    <MenuRadioItem key={value} value={value}>
+                      {words.calendar.spans[value]}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuGroup>
+              <MenuSeparator />
+              <MenuGroup>
+                <MenuGroupLabel>{words.calendar.dateBy}</MenuGroupLabel>
+                <MenuRadioGroup
+                  value={calendar.property.id}
+                  onValueChange={(value: string) =>
+                    updateView({ calendar: { date: value, span: calendar.span } })
+                  }
+                >
+                  {properties.filter(canDateBy).map((property) => (
+                    <MenuRadioItem
+                      key={property.id}
+                      value={property.id}
+                      icon={propertyIcon(property)}
+                    >
+                      {property.label}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuGroup>
+            </>
+          ) : (
+            <MenuGroup>
+              <MenuGroupLabel>{words.groupBy}</MenuGroupLabel>
+              <MenuRadioGroup
+                value={view.groupBy ?? NO_GROUPS}
+                onValueChange={(value: string) =>
+                  updateView({ groupBy: value === NO_GROUPS ? null : value, hiddenGroups: [] })
+                }
+              >
+                {view.type !== "board" && (
+                  <MenuRadioItem value={NO_GROUPS} icon={MinusSignCircleIcon}>
+                    {words.noGroups}
+                  </MenuRadioItem>
+                )}
+                {groupable.map((property) => (
+                  <MenuRadioItem
+                    key={property.id}
+                    value={property.id}
+                    icon={propertyIcon(property)}
+                  >
+                    {property.label}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuGroup>
+          )}
           <MenuSeparator />
           <MenuGroup>
             <MenuGroupLabel>{words.properties}</MenuGroupLabel>
@@ -657,7 +720,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
               </MenuCheckboxItem>
             ))}
           </MenuGroup>
-          {hiddenSections.length > 0 && (
+          {hiddenSections.length > 0 && !calendar && (
             <>
               <MenuSeparator />
               <MenuGroup>
@@ -705,7 +768,10 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
 }
 
 export type DatabaseViewNewProps = {
-  /** The key's word, „Neu“ unless given: „Auftrag anlegen“. */
+  /**
+   * The key's words, the view's `newLabel` (else „Neu“) unless given: „Auftrag anlegen“ where
+   * the toolbar says more than the group's foot.
+   */
   children?: ReactNode;
   /** `primary` (the default) where it is the view's committed action, else `secondary`. */
   variant?: "primary" | "secondary" | "quiet";
@@ -714,16 +780,27 @@ export type DatabaseViewNewProps = {
 
 /**
  * „Neu“: a new record at the top of the first group, its title field open. Enter there starts
- * the next one below it.
+ * the next one below it. Where the page makes records itself (`onCreate`), it calls that
+ * instead.
  */
 export function DatabaseViewNew({
   children,
   variant = "primary",
   className,
 }: DatabaseViewNewProps) {
-  const { sections, setDraft, view, can } = useDatabaseView("DatabaseViewNew");
-  const { messages } = useLocale();
+  const { sections, startNew, newLabel, view, can, calendar, properties } =
+    useDatabaseView("DatabaseViewNew");
   if (!can.create) return null;
+  // In a calendar it is written on today where today is in sight, else on the day shown.
+  const made = view.type === "calendar" ? calendarOf(properties, view) : null;
+  const onDay =
+    made && calendar.date !== ""
+      ? calendar.today !== "" &&
+        inSight(made.span, calendar.date, calendar.today, calendar.first, calendar.weeks)
+        ? calendar.today
+        : calendar.date
+      : null;
+  if (view.type === "calendar" && (!made || made.property.readOnly)) return null;
   // The first group a record can be written into: on a board its first column, in a list or a
   // table the first group that is shown (or the whole run).
   const first =
@@ -737,10 +814,13 @@ export function DatabaseViewNew({
       // Below 40rem the search may take the rest of a row and leave „Neu“ to the next one alone:
       // it then stands at that row's end, where it stood before. Beside the search the margin is 0.
       className={cn("max-sm:ms-auto", className)}
-      onClick={() => first && setDraft({ section: first.key, index: 0 })}
+      onClick={() => {
+        if (onDay !== null) startNew({ section: CALENDAR_SECTION, index: 0, at: onDay });
+        else if (view.type !== "calendar" && first) startNew({ section: first.key, index: 0 });
+      }}
     >
       <Icon icon={Add01Icon} size={16} />
-      {children ?? messages.databaseView.new}
+      {children ?? newLabel}
     </Button>
   );
 }

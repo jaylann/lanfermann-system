@@ -4,7 +4,7 @@ import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { CSSProperties } from "react";
 
-import { initialsOf, type Presence } from "@/components/avatar-group/people";
+import { initialsOf, personLabel, type Presence } from "@/components/avatar-group/people";
 import { AVATAR_GAP, avatarGeometry, cutMask } from "@/internal/avatar-cut";
 import { PresenceDot } from "@/internal/presence-dot";
 import { mergeClassName } from "@/lib/cn";
@@ -51,8 +51,8 @@ export type AvatarProps = AvatarPrimitive.Root.Props &
     /**
      * Whose avatar it is. Without children the avatar then shows the name's initials („Anna
      * Weber“ gives „AW“, by the rule of `initialsOf`), so every place that shows one login
-     * derives them the same way. The name is not read out: it stands in the text beside the
-     * avatar; an avatar that stands alone takes an `aria-label`.
+     * derives them the same way. Neither the name nor the initials are read out: the name
+     * stands in the text beside the avatar. An avatar that stands alone takes an `aria-label`.
      */
     name?: string;
     /**
@@ -75,6 +75,12 @@ export type AvatarProps = AvatarPrimitive.Root.Props &
  * (`shape="square"`). Give it a `name` and, where there is one, a picture (`src`); or put an
  * `AvatarImage` and an `AvatarFallback` with one or two initials inside. The initials show until
  * the picture has loaded, or if there is none. Several people at once are an `AvatarGroup`.
+ *
+ * Beside its name (a row, a button, a menu's trigger) the avatar says nothing: its initials and
+ * its picture repeat the name that follows, so the row is named by its text alone („Maria
+ * Huber“, not „MH Maria Huber“). Only its presence is said, in words. An avatar that stands alone
+ * (a stack of reviewers, a tile with no name beside it) takes an `aria-label` with the name: it
+ * is then one image of that name, its presence in brackets after it („Maria Huber (online)“).
  */
 export function Avatar({
   className,
@@ -86,14 +92,28 @@ export function Avatar({
   src,
   children,
   style,
+  "aria-label": label,
   ...props
 }: AvatarProps) {
-  const { messages } = useLocale();
+  const { messages, tag } = useLocale();
+  // A name makes it an image: a bare `span` may not carry one (axe: aria-prohibited-attr).
+  const named = Boolean(label) || props["aria-labelledby"] !== undefined;
+  // With a name of its own the presence is said in it, once, as an `AvatarGroup` says it.
+  const said =
+    presence && label
+      ? personLabel(
+          { name: label, presence },
+          { ...messages.avatar.presence, ...(presenceLabel ? { [presence]: presenceLabel } : {}) },
+          tag,
+        )
+      : label;
   const root = (cut?: string, cutRtl?: string) => {
     const vars = { "--avatar-cut": cut, "--avatar-cut-rtl": cutRtl } as CSSProperties;
     return (
       <AvatarPrimitive.Root
         data-slot="avatar"
+        role={named ? "img" : undefined}
+        aria-label={said}
         data-cut={cut ? "" : undefined}
         style={
           !cut
@@ -122,16 +142,23 @@ export function Avatar({
     <span data-slot="avatar-place" className="relative inline-flex shrink-0">
       {root(cutMask(cut), cutMask({ ...cut, rtl: true }))}
       <PresenceDot slot="avatar-presence" presence={presence} diameter={geometry.dot} />
-      <span className="sr-only">{presenceLabel ?? messages.avatar.presence[presence]}</span>
+      {label ? null : (
+        <span className="sr-only">{presenceLabel ?? messages.avatar.presence[presence]}</span>
+      )}
     </span>
   );
 }
 
+/**
+ * The avatar's picture. It says nothing (`alt=""`): the name stands beside the avatar almost
+ * everywhere, and one that stands alone is named by the `Avatar`'s `aria-label`, which holds
+ * whether the picture or the initials show. An `alt` given here names the picture only while it
+ * has loaded.
+ */
 export function AvatarImage({ className, alt = "", ...props }: AvatarPrimitive.Image.Props) {
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
-      // The name stands next to the avatar almost everywhere, so the picture is decorative.
       alt={alt}
       className={mergeClassName("size-full object-cover", className)}
       {...props}
@@ -139,10 +166,21 @@ export function AvatarImage({ className, alt = "", ...props }: AvatarPrimitive.I
   );
 }
 
-export function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props) {
+/**
+ * The initials, while there is no picture. Hidden from assistive tech (`aria-hidden`), as the
+ * ones an `Avatar` draws from its `name`: they repeat the name beside the avatar, and read
+ * aloud they are noise before it („MH Maria Huber“). For something other than initials that
+ * should be read, pass `aria-hidden={false}`.
+ */
+export function AvatarFallback({
+  className,
+  "aria-hidden": hidden = true,
+  ...props
+}: AvatarPrimitive.Fallback.Props) {
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
+      aria-hidden={hidden === false || hidden === "false" ? undefined : true}
       className={mergeClassName("flex size-full items-center justify-center", className)}
       {...props}
     />

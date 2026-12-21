@@ -1,15 +1,35 @@
+import {
+  Calendar03Icon,
+  Home01Icon,
+  NoteEditIcon,
+  UserMultipleIcon,
+} from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
+import { Button } from "@/components/button/button";
+import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/dialog/dialog";
 import { DockStack } from "@/components/dock-stack/dock-stack";
 import { HERO } from "@/components/file-tile/story-files";
 import type { SearchDockThumb } from "@/components/search-dock/search-dock";
+import { Sidebar, SidebarContent, SidebarGroup, SidebarItem } from "@/components/sidebar/sidebar";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewDetails } from "./database-view-details";
 import { DatabaseViewSearchDock } from "./database-view-search-dock";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import { DatabaseViewSwitch } from "./database-view-switch";
@@ -110,9 +130,16 @@ type DemoProps = {
   onOpen?: (id: string) => void;
   /** The toolbar's key without the letter of its shortcut. */
   bare?: boolean;
+  /** Other views than the plain list (one with a filter). */
+  views?: DatabaseViewConfig[];
+  /** The record whose details stand in a pane beside the list; a click on a row opens one. */
+  details?: string | null;
 };
 
-/** A long list of jobs that searches in a dock, as a page would compose it. */
+/**
+ * A list of jobs that searches in a dock, as a page would compose it. The view has no height of
+ * its own: the docks stand at the window's foot however few records it shows.
+ */
 function Demo({
   query = "",
   open = false,
@@ -123,20 +150,23 @@ function Demo({
   keptSearch,
   onOpen = opened,
   bare = false,
+  views = LIST,
+  details: initialDetails,
 }: DemoProps) {
   const [items, setItems] = useState(records);
+  const [details, setDetails] = useState(initialDetails ?? null);
+  const paned = initialDetails !== undefined;
   return (
     <DatabaseView
       aria-label="Aufträge"
-      // As a page carries it: at least the window's height, so the docks stand at its foot.
-      className="min-h-[calc(100dvh-2rem)]"
       properties={PROPERTIES}
       items={items}
       onItemsChange={(next) => setItems(next)}
-      views={LIST}
+      views={views}
       defaultQuery={query}
       defaultSelected={selected}
-      onOpen={onOpen}
+      onOpen={paned ? setDetails : onOpen}
+      openOn={paned ? "click" : undefined}
     >
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
@@ -151,9 +181,23 @@ function Demo({
         )}
         <DatabaseViewNew />
       </DatabaseViewToolbar>
-      <DatabaseViewContent />
+      {paned ? (
+        <DetailPaneLayout
+          open={details !== null}
+          onOpenChange={(next) => {
+            if (!next) setDetails(null);
+          }}
+        >
+          <DatabaseViewContent />
+          <StickyDetailPane label="Auftrag" padded>
+            {details !== null && <DatabaseViewDetails id={details} />}
+          </StickyDetailPane>
+        </DetailPaneLayout>
+      ) : (
+        <DatabaseViewContent />
+      )}
       {field === undefined && (
-        <DockStack position="sticky">
+        <DockStack>
           <DatabaseViewSearchDock defaultOpen={open} thumb={thumb} keptSearch={keptSearch} />
           <DatabaseViewSelectionBar />
         </DockStack>
@@ -306,6 +350,481 @@ export const Narrow: Story = {
   parameters: { visual: { viewport: { width: 390, height: 844 } } },
   render: () => <Demo query="tisch" open />,
 };
+
+/**
+ * On a phone, searched down to nothing: „Nichts gefunden“ at the top of the list, the dock at
+ * the window's foot above the home indicator, where it opened.
+ */
+export const NarrowNothingFound: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo query="Wintergarten" open />,
+};
+
+/**
+ * A long list with the dock open, typed into until nothing matches (the strip): the rows go and
+ * „Nichts gefunden“ takes the top of the list, while the dock stays at the window's foot.
+ */
+export const SearchedToNothing: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        {
+          name: "type",
+          click: '[data-slot="search-dock-input"]',
+          type: "Wintergarten",
+          frames: 8,
+        },
+      ],
+    },
+  },
+  render: () => <Demo open />,
+};
+
+/** Three jobs only, so the list ends high in the window. */
+const SHORT = LONG.filter((item) => ["a1", "b2", "b11"].includes(item.id));
+
+/**
+ * A short list before any search: nothing floats under it on a desktop, where the toolbar's key
+ * raises the dock (a phone shows the round key at the window's foot).
+ */
+export const ShortList: Story = {
+  render: () => <Demo records={SHORT} />,
+};
+
+/**
+ * The short list with the dock raised: it opens at the window's foot, where it opens over a long
+ * list too, and stays there however few rows the search leaves.
+ */
+export const ShortListOpen: Story = {
+  parameters: {
+    visual: {
+      motion: [
+        { name: "type", click: '[data-slot="search-dock-input"]', type: "tisch", frames: 8 },
+      ],
+    },
+  },
+  render: () => <Demo records={SHORT} open />,
+};
+
+/** The list filtered to the finished jobs. */
+const FINISHED: DatabaseViewConfig[] = LIST.map((view) => ({
+  ...view,
+  filters: [{ property: "status", values: ["fertig"] }],
+}));
+
+/**
+ * Two enquiries chosen, then the view filtered to the finished jobs, which hides both: the bar
+ * still counts them where it rose, under the search's place in the stack.
+ */
+export const FilterHidesChosen: Story = {
+  render: () => <Demo views={FINISHED} selected={["b3", "b6"]} />,
+};
+
+/**
+ * The docks beside an open record: the search's pill and the bar of what is chosen stand in the
+ * middle of the list's column, clear of the pane, at the window's foot.
+ */
+export const BesidePane: Story = {
+  render: () => <Demo query="tisch" selected={["a1", "b2"]} details="a1" />,
+};
+
+/**
+ * A press on a row opens it in the pane (the strip): the list's column narrows, and the docks
+ * travel with its edge to stay in its middle.
+ */
+export const PaneOpening: Story = {
+  parameters: {
+    visual: {
+      motion: [{ name: "open", click: '[data-key="b2"]', frames: 8 }],
+    },
+  },
+  render: () => <Demo query="tisch" selected={["a1"]} details={null} />,
+};
+
+/** Where `element`'s top stands once it has come to rest (its rise, the stack's glide). */
+async function settledTop(element: Element): Promise<number> {
+  let last = Number.NaN;
+  let since = 0;
+  await waitFor(
+    async () => {
+      const top = element.getBoundingClientRect().top;
+      const now = performance.now();
+      if (top !== last) {
+        last = top;
+        since = now;
+      }
+      await expect(now - since).toBeGreaterThan(250);
+    },
+    { timeout: 4000, interval: 50 },
+  );
+  return last;
+}
+
+const row = '[data-slot="database-view-row"]';
+const bar = '[data-slot="action-bar"]';
+
+/** The middle of a box, from the left of the window. */
+const middle = (box: DOMRect) => box.left + box.width / 2;
+
+/**
+ * As a test of #430: halfway down a long list, the dock raised with F is typed into until
+ * nothing matches, and cleared again. The page grows short under the reader and long again, but
+ * the dock does not move by a pixel, and „Nichts gefunden“ stands at the top of the list. The
+ * page has a gutter after the view, as an app's has: a dock at the view's end would ride up by
+ * it.
+ */
+export const TypingKeepsPlace: Story = {
+  render: () => (
+    <div className="pb-6">
+      <Demo />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const face = canvasElement.querySelector(dock)!;
+    const rows = () => canvasElement.querySelectorAll(row);
+    const all = rows().length;
+    window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) / 2);
+    await userEvent.keyboard("f");
+    await waitFor(() => expect(input).toHaveFocus());
+    const before = await settledTop(face);
+
+    await step("typed until nothing matches, the dock stays where it opened", async () => {
+      await userEvent.type(input, "Wintergarten");
+      await waitFor(() => expect(rows()).toHaveLength(0));
+      await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+      // The page has grown short and the list's top is in sight, the empty state with it.
+      const nothing = canvasElement.querySelector('[data-slot="database-view-nothing"]')!;
+      await expect(nothing.getBoundingClientRect().bottom).toBeLessThan(before);
+      await expect(nothing.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    });
+
+    await step("cleared, the list comes back and the dock stays", async () => {
+      await userEvent.clear(input);
+      await waitFor(() => expect(rows()).toHaveLength(all));
+      await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+    });
+  },
+};
+
+/**
+ * As a test of #430: two enquiries chosen, the bar risen; a filter to the finished jobs hides
+ * both, and the bar keeps its place and its count; the filter taken off, it stays again.
+ */
+export const FilterKeepsBar: Story = {
+  render: () => <Demo selected={["b3", "b6"]} />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const body = within(document.body);
+    const face = canvasElement.querySelector(bar)!;
+    const chosen = () => canvasElement.querySelectorAll('[data-key="b3"], [data-key="b6"]');
+    const before = await settledTop(face);
+    // The menu stays open between the two: a checkbox row keeps it open. Pressed as a click
+    // only: the pointer's way into a submenu is the menu's own test, not this one's.
+    const finished = async () => {
+      const item = await body.findByRole("menuitemcheckbox", { name: /Abgeschlossen/ });
+      item.click();
+    };
+
+    await step("a filter that hides the chosen leaves the bar where it stands", async () => {
+      await userEvent.click(within(canvasElement).getByRole("button", { name: /Filter/ }));
+      await userEvent.click(await body.findByRole("menuitem", { name: /Status/ }));
+      await finished();
+      await waitFor(() => expect(chosen()).toHaveLength(0));
+      await expect(face).toHaveAttribute("data-open");
+      await expect(face).toHaveTextContent(/2/);
+      await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+    });
+
+    await step("taken off, the chosen come back and the bar stays", async () => {
+      await finished();
+      await waitFor(() => expect(chosen()).toHaveLength(2));
+      await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+    });
+  },
+};
+
+/**
+ * As a test: scrolled to the end of the list with the bar risen, the last row stands clear of it
+ * (the docks keep their room at the view's end), and the bar stands at the window's foot.
+ */
+export const RoomAtTheEnd: Story = {
+  render: () => <Demo selected={["a1"]} />,
+  play: async ({ canvasElement }) => {
+    const face = canvasElement.querySelector(bar)!;
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const top = await settledTop(face);
+    const last = [...canvasElement.querySelectorAll(row)].at(-1)!;
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+    await expect(face.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight - 64);
+  },
+};
+
+/**
+ * As a test: beside an open record the docks stand in the middle of the list's column, clear of
+ * the pane.
+ */
+export const BesidePaneCentred: Story = {
+  render: () => <Demo query="tisch" selected={["a1", "b2"]} details="a1" />,
+  play: async ({ canvasElement }) => {
+    const face = canvasElement.querySelector(bar)!;
+    await settledTop(face);
+    const layout = canvasElement.querySelector('[data-slot="detail-pane-layout"]')!;
+    const column = layout.firstElementChild!.getBoundingClientRect();
+    const pane = canvasElement.querySelector('[data-slot="detail-pane"]')!.getBoundingClientRect();
+    const placed = face.getBoundingClientRect();
+    await expect(Math.abs(middle(placed) - middle(column))).toBeLessThanOrEqual(1);
+    await expect(placed.right).toBeLessThanOrEqual(pane.left);
+    const pill = canvasElement.querySelector(pillShown)!.getBoundingClientRect();
+    await expect(Math.abs(middle(pill) - middle(column))).toBeLessThanOrEqual(1);
+  },
+};
+
+/** A page that goes on after the view: its notes, longer than the window. */
+function LongerPage() {
+  return (
+    <>
+      <Demo selected={["a1"]} />
+      <section aria-label="Notizen" className="mt-12 flex min-h-[150vh] flex-col gap-2">
+        <h2 className="text-lg font-medium text-fg">Notizen der Werkstatt</h2>
+        <p className="text-fg-body">Die Hobelbank bekommt im Januar neue Messer.</p>
+      </section>
+    </>
+  );
+}
+
+/**
+ * As a test: on a page that goes on after the view, the docks leave when the view is scrolled out
+ * of the window and come back with it; F raises the dock all the same.
+ */
+export const ScrolledAway: Story = {
+  render: () => <LongerPage />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const face = canvasElement.querySelector<HTMLElement>(bar)!;
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+    const seen = () => getComputedStyle(face).visibility === "visible";
+    await settledTop(face);
+    await expect(seen()).toBe(true);
+
+    await step("the view scrolled out of the window, the bar leaves", async () => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await waitFor(() => expect(seen()).toBe(false));
+    });
+
+    await step("F raises the dock all the same, and it takes the focus", async () => {
+      await userEvent.keyboard("f");
+      await waitFor(() => expect(input).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(input).not.toHaveFocus());
+    });
+
+    await step("scrolled back, the bar comes back", async () => {
+      window.scrollTo(0, 0);
+      await waitFor(() => expect(seen()).toBe(true));
+    });
+  },
+};
+
+/**
+ * A page of the joinery's app: its sidebar beside the jobs, which stand in a column no wider
+ * than 48rem in the middle of what the sidebar leaves.
+ */
+function BesideSidebarPage() {
+  const [folded, setFolded] = useState(false);
+  return (
+    <div className="flex items-start">
+      <Sidebar inline collapsed={folded} aria-label="Werkstatt">
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarItem icon={Home01Icon} href="#uebersicht">
+              Übersicht
+            </SidebarItem>
+            <SidebarItem icon={NoteEditIcon} href="#auftraege" current>
+              Aufträge
+            </SidebarItem>
+            <SidebarItem icon={UserMultipleIcon} href="#kunden">
+              Kunden
+            </SidebarItem>
+            <SidebarItem icon={Calendar03Icon} href="#termine">
+              Termine
+            </SidebarItem>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <main className="min-w-0 flex-1 px-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-4">
+          <Button
+            data-testid="seitenleiste"
+            variant="quiet"
+            size="sm"
+            className="self-start"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+          >
+            {folded ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
+          </Button>
+          <Demo query="tisch" selected={["a1", "b2"]} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/**
+ * The jobs in a column of their own beside the app's sidebar: the search's pill and the bar of
+ * what is chosen stand in the middle of that column, not of the window. Folded (the strip), the
+ * sidebar glides to its rail, the column moves left with it, and the docks travel along in the
+ * same frames.
+ */
+export const BesideSidebar: Story = {
+  parameters: {
+    visual: {
+      motion: [{ name: "fold", click: '[data-testid="seitenleiste"]', frames: 8 }],
+    },
+  },
+  render: () => <BesideSidebarPage />,
+};
+
+/**
+ * As a test: the sidebar folded, the view's column moves left while keeping its width, and in
+ * every frame of the glide and after it the bar stands in the middle of the view.
+ */
+export const SidebarFoldKeepsCentre: Story = {
+  render: () => <BesideSidebarPage />,
+  play: async ({ canvasElement, userEvent }) => {
+    const face = canvasElement.querySelector(bar)!;
+    const view = canvasElement.querySelector('[data-slot="database-view"]')!;
+    const off = () =>
+      Math.abs(middle(face.getBoundingClientRect()) - middle(view.getBoundingClientRect()));
+    await settledTop(face);
+    await expect(off()).toBeLessThanOrEqual(1);
+    const from = view.getBoundingClientRect();
+
+    // Each frame of the glide, read after the frame's layout: the bar is never a frame behind.
+    let worst = 0;
+    let sampling = true;
+    const sample = () => {
+      worst = Math.max(worst, off());
+      if (sampling) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    await userEvent.click(
+      canvasElement.querySelector<HTMLElement>('[data-testid="seitenleiste"]')!,
+    );
+    await waitFor(async () => {
+      await expect(from.left - view.getBoundingClientRect().left).toBeGreaterThan(40);
+    });
+    await settledTop(face);
+    await new Promise((done) => setTimeout(done, 700));
+    sampling = false;
+
+    await expect(view.getBoundingClientRect().width).toBeCloseTo(from.width, 0);
+    await expect(worst).toBeLessThanOrEqual(1);
+    await expect(off()).toBeLessThanOrEqual(1);
+  },
+};
+
+/**
+ * A record picker: a dialog that lists the jobs to link an invoice to, searched in its dock. The
+ * dock stands at the foot of the dialog's body, in the middle of the list, not of the window.
+ */
+function RecordPicker({
+  query = "",
+  unmoved = false,
+}: {
+  query?: string;
+  /** The sheet with no transform, as under reduced motion: it then holds no fixed boxes. */
+  unmoved?: boolean;
+}) {
+  return (
+    <Dialog defaultOpen>
+      <DialogContent
+        className="max-w-3xl"
+        style={unmoved ? { translate: "none", scale: "none" } : undefined}
+        // A picker opens on its search: the caret stands in the dock, ready for a name.
+        initialFocus={() =>
+          document.querySelector<HTMLElement>(
+            '[data-slot="dialog-content"] [data-slot="search-dock-input"]',
+          )
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>Auftrag verknüpfen</DialogTitle>
+          <DialogDescription>
+            Wähle den Auftrag, zu dem die Rechnung RE-2026-118 gehört.
+          </DialogDescription>
+        </DialogHeader>
+        {/* A body of its own height, as a picker has: the dialog does not shrink as the list
+            does. */}
+        <DialogBody className="h-[28rem]">
+          <Demo query={query} open />
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose render={<Button variant="quiet" />}>Abbrechen</DialogClose>
+          <Button variant="primary">Verknüpfen</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The record picker open on „tisch“: its dock at the foot of the dialog's body with the first
+ * matches above it, in the middle of the list.
+ */
+export const InDialog: Story = {
+  render: () => <RecordPicker query="tisch" />,
+};
+
+/**
+ * As a test: in a dialog's sheet (which holds fixed boxes, being placed by `translate`) the dock
+ * stands in the middle of the list and at the foot of the dialog's body, and typing until
+ * nothing matches leaves it there.
+ */
+export const InDialogKeepsPlace: Story = {
+  render: () => <RecordPicker />,
+  play: async (context) => keepsPlaceInDialog(context),
+};
+
+/**
+ * As a test: the same in a sheet with no transform, as under reduced motion, where the sheet
+ * holds no fixed boxes and the window's foot lies outside the dialog.
+ */
+export const InUnmovedDialogKeepsPlace: Story = {
+  render: () => <RecordPicker unmoved />,
+  play: async (context) => keepsPlaceInDialog(context),
+};
+
+/** Where the record picker's dock stands, and that typing down to nothing leaves it there. */
+async function keepsPlaceInDialog({
+  userEvent,
+}: {
+  userEvent: { type: (element: Element, text: string) => Promise<void> };
+}) {
+  const dialog = await within(document.body).findByRole("dialog");
+  const face = dialog.querySelector(dock)!;
+  const input = dialog.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+  const view = dialog.querySelector('[data-slot="database-view"]')!;
+  const body = dialog.querySelector('[data-slot="dialog-body"]')!;
+  const rows = () => dialog.querySelectorAll(row);
+  // Open, seen and typed into from the start.
+  await waitFor(() => expect(input).toHaveFocus());
+  await expect(face).toHaveAttribute("data-open");
+  await expect(getComputedStyle(face).visibility).toBe("visible");
+  const before = await settledTop(face);
+  const placed = face.getBoundingClientRect();
+  const scroller = body.getBoundingClientRect();
+  await expect(Math.abs(middle(placed) - middle(view.getBoundingClientRect()))).toBeLessThanOrEqual(
+    1,
+  );
+  await expect(placed.left).toBeGreaterThanOrEqual(scroller.left);
+  await expect(placed.right).toBeLessThanOrEqual(scroller.right);
+  // At the body's foot, 16px above its edge, and not under the dialog's keys.
+  await expect(Math.abs(scroller.bottom - 16 - placed.bottom)).toBeLessThanOrEqual(2);
+
+  await userEvent.type(input, "Wintergarten");
+  await waitFor(() => expect(rows()).toHaveLength(0));
+  await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+}
 
 /**
  * The keyboard's way, as a test: F raises the dock, typing filters the list and the count

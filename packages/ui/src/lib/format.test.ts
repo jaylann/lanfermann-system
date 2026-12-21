@@ -5,6 +5,7 @@ import { de, en } from "@/locale/messages";
 import {
   formatClock,
   formatDate,
+  formatDuration,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -221,5 +222,38 @@ describe("formatClock", () => {
     expect(formatClock(-5000)).toBe("0:00");
     expect(formatClock(Number.NaN)).toBe("0:00");
     expect(formatClock(Number.POSITIVE_INFINITY)).toBe("0:00");
+  });
+});
+
+describe("formatDuration", () => {
+  const nb = "\u00a0";
+  it("writes a span in its two largest units", () => {
+    expect(formatDuration(3)).toBe(`3${nb}s`);
+    expect(formatDuration(42)).toBe(`42${nb}s`);
+    expect(formatDuration(720)).toBe(`12${nb}min`);
+    expect(formatDuration(754)).toBe(`12${nb}min 34${nb}s`);
+    expect(formatDuration(3900)).toBe(`1${nb}h 5${nb}min`);
+    expect(formatDuration(187_200)).toBe(`2${nb}d 4${nb}h`);
+  });
+
+  it("keeps a tenth under ten seconds and milliseconds under one", () => {
+    expect(formatDuration(2.4)).toBe(`2,4${nb}s`);
+    expect(formatDuration(2.4, { locale: "en-GB" })).toBe(`2.4${nb}s`);
+    expect(formatDuration(0.85)).toBe(`850${nb}ms`);
+    expect(formatDuration(0.9996)).toBe(`1${nb}s`);
+    expect(formatDuration(9.97)).toBe(`10${nb}s`);
+  });
+
+  it("rounds to the smaller unit before it splits", () => {
+    expect(formatDuration(59.7)).toBe(`1${nb}min`);
+    expect(formatDuration(3570)).toBe(`1${nb}h`);
+    expect(formatDuration(3599)).toBe(`1${nb}h`);
+    expect(formatDuration(86_399)).toBe(`1${nb}d`);
+  });
+
+  it("writes nothing below zero", () => {
+    expect(formatDuration(0)).toBe(`0${nb}s`);
+    expect(formatDuration(-5)).toBe(`0${nb}s`);
+    expect(formatDuration(Number.NaN)).toBe(`0${nb}s`);
   });
 });

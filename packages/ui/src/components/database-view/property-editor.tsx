@@ -19,14 +19,23 @@ import {
   MenuTrigger,
 } from "@/components/menu/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
-import { toIsoDate } from "@/internal/iso-date";
+import { pickerRow, PickerTime } from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
+import { addDays, momentOf, valueOf } from "./calendar/calendar-time";
 import { useDatabaseView } from "./database-view-context";
-import { DatabaseViewValue, formatValueNumber, hostOf, showsValue } from "./database-view-value";
+import {
+  DatabaseViewValue,
+  DatabaseViewValuePending,
+  durationUnit,
+  formatDateValue,
+  formatValueNumber,
+  hostOf,
+  showsValue,
+} from "./database-view-value";
+import { readDuration } from "./duration";
 import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
@@ -58,7 +67,7 @@ export function valueText(
         .map((id) => personById(property, id)?.name ?? id)
         .join(", ");
     case "date":
-      return formatDate(String(value), { locale });
+      return formatDateValue(String(value), locale);
     case "number":
       return typeof value === "number" ? formatValueNumber(property, value, locale) : String(value);
     case "url":
@@ -90,6 +99,16 @@ export function readNumber(text: string, locale: string): number | null {
 }
 
 /**
+ * A typed length of time as the number its property keeps, in the property's own unit (`unit`
+ * is the seconds one of them holds). Whole milliseconds, and seconds to the millisecond, so
+ * what was read from „2,4 s“ is not a float's long tail.
+ */
+function durationValue(text: string, unit: number): number | null {
+  const seconds = readDuration(text, unit);
+  return seconds === null ? null : Math.round((seconds / unit) * 1000) / 1000;
+}
+
+/**
  * The key a value stands on: the value itself, quiet until pointed at. In a row and on a card it
  * keeps the value's own size; in the details it is a full row of the field's height.
  */
@@ -118,6 +137,11 @@ export type PropertyEditorProps = {
   item: DatabaseItem;
   property: DatabaseProperty;
   place: PropertyPlace;
+  /**
+   * The value takes the whole width of its place, and a number stands apart from its change:
+   * for a table's column, where the changes then line up at its end.
+   */
+  spread?: boolean;
   className?: string;
 };
 
@@ -128,7 +152,13 @@ export type PropertyEditorProps = {
  * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
-export function PropertyEditor({ item, property, place, className }: PropertyEditorProps) {
+export function PropertyEditor({
+  item,
+  property,
+  place,
+  spread = false,
+  className,
+}: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -136,6 +166,33 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
+  // What a number's face needs beside the number: its earlier one, and how the view draws it.
+  const figure =
+    property.type === "number"
+      ? {
+          earlier: property.change ? item.values[property.change.from] : undefined,
+          bandLook: look.bands,
+          layout: spread
+            ? ("spread" as const)
+            : place === "details"
+              ? ("wrap" as const)
+              : ("inline" as const),
+        }
+      : undefined;
+
+  // Still on its way: its placeholder, where an empty value would offer to be filled in.
+  if (!shows && item.pending?.includes(property.id)) {
+    return (
+      <span
+        data-slot="database-view-property"
+        data-pending=""
+        className={cn("inline-flex max-w-full min-w-0 items-center", valueKey[place], className)}
+      >
+        <span className="sr-only">{`${property.label}: `}</span>
+        <DatabaseViewValuePending label={words.valuePending} />
+      </span>
+    );
+  }
 
   // A value another system writes: read where it stands, never a key. Empty, it draws nothing.
   if (property.readOnly) {
@@ -147,6 +204,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
         className={cn(
           "inline-flex max-w-full min-w-0 items-center text-sm",
           valueKey[place],
+          spread && "w-full",
           className,
         )}
       >
@@ -156,6 +214,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
           value={value}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
+          {...figure}
         />
       </span>
     );
@@ -194,6 +253,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
         // No link inside the key: the details put one beside it.
         link={false}
         className="pointer-events-none"
+        {...figure}
       />
     </>
   ) : place === "details" ? (
@@ -208,7 +268,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
       />
     </>
   );
-  const keyClass = cn(valueKeyLook, valueKey[place], className);
+  const keyClass = cn(valueKeyLook, valueKey[place], spread && "w-full", className);
 
   if ("options" in property || property.type === "person") {
     const several = holdsSeveral(property);
@@ -272,7 +332,15 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   }
 
   if (property.type === "date") {
-    return <DateEditor keyClass={keyClass} face={face} value={value} save={save} />;
+    return (
+      <DateEditor
+        keyClass={keyClass}
+        face={face}
+        value={value}
+        time={property.time === true}
+        save={save}
+      />
+    );
   }
 
   const editor = (
@@ -304,58 +372,106 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   return editor;
 }
 
-function addDays(iso: string, days: number): string {
-  const [year, month, day] = iso.split("-").map(Number) as [number, number, number];
-  return toIsoDate(new Date(year, month - 1, day + days));
+export type DateSheetProps = {
+  value: DatabaseValue | undefined;
+  /** The property's values may carry a time: a time field stands under the calendar. */
+  time: boolean;
+  save: (next: DatabaseValue) => void;
+  /** Closes what holds the sheet. */
+  onDone: () => void;
+};
+
+/**
+ * What changes a date, inside a popover: three days taken with one press, the calendar, and the
+ * key that takes the date away. A day alone is the whole answer and closes it. With `time`, a
+ * time field stands under the calendar and the sheet stays open until „Fertig“: a day picked
+ * keeps the time the value had, a time typed is added to its day, and „Ganztägig“ takes the
+ * time away again.
+ */
+export function DateSheet({ value, time, save, onDone }: DateSheetProps) {
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const today = useToday();
+  const moment = momentOf(value);
+  const day = moment?.day ?? "";
+  const clock = moment?.time ?? null;
+  const pick = (next: string | null) => {
+    save(next === null ? null : valueOf(next, time ? clock : null));
+    if (!time || next === null) onDone();
+  };
+  return (
+    <>
+      {today && (
+        <div className="flex flex-wrap gap-1 px-1 pt-1">
+          {[
+            [words.today, today],
+            [words.tomorrow, addDays(today, 1)],
+            [words.nextWeek, addDays(today, 7)],
+          ].map(([label, quick]) => (
+            <Button key={label} variant="quiet" size="sm" onClick={() => pick(quick!)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+      <Calendar value={day} onValueChange={(next) => pick(next || null)} />
+      {time && day !== "" && (
+        <div className={cn(pickerRow, "px-1")}>
+          <PickerTime
+            label={words.calendar.time}
+            value={clock ?? ""}
+            onValueChange={(next) => {
+              // Text that is no time is not taken: the field goes back to the time it had.
+              if (next !== "") save(valueOf(day, next));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onDone();
+            }}
+          />
+          {clock !== null && (
+            <Button variant="quiet" size="sm" onClick={() => save(day)}>
+              {words.calendar.allDay}
+            </Button>
+          )}
+        </div>
+      )}
+      {day !== "" && (
+        <div className="flex justify-between gap-2 border-t border-hairline px-1 pt-2">
+          <Button variant="quiet" size="sm" onClick={() => pick(null)}>
+            {words.clear}
+          </Button>
+          {time && (
+            <Button variant="primary" size="sm" onClick={onDone}>
+              {words.calendar.done}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function DateEditor({
   keyClass,
   face,
   value,
+  time,
   save,
 }: {
   keyClass: string;
   face: ReactNode;
   value: DatabaseValue | undefined;
+  time: boolean;
   save: (next: DatabaseValue) => void;
 }) {
-  const { messages } = useLocale();
-  const words = messages.databaseView;
-  const today = useToday();
   const [open, setOpen] = useState(false);
-  const pick = (next: string | null) => {
-    save(next);
-    setOpen(false);
-  };
-  const current = typeof value === "string" ? value : "";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger data-slot="database-view-property" className={keyClass}>
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
-        {today && (
-          <div className="flex flex-wrap gap-1 px-1 pt-1">
-            {[
-              [words.today, today],
-              [words.tomorrow, addDays(today, 1)],
-              [words.nextWeek, addDays(today, 7)],
-            ].map(([label, day]) => (
-              <Button key={label} variant="quiet" size="sm" onClick={() => pick(day!)}>
-                {label}
-              </Button>
-            ))}
-          </div>
-        )}
-        <Calendar value={current} onValueChange={(day) => pick(day || null)} />
-        {current !== "" && (
-          <div className="flex justify-end border-t border-hairline px-1 pt-2">
-            <Button variant="quiet" size="sm" onClick={() => pick(null)}>
-              {words.clear}
-            </Button>
-          </div>
-        )}
+        <DateSheet value={value} time={time} save={save} onDone={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
@@ -376,18 +492,30 @@ function TextEditor({
 }) {
   const { tag } = useLocale();
   const [open, setOpen] = useState(false);
+  // A length of time is typed as it is written („1 h 5 min“), not as its count of seconds.
+  const duration = property.type === "number" && property.format === "duration";
   const shown =
     property.type === "number"
       ? typeof value === "number"
-        ? value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
+        ? duration
+          ? formatValueNumber(property, value, tag).replaceAll("\u00a0", " ")
+          : value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
         : ""
       : typeof value === "string"
         ? value
         : "";
   const [text, setText] = useState(shown);
   const take = () => {
+    // A length of time is shown rounded („12 min 34 s“): left as it stood, it keeps its number.
+    if (duration && text === shown) return;
     const next =
-      property.type === "number" ? readNumber(text, tag) : text.trim() === "" ? null : text.trim();
+      property.type === "number"
+        ? duration
+          ? durationValue(text, durationUnit(property))
+          : readNumber(text, tag)
+        : text.trim() === ""
+          ? null
+          : text.trim();
     if (property.type === "number" && next === null && text.trim() !== "") return;
     if (next !== (isEmpty(value) ? null : value)) save(next);
   };
@@ -409,7 +537,11 @@ function TextEditor({
           aria-label={property.label}
           value={text}
           inputMode={
-            property.type === "number" ? "decimal" : property.type === "url" ? "url" : "text"
+            property.type === "number" && !duration
+              ? "decimal"
+              : property.type === "url"
+                ? "url"
+                : "text"
           }
           type={property.type === "url" ? "url" : "text"}
           autoFocus

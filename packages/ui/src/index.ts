@@ -243,6 +243,14 @@ export {
 } from "./components/cta/cta";
 export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
+  type DatabaseRecordAbilityName,
+  may as databaseRecordMay,
+} from "./components/database-view/abilities";
+export {
+  type DatabaseCalendarEntryContext,
+  type DatabaseCalendarRoom,
+} from "./components/database-view/calendar/calendar-scope";
+export {
   DatabaseView,
   type DatabaseViewProps,
   useDatabaseView,
@@ -252,10 +260,19 @@ export {
   type DatabaseViewBoardProps,
 } from "./components/database-view/database-view-board";
 export {
+  DatabaseViewCalendar,
+  type DatabaseViewCalendarProps,
+} from "./components/database-view/database-view-calendar";
+export {
+  DatabaseViewCalendarNav,
+  type DatabaseViewCalendarNavProps,
+} from "./components/database-view/database-view-calendar-nav";
+export {
   DatabaseViewContent,
   type DatabaseViewContentProps,
 } from "./components/database-view/database-view-content";
 export {
+  type DatabaseSummary,
   type DatabaseViewLook,
   type DatabaseViewState,
 } from "./components/database-view/database-view-context";
@@ -303,11 +320,17 @@ export {
   DatabaseViewValue,
   type DatabaseViewValueProps,
 } from "./components/database-view/database-view-value";
+export { databaseOf, type DatabaseViewDatabase } from "./components/database-view/databases";
 export {
   applyChange as applyDatabaseChange,
+  type DatabaseValueChange,
+  changeOf as databaseValueChange,
   reflects as reflectsDatabaseChange,
 } from "./components/database-view/model";
+export { type DatabaseNewStart } from "./components/database-view/new-record";
 export {
+  type DatabaseCalendarConfig,
+  type DatabaseCalendarSpan,
   type DatabaseChange,
   type DatabaseCheckboxProperty,
   type DatabaseChoiceProperty,
@@ -315,6 +338,7 @@ export {
   type DatabaseFilter,
   type DatabaseGroup,
   type DatabaseItem,
+  type DatabaseNumberChange,
   type DatabaseNumberProperty,
   type DatabaseOption,
   type DatabaseOptionColor,
@@ -325,6 +349,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRecordAbility,
   type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
@@ -523,7 +548,20 @@ export {
 } from "./components/file-upload/files";
 export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
-export { Funnel, type FunnelProps, type FunnelStep } from "./components/funnel/funnel";
+export {
+  Funnel,
+  type FunnelMark,
+  type FunnelProps,
+  type FunnelStep,
+  type FunnelWords,
+} from "./components/funnel/funnel";
+export {
+  type FunnelDoor,
+  FunnelDoors,
+  type FunnelDoorsMark,
+  type FunnelDoorsProps,
+  type FunnelDoorsWords,
+} from "./components/funnel/funnel-doors";
 export {
   Ground,
   type GroundMode,
@@ -592,6 +630,9 @@ export { Link, type LinkProps } from "./components/link/link";
 export { type LinkVariants, linkVariants } from "./components/link/link-variants";
 export { Logomark, type LogomarkProps } from "./components/logo/logomark";
 export { Wordmark, type WordmarkProps } from "./components/logo/wordmark";
+export { MaskProvider, type MaskProviderProps, useMasked } from "./components/masked/mask-context";
+export { Masked, type MaskedProps } from "./components/masked/masked";
+export { MaskedGlyphs, type MaskedGlyphsProps } from "./components/masked/masked-glyphs";
 export { MediaFrame, type MediaFrameProps } from "./components/media-frame/media-frame";
 export {
   MediaPreview,
@@ -762,6 +803,7 @@ export {
   type SankeyWords,
 } from "./components/sankey/sankey";
 export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
+export { ScoreRing, type ScoreRingProps } from "./components/score-ring/score-ring";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
@@ -1113,10 +1155,23 @@ export {
   type WaterfallStep,
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
+export {
+  type WrittenCallout,
+  type WrittenColor,
+  type WrittenMark,
+  type WrittenPart,
+  WrittenProvenance,
+  type WrittenProvenanceProps,
+  WrittenSummary,
+  type WrittenSummaryProps,
+  WrittenText,
+  type WrittenTextProps,
+} from "./components/written-summary/written-summary";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
 export { type FieldLayout } from "./internal/field-layout";
+export { type Band, bandOf, type BandTone, lighthouseBands } from "./lib/bands";
 export { cn, mergeClassName } from "./lib/cn";
 export {
   type ColorTone,
@@ -1129,6 +1184,7 @@ export {
   type DateOptions,
   formatClock,
   formatDate,
+  formatDuration,
   formatMoney,
   formatNumber,
   type FormatOptions,

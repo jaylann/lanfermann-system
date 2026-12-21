@@ -27,6 +27,7 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { may } from "./abilities";
 import { useBoardDrag } from "./board/use-board-drag";
 import {
   itemOfPlace,
@@ -510,7 +511,7 @@ function BoardColumn({
   takesTouch,
   draftIndex,
 }: BoardColumnProps) {
-  const { setDraft, can } = useDatabaseView("DatabaseViewBoard");
+  const { startNew, newLabel, can } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -589,8 +590,8 @@ function BoardColumn({
                 variant="quiet"
                 size="sm"
                 iconOnly
-                aria-label={words.newIn(name)}
-                onClick={() => setDraft({ section: section.key, index: 0 })}
+                aria-label={words.newIn(name, newLabel)}
+                onClick={() => startNew({ section: section.key, index: 0 })}
               >
                 <Icon icon={Add01Icon} size={16} />
               </Button>
@@ -634,14 +635,14 @@ function BoardColumn({
               <button
                 type="button"
                 data-slot="database-view-add"
-                onClick={() => setDraft({ section: section.key, index: section.items.length })}
+                onClick={() => startNew({ section: section.key, index: section.items.length })}
                 className={cn(
                   "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                   onWash,
                 )}
               >
                 <Icon icon={Add01Icon} size={14} />
-                {words.new}
+                {newLabel}
               </button>
             </div>
           </div>
@@ -678,7 +679,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
-      if (event.key === "F2" && can.rename) {
+      if (event.key === "F2" && may(can, "rename", item)) {
         event.preventDefault();
         rename();
         return;
