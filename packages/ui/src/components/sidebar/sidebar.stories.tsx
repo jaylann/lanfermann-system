@@ -22,7 +22,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import {
   AppShell,
@@ -62,6 +62,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  type SidebarGroupProps,
   SidebarHeader,
   SidebarItem,
   SidebarMenu,
@@ -131,8 +132,12 @@ type EntriesProps = Partial<SidebarProps> & {
   start?: Page;
   /** The subpage of that page that is being worked on, if any. */
   subpage?: string;
-  /** Whether the last group folds. */
+  /** Whether the groups with a name fold under it. */
   folds?: boolean;
+  /** With `folds`: „Verwaltung“ is folded at first, as a reader left it. */
+  folded?: boolean;
+  /** With `folds`: where the pointer brings out the chevron (`SidebarGroup`'s `reveal`). */
+  reveal?: SidebarGroupProps["reveal"];
   /** Whether the menu beside the sidebar is open at first, so it shows in a still picture. */
   moreOpen?: boolean;
   /** The product's mark in the header, in place of the workspace's menu. */
@@ -207,6 +212,8 @@ function Entries({
   start = "angebote",
   subpage,
   folds = false,
+  folded = false,
+  reveal,
   moreOpen = false,
   brand = false,
   brandMenu = false,
@@ -303,7 +310,7 @@ function Entries({
           <SidebarItem icon={Home01Icon} {...item("uebersicht")} />
           <SidebarItem icon={InboxIcon} detail="3" {...item("posteingang")} />
         </SidebarGroup>
-        <SidebarGroup title="Arbeit">
+        <SidebarGroup title="Arbeit" collapsible={folds} reveal={reveal}>
           <SidebarItem icon={NoteEditIcon} iconMotion="tilt" detail="12" {...item("angebote")} />
           <SidebarItem icon={Invoice01Icon} iconMotion="tilt" {...item("rechnungen")} />
           <SidebarItem icon={UserMultipleIcon} {...item("kunden")} />
@@ -332,7 +339,7 @@ function Entries({
             Mehr
           </SidebarMenu>
         </SidebarGroup>
-        <SidebarGroup title="Verwaltung" collapsible={folds}>
+        <SidebarGroup title="Verwaltung" collapsible={folds} defaultOpen={!folded} reveal={reveal}>
           <SidebarItem icon={Analytics01Icon} {...item("auswertung")} />
           <SidebarItem icon={Settings01Icon} iconMotion="turn" {...item("einstellungen")} />
         </SidebarGroup>
@@ -509,14 +516,147 @@ export const Hidden: Story = {
   ),
 };
 
-/** A group that folds under its name. The tint goes with the entry it stands on. */
+const ARBEIT = 'button[data-slot="sidebar-group-title"]:has-text("Arbeit")';
+const VERWALTUNG = 'button[data-slot="sidebar-group-title"]:has-text("Verwaltung")';
+
+/**
+ * Groups that fold under their name. Point at a name: the chevron comes out at its end; press
+ * the name and the entries fold away, press it again and they come back. The tint goes with the
+ * entry it stands on.
+ */
 export const Folding: Story = {
   parameters: {
     visual: {
-      motion: [{ name: "fold", click: 'button[data-slot="sidebar-group-title"]', frames: 8 }],
+      target: ARBEIT,
+      motion: [
+        { name: "reveal", hover: ARBEIT, frames: 6 },
+        { name: "fold", click: VERWALTUNG, frames: 8 },
+      ],
     },
   },
   render: (args) => <Entries {...args} start="auswertung" folds />,
+};
+
+/**
+ * Where the pointer brings out the chevron, side by side: over the name alone, or anywhere over
+ * the group. Point at the entries of „Arbeit“ in each. Open until Justin has picked one.
+ */
+export const FoldingReveal: Story = {
+  parameters: { visual: { viewport: { width: 620, height: 680 }, target: ARBEIT } },
+  render: (args) => (
+    <div className="flex flex-wrap gap-6 p-6">
+      {(
+        [
+          ["name", "Über dem Namen"],
+          ["group", "Über der ganzen Gruppe"],
+        ] as const
+      ).map(([reveal, caption]) => (
+        <div key={reveal} className="flex flex-col gap-2">
+          <p className="text-sm text-fg-muted">{caption}</p>
+          <div className="flex h-[36rem] overflow-hidden rounded-xl border border-hairline">
+            <Entries
+              {...args}
+              inline
+              folds
+              reveal={reveal}
+              start="auswertung"
+              aria-label={caption}
+              className="border-r-0"
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * „Verwaltung“ folded, as the reader left it, over the page being read: its name stays in the
+ * text colour, so the part of the app one is in can still be told. Collapse the sidebar with
+ * the button in the bar: on the rail every group shows its symbols, and „Verwaltung“ folds again
+ * when the sidebar comes back.
+ */
+export const Folded: Story = {
+  parameters: { visual: { ...shell, target: VERWALTUNG } },
+  render: (args) => (
+    <AppShell>
+      <Entries {...args} start="auswertung" folds folded />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** The same on the rail: the folded group shows its symbols, and the tint stands on its page. */
+export const FoldedRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <Entries {...args} start="auswertung" folds folded />
+      <Page />
+    </AppShell>
+  ),
+};
+
+/** What a folded group tells its app, kept across runs of the test below. */
+const foldChanges = fn();
+
+/**
+ * As a test: the rail opens a folded group without telling the app, which keeps it folded, and
+ * the group folds again when the sidebar comes back. A press on its name opens it and says so.
+ */
+export const FoldingOnTheRail: Story = {
+  parameters: { visual: shell },
+  render: (args) => (
+    <AppShell>
+      <Sidebar {...args}>
+        <SidebarContent>
+          <SidebarGroup
+            title="Verwaltung"
+            collapsible
+            defaultOpen={false}
+            onOpenChange={foldChanges}
+          >
+            <SidebarItem icon={Analytics01Icon} href="#auswertung" current>
+              Auswertung
+            </SidebarItem>
+            <SidebarItem icon={Settings01Icon} href="#einstellungen">
+              Einstellungen
+            </SidebarItem>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    foldChanges.mockClear();
+    const name = canvas.getByRole("button", { name: "Verwaltung" });
+    const trigger = canvas.getByRole("button", { name: "Seitenleiste" });
+
+    await step("folded, its pages are out of reach", async () => {
+      await expect(name).toHaveAttribute("aria-expanded", "false");
+      await expect(canvas.queryByRole("link", { name: "Auswertung" })).toBeNull();
+    });
+
+    await step("on the rail it shows its symbols, and tells the app nothing", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(canvas.getByRole("link", { name: "Auswertung" })).toBeVisible());
+      await expect(foldChanges).not.toHaveBeenCalled();
+    });
+
+    await step("back from the rail it is folded again", async () => {
+      await userEvent.click(trigger);
+      await waitFor(() => expect(name).toHaveAttribute("aria-expanded", "false"));
+      await expect(foldChanges).not.toHaveBeenCalled();
+    });
+
+    await step("a press on its name opens it and says so", async () => {
+      await userEvent.click(name);
+      await expect(name).toHaveAttribute("aria-expanded", "true");
+      await expect(foldChanges).toHaveBeenCalledTimes(1);
+      await expect(foldChanges).toHaveBeenCalledWith(true);
+    });
+  },
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   SidebarButton,
   SidebarContent,
   SidebarGroup,
+  type SidebarGroupProps,
   SidebarItem,
 } from "./sidebar";
 
@@ -70,6 +71,62 @@ describe("SidebarButton without a wordmark", () => {
     expect(classesOf(tag(html, "sidebar-label"))).not.toContain("sr-only");
     expect(html).not.toContain("sidebar-brand");
     expect(tag(html, "sidebar-button")).not.toContain("data-brand");
+  });
+});
+
+describe("SidebarGroup that folds", () => {
+  /** A sidebar with one group that folds, holding the page being read. */
+  const sidebar = (group: Partial<SidebarGroupProps>, rail = false) =>
+    renderToStaticMarkup(
+      <Sidebar aria-label="Hauptnavigation" inline collapsed={rail}>
+        <SidebarContent>
+          <SidebarGroup title="Verwaltung" collapsible {...group}>
+            <SidebarItem href="/auswertung" current>
+              Auswertung
+            </SidebarItem>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>,
+    );
+
+  it("keeps a folded group's entries in the page, hidden", () => {
+    const html = sidebar({ defaultOpen: false });
+    expect(tag(html, "sidebar-group-panel")).toMatch(/\shidden=""/);
+    expect(html).toMatch(/data-slot="sidebar-item"[^>]*aria-current="page"/);
+    expect(tag(html, "sidebar-group-title")).toContain('aria-expanded="false"');
+  });
+
+  it("stays folded while its app says so", () => {
+    expect(tag(sidebar({ open: false, defaultOpen: true }), "sidebar-group-panel")).toMatch(
+      /\shidden=""/,
+    );
+  });
+
+  it("shows its symbols on the rail, where there is no name to fold under", () => {
+    const html = sidebar({ defaultOpen: false }, true);
+    expect(tag(html, "sidebar-group-panel")).not.toMatch(/\shidden=""/);
+    expect(tag(html, "sidebar-group-title")).toContain('aria-expanded="true"');
+    expect(tag(html, "sidebar-group-title")).toContain("data-disabled");
+  });
+
+  it("keeps the name in the text colour while it folds over the page being read", () => {
+    expect(classesOf(tag(sidebar({}), "sidebar-group-title"))).toContain(
+      "not-data-panel-open:group-has-[[aria-current]]/section:text-fg",
+    );
+  });
+
+  it("brings the chevron out under the pointer, and always shows it on touch", () => {
+    const chevron = classesOf(tag(sidebar({}), "sidebar-group-chevron"));
+    expect(chevron).toEqual(
+      expect.arrayContaining([
+        "opacity-0",
+        "group-hover:opacity-100",
+        "pointer-coarse:opacity-100",
+      ]),
+    );
+    const overGroup = classesOf(tag(sidebar({ reveal: "group" }), "sidebar-group-chevron"));
+    expect(overGroup).toContain("group-hover/section:opacity-100");
+    expect(overGroup).not.toContain("group-hover:opacity-100");
   });
 });
 
