@@ -56,6 +56,45 @@ export type DatabaseDraft = {
   section: string;
   /** Its place among the section's records as they are shown. */
   index: number;
+  /**
+   * In a calendar: the day, or the day and time, it is written on (`"2026-12-21"`,
+   * `"2026-12-21T09:30"`). Its section is `CALENDAR_SECTION` then.
+   */
+  at?: string;
+};
+
+/** The section of a draft that is written on a calendar's day. */
+export const CALENDAR_SECTION = "calendar";
+
+/** The day a calendar view shows and the clock it reads, kept by the `DatabaseView`. */
+export type DatabaseCalendarState = {
+  /** The day whose month, week or day is shown; `""` until the reader's day is known. */
+  date: string;
+  /**
+   * The first day in sight, `""` while there is no `date`. Of a week: the first of the seven
+   * days its grid draws, the Monday of `date`'s week or the day two fingers moved the week to
+   * (`weekFrom`). Of a month: the Monday of the first of its `weeks` rows, the month's first
+   * week or where the scroll left the run of weeks (`monthFrom`). What a gesture set holds for
+   * as long as `date` is in sight from it and the span stays. A day does not read it.
+   */
+  first: string;
+  /**
+   * How many rows of weeks a month has in sight: what its box holds (`setWeeks`), and until it
+   * has said so, the weeks of `date`'s month. `1` for a week and a day.
+   */
+  weeks: number;
+  /**
+   * Shows another day's period (`onCalendarDateChange`). With `first` the days in sight start
+   * there; without, they stay where they are if they hold the day, and else start anew (a week
+   * on its Monday, a month at its first week).
+   */
+  setDate: (day: string, first?: string) => void;
+  /** Says how many rows of weeks a month's box holds. */
+  setWeeks: (weeks: number) => void;
+  /** Today as an ISO day; `""` on the server and in the first render unless the page gave it. */
+  today: string;
+  /** The clock the page gave (`now`), as a moment; the reader's own where it gave none. */
+  now: string | undefined;
 };
 
 export type DatabaseViewState = {
@@ -97,7 +136,8 @@ export type DatabaseViewState = {
   /**
    * Makes a record with a title in a group, at a place among its records, and returns its id.
    * It starts with the group's values, or with `copied` (a duplicate). `titleLang` is the
-   * title's language, which a duplicate keeps.
+   * title's language, which a duplicate keeps. `extra` is written over either: the day a
+   * calendar's record is made on.
    */
   create: (
     title: string,
@@ -106,9 +146,12 @@ export type DatabaseViewState = {
     index: number,
     copied?: DatabaseItem["values"],
     titleLang?: string,
+    extra?: DatabaseItem["values"],
   ) => string;
   /** Opens a record (`onOpen`); `null` where the page opens nothing. */
   open: ((id: string) => void) | null;
+  /** A plain click with a mouse opens a record (`openOn="click"`); else it chooses it. */
+  opensOnClick: boolean;
   /** The record whose title is being changed. */
   editing: string | null;
   setEditing: (id: string | null) => void;
@@ -126,6 +169,8 @@ export type DatabaseViewState = {
   rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
   itemMenu: ((ids: string[]) => ReactNode) | null;
+  /** A calendar view's day and clock. */
+  calendar: DatabaseCalendarState;
 };
 
 /** Every ability allowed: a view of records the page makes, names and erases here. */

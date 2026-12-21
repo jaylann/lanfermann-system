@@ -4,6 +4,7 @@
  * on its own (`model.test.ts`).
  */
 import type {
+  DatabaseCalendarSpan,
   DatabaseChange,
   DatabaseFilter,
   DatabaseGroup,
@@ -107,17 +108,47 @@ export function hideProperty(
     .filter((other) => other !== id);
 }
 
+/** Whether a calendar can stand on a property: its values are dates. */
+export function canDateBy(property: DatabaseProperty | undefined): boolean {
+  return property?.type === "date";
+}
+
+/**
+ * What a calendar view is made of, read from the view: the date property it names, or the first
+ * the records have where it names none that exists (a property the page took away), and its
+ * span, a month unless it says otherwise. `null` where no property holds dates.
+ */
+export function calendarOf(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "calendar">,
+): { property: DatabaseProperty; span: DatabaseCalendarSpan } | null {
+  const named = propertyById(properties, view.calendar?.date);
+  const property = canDateBy(named) ? named : properties.find(canDateBy);
+  return property ? { property, span: view.calendar?.span ?? "month" } : null;
+}
+
 /**
  * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
  * is not grouped by anything a board can show, the first property it can be grouped by. A new
  * grouping shows every group again; on a board the cards' properties leave out the grouping (the
- * column says it). `null` where a board is asked for and no property can make its columns.
+ * column says it). A calendar keeps the date property and the span it had, or takes the first
+ * date property and a month. `null` where a board is asked for and no property can make its
+ * columns, or a calendar and no property holds dates.
  */
 export function layoutPatch(
   properties: readonly DatabaseProperty[],
-  view: Pick<DatabaseViewConfig, "groupBy" | "shown">,
+  view: Pick<DatabaseViewConfig, "groupBy" | "shown" | "calendar">,
   type: DatabaseViewType,
-): Partial<Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown">> | null {
+): Partial<
+  Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown" | "calendar">
+> | null {
+  if (type === "calendar") {
+    const made = calendarOf(properties, view);
+    if (!made) return null;
+    return made.property.id === view.calendar?.date
+      ? { type }
+      : { type, calendar: { date: made.property.id, span: made.span } };
+  }
   if (type !== "board") return { type };
   const kept = view.groupBy;
   if (canGroupBy(propertyById(properties, kept))) {
@@ -670,13 +701,21 @@ export function reflects(
  * A view made in the switch („Neue Ansicht“): named and laid out as asked, it starts from the
  * view it was made from, with its filters, its sort and the properties it shows (a board's
  * grouping among them again), but none of its grouping. A board is grouped by `groupBy` where that can make its columns, else by the first
- * property that can (as `layoutPatch` picks one). `null` where a board is asked for and no
- * property can make its columns.
+ * property that can (as `layoutPatch` picks one). A calendar stands on `date` where that holds
+ * dates, else on the view's own date property or the first, and shows a month unless the view
+ * it was made from says otherwise. `null` where a board is asked for and no property can make
+ * its columns, or a calendar and no property holds dates.
  */
 export function newView(
   properties: readonly DatabaseProperty[],
   from: DatabaseViewConfig,
-  made: { id: string; label: string; type: DatabaseViewType; groupBy?: string | null },
+  made: {
+    id: string;
+    label: string;
+    type: DatabaseViewType;
+    groupBy?: string | null;
+    date?: string | null;
+  },
 ): DatabaseViewConfig | null {
   // A board's cards leave out its grouping (the column says it): a view grouped otherwise
   // shows it again, first.
@@ -691,6 +730,14 @@ export function newView(
     ...(from.filters ? { filters: from.filters } : {}),
     ...(from.widths ? { widths: from.widths } : {}),
   };
+  if (made.type === "calendar") {
+    const asked = made.date ?? from.calendar?.date;
+    const calendar = calendarOf(properties, {
+      calendar: asked ? { ...from.calendar, date: asked } : undefined,
+    });
+    if (!calendar) return null;
+    return { ...base, calendar: { date: calendar.property.id, span: calendar.span } };
+  }
   if (made.type !== "board") return base;
   const patch = layoutPatch(properties, { ...base, groupBy: made.groupBy }, "board");
   if (!patch) return null;

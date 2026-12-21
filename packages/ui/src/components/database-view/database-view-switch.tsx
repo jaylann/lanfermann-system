@@ -13,7 +13,6 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -40,7 +39,16 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
 import { useDatabaseView } from "./database-view-context";
-import { canGroupBy, duplicateView, layoutPatch, newView, patchView, removeView } from "./model";
+import {
+  calendarOf,
+  canDateBy,
+  canGroupBy,
+  duplicateView,
+  layoutPatch,
+  newView,
+  patchView,
+  removeView,
+} from "./model";
 import { nonModal } from "./parts";
 import { propertyIcon, viewIcons, viewLayouts } from "./property-icon";
 import type { DatabaseViewConfig, DatabaseViewType } from "./types";
@@ -59,7 +67,12 @@ export function useViewActions() {
   const words = messages.databaseView;
   const byId = (id: string) => views.find((entry) => entry.id === id);
   const actions = {
-    add: (made: { label: string; type: DatabaseViewType; groupBy: string | null }) => {
+    add: (made: {
+      label: string;
+      type: DatabaseViewType;
+      groupBy: string | null;
+      date?: string | null;
+    }) => {
       const label = made.label.trim() || words.newView;
       const next = newView(properties, view, { ...made, id: createViewId(), label });
       if (!next) return;
@@ -143,6 +156,7 @@ export function ViewMenuEntries({
   const target = views.find((entry) => entry.id === id);
   if (!target) return null;
   const boards = properties.some(canGroupBy);
+  const dates = properties.some(canDateBy);
   const entries: MenuEntry<ViewAction>[] = [
     { id: "rename", label: words.rename, icon: PencilEdit02Icon, group: "edit" },
     { id: "duplicate", label: words.duplicate, icon: Copy01Icon, group: "edit" },
@@ -173,8 +187,8 @@ export function ViewMenuEntries({
               value={type}
               icon={viewIcons[type]}
               closeOnClick
-              // A board needs a property to make its columns of.
-              disabled={type === "board" && !boards}
+              // A board needs a property to make its columns of, a calendar one of dates.
+              disabled={(type === "board" && !boards) || (type === "calendar" && !dates)}
             >
               {words.layouts[type]}
             </MenuRadioItem>
@@ -218,7 +232,8 @@ type NameValues = { label: string };
 
 /**
  * The new-view form: its name („Neue Ansicht“, selected, so typing replaces it), its layout,
- * and for a board what its columns are made of. Enter makes it, from the name or the layout.
+ * and for a board what its columns are made of, for a calendar the date it stands on. Enter in
+ * the name makes it.
  */
 function NewViewForm({
   inputRef,
@@ -231,12 +246,19 @@ function NewViewForm({
   const { messages } = useLocale();
   const words = messages.databaseView;
   const actions = useViewActions();
-  const layoutId = useId();
   const groupable = properties.filter(canGroupBy);
+  const datable = properties.filter(canDateBy);
   // It starts as the view shown is laid out, and a board by the grouping „Darstellung“ would
   // give it: the view's own where that can make columns, else the first property that can.
   const [type, setType] = useState<DatabaseViewType>(
-    view.type === "board" && groupable.length === 0 ? "list" : view.type,
+    (view.type === "board" && groupable.length === 0) ||
+      (view.type === "calendar" && datable.length === 0)
+      ? "list"
+      : view.type,
+  );
+  // A calendar stands on the view's own date property, else on the first.
+  const [date, setDate] = useState<string | null>(
+    calendarOf(properties, view)?.property.id ?? null,
   );
   const [groupBy, setGroupBy] = useState<string | null>(
     layoutPatch(properties, view, "board")?.groupBy ?? view.groupBy ?? null,
@@ -246,49 +268,32 @@ function NewViewForm({
       data-slot="database-view-new-view"
       className="gap-3"
       onFormSubmit={({ label }) => {
-        actions.add({ label, type, groupBy });
+        actions.add({ label, type, groupBy, date });
         onDone();
-      }}
-      onKeyDown={(event: KeyboardEvent<HTMLFormElement>) => {
-        // A segment is a button of its own: Enter on it sends the form too, as in the field.
-        if (
-          event.key === "Enter" &&
-          event.target instanceof HTMLElement &&
-          event.target.closest('[data-slot="segmented-control"]')
-        ) {
-          event.preventDefault();
-          event.currentTarget.requestSubmit();
-        }
       }}
     >
       <NameField defaultValue={words.newView} inputRef={inputRef} />
-      <div className="flex flex-col gap-1.5">
-        <span id={layoutId} className="text-control font-medium text-fg">
-          {words.layout}
-        </span>
-        <SegmentedControl
-          aria-labelledby={layoutId}
-          value={type}
-          onValueChange={(value) => {
-            const next = viewLayouts.find((layout) => layout === value);
-            if (next) setType(next);
-          }}
-          className="self-start"
-        >
-          {viewLayouts.map((layout) => (
-            <Segment
-              key={layout}
-              value={layout}
-              disabled={layout === "board" && groupable.length === 0}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Icon icon={viewIcons[layout]} size={16} />
-                {words.layouts[layout]}
-              </span>
-            </Segment>
-          ))}
-        </SegmentedControl>
-      </div>
+      {/* A select: four layouts side by side are wider than the form. */}
+      <SelectField
+        name="layout"
+        label={words.layout}
+        size="sm"
+        modal={false}
+        items={viewLayouts.map((layout) => ({
+          value: layout,
+          label: words.layouts[layout],
+          icon: viewIcons[layout],
+          // A board needs a property to make its columns of, a calendar one of dates.
+          disabled:
+            (layout === "board" && groupable.length === 0) ||
+            (layout === "calendar" && datable.length === 0),
+        }))}
+        value={type}
+        onValueChange={(value) => {
+          const next = viewLayouts.find((layout) => layout === value);
+          if (next) setType(next);
+        }}
+      />
       {type === "board" && (
         <SelectField
           name="groupBy"
@@ -302,6 +307,21 @@ function NewViewForm({
           }))}
           value={groupBy}
           onValueChange={(value) => setGroupBy(value)}
+        />
+      )}
+      {type === "calendar" && datable.length > 1 && (
+        <SelectField
+          name="date"
+          label={words.calendar.dateBy}
+          size="sm"
+          modal={false}
+          items={datable.map((property) => ({
+            value: property.id,
+            label: property.label,
+            icon: propertyIcon(property),
+          }))}
+          value={date}
+          onValueChange={(value) => setDate(value)}
         />
       )}
       <Button type="submit" variant="primary" size="sm" className="self-end">

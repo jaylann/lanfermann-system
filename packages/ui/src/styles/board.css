@@ -81,6 +81,10 @@
   pointer-events: none;
   transition: opacity var(--transition-duration-spring-settle) var(--ease-spring-settle);
 }
+/* A calendar's entry is carried the same way: its copy's shadow takes the entry's own corners. */
+[data-slot="database-view-carry"][data-calendar] > [data-slot="database-view-carry-card"]::after {
+  border-radius: var(--radius-md);
+}
 [data-slot="database-view-carry"][data-lifted] > [data-slot="database-view-carry-card"] {
   scale: var(--motion-lift-scale);
 }

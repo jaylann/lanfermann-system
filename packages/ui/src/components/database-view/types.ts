@@ -91,7 +91,15 @@ export type DatabasePersonProperty = PropertyBase & {
   multiple?: boolean;
 };
 
-export type DatabaseDateProperty = PropertyBase & { type: "date" };
+export type DatabaseDateProperty = PropertyBase & {
+  type: "date";
+  /**
+   * Its values may carry a time of day (`"2026-12-04T09:30"`, the wall clock, no zone): an
+   * appointment, not only a day. Its editor then sets a time under the calendar, and a calendar
+   * view's week and day put the record at its hour. A value without a time stays a day.
+   */
+  time?: boolean;
+};
 
 /** Free text, or an address (`url`), which is shown as a link. */
 export type DatabaseTextProperty = PropertyBase & { type: "text" | "url" };
@@ -118,8 +126,9 @@ export type DatabasePropertyType = DatabaseProperty["type"];
 
 /**
  * A value of a record. By its property's type: an option's id (`status`, `select`), several
- * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`), a
- * string (`text`, `url`), a number, a boolean (`checkbox`). `null` (or a missing key) is empty.
+ * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`; with
+ * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number, a boolean
+ * (`checkbox`). `null` (or a missing key) is empty.
  */
 export type DatabaseValue = string | readonly string[] | number | boolean | null;
 
@@ -195,9 +204,21 @@ export type DatabaseRowAction = {
 /**
  * How a view lays its records out: `list` (rows, the properties lined up at their end), `board`
  * (a column of cards for each group) or `table` (the list's rows under a header row that names
- * each column, with a light rule between the columns).
+ * each column, with a light rule between the columns) or `calendar` (the records on the days
+ * of a date property: a month, a week or a day).
  */
-export type DatabaseViewType = "list" | "board" | "table";
+export type DatabaseViewType = "list" | "board" | "table" | "calendar";
+
+/** How much time a calendar view shows at once: a month of days, or a week or a day of hours. */
+export type DatabaseCalendarSpan = "month" | "week" | "day";
+
+/** What a calendar view is made of, kept with the view. */
+export type DatabaseCalendarConfig = {
+  /** The date property whose values put the records on their days. */
+  date: string;
+  /** `month` unless given. */
+  span?: DatabaseCalendarSpan;
+};
 
 /**
  * What people may do with the records beside changing their values, each allowed unless set to
@@ -269,6 +290,12 @@ export type DatabaseViewConfig = {
    * type's minimum or above the maximum is drawn at that bound.
    */
   widths?: Readonly<Record<string, number>>;
+  /**
+   * A calendar's date property and its span. A `calendar` view needs it; the other layouts keep
+   * it untouched, so a view laid out as a list and back is the calendar it was. The day it
+   * shows is not the view's but the page's (`calendarDate` on the `DatabaseView`).
+   */
+  calendar?: DatabaseCalendarConfig;
 };
 
 /**
