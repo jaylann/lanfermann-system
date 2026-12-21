@@ -2,15 +2,15 @@
  * A written summary (`WrittenText`): the callouts in its text and how the text is written in.
  *
  * A callout is one box on the text's baseline, exactly one line tall, so it never pushes two
- * lines apart. What sets it off (a wash, a plate, a line) is a layer inside that box
- * (`written-callout-ground`), which is why it can be drawn in by a transform.
+ * lines apart. Its wash is a layer inside that box (`written-callout-ground`), which is why it
+ * can be drawn in by a transform. The mark and the wash share one axis: the middle of the
+ * letters (`--wc-axis` above the baseline), not the middle of the line.
  *
  * Its colour is three values, set by `data-color` on the callout itself so that they resolve
  * on the ground it stands on:
- *   --wc-ink    the words, where the look colours them (a series colour never colours text)
- *   --wc-hue    the mark, the line, the disc
+ *   --wc-ink    the words (a series colour never colours text: there they keep the text's)
+ *   --wc-hue    the mark
  *   --wc-wash   the quiet ground behind the words
- *   --wc-on     a glyph on a disc of the hue
  *
  * Writing in: the text is rendered whole. `data-writing="hold"` (set before the first paint)
  * holds every unit at nothing; `run` lets each go after its own delay (`--at`, in ms). Only
@@ -21,7 +21,10 @@
     --wc-ink: var(--lf-text);
     --wc-hue: var(--lf-text-muted);
     --wc-wash: var(--lf-surface-quiet);
-    --wc-on: var(--lf-ground);
+    /* Where the middle of the letters lies above the baseline: between a capital's middle
+       and a small letter's. */
+    --wc-axis: 0.33em;
+    --wc-mark: 0.92em;
     position: relative;
     isolation: isolate;
     display: inline-block;
@@ -31,90 +34,97 @@
     line-height: inherit;
     letter-spacing: inherit;
     text-align: start;
-    color: var(--lf-text);
+    color: var(--wc-ink);
     font-weight: 600;
-    border-radius: 0.3em;
+    padding-inline: 0.36em;
+    border-radius: 0.34em;
+  }
+  /* A mark at the head sits a little closer to the edge than a letter would. */
+  [data-slot="written-callout"]:has(> [data-slot="written-callout-mark"]) {
+    padding-inline-start: 0.28em;
+  }
+  [data-slot="written-callout"]:has(> [data-slot="written-callout-mark"][data-mark="image"]) {
+    padding-inline-start: 0.2em;
+  }
+  [data-slot="written-callout"]:has(> [data-slot="written-callout-mark"]:last-child) {
+    padding-inline: 0.28em;
   }
   [data-slot="written-callout"][data-color="accent"] {
     --wc-ink: var(--lf-accent);
     --wc-hue: var(--lf-accent);
     --wc-wash: color-mix(in oklab, var(--lf-accent) 12%, transparent);
-    --wc-on: var(--lf-on-accent);
   }
   [data-slot="written-callout"][data-color="info"] {
     --wc-ink: var(--lf-info);
     --wc-hue: var(--lf-info-solid);
     --wc-wash: var(--lf-info-soft);
-    --wc-on: var(--lf-on-info);
   }
   [data-slot="written-callout"][data-color="success"] {
     --wc-ink: var(--lf-success);
     --wc-hue: var(--lf-success-solid);
     --wc-wash: var(--lf-success-soft);
-    --wc-on: var(--lf-on-success);
   }
   [data-slot="written-callout"][data-color="warning"] {
     --wc-ink: var(--lf-warning);
     --wc-hue: var(--lf-warning-solid);
     --wc-wash: var(--lf-warning-soft);
-    --wc-on: var(--lf-on-warning);
   }
   [data-slot="written-callout"][data-color="danger"] {
     --wc-ink: var(--lf-danger);
     --wc-hue: var(--lf-danger-solid);
     --wc-wash: var(--lf-danger-soft);
-    --wc-on: var(--lf-on-danger);
   }
   [data-slot="written-callout"][data-color="series-1"] {
     --wc-hue: var(--lf-series-1);
     --wc-wash: color-mix(in oklab, var(--lf-series-1) 16%, transparent);
-    --wc-on: var(--lf-on-series-1);
   }
   [data-slot="written-callout"][data-color="series-2"] {
     --wc-hue: var(--lf-series-2);
     --wc-wash: color-mix(in oklab, var(--lf-series-2) 16%, transparent);
-    --wc-on: var(--lf-on-series-2);
   }
   [data-slot="written-callout"][data-color="series-3"] {
     --wc-hue: var(--lf-series-3);
     --wc-wash: color-mix(in oklab, var(--lf-series-3) 16%, transparent);
-    --wc-on: var(--lf-on-series-3);
   }
   [data-slot="written-callout"][data-color="series-4"] {
     --wc-hue: var(--lf-series-4);
     --wc-wash: color-mix(in oklab, var(--lf-series-4) 16%, transparent);
-    --wc-on: var(--lf-on-series-4);
   }
   [data-slot="written-callout"][data-color="series-5"] {
     --wc-hue: var(--lf-series-5);
     --wc-wash: color-mix(in oklab, var(--lf-series-5) 16%, transparent);
-    --wc-on: var(--lf-on-series-5);
   }
   [data-slot="written-callout"][data-color="series-6"] {
     --wc-hue: var(--lf-series-6);
     --wc-wash: color-mix(in oklab, var(--lf-series-6) 16%, transparent);
-    --wc-on: var(--lf-on-series-6);
   }
   [data-slot="written-callout"][data-color="series-muted"] {
     --wc-hue: var(--lf-series-muted);
     --wc-wash: color-mix(in oklab, var(--lf-series-muted) 22%, transparent);
-    --wc-on: var(--lf-on-series-muted);
   }
 
-  /* The layer that sets a callout off. Each look gives it its place and its colour. */
+  /* The wash: as tall as the letters ask, centred on their axis. */
   [data-slot="written-callout-ground"] {
     position: absolute;
     z-index: -1;
+    inset-inline: 0;
+    /* The box is one line tall and the baseline lies in it where the font puts it; the
+       callout's own `::before` strut cannot tell us, so the wash hangs from the baseline. */
+    top: var(--wc-top, 0.13em);
+    bottom: var(--wc-bottom, 0.13em);
+    border-radius: inherit;
+    background: var(--wc-wash);
+    transform-origin: left center;
     pointer-events: none;
   }
 
-  /* The mark before the words: a symbol, a picture, an arrow, at the size of the text. */
+  /* The mark before the words: a symbol, a picture, an arrow, centred on the letters' axis. */
   [data-slot="written-callout-mark"] {
     display: inline-block;
-    width: 1.05em;
-    height: 1.05em;
-    margin-inline-end: 0.3em;
-    vertical-align: -0.17em;
+    width: var(--wc-mark);
+    height: var(--wc-mark);
+    margin-inline-end: 0.28em;
+    vertical-align: calc(var(--wc-axis) - var(--wc-mark) / 2);
     color: var(--wc-hue);
   }
   [data-slot="written-callout-mark"]:last-child {
@@ -125,11 +135,21 @@
     width: 100%;
     height: 100%;
   }
+  /* The arrow of a figure is a stroke, not a shape: smaller, and closer to its number. */
+  [data-slot="written-callout-mark"][data-mark="trend"] {
+    --wc-mark: 0.84em;
+    margin-inline-end: 0.18em;
+  }
+  [data-slot="written-callout-mark"][data-trend="flat"] > svg {
+    rotate: 45deg;
+  }
+  [data-slot="written-callout-mark"][data-trend="down"] > svg {
+    rotate: 90deg;
+  }
   [data-slot="written-callout-mark"][data-mark="image"] {
-    width: 1.2em;
-    height: 1.2em;
-    vertical-align: -0.24em;
-    border-radius: 0.2em;
+    --wc-mark: 1.08em;
+    margin-inline-end: 0.3em;
+    border-radius: 0.22em;
     overflow: hidden;
     /* A hairline in the text colour, so a white logo keeps its shape on a white ground. */
     outline: 1px solid color-mix(in oklab, var(--lf-text) 14%, transparent);
@@ -144,12 +164,6 @@
     height: 100%;
     object-fit: cover;
   }
-  [data-slot="written-callout-mark"][data-trend="flat"] > svg {
-    rotate: 45deg;
-  }
-  [data-slot="written-callout-mark"][data-trend="down"] > svg {
-    rotate: 90deg;
-  }
 
   /* A callout that opens its detail or leads somewhere says so under the pointer. */
   :is(button, a)[data-slot="written-callout"] {
@@ -160,105 +174,12 @@
     outline-offset: 2px;
   }
   :is(button, a)[data-slot="written-callout"] > [data-slot="written-callout-ground"] {
-    transition: filter var(--transition-duration-spring-snap) var(--ease-spring-snap);
+    box-shadow: inset 0 0 0 1px transparent;
+    transition: box-shadow var(--transition-duration-spring-snap) var(--ease-spring-snap);
   }
-
-  /*
-   * Marker: the words in the colour, on its wash, as a text marker leaves it.
-   */
-  [data-look="marker"][data-slot="written-callout"] {
-    color: var(--wc-ink);
-    padding-inline: 0.32em;
-  }
-  [data-look="marker"] > [data-slot="written-callout-ground"] {
-    inset: 0.13em 0;
-    border-radius: 0.3em;
-    background: var(--wc-wash);
-    transform-origin: left center;
-  }
-  [data-look="marker"]:is(button, a):hover > [data-slot="written-callout-ground"] {
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--wc-hue) 40%, transparent);
-  }
-
-  /*
-   * Fitting: a small raised plate, the mark on a tinted disc at its head. The plate's depth
-   * comes from the classes on the layer (`depth-plug`), as every fitting's does.
-   */
-  [data-look="fitting"][data-slot="written-callout"] {
-    padding-inline: 0.3em 0.5em;
-    margin-inline: 0.04em;
-    font-weight: 550;
-  }
-  [data-look="fitting"] > [data-slot="written-callout-ground"] {
-    inset: 0.09em 0;
-    border-radius: 0.42em;
-  }
-  [data-look="fitting"] > [data-slot="written-callout-mark"]:not([data-mark="image"]) {
-    width: 1.2em;
-    height: 1.2em;
-    padding: 0.16em;
-    vertical-align: -0.25em;
-    border-radius: 50%;
-    background: var(--wc-wash);
-    color: var(--wc-ink);
-  }
-  [data-look="fitting"]:not(:has(> [data-slot="written-callout-mark"])) {
-    padding-inline: 0.5em;
-  }
-  [data-look="fitting"]:is(button, a):hover > [data-slot="written-callout-ground"] {
-    filter: brightness(0.97);
-  }
-
-  /*
-   * Underline: the words stand in the text colour, a line of the hue under them.
-   */
-  [data-look="underline"] > [data-slot="written-callout-ground"] {
-    inset: auto 0 0.1em;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--wc-hue);
-    transform-origin: left center;
-  }
-  [data-look="underline"]:is(button, a):hover > [data-slot="written-callout-ground"] {
-    height: 3px;
-  }
-
-  /*
-   * Disc: no ground at all. The mark stands on a disc of the hue, then the words.
-   */
-  [data-look="disc"] > [data-slot="written-callout-ground"] {
-    display: none;
-  }
-  [data-look="disc"] > [data-slot="written-callout-mark"]:not([data-mark="image"]) {
-    width: 1.25em;
-    height: 1.25em;
-    padding: 0.2em;
-    vertical-align: -0.27em;
-    border-radius: 50%;
-    color: var(--wc-on);
-    /* A ring that has closed: the same shadow, so it can close where it stands. */
-    box-shadow: inset 0 0 0 0.7em var(--wc-hue);
-  }
-  [data-look="disc"] > [data-slot="written-callout-mark"][data-mark="image"] {
-    outline: 1.5px solid var(--wc-hue);
-    outline-offset: 1.5px;
-    margin-inline: 0.1em 0.4em;
-  }
-  /* Without a mark the hue still has to stand somewhere: a small disc of it. */
-  [data-look="disc"]:not(:has(> [data-slot="written-callout-mark"]))::before {
-    content: "";
-    display: inline-block;
-    width: 0.5em;
-    height: 0.5em;
-    margin-inline-end: 0.32em;
-    vertical-align: 0.08em;
-    border-radius: 50%;
-    background: var(--wc-hue);
-  }
-  [data-look="disc"]:is(button, a):hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.2em;
+  :is(button, a)[data-slot="written-callout"]:is(:hover, [data-popup-open])
+    > [data-slot="written-callout-ground"] {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--wc-hue) 45%, transparent);
   }
 
   /*
@@ -285,63 +206,19 @@
         calc(var(--at, 0) * 1ms + 200ms);
   }
 
-  /* A callout's own landing: its words are there first, then what sets it off arrives. */
-  [data-writing="hold"][data-landing="own"]
-    :is([data-look="marker"], [data-look="underline"])
-    > [data-slot="written-callout-ground"] {
+  /* A callout's own landing: its words are there first, then the wash is drawn behind them. */
+  [data-writing="hold"][data-landing="own"] [data-slot="written-callout-ground"] {
     scale: 0 1;
   }
-  [data-writing="run"][data-landing="own"]
-    :is([data-look="marker"], [data-look="underline"])
-    > [data-slot="written-callout-ground"] {
+  [data-writing="run"][data-landing="own"] [data-slot="written-callout-ground"] {
     transition: scale var(--transition-duration-spring-glide) var(--ease-spring-glide)
       calc(var(--at, 0) * 1ms + 140ms);
-  }
-  [data-writing="hold"][data-landing="own"] [data-look="fitting"] {
-    scale: 0.94;
-  }
-  [data-writing="run"][data-landing="own"] [data-look="fitting"] {
-    transition:
-      opacity var(--transition-duration-spring-settle) var(--ease-spring-settle)
-        calc(var(--at, 0) * 1ms),
-      scale var(--transition-duration-spring-seat) var(--ease-spring-seat) calc(var(--at, 0) * 1ms);
-  }
-  [data-writing="hold"][data-landing="own"]
-    [data-look="fitting"]
-    > [data-slot="written-callout-mark"] {
-    scale: 0.6;
-    opacity: 0;
-  }
-  [data-writing="run"][data-landing="own"]
-    [data-look="fitting"]
-    > [data-slot="written-callout-mark"] {
-    transition:
-      opacity var(--transition-duration-spring-settle) var(--ease-spring-settle)
-        calc(var(--at, 0) * 1ms + 120ms),
-      scale var(--transition-duration-spring-seat) var(--ease-spring-seat)
-        calc(var(--at, 0) * 1ms + 120ms);
-  }
-  [data-writing="hold"][data-landing="own"]
-    [data-look="disc"]
-    > [data-slot="written-callout-mark"]:not([data-mark="image"]) {
-    box-shadow: inset 0 0 0 1.5px var(--wc-hue);
-    color: transparent;
-  }
-  [data-writing="run"][data-landing="own"]
-    [data-look="disc"]
-    > [data-slot="written-callout-mark"]:not([data-mark="image"]) {
-    transition:
-      box-shadow var(--transition-duration-spring-seat) var(--ease-spring-seat)
-        calc(var(--at, 0) * 1ms + 160ms),
-      color var(--transition-duration-spring-settle) var(--ease-spring-settle)
-        calc(var(--at, 0) * 1ms + 240ms);
   }
 
   /* Less motion: the text stands at once, whatever a script has set. */
   @media (prefers-reduced-motion: reduce) {
     [data-slot="written-text"][data-writing] [data-unit],
-    [data-slot="written-text"][data-writing] [data-slot="written-callout"],
-    [data-slot="written-text"][data-writing] [data-slot="written-callout"] > * {
+    [data-slot="written-text"][data-writing] [data-slot="written-callout-ground"] {
       opacity: 1;
       scale: none;
       transition: none;
@@ -351,15 +228,11 @@
     }
   }
 
-  /* Forced colours drop washes and shadows: a callout keeps an edge, its mark the text colour. */
+  /* Forced colours drop the wash: a callout keeps an edge. */
   @media (forced-colors: active) {
-    [data-slot="written-callout"]:not([data-look="disc"]) > [data-slot="written-callout-ground"] {
+    [data-slot="written-callout-ground"] {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
-    }
-    [data-look="disc"] > [data-slot="written-callout-mark"]:not([data-mark="image"]) {
-      outline: 1px solid CanvasText;
-      color: CanvasText;
     }
   }
 }

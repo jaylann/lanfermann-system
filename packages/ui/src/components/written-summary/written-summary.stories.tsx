@@ -7,7 +7,7 @@ import {
   TextFontIcon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -65,7 +65,12 @@ const POSTS: WrittenPart[][] = [
     ". Am stärksten war ",
     { text: "Dienstag, 8 Uhr", mark: { icon: Clock01Icon }, color: "success", label: "Gut" },
     ", vor allem auf ",
-    { text: "LinkedIn", mark: { image: network, shape: "square" }, color: 4 },
+    {
+      text: "LinkedIn",
+      mark: { image: network, shape: "square" },
+      color: 4,
+      onClick: () => {},
+    },
     ".",
   ],
   [
@@ -145,41 +150,6 @@ export const Default: Story = {
   render: () => <Summary />,
 };
 
-function Draft({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <p className="text-sm font-medium text-fg-muted">{name}</p>
-      {children}
-    </div>
-  );
-}
-
-const LOOKS = [
-  ["A · Marker", "marker"],
-  ["B · Fitting", "fitting"],
-  ["C · Linie", "underline"],
-  ["D · Scheibe", "disc"],
-] as const;
-
-/**
- * A pick: how a callout stands in the text. A: the words in the colour on its wash, as a text
- * marker leaves it. B: a small raised plate with the mark on a tinted disc. C: the words in
- * the text colour over a line of the colour. D: the mark on a disc of the colour, no ground.
- */
-export const LookCallouts: Story = {
-  args: { title: "Was funktioniert" },
-  parameters: { visual: { viewport: { width: 1290, height: 1120 } } },
-  render: () => (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-8">
-      {LOOKS.map(([name, callouts]) => (
-        <Draft key={callouts} name={name}>
-          <Summary look={{ callouts }} writeIn={false} />
-        </Draft>
-      ))}
-    </div>
-  ),
-};
-
 const COLORS: readonly [string, WrittenColor][] = [
   ["Neutral", "neutral"],
   ["Akzent", "accent"],
@@ -195,86 +165,104 @@ const COLORS: readonly [string, WrittenColor][] = [
   ["Serie 6", 6],
 ];
 
-const MARKS: readonly [string, string | undefined, WrittenMark | undefined][] = [
-  ["Nur Worte", "Karussells", undefined],
-  ["Symbol", "Dienstag, 8 Uhr", { icon: Clock01Icon }],
-  ["Bild, rund", "Mara Lindqvist", { image: avatar }],
-  ["Bild, eckig", "LinkedIn", { image: network, shape: "square" }],
-  ["Pfeil", "1,75× üblich", { trend: "up" }],
-  ["Nur Marke", undefined, { icon: Tag01Icon }],
+const MARKS: readonly [string | undefined, WrittenMark | undefined][] = [
+  ["Karussells", undefined],
+  ["Dienstag, 8 Uhr", { icon: Clock01Icon }],
+  ["Mara Lindqvist", { image: avatar }],
+  ["LinkedIn", { image: network, shape: "square" }],
+  ["1,75× üblich", { trend: "up" }],
+  ["0,39× üblich", { trend: "down" }],
+  [undefined, { icon: Tag01Icon }],
 ];
 
 /**
  * Every combination a callout can be: each colour with words alone, a symbol, a round and a
- * square picture, the arrow of a figure, and a mark alone, in each of the four drafts.
+ * square picture, the arrow of a figure, and a mark alone.
  */
-export const LookCombinations: Story = {
+export const Combinations: Story = {
   args: { title: "Kombinationen" },
-  parameters: { visual: { viewport: { width: 1290, height: 2300 } } },
+  parameters: { visual: { viewport: { width: 1290, height: 700 } } },
   render: () => (
-    <div className="flex flex-col gap-10">
-      {LOOKS.map(([name, callouts]) => (
-        <Draft key={callouts} name={name}>
-          <WrittenLookContext value={{ ...defaultLook, callouts }}>
-            <WrittenText
-              writeIn={false}
-              paragraphs={COLORS.map(([colorName, color]) => [
-                `${colorName}: `,
-                ...MARKS.flatMap(([, text, mark]): WrittenPart[] => [
-                  { text, mark, color, numeric: mark !== undefined && "trend" in mark },
-                  "  ",
-                ]),
-              ])}
-            />
-          </WrittenLookContext>
-        </Draft>
-      ))}
-    </div>
+    <WrittenText
+      writeIn={false}
+      paragraphs={COLORS.map(([colorName, color]) => [
+        `${colorName}: `,
+        ...MARKS.flatMap(([text, mark]): WrittenPart[] => [
+          { text, mark, color, numeric: mark !== undefined && "trend" in mark },
+          " ",
+        ]),
+      ])}
+    />
   ),
 };
+
+/** At running text's size the callouts keep their proportions: everything is cut in `em`. */
+export const Body: Story = {
+  args: { title: "Was funktioniert" },
+  render: () => <Summary size="body" writeIn={false} />,
+};
+
+function Acting() {
+  const [channel, setChannel] = useState<string | null>(null);
+  const paragraphs: WrittenPart[][] = [
+    [
+      "Ein Callout kann etwas erklären: ",
+      {
+        text: "1,75× üblich",
+        mark: { trend: "up" },
+        color: "success",
+        numeric: true,
+        detail: typical,
+      },
+      ". Es kann irgendwohin führen: ",
+      { text: "Mara Lindqvist", mark: { image: avatar }, href: "#beitrag" },
+      ". Es kann etwas tun: ",
+      {
+        text: "LinkedIn",
+        mark: { image: network, shape: "square" },
+        color: 4,
+        onClick: () => setChannel((now) => (now === null ? "LinkedIn" : null)),
+      },
+      ". Und es kann mehr zeigen als einen Satz: ",
+      {
+        text: "Der stärkste Beitrag",
+        mark: { image: thumbnail, shape: "square" },
+        color: "accent",
+        href: "#beitrag",
+        detail: (
+          <span className="flex w-56 flex-col gap-2">
+            <img src={thumbnail} alt="" className="aspect-video w-full rounded-sm object-cover" />
+            <span className="font-medium text-fg">Fünf Fehler bei der Bauabnahme</span>
+            <span className="text-fg-muted">Karussell, 9. Dez. · 4.212 Aufrufe</span>
+          </span>
+        ),
+      },
+      ".",
+    ],
+  ];
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <WrittenSummary title="Was ein Callout tun kann">
+        <WrittenText paragraphs={paragraphs} writeIn={false} />
+      </WrittenSummary>
+      <p role="status" className="text-sm text-fg-muted">
+        {channel === null ? "Kein Filter gesetzt." : `Gefiltert nach ${channel}.`}
+      </p>
+    </div>
+  );
+}
 
 /**
- * A pick: the size of the text. A: running text. B: the lead, a step larger and in the strong
- * text colour. C: only the first paragraph as the lead.
+ * What a callout can do: open an explanation on hover, focus and tap; lead somewhere as a
+ * link; act on a press; and open a small sheet with more than a sentence, while still being
+ * a link.
  */
-export const LookType: Story = {
-  args: { title: "Was funktioniert" },
-  parameters: { visual: { viewport: { width: 1290, height: 1500 } } },
-  render: () => (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-8">
-      <Draft name="A · Fließtext">
-        <Summary size="body" writeIn={false} />
-      </Draft>
-      <Draft name="B · Vorspann">
-        <Summary size="lead" writeIn={false} />
-      </Draft>
-      <Draft name="C · Nur der erste Absatz">
-        <Summary size="opening" writeIn={false} />
-      </Draft>
-    </div>
-  ),
+export const Actions: Story = {
+  args: { title: "Was ein Callout tun kann" },
+  render: () => <Acting />,
 };
 
-/**
- * A pick: the foot. A: one quiet line. B: the writer's mark as a small raised seal and the
- * name a little stronger.
- */
-export const LookProvenance: Story = {
-  args: { title: "Was funktioniert" },
-  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
-  render: () => (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-8">
-      <Draft name="A · Zeile">
-        <Summary look={{ provenance: "line" }} writeIn={false} />
-      </Draft>
-      <Draft name="B · Siegel">
-        <Summary look={{ provenance: "seal" }} writeIn={false} />
-      </Draft>
-    </div>
-  ),
-};
-
-type FeelArgs = WrittenLook & { size: "body" | "lead" | "opening"; text: "posts" | "long" };
+type FeelArgs = WrittenLook & { size: "body" | "lead"; text: "posts" | "long" };
 
 function Replay({ size, text, ...look }: FeelArgs) {
   const [run, setRun] = useState(0);
@@ -296,20 +284,17 @@ function Replay({ size, text, ...look }: FeelArgs) {
 
 /**
  * The picks that are felt, not seen: switch them in the controls and write the text again.
- * `callouts` is the draft; `landing` whether a callout arrives in its own way (its wash or line
- * is drawn, its plate seats, its ring closes) or fades like a word; `ink` whether new words
- * arrive in the accent and dry; `pace` whether a long text is pressed into 2.4 seconds.
+ * `landing`: a callout's wash is drawn in behind its words, or it fades like a word. `ink`:
+ * new words arrive in the accent and dry. `pace`: a long text is pressed into 2.4 seconds.
  */
 export const Feel: StoryObj<FeelArgs> = {
   tags: ["visual-skip"],
   args: { ...defaultLook, size: "lead", text: "posts" },
   argTypes: {
-    callouts: { control: "inline-radio", options: ["marker", "fitting", "underline", "disc"] },
     landing: { control: "inline-radio", options: ["own", "fade"] },
     ink: { control: "boolean" },
     pace: { control: "inline-radio", options: ["pressed", "steady"] },
-    provenance: { control: "inline-radio", options: ["line", "seal"] },
-    size: { control: "inline-radio", options: ["body", "lead", "opening"] },
+    size: { control: "inline-radio", options: ["body", "lead"] },
     text: { control: "inline-radio", options: ["posts", "long"] },
   },
   render: (args) => <Replay {...args} />,

@@ -4,6 +4,7 @@ import { AiMagicIcon, AlertCircleIcon, ArrowUpRight01Icon } from "@hugeicons/cor
 import {
   type ComponentProps,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   use,
   useId,
@@ -56,10 +57,17 @@ export type WrittenCallout = {
   numeric?: boolean;
   /** What the colour or the mark says, for those who do not see it: „Gut“, „Schwach“. */
   label?: string;
-  /** A short explanation, shown on hover, on focus and on a tap. */
+  /**
+   * What opens over the callout on hover, on focus and on a tap: a short explanation
+   * („Üblich ist …“), or anything a small sheet may hold (a post's preview, a few keys).
+   */
   detail?: ReactNode;
-  /** Where the callout leads: the post, the channel. */
+  /** Where the callout leads: the post, the channel. It is a link then. */
   href?: string;
+  /** With `href`: where the link opens (`"_blank"` for a new tab). */
+  target?: string;
+  /** What a press does (filter the page to this channel, open the post). It is a button then. */
+  onClick?: (event: MouseEvent<HTMLElement>) => void;
 };
 
 /** One part of a paragraph: running text, or a callout. */
@@ -76,7 +84,7 @@ function Mark({ mark }: { mark: WrittenMark }) {
   if ("icon" in mark) {
     return (
       <span data-slot="written-callout-mark" data-mark="icon" aria-hidden>
-        <Icon icon={mark.icon} className={forcedInk} />
+        <Icon icon={mark.icon} stroke={1.4} className={forcedInk} />
       </span>
     );
   }
@@ -90,7 +98,7 @@ function Mark({ mark }: { mark: WrittenMark }) {
   if ("trend" in mark) {
     return (
       <span data-slot="written-callout-mark" data-mark="trend" data-trend={mark.trend} aria-hidden>
-        <Icon icon={ArrowUpRight01Icon} stroke={1.9} className={forcedInk} />
+        <Icon icon={ArrowUpRight01Icon} stroke={2} className={forcedInk} />
       </span>
     );
   }
@@ -101,15 +109,7 @@ function Mark({ mark }: { mark: WrittenMark }) {
   );
 }
 
-function Callout({
-  part,
-  look,
-  style,
-}: {
-  part: WrittenCallout;
-  look: string;
-  style: CSSProperties;
-}) {
+function Callout({ part, style }: { part: WrittenCallout; style: CSSProperties }) {
   const said =
     part.label ??
     (part.mark !== undefined && "trend" in part.mark ? (
@@ -117,11 +117,7 @@ function Callout({
     ) : undefined);
   const inside = (
     <>
-      <span
-        data-slot="written-callout-ground"
-        aria-hidden
-        className={look === "fitting" ? "bg-raised depth-plug" : undefined}
-      />
+      <span data-slot="written-callout-ground" aria-hidden />
       {part.mark === undefined ? null : <Mark mark={part.mark} />}
       {said === undefined ? null : <span className="sr-only">{said}: </span>}
       {part.text === undefined ? null : (
@@ -137,43 +133,48 @@ function Callout({
   const shared = {
     "data-slot": "written-callout",
     "data-unit": "callout",
-    "data-look": look,
     "data-color": colorName(part.color),
     style,
   } as const;
-  if (part.detail !== undefined) {
-    return (
-      <Popover>
-        <PopoverTrigger
-          openOnHover
-          delay={120}
-          closeDelay={80}
-          className="touch-target"
-          {...shared}
-        >
-          {inside}
-        </PopoverTrigger>
-        <PopoverContent side="top" sideOffset={6} className="w-auto max-w-64 gap-1 p-3 text-sm">
-          {part.detail}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-  if (part.href !== undefined) {
-    return (
-      <a href={part.href} {...shared}>
+  // What it is follows from what it does: a link leads, a button acts or opens, a span is read.
+  const face =
+    part.href !== undefined ? (
+      <a
+        href={part.href}
+        target={part.target}
+        rel={part.target === "_blank" ? "noreferrer" : undefined}
+        onClick={part.onClick}
+        {...shared}
+      >
         {inside}
       </a>
+    ) : part.onClick !== undefined || part.detail !== undefined ? (
+      <button type="button" onClick={part.onClick} className="touch-target" {...shared}>
+        {inside}
+      </button>
+    ) : (
+      <span {...shared}>{inside}</span>
     );
-  }
-  return <span {...shared}>{inside}</span>;
+  if (part.detail === undefined) return face;
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={120}
+        closeDelay={80}
+        nativeButton={part.href === undefined}
+        render={face}
+      />
+      <PopoverContent side="top" sideOffset={6} className="w-auto max-w-72 gap-1 p-3 text-sm">
+        {part.detail}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 const sizes = {
   body: "gap-3 text-base text-fg-body",
   lead: "gap-4 text-lg leading-[1.55] tracking-[-0.006em] text-fg",
-  opening:
-    "gap-3 text-base text-fg-body *:first:text-lg *:first:leading-[1.55] *:first:tracking-[-0.006em] *:first:text-fg",
 } as const;
 
 export type WrittenTextProps = Omit<ComponentProps<"div">, "children"> & {
@@ -186,9 +187,9 @@ export type WrittenTextProps = Omit<ComponentProps<"div">, "children"> & {
   writeIn?: boolean;
   /**
    * `lead` (the default) is a step larger and in the strong text colour: the summary of a
-   * page. `body` is running text. `opening` sets only the first paragraph as the lead.
+   * page. `body` is running text.
    */
-  size?: "body" | "lead" | "opening";
+  size?: "body" | "lead";
 };
 
 /**
@@ -246,7 +247,7 @@ export function WrittenText({
     }
     const part = parts[unit.part];
     if (part === undefined || typeof part === "string") return null;
-    return <Callout key={unit.key} part={part} look={look.callouts} style={style} />;
+    return <Callout key={unit.key} part={part} style={style} />;
   };
 
   return (
@@ -389,8 +390,6 @@ export function WrittenProvenance({
   children,
   ...props
 }: WrittenProvenanceProps) {
-  const look = use(WrittenLookContext);
-  const seal = look.provenance === "seal";
   return (
     <div
       data-slot="written-provenance"
@@ -405,15 +404,12 @@ export function WrittenProvenance({
           <span
             data-slot="written-provenance-mark"
             aria-hidden
-            className={cn(
-              "inline-flex shrink-0 items-center justify-center text-accent",
-              seal && "me-1 size-6 rounded-full bg-raised depth-plug",
-            )}
+            className="inline-flex shrink-0 items-center justify-center text-accent"
           >
             <Icon icon={AiMagicIcon} size={14} className={forcedInk} />
           </span>
         ) : null}
-        <span className={seal ? "font-medium text-fg-body" : undefined}>
+        <span>
           <LocalizedSentence ns="writtenSummary" name="writtenBy" args={[by]} />
         </span>
         {at === undefined ? null : (
