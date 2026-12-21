@@ -537,7 +537,20 @@ export {
 } from "./components/file-upload/files";
 export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
-export { Funnel, type FunnelProps, type FunnelStep } from "./components/funnel/funnel";
+export {
+  Funnel,
+  type FunnelMark,
+  type FunnelProps,
+  type FunnelStep,
+  type FunnelWords,
+} from "./components/funnel/funnel";
+export {
+  type FunnelDoor,
+  FunnelDoors,
+  type FunnelDoorsMark,
+  type FunnelDoorsProps,
+  type FunnelDoorsWords,
+} from "./components/funnel/funnel-doors";
 export {
   Ground,
   type GroundMode,

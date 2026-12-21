@@ -224,8 +224,8 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `BarChart`, `BarList`, `Sparkline`,
-  `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `Bullet`,
-  `Waterfall`, `Dumbbell`, `Sankey`.
+  `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`,
+  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
   `SelectField`, `Kbd`, `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`,
