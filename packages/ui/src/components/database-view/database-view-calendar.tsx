@@ -131,7 +131,7 @@ function Calendar({
     can,
     commit,
     announce,
-    setDraft,
+    startNew,
     selected,
     label,
     look,
@@ -200,8 +200,8 @@ function Calendar({
 
   const creates = can.create && !property.readOnly;
   const startDraft = useCallback(
-    (at: string) => setDraft({ section: CALENDAR_SECTION, index: 0, at }),
-    [setDraft],
+    (at: string) => startNew({ section: CALENDAR_SECTION, index: 0, at }),
+    [startNew],
   );
 
   // An entry moved with the keys is drawn anew in its new place: the focus follows it.

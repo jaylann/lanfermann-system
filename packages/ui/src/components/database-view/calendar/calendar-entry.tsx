@@ -16,10 +16,12 @@ import { listTint } from "@/internal/list-mark";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { may } from "../abilities";
 import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
 import { ItemMenuEntries } from "../item-menu";
 import { optionById, valuesOf } from "../model";
 import { optionHue, StatusMark } from "../option-chip";
+import { OptionSymbol } from "../option-symbol";
 import { titleLangOf, UnreadWord, useRecordName } from "../parts";
 import { DateSheet } from "../property-editor";
 import type { DatabaseItem, DatabaseOption } from "../types";
@@ -42,6 +44,9 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
  * select whose options carry symbols reads by them.
  */
 export function EntryMark({ item, option }: { item: DatabaseItem; option?: DatabaseOption }) {
+  if (option?.src) {
+    return <OptionSymbol option={option} size="mark" />;
+  }
   if (option?.icon) {
     return (
       <Icon
@@ -166,7 +171,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
-      if (event.key === "F2" && can.rename) {
+      if (event.key === "F2" && may(can, "rename", item)) {
         event.preventDefault();
         rename();
         return;

@@ -28,11 +28,14 @@ import { addDays, momentOf, valueOf } from "./calendar/calendar-time";
 import { useDatabaseView } from "./database-view-context";
 import {
   DatabaseViewValue,
+  DatabaseViewValuePending,
+  durationUnit,
   formatDateValue,
   formatValueNumber,
   hostOf,
   showsValue,
 } from "./database-view-value";
+import { readDuration } from "./duration";
 import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
@@ -96,6 +99,16 @@ export function readNumber(text: string, locale: string): number | null {
 }
 
 /**
+ * A typed length of time as the number its property keeps, in the property's own unit (`unit`
+ * is the seconds one of them holds). Whole milliseconds, and seconds to the millisecond, so
+ * what was read from „2,4 s“ is not a float's long tail.
+ */
+function durationValue(text: string, unit: number): number | null {
+  const seconds = readDuration(text, unit);
+  return seconds === null ? null : Math.round((seconds / unit) * 1000) / 1000;
+}
+
+/**
  * The key a value stands on: the value itself, quiet until pointed at. In a row and on a card it
  * keeps the value's own size; in the details it is a full row of the field's height.
  */
@@ -124,6 +137,11 @@ export type PropertyEditorProps = {
   item: DatabaseItem;
   property: DatabaseProperty;
   place: PropertyPlace;
+  /**
+   * The value takes the whole width of its place, and a number stands apart from its change:
+   * for a table's column, where the changes then line up at its end.
+   */
+  spread?: boolean;
   className?: string;
 };
 
@@ -134,7 +152,13 @@ export type PropertyEditorProps = {
  * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
-export function PropertyEditor({ item, property, place, className }: PropertyEditorProps) {
+export function PropertyEditor({
+  item,
+  property,
+  place,
+  spread = false,
+  className,
+}: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -142,6 +166,33 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
+  // What a number's face needs beside the number: its earlier one, and how the view draws it.
+  const figure =
+    property.type === "number"
+      ? {
+          earlier: property.change ? item.values[property.change.from] : undefined,
+          bandLook: look.bands,
+          layout: spread
+            ? ("spread" as const)
+            : place === "details"
+              ? ("wrap" as const)
+              : ("inline" as const),
+        }
+      : undefined;
+
+  // Still on its way: its placeholder, where an empty value would offer to be filled in.
+  if (!shows && item.pending?.includes(property.id)) {
+    return (
+      <span
+        data-slot="database-view-property"
+        data-pending=""
+        className={cn("inline-flex max-w-full min-w-0 items-center", valueKey[place], className)}
+      >
+        <span className="sr-only">{`${property.label}: `}</span>
+        <DatabaseViewValuePending label={words.valuePending} />
+      </span>
+    );
+  }
 
   // A value another system writes: read where it stands, never a key. Empty, it draws nothing.
   if (property.readOnly) {
@@ -153,6 +204,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
         className={cn(
           "inline-flex max-w-full min-w-0 items-center text-sm",
           valueKey[place],
+          spread && "w-full",
           className,
         )}
       >
@@ -162,6 +214,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
           value={value}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
+          {...figure}
         />
       </span>
     );
@@ -200,6 +253,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
         // No link inside the key: the details put one beside it.
         link={false}
         className="pointer-events-none"
+        {...figure}
       />
     </>
   ) : place === "details" ? (
@@ -214,7 +268,7 @@ export function PropertyEditor({ item, property, place, className }: PropertyEdi
       />
     </>
   );
-  const keyClass = cn(valueKeyLook, valueKey[place], className);
+  const keyClass = cn(valueKeyLook, valueKey[place], spread && "w-full", className);
 
   if ("options" in property || property.type === "person") {
     const several = holdsSeveral(property);
@@ -438,18 +492,30 @@ function TextEditor({
 }) {
   const { tag } = useLocale();
   const [open, setOpen] = useState(false);
+  // A length of time is typed as it is written („1 h 5 min“), not as its count of seconds.
+  const duration = property.type === "number" && property.format === "duration";
   const shown =
     property.type === "number"
       ? typeof value === "number"
-        ? value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
+        ? duration
+          ? formatValueNumber(property, value, tag).replaceAll("\u00a0", " ")
+          : value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
         : ""
       : typeof value === "string"
         ? value
         : "";
   const [text, setText] = useState(shown);
   const take = () => {
+    // A length of time is shown rounded („12 min 34 s“): left as it stood, it keeps its number.
+    if (duration && text === shown) return;
     const next =
-      property.type === "number" ? readNumber(text, tag) : text.trim() === "" ? null : text.trim();
+      property.type === "number"
+        ? duration
+          ? durationValue(text, durationUnit(property))
+          : readNumber(text, tag)
+        : text.trim() === ""
+          ? null
+          : text.trim();
     if (property.type === "number" && next === null && text.trim() !== "") return;
     if (next !== (isEmpty(value) ? null : value)) save(next);
   };
@@ -471,7 +537,11 @@ function TextEditor({
           aria-label={property.label}
           value={text}
           inputMode={
-            property.type === "number" ? "decimal" : property.type === "url" ? "url" : "text"
+            property.type === "number" && !duration
+              ? "decimal"
+              : property.type === "url"
+                ? "url"
+                : "text"
           }
           type={property.type === "url" ? "url" : "text"}
           autoFocus

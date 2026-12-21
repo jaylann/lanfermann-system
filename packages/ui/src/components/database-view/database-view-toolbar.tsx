@@ -768,7 +768,10 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
 }
 
 export type DatabaseViewNewProps = {
-  /** The key's word, „Neu“ unless given: „Auftrag anlegen“. */
+  /**
+   * The key's words, the view's `newLabel` (else „Neu“) unless given: „Auftrag anlegen“ where
+   * the toolbar says more than the group's foot.
+   */
   children?: ReactNode;
   /** `primary` (the default) where it is the view's committed action, else `secondary`. */
   variant?: "primary" | "secondary" | "quiet";
@@ -777,16 +780,16 @@ export type DatabaseViewNewProps = {
 
 /**
  * „Neu“: a new record at the top of the first group, its title field open. Enter there starts
- * the next one below it.
+ * the next one below it. Where the page makes records itself (`onCreate`), it calls that
+ * instead.
  */
 export function DatabaseViewNew({
   children,
   variant = "primary",
   className,
 }: DatabaseViewNewProps) {
-  const { sections, setDraft, view, can, calendar, properties } =
+  const { sections, startNew, newLabel, view, can, calendar, properties } =
     useDatabaseView("DatabaseViewNew");
-  const { messages } = useLocale();
   if (!can.create) return null;
   // In a calendar it is written on today where today is in sight, else on the day shown.
   const made = view.type === "calendar" ? calendarOf(properties, view) : null;
@@ -812,12 +815,12 @@ export function DatabaseViewNew({
       // it then stands at that row's end, where it stood before. Beside the search the margin is 0.
       className={cn("max-sm:ms-auto", className)}
       onClick={() => {
-        if (onDay !== null) setDraft({ section: CALENDAR_SECTION, index: 0, at: onDay });
-        else if (view.type !== "calendar" && first) setDraft({ section: first.key, index: 0 });
+        if (onDay !== null) startNew({ section: CALENDAR_SECTION, index: 0, at: onDay });
+        else if (view.type !== "calendar" && first) startNew({ section: first.key, index: 0 });
       }}
     >
       <Icon icon={Add01Icon} size={16} />
-      {children ?? messages.databaseView.new}
+      {children ?? newLabel}
     </Button>
   );
 }

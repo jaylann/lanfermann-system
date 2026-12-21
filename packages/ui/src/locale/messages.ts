@@ -300,6 +300,13 @@ const german = {
     hint: (trigger: string) => `Mit ${trigger} einen Wert einfügen.`,
   },
   databaseView: {
+    /** A change in percentage points, after its amount: „+1,2 Pkt.“. */
+    changePoints: (amount: string) => `${amount}\u00a0Pkt.`,
+    /** A column with a change, sorted by it, in its menu. */
+    sortChangeAscending: "Größter Rückgang zuerst",
+    sortChangeDescending: "Größter Anstieg zuerst",
+    /** What a value that is still on its way says to assistive tech. */
+    valuePending: "Wird geladen",
     /** The name of the switch between the views. */
     views: "Ansichten",
     search: "Einträge durchsuchen",
@@ -340,7 +347,8 @@ const german = {
     properties: "Eigenschaften",
     hiddenGroups: "Ausgeblendete Gruppen",
     new: "Neu",
-    newIn: (group: string) => `Neu in „${group}“`,
+    /** The „+“ of a group's head: the page's word for „Neu“ (`newLabel`) where it gave one. */
+    newIn: (group: string, label = "Neu") => `${label} in „${group}“`,
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
@@ -354,6 +362,9 @@ const german = {
     rename: "Umbenennen",
     duplicate: "Duplizieren",
     delete: "Löschen",
+    /** „Duplizieren“ and „Löschen“ where only some of the chosen records take them. */
+    duplicateSome: (count: number, of: number) => `${count} von ${of} duplizieren`,
+    deleteSome: (count: number, of: number) => `${count} von ${of} löschen`,
     choose: "Auswählen",
     moveTo: "Verschieben nach",
     assign: "Zuweisen",
@@ -380,10 +391,17 @@ const german = {
     refused: "Die Änderung konnte nicht gespeichert werden.",
     deleted: (count: number) =>
       count === 1 ? "1 Eintrag gelöscht." : `${count} Einträge gelöscht.`,
+    /** Said after `deleted` where some of the chosen records stay, and stay chosen. */
+    notDeleted: (count: number) =>
+      count === 1
+        ? "1 Eintrag bleibt, er kann nicht gelöscht werden."
+        : `${count} Einträge bleiben, sie können nicht gelöscht werden.`,
     moveHint: "Alt und die Pfeiltasten verschieben den Eintrag.",
     carrying: (count: number) => (count === 1 ? "1 Eintrag" : `${count} Einträge`),
     /** The switch's „+“, the form it opens, the name a new view starts with, the list's foot. */
     newView: "Neue Ansicht",
+    /** The same with several databases: the database the new view is made in. */
+    newViewIn: (database: string) => `Neue Ansicht in „${database}“`,
     /** The field of a view's name, in the new-view form and when it is renamed. */
     viewName: "Name",
     /** The key that makes the view in the new-view form. */
@@ -426,9 +444,12 @@ const german = {
       more: (count: number) => `+${count} weitere`,
       moreOn: (count: number, day: string) =>
         count === 1 ? `1 weiterer Eintrag am ${day}` : `${count} weitere Einträge am ${day}`,
-      /** The key that writes a new record on a day, or at a time of it. */
-      newOn: (day: string) => `Neu am ${day}`,
-      newAt: (day: string, time: string) => `Neu am ${day} um ${time}`,
+      /**
+       * The key that writes a new record on a day, or at a time of it: „Neu“, or the page's word
+       * for it (`newLabel`, „Neuer Termin am …“).
+       */
+      newOn: (day: string, label = "Neu") => `${label} am ${day}`,
+      newAt: (day: string, time: string, label = "Neu") => `${label} am ${day} um ${time}`,
       /** The strip over a week's hours for the records that have a day and no time. */
       allDay: "Ganztägig",
       /** The key that lists the records the calendar cannot place, and that list's name. */
@@ -617,6 +638,17 @@ const german = {
     required: "erforderlich",
     optional: "optional",
     default: "Standard:",
+  },
+  bands: {
+    /** What a band's tone means where the page gave it no word, for assistive tech. */
+    success: "Gut",
+    warning: "Mittel",
+    danger: "Schlecht",
+  },
+  scoreRing: {
+    /** In the ring of a score that was not measured, and what assistive tech hears there. */
+    none: "n/a",
+    notMeasured: "Nicht gemessen",
   },
   stat: {
     /** Which way a change went, for assistive tech. */
@@ -1027,6 +1059,10 @@ export const en: Messages = {
     hint: (trigger) => `Type ${trigger} to insert a value.`,
   },
   databaseView: {
+    changePoints: (amount) => `${amount}\u00a0pts`,
+    sortChangeAscending: "Biggest drop first",
+    sortChangeDescending: "Biggest rise first",
+    valuePending: "Loading",
     views: "Views",
     search: "Search entries",
     searchPlaceholder: "Search",
@@ -1059,7 +1095,7 @@ export const en: Messages = {
     properties: "Properties",
     hiddenGroups: "Hidden groups",
     new: "New",
-    newIn: (group) => `New in “${group}”`,
+    newIn: (group, label = "New") => `${label} in “${group}”`,
     titlePlaceholder: "Enter a title",
     untitled: "Untitled",
     noValue: "Not set",
@@ -1071,6 +1107,8 @@ export const en: Messages = {
     rename: "Rename",
     duplicate: "Duplicate",
     delete: "Delete",
+    duplicateSome: (count, of) => `Duplicate ${count} of ${of}`,
+    deleteSome: (count, of) => `Delete ${count} of ${of}`,
     choose: "Select",
     moveTo: "Move to",
     assign: "Assign",
@@ -1095,9 +1133,14 @@ export const en: Messages = {
     cancelled: (title) => `Not moved. “${title}” is back in its place.`,
     refused: "The change could not be saved.",
     deleted: (count) => (count === 1 ? "1 entry deleted." : `${count} entries deleted.`),
+    notDeleted: (count) =>
+      count === 1
+        ? "1 entry stays: it cannot be deleted."
+        : `${count} entries stay: they cannot be deleted.`,
     moveHint: "Alt and the arrow keys move the entry.",
     carrying: (count) => (count === 1 ? "1 entry" : `${count} entries`),
     newView: "New view",
+    newViewIn: (database) => `New view in “${database}”`,
     viewName: "Name",
     createView: "Create",
     renameView: "Rename view",
@@ -1123,8 +1166,8 @@ export const en: Messages = {
       more: (count) => `+${count} more`,
       moreOn: (count, day) =>
         count === 1 ? `1 more entry on ${day}` : `${count} more entries on ${day}`,
-      newOn: (day) => `New on ${day}`,
-      newAt: (day, time) => `New on ${day} at ${time}`,
+      newOn: (day, label = "New") => `${label} on ${day}`,
+      newAt: (day, time, label = "New") => `${label} on ${day} at ${time}`,
       allDay: "All day",
       undated: "No date",
       undatedList: "Entries without a date",
@@ -1277,6 +1320,15 @@ export const en: Messages = {
     required: "required",
     optional: "optional",
     default: "Default:",
+  },
+  bands: {
+    success: "Good",
+    warning: "Fair",
+    danger: "Poor",
+  },
+  scoreRing: {
+    none: "n/a",
+    notMeasured: "Not measured",
   },
   stat: {
     up: "Up",

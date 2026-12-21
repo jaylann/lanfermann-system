@@ -65,6 +65,11 @@
   [data-scroll-fade="y"]:has([data-slot="save-bar"][data-open]) {
     --scroll-fade-end: 0px;
   }
+  /* So with a docked part in it (a search dock, a bar of what is chosen, their pill or key):
+     the fade is a mask, and a mask covers what is placed at the foot as well. */
+  [data-scroll-fade="y"]:has([data-dock-face][data-open]) {
+    --scroll-fade-end: 0px;
+  }
 
   /* A quiet bar: thin, and its thumb is drawn only while the pointer is over the box, the
      keyboard's focus is in it, or it scrolls (`data-scrolling`, which `useScrollEdges` keeps

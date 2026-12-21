@@ -7,11 +7,38 @@ import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { may } from "./abilities";
 import { useDatabaseView } from "./database-view-context";
 import { showsValue } from "./database-view-value";
+import { changeOf } from "./model";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
+import type { DatabaseItem, DatabaseProperty } from "./types";
+
+/** A property's change context, where its record shows a change at all. */
+function contextOf(property: DatabaseProperty | undefined, item: DatabaseItem): string | undefined {
+  if (!property || property.type !== "number" || !changeOf(property, item.values)) return undefined;
+  return property.change?.context;
+}
+
+/**
+ * The context to write under the property at `index`: its own, unless the last property before
+ * it that shows a change already said the same.
+ */
+function contextAt(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+  index: number,
+): string | undefined {
+  const own = contextOf(properties[index], item);
+  if (own === undefined) return undefined;
+  const before = properties
+    .slice(0, index)
+    .map((property) => contextOf(property, item))
+    .findLast((context) => context !== undefined);
+  return before === own ? undefined : own;
+}
 
 export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> & {
   /** The record whose details are shown. */
@@ -44,7 +71,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
       {...props}
     >
       <h2 className="text-xl leading-snug font-semibold text-balance text-fg">
-        {!can.rename ? (
+        {!may(can, "rename", item) ? (
           <span lang={titleLang} className={cn(!item.title && "text-fg-muted")}>
             {item.title || words.untitled}
           </span>
@@ -80,7 +107,7 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
         aria-label={words.details.replace("{title}", item.title || words.untitled)}
         className="grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] items-center gap-x-4 gap-y-0.5"
       >
-        {properties.map((property) =>
+        {properties.map((property, index) =>
           // An empty value nobody may set here says nothing.
           property.readOnly && !showsValue(property, item.values[property.id]) ? null : (
             <div key={property.id} className="contents">
@@ -91,6 +118,16 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
               <dd className="flex min-w-0 items-center">
                 <PropertyEditor item={item} property={property} place="details" />
               </dd>
+              {/* What the changes are held against, said once under the first of a run of
+                  values that share it, not under each. */}
+              {contextAt(properties, item, index) !== undefined && (
+                <dd
+                  data-slot="database-view-change-context"
+                  className="col-start-2 -mt-1 px-2 pb-1 text-sm text-fg-muted"
+                >
+                  {contextAt(properties, item, index)}
+                </dd>
+              )}
             </div>
           ),
         )}

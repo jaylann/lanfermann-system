@@ -243,6 +243,10 @@ export {
 } from "./components/cta/cta";
 export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
+  type DatabaseRecordAbilityName,
+  may as databaseRecordMay,
+} from "./components/database-view/abilities";
+export {
   type DatabaseCalendarEntryContext,
   type DatabaseCalendarRoom,
 } from "./components/database-view/calendar/calendar-scope";
@@ -268,6 +272,7 @@ export {
   type DatabaseViewContentProps,
 } from "./components/database-view/database-view-content";
 export {
+  type DatabaseSummary,
   type DatabaseViewLook,
   type DatabaseViewState,
 } from "./components/database-view/database-view-context";
@@ -315,10 +320,14 @@ export {
   DatabaseViewValue,
   type DatabaseViewValueProps,
 } from "./components/database-view/database-view-value";
+export { databaseOf, type DatabaseViewDatabase } from "./components/database-view/databases";
 export {
   applyChange as applyDatabaseChange,
+  type DatabaseValueChange,
+  changeOf as databaseValueChange,
   reflects as reflectsDatabaseChange,
 } from "./components/database-view/model";
+export { type DatabaseNewStart } from "./components/database-view/new-record";
 export {
   type DatabaseCalendarConfig,
   type DatabaseCalendarSpan,
@@ -329,6 +338,7 @@ export {
   type DatabaseFilter,
   type DatabaseGroup,
   type DatabaseItem,
+  type DatabaseNumberChange,
   type DatabaseNumberProperty,
   type DatabaseOption,
   type DatabaseOptionColor,
@@ -339,6 +349,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRecordAbility,
   type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
@@ -789,6 +800,7 @@ export {
   type SankeyWords,
 } from "./components/sankey/sankey";
 export { SaveBar, type SaveBarProps } from "./components/save-bar/save-bar";
+export { ScoreRing, type ScoreRingProps } from "./components/score-ring/score-ring";
 export { ScrollFade, type ScrollFadeProps } from "./components/scroll-fade/scroll-fade";
 export { type ScrollEdgesOptions, useScrollEdges } from "./components/scroll-fade/use-scroll-edges";
 export { Seam, type SeamProps } from "./components/seam/seam";
@@ -1156,6 +1168,7 @@ export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/f
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
 export { type FieldLayout } from "./internal/field-layout";
+export { type Band, bandOf, type BandTone, lighthouseBands } from "./lib/bands";
 export { cn, mergeClassName } from "./lib/cn";
 export {
   type ColorTone,
@@ -1168,6 +1181,7 @@ export {
   type DateOptions,
   formatClock,
   formatDate,
+  formatDuration,
   formatMoney,
   formatNumber,
   type FormatOptions,

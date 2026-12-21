@@ -146,6 +146,12 @@ export interface SectionSelectProps<V extends string> {
    * Ansicht“ under a card's views. `MenuItem`s, each with a symbol where the sections have one.
    */
   footer?: ReactNode;
+  /**
+   * The trigger names the heading of the chosen section before it, muted: „Läufe / Alle“. For a
+   * list whose sections repeat under each heading (the views of several databases), where the
+   * section alone would not say which it is.
+   */
+  groupInTrigger?: boolean;
   /** On the trigger. */
   className?: string;
 }
@@ -177,6 +183,7 @@ export function SectionSelect<V extends string>({
   defaultOpen,
   modal,
   footer,
+  groupInTrigger = false,
   className,
 }: SectionSelectProps<V>): ReactElement {
   const runs = runsOf(sections);
@@ -225,6 +232,17 @@ export function SectionSelect<V extends string>({
           {group === undefined ? `${label}: ` : `${label} (${group}): `}
         </span>
         {atEnd ? chevron : null}
+        {/* The heading, said in the hidden prefix above: here it is only seen. */}
+        {groupInTrigger && group !== undefined ? (
+          <span
+            aria-hidden
+            data-slot="section-select-trigger-group"
+            className="flex shrink-0 items-center gap-1.5 text-fg-muted"
+          >
+            {group}
+            <span>/</span>
+          </span>
+        ) : null}
         {/* Only the chosen section's own picture: the trigger keeps no column for the others. */}
         <Pictures
           mark={current?.mark}

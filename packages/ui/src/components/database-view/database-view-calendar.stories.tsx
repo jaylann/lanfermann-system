@@ -196,8 +196,6 @@ function Demo({
   return (
     <DatabaseView
       aria-label="Termine"
-      // As a page carries it: at least the window's height, so the docks stand at its foot.
-      className="min-h-[calc(100dvh-2rem)]"
       properties={properties}
       items={items}
       onItemsChange={(next) => setItems(next)}
@@ -223,7 +221,7 @@ function Demo({
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       <DatabaseViewContent calendarClassName={calendarClassName} />
-      <DockStack position="sticky">
+      <DockStack>
         <DatabaseViewSearchDock />
         <DatabaseViewSelectionBar />
       </DockStack>

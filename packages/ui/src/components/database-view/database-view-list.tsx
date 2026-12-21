@@ -3,7 +3,9 @@
 import {
   Add01Icon,
   ArrowDown01Icon,
+  ArrowDownRight01Icon,
   ArrowUp01Icon,
+  ArrowUpRight01Icon,
   LeftToRightListBulletIcon,
   MoreHorizontalIcon,
   SidebarRight01Icon,
@@ -47,6 +49,7 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { may } from "./abilities";
 import {
   ColumnResize,
   ColumnSpan,
@@ -90,7 +93,12 @@ import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
 import { useStuckHeaders } from "./stuck-header";
-import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseItem,
+  DatabaseNumberChange,
+  DatabaseProperty,
+  DatabaseViewConfig,
+} from "./types";
 
 /** How many rows a group shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -349,7 +357,8 @@ function RecordRows({
     view,
     properties,
     draft,
-    setDraft,
+    startNew,
+    newLabel,
     groupProperty,
     selected,
     commit,
@@ -488,9 +497,9 @@ function RecordRows({
         <EmptyText>{words.emptyText}</EmptyText>
         {first && can.create && (
           <EmptyActions>
-            <Button onClick={() => setDraft({ section: first.key, index: 0 })}>
+            <Button onClick={() => startNew({ section: first.key, index: 0 })}>
               <Icon icon={Add01Icon} size={16} />
-              {words.new}
+              {newLabel}
             </Button>
           </EmptyActions>
         )}
@@ -656,7 +665,7 @@ function ListGroup({
   scrolls,
   defaultOpenHeader,
 }: ListGroupProps) {
-  const { draft, setDraft, can } = useDatabaseView("DatabaseViewList");
+  const { draft, startNew, newLabel, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const name = sectionName(section, words.noValue);
@@ -751,8 +760,8 @@ function ListGroup({
                   variant="quiet"
                   size="sm"
                   iconOnly
-                  aria-label={words.newIn(name)}
-                  onClick={() => setDraft({ section: section.key, index: 0 })}
+                  aria-label={words.newIn(name, newLabel)}
+                  onClick={() => startNew({ section: section.key, index: 0 })}
                 >
                   <Icon icon={Add01Icon} size={16} />
                 </Button>
@@ -813,7 +822,7 @@ function ListGroup({
                 <button
                   type="button"
                   data-slot="database-view-add"
-                  onClick={() => setDraft({ section: section.key, index: section.items.length })}
+                  onClick={() => startNew({ section: section.key, index: section.items.length })}
                   className={cn(
                     "flex w-full items-center gap-2.5 px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
                     // Under the table's last rule, on its rows' height.
@@ -824,7 +833,7 @@ function ListGroup({
                   <span className="flex size-(--check-size) items-center justify-center">
                     <Icon icon={Add01Icon} size={14} />
                   </span>
-                  {words.new}
+                  {newLabel}
                 </button>
               </div>
             </div>
@@ -851,7 +860,7 @@ type ListRowProps = {
  * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
 function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
-  const { editing, setEditing, commit, open, can, rowActions } =
+  const { editing, setEditing, commit, open, can, rowActions, look } =
     useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -870,7 +879,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
-      if (event.key === "F2" && can.rename) {
+      if (event.key === "F2" && may(can, "rename", item)) {
         event.preventDefault();
         rename();
         return;
@@ -1030,6 +1039,13 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
                 item={item}
                 property={property}
                 place="row"
+                // A table's number with a change: the changes line up at the column's end.
+                spread={
+                  table &&
+                  look.changes === "end" &&
+                  property.type === "number" &&
+                  Boolean(property.change)
+                }
                 // A tick has no key around it: 4px more puts it where its column's name starts.
                 className={table && property.type === "checkbox" ? "px-1" : undefined}
               />
@@ -1152,6 +1168,7 @@ function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
           label={property.label}
           icon={propertyIcon(property)}
           defaultOpen={defaultOpen === property.id}
+          change={property.type === "number" ? property.change : undefined}
           onHide={() => {
             // The title's key is the first; this column's is the one after its place.
             refocus.current = index + 1;
@@ -1181,8 +1198,13 @@ type HeaderCellProps = {
   defaultOpen: boolean;
   /** Hides the column. None for the title, which every row has. */
   onHide?: () => void;
+  /** A number's change, where its column shows one: the menu then sorts by it as well. */
+  change?: DatabaseNumberChange;
   className?: string;
 };
+
+/** A column's sort as one choice of its menu: by the value, or by its change, either way. */
+type HeaderSort = "asc" | "desc" | "change-asc" | "change-desc";
 
 /**
  * A column's name, a key that opens its menu: sort either way, or hide it. The title's (the one
@@ -1197,6 +1219,7 @@ function HeaderCell({
   icon,
   defaultOpen,
   onHide,
+  change,
   className,
 }: HeaderCellProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
@@ -1204,6 +1227,8 @@ function HeaderCell({
   const words = messages.databaseView;
   const title = onHide === undefined;
   const direction = view.sort?.property === id ? view.sort.direction : null;
+  const sorted: HeaderSort | null =
+    direction === null ? null : view.sort?.by === "change" ? `change-${direction}` : direction;
   return (
     <div
       role="columnheader"
@@ -1258,10 +1283,16 @@ function HeaderCell({
           {/* A choice here is done at once, as an action is: the menu closes on it. */}
           {/* Typed by the direction: unsorted (`null`) is still a controlled value, with no row
               chosen; `undefined` would let the group keep a choice of its own. */}
-          <MenuRadioGroup<typeof direction>
-            value={direction}
+          <MenuRadioGroup<HeaderSort | null>
+            value={sorted}
             onValueChange={(value) =>
-              updateView({ sort: { property: id, direction: value === "desc" ? "desc" : "asc" } })
+              updateView({
+                sort: {
+                  property: id,
+                  direction: value?.endsWith("desc") ? "desc" : "asc",
+                  ...(value?.startsWith("change") ? { by: "change" as const } : {}),
+                },
+              })
             }
           >
             <MenuRadioItem value="asc" closeOnClick icon={ArrowUp01Icon}>
@@ -1270,6 +1301,26 @@ function HeaderCell({
             <MenuRadioItem value="desc" closeOnClick icon={ArrowDown01Icon}>
               {words.sortDescending}
             </MenuRadioItem>
+            {change && (
+              <>
+                <MenuSeparator />
+                {/* What the change is held against, said once here and not in every cell. */}
+                {change.context && (
+                  <p
+                    data-slot="database-view-change-context"
+                    className="max-w-56 px-2 pt-1 pb-1.5 text-sm text-fg-muted"
+                  >
+                    {change.context}
+                  </p>
+                )}
+                <MenuRadioItem value="change-asc" closeOnClick icon={ArrowDownRight01Icon}>
+                  {words.sortChangeAscending}
+                </MenuRadioItem>
+                <MenuRadioItem value="change-desc" closeOnClick icon={ArrowUpRight01Icon}>
+                  {words.sortChangeDescending}
+                </MenuRadioItem>
+              </>
+            )}
           </MenuRadioGroup>
           {onHide && (
             <>

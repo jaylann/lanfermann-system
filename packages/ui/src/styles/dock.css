@@ -31,6 +31,30 @@
 }
 
 /*
+ * A part in its column's place (`position="column"`) while that column is out of the window (a
+ * view scrolled away on a longer page): what shows of it leaves as a docked part does, by fading,
+ * and comes back on `sheet` with the column. Not while the keyboard is in it, nor while its
+ * search is open: F raises the dock from anywhere, and it takes the focus as it does.
+ */
+[data-dock-away]:not(:focus-within, :has([data-slot="search-dock"][data-open])) [data-dock-face] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
+    visibility 0s var(--transition-duration-spring-leave);
+}
+
+/*
+ * A part in its column's place inside a box that holds fixed boxes and does not scroll (a box
+ * with a `transform` or a `filter`): the window's foot is not its own there, so it stands in the
+ * flow at the end of its box, as `sticky` does (`useDockColumn`).
+ */
+[data-dock-flow] {
+  position: sticky;
+  margin-top: auto;
+}
+
+/*
  * A docked part that is typed into on a phone stands above the on-screen keyboard. The keyboard
  * is measured from the visual viewport (`useKeyboardInset` writes `--keyboard-inset`), and the
  * part is lifted by what it covers beyond the home indicator's strip, which the part already

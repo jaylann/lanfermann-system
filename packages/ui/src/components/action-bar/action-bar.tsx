@@ -10,7 +10,8 @@ import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { useToasterLift } from "@/components/toast/toaster-lift";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip/tooltip";
-import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
+import { dockPlace, dockPlaces, type DockPosition, dockRoom } from "@/internal/dock";
+import { useDockColumn, useDockPosition } from "@/internal/dock-column";
 import { CloseGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
@@ -31,13 +32,15 @@ export type ActionBarProps = Omit<ComponentProps<"div">, "children"> & {
   /** The name of the bar for assistive tech. */
   "aria-label"?: string;
   /**
-   * Where it stands. `fixed` (the default): at the foot of the window, in its middle.
+   * Where it stands. `fixed` (the default; `column` inside a `DatabaseView`): at the foot of the
+   * window, in its middle. `column`: at the foot of the window, in the middle of the box it
+   * stands in and no wider (beside a sidebar, and clear of a `DetailPane` in that box), while
+   * that box is in the window; what the box holds never moves it, and it keeps a place of its own
+   * at the box's end, so scrolled to the end it stands under the list and not on its last row.
    * `sticky`: at the foot of the box it is the last child of, and of the window while that box
-   * is taller. For the page beside a sidebar, where the middle of the window is not the middle
-   * of the list; give that box `flex flex-col`, so the bar stands at its foot when the list is
-   * short. It keeps a place of its own at the end of that box: scrolled to the end, it stands
-   * under the list and not on its last row. `absolute`: at the foot of its nearest positioned
-   * box. In a `DockStack` the stack stands there instead, and this is not read.
+   * is taller; it rides up with the box's end when the box gets shorter. `absolute`: at the foot
+   * of its nearest positioned box. In a `DockStack` the stack stands there instead, and this is
+   * not read.
    */
   position?: DockPosition;
   /**
@@ -73,7 +76,7 @@ export function ActionBar({
   onClear,
   clearLabel,
   "aria-label": label,
-  position = "fixed",
+  position: positionProp,
   ground = "ink",
   className,
   children,
@@ -86,8 +89,14 @@ export function ActionBar({
   // A toast must not cover the bar: while it is open at the window's foot, the stack of the
   // `Toaster` stands above it. In a `DockStack` the stack measures it with the parts above it.
   const stacked = useDockStack();
+  const position = useDockPosition(positionProp);
   const bar = useRef<HTMLDivElement>(null);
   useToasterLift(bar, open && !stacked);
+  // In its column's place: kept across the column at the window's foot, its room at the end.
+  const place = useRef<HTMLDivElement>(null);
+  const room = useRef<HTMLDivElement>(null);
+  const inColumn = !stacked && position === "column";
+  const away = useDockColumn(place, room, inColumn);
 
   // While it leaves it still says how many there were, not "0". And each time it arrives it
   // brings a count of its own (`key`): a number that is not seen yet has nothing to roll from.
@@ -109,9 +118,11 @@ export function ActionBar({
     }
     onClear();
   };
-  return (
+  const docked = (
     <div
+      ref={place}
       data-slot="action-bar-place"
+      data-dock-away={inColumn && away ? "" : undefined}
       // Across the foot, but only the bar itself takes the pointer: the page beside it stays
       // in reach. Above the home indicator on a phone, and 8px off the edges like the site bar.
       // In a stack, the stack is that place and this is one row of it.
@@ -192,6 +203,13 @@ export function ActionBar({
         </ToolbarPrimitive.Button>
       </ToolbarPrimitive.Root>
     </div>
+  );
+  if (!inColumn) return docked;
+  return (
+    <>
+      {docked}
+      <div ref={room} aria-hidden data-slot="action-bar-room" className={dockRoom} />
+    </>
   );
 }
 
