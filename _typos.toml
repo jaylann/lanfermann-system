@@ -51,6 +51,11 @@ tage = "tage"
 adresse = "adresse"
 # A month's name in a calendar's label („Oktober 2026“).
 oktober = "oktober"
+# The same in a calendar view's examples („Dezember 2026“), and its hint on an empty day
+# („Ein Klick auf einen Tag legt einen Eintrag an.“).
+dezember = "dezember"
+klick = "klick"
+legt = "legt"
 # The command palette's copy.
 suche = "suche"
 # The search dock's name for its row of chips („Aktive Filter“).
