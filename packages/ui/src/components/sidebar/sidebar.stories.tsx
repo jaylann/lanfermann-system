@@ -62,7 +62,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  type SidebarGroupProps,
   SidebarHeader,
   SidebarItem,
   SidebarMenu,
@@ -136,8 +135,6 @@ type EntriesProps = Partial<SidebarProps> & {
   folds?: boolean;
   /** With `folds`: „Verwaltung“ is folded at first, as a reader left it. */
   folded?: boolean;
-  /** With `folds`: where the pointer brings out the chevron (`SidebarGroup`'s `reveal`). */
-  reveal?: SidebarGroupProps["reveal"];
   /** Whether the menu beside the sidebar is open at first, so it shows in a still picture. */
   moreOpen?: boolean;
   /** The product's mark in the header, in place of the workspace's menu. */
@@ -213,7 +210,6 @@ function Entries({
   subpage,
   folds = false,
   folded = false,
-  reveal,
   moreOpen = false,
   brand = false,
   brandMenu = false,
@@ -310,7 +306,7 @@ function Entries({
           <SidebarItem icon={Home01Icon} {...item("uebersicht")} />
           <SidebarItem icon={InboxIcon} detail="3" {...item("posteingang")} />
         </SidebarGroup>
-        <SidebarGroup title="Arbeit" collapsible={folds} reveal={reveal}>
+        <SidebarGroup title="Arbeit" collapsible={folds}>
           <SidebarItem icon={NoteEditIcon} iconMotion="tilt" detail="12" {...item("angebote")} />
           <SidebarItem icon={Invoice01Icon} iconMotion="tilt" {...item("rechnungen")} />
           <SidebarItem icon={UserMultipleIcon} {...item("kunden")} />
@@ -339,7 +335,7 @@ function Entries({
             Mehr
           </SidebarMenu>
         </SidebarGroup>
-        <SidebarGroup title="Verwaltung" collapsible={folds} defaultOpen={!folded} reveal={reveal}>
+        <SidebarGroup title="Verwaltung" collapsible={folds} defaultOpen={!folded}>
           <SidebarItem icon={Analytics01Icon} {...item("auswertung")} />
           <SidebarItem icon={Settings01Icon} iconMotion="turn" {...item("einstellungen")} />
         </SidebarGroup>
@@ -535,39 +531,6 @@ export const Folding: Story = {
     },
   },
   render: (args) => <Entries {...args} start="auswertung" folds />,
-};
-
-/**
- * Where the pointer brings out the chevron, side by side: over the name alone, or anywhere over
- * the group. Point at the entries of „Arbeit“ in each. Open until Justin has picked one.
- */
-export const FoldingReveal: Story = {
-  parameters: { visual: { viewport: { width: 620, height: 680 }, target: ARBEIT } },
-  render: (args) => (
-    <div className="flex flex-wrap gap-6 p-6">
-      {(
-        [
-          ["name", "Über dem Namen"],
-          ["group", "Über der ganzen Gruppe"],
-        ] as const
-      ).map(([reveal, caption]) => (
-        <div key={reveal} className="flex flex-col gap-2">
-          <p className="text-sm text-fg-muted">{caption}</p>
-          <div className="flex h-[36rem] overflow-hidden rounded-xl border border-hairline">
-            <Entries
-              {...args}
-              inline
-              folds
-              reveal={reveal}
-              start="auswertung"
-              aria-label={caption}
-              className="border-r-0"
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  ),
 };
 
 /**

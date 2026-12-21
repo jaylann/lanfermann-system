@@ -476,16 +476,17 @@ const groupTitleStrip = cn(
 const groupList = "flex flex-col gap-0.5";
 
 /**
- * Where the pointer brings out the chevron of a group that folds. Under the pointer it comes in
- * on `settle` and goes on `leave`, as the names do on the rail; keyboard focus on the name brings
- * it out as well. A finger has no pointer to bring it out, so on touch it always stands.
+ * The chevron of a group that folds: quiet until its name is pointed at, then it comes in on
+ * `settle` and goes on `leave`, as the names do on the rail. Keyboard focus on the name brings it
+ * out as well. A finger has no pointer to bring it out, so on touch it always stands. Over the
+ * name only, not the whole group: chosen by Justin (DESIGN.md, "Folding groups").
  */
-const groupChevron = {
-  /** Over the group's name. */
-  name: "group-hover:opacity-100 group-hover:spring-settle",
-  /** Anywhere over the group: its name and its entries. */
-  group: "group-hover/section:opacity-100 group-hover/section:spring-settle",
-} as const;
+const groupChevron = [
+  "ml-auto flex opacity-0 transition-opacity spring-leave",
+  "group-hover:opacity-100 group-hover:spring-settle",
+  "group-focus-visible:opacity-100 group-focus-visible:spring-settle",
+  "in-data-[pointer=coarse]:opacity-100 pointer-coarse:opacity-100",
+].join(" ");
 
 export type SidebarGroupProps = Omit<ComponentProps<"li">, "title"> & {
   /** What the entries below have in common: a noun ("Arbeit", "Verwaltung"). */
@@ -504,11 +505,6 @@ export type SidebarGroupProps = Omit<ComponentProps<"li">, "title"> & {
   defaultOpen?: boolean;
   /** Called when the name is pressed. Not when the rail opens a folded group by itself. */
   onOpenChange?: (open: boolean) => void;
-  /**
-   * Where the pointer brings out the chevron: over the group's `name` (the default) or anywhere
-   * over the `group`. Two forms side by side until Justin has picked one; then this goes.
-   */
-  reveal?: keyof typeof groupChevron;
 };
 
 /**
@@ -527,7 +523,6 @@ export function SidebarGroup({
   open,
   defaultOpen = true,
   onOpenChange,
-  reveal = "name",
   className,
   children,
   ...props
@@ -601,15 +596,7 @@ export function SidebarGroup({
       >
         <span className={groupTitleStrip}>
           {title}
-          <span
-            data-slot="sidebar-group-chevron"
-            className={cn(
-              "ml-auto flex opacity-0 transition-opacity spring-leave",
-              groupChevron[reveal],
-              "group-focus-visible:opacity-100 group-focus-visible:spring-settle",
-              "in-data-[pointer=coarse]:opacity-100 pointer-coarse:opacity-100",
-            )}
-          >
+          <span data-slot="sidebar-group-chevron" className={groupChevron}>
             <ChevronRightGlyph
               width={10}
               height={10}
