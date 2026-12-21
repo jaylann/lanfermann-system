@@ -69,11 +69,12 @@ function Layout({
  * load it is simply there).
  */
 export function DatabaseViewContent({ className, ...layout }: DatabaseViewContentProps) {
-  const { view } = useDatabaseView("DatabaseViewContent");
+  const { view, database } = useDatabaseView("DatabaseViewContent");
   const live = useLive();
   return (
     <div
-      key={`${view.id}\n${view.type}`}
+      // Another database's view is drawn anew, as another view is: two may share an id.
+      key={`${database}\n${view.id}\n${view.type}`}
       data-slot="database-view-content"
       data-live={live ? "" : undefined}
       className={cn(

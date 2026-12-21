@@ -12,6 +12,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/menu/menu";
+import type { DockPosition } from "@/internal/dock";
 import { useLocale } from "@/locale/locale";
 
 import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
@@ -22,8 +23,12 @@ import { OptionChip } from "./option-chip";
 export type DatabaseViewSelectionBarProps = {
   /** More actions on what is chosen (`ActionBarButton`s), between the view's own and „Löschen“. */
   children?: ReactNode;
-  /** Where the bar stands (`ActionBar`): `sticky` at the foot of the view by default. */
-  position?: "fixed" | "sticky" | "absolute";
+  /**
+   * Where the bar stands (`ActionBar`): `column` by default, at the window's foot across the
+   * view (clear of a `DetailPane` in it) while the view is in the window, where a filter that
+   * hides what is chosen does not move it.
+   */
+  position?: DockPosition;
   /** What it is cut from (`ActionBar`). */
   ground?: "ink" | "paper";
 };
@@ -35,11 +40,12 @@ export type DatabaseViewSelectionBarProps = {
  */
 export function DatabaseViewSelectionBar({
   children,
-  position = "sticky",
+  position,
   ground,
 }: DatabaseViewSelectionBarProps) {
-  const { selected, setSelected, groupProperty, properties, items, commit, look, can } =
-    useDatabaseView("DatabaseViewSelectionBar");
+  const { selected, setSelected, groupProperty, properties, items, commit, look } = useDatabaseView(
+    "DatabaseViewSelectionBar",
+  );
   const { messages } = useLocale();
   const words = messages.databaseView;
   const ids = [...selected];
@@ -112,8 +118,18 @@ export function DatabaseViewSelectionBar({
         </Menu>
       )}
       {children}
-      {can.delete && (
-        <ActionBarButton icon={Delete02Icon} label={words.delete} onClick={actions.remove} />
+      {/* Only while a chosen record takes it; where only some do, it says how many of how many
+          it deletes, and those that stay stay chosen. */}
+      {actions.deletable.length > 0 && (
+        <ActionBarButton
+          icon={Delete02Icon}
+          label={
+            actions.deletable.length === actions.targets.length
+              ? words.delete
+              : words.deleteSome(actions.deletable.length, actions.targets.length)
+          }
+          onClick={actions.remove}
+        />
       )}
     </ActionBar>
   );

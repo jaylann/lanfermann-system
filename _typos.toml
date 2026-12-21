@@ -56,6 +56,8 @@ oktober = "oktober"
 dezember = "dezember"
 klick = "klick"
 legt = "legt"
+# A channel's property in the number stories of a `DatabaseView` („Plattform“).
+plattform = "plattform"
 # The command palette's copy.
 suche = "suche"
 # The search dock's name for its row of chips („Aktive Filter“).

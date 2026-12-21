@@ -181,8 +181,10 @@ export type DatabaseViewSearchDockProps = {
    */
   shortcut?: string | readonly string[] | false;
   /**
-   * Where it stands (`SearchDock`): `sticky` at the foot of the view by default, as the bar of
-   * what is chosen. With that bar, put both into a `DockStack`, which then decides.
+   * Where it stands (`SearchDock`): `column` by default, as the bar of what is chosen: at the
+   * window's foot across the view (clear of a `DetailPane` in it) while the view is in the
+   * window, so typing down to nothing and clearing again never moves it. With that bar, put both
+   * into a `DockStack`, which then decides.
    */
   position?: DockPosition;
   /** What it is cut from (`SearchDock`): the light sheet unless given. */
@@ -229,13 +231,13 @@ export type DatabaseViewSearchDockProps = {
  *
  * Put `DatabaseViewSearchKey` in the toolbar where `DatabaseViewSearch` would stand, and this
  * inside the `DatabaseView`, after the content; with a `DatabaseViewSelectionBar`, both into a
- * `DockStack` (`position="sticky"`), the dock first. A view searches in one form, the dock or
+ * `DockStack`, the dock first. A view searches in one form, the dock or
  * the field (`DatabaseViewSearch`), not both; and one dock on a page, as two would both answer
  * to F.
  */
 export function DatabaseViewSearchDock({
   shortcut,
-  position = "sticky",
+  position,
   ground,
   trigger,
   thumb,

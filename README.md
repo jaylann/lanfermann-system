@@ -215,7 +215,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `AnchorHeading`, `Callout`, `Quote`, `Figure`, `Breadcrumbs`, `BreadcrumbEllipsis`, `SideNav`,
   `SideNavTree`, `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`,
   `Sidebar`, `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`,
-  `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`,
+  `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `ScoreRing`,
   `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
   `DetailPane`, `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`,
   `ReflowGridSkeleton`, `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`,
@@ -248,7 +248,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
 - **Functions and values:** `cn`, `mergeClassName`, `buttonVariants`, `linkVariants`,
   `containerVariants`, `navigationMenuEntryVariants`, `siteFooterLinkClass`, `menuSheetProps`,
   `reflowGridColumns`, `toast`, `toastManager`, `formatNumber`, `formatMoney`, `formatPercent`,
-  `formatDate`, `formatRelativeTime`, `toTime`, `getMessages`, `lastDays`, `presetId`, `initialsOf`, `siteOf`,
+  `formatDate`, `formatDuration`, `formatRelativeTime`, `toTime`, `bandOf`, `lighthouseBands`, `getMessages`, `lastDays`, `presetId`, `initialsOf`, `siteOf`,
   files (`kindOf`, `formatFileSize`, `formatFileProgress`, `acceptsFile`, `sortFiles`,
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a

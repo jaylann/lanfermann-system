@@ -363,6 +363,7 @@ function MonthCell({
   onWalk,
 }: MonthCellProps) {
   const { calendar, creates, takes, startDraft, mark } = useCalendarScope();
+  const { newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
   const name = fullDay(day, tag);
@@ -436,7 +437,7 @@ function MonthCell({
             type="button"
             // For the pointer: N on the day's number does the same.
             tabIndex={-1}
-            aria-label={words.newOn(name)}
+            aria-label={words.newOn(name, newLabel)}
             data-slot="database-view-calendar-add"
             onClick={() => startDraft(day)}
             className="touch-target relative flex size-6 cursor-pointer items-center justify-center rounded-sm text-fg-muted opacity-0 transition-opacity spring-snap group-hover/day:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent pointer-coarse:opacity-100"
@@ -630,7 +631,7 @@ function MarkHue({ item, children }: { item: CalendarEntry["item"]; children: Re
  */
 function PickedDay({ day, entries }: { day: string; entries: readonly CalendarEntry[] }) {
   const { creates, takes, startDraft } = useCalendarScope();
-  const { draft } = useDatabaseView(PART);
+  const { draft, newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView;
   const name = fullDay(day, tag);
@@ -647,7 +648,7 @@ function PickedDay({ day, entries }: { day: string; entries: readonly CalendarEn
         {creates && takes(day) && (
           <button
             type="button"
-            aria-label={words.calendar.newOn(name)}
+            aria-label={words.calendar.newOn(name, newLabel)}
             onClick={() => startDraft(day)}
             className="touch-target relative flex size-7 cursor-pointer items-center justify-center rounded-sm text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
           >

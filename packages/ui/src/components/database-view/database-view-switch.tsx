@@ -13,6 +13,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -28,17 +29,32 @@ import { Field, FieldLabel } from "@/components/field/field";
 import { Form } from "@/components/form/form";
 import { Icon } from "@/components/icon/icon";
 import { Input } from "@/components/input/input";
-import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem } from "@/components/menu/menu";
+import {
+  Menu,
+  MenuContent,
+  MenuGroupLabel,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/menu/menu";
 import { MenuEntries, type MenuEntry } from "@/components/menu/menu-entries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import { SectionSelect } from "@/components/section-select/section-select";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { SelectField } from "@/components/select-field/select-field";
+import { ChevronDownGlyph } from "@/internal/glyphs";
+import { listScroll } from "@/internal/popup";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
-import { useDatabaseView } from "./database-view-context";
+import {
+  type DatabaseSummary,
+  type DatabaseViewState,
+  useDatabaseView,
+} from "./database-view-context";
 import {
   calendarOf,
   canDateBy,
@@ -51,20 +67,70 @@ import {
 } from "./model";
 import { nonModal } from "./parts";
 import { propertyIcon, viewIcons, viewLayouts } from "./property-icon";
-import type { DatabaseViewConfig, DatabaseViewType } from "./types";
+import type { DatabaseProperty, DatabaseViewConfig, DatabaseViewType } from "./types";
 
 /** What a view's menu does. */
 export type ViewAction = "rename" | "duplicate" | "layout" | "delete";
 
+/** The views of one database as the switch edits them: the one on screen, or another. */
+type ViewScope = {
+  /** The database's id (`""` where the view holds one). */
+  database: string;
+  /** It is the database on screen. */
+  active: boolean;
+  views: readonly DatabaseViewConfig[];
+  /** The view it shows: a new view starts from it. */
+  view: DatabaseViewConfig;
+  properties: readonly DatabaseProperty[];
+  /** Writes its views as a whole; with `show`, that view is shown after it. */
+  write: (views: readonly DatabaseViewConfig[], show?: string) => void;
+};
+
+/** The view shown where a database has none. */
+const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
+
+/** The views of `database`, the one on screen unless given. */
+function scopeOf(state: DatabaseViewState, database?: string): ViewScope {
+  const entry =
+    database === undefined || database === state.database
+      ? undefined
+      : state.databases.find((each) => each.id === database);
+  if (!entry) {
+    return {
+      database: state.database,
+      active: true,
+      views: state.views,
+      view: state.view,
+      properties: state.properties,
+      write: state.writeViews,
+    };
+  }
+  return {
+    database: entry.id,
+    active: false,
+    views: entry.views,
+    view: entry.views.find((each) => each.id === entry.view) ?? entry.views[0] ?? NO_VIEW,
+    properties: entry.properties,
+    write: (views, show) => state.writeDatabaseViews(entry.id, views, show),
+  };
+}
+
 /**
  * What can be done to the views from the switch, each written through `onViewsChange`: a new
  * one shown at once, a copy shown at once, and where the view shown is deleted, its neighbour.
+ * Another database's views (`database`) are written to it; a new view or a copy shows it.
  */
-export function useViewActions() {
-  const { views, view, properties, writeViews, createViewId, announce } =
-    useDatabaseView("DatabaseViewSwitch");
+export function useViewActions(database?: string) {
+  const state = useDatabaseView("DatabaseViewSwitch");
   const { messages } = useLocale();
-  const words = messages.databaseView;
+  return viewActionsOf(state, scopeOf(state, database), messages.databaseView);
+}
+
+type SwitchWords = ReturnType<typeof useLocale>["messages"]["databaseView"];
+
+function viewActionsOf(state: DatabaseViewState, scope: ViewScope, words: SwitchWords) {
+  const { views, view, properties, write } = scope;
+  const { createViewId, announce } = state;
   const byId = (id: string) => views.find((entry) => entry.id === id);
   const actions = {
     add: (made: {
@@ -76,34 +142,35 @@ export function useViewActions() {
       const label = made.label.trim() || words.newView;
       const next = newView(properties, view, { ...made, id: createViewId(), label });
       if (!next) return;
-      writeViews([...views, next], next.id);
+      write([...views, next], next.id);
       announce(words.viewCreated(label));
     },
     rename: (id: string, typed: string) => {
       // As a record's title is renamed: trimmed, on one line, and never to nothing.
       const label = nameToTake(typed, byId(id)?.label ?? "", false);
-      if (label !== undefined) writeViews(patchView(views, id, { label }));
+      if (label !== undefined) write(patchView(views, id, { label }));
     },
     /** Returns the copy's id. */
     duplicate: (id: string): string | undefined => {
       const original = byId(id);
       if (!original) return undefined;
       const copy = { id: createViewId(), label: words.viewCopy(original.label) };
-      writeViews(duplicateView(views, id, copy), copy.id);
+      write(duplicateView(views, id, copy), copy.id);
       return copy.id;
     },
     layout: (id: string, type: DatabaseViewType) => {
       const target = byId(id);
       const patch = target && target.type !== type ? layoutPatch(properties, target, type) : null;
-      // The view shown is drawn anew in its new layout.
-      if (patch) writeViews(patchView(views, id, patch), id === view.id ? id : undefined);
+      // The view shown is drawn anew in its new layout; another database's stays where it is.
+      if (patch)
+        write(patchView(views, id, patch), scope.active && id === view.id ? id : undefined);
     },
     /** Returns its neighbour, which is shown in its place where it was the view shown. */
     remove: (id: string): string | undefined => {
       const target = byId(id);
       const left = removeView(views, id);
       if (!target || !left) return undefined;
-      writeViews(left.views, id === view.id ? left.neighbour : undefined);
+      write(left.views, scope.active && id === view.id ? left.neighbour : undefined);
       announce(words.viewDeleted(target.label));
       return left.neighbour;
     },
@@ -138,21 +205,25 @@ export function useViewActions() {
  * The rows of a view's menu: „Umbenennen“, „Duplizieren“, „Darstellung“ (its layouts) and
  * „Löschen“, which the last view refuses with its reason. `layout={false}` leaves „Darstellung“
  * out where the menu has its own (`DatabaseViewOptions`). Drawn inside the menu's sheet, so a
- * closed menu builds none.
+ * closed menu builds none. `database` names the database the view is of, where it is another
+ * than the one on screen.
  */
 export function ViewMenuEntries({
   id,
+  database,
   layout = true,
   onSelect,
 }: {
   id: string;
+  database?: string;
   layout?: boolean;
   onSelect: (action: ViewAction) => void;
 }) {
-  const { views, properties } = useDatabaseView("DatabaseViewSwitch");
+  const state = useDatabaseView("DatabaseViewSwitch");
+  const { views, properties } = scopeOf(state, database);
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const actions = useViewActions();
+  const actions = useViewActions(database);
   const target = views.find((entry) => entry.id === id);
   if (!target) return null;
   const boards = properties.some(canGroupBy);
@@ -237,15 +308,18 @@ type NameValues = { label: string };
  */
 function NewViewForm({
   inputRef,
+  database,
   onDone,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  database?: string;
   onDone: () => void;
 }) {
-  const { view, properties } = useDatabaseView("DatabaseViewSwitch");
+  const state = useDatabaseView("DatabaseViewSwitch");
+  const { view, properties } = scopeOf(state, database);
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const actions = useViewActions();
+  const actions = useViewActions(database);
   const groupable = properties.filter(canGroupBy);
   const datable = properties.filter(canDateBy);
   // It starts as the view shown is laid out, and a board by the grouping „Darstellung“ would
@@ -378,21 +452,24 @@ function ViewPopover({
 /**
  * The popover that renames a view, hung from what opened it (its segment, the key of
  * „Ansicht“): its name, selected, and the key that keeps it. Escape or a press beside it keeps
- * the old name.
+ * the old name. `database` names the database the view is of, where it is not the one on screen.
  */
 export function RenameViewPopover({
   id,
+  database,
   anchor,
   onClose,
 }: {
   /** The view being renamed; `null` while none is. */
   id: string | null;
+  database?: string;
   anchor: () => HTMLElement | null;
   onClose: () => void;
 }) {
-  const { views } = useDatabaseView("DatabaseViewSwitch");
+  const state = useDatabaseView("DatabaseViewSwitch");
+  const { views } = scopeOf(state, database);
   const { messages } = useLocale();
-  const actions = useViewActions();
+  const actions = useViewActions(database);
   const target = views.find((entry) => entry.id === id);
   return (
     <ViewPopover
@@ -439,6 +516,16 @@ export type DatabaseViewSwitchProps = {
   /** In the corner: the end of the card's bar it sits at, as `SectionSelect`'s `corner`. */
   corner?: "start" | "end";
   /**
+   * With several databases, how the segmented switch lays them out. `groups`: every
+   * database's views in the one trough, each run under its database's symbol and name, a
+   * hairline between them, so the thumb travels across all of them. `menu`: one key that says
+   * the database and the view („Läufe / Alle“) and opens every view, grouped by database.
+   * `auto` (the default): the groups where they fit in the toolbar's row beside its other
+   * parts, else the menu (a phone, a narrow window, many views). The corner variant always
+   * lists them grouped.
+   */
+  databases?: "auto" | "groups" | "menu";
+  /**
    * Open from the start, for a still picture: the new-view form (`new`), or the menu of the
    * view shown (`menu`; in the corner, the list of views).
    */
@@ -452,18 +539,22 @@ export type DatabaseViewSwitchProps = {
  * and each view has a menu: a right click on it or a long press, the ⋯ that takes its symbol's
  * place under the pointer, a tap on the view shown on a touch screen, or F2 to rename it. Name
  * views by what they show („Offene Berichte“, „Nach Gerät“).
+ *
+ * In a `DatabaseView` of several databases it chooses both: every database's views under its
+ * name, and a view of another database shows that database. „+“ makes a view in the database on
+ * screen; a view's menu edits the view where it stands.
  */
 export function DatabaseViewSwitch({
   className,
   variant = "segmented",
   corner = "start",
+  databases = "auto",
   defaultOpen,
 }: DatabaseViewSwitchProps) {
-  return variant === "corner" ? (
-    <CornerSwitch className={className} corner={corner} defaultOpen={defaultOpen} />
-  ) : (
-    <SegmentedSwitch className={className} defaultOpen={defaultOpen} />
-  );
+  if (variant === "corner") {
+    return <CornerSwitch className={className} corner={corner} defaultOpen={defaultOpen} />;
+  }
+  return <SegmentedSwitch className={className} defaultOpen={defaultOpen} layout={databases} />;
 }
 
 /** The new-view form in a popover. */
@@ -473,19 +564,22 @@ function NewViewPopover({
   anchor,
   align,
   trigger,
+  label,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchor?: RefObject<HTMLElement | null>;
   align: "start" | "end";
   trigger?: ReactNode;
+  /** Its name: „Neue Ansicht“, or which database it is made in. */
+  label?: string;
 }) {
   const { messages } = useLocale();
   return (
     <ViewPopover
       open={open}
       onOpenChange={onOpenChange}
-      label={messages.databaseView.newView}
+      label={label ?? messages.databaseView.newView}
       anchor={anchor}
       align={align}
       trigger={trigger}
@@ -495,22 +589,95 @@ function NewViewPopover({
   );
 }
 
-/** The views as segments, „+“ after them. */
+/** Between a database's id and its view's id in a segment's value. */
+const SEPARATOR = "\u001f";
+
+/** One database's run of views in the switch; with one database, the only run, unnamed. */
+type Run = Pick<DatabaseSummary, "id" | "name" | "icon" | "views" | "editsViews">;
+
+/** Where a choice of the switch leads: a view, and with several databases its database. */
+type Choice = { database: string; view: string };
+
+/**
+ * The value of a view in the switch: its id, and with several databases its database's id
+ * before it, since two databases may hold a view of one id.
+ */
+function choiceValue(several: boolean, database: string, view: string): string {
+  return several ? `${database}${SEPARATOR}${view}` : view;
+}
+
+function choiceOf(value: string, database: string): Choice {
+  const at = value.indexOf(SEPARATOR);
+  return at === -1
+    ? { database, view: value }
+    : { database: value.slice(0, at), view: value.slice(at + SEPARATOR.length) };
+}
+
+/**
+ * Whether a switch of several databases has room for its groups in the toolbar's row: its own
+ * width, measured while the groups are drawn, with the rest of the row beside it (its spacer
+ * left out), against the row's. Where the groups would push the toolbar's other parts onto a
+ * row of their own, the menu stands in; it gives way to the groups again once the row has that
+ * much room.
+ */
+function useGroupsFit(
+  box: RefObject<HTMLElement | null>,
+  layout: "auto" | "groups" | "menu",
+  several: boolean,
+): boolean {
+  const [fits, setFits] = useState(true);
+  const need = useRef(0);
+  useLayoutEffect(() => {
+    const element = box.current;
+    const row = element?.parentElement;
+    if (!element || !row || layout !== "auto" || !several) return;
+    const others = [...row.children].filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement &&
+        child !== element &&
+        !child.matches('[data-slot="database-view-toolbar-spacer"]'),
+    );
+    const check = () => {
+      // The groups' width, read only while they stand: the menu says nothing of it.
+      if (element.dataset.form === "groups") need.current = element.scrollWidth;
+      const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+      const beside = others.reduce((sum, child) => sum + child.offsetWidth + gap, 0);
+      setFits(need.current + beside <= row.clientWidth);
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    observer.observe(element);
+    for (const child of others) observer.observe(child);
+    check();
+    return () => observer.disconnect();
+  }, [box, layout, several, fits]);
+  if (!several || layout === "groups") return true;
+  return layout === "menu" ? false : fits;
+}
+
+/** The views as segments, „+“ after them; with several databases, a run per database. */
 function SegmentedSwitch({
   className,
   defaultOpen,
-}: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen">) {
-  const { views, view, setView, can } = useDatabaseView("DatabaseViewSwitch");
+  layout,
+}: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen"> & {
+  layout: "auto" | "groups" | "menu";
+}) {
+  const state = useDatabaseView("DatabaseViewSwitch");
+  const { views, view, setView, setDatabase, can, database, databases } = state;
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const actions = useViewActions();
+  const several = databases.length > 0;
   const coarse = useMediaQuery("(pointer: coarse)");
   const boxRef = useRef<HTMLDivElement>(null);
+  const outerRef = useRef<HTMLDivElement>(null);
+  const fits = useGroupsFit(outerRef, layout, several);
+  const current = choiceValue(several, database, view.id);
   // The view whose ⋯ shows (under a fine pointer or the keyboard's focus), whose ⋯ menu is
-  // open, whose context menu is open, and which is being renamed.
+  // open, whose context menu is open, and which is being renamed: by their values.
   const [hot, setHot] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<string | null>(defaultOpen === "menu" ? view.id : null);
-  const [contextFor, setContextFor] = useState(view.id);
+  const [menuFor, setMenuFor] = useState<string | null>(defaultOpen === "menu" ? current : null);
+  const [contextFor, setContextFor] = useState(current);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(defaultOpen === "new");
   // Where the focus goes as a menu closes: the view renamed keeps none (its popover takes it),
@@ -525,11 +692,33 @@ function SegmentedSwitch({
   // does not open the ⋯ menu as well.
   const contextOpen = useRef(false);
 
+  const runs: readonly Run[] = several
+    ? databases
+    : [{ id: database, name: "", views, editsViews: can.views }];
+  const onScreen = runs.find((run) => run.id === database);
+  const edits = runs.some((run) => run.editsViews);
+  const editsAt = (value: string) =>
+    runs.find((run) => run.id === choiceOf(value, database).database)?.editsViews ?? false;
+
+  if (several && !fits) {
+    return (
+      <div ref={outerRef} data-slot="database-view-switch" data-form="menu" className="min-w-0">
+        <DatabasesMenu className={className} defaultOpen={defaultOpen} />
+      </div>
+    );
+  }
+
+  const choose = (value: string) => {
+    const choice = choiceOf(value, database);
+    if (choice.database === database) setView(choice.view);
+    else setDatabase(choice.database, choice.view);
+  };
+
   // A menu opened from inside the segment has no trigger of its own, so the press that opens it
   // would count as one outside it, and close it again as it ends: it opens once the press is over.
-  const openMenu = (id: string | null) => {
-    if (id !== null) lastMenu.current = id;
-    setTimeout(() => setMenuFor(id), 0);
+  const openMenu = (value: string | null) => {
+    if (value !== null) lastMenu.current = value;
+    setTimeout(() => setMenuFor(value), 0);
   };
 
   /** Whether a press on a segment is on its ⋯. */
@@ -545,19 +734,23 @@ function SegmentedSwitch({
     );
   };
 
-  const segmentOf = (id: string | null) =>
-    id === null
+  const segmentOf = (value: string | null) =>
+    value === null
       ? null
       : (boxRef.current?.querySelector<HTMLElement>(
-          `[data-slot="segment"][data-value="${CSS.escape(id)}"]`,
+          `[data-slot="segment"][data-value="${CSS.escape(value)}"]`,
         ) ?? null);
 
-  const act = (id: string, action: ViewAction) => {
-    focusNext.current = actions.run(id, action, () => setRenaming(id));
+  const act = (value: string, action: ViewAction) => {
+    const choice = choiceOf(value, database);
+    const actions = viewActionsOf(state, scopeOf(state, choice.database), words);
+    const next = actions.run(choice.view, action, () => setRenaming(value));
+    focusNext.current =
+      typeof next === "string" ? choiceValue(several, choice.database, next) : next;
   };
 
   /** Where the focus goes as a view's menu closes. */
-  const focusAfter = (id: string) => {
+  const focusAfter = (value: string) => {
     const next = focusNext.current;
     focusNext.current = null;
     if (next === false) return false;
@@ -567,98 +760,146 @@ function SegmentedSwitch({
       return false;
     }
     // A view deleted from its own menu has no segment left: the view shown takes it.
-    return segmentOf(next ?? id) ?? segmentOf(view.id) ?? true;
+    return segmentOf(next ?? value) ?? segmentOf(current) ?? true;
   };
+
+  const segmentsOf = (run: Run) =>
+    run.views.map((entry: DatabaseViewConfig) => {
+      const value = choiceValue(several, run.id, entry.id);
+      const symbol = entry.icon ?? <Icon icon={viewIcons[entry.type]} size={16} />;
+      const showsKey = hot === value;
+      return (
+        <Segment
+          key={value}
+          value={value}
+          {...(run.editsViews && {
+            onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+              if (event.pointerType !== "touch") setHot(value);
+            },
+            onPointerLeave: () => setHot((now) => (now === value ? null : now)),
+            onFocus: (event: FocusEvent<HTMLElement>) => {
+              if (event.currentTarget.matches(":focus-visible")) setHot(value);
+            },
+            onBlur: () => setHot((now) => (now === value ? null : now)),
+            onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+              if (event.key !== "F2") return;
+              event.preventDefault();
+              setRenaming(value);
+            },
+          })}
+          // A press on the ⋯ opens the view's menu, and neither chooses the view nor pulls the
+          // thumb. The ⋯ is a pointer's way in (the keyboard has F2 and the context menu key, a
+          // touch screen the long press and a tap on the view shown), not a button inside the
+          // segment's button. The segment's label lies under the button (the thumb's copy of
+          // it covers it), so a press lands on the button and is matched to the ⋯ by place.
+          onPointerDownCapture={(event) => {
+            pressedKey.current = showsKey && onMenuKey(event);
+            if (!pressedKey.current) return;
+            event.stopPropagation();
+            pressedOpen.current = menuFor === value;
+          }}
+          onClickCapture={(event) => {
+            const fromKey = pressedKey.current;
+            pressedKey.current = false;
+            // A click of the keys (Space, Enter) chooses the view, also after a press on the ⋯
+            // that was let go elsewhere.
+            if (!fromKey || event.detail === 0) return;
+            event.stopPropagation();
+            event.preventDefault();
+            openMenu(pressedOpen.current ? null : value);
+          }}
+          onClick={() => {
+            // A touch screen has no pointer to show the ⋯: a tap on the view shown opens it.
+            if (coarse && run.editsViews && value === current && !contextOpen.current) {
+              openMenu(value);
+            }
+          }}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="relative inline-flex size-4 items-center justify-center">
+              <span className={showsKey ? "invisible" : "contents"}>{symbol}</span>
+              {showsKey && (
+                <span
+                  aria-hidden
+                  data-slot="database-view-switch-menu-key"
+                  className="absolute inset-0 inline-flex items-center justify-center text-fg-muted"
+                >
+                  <Icon icon={MoreHorizontalIcon} size={16} />
+                </span>
+              )}
+            </span>
+            {entry.label}
+          </span>
+        </Segment>
+      );
+    });
 
   const control = (
     <SegmentedControl
       aria-label={words.views}
-      value={view.id}
-      onValueChange={setView}
+      value={current}
+      onValueChange={choose}
       // On the outermost part: the segments alone, or the box that holds them and „+“.
-      className={can.views ? undefined : className}
+      className={edits || several ? undefined : className}
     >
-      {views.map((entry: DatabaseViewConfig) => {
-        const symbol = entry.icon ?? <Icon icon={viewIcons[entry.type]} size={16} />;
-        const showsKey = hot === entry.id;
-        return (
-          <Segment
-            key={entry.id}
-            value={entry.id}
-            {...(can.views && {
-              onPointerEnter: (event: PointerEvent<HTMLElement>) => {
-                if (event.pointerType !== "touch") setHot(entry.id);
-              },
-              onPointerLeave: () => setHot((now) => (now === entry.id ? null : now)),
-              onFocus: (event: FocusEvent<HTMLElement>) => {
-                if (event.currentTarget.matches(":focus-visible")) setHot(entry.id);
-              },
-              onBlur: () => setHot((now) => (now === entry.id ? null : now)),
-              onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-                if (event.key !== "F2") return;
-                event.preventDefault();
-                setRenaming(entry.id);
-              },
-            })}
-            // A press on the ⋯ opens the view's menu, and neither chooses the view nor pulls the
-            // thumb. The ⋯ is a pointer's way in (the keyboard has F2 and the context menu key, a
-            // touch screen the long press and a tap on the view shown), not a button inside the
-            // segment's button. The segment's label lies under the button (the thumb's copy of
-            // it covers it), so a press lands on the button and is matched to the ⋯ by place.
-            onPointerDownCapture={(event) => {
-              pressedKey.current = showsKey && onMenuKey(event);
-              if (!pressedKey.current) return;
-              event.stopPropagation();
-              pressedOpen.current = menuFor === entry.id;
-            }}
-            onClickCapture={(event) => {
-              const fromKey = pressedKey.current;
-              pressedKey.current = false;
-              // A click of the keys (Space, Enter) chooses the view, also after a press on the ⋯
-              // that was let go elsewhere.
-              if (!fromKey || event.detail === 0) return;
-              event.stopPropagation();
-              event.preventDefault();
-              openMenu(pressedOpen.current ? null : entry.id);
-            }}
-            onClick={() => {
-              // A touch screen has no pointer to show the ⋯: a tap on the view shown opens it.
-              if (coarse && can.views && entry.id === view.id && !contextOpen.current) {
-                openMenu(entry.id);
-              }
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span className="relative inline-flex size-4 items-center justify-center">
-                <span className={showsKey ? "invisible" : "contents"}>{symbol}</span>
-                {showsKey && (
-                  <span
-                    aria-hidden
-                    data-slot="database-view-switch-menu-key"
-                    className="absolute inset-0 inline-flex items-center justify-center text-fg-muted"
-                  >
-                    <Icon icon={MoreHorizontalIcon} size={16} />
-                  </span>
-                )}
+      {several
+        ? runs.map((run, index) => (
+            // A database's views, named by it for assistive tech: two may hold an „Alle“.
+            <span
+              key={run.id}
+              role="group"
+              aria-label={run.name}
+              data-slot="database-view-switch-database"
+              className="inline-flex items-center gap-0.5"
+            >
+              {index > 0 && (
+                <span
+                  aria-hidden
+                  data-slot="database-view-switch-divider"
+                  className="mx-1.5 h-4 w-px shrink-0 bg-hairline forced-colors:bg-[CanvasText]"
+                />
+              )}
+              {/* Its symbol and name head its views as a heading does, set apart from them by
+                  weight and ink: a view is muted until chosen, the heading never is a choice. */}
+              <span
+                aria-hidden
+                data-slot="database-view-switch-database-name"
+                className="inline-flex items-center gap-1.5 ps-2 pe-1.5 text-control font-semibold whitespace-nowrap text-fg select-none"
+              >
+                {run.icon && <Icon icon={run.icon} size={16} className="text-accent" />}
+                {run.name}
               </span>
-              {entry.label}
+              {segmentsOf(run)}
             </span>
-          </Segment>
-        );
-      })}
+          ))
+        : runs.flatMap(segmentsOf)}
     </SegmentedControl>
   );
 
-  if (!can.views) return control;
+  if (!edits && !several) return control;
 
-  const menuTarget = views.find((entry) => entry.id === menuFor);
-  const contextTarget = views.find((entry) => entry.id === contextFor);
+  const menuTarget = menuFor === null ? null : choiceOf(menuFor, database);
+  const menuView = menuTarget
+    ? runs
+        .find((run) => run.id === menuTarget.database)
+        ?.views.find((entry) => entry.id === menuTarget.view)
+    : undefined;
+  const contextTarget = choiceOf(contextFor, database);
+  const contextView = runs
+    .find((run) => run.id === contextTarget.database)
+    ?.views.find((entry) => entry.id === contextTarget.view);
+  const renameTarget = renaming === null ? null : choiceOf(renaming, database);
+  const addLabel = several && onScreen ? words.newViewIn(onScreen.name) : words.newView;
   return (
     <div
+      ref={outerRef}
       data-slot="database-view-switch"
+      data-form={several ? "groups" : undefined}
       className={cn("flex min-w-0 items-center gap-1", className)}
     >
       <ContextMenu
+        // Only a view that may be edited has a menu of its own.
+        disabled={!editsAt(contextFor)}
         onOpenChange={(open) => {
           contextOpen.current = open;
         }}
@@ -672,93 +913,232 @@ function SegmentedSwitch({
               event.target instanceof Element
                 ? event.target.closest<HTMLElement>('[data-slot="segment"]')
                 : null;
-            setContextFor(segment?.dataset.value ?? view.id);
+            setContextFor(segment?.dataset.value ?? current);
           }}
         >
           {control}
         </ContextMenuTrigger>
         <ContextMenuContent
-          aria-label={contextTarget ? words.viewMenu(contextTarget.label) : undefined}
+          aria-label={contextView ? words.viewMenu(contextView.label) : undefined}
           finalFocus={() => focusAfter(contextFor)}
         >
-          <ViewMenuEntries id={contextFor} onSelect={(action) => act(contextFor, action)} />
+          <ViewMenuEntries
+            id={contextTarget.view}
+            database={contextTarget.database}
+            onSelect={(action) => act(contextFor, action)}
+          />
         </ContextMenuContent>
       </ContextMenu>
-      <Menu
-        open={menuTarget !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setMenuFor(null);
-        }}
-        {...nonModal}
-      >
-        <MenuContent
-          anchor={() => segmentOf(menuFor)}
-          aria-label={menuTarget ? words.viewMenu(menuTarget.label) : undefined}
-          finalFocus={() => focusAfter(lastMenu.current ?? view.id)}
+      {edits && (
+        <Menu
+          open={menuView !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setMenuFor(null);
+          }}
+          {...nonModal}
         >
-          {menuTarget && (
-            <ViewMenuEntries id={menuTarget.id} onSelect={(action) => act(menuTarget.id, action)} />
-          )}
-        </MenuContent>
-      </Menu>
-      <NewViewPopover
-        open={adding}
-        onOpenChange={setAdding}
-        align="start"
-        trigger={
-          <PopoverTrigger
-            render={<Button variant="quiet" size="sm" iconOnly aria-label={words.newView} />}
+          <MenuContent
+            anchor={() => segmentOf(menuFor)}
+            aria-label={menuView ? words.viewMenu(menuView.label) : undefined}
+            finalFocus={() => focusAfter(lastMenu.current ?? current)}
           >
-            <Icon icon={Add01Icon} size={16} />
-          </PopoverTrigger>
-        }
-      />
-      <RenameViewPopover
-        id={renaming}
-        anchor={() => segmentOf(renaming)}
-        onClose={() => setRenaming(null)}
-      />
+            {menuTarget && menuView && menuFor !== null && (
+              <ViewMenuEntries
+                id={menuTarget.view}
+                database={menuTarget.database}
+                onSelect={(action) => act(menuFor, action)}
+              />
+            )}
+          </MenuContent>
+        </Menu>
+      )}
+      {onScreen?.editsViews && (
+        <NewViewPopover
+          open={adding}
+          onOpenChange={setAdding}
+          align="start"
+          label={addLabel}
+          trigger={
+            <PopoverTrigger
+              render={<Button variant="quiet" size="sm" iconOnly aria-label={addLabel} />}
+            >
+              <Icon icon={Add01Icon} size={16} />
+            </PopoverTrigger>
+          }
+        />
+      )}
+      {edits && (
+        <RenameViewPopover
+          id={renameTarget?.view ?? null}
+          database={renameTarget?.database}
+          anchor={() => segmentOf(renaming)}
+          onClose={() => setRenaming(null)}
+        />
+      )}
     </div>
   );
 }
 
-/** The view shown as a `SectionSelect` in a card's corner; „Neue Ansicht“ at the list's foot. */
+/**
+ * Several databases in one key: the database and the view it shows („Läufe / Alle“), which opens
+ * every view grouped under its database's symbol and name, „Neue Ansicht“ at the foot. Where the
+ * groups of segments have no room: a phone, or many views.
+ */
+function DatabasesMenu({
+  className,
+  defaultOpen,
+}: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen">) {
+  const { databases, database, view, setView, setDatabase } = useDatabaseView("DatabaseViewSwitch");
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [adding, setAdding] = useState(defaultOpen === "new");
+  const onScreen = databases.find((entry) => entry.id === database);
+  const current = choiceValue(true, database, view.id);
+  const choose = (value: unknown) => {
+    if (typeof value !== "string") return;
+    const choice = choiceOf(value, database);
+    if (choice.database === database) setView(choice.view);
+    else setDatabase(choice.database, choice.view);
+  };
+  const addLabel = onScreen ? words.newViewIn(onScreen.name) : words.newView;
+  return (
+    <span ref={anchorRef} className="inline-flex max-w-full min-w-0">
+      <Menu defaultOpen={defaultOpen === "menu"} {...nonModal}>
+        <MenuTrigger
+          render={
+            <Button
+              variant="secondary"
+              size="sm"
+              data-slot="database-view-switch-menu"
+              className={cn("group max-w-full min-w-0", className)}
+            />
+          }
+        >
+          {/* Named as it reads, „Ansichten: Läufe, Alle“; the slash is only seen. */}
+          <span className="sr-only">{`${words.views}: `}</span>
+          {onScreen?.icon && (
+            <Icon icon={onScreen.icon} size={16} className="shrink-0 text-fg-muted" />
+          )}
+          <span className="shrink-0 text-fg-muted">{onScreen?.name}</span>
+          <span aria-hidden className="shrink-0 text-fg-muted">
+            /
+          </span>
+          <span className="sr-only">, </span>
+          <span className="truncate">{view.label}</span>
+          <ChevronDownGlyph className="shrink-0 text-fg-muted transition-[rotate] spring-seat group-data-popup-open:rotate-180 motion-reduce:transition-none" />
+        </MenuTrigger>
+        <MenuContent align="start" aria-label={words.views} className={listScroll}>
+          {/* One radio group per database, each with the current value: the arrows and
+              typeahead run on across them. */}
+          {databases.map((entry) => (
+            <MenuRadioGroup key={entry.id} value={current} onValueChange={choose}>
+              <MenuGroupLabel className="flex items-center gap-1.5">
+                {entry.icon && <Icon icon={entry.icon} size={14} />}
+                {entry.name}
+              </MenuGroupLabel>
+              {entry.views.map((each) => (
+                <MenuRadioItem
+                  key={each.id}
+                  value={choiceValue(true, entry.id, each.id)}
+                  label={each.label}
+                  closeOnClick
+                  {...(each.icon === undefined && { icon: viewIcons[each.type] })}
+                >
+                  {each.icon}
+                  {each.label}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          ))}
+          {onScreen?.editsViews && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={Add01Icon} onClick={() => setAdding(true)}>
+                {addLabel}
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      {onScreen?.editsViews && (
+        <NewViewPopover
+          open={adding}
+          onOpenChange={setAdding}
+          anchor={anchorRef}
+          align="start"
+          label={addLabel}
+        />
+      )}
+    </span>
+  );
+}
+
+/**
+ * The view shown as a `SectionSelect` in a card's corner; „Neue Ansicht“ at the list's foot.
+ * With several databases its list groups the views under their databases' names, and the label
+ * says the database before the view („Läufe / Alle“).
+ */
 function CornerSwitch({
   className,
   corner,
   defaultOpen,
 }: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen"> & { corner: "start" | "end" }) {
-  const { views, view, setView, can } = useDatabaseView("DatabaseViewSwitch");
+  const { views, view, setView, setDatabase, can, database, databases } =
+    useDatabaseView("DatabaseViewSwitch");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const anchorRef = useRef<HTMLSpanElement>(null);
   const [adding, setAdding] = useState(defaultOpen === "new");
+  const several = databases.length > 0;
+  const onScreen = databases.find((entry) => entry.id === database);
+  const editsViews = several ? (onScreen?.editsViews ?? false) : can.views;
+  const sectionOf = (run: string, entry: DatabaseViewConfig) => ({
+    value: choiceValue(several, run, entry.id),
+    label: entry.label,
+    // The view's own symbol where it names one, as in the segments.
+    ...(entry.icon === undefined ? { icon: viewIcons[entry.type] } : { mark: entry.icon }),
+  });
+  const addLabel = several && onScreen ? words.newViewIn(onScreen.name) : words.newView;
   return (
     <span ref={anchorRef} data-slot="database-view-switch" className="inline-flex min-w-0">
       <SectionSelect
-        value={view.id}
-        onValueChange={setView}
+        value={choiceValue(several, database, view.id)}
+        onValueChange={(value) => {
+          const choice = choiceOf(value, database);
+          if (choice.database === database) setView(choice.view);
+          else setDatabase(choice.database, choice.view);
+        }}
         label={words.views}
         corner={corner}
         defaultOpen={defaultOpen === "menu"}
         {...nonModal}
         className={className}
-        sections={views.map((entry) => ({
-          value: entry.id,
-          label: entry.label,
-          // The view's own symbol where it names one, as in the segments.
-          ...(entry.icon === undefined ? { icon: viewIcons[entry.type] } : { mark: entry.icon }),
-        }))}
+        groupInTrigger={several}
+        sections={
+          several
+            ? databases.map((entry) => ({
+                label: entry.name,
+                sections: entry.views.map((each) => sectionOf(entry.id, each)),
+              }))
+            : views.map((entry) => sectionOf(database, entry))
+        }
         footer={
-          can.views ? (
+          editsViews ? (
             <MenuItem icon={Add01Icon} onClick={() => setAdding(true)}>
-              {words.newView}
+              {addLabel}
             </MenuItem>
           ) : undefined
         }
       />
-      {can.views && (
-        <NewViewPopover open={adding} onOpenChange={setAdding} anchor={anchorRef} align={corner} />
+      {editsViews && (
+        <NewViewPopover
+          open={adding}
+          onOpenChange={setAdding}
+          anchor={anchorRef}
+          align={corner}
+          label={addLabel}
+        />
       )}
     </span>
   );

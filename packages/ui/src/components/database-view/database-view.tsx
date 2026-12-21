@@ -12,22 +12,30 @@ import {
 } from "react";
 
 import { usePlatform } from "@/components/shortcut/shortcut";
+import { DockPositionContext } from "@/internal/dock-column";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { useAbilities } from "./abilities";
 import { daysInSight, isDay, monthFrom, monthWeeks, weekFrom } from "./calendar/calendar-time";
 import {
-  allAbilities,
   type DatabaseDraft,
   type DatabaseSearchDock,
   DatabaseSearchDockContext,
   type DatabaseSearchDockPart,
+  type DatabaseSummary,
   DatabaseViewContext,
   type DatabaseViewLook,
   type DatabaseViewState,
   defaultLook,
 } from "./database-view-context";
+import {
+  type ActiveDatabase,
+  activeDatabase,
+  databaseOf,
+  type DatabaseViewDatabase,
+} from "./databases";
 import {
   applyChange,
   patchView,
@@ -38,6 +46,7 @@ import {
   valuesForNew,
   visibleItems,
 } from "./model";
+import { type DatabaseNewStart, newRecordStart } from "./new-record";
 import { runRowShortcut } from "./row-actions";
 import type {
   DatabaseChange,
@@ -50,12 +59,8 @@ import type {
   DatabaseViewConfig,
 } from "./types";
 
-export type DatabaseViewProps = Omit<
-  ComponentProps<"div">,
-  "children" | "defaultValue" | "onChange" | "aria-label"
-> & {
-  /** What the records are, for assistive tech: „Aufträge“. */
-  "aria-label": string;
+/** The props of a `DatabaseView` that holds one database: its columns, records and views. */
+type OneDatabase = {
   /** The columns every record has. */
   properties: readonly DatabaseProperty[];
   /** The records, where the page keeps them (with `onItemsChange`). */
@@ -63,23 +68,81 @@ export type DatabaseViewProps = Omit<
   /** The records at first, where the view keeps them. */
   defaultItems?: readonly DatabaseItem[];
   /**
-   * Called with the records as they are after a change, and the change itself: set the first,
-   * save the second. It may return a promise: the change shows at once and stays while the page
-   * saves; a promise that fails takes it back, and the view says so. Where the page keeps the
-   * records, a change it does not write into `items` (and returns no promise for) is taken back.
-   */
-  onItemsChange?: (items: DatabaseItem[], change: DatabaseChange) => void | Promise<unknown>;
-  /**
    * The ways to look at the records, in the order of the switch. What is changed in them from
    * the toolbar (a sort, a filter, the grouping) is kept by the view and handed to
    * `onViewsChange`; new `views` from the page replace it.
    */
   views: readonly DatabaseViewConfig[];
-  onViewsChange?: (views: DatabaseViewConfig[]) => void;
-  /** The id of the view that is shown, where the page keeps it (with `onViewChange`). */
+  databases?: undefined;
+  database?: undefined;
+  defaultDatabase?: undefined;
+  onDatabaseChange?: undefined;
+};
+
+/**
+ * The props of a `DatabaseView` that holds several databases (`databases`), each with its own
+ * columns, records and views, chosen in the one switch.
+ */
+type SeveralDatabases = {
+  /**
+   * The databases, in the order of the switch: the runs and the profiles of an agents page.
+   * Only the one on screen is drawn; the switch lists every database's views under its name.
+   */
+  databases: readonly DatabaseViewDatabase[];
+  /**
+   * The id of the database on screen, where the page keeps it (with `onDatabaseChange`), in its
+   * address for one. The first unless given.
+   */
+  database?: string;
+  defaultDatabase?: string;
+  /**
+   * Told the database that is shown now. What was chosen, the record being written and the
+   * search's place in the list are left behind with the old one (its search is kept for when it
+   * comes back): a page that shows a record's details beside the view closes them here.
+   */
+  onDatabaseChange?: (id: string) => void;
+  properties?: undefined;
+  items?: undefined;
+  defaultItems?: undefined;
+  views?: undefined;
+};
+
+type DatabaseViewCommonProps = Omit<
+  ComponentProps<"div">,
+  "children" | "defaultValue" | "onChange" | "aria-label"
+> & {
+  /**
+   * What the records are, for assistive tech: „Aufträge“. With several databases, what they are
+   * together („Agenten“); each database's records are named by its own `name`.
+   */
+  "aria-label": string;
+  /**
+   * Called with the records as they are after a change, and the change itself: set the first,
+   * save the second. It may return a promise: the change shows at once and stays while the page
+   * saves; a promise that fails takes it back, and the view says so. Where the page keeps the
+   * records, a change it does not write into `items` (and returns no promise for) is taken back.
+   * With several databases it hears those that have no `onItemsChange` of their own, told the
+   * database's id.
+   */
+  onItemsChange?: (
+    items: DatabaseItem[],
+    change: DatabaseChange,
+    database?: string,
+  ) => void | Promise<unknown>;
+  /**
+   * Where the page keeps the views. With several databases it hears those that have no
+   * `onViewsChange` of their own, told the database's id.
+   */
+  onViewsChange?: (views: DatabaseViewConfig[], database?: string) => void;
+  /**
+   * The id of the view that is shown, where the page keeps it (with `onViewChange`). With
+   * several databases, a view of the database on screen; another database's view is chosen
+   * together with it (`onDatabaseChange`, then `onViewChange` with its id).
+   */
   view?: string;
   defaultView?: string;
-  onViewChange?: (id: string) => void;
+  /** Told the view that is shown now; with several databases also the id of its database. */
+  onViewChange?: (id: string, database?: string) => void;
   /**
    * The chosen records' ids, where the page keeps them (with `onSelectedChange`). Ids that are
    * not among the records count as not chosen, without a call to `onSelectedChange`: a record the
@@ -91,15 +154,20 @@ export type DatabaseViewProps = Omit<
   /** The chosen records' ids at first, where the view keeps them; the same rule as `selected`. */
   defaultSelected?: readonly string[];
   onSelectedChange?: (ids: string[]) => void;
-  /** What is typed into the search, where the page keeps it (with `onQueryChange`). */
+  /**
+   * What is typed into the search, where the page keeps it (with `onQueryChange`). With several
+   * databases the view keeps one per database unless the page does.
+   */
   query?: string;
   defaultQuery?: string;
-  onQueryChange?: (query: string) => void;
+  /** Told the search; with several databases also the id of the database it searches. */
+  onQueryChange?: (query: string, database?: string) => void;
   /**
    * Opens a record: its details beside the view (`DatabaseViewDetails` in a `DetailPane`), or
-   * its own page. Enter, a double click, „Öffnen“ in its menu, and a tap on a touch screen.
+   * its own page. Enter, a double click, „Öffnen“ in its menu, and a tap on a touch screen. With
+   * several databases it is told the database's id as well: two databases may share an id.
    */
-  onOpen?: (id: string) => void;
+  onOpen?: (id: string, database?: string) => void;
   /**
    * What a plain click on a record does with a mouse. `doubleClick` (the default): one click
    * chooses it, as a file manager does, and a double click or Enter opens it. `click`: one click
@@ -113,6 +181,21 @@ export type DatabaseViewProps = Omit<
   loading?: boolean;
   /** Values every new record starts with, beside its group's. */
   newItemValues?: Readonly<Record<string, DatabaseValue>>;
+  /**
+   * Makes the records itself: every „Neu“ (the toolbar's, a group's „+“ and foot, the empty
+   * view's, a calendar's day) calls it in place of opening a title field, with the values the
+   * record would start with (`newItemValues`, its group's, its day's) and its place. For a
+   * record that needs a form before it exists (a profile's model, a run's prompt): open the
+   * page's dialog, and add the record once it is made, through `items` and the server. Nothing
+   * chains on Enter then. Without it, „Neu“ writes a title in place, Notion's way.
+   */
+  onCreate?: (start: DatabaseNewStart) => void;
+  /**
+   * The words of every „Neu“, for what this view makes: „Neues Profil“, „Neuer Lauf“. The foot
+   * of a group, the empty view and the toolbar say it, and the „+“ of a group's head and of a
+   * calendar's day are named by it. `DatabaseViewNew`'s own `children` still win in the toolbar.
+   */
+  newLabel?: string;
   /** Makes the id of a new record, and of a new view. A random one unless given. */
   createId?: () => string;
   /**
@@ -181,7 +264,21 @@ export type DatabaseViewProps = Omit<
   children: ReactNode;
 };
 
-type Pending = { id: number; change: DatabaseChange; settled: boolean };
+/**
+ * One database (`properties`, `items`, `views`), or several (`databases`), each of which may
+ * bring its own callbacks, abilities and words; what it leaves out it takes from these props.
+ */
+export type DatabaseViewProps = DatabaseViewCommonProps & (OneDatabase | SeveralDatabases);
+
+/** A change shown before the page has written it in, and the database it belongs to. */
+type Pending = { id: number; change: DatabaseChange; settled: boolean; database: string };
+
+/** Nothing kept per database yet. */
+const NONE: Readonly<Record<string, never>> = {};
+const NO_PROPERTIES: readonly DatabaseProperty[] = [];
+const NO_VIEWS: readonly DatabaseViewConfig[] = [];
+const NO_ITEMS: readonly DatabaseItem[] = [];
+const NO_IDS: readonly string[] = [];
 
 const randomId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -220,7 +317,8 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  *
  * For a long list, search in a dock at the foot instead (F or `/` raises it from anywhere):
  * `DatabaseViewSearchKey` where `DatabaseViewSearch` stood, and `DatabaseViewSearchDock` with
- * the bar in a `DockStack` (`position="sticky"`).
+ * the bar in a `DockStack`. The docks stand at the window's foot across the view: a search
+ * down to nothing or a filter never moves them, and the view needs no height of its own.
  *
  * The page keeps the records: it sets what `onItemsChange` hands it and saves the change, whose
  * neighbours (`place.after`, `place.before`) give a server what it needs for a rank. Name the
@@ -229,12 +327,16 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  */
 export function DatabaseView({
   "aria-label": label,
-  properties,
-  items: itemsProp,
-  defaultItems = [],
-  onItemsChange,
-  views: viewsProp,
-  onViewsChange,
+  properties: propertiesGiven,
+  items: itemsGiven,
+  defaultItems: defaultItemsGiven,
+  onItemsChange: onItemsChangeGiven,
+  views: viewsGiven,
+  onViewsChange: onViewsChangeGiven,
+  databases: databasesGiven,
+  database: databaseProp,
+  defaultDatabase,
+  onDatabaseChange,
   view: viewProp,
   defaultView,
   onViewChange,
@@ -247,12 +349,14 @@ export function DatabaseView({
   onOpen,
   openOn = "doubleClick",
   loading = false,
-  newItemValues,
+  newItemValues: newItemValuesGiven,
+  onCreate: onCreateGiven,
+  newLabel: newLabelGiven,
   createId,
   look: lookProp,
-  can: canProp,
-  itemMenu,
-  rowActions,
+  can: canGiven,
+  itemMenu: itemMenuGiven,
+  rowActions: rowActionsGiven,
   calendarDate,
   defaultCalendarDate,
   onCalendarDateChange,
@@ -268,47 +372,136 @@ export function DatabaseView({
   const words = messages.databaseView;
   const platform = usePlatform();
 
+  // The database on screen. With several, only it is ever drawn and in the context: records'
+  // ids are bare everywhere, and two databases may share one.
+  const [ownDatabase, setOwnDatabase] = useState(defaultDatabase);
+  const database = databasesGiven
+    ? databaseOf(databaseProp ?? ownDatabase, databasesGiven, "")
+    : "";
+  const active = useMemo<ActiveDatabase>(
+    () =>
+      (databasesGiven &&
+        activeDatabase(databasesGiven, database, {
+          onItemsChange: onItemsChangeGiven,
+          onViewsChange: onViewsChangeGiven,
+          can: canGiven,
+          rowActions: rowActionsGiven,
+          itemMenu: itemMenuGiven,
+          newItemValues: newItemValuesGiven,
+          onCreate: onCreateGiven,
+          newLabel: newLabelGiven,
+        })) || {
+        key: "",
+        label,
+        properties: propertiesGiven ?? NO_PROPERTIES,
+        items: itemsGiven,
+        defaultItems: defaultItemsGiven,
+        onItemsChange: onItemsChangeGiven,
+        views: viewsGiven ?? NO_VIEWS,
+        onViewsChange: onViewsChangeGiven,
+        can: canGiven,
+        rowActions: rowActionsGiven,
+        itemMenu: itemMenuGiven,
+        newItemValues: newItemValuesGiven,
+        onCreate: onCreateGiven,
+        newLabel: newLabelGiven,
+      },
+    [
+      databasesGiven,
+      database,
+      label,
+      propertiesGiven,
+      itemsGiven,
+      defaultItemsGiven,
+      onItemsChangeGiven,
+      viewsGiven,
+      onViewsChangeGiven,
+      canGiven,
+      rowActionsGiven,
+      itemMenuGiven,
+      newItemValuesGiven,
+      onCreateGiven,
+      newLabelGiven,
+    ],
+  );
+  const {
+    properties,
+    items: itemsProp,
+    onItemsChange,
+    views: viewsProp,
+    onViewsChange,
+    can: canProp,
+    itemMenu,
+    rowActions,
+    newItemValues,
+    onCreate,
+    newLabel,
+  } = active;
+  const defaultItems = active.defaultItems ?? NO_ITEMS;
+
   // The records: the page's, with the changes it has not written in yet laid over them, or the
-  // view's own.
-  const [own, setOwn] = useState<readonly DatabaseItem[]>(defaultItems);
+  // view's own (one set per database).
+  const [ownItems, setOwnItems] = useState<Readonly<Record<string, readonly DatabaseItem[]>>>(
+    () => ({ [database]: defaultItems }),
+  );
+  const own = ownItems[database] ?? defaultItems;
   const controlled = itemsProp !== undefined;
   const base = itemsProp ?? own;
   const [pending, setPending] = useState<readonly Pending[]>([]);
   // A change leaves the overlay once the records show it or the page has answered for it.
-  // Compared while rendering, as React asks for state that follows a prop.
-  const live = pending.filter(
-    (entry) => !entry.settled && !reflects(base, entry.change, properties),
+  // Compared while rendering, as React asks for state that follows a prop. Another database's
+  // change waits for its answer.
+  const live = pending.filter((entry) =>
+    entry.database === database
+      ? !entry.settled && !reflects(base, entry.change, properties)
+      : !entry.settled,
   );
   const overlay = live.length === pending.length ? pending : live;
   if (overlay !== pending) setPending(overlay);
   const items = useMemo(
     () =>
       overlay.reduce<readonly DatabaseItem[]>(
-        (acc, entry) => applyChange(acc, entry.change, properties),
+        (acc, entry) =>
+          entry.database === database ? applyChange(acc, entry.change, properties) : acc,
         base,
       ),
-    [base, overlay, properties],
+    [base, overlay, properties, database],
   );
 
-  // The views: kept here, so the toolbar can change them; new ones from the page replace them.
-  const [views, setViews] = useState(viewsProp);
-  const [givenViews, setGivenViews] = useState(viewsProp);
-  if (givenViews !== viewsProp) {
-    setGivenViews(viewsProp);
-    setViews(viewsProp);
+  // The views: kept here (per database), so the toolbar can change them; new ones from the page
+  // replace them.
+  const [viewsBy, setViewsBy] = useState<Readonly<Record<string, readonly DatabaseViewConfig[]>>>(
+    () => ({ [database]: viewsProp }),
+  );
+  const [givenBy, setGivenBy] = useState<Readonly<Record<string, readonly DatabaseViewConfig[]>>>(
+    () => ({ [database]: viewsProp }),
+  );
+  if (givenBy[database] !== viewsProp) {
+    setGivenBy((all) => ({ ...all, [database]: viewsProp }));
+    setViewsBy((all) => ({ ...all, [database]: viewsProp }));
   }
-  const [ownViewId, setOwnViewId] = useState(defaultView ?? viewsProp[0]?.id ?? "");
-  const viewId = viewProp ?? ownViewId;
+  const views = givenBy[database] === viewsProp ? (viewsBy[database] ?? viewsProp) : viewsProp;
+  // The view each database shows, where the view keeps it: the one shown last.
+  const [viewBy, setViewBy] = useState<Readonly<Record<string, string>>>(() =>
+    defaultView === undefined ? NONE : { [database]: defaultView },
+  );
+  const viewId = viewProp ?? viewBy[database] ?? viewsProp[0]?.id ?? "";
   const view = useMemo(
     () => views.find((entry) => entry.id === viewId) ?? views[0] ?? NO_VIEW,
     [views, viewId],
   );
 
-  const [ownQuery, setOwnQuery] = useState(defaultQuery);
-  const query = queryProp ?? ownQuery;
+  // The search, one per database where the view keeps it.
+  const [queryBy, setQueryBy] = useState<Readonly<Record<string, string>>>(() => ({
+    [database]: defaultQuery,
+  }));
+  const query = queryProp ?? queryBy[database] ?? "";
 
   const [ownSelected, setOwnSelected] = useState<readonly string[]>(defaultSelected);
-  const selectedIds = selectedProp ?? ownSelected;
+  // What was chosen belongs to the database it was chosen in: in another it is nothing, also
+  // while a page that keeps it has not taken it back yet.
+  const [selectionFor, setSelectionFor] = useState(database);
+  const selectedIds = selectionFor === database ? (selectedProp ?? ownSelected) : NO_IDS;
   // Only records that are there: one the page takes away (archived by its own action) is no
   // longer chosen, and no action is handed its id.
   const chosen = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -324,7 +517,7 @@ export function DatabaseView({
   // Records made here stay in sight whatever the search and the filters say, until those
   // change: a record does not vanish under the hand that wrote it.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
-  const keptFor = `${view.id}\n${query}\n${JSON.stringify(view.filters ?? [])}`;
+  const keptFor = `${database}\n${view.id}\n${query}\n${JSON.stringify(view.filters ?? [])}`;
   const [keptKey, setKeptKey] = useState(keptFor);
   if (keptKey !== keptFor) {
     setKeptKey(keptFor);
@@ -344,6 +537,22 @@ export function DatabaseView({
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<DatabaseDraft | null>(null);
 
+  // Another database on screen: what was chosen, renamed or written in the last one stays
+  // behind with it.
+  const [shownDatabase, setShownDatabase] = useState(database);
+  if (shownDatabase !== database) {
+    setShownDatabase(database);
+    setOwnSelected(NO_IDS);
+    setEditing(null);
+    setDraft(null);
+  }
+  // A selection the page hands over anew is of the database on screen.
+  const [givenSelected, setGivenSelected] = useState(selectedProp);
+  if (givenSelected !== selectedProp) {
+    setGivenSelected(selectedProp);
+    setSelectionFor(database);
+  }
+
   // One polite region says what happened. The same words twice end in a no-break space the
   // second time, so they are read again.
   const [said, setSaid] = useState("");
@@ -352,9 +561,9 @@ export function DatabaseView({
   }, []);
 
   // The latest of everything a callback made once reads.
-  const latest = useRef({ items, controlled, onItemsChange, properties, words });
+  const latest = useRef({ items, controlled, onItemsChange, properties, words, database });
   useLayoutEffect(() => {
-    latest.current = { items, controlled, onItemsChange, properties, words };
+    latest.current = { items, controlled, onItemsChange, properties, words, database };
   });
   const counter = useRef(0);
 
@@ -373,8 +582,12 @@ export function DatabaseView({
       // A second change in the same moment (a keyboard step after a step) builds on this one.
       now.items = next;
       const id = (counter.current += 1);
-      if (now.controlled) setPending((list) => [...list, { id, change, settled: false }]);
-      else setOwn(next);
+      const of = now.database;
+      if (now.controlled) {
+        setPending((list) => [...list, { id, change, settled: false, database: of }]);
+      } else {
+        setOwnItems((all) => ({ ...all, [of]: next }));
+      }
       let answer: void | Promise<unknown>;
       try {
         answer = now.onItemsChange?.(next, change);
@@ -404,10 +617,11 @@ export function DatabaseView({
   const setSelected = useCallback(
     (ids: readonly string[]) => {
       if (sameIds(ids, selectedIds)) return;
+      setSelectionFor(database);
       if (selectedProp === undefined) setOwnSelected(ids);
       onSelectedChange?.([...ids]);
     },
-    [selectedIds, selectedProp, onSelectedChange],
+    [selectedIds, selectedProp, onSelectedChange, database],
   );
 
   const create = useCallback(
@@ -434,21 +648,37 @@ export function DatabaseView({
     [commit, createId, newItemValues, properties, view],
   );
 
+  // Every „Neu“ comes here: a title field in place, or the page's own way to make the record,
+  // with what the field's record would have started with. No field opens then, not even for a
+  // frame.
+  const startNew = useCallback(
+    (start: DatabaseDraft) => {
+      if (!onCreate) {
+        setDraft(start);
+        return;
+      }
+      setDraft(null);
+      onCreate(newRecordStart(start, { properties, view, sections, visible, newItemValues }));
+    },
+    [onCreate, properties, view, sections, visible, newItemValues],
+  );
+
   const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);
 
   const setView = useCallback(
     (id: string) => {
-      if (viewProp === undefined) setOwnViewId(id);
+      setViewBy((all) => ({ ...all, [database]: id }));
       setDraft(null);
       setEditing(null);
-      onViewChange?.(id);
+      if (databasesGiven) onViewChange?.(id, database);
+      else onViewChange?.(id);
     },
-    [viewProp, onViewChange],
+    [onViewChange, database, databasesGiven],
   );
 
   const writeViews = useCallback(
     (next: readonly DatabaseViewConfig[], show?: string) => {
-      setViews(next);
+      setViewsBy((all) => ({ ...all, [database]: next }));
       onViewsChange?.([...next]);
       if (show === undefined) return;
       if (show !== view.id) {
@@ -459,7 +689,7 @@ export function DatabaseView({
       setDraft(null);
       setEditing(null);
     },
-    [onViewsChange, setView, view.id],
+    [onViewsChange, setView, view.id, database],
   );
 
   const updateView = useCallback(
@@ -474,10 +704,98 @@ export function DatabaseView({
 
   const setQuery = useCallback(
     (next: string) => {
-      if (queryProp === undefined) setOwnQuery(next);
-      onQueryChange?.(next);
+      if (queryProp === undefined) setQueryBy((all) => ({ ...all, [database]: next }));
+      if (databasesGiven) onQueryChange?.(next, database);
+      else onQueryChange?.(next);
     },
-    [queryProp, onQueryChange],
+    [queryProp, onQueryChange, database, databasesGiven],
+  );
+
+  // Every database as the switch lists it, with the views kept for it and the one it shows.
+  const databases = useMemo<readonly DatabaseSummary[]>(
+    () =>
+      (databasesGiven ?? []).map((entry) => {
+        const kept =
+          entry.id === database
+            ? views
+            : givenBy[entry.id] === entry.views
+              ? (viewsBy[entry.id] ?? entry.views)
+              : entry.views;
+        const shown =
+          entry.id === database
+            ? view.id
+            : (kept.find((each) => each.id === viewBy[entry.id]) ?? kept[0])?.id;
+        const keeps = (entry.onViewsChange ?? onViewsChangeGiven) !== undefined;
+        return {
+          id: entry.id,
+          name: entry.name,
+          icon: entry.icon,
+          properties: entry.properties,
+          views: kept,
+          view: shown ?? "",
+          editsViews: (entry.can ?? canGiven)?.views ?? keeps,
+        };
+      }),
+    [
+      databasesGiven,
+      database,
+      views,
+      view.id,
+      givenBy,
+      viewsBy,
+      viewBy,
+      onViewsChangeGiven,
+      canGiven,
+    ],
+  );
+
+  // Another database, at one of its views (the one it showed last unless `show`): what was
+  // chosen goes, and the page is told both.
+  const setDatabase = useCallback(
+    (id: string, show?: string) => {
+      const next = databases.find((entry) => entry.id === id);
+      if (!next) return;
+      if (id === database) {
+        if (show !== undefined && show !== view.id) setView(show);
+        return;
+      }
+      const shown = show ?? next.view;
+      if (databaseProp === undefined) setOwnDatabase(id);
+      setViewBy((all) => ({ ...all, [id]: shown }));
+      if (selectedIds.length > 0) onSelectedChange?.([]);
+      onDatabaseChange?.(id);
+      onViewChange?.(shown, id);
+    },
+    [
+      databases,
+      database,
+      view.id,
+      setView,
+      databaseProp,
+      selectedIds,
+      onSelectedChange,
+      onDatabaseChange,
+      onViewChange,
+    ],
+  );
+
+  // The views of a database written as a whole from the switch: the one on screen as
+  // `writeViews`, another kept here and handed to its page, and shown where `show` says.
+  const writeDatabaseViews = useCallback(
+    (id: string, next: readonly DatabaseViewConfig[], show?: string) => {
+      if (id === database) {
+        writeViews(next, show);
+        return;
+      }
+      const entry = databasesGiven?.find((each) => each.id === id);
+      if (!entry) return;
+      setGivenBy((all) => ({ ...all, [id]: entry.views }));
+      setViewsBy((all) => ({ ...all, [id]: next }));
+      if (entry.onViewsChange) entry.onViewsChange([...next]);
+      else onViewsChangeGiven?.([...next], id);
+      if (show !== undefined) setDatabase(id, show);
+    },
+    [database, writeViews, databasesGiven, onViewsChangeGiven, setDatabase],
   );
 
   // The search dock, where the page put one: the toolbar's key and chip reach it here.
@@ -494,22 +812,10 @@ export function DatabaseView({
   );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
-  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline must not
-  // rebuild the state on every render.
-  const { create: c, rename: r, duplicate: d, delete: x, reorder: o, views: v } = canProp ?? {};
-  // Views are edited only where the page keeps them, unless the page says otherwise.
-  const keepsViews = onViewsChange !== undefined;
-  const can = useMemo(
-    () => ({
-      create: c ?? allAbilities.create,
-      rename: r ?? allAbilities.rename,
-      duplicate: d ?? allAbilities.duplicate,
-      delete: x ?? allAbilities.delete,
-      reorder: o ?? allAbilities.reorder,
-      views: v ?? keepsViews,
-    }),
-    [c, r, d, x, o, v, keepsViews],
-  );
+  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline, tests per
+  // record included, must not rebuild the state on every render. Views are edited only where
+  // the page keeps them, unless the page says otherwise.
+  const can = useAbilities(canProp, onViewsChange !== undefined, database);
 
   // A calendar's day: the page's, the view's own, or today once the reader's day is known.
   const today = useToday(todayProp);
@@ -566,10 +872,24 @@ export function DatabaseView({
 
   const marksUnread = useMemo(() => items.some((item) => item.unread !== undefined), [items]);
   const rowActionsOf = rowActions ?? noActions;
+  // With several databases a record is opened together with its database: ids may repeat.
+  const open = useMemo(
+    () =>
+      !onOpen
+        ? null
+        : databasesGiven
+          ? (id: string) => onOpen(id, database)
+          : (id: string) => onOpen(id),
+    [onOpen, databasesGiven, database],
+  );
 
   const state = useMemo<DatabaseViewState>(
     () => ({
-      label,
+      label: active.label,
+      database,
+      databases,
+      setDatabase,
+      writeDatabaseViews,
       properties,
       items,
       views,
@@ -588,12 +908,14 @@ export function DatabaseView({
       setSelected,
       commit,
       create,
-      open: onOpen ?? null,
+      open,
       opensOnClick: openOn === "click",
       editing,
       setEditing,
       draft,
       setDraft,
+      startNew,
+      newLabel: newLabel ?? words.new,
       announce,
       look,
       loading,
@@ -604,7 +926,11 @@ export function DatabaseView({
       calendar,
     }),
     [
-      label,
+      active.label,
+      database,
+      databases,
+      setDatabase,
+      writeDatabaseViews,
       properties,
       items,
       views,
@@ -623,10 +949,13 @@ export function DatabaseView({
       setSelected,
       commit,
       create,
-      onOpen,
+      open,
       openOn,
       editing,
       draft,
+      startNew,
+      newLabel,
+      words.new,
       announce,
       look,
       loading,
@@ -659,7 +988,11 @@ export function DatabaseView({
         }}
         {...props}
       >
-        <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
+        {/* Its docks stand at the window's foot across the view, where no change of its records
+            moves them (`column`, #430). */}
+        <DockPositionContext value="column">
+          <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
+        </DockPositionContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">
           {said}
         </span>

@@ -298,12 +298,56 @@ function collator(locale: string): Intl.Collator {
   return found;
 }
 
+/** How a number moved against its earlier one, as `changeOf` works it out. */
+export type DatabaseValueChange = {
+  /** Which way it went; `flat` where the amount rounds to nothing. */
+  trend: "up" | "down" | "flat";
+  /**
+   * By how much: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), or a
+   * difference in percentage points (`points`: -1.2 is „−1,2 Pkt.“).
+   */
+  amount: number;
+  kind: "relative" | "points";
+  /** Whether that is good news, by the property's `good`. */
+  tone: "positive" | "negative" | "neutral";
+};
+
+/** The amount below which a change is none, in its own measure: a twentieth of a percent or point. */
+const FLAT = { relative: 0.0005, points: 0.05 } as const;
+
+/**
+ * How a record's number changed against its earlier one (`change.from`), or `undefined` where
+ * there is nothing to say: the property shows no change, either number is missing, or the
+ * earlier one is 0 (nothing can be a share of nothing). A share (`format: "percent"`) changes
+ * in points, everything else relative to the earlier number.
+ */
+export function changeOf(
+  property: DatabaseProperty,
+  values: DatabaseItem["values"],
+): DatabaseValueChange | undefined {
+  if (property.type !== "number" || !property.change) return undefined;
+  const now = values[property.id];
+  const before = values[property.change.from];
+  if (typeof now !== "number" || typeof before !== "number") return undefined;
+  if (Number.isNaN(now) || Number.isNaN(before)) return undefined;
+  const kind = property.format === "percent" ? "points" : "relative";
+  if (kind === "relative" && before === 0) return undefined;
+  const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
+  const trend = Math.abs(amount) < FLAT[kind] ? "flat" : amount > 0 ? "up" : "down";
+  const good = property.change.good ?? "up";
+  const tone =
+    trend === "flat" || good === "none" ? "neutral" : trend === good ? "positive" : "negative";
+  return { trend, amount: trend === "flat" ? 0 : amount, kind, tone };
+}
+
 /** What a record is sorted by: a number or a string, `undefined` when it is empty. */
 function sortKey(
   item: DatabaseItem,
   property: DatabaseProperty | "title",
+  by?: DatabaseSort["by"],
 ): number | string | undefined {
   if (property === "title") return item.title === "" ? undefined : item.title;
+  if (by === "change" && changeShown(property)) return changeOf(property, item.values)?.amount;
   const value = item.values[property.id];
   switch (property.type) {
     case "status":
@@ -332,6 +376,13 @@ function sortKey(
   }
 }
 
+/** Whether a property shows a change, which a view can then be sorted by. */
+export function changeShown(
+  property: DatabaseProperty | "title" | undefined,
+): property is Extract<DatabaseProperty, { type: "number" }> {
+  return typeof property === "object" && property.type === "number" && Boolean(property.change);
+}
+
 /**
  * The records in a view's order: by its sort (stable, the empty ones last whichever way), or as
  * they are given where it has none.
@@ -347,7 +398,11 @@ export function sortItems(
   if (!property) return [...items];
   const order = sort.direction === "desc" ? -1 : 1;
   const compare = collator(locale);
-  const keyed = items.map((item, index) => ({ item, index, key: sortKey(item, property) }));
+  const keyed = items.map((item, index) => ({
+    item,
+    index,
+    key: sortKey(item, property, sort.by),
+  }));
   keyed.sort((a, b) => {
     if (a.key === undefined || b.key === undefined) {
       if (a.key === b.key) return a.index - b.index;

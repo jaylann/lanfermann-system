@@ -28,7 +28,8 @@ import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { Shortcut, usePlatform } from "@/components/shortcut/shortcut";
 import { Spinner } from "@/components/spinner/spinner";
 import { measureDocked, useToasterLift } from "@/components/toast/toaster-lift";
-import { dockPlace, dockPlaces, type DockPosition } from "@/internal/dock";
+import { dockPlace, dockPlaces, type DockPosition, dockRoom } from "@/internal/dock";
+import { useDockColumn, useDockPosition } from "@/internal/dock-column";
 import {
   Glide,
   glideAlong,
@@ -165,7 +166,10 @@ export type SearchDockProps = Omit<
    * as its round key, or not at all, as with nothing searched.
    */
   pill?: boolean;
-  /** Where it stands, as an `ActionBar` does. In a `DockStack` the stack decides. */
+  /**
+   * Where it stands, as an `ActionBar` does: `fixed` by default, `column` inside a
+   * `DatabaseView`. In a `DockStack` the stack decides.
+   */
   position?: DockPosition;
   /**
    * What it is cut from: `paper` (the default), a light sheet over a light page, or `ink`, the
@@ -282,7 +286,7 @@ export function SearchDock({
   trigger = "coarse",
   triggerAlign = "center",
   pill = true,
-  position = "fixed",
+  position: positionProp,
   ground = "paper",
   suggestions: suggestionsLook = "detached",
   highlight = "wash",
@@ -299,6 +303,7 @@ export function SearchDock({
   const locale = localeProp ?? providedTag;
   const platform = usePlatform();
   const stacked = useDockStack();
+  const position = useDockPosition(positionProp);
   const words: SearchDockWords = {
     label: messages.searchDock.label,
     open: messages.searchDock.open,
@@ -341,6 +346,10 @@ export function SearchDock({
 
   const searching = isSearching(value);
   const place = useRef<HTMLDivElement>(null);
+  // In its column's place: kept across the column at the window's foot, its room at the end.
+  const room = useRef<HTMLDivElement>(null);
+  const inColumn = !stacked && position === "column";
+  const away = useDockColumn(place, room, inColumn);
   const cell = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -647,10 +656,11 @@ export function SearchDock({
     </ScrollFade>
   );
 
-  return (
+  const docked = (
     <div
       ref={place}
       data-slot="search-dock-place"
+      data-dock-away={inColumn && away ? "" : undefined}
       className={cn(
         stacked ? dockStackRow : cn(dockPlace, dockPlaces[position]),
         // It keeps the room of its field at the foot; what opens above (the suggestions, the
@@ -1056,6 +1066,13 @@ export function SearchDock({
         </div>
       </div>
     </div>
+  );
+  if (!inColumn) return docked;
+  return (
+    <>
+      {docked}
+      <div ref={room} aria-hidden data-slot="search-dock-room" className={dockRoom} />
+    </>
   );
 }
 

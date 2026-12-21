@@ -2,6 +2,8 @@
 
 import { createContext, type ReactNode, useContext } from "react";
 
+import type { IconSvgElement } from "@/components/icon/icon";
+
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -38,6 +40,12 @@ export type DatabaseViewLook = {
   rows: "plain" | "lines";
   /** How a card that is let go seats into its place: with a little bounce, or without. */
   landing: "seat" | "settle";
+  /**
+   * How a banded number says its band (`bands` on a number property): `dot` (the default), a
+   * dot in the band's tone before the number, which keeps the text colour; or `text`, the
+   * number itself in the tone, as Lighthouse writes a score.
+   */
+  bands: "dot" | "text";
 };
 
 export const defaultLook: DatabaseViewLook = {
@@ -48,6 +56,7 @@ export const defaultLook: DatabaseViewLook = {
   slot: "socket",
   rows: "plain",
   landing: "seat",
+  bands: "dot",
 };
 
 /** A record that is being written into a group: the title field in its place. */
@@ -97,9 +106,39 @@ export type DatabaseCalendarState = {
   now: string | undefined;
 };
 
+/** A database of a view that holds several, as the switch lists it. */
+export type DatabaseSummary = {
+  id: string;
+  /** „Läufe“, „Profile“. */
+  name: string;
+  icon?: IconSvgElement;
+  properties: readonly DatabaseProperty[];
+  /** Its views as the view keeps them, changes from the toolbar included. */
+  views: readonly DatabaseViewConfig[];
+  /** The view it shows: the one on screen, or the one it showed last. */
+  view: string;
+  /** Its views may be made and edited in the switch (`can.views`). */
+  editsViews: boolean;
+};
+
 export type DatabaseViewState = {
-  /** The name of the whole for assistive tech („Aufträge“). */
+  /** The name of the records on screen for assistive tech („Aufträge“, a database's „Läufe“). */
   label: string;
+  /** The id of the database on screen; `""` where the view holds one. */
+  database: string;
+  /** Every database, in the order of the switch; none where the view holds one. */
+  databases: readonly DatabaseSummary[];
+  /**
+   * Shows another database at one of its views (the one it showed last, unless `view`), or
+   * another view of the one on screen.
+   */
+  setDatabase: (id: string, view?: string) => void;
+  /** `writeViews` for any database: another's views are kept and handed to its page. */
+  writeDatabaseViews: (
+    database: string,
+    views: readonly DatabaseViewConfig[],
+    show?: string,
+  ) => void;
   properties: readonly DatabaseProperty[];
   /** Every record, with the changes the page has not written in yet laid over them. */
   items: readonly DatabaseItem[];
@@ -157,11 +196,22 @@ export type DatabaseViewState = {
   setEditing: (id: string | null) => void;
   draft: DatabaseDraft | null;
   setDraft: (draft: DatabaseDraft | null) => void;
+  /**
+   * Starts a new record at a place, as every „Neu“ does: its title field there (`setDraft`), or,
+   * where the page makes records itself (`onCreate`), the page's call with its values and place.
+   * Enter in a draft goes on with `setDraft`, since only a draft chains.
+   */
+  startNew: (start: DatabaseDraft) => void;
+  /** The words of every „Neu“: the page's `newLabel`, else the locale's „Neu“. */
+  newLabel: string;
   /** Says something once to assistive tech. */
   announce: (text: string) => void;
   look: DatabaseViewLook;
   loading: boolean;
-  /** What people may do beside changing values, every ability spelled out. */
+  /**
+   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`
+   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`).
+   */
   can: Required<DatabaseViewAbilities>;
   /** Some record says whether it is read: rows and cards keep the unread dot's place. */
   marksUnread: boolean;
