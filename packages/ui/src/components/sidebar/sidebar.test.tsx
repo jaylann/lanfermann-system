@@ -1,8 +1,12 @@
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Avatar } from "@/components/avatar/avatar";
 import { Logomark } from "@/components/logo/logomark";
 import { Wordmark } from "@/components/logo/wordmark";
+import { Menu, MenuTrigger } from "@/components/menu/menu";
+import { spokenText } from "@/internal/spoken-text";
 
 import {
   Sidebar,
@@ -13,6 +17,7 @@ import {
   SidebarGroup,
   type SidebarGroupProps,
   SidebarItem,
+  SidebarMenu,
 } from "./sidebar";
 
 /** The opening tag of the part with this `data-slot`, or "" without one. */
@@ -71,6 +76,120 @@ describe("SidebarButton without a wordmark", () => {
     expect(classesOf(tag(html, "sidebar-label"))).not.toContain("sr-only");
     expect(html).not.toContain("sidebar-brand");
     expect(tag(html, "sidebar-button")).not.toContain("data-brand");
+  });
+});
+
+/** The markup of the element with this `data-slot`, from its opening tag to its closing one. */
+const element = (html: string, slot: string, name = "button") =>
+  new RegExp(`<${name}[^>]*data-slot="${slot}"[\\s\\S]*?</${name}>`).exec(html)?.[0] ?? "";
+
+/**
+ * A sidebar's menu trigger as an app writes it (`MenuTrigger render={<SidebarButton …/>}`),
+ * open or on the rail.
+ */
+const trigger = (button: ReactElement, rail = false) =>
+  element(
+    renderToStaticMarkup(
+      <Sidebar aria-label="Hauptnavigation" inline collapsed={rail}>
+        <Menu>
+          <MenuTrigger render={button} />
+        </Menu>
+      </Sidebar>,
+    ),
+    "sidebar-button",
+  );
+
+describe("a sidebar row's name", () => {
+  // #412: the avatar's initials joined the name, „DLDev Login“, and no aria-label could match.
+  const account = (
+    <SidebarButton menu media={<Avatar size="sm" name="Dev Login" />} srSuffix="Konto">
+      Dev Login
+    </SidebarButton>
+  );
+  const workspace = (
+    <SidebarButton
+      menu
+      media={<Avatar size="sm" shape="square" name="NeatPass" />}
+      srSuffix="Arbeitsbereich"
+    >
+      NeatPass
+    </SidebarButton>
+  );
+
+  it("is what the row shows, then its word in brackets, open and on the rail", () => {
+    for (const rail of [false, true]) {
+      expect(spokenText(trigger(account, rail))).toBe("Dev Login (Konto)");
+      expect(spokenText(trigger(workspace, rail))).toBe("NeatPass (Arbeitsbereich)");
+    }
+  });
+
+  it("comes from the row's text, not from an aria-label", () => {
+    const button = trigger(account);
+    expect(/^<button[^>]*>/.exec(button)?.[0]).not.toContain("aria-label");
+    expect(button).toContain('aria-haspopup="menu"');
+  });
+
+  it("leaves out the picture beside the name, which still shows its initials", () => {
+    const button = trigger(account);
+    expect(tag(button, "sidebar-media")).toContain('aria-hidden="true"');
+    expect(button).toContain(">DL<");
+  });
+
+  it("hides the word from the eye, right after the name", () => {
+    const button = trigger(account, true);
+    expect(classesOf(tag(button, "sidebar-sr-suffix"))).toEqual(["sr-only"]);
+    expect(button).toMatch(
+      /data-slot="sidebar-label"[^>]*>Dev Login<\/span><span data-slot="sidebar-sr-suffix"/,
+    );
+  });
+
+  it("names a brand's row by its name and the word, its wordmark and mark unread", () => {
+    const brand = trigger(
+      <SidebarButton
+        menu
+        wordmark={<Wordmark variant="short" size={20} />}
+        mark={<Logomark size={20} />}
+        srSuffix="Arbeitsbereich"
+      >
+        Lanfermann
+      </SidebarButton>,
+    );
+    expect(spokenText(brand)).toBe("Lanfermann (Arbeitsbereich)");
+  });
+
+  it("is the name alone without a word", () => {
+    const html = renderToStaticMarkup(
+      <SidebarButton media={<Avatar size="sm" name="Maria Huber" />}>Maria Huber</SidebarButton>,
+    );
+    expect(html).not.toContain("sidebar-sr-suffix");
+    expect(spokenText(html)).toBe("Maria Huber");
+  });
+
+  it("works the same on an entry and on an entry that opens a menu", () => {
+    const html = renderToStaticMarkup(
+      <Sidebar aria-label="Hauptnavigation" inline>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarItem
+              href="/nachrichten/anna"
+              media={<Avatar size="sm" name="Anna Weber" />}
+              srSuffix="Direktnachricht"
+            >
+              Anna Weber
+            </SidebarItem>
+            <SidebarMenu
+              media={<Avatar size="sm" shape="square" name="Gärtnerei Weiß" />}
+              srSuffix="Betrieb"
+              items={null}
+            >
+              Gärtnerei Weiß
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>,
+    );
+    expect(spokenText(element(html, "sidebar-item", "a"))).toBe("Anna Weber (Direktnachricht)");
+    expect(spokenText(element(html, "sidebar-menu"))).toBe("Gärtnerei Weiß (Betrieb)");
   });
 });
 
