@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
+import { Button } from "@/components/button/button";
+
 import { Avatar, AvatarFallback, AvatarImage } from "./avatar";
 
 const meta = {
@@ -138,6 +140,65 @@ export const SquareCorners: Story = {
       ))}
     </div>
   ),
+};
+
+/**
+ * Beside its name, as in a row or on a button: the avatar says nothing, so the button is named
+ * „Maria Huber“, not „MH Maria Huber“. Its presence is still said, in words („Online“).
+ */
+export const BesideAName: Story = {
+  parameters: { visual: { viewport: { width: 420, height: 160 } } },
+  render: () => (
+    <div className="flex flex-col items-start gap-2">
+      <Button variant="quiet">
+        <Avatar size="sm" name="Maria Huber" src={PICTURE} />
+        Maria Huber
+      </Button>
+      <Button variant="quiet">
+        <Avatar size="sm" name="Jonas Klein" />
+        Jonas Klein
+      </Button>
+      <p className="flex items-center gap-2 text-sm text-fg-body">
+        <Avatar size="sm" name="Lena Fischer" presence="online" />
+        Lena Fischer hat das Angebot freigegeben.
+      </p>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "Maria Huber" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Jonas Klein" })).toBeVisible();
+    // The initials are seen, not read.
+    await expect(canvas.getByText("JK")).toBeVisible();
+    await expect(canvas.queryAllByRole("img")).toHaveLength(0);
+    await expect(canvas.getByText("Online")).toHaveClass("sr-only");
+  },
+};
+
+/**
+ * Alone, with no name beside it: an `aria-label` makes it one image of that name, whether the
+ * picture or the initials show, its presence in brackets after the name.
+ */
+export const Alone: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Avatar size="lg" name="Maria Huber" src={PICTURE} aria-label="Maria Huber" />
+      <Avatar size="lg" name="Jonas Klein" aria-label="Jonas Klein" presence="away" />
+      <Avatar
+        size="lg"
+        shape="square"
+        name="Backstube Huber"
+        src={PROJECT_ICON}
+        aria-label="Backstube Huber"
+      />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const names = canvas.getAllByRole("img").map((image) => image.getAttribute("aria-label"));
+    await expect(names).toEqual(["Maria Huber", "Jonas Klein (abwesend)", "Backstube Huber"]);
+    await expect(canvas.getByRole("img", { name: "Jonas Klein (abwesend)" })).toBeVisible();
+    // The words beside the dot are in the name, so they are not said a second time.
+    await expect(canvas.queryByText("Abwesend")).toBeNull();
+  },
 };
 
 /**
