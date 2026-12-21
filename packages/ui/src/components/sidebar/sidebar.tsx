@@ -581,7 +581,9 @@ export function SidebarGroup({
         onOpenChange?.(next);
       }}
       className={cn(
-        "group/section flex flex-col gap-0.5 data-folding:[--sidebar-current:var(--lf-tint)]",
+        // No gap between the name and the panel: it is the list's own padding, inside what the
+        // panel measures, or it would vanish in one step as the panel is hidden.
+        "group/section flex flex-col data-folding:[--sidebar-current:var(--lf-tint)]",
         className,
       )}
     >
@@ -627,11 +629,17 @@ export function SidebarGroup({
             setFolding(false);
           }
         }}
-        // The panel clips: it is 4px larger than its entries on every side, so the focus outline
-        // of an entry at its edge is whole.
-        className={cn("-m-1 h-(--collapsible-panel-height) p-1", disclosurePanel)}
+        // It clips only while it moves (`data-folding`), so at rest the focus outline of an entry
+        // at its edge is whole without a padding. A padding would keep the panel that tall while
+        // its height goes on to 0: what stands below would stop short and move on at the end.
+        className={cn(
+          "h-(--collapsible-panel-height)",
+          disclosurePanel,
+          // Closed it clips as well, should it stop moving a frame before it is hidden.
+          "overflow-visible group-data-folding/section:overflow-hidden data-closed:overflow-hidden",
+        )}
       >
-        <ul aria-labelledby={id} className={groupList}>
+        <ul aria-labelledby={id} className={cn(groupList, "pt-0.5")}>
           {children}
         </ul>
       </CollapsiblePrimitive.Panel>
