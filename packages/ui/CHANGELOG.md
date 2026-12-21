@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.29.0](https://github.com/jaylann/lanfermann-system/compare/v0.28.1...v0.29.0) (2026-12-21)
+
+
+### Features
+
+* **ui:** a calendar layout for DatabaseView (month, week, day) ([#436](https://github.com/jaylann/lanfermann-system/issues/436)) ([caef5b9](https://github.com/jaylann/lanfermann-system/commit/caef5b948a00a23ab7bbc92363d429625532a3b5))
+* **ui:** add a written summary with inline callouts ([#433](https://github.com/jaylann/lanfermann-system/issues/433)) ([104a3ce](https://github.com/jaylann/lanfermann-system/commit/104a3ce24acd84a5bf4c4552a4470a8eb52d7308))
+* **ui:** bridge a time chart's line over a known day without a value ([#441](https://github.com/jaylann/lanfermann-system/issues/441)) ([313e28b](https://github.com/jaylann/lanfermann-system/commit/313e28b2f3cec790b96e63a2790ca064479ff59d)), refs [#416](https://github.com/jaylann/lanfermann-system/issues/416)
+* **ui:** DatabaseView numbers with trend and bands, several databases, steady docks ([#439](https://github.com/jaylann/lanfermann-system/issues/439)) ([bcaea44](https://github.com/jaylann/lanfermann-system/commit/bcaea44a6f17e877eca84c1c7c4e22c38324ac16))
+* **ui:** fold sidebar groups under a chevron that shows on hover ([#428](https://github.com/jaylann/lanfermann-system/issues/428)) ([bf13511](https://github.com/jaylann/lanfermann-system/commit/bf1351170ad4448f3af9e91994280d4a7a70672d))
+* **ui:** funnel steps without a rate, marks, links, details, doors ([#438](https://github.com/jaylann/lanfermann-system/issues/438)) ([090a983](https://github.com/jaylann/lanfermann-system/commit/090a983a6b64a06ac96c6304e76eadc9c4e63d03))
+* **ui:** mask figures into made-up letters for a privacy mode ([#442](https://github.com/jaylann/lanfermann-system/issues/442)) ([1093825](https://github.com/jaylann/lanfermann-system/commit/1093825909a0213b24cf3fd5f4c9bff96ded8307)), refs [#432](https://github.com/jaylann/lanfermann-system/issues/432)
+
+
+### Bug Fixes
+
+* **ui:** centre a page Empty and widen every Empty with a first step ([#435](https://github.com/jaylann/lanfermann-system/issues/435)) ([a33ffe3](https://github.com/jaylann/lanfermann-system/commit/a33ffe3b795cd962abab08cbea2e79966a3dfb98))
+* **ui:** name a table's scroll box as a group and hide a heading's words ([#440](https://github.com/jaylann/lanfermann-system/issues/440)) ([be388a1](https://github.com/jaylann/lanfermann-system/commit/be388a1595a4769a4c20dcdb3b56645fa3aab840)), refs [#414](https://github.com/jaylann/lanfermann-system/issues/414) [#415](https://github.com/jaylann/lanfermann-system/issues/415)
+* **ui:** name avatars and sidebar rows by what they show ([#437](https://github.com/jaylann/lanfermann-system/issues/437)) ([bde4603](https://github.com/jaylann/lanfermann-system/commit/bde460318a36369846b53aa2c3af6107e8debb47)), refs [#412](https://github.com/jaylann/lanfermann-system/issues/412)
+* **ui:** type a table header's sort menu for base ui 1.10 ([#429](https://github.com/jaylann/lanfermann-system/issues/429)) ([0c2cbf4](https://github.com/jaylann/lanfermann-system/commit/0c2cbf4f59c6e5ac0afadfe34d4c1676a7c999a5))
+
 ## [0.28.1](https://github.com/jaylann/lanfermann-system/compare/v0.28.0...v0.28.1) (2026-12-19)
 
 
