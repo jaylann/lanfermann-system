@@ -1540,7 +1540,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   four matters: it only places what floats. Inside a `DatabaseView` it stands in the view's
   column (`position="column"`): fixed at the window's foot across the view and clear of a pane
   in it, where nothing the list does moves it (2026-12-21, #430; see Decisions, „Docks in a
-  view's column“).
+  view's column“). It is placed by CSS anchors on the view, so it moves with the view in the
+  same frame (a sidebar folding, a page that centres the view). In a dialog it stands at the
+  foot of the dialog's body, which then does not fade at its foot while the stack shows; in a
+  layer with nothing that scrolls it stands `sticky` at the view's end.
 - **SaveBar** is the bar at the foot of a form or a pane while what is typed differs from what is
   stored: „Ungespeicherte Änderungen“, Discard and Save. It is `sticky` at the foot of the box that
   scrolls and there only while `dirty`: its place opens on `settle` while it rises and fades in as

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { may, takenBy } from "./abilities";
+import { may, resolveAbilities, takenBy } from "./abilities";
 import { allAbilities } from "./database-view-context";
 import type { DatabaseItem } from "./types";
 
@@ -60,5 +60,23 @@ describe("takenBy", () => {
 
   it("leaves out an id whose record is gone where a test decides", () => {
     expect(takenBy({ ...allAbilities, delete: notSystem }, "delete", ["weg"], items)).toEqual([]);
+  });
+});
+
+describe("resolveAbilities", () => {
+  it("fills in what the page leaves out, views only where it keeps them", () => {
+    expect(resolveAbilities(undefined, false)).toEqual({ ...allAbilities, views: false });
+    expect(resolveAbilities({ views: true }, false).views).toBe(true);
+  });
+
+  it("keeps the page's test itself, so the one just given is the one asked", () => {
+    // A test over the page's state: the page locks a record and hands a new test.
+    const before = (item: DatabaseItem) => item.id !== "";
+    const locked = new Set(["system"]);
+    const after = (item: DatabaseItem) => !locked.has(item.id);
+    expect(resolveAbilities({ delete: before }, false).delete).toBe(before);
+    const next = resolveAbilities({ delete: after }, false);
+    expect(next.delete).toBe(after);
+    expect(takenBy(next, "delete", ["eigener", "system"], items)).toEqual(["eigener"]);
   });
 });

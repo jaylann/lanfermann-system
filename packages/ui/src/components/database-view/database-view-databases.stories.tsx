@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 
 import { DatabaseView } from "./database-view";
@@ -60,10 +61,12 @@ type AgentsProps = {
   open?: DatabaseViewSwitchProps["defaultOpen"];
   /** The switch in the corner of a card's bar. */
   corner?: boolean;
+  /** The runs' views are the page's own: nobody makes or edits them. */
+  runViewsFixed?: boolean;
 };
 
 /** The page: it keeps the records and the views of both databases, as the hub does. */
-function Agents({ database, layout, open, corner = false }: AgentsProps) {
+function Agents({ database, layout, open, corner = false, runViewsFixed = false }: AgentsProps) {
   const [runs, setRuns] = useState(RUNS);
   const [profiles, setProfiles] = useState(PROFILES);
   const [runViews, setRunViews] = useState<DatabaseViewConfig[]>(RUN_VIEWS);
@@ -79,7 +82,7 @@ function Agents({ database, layout, open, corner = false }: AgentsProps) {
       items: runs,
       onItemsChange: setRuns,
       views: runViews,
-      onViewsChange: setRunViews,
+      onViewsChange: runViewsFixed ? undefined : setRunViews,
       // A run is started, not written: its title is the agent's.
       can: { rename: false, duplicate: false },
       newLabel: "Neuer Lauf",
@@ -372,6 +375,131 @@ export const Switching: Story = {
     await step("back on the runs, their search is still there", async () => {
       await userEvent.click(within(runs()).getByRole("button", { name: "Alle" }));
       await waitFor(() => expect(canvas.getByRole("searchbox")).toHaveValue("Angebot"));
+    });
+  },
+};
+
+/**
+ * Only the profiles' views may be edited: a right click or a long press opens a view's menu on
+ * a profile view only, whichever view was pressed before.
+ */
+export const ViewsEditedInOne: Story = {
+  render: () => <Agents layout="groups" database="profile" runViewsFixed />,
+  play: async ({ canvas, userEvent, step }) => {
+    const runs = () => canvas.getByRole("group", { name: "Läufe" });
+    const profiles = () => canvas.getByRole("group", { name: "Profile" });
+    const rightClick = (target: HTMLElement) => userEvent.pointer({ keys: "[MouseRight]", target });
+    const noMenu = async () => {
+      // Given the time a menu takes to open, none has.
+      await new Promise((done) => setTimeout(done, 150));
+      await expect(body().queryByRole("menu")).toBeNull();
+    };
+    await step("a run's view has no menu", async () => {
+      await rightClick(within(runs()).getByRole("button", { name: "Laufend" }));
+      await noMenu();
+    });
+    await step("the next right click, on a profile's view, opens its menu", async () => {
+      await rightClick(within(profiles()).getByRole("button", { name: "Tabelle" }));
+      const menu = await body().findByRole("menu", { name: "Ansicht „Tabelle“" });
+      await expect(within(menu).getByRole("menuitem", { name: "Umbenennen" })).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body().queryByRole("menu")).toBeNull());
+    });
+    await step("and the right click after it, on a run's view, opens none", async () => {
+      await rightClick(within(runs()).getByRole("button", { name: "Tafel" }));
+      await noMenu();
+    });
+  },
+};
+
+const selectionChanged = fn();
+
+/** Records of two databases that share their ids, as two tables of one server may. */
+const numbered = (items: readonly DatabaseItem[]) =>
+  items.slice(0, 3).map((item, index) => ({ ...item, id: String(index + 1) }));
+
+/**
+ * A page that keeps the database in its address and the chosen records itself, handing a new
+ * array on every render: the page's own key changes the database.
+ */
+function PageKept() {
+  const [database, setDatabase] = useState("laeufe");
+  const [chosen, setChosen] = useState<string[]>([]);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => setDatabase("laeufe")}>
+          Läufe zeigen
+        </Button>
+        <Button size="sm" onClick={() => setDatabase("profile")}>
+          Profile zeigen
+        </Button>
+      </div>
+      <DatabaseView
+        aria-label="Agenten"
+        databases={[
+          {
+            id: "laeufe",
+            name: "Läufe",
+            icon: RUNS_ICON,
+            properties: RUN_PROPERTIES,
+            defaultItems: numbered(RUNS),
+            views: [{ id: "alle", label: "Alle", type: "list" }],
+          },
+          {
+            id: "profile",
+            name: "Profile",
+            icon: PROFILES_ICON,
+            properties: PROFILE_PROPERTIES,
+            defaultItems: numbered(PROFILES),
+            views: [{ id: "alle", label: "Alle", type: "list" }],
+          },
+        ]}
+        database={database}
+        onDatabaseChange={setDatabase}
+        selected={chosen.filter(Boolean)}
+        onSelectedChange={(ids) => {
+          selectionChanged(ids);
+          setChosen(ids);
+        }}
+      >
+        <DatabaseViewToolbar>
+          <DatabaseViewSwitch databases="groups" />
+        </DatabaseViewToolbar>
+        <DatabaseViewContent />
+        <DatabaseViewSelectionBar />
+      </DatabaseView>
+    </div>
+  );
+}
+
+/**
+ * Runs 1 and 2 chosen, the page shows the profiles by its own key: profiles 1 and 2 are not
+ * chosen, and the page hears that nothing is.
+ */
+export const PageKeptSelection: Story = {
+  render: () => <PageKept />,
+  play: async ({ canvas, userEvent, step }) => {
+    selectionChanged.mockClear();
+    const bar = () => document.querySelector('[data-slot="action-bar"]');
+    await step("two runs are chosen", async () => {
+      await userEvent.click(canvas.getByRole("row", { name: "Rechnungen vom Dezember prüfen" }));
+      await userEvent.keyboard("{Meta>}");
+      await userEvent.click(canvas.getByRole("row", { name: "Angebot für Familie Brandl" }));
+      await userEvent.keyboard("{/Meta}");
+      await waitFor(() => expect(selectionChanged).toHaveBeenLastCalledWith(["1", "2"]));
+      await waitFor(() => expect(bar()).toHaveAttribute("data-open"));
+    });
+    await step("the page's own key shows the profiles, none of them chosen", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Profile zeigen" }));
+      await waitFor(() => expect(selectionChanged).toHaveBeenLastCalledWith([]));
+      const profile = await canvas.findByRole("row", { name: "Rechnungen prüfen" });
+      await expect(profile).toHaveAttribute("aria-selected", "false");
+      await expect(canvas.getByRole("row", { name: "Angebote schreiben" })).toHaveAttribute(
+        "aria-selected",
+        "false",
+      );
+      await waitFor(() => expect(bar()).not.toHaveAttribute("data-open"));
     });
   },
 };

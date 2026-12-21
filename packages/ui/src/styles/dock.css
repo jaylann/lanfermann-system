@@ -45,6 +45,16 @@
 }
 
 /*
+ * A part in its column's place inside a box that holds fixed boxes and does not scroll (a box
+ * with a `transform` or a `filter`): the window's foot is not its own there, so it stands in the
+ * flow at the end of its box, as `sticky` does (`useDockColumn`).
+ */
+[data-dock-flow] {
+  position: sticky;
+  margin-top: auto;
+}
+
+/*
  * A docked part that is typed into on a phone stands above the on-screen keyboard. The keyboard
  * is measured from the visual viewport (`useKeyboardInset` writes `--keyboard-inset`), and the
  * part is lifted by what it covers beyond the home indicator's strip, which the part already

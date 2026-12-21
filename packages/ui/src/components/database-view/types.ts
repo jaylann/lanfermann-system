@@ -288,7 +288,8 @@ export type DatabaseCalendarConfig = {
  * record, for a view whose records mostly take it and a few never do: system workflows among
  * the user's own (`(item) => item.values.origin !== "system"`). Keep the test quick and pure: it
  * runs as a menu opens and as the bar of what is chosen is drawn, and the latest one given is
- * always the one asked.
+ * always the one asked. One written inline redraws the view with every render of the page;
+ * wrap it in `useCallback` where that matters.
  */
 export type DatabaseRecordAbility = boolean | ((item: DatabaseItem) => boolean);
 

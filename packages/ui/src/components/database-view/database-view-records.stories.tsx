@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
+
+import { Button } from "@/components/button/button";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -208,6 +210,70 @@ export const SystemRecordsKeys: Story = {
       const menu = await body.findByRole("menu");
       await expect(within(menu).getByRole("menuitem", { name: "Löschen" })).toBeInTheDocument();
       await userEvent.keyboard("{Escape}");
+    });
+  },
+};
+
+const locks = fn();
+
+/**
+ * A page whose test reads its own state: a workflow it locks (here by its own key above the
+ * view) is not deleted from then on. The test is written inline, a new one on every render.
+ */
+function LockingPage() {
+  const [items, setItems] = useState(WORKFLOWS);
+  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button
+          size="sm"
+          onClick={() => {
+            locks("w5");
+            setLocked((now) => new Set(now).add("w5"));
+          }}
+        >
+          „Rechnungen ablegen“ sperren
+        </Button>
+      </div>
+      <DatabaseView
+        aria-label="Workflows"
+        properties={WORKFLOW_PROPERTIES}
+        items={items}
+        onItemsChange={(next, change) => {
+          changes(change);
+          setItems(next);
+        }}
+        views={WORKFLOW_VIEWS}
+        defaultSelected={["w4", "w5"]}
+        can={{ delete: (item) => !locked.has(item.id) }}
+      >
+        <DatabaseViewContent />
+        <DatabaseViewSelectionBar />
+      </DatabaseView>
+    </div>
+  );
+}
+
+/** Locked while chosen: the bar offers at once to delete one of two, and deletes that one. */
+export const LockedByPage: Story = {
+  render: () => <LockingPage />,
+  play: async ({ canvas, step }) => {
+    changes.mockClear();
+    const body = within(document.body);
+    await step("both chosen may go", async () => {
+      await body.findByRole("button", { name: "Löschen" });
+    });
+    await step("the page locks one: the bar asks its new test", async () => {
+      // A click, not a press: a press beside the view would be one beside what is chosen.
+      await fireEvent.click(canvas.getByRole("button", { name: "„Rechnungen ablegen“ sperren" }));
+      await expect(locks).toHaveBeenCalled();
+      await body.findByRole("button", { name: "1 von 2 löschen" });
+    });
+    await step("and deletes only the other", async () => {
+      await fireEvent.click(body.getByRole("button", { name: "1 von 2 löschen" }));
+      await waitFor(() => expect(changes).toHaveBeenCalled());
+      await expect(changes.mock.calls.at(-1)?.[0]).toEqual({ type: "delete", ids: ["w4"] });
     });
   },
 };

@@ -1,12 +1,30 @@
+import {
+  Calendar03Icon,
+  Home01Icon,
+  NoteEditIcon,
+  UserMultipleIcon,
+} from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { kindOf } from "@/components/attachment/kinds";
+import { Button } from "@/components/button/button";
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/dialog/dialog";
 import { DockStack } from "@/components/dock-stack/dock-stack";
 import { HERO } from "@/components/file-tile/story-files";
 import type { SearchDockThumb } from "@/components/search-dock/search-dock";
+import { Sidebar, SidebarContent, SidebarGroup, SidebarItem } from "@/components/sidebar/sidebar";
 import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
@@ -445,6 +463,9 @@ async function settledTop(element: Element): Promise<number> {
 const row = '[data-slot="database-view-row"]';
 const bar = '[data-slot="action-bar"]';
 
+/** The middle of a box, from the left of the window. */
+const middle = (box: DOMRect) => box.left + box.width / 2;
+
 /**
  * As a test of #430: halfway down a long list, the dock raised with F is typed into until
  * nothing matches, and cleared again. The page grows short under the reader and long again, but
@@ -551,7 +572,6 @@ export const BesidePaneCentred: Story = {
     const column = layout.firstElementChild!.getBoundingClientRect();
     const pane = canvasElement.querySelector('[data-slot="detail-pane"]')!.getBoundingClientRect();
     const placed = face.getBoundingClientRect();
-    const middle = (box: DOMRect) => box.left + box.width / 2;
     await expect(Math.abs(middle(placed) - middle(column))).toBeLessThanOrEqual(1);
     await expect(placed.right).toBeLessThanOrEqual(pane.left);
     const pill = canvasElement.querySelector(pillShown)!.getBoundingClientRect();
@@ -603,6 +623,208 @@ export const ScrolledAway: Story = {
     });
   },
 };
+
+/**
+ * A page of the joinery's app: its sidebar beside the jobs, which stand in a column no wider
+ * than 48rem in the middle of what the sidebar leaves.
+ */
+function BesideSidebarPage() {
+  const [folded, setFolded] = useState(false);
+  return (
+    <div className="flex items-start">
+      <Sidebar inline collapsed={folded} aria-label="Werkstatt">
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarItem icon={Home01Icon} href="#uebersicht">
+              Übersicht
+            </SidebarItem>
+            <SidebarItem icon={NoteEditIcon} href="#auftraege" current>
+              Aufträge
+            </SidebarItem>
+            <SidebarItem icon={UserMultipleIcon} href="#kunden">
+              Kunden
+            </SidebarItem>
+            <SidebarItem icon={Calendar03Icon} href="#termine">
+              Termine
+            </SidebarItem>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <main className="min-w-0 flex-1 px-6">
+        <div className="mx-auto flex max-w-3xl flex-col gap-4">
+          <Button
+            data-testid="seitenleiste"
+            variant="quiet"
+            size="sm"
+            className="self-start"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+          >
+            {folded ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
+          </Button>
+          <Demo query="tisch" selected={["a1", "b2"]} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/**
+ * The jobs in a column of their own beside the app's sidebar: the search's pill and the bar of
+ * what is chosen stand in the middle of that column, not of the window. Folded (the strip), the
+ * sidebar glides to its rail, the column moves left with it, and the docks travel along in the
+ * same frames.
+ */
+export const BesideSidebar: Story = {
+  parameters: {
+    visual: {
+      motion: [{ name: "fold", click: '[data-testid="seitenleiste"]', frames: 8 }],
+    },
+  },
+  render: () => <BesideSidebarPage />,
+};
+
+/**
+ * As a test: the sidebar folded, the view's column moves left while keeping its width, and in
+ * every frame of the glide and after it the bar stands in the middle of the view.
+ */
+export const SidebarFoldKeepsCentre: Story = {
+  render: () => <BesideSidebarPage />,
+  play: async ({ canvasElement, userEvent }) => {
+    const face = canvasElement.querySelector(bar)!;
+    const view = canvasElement.querySelector('[data-slot="database-view"]')!;
+    const off = () =>
+      Math.abs(middle(face.getBoundingClientRect()) - middle(view.getBoundingClientRect()));
+    await settledTop(face);
+    await expect(off()).toBeLessThanOrEqual(1);
+    const from = view.getBoundingClientRect();
+
+    // Each frame of the glide, read after the frame's layout: the bar is never a frame behind.
+    let worst = 0;
+    let sampling = true;
+    const sample = () => {
+      worst = Math.max(worst, off());
+      if (sampling) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    await userEvent.click(
+      canvasElement.querySelector<HTMLElement>('[data-testid="seitenleiste"]')!,
+    );
+    await waitFor(async () => {
+      await expect(from.left - view.getBoundingClientRect().left).toBeGreaterThan(40);
+    });
+    await settledTop(face);
+    await new Promise((done) => setTimeout(done, 700));
+    sampling = false;
+
+    await expect(view.getBoundingClientRect().width).toBeCloseTo(from.width, 0);
+    await expect(worst).toBeLessThanOrEqual(1);
+    await expect(off()).toBeLessThanOrEqual(1);
+  },
+};
+
+/**
+ * A record picker: a dialog that lists the jobs to link an invoice to, searched in its dock. The
+ * dock stands at the foot of the dialog's body, in the middle of the list, not of the window.
+ */
+function RecordPicker({
+  query = "",
+  unmoved = false,
+}: {
+  query?: string;
+  /** The sheet with no transform, as under reduced motion: it then holds no fixed boxes. */
+  unmoved?: boolean;
+}) {
+  return (
+    <Dialog defaultOpen>
+      <DialogContent
+        className="max-w-3xl"
+        style={unmoved ? { translate: "none", scale: "none" } : undefined}
+        // A picker opens on its search: the caret stands in the dock, ready for a name.
+        initialFocus={() =>
+          document.querySelector<HTMLElement>(
+            '[data-slot="dialog-content"] [data-slot="search-dock-input"]',
+          )
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>Auftrag verknüpfen</DialogTitle>
+          <DialogDescription>
+            Wähle den Auftrag, zu dem die Rechnung RE-2026-118 gehört.
+          </DialogDescription>
+        </DialogHeader>
+        {/* A body of its own height, as a picker has: the dialog does not shrink as the list
+            does. */}
+        <DialogBody className="h-[28rem]">
+          <Demo query={query} open />
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose render={<Button variant="quiet" />}>Abbrechen</DialogClose>
+          <Button variant="primary">Verknüpfen</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The record picker open on „tisch“: its dock at the foot of the dialog's body with the first
+ * matches above it, in the middle of the list.
+ */
+export const InDialog: Story = {
+  render: () => <RecordPicker query="tisch" />,
+};
+
+/**
+ * As a test: in a dialog's sheet (which holds fixed boxes, being placed by `translate`) the dock
+ * stands in the middle of the list and at the foot of the dialog's body, and typing until
+ * nothing matches leaves it there.
+ */
+export const InDialogKeepsPlace: Story = {
+  render: () => <RecordPicker />,
+  play: async (context) => keepsPlaceInDialog(context),
+};
+
+/**
+ * As a test: the same in a sheet with no transform, as under reduced motion, where the sheet
+ * holds no fixed boxes and the window's foot lies outside the dialog.
+ */
+export const InUnmovedDialogKeepsPlace: Story = {
+  render: () => <RecordPicker unmoved />,
+  play: async (context) => keepsPlaceInDialog(context),
+};
+
+/** Where the record picker's dock stands, and that typing down to nothing leaves it there. */
+async function keepsPlaceInDialog({
+  userEvent,
+}: {
+  userEvent: { type: (element: Element, text: string) => Promise<void> };
+}) {
+  const dialog = await within(document.body).findByRole("dialog");
+  const face = dialog.querySelector(dock)!;
+  const input = dialog.querySelector<HTMLInputElement>('[data-slot="search-dock-input"]')!;
+  const view = dialog.querySelector('[data-slot="database-view"]')!;
+  const body = dialog.querySelector('[data-slot="dialog-body"]')!;
+  const rows = () => dialog.querySelectorAll(row);
+  // Open, seen and typed into from the start.
+  await waitFor(() => expect(input).toHaveFocus());
+  await expect(face).toHaveAttribute("data-open");
+  await expect(getComputedStyle(face).visibility).toBe("visible");
+  const before = await settledTop(face);
+  const placed = face.getBoundingClientRect();
+  const scroller = body.getBoundingClientRect();
+  await expect(Math.abs(middle(placed) - middle(view.getBoundingClientRect()))).toBeLessThanOrEqual(
+    1,
+  );
+  await expect(placed.left).toBeGreaterThanOrEqual(scroller.left);
+  await expect(placed.right).toBeLessThanOrEqual(scroller.right);
+  // At the body's foot, 16px above its edge, and not under the dialog's keys.
+  await expect(Math.abs(scroller.bottom - 16 - placed.bottom)).toBeLessThanOrEqual(2);
+
+  await userEvent.type(input, "Wintergarten");
+  await waitFor(() => expect(rows()).toHaveLength(0));
+  await expect(Math.abs((await settledTop(face)) - before)).toBeLessThanOrEqual(1);
+}
 
 /**
  * The keyboard's way, as a test: F raises the dock, typing filters the list and the count

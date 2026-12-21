@@ -539,18 +539,27 @@ export function DatabaseView({
 
   // Another database on screen: what was chosen, renamed or written in the last one stays
   // behind with it.
+  // What was chosen there is held, so the page's `selected` still holding it (a new array of the
+  // same ids, before it has heard of the change) is not laid onto the new database's records.
   const [shownDatabase, setShownDatabase] = useState(database);
+  const [leftBehind, setLeftBehind] = useState<readonly string[]>(NO_IDS);
+  let held = leftBehind;
   if (shownDatabase !== database) {
+    held = selectionFor === shownDatabase ? (selectedProp ?? ownSelected) : NO_IDS;
     setShownDatabase(database);
+    setLeftBehind(held);
     setOwnSelected(NO_IDS);
     setEditing(null);
     setDraft(null);
   }
-  // A selection the page hands over anew is of the database on screen.
+  // A selection the page hands over anew is of the database on screen, unless it is the one
+  // left behind.
   const [givenSelected, setGivenSelected] = useState(selectedProp);
   if (givenSelected !== selectedProp) {
     setGivenSelected(selectedProp);
-    setSelectionFor(database);
+    if (selectionFor === database || !sameIds(selectedProp ?? NO_IDS, held)) {
+      setSelectionFor(database);
+    }
   }
 
   // One polite region says what happened. The same words twice end in a no-break space the
@@ -561,10 +570,37 @@ export function DatabaseView({
   }, []);
 
   // The latest of everything a callback made once reads.
-  const latest = useRef({ items, controlled, onItemsChange, properties, words, database });
-  useLayoutEffect(() => {
-    latest.current = { items, controlled, onItemsChange, properties, words, database };
+  const latest = useRef({
+    items,
+    controlled,
+    onItemsChange,
+    properties,
+    words,
+    database,
+    leftBehind,
+    onSelectedChange,
   });
+  useLayoutEffect(() => {
+    latest.current = {
+      items,
+      controlled,
+      onItemsChange,
+      properties,
+      words,
+      database,
+      leftBehind,
+      onSelectedChange,
+    };
+  });
+  // The page hears once that what was chosen is gone with its database, whether the switch or
+  // the page itself (its own tabs, its address) changed it.
+  const toldFor = useRef(database);
+  useEffect(() => {
+    if (toldFor.current === database) return;
+    toldFor.current = database;
+    const now = latest.current;
+    if (now.leftBehind.length > 0) now.onSelectedChange?.([]);
+  }, [database]);
   const counter = useRef(0);
 
   const settle = useCallback((id: number) => {
@@ -749,8 +785,8 @@ export function DatabaseView({
     ],
   );
 
-  // Another database, at one of its views (the one it showed last unless `show`): what was
-  // chosen goes, and the page is told both.
+  // Another database, at one of its views (the one it showed last unless `show`), and the page
+  // is told both. What was chosen goes once the database has changed (the effect above).
   const setDatabase = useCallback(
     (id: string, show?: string) => {
       const next = databases.find((entry) => entry.id === id);
@@ -762,21 +798,10 @@ export function DatabaseView({
       const shown = show ?? next.view;
       if (databaseProp === undefined) setOwnDatabase(id);
       setViewBy((all) => ({ ...all, [id]: shown }));
-      if (selectedIds.length > 0) onSelectedChange?.([]);
       onDatabaseChange?.(id);
       onViewChange?.(shown, id);
     },
-    [
-      databases,
-      database,
-      view.id,
-      setView,
-      databaseProp,
-      selectedIds,
-      onSelectedChange,
-      onDatabaseChange,
-      onViewChange,
-    ],
+    [databases, database, view.id, setView, databaseProp, onDatabaseChange, onViewChange],
   );
 
   // The views of a database written as a whole from the switch: the one on screen as
@@ -812,10 +837,11 @@ export function DatabaseView({
   );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
-  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline, tests per
-  // record included, must not rebuild the state on every render. Views are edited only where
-  // the page keeps them, unless the page says otherwise.
-  const can = useAbilities(canProp, onViewsChange !== undefined, database);
+  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
+  // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
+  // asks the one just given (the database on screen's, a test over the page's own state).
+  // Views are edited only where the page keeps them, unless the page says otherwise.
+  const can = useAbilities(canProp, onViewsChange !== undefined);
 
   // A calendar's day: the page's, the view's own, or today once the reader's day is known.
   const today = useToday(todayProp);

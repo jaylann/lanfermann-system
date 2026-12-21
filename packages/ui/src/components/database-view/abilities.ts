@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import type { DatabaseItem, DatabaseRecordAbility, DatabaseViewAbilities } from "./types";
+import type { DatabaseItem, DatabaseViewAbilities } from "./types";
 
 /** The abilities that may answer per record (`DatabaseRecordAbility`). */
 export type DatabaseRecordAbilityName = "rename" | "duplicate" | "delete";
@@ -48,49 +48,40 @@ export function takenBy(
   });
 }
 
-/** What the memo of the abilities is keyed by: a value, or that a test answers. */
-type RuleKey = boolean | "test" | undefined;
-
-const keyOf = (rule: DatabaseRecordAbility | undefined): RuleKey =>
-  typeof rule === "function" ? "test" : rule;
+/**
+ * The page's `can` spelled out: every ability the page leaves out takes its default, and views
+ * are edited only where the page keeps them (`keepsViews`), unless it says.
+ */
+export function resolveAbilities(
+  can: DatabaseViewAbilities | undefined,
+  keepsViews: boolean,
+): DatabaseAbilities {
+  return {
+    create: can?.create ?? allAbilities.create,
+    rename: can?.rename ?? allAbilities.rename,
+    duplicate: can?.duplicate ?? allAbilities.duplicate,
+    delete: can?.delete ?? allAbilities.delete,
+    reorder: can?.reorder ?? allAbilities.reorder,
+    views: can?.views ?? keepsViews,
+  };
+}
 
 /**
- * The page's `can` spelled out, the same object while its values stay: a page that writes
- * `can={{ delete: (item) => … }}` inline hands a new test on every render, and the view's state
- * must not be built anew for it. A test is kept as a stable function that asks the latest one
- * the page gave. `scope` builds them anew where the tests stand for other records (another
- * database). Views are edited only where the page keeps them (`keepsViews`), unless it says.
+ * `resolveAbilities`, the same object while the page's values stay: a page that writes
+ * `can={{ … }}` inline does not rebuild the view's state with every render. A test per record
+ * is kept by its identity, so what is drawn always asks the test the page gave last, and the
+ * view redraws when it changes, as for a test that reads the page's state (records it locked).
+ * An inline test is a new function on every render of the page and redraws the view with it,
+ * as inline `rowActions` do; wrap it in `useCallback` where that matters.
  */
 export function useAbilities(
   can: DatabaseViewAbilities | undefined,
   keepsViews: boolean,
-  scope = "",
 ): DatabaseAbilities {
-  const latest = useRef(can);
-  useLayoutEffect(() => {
-    latest.current = can;
-  });
-  const { create, reorder, views } = can ?? {};
-  const rename = keyOf(can?.rename);
-  const duplicate = keyOf(can?.duplicate);
-  const remove = keyOf(can?.delete);
-  return useMemo(() => {
-    const rule = (ability: DatabaseRecordAbilityName, key: RuleKey): DatabaseRecordAbility => {
-      if (key !== "test") return key ?? allAbilities[ability];
-      return (item) => {
-        // eslint-disable-next-line react-hooks/refs -- the page's latest test, by design: a stable stand-in for a function that changes identity on every render
-        const now = latest.current?.[ability];
-        return typeof now === "function" ? now(item) : (now ?? true);
-      };
-    };
-    return {
-      create: create ?? allAbilities.create,
-      rename: rule("rename", rename),
-      duplicate: rule("duplicate", duplicate),
-      delete: rule("delete", remove),
-      reorder: reorder ?? allAbilities.reorder,
-      views: views ?? keepsViews,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `scope` is a key only: the tests are built anew for another set of records
-  }, [create, rename, duplicate, remove, reorder, views, keepsViews, scope]);
+  const { create, rename, duplicate, delete: remove, reorder, views } = can ?? {};
+  return useMemo(
+    () =>
+      resolveAbilities({ create, rename, duplicate, delete: remove, reorder, views }, keepsViews),
+    [create, rename, duplicate, remove, reorder, views, keepsViews],
+  );
 }

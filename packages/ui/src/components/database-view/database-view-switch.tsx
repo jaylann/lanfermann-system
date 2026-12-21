@@ -78,6 +78,8 @@ type ViewScope = {
   database: string;
   /** It is the database on screen. */
   active: boolean;
+  /** Its views may be made and edited (`can.views`). */
+  edits: boolean;
   views: readonly DatabaseViewConfig[];
   /** The view it shows: a new view starts from it. */
   view: DatabaseViewConfig;
@@ -99,6 +101,7 @@ function scopeOf(state: DatabaseViewState, database?: string): ViewScope {
     return {
       database: state.database,
       active: true,
+      edits: state.can.views,
       views: state.views,
       view: state.view,
       properties: state.properties,
@@ -108,6 +111,7 @@ function scopeOf(state: DatabaseViewState, database?: string): ViewScope {
   return {
     database: entry.id,
     active: false,
+    edits: entry.editsViews,
     views: entry.views,
     view: entry.views.find((each) => each.id === entry.view) ?? entry.views[0] ?? NO_VIEW,
     properties: entry.properties,
@@ -206,7 +210,7 @@ function viewActionsOf(state: DatabaseViewState, scope: ViewScope, words: Switch
  * „Löschen“, which the last view refuses with its reason. `layout={false}` leaves „Darstellung“
  * out where the menu has its own (`DatabaseViewOptions`). Drawn inside the menu's sheet, so a
  * closed menu builds none. `database` names the database the view is of, where it is another
- * than the one on screen.
+ * than the one on screen. A database whose views may not be edited gets no rows.
  */
 export function ViewMenuEntries({
   id,
@@ -220,12 +224,12 @@ export function ViewMenuEntries({
   onSelect: (action: ViewAction) => void;
 }) {
   const state = useDatabaseView("DatabaseViewSwitch");
-  const { views, properties } = scopeOf(state, database);
+  const { views, properties, edits } = scopeOf(state, database);
   const { messages } = useLocale();
   const words = messages.databaseView;
   const actions = useViewActions(database);
   const target = views.find((entry) => entry.id === id);
-  if (!target) return null;
+  if (!target || !edits) return null;
   const boards = properties.some(canGroupBy);
   const dates = properties.some(canDateBy);
   const entries: MenuEntry<ViewAction>[] = [
@@ -691,6 +695,10 @@ function SegmentedSwitch({
   // Whether the context menu is open: a long press opens it, and the tap that ends the press
   // does not open the ⋯ menu as well.
   const contextOpen = useRef(false);
+  // The context menu is shown by the view the press began on, decided in that press: the state
+  // of the render before it names the view pressed last.
+  const [contextShown, setContextShown] = useState(false);
+  const contextAim = useRef(current);
 
   const runs: readonly Run[] = several
     ? databases
@@ -740,6 +748,15 @@ function SegmentedSwitch({
       : (boxRef.current?.querySelector<HTMLElement>(
           `[data-slot="segment"][data-value="${CSS.escape(value)}"]`,
         ) ?? null);
+
+  /** The view a press on the switch is on, for its context menu: the one shown off a segment. */
+  const aimContext = (target: EventTarget) => {
+    const segment =
+      target instanceof Element ? target.closest<HTMLElement>('[data-slot="segment"]') : null;
+    const value = segment?.dataset.value ?? current;
+    contextAim.current = value;
+    setContextFor(value);
+  };
 
   const act = (value: string, action: ViewAction) => {
     const choice = choiceOf(value, database);
@@ -898,23 +915,22 @@ function SegmentedSwitch({
       className={cn("flex min-w-0 items-center gap-1", className)}
     >
       <ContextMenu
-        // Only a view that may be edited has a menu of its own.
-        disabled={!editsAt(contextFor)}
+        open={contextShown}
         onOpenChange={(open) => {
+          // Only a view that may be edited has a menu of its own: the view the press is on
+          // decides, read from this press (a right click, a long press), not the last render.
+          if (open && !editsAt(contextAim.current)) return;
           contextOpen.current = open;
+          setContextShown(open);
         }}
       >
         <ContextMenuTrigger
           ref={boxRef}
           render={<div />}
           className="inline-flex min-w-0"
-          onContextMenuCapture={(event) => {
-            const segment =
-              event.target instanceof Element
-                ? event.target.closest<HTMLElement>('[data-slot="segment"]')
-                : null;
-            setContextFor(segment?.dataset.value ?? current);
-          }}
+          // A long press opens without a `contextmenu` on some phones: the press aims as well.
+          onPointerDownCapture={(event) => aimContext(event.target)}
+          onContextMenuCapture={(event) => aimContext(event.target)}
         >
           {control}
         </ContextMenuTrigger>
