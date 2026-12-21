@@ -324,7 +324,7 @@ const german = {
     options: "Ansicht",
     /** The row of „Ansicht“ that lays the view out anew, and its three layouts. */
     layout: "Darstellung",
-    layouts: { list: "Liste", board: "Board", table: "Tabelle" },
+    layouts: { list: "Liste", board: "Board", table: "Tabelle", calendar: "Kalender" },
     groupBy: "Gruppieren nach",
     noGroups: "Nicht gruppieren",
     properties: "Eigenschaften",
@@ -387,6 +387,58 @@ const german = {
     lastView: "Eine Ansicht bleibt immer.",
     viewCreated: (view: string) => `Ansicht „${view}“ angelegt.`,
     viewDeleted: (view: string) => `Ansicht „${view}“ gelöscht.`,
+    /** A view laid out as a calendar: a month, a week or a day of a date property's values. */
+    calendar: {
+      /** The row of „Ansicht“ that names the date property the calendar stands on. */
+      dateBy: "Datum nach",
+      /** The switch between a month, a week and a day, and its name for assistive tech. */
+      span: "Zeitraum",
+      spans: { month: "Monat", week: "Woche", day: "Tag" },
+      /** The keys beside the period's title: the name of their group, then each key's. */
+      turn: "Im Kalender blättern",
+      previous: {
+        month: "Zum vorherigen Monat",
+        week: "Zur vorherigen Woche",
+        day: "Zum vorherigen Tag",
+      },
+      next: { month: "Zum nächsten Monat", week: "Zur nächsten Woche", day: "Zum nächsten Tag" },
+      today: "Heute",
+      /** A week's number, short before a month's row and after a week's dates, and in full. */
+      week: (week: number) => `KW ${week}`,
+      weekLong: (week: number) => `Kalenderwoche ${week}`,
+      openWeek: (week: number) => `Kalenderwoche ${week} öffnen`,
+      /** A day's number in a month, around the day in full: „Mittwoch, 16. Dezember 2026 öffnen“. */
+      openDay: (day: string) => `${day} öffnen`,
+      /** What a day carries after its name for assistive tech. */
+      entries: (count: number) =>
+        count === 0 ? "keine Einträge" : count === 1 ? "1 Eintrag" : `${count} Einträge`,
+      /** The line under a day's entries that do not fit, and its name. */
+      more: (count: number) => `+${count} weitere`,
+      moreOn: (count: number, day: string) =>
+        count === 1 ? `1 weiterer Eintrag am ${day}` : `${count} weitere Einträge am ${day}`,
+      /** The key that writes a new record on a day, or at a time of it. */
+      newOn: (day: string) => `Neu am ${day}`,
+      newAt: (day: string, time: string) => `Neu am ${day} um ${time}`,
+      /** The strip over a week's hours for the records that have a day and no time. */
+      allDay: "Ganztägig",
+      /** The key that lists the records the calendar cannot place, and that list's name. */
+      undated: "Ohne Termin",
+      undatedList: "Einträge ohne Termin",
+      /** What a match in the search dock does in a calendar: shows the period its day lies in. */
+      show: "Zeigen",
+      /** The entry of a record's menu that opens its date. */
+      moveOn: "Verschieben auf …",
+      movedTo: (title: string, day: string) => `„${title}“ steht jetzt am ${day}.`,
+      movedToAt: (title: string, day: string, time: string) =>
+        `„${title}“ steht jetzt am ${day} um ${time}.`,
+      /** Why „Kalender“ cannot be chosen, under the layout. */
+      noDate: "Die Einträge haben kein Datum.",
+      /** In today's cell while the calendar holds nothing. */
+      emptyHint: "Ein Klick auf einen Tag legt einen Eintrag an.",
+      /** Under the calendar of a date with a time: the field's name, and the key that closes. */
+      time: "Uhrzeit",
+      done: "Fertig",
+    },
   },
   cta: {
     send: "Nachricht senden",
@@ -986,7 +1038,7 @@ export const en: Messages = {
     actions: "Actions",
     options: "View",
     layout: "Layout",
-    layouts: { list: "List", board: "Board", table: "Table" },
+    layouts: { list: "List", board: "Board", table: "Table", calendar: "Calendar" },
     groupBy: "Group by",
     noGroups: "No grouping",
     properties: "Properties",
@@ -1039,6 +1091,37 @@ export const en: Messages = {
     lastView: "One view always stays.",
     viewCreated: (view) => `View “${view}” created.`,
     viewDeleted: (view) => `View “${view}” deleted.`,
+    calendar: {
+      dateBy: "Date by",
+      span: "Period",
+      spans: { month: "Month", week: "Week", day: "Day" },
+      turn: "Move through the calendar",
+      previous: { month: "Previous month", week: "Previous week", day: "Previous day" },
+      next: { month: "Next month", week: "Next week", day: "Next day" },
+      today: "Today",
+      week: (week) => `W${week}`,
+      weekLong: (week) => `Week ${week}`,
+      openWeek: (week) => `Open week ${week}`,
+      openDay: (day) => `Open ${day}`,
+      entries: (count) =>
+        count === 0 ? "no entries" : count === 1 ? "1 entry" : `${count} entries`,
+      more: (count) => `+${count} more`,
+      moreOn: (count, day) =>
+        count === 1 ? `1 more entry on ${day}` : `${count} more entries on ${day}`,
+      newOn: (day) => `New on ${day}`,
+      newAt: (day, time) => `New on ${day} at ${time}`,
+      allDay: "All day",
+      undated: "No date",
+      undatedList: "Entries without a date",
+      show: "Show",
+      moveOn: "Move to …",
+      movedTo: (title, day) => `“${title}” is now on ${day}.`,
+      movedToAt: (title, day, time) => `“${title}” is now on ${day} at ${time}.`,
+      noDate: "The entries have no date.",
+      emptyHint: "Click a day to create an entry.",
+      time: "Time",
+      done: "Done",
+    },
   },
   cta: {
     send: "Send message",

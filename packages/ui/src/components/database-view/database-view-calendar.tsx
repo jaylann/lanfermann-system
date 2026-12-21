@@ -1,0 +1,520 @@
+"use client";
+
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { itemBeside, type Selection } from "@/components/selection/use-selection";
+import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
+import { useLive } from "@/internal/presence";
+import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
+
+import { entryCut, EntryFace } from "./calendar/calendar-entry";
+import { CalendarMonth, monthKeys, monthRows } from "./calendar/calendar-month";
+import {
+  type CalendarLanding,
+  type CalendarScope,
+  CalendarScopeContext,
+  type DatabaseCalendarEntryContext,
+  type DatabaseCalendarRoom,
+  useCalendarScope,
+} from "./calendar/calendar-scope";
+import { SLOT_MINUTES, timeOfRow } from "./calendar/calendar-slots";
+import {
+  addDays,
+  type CalendarEntry,
+  daysBetween,
+  inSight,
+  minutesOf,
+  momentOf,
+  onDay,
+  timeOfMinutes,
+  valueOf,
+} from "./calendar/calendar-time";
+import { CalendarTimeGrid, gridDays, gridKeys } from "./calendar/calendar-time-grid";
+import { clockTime, fullDay } from "./calendar/calendar-words";
+import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
+import { useCalendarDrag } from "./calendar/use-calendar-drag";
+import { cardAcross } from "./database-view-board";
+import { CALENDAR_SECTION, useDatabaseView } from "./database-view-context";
+import { optionById, shownProperties, valuesOf } from "./model";
+import { optionHue } from "./option-chip";
+import { titleLangOf, useViewSelection } from "./parts";
+import type { DatabaseChoiceProperty, DatabaseItem } from "./types";
+
+const PART = "DatabaseViewCalendar";
+
+/** Below this width, in px, a month's cells have no room for rows and a week none for seven days. */
+const NARROW = 560;
+
+export type DatabaseViewCalendarProps = {
+  /** Classes for the calendar's box: a height (`h-[70vh]`) lets a month fill it. */
+  className?: string;
+  /**
+   * The page's own face of an entry, in place of the view's (a mark, the time, the title): a
+   * post's chip with its channel. It is told the room it stands in, which decides its cut: one
+   * line 24px high in a `month`'s cell, in the `allDay` strip and in a `list`, a card as high as
+   * its box in a `week`'s or a `day`'s column. The view draws the entry's box, its highlight,
+   * its focus and its menu around it.
+   */
+  renderEntry?: (item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode;
+  /**
+   * Whether a record may be made at, or moved to, a day (`"2026-12-21"`) or a moment
+   * (`"2026-12-21T09:30"`): `false` for the past, where nothing is planned behind today. Every
+   * day and moment unless given.
+   */
+  allows?: (at: string) => boolean;
+};
+
+const everywhere = () => true;
+
+/**
+ * The records on the days of a date property, Notion's calendar: a month of days, or a week or
+ * a day of hours (the view's `calendar.span`). An entry is chosen as a row is, opened with Enter
+ * or a double click, and moved to another day with Alt and the arrows, by carrying it there, or
+ * from „Verschieben auf …“ in its menu. A press on a day's free space writes a new record there.
+ * T shows today, Page Up and Page Down the period before and after. No period is a page: a
+ * month scrolls week by week and a week or a day sideways day by day, by a wheel, two fingers
+ * or a finger, and comes to rest on a week's or a day's edge. So a month may show the end of
+ * one month and the start of the next, and a week need not start on a Monday.
+ *
+ * It is what `DatabaseViewContent` draws for a `calendar` view; `DatabaseViewCalendarNav` in the
+ * toolbar holds its title and its keys.
+ */
+export function DatabaseViewCalendar({
+  className,
+  renderEntry,
+  allows = everywhere,
+}: DatabaseViewCalendarProps) {
+  const calendar = useCalendar(PART);
+  const { loading } = useDatabaseView(PART);
+  const { messages } = useLocale();
+  const words = messages.databaseView;
+  if (!calendar) {
+    return (
+      <p data-slot="database-view-nothing" className="px-2 py-8 text-center text-sm text-fg-muted">
+        {words.calendar.noDate}
+      </p>
+    );
+  }
+  // Until the reader's day is known there is no period to draw.
+  if (loading || calendar.date === "") {
+    return <CalendarSkeleton label={words.loading} className={className} />;
+  }
+  return (
+    <Calendar calendar={calendar} className={className} renderEntry={renderEntry} allows={allows} />
+  );
+}
+
+function Calendar({
+  calendar,
+  className,
+  renderEntry,
+  allows,
+}: {
+  calendar: NonNullable<ReturnType<typeof useCalendar>>;
+  className?: string;
+  renderEntry: DatabaseViewCalendarProps["renderEntry"];
+  allows: (at: string) => boolean;
+}) {
+  const state = useDatabaseView(PART);
+  const {
+    view,
+    properties,
+    can,
+    commit,
+    announce,
+    setDraft,
+    selected,
+    label,
+    look,
+    visible,
+    items,
+  } = state;
+  const { tag, messages } = useLocale();
+  const words = messages.databaseView;
+  const { property, span, date } = calendar;
+  const { byDay } = useCalendarEntries(property.id);
+  const live = useLive();
+
+  // Whether the box is too narrow for a month's rows, measured before the first paint.
+  const root = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const measure = () => setNarrow(box.clientWidth < NARROW);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  // A narrow month lists one day under its grid: the one pressed while it is in sight, else
+  // the day shown.
+  const first = calendar.first;
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const picked =
+    pickedDay !== null && inSight("month", date, pickedDay, first, calendar.weeks)
+      ? pickedDay
+      : date;
+  const [rows, setRows] = useState(3);
+
+  // The weeks a month has in sight, and the days a grid of hours has: the keys walk their
+  // entries, not those of what is drawn beyond the edges.
+  const weeks = useMemo(() => monthRows(first, calendar.weeks), [first, calendar.weeks]);
+  const sight = useMemo(
+    () => (span === "month" ? null : gridDays(span, date, narrow, first)),
+    [span, date, narrow, first],
+  );
+  const keys = useMemo(
+    () =>
+      sight === null
+        ? monthKeys(weeks, byDay, rows, narrow ? picked : null)
+        : gridKeys(sight, byDay, narrow),
+    [sight, weeks, byDay, rows, narrow, picked],
+  );
+  const selection = useViewSelection({
+    keys,
+    layout: "grid",
+    // In a month up and down stay in the day's column; among cards in lanes the nearest counts.
+    across: span === "month" ? cardAcross : undefined,
+    beside: itemBeside,
+  });
+
+  // The status or select the view shows first marks its entries.
+  const mark = useMemo(
+    () =>
+      shownProperties(properties, view).find(
+        (one): one is DatabaseChoiceProperty => one.type === "status" || one.type === "select",
+      ),
+    [properties, view],
+  );
+
+  const creates = can.create && !property.readOnly;
+  const startDraft = useCallback(
+    (at: string) => setDraft({ section: CALENDAR_SECTION, index: 0, at }),
+    [setDraft],
+  );
+
+  // An entry moved with the keys is drawn anew in its new place: the focus follows it.
+  const refocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = refocus.current;
+    if (id === null) return;
+    refocus.current = null;
+    root.current
+      ?.querySelector<HTMLElement>(`[data-calendar-entry="${CSS.escape(id)}"]`)
+      ?.focus({ preventScroll: true });
+  });
+
+  const moveByKey = useCallback(
+    (entry: CalendarEntry, key: string, room: DatabaseCalendarRoom) => {
+      const timed = room === "week" || room === "day";
+      const days: Record<string, number> = timed
+        ? { ArrowLeft: -1, ArrowRight: 1 }
+        : { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+      const minutes: Record<string, number> = timed
+        ? { ArrowUp: -SLOT_MINUTES, ArrowDown: SLOT_MINUTES }
+        : {};
+      const byDays = days[key] ?? 0;
+      const byMinutes = entry.time === null ? 0 : (minutes[key] ?? 0);
+      const at = entry.time === null ? null : minutesOf(entry.time) + byMinutes;
+      // A time stays within its day: the first and the last quarter hour are its edges.
+      const stays = at !== null && (at < 0 || at >= 24 * 60);
+      const day = addDays(entry.day, byDays);
+      const time = at === null ? null : timeOfMinutes(at);
+      const next = valueOf(day, time);
+      if (!calendar.moves || (byDays === 0 && byMinutes === 0) || stays || !allows(next)) {
+        announce(words.atEdge);
+        return;
+      }
+      commit({
+        type: "update",
+        ids: [entry.item.id],
+        patch: { values: { [property.id]: next } },
+      });
+      refocus.current = entry.item.id;
+      // A day out of sight brings its period with it: a month's rows move on by a week, a
+      // week's seven days by seven (from the weekday they start on), one day alone is the day.
+      if (sight === null) {
+        const from = calendar.first;
+        if (day < from) calendar.show(day, undefined, addDays(from, -7));
+        else if (day > addDays(from, calendar.weeks * 7 - 1)) {
+          calendar.show(day, undefined, addDays(from, 7));
+        }
+      } else if (!sight.includes(day)) {
+        if (sight.length > 1) calendar.turn(daysBetween(date, day) < 0 ? -1 : 1);
+        else calendar.show(day);
+      }
+      const title = entry.item.title || words.untitled;
+      const name = fullDay(day, tag);
+      announce(
+        time === null
+          ? words.calendar.movedTo(title, name)
+          : words.calendar.movedToAt(title, name, clockTime(time, tag)),
+      );
+    },
+    [allows, announce, calendar, commit, date, property.id, sight, tag, words],
+  );
+
+  const [dating, setDating] = useState<string | null>(null);
+  // How far the hours are scrolled, kept across spans: a day opened from a week stands at the
+  // hour the week stood at.
+  const hoursScrollRef = useRef<number | null>(null);
+
+  // The value a carried entry takes where it lands: a quarter hour's time in a column of hours
+  // (the day alone where the property holds no times), the day alone in the strip above them,
+  // and in a month the day with the time it had.
+  const clocked = property.type === "date" && property.time === true;
+  const valueAt = (item: DatabaseItem, target: CalendarLanding): string => {
+    if (target.row !== null) return valueOf(target.day, clocked ? timeOfRow(target.row) : null);
+    return target.strip ? target.day : onDay(item.values[property.id], target.day);
+  };
+  const drag = useCalendarDrag({
+    root,
+    enabled: calendar.moves,
+    tilt: look.tilt,
+    landing: look.landing,
+    looks: { "data-chips": look.chips },
+    takes: (id, target) => {
+      const item = items.find((one) => one.id === id);
+      return item !== undefined && allows(valueAt(item, target));
+    },
+    onDrop: (id, target) => {
+      const item = items.find((one) => one.id === id);
+      if (!item) return false;
+      const next = valueAt(item, target);
+      if (next === item.values[property.id]) return false;
+      commit({ type: "update", ids: [id], patch: { values: { [property.id]: next } } });
+      const moment = momentOf(next);
+      const title = item.title || words.untitled;
+      const name = fullDay(target.day, tag);
+      announce(
+        moment?.time
+          ? words.calendar.movedToAt(title, name, clockTime(moment.time, tag))
+          : words.calendar.movedTo(title, name),
+      );
+      return true;
+    },
+    onCancel: (id) =>
+      announce(words.cancelled(items.find((one) => one.id === id)?.title || words.untitled)),
+    renderClone: (id, room) => {
+      const item = items.find((one) => one.id === id);
+      if (!item) return null;
+      return <EntryClone item={item} room={room as DatabaseCalendarRoom} property={property.id} />;
+    },
+  });
+
+  const scope = useMemo<CalendarScope>(
+    () => ({
+      calendar,
+      selection,
+      mark,
+      renderEntry,
+      takes: allows,
+      creates,
+      startDraft,
+      moveByKey,
+      dating,
+      setDating,
+      carried: drag.carried,
+      landing: drag.target,
+      takesTouch: drag.takesTouch,
+      still: false,
+      hoursScrollRef,
+    }),
+    [
+      hoursScrollRef,
+      calendar,
+      selection,
+      mark,
+      renderEntry,
+      allows,
+      creates,
+      startDraft,
+      moveByKey,
+      dating,
+      drag.carried,
+      drag.target,
+      drag.takesTouch,
+    ],
+  );
+
+  // No period is a page that turns: a month is a run of weeks that scrolls week by week, a
+  // grid of hours a run of days that scrolls day by day (`useCalendarRun`). What they draw
+  // beyond their edges, for the scroll to bring in, is drawn still: nothing in it is chosen,
+  // pressed or carried.
+  const away = useMemo<CalendarScope>(
+    () => ({
+      ...scope,
+      selection: stillSelection(selection),
+      still: true,
+      creates: false,
+      dating: null,
+      carried: null,
+      landing: null,
+    }),
+    [scope, selection],
+  );
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    const key = event.key.toLowerCase();
+    if (key === "t") calendar.showToday();
+    else if (event.key === "PageUp") calendar.turn(-1);
+    else if (event.key === "PageDown") calendar.turn(1);
+    else if (key === "m") calendar.setSpan("month");
+    else if (key === "w") calendar.setSpan("week");
+    else if (key === "d") calendar.setSpan("day");
+    else return;
+    event.preventDefault();
+  };
+
+  const empty = visible.length === 0;
+  const page =
+    span === "month" ? (
+      <CalendarMonth
+        byDay={byDay}
+        narrow={narrow}
+        picked={picked}
+        onPick={setPickedDay}
+        rows={rows}
+        onRows={setRows}
+        hint={empty && creates}
+        away={away}
+      />
+    ) : (
+      <CalendarTimeGrid span={span} byDay={byDay} narrow={narrow} away={away} />
+    );
+
+  return (
+    <CalendarScopeContext value={scope}>
+      <div
+        ref={root}
+        data-slot="database-view-calendar"
+        data-span={span}
+        data-narrow={narrow ? "" : undefined}
+        data-choosing={selected.size > 0 ? "" : undefined}
+        aria-label={label}
+        aria-description={calendar.moves ? words.moveHint : undefined}
+        {...selection.containerProps}
+        onKeyDown={onKeyDown}
+        className={cn(
+          "group/view relative flex min-w-0 flex-col",
+          // The hours scroll in a box of their own, which needs a height.
+          span !== "month" && "h-[44rem] max-h-[80dvh]",
+          // So do a month's weeks: five rows of nine rem under the weekdays' names, unless the
+          // page gives a height. Narrow, the box of weeks has its own, and the picked day's
+          // list stands under it at whatever length it has.
+          span === "month" && !narrow && "h-[47rem] max-h-[80dvh]",
+          className,
+        )}
+      >
+        <div
+          // Another span is another calendar: it fades in where the old one stood.
+          key={span}
+          data-slot="database-view-calendar-page"
+          data-live={live ? "" : undefined}
+          className="flex min-h-0 flex-1 flex-col transition-opacity spring-settle data-live:starting:opacity-0"
+        >
+          {page}
+        </div>
+        {drag.layer}
+      </div>
+    </CalendarScopeContext>
+  );
+}
+
+const nothing = () => {};
+
+/**
+ * A selection for the days drawn out of sight, which are only looked at while a scroll brings
+ * them by: their entries are drawn as the real ones are (what is chosen stays marked), but none
+ * takes the focus, a press or a place among the items the keys walk.
+ */
+function stillSelection(selection: Selection): Selection {
+  return {
+    ...selection,
+    itemProps: (id) => ({
+      ref: nothing,
+      tabIndex: -1,
+      "aria-selected": selection.isSelected(id),
+      "data-selection-item": `still ${id}`,
+      onClick: nothing,
+      onDoubleClick: nothing,
+      onMouseDown: nothing,
+      onKeyDown: nothing,
+      onFocus: nothing,
+      onBlur: nothing,
+    }),
+    menuProps: () => ({ onOpenChange: nothing, onOpenChangeComplete: nothing }),
+  };
+}
+
+/** The copy of an entry a hand carries: its face in its cut, as it stood in its room. */
+function EntryClone({
+  item,
+  room,
+  property,
+}: {
+  item: DatabaseItem;
+  room: DatabaseCalendarRoom;
+  property: string;
+}) {
+  const { mark } = useCalendarScope();
+  const { messages } = useLocale();
+  const option = mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
+  return (
+    <div
+      data-slot="database-view-carry-face"
+      className={cn(
+        "flex min-w-0 items-stretch bg-ground",
+        optionHue[option?.color ?? "default"],
+        entryCut(room),
+        "h-full",
+      )}
+    >
+      <EntryFace
+        item={item}
+        time={momentOf(item.values[property])?.time ?? null}
+        room={room}
+        title={<span lang={titleLangOf(item)}>{item.title || messages.databaseView.untitled}</span>}
+      />
+    </div>
+  );
+}
+
+/** A month's shape while the records are on their way. */
+function CalendarSkeleton({ label, className }: { label: string; className?: string }) {
+  // Which cells hold how many lines: fixed, so the shape stands still from render to render.
+  const lines = [
+    1, 0, 2, 0, 1, 0, 0, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 2, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1,
+  ];
+  return (
+    <SkeletonGroup label={label} className={cn("flex min-w-0 flex-col", className)}>
+      <div className="h-8 border-y border-hairline" />
+      {Array.from({ length: 5 }, (_, week) => (
+        <div key={week} className="grid min-h-32 flex-1 grid-cols-7 border-b border-hairline ps-9">
+          {Array.from({ length: 7 }, (_, day) => (
+            <span key={day} className="flex min-w-0 flex-col gap-1.5 border-s border-hairline p-2">
+              <Skeleton shape="block" className="size-5 rounded-full" />
+              {Array.from({ length: lines[(week * 7 + day) % lines.length] ?? 0 }, (_, line) => (
+                <Skeleton key={line} shape="block" className="h-4 w-full rounded-sm" />
+              ))}
+            </span>
+          ))}
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}

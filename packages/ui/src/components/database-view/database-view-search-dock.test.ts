@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstShown, matchHint } from "./database-view-search-dock";
+import { firstDated, firstShown, matchHint } from "./database-view-search-dock";
 import type { DatabaseSection } from "./model";
 import { CUSTOMER, KIND, PROPERTIES, STATUS, TAGS } from "./story-data";
 import type { DatabaseItem, DatabaseViewConfig } from "./types";
@@ -74,5 +74,37 @@ describe("firstShown", () => {
   it("is empty where nothing is shown", () => {
     expect(firstShown([], 5)).toEqual([]);
     expect(firstShown([section("a", [])], 5)).toEqual([]);
+  });
+});
+
+describe("firstDated", () => {
+  const on = (id: string, termin: string | null): DatabaseItem => ({
+    id,
+    title: id,
+    values: { termin },
+  });
+  const items = [
+    on("gone-early", "2026-12-01"),
+    on("later", "2026-12-20T09:00"),
+    on("none", null),
+    on("today-noon", "2026-12-17T12:00"),
+    on("gone-late", "2026-12-16T18:00"),
+    on("today", "2026-12-17"),
+  ];
+  const ids = (limit: number) =>
+    firstDated(items, "termin", "2026-12-17", limit).map(({ item }) => item.id);
+
+  it("lists what lies ahead first, the nearest first, then what has gone by, the latest first", () => {
+    expect(ids(10)).toEqual(["today", "today-noon", "later", "gone-late", "gone-early", "none"]);
+  });
+
+  it("stops at the limit", () => {
+    expect(ids(2)).toEqual(["today", "today-noon"]);
+  });
+
+  it("gives each match its day, and none to a record without a date", () => {
+    const found = firstDated(items, "termin", "2026-12-17", 10);
+    expect(found.find(({ item }) => item.id === "later")?.day).toBe("2026-12-20");
+    expect(found.find(({ item }) => item.id === "none")?.day).toBeNull();
   });
 });

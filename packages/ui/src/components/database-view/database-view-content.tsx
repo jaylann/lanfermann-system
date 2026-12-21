@@ -4,6 +4,7 @@ import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 
 import { DatabaseViewBoard } from "./database-view-board";
+import { DatabaseViewCalendar, type DatabaseViewCalendarProps } from "./database-view-calendar";
 import { useDatabaseView } from "./database-view-context";
 import {
   type DatabaseTableNarrow,
@@ -20,7 +21,15 @@ export type DatabaseViewContentProps = {
   tableNarrow?: DatabaseTableNarrow;
   /** Whether a table that scrolls sideways keeps its title at the start (`pinTitle`). */
   tablePinTitle?: boolean;
+  /** Classes for the calendar alone: a height (`h-[70vh]`) lets a month fill it. */
+  calendarClassName?: string;
+  /** The page's own face of a calendar's entry (`DatabaseViewCalendar`'s `renderEntry`). */
+  calendarEntry?: DatabaseViewCalendarProps["renderEntry"];
+  /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
+  calendarAllows?: DatabaseViewCalendarProps["allows"];
 };
+
+type LayoutProps = Omit<DatabaseViewContentProps, "className"> & { type: DatabaseViewType };
 
 /** The part that lays out a view of each type. */
 function Layout({
@@ -28,12 +37,10 @@ function Layout({
   boardClassName,
   tableNarrow,
   tablePinTitle,
-}: {
-  type: DatabaseViewType;
-  boardClassName?: string;
-  tableNarrow?: DatabaseTableNarrow;
-  tablePinTitle?: boolean;
-}) {
+  calendarClassName,
+  calendarEntry,
+  calendarAllows,
+}: LayoutProps) {
   switch (type) {
     case "board":
       return <DatabaseViewBoard className={boardClassName} />;
@@ -41,6 +48,14 @@ function Layout({
       return <DatabaseViewTable narrow={tableNarrow} pinTitle={tablePinTitle} />;
     case "list":
       return <DatabaseViewList />;
+    case "calendar":
+      return (
+        <DatabaseViewCalendar
+          className={calendarClassName}
+          renderEntry={calendarEntry}
+          allows={calendarAllows}
+        />
+      );
     default: {
       const never: never = type;
       return never;
@@ -49,16 +64,11 @@ function Layout({
 }
 
 /**
- * The view that is shown: the list, the board or the table. A switch, or a view laid out anew,
- * fades the new one in where the old one stood (only once the page stands: on load it is simply
- * there).
+ * The view that is shown: the list, the board, the table or the calendar. A switch, or a view
+ * laid out anew, fades the new one in where the old one stood (only once the page stands: on
+ * load it is simply there).
  */
-export function DatabaseViewContent({
-  className,
-  boardClassName,
-  tableNarrow,
-  tablePinTitle,
-}: DatabaseViewContentProps) {
+export function DatabaseViewContent({ className, ...layout }: DatabaseViewContentProps) {
   const { view } = useDatabaseView("DatabaseViewContent");
   const live = useLive();
   return (
@@ -72,12 +82,7 @@ export function DatabaseViewContent({
         className,
       )}
     >
-      <Layout
-        type={view.type}
-        boardClassName={boardClassName}
-        tableNarrow={tableNarrow}
-        tablePinTitle={tablePinTitle}
-      />
+      <Layout type={view.type} {...layout} />
     </div>
   );
 }
