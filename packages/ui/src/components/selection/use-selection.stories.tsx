@@ -179,11 +179,7 @@ function FolderTable({
           <TableRow>
             <TableHead className="w-full">Name</TableHead>
             <TableHead numeric>Größe und Stand</TableHead>
-            {actions ? (
-              <TableHead>
-                <span className="sr-only">Aktionen</span>
-              </TableHead>
-            ) : null}
+            {actions ? <TableHead hideLabel>Aktionen</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody live={live}>

@@ -19,6 +19,7 @@ import { FileKindSymbol } from "@/components/file-kind-symbol/file-kind-symbol";
 import { ARRIVING, FILES } from "@/components/file-tile/story-files";
 import { Heading } from "@/components/heading/heading";
 import { Icon } from "@/components/icon/icon";
+import { LabeledPart } from "@/components/labeled-part/labeled-part";
 import { Link } from "@/components/link/link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/menu/menu";
 import { MiddleTruncate } from "@/components/middle-truncate/middle-truncate";
@@ -302,9 +303,7 @@ export const Default: Story = {
           <TableHead>Leistung</TableHead>
           <TableHead>Status</TableHead>
           <TableHead numeric>Betrag</TableHead>
-          <TableHead>
-            <span className="sr-only">Aktionen</span>
-          </TableHead>
+          <TableHead hideLabel>Aktionen</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -324,6 +323,82 @@ export const Default: Story = {
       </TableBody>
     </Table>
   ),
+};
+
+/**
+ * As a test: the column of the rows' menus has a heading for assistive tech („Aktionen“), with
+ * nothing drawn above the keys (`hideLabel`).
+ */
+export const HiddenHeading: Story = {
+  name: "Hidden heading",
+  render: Default.render,
+  play: async ({ canvas }) => {
+    const heading = canvas.getByRole("columnheader", { name: "Aktionen" });
+    await expect(canvas.getAllByRole("columnheader")).toHaveLength(5);
+    // Its words are clipped to a pixel, and the column is as wide as the key under it.
+    const words = heading.querySelector("span")!;
+    await expect(words.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    const key = canvas.getByRole("button", { name: "Aktionen für Angebot 2026-0421" });
+    await expect(heading.getBoundingClientRect().width).toBeLessThan(
+      key.getBoundingClientRect().width + 40,
+    );
+  },
+};
+
+const FUNNELS = [
+  { name: "Anfrage über die Website", steps: 4, rate: 0.068, visitors: 1840 },
+  { name: "Angebot annehmen", steps: 3, rate: 0.412, visitors: 96 },
+  { name: "Newsletter abonnieren", steps: 2, rate: 0.153, visitors: 1212 },
+  { name: "Termin buchen", steps: 5, rate: 0.031, visitors: 655 },
+];
+const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("de-DE");
+
+/**
+ * In a pane or a card's part, under the part's label (`LabeledPart`). The table is named like
+ * the part: its scrolling box is a group, not a landmark, so the page has one part of that name
+ * and assistive tech goes from part to part without hearing it twice.
+ */
+export const InLabeledPart: Story = {
+  name: "In a labeled part",
+  parameters: { visual: { viewport: { width: 620, height: 320 } } },
+  render: () => (
+    <LabeledPart title="Gespeicherte Trichter" count="4" className="max-w-xl">
+      <Table aria-label="Gespeicherte Trichter">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Trichter</TableHead>
+            <TableHead numeric>Schritte</TableHead>
+            <TableHead numeric>Besuche</TableHead>
+            <TableHead numeric>Rate</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {FUNNELS.map((funnel) => (
+            <TableRow key={funnel.name}>
+              <TableCell className="font-medium text-fg">{funnel.name}</TableCell>
+              <TableCell numeric>{funnel.steps}</TableCell>
+              <TableCell numeric>{count.format(funnel.visitors)}</TableCell>
+              <TableCell numeric>{percent.format(funnel.rate)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </LabeledPart>
+  ),
+};
+
+/** As a test: the part is the one landmark of its name, and the table's box a group in it. */
+export const InLabeledPartNames: Story = {
+  name: "In a labeled part, names",
+  render: InLabeledPart.render,
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole("region", { name: "Gespeicherte Trichter" })).toHaveLength(1);
+    await expect(canvas.getByRole("group", { name: "Gespeicherte Trichter" })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+  },
 };
 
 /**
@@ -567,13 +642,13 @@ function NarrowQuotes() {
 }
 
 /**
- * On a phone the table keeps its columns and scrolls sideways inside its own region. `min-w-*`
+ * On a phone the table keeps its columns and scrolls sideways inside its own box. `min-w-*`
  * on the table says how narrow the columns may get. The edge fades where more columns wait;
  * the rule above stays whole.
  */
 export const Narrow: Story = {
   parameters: {
-    // The region is the control: its focus ring is drawn around the rule and the mask.
+    // The scrolling box is the control: its focus ring is drawn around the rule and the mask.
     visual: { viewport: { width: 390, height: 330 }, target: '[data-slot="table-scroll"]' },
   },
   render: () => <NarrowQuotes />,
@@ -608,19 +683,20 @@ export const Scrolled: Story = {
 };
 
 /**
- * As a test: the scrolling region is a named tab stop, and a sort button turns its column from
- * descending to ascending and tells assistive tech so.
+ * As a test: the scrolling box is a named tab stop and no landmark, and a sort button turns its
+ * column from descending to ascending and tells assistive tech so.
  */
 export const Keyboard: Story = {
   render: () => <SortableQuotes />,
   play: async ({ canvas, userEvent, step }) => {
-    const region = canvas.getByRole("region", { name: "Angebote" });
+    const box = canvas.getByRole("group", { name: "Angebote" });
     const amount = canvas.getByRole("columnheader", { name: "Betrag" });
     const firstCustomer = () => canvas.getAllByRole("row")[1]!;
 
-    await step("The region is the first tab stop, then the sort buttons", async () => {
+    await step("The box is the first tab stop, then the sort buttons", async () => {
+      await expect(canvas.queryByRole("region")).toBeNull();
       await userEvent.tab();
-      await expect(region).toHaveFocus();
+      await expect(box).toHaveFocus();
       await userEvent.tab();
       await expect(canvas.getByRole("button", { name: "Kunde" })).toHaveFocus();
       await userEvent.tab();
@@ -659,9 +735,7 @@ function Modes() {
     <Table aria-label="Bearer oder OAuth" content="text" stack>
       <TableHeader>
         <TableRow>
-          <TableHead>
-            <span className="sr-only">Frage</span>
-          </TableHead>
+          <TableHead hideLabel>Frage</TableHead>
           <TableHead>bearer</TableHead>
           <TableHead>oauth</TableHead>
         </TableRow>
@@ -869,7 +943,7 @@ export const LiveTakenAway: Story = {
 };
 
 /**
- * A live table outside a card, opened by its rule: the region it scrolls in keeps its height
+ * A live table outside a card, opened by its rule: the box it scrolls in keeps its height
  * while the rows glide up, as a card does, and the line under the last row glides with it.
  */
 export const LiveOutsideCard: Story = {

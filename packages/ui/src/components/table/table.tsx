@@ -9,14 +9,14 @@ import { cn } from "@/lib/cn";
 
 import { LiveTableBody } from "./table-live";
 
-/** A table scrolls sideways in its own region, and a region needs a name. */
+/** A table scrolls sideways in a box of its own, which the keyboard stops at: it needs a name. */
 type Named =
   | { "aria-label": string; "aria-labelledby"?: undefined }
   | { "aria-label"?: undefined; "aria-labelledby": string };
 
 export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labelledby"> &
   Named & {
-    /** Classes for the box around the table (its rule and the scrolling region): its place. */
+    /** Classes for the box around the table (its rule and the scrolling box): its place. */
     containerClassName?: string;
     /**
      * What the cells hold. `data` (the default): short values on a close rhythm, centred on the
@@ -47,10 +47,12 @@ export type TableProps = Omit<ComponentProps<"table">, "aria-label" | "aria-labe
  * at least a large control high, and what stands inline in a cell (a badge, avatars, a checkbox)
  * centred on the text. Rows selected one after another are one wash.
  *
- * On a narrow screen the table keeps its columns and scrolls sideways inside its own region,
- * which is focusable so the keyboard can scroll it too. Its edges fade where more columns wait.
- * Name it with `aria-label` (or `aria-labelledby`, pointing at a heading or the
- * `TableCaption`). Give the table a `min-w-*` if its columns must not squeeze.
+ * On a narrow screen the table keeps its columns and scrolls sideways inside its own box, which
+ * is focusable so the keyboard can scroll it too. Its edges fade where more columns wait. Name it
+ * with `aria-label` (or `aria-labelledby`, pointing at a heading or the `TableCaption`). The box
+ * is a named group, not a landmark of the page: under a heading that already names it (a
+ * `LabeledPart`, a `CardBar`) the table takes the same name, and the page's outline says it
+ * once. Give the table a `min-w-*` if its columns must not squeeze.
  *
  * A column that matters less can leave instead: `showFrom` on its `TableHead` and on each of its
  * `TableCell`s (see `TableShowFrom`). `"sm"` to `"2xl"` go by the screen; `"@sm"` to `"@4xl"` by
@@ -74,7 +76,7 @@ export type TableSkeletonProps = Omit<
 
 /**
  * The shape of a table that is still loading: the same box, rule and cells, with `Skeleton`s in
- * place of the values. It is not a region, has no name and takes no focus, so nothing inside a
+ * place of the values. It is no group, has no name and takes no focus, so nothing inside a
  * `SkeletonGroup` is a tab stop or is read out; the group's `label` says what is on its way.
  * Build it from the table's own parts, with as many rows as the list usually has.
  */
@@ -99,7 +101,7 @@ function TableBox({
       data-skeleton={skeleton ? "" : undefined}
       aria-hidden={skeleton ? true : undefined}
       className={cn(
-        // The rule and the focus outline are drawn here, outside the region's edge mask, which
+        // The rule and the focus outline are drawn here, outside the scrolling box's edge mask, which
         // would fade them with the columns.
         ruleTop,
         "rounded-xs",
@@ -126,10 +128,12 @@ function TableBox({
       <ScrollFade
         axis="x"
         data-slot="table-scroll"
-        // A table that is only a shape is no stop for the keyboard and no region of the page.
+        // A group, not a region: a page holds many tables, each under a heading that names it,
+        // and a landmark of the same name beside that heading's part would be said twice. A
+        // table that is only a shape is no stop for the keyboard and has no role at all.
         {...(skeleton
           ? undefined
-          : { role: "region", "aria-label": label, "aria-labelledby": labelledBy, tabIndex: 0 })}
+          : { role: "group", "aria-label": label, "aria-labelledby": labelledBy, tabIndex: 0 })}
         className={cn(
           // `relative`: what is positioned inside (a visually hidden column name, a touch target)
           // then belongs to this box and scrolls with it, instead of widening the page.
@@ -305,7 +309,7 @@ export function TableRow({ className, interactive, selected, ...props }: TableRo
         // Rows selected one after another are one wash, without a line across it.
         "data-selected:has-[+[data-selected]]:border-b-tint",
         // A row that is chosen with the keyboard (`useSelection`) takes the focus itself; its
-        // ring stands inside it, where the scrolling region does not cut it.
+        // ring stands inside it, where the scrolling box does not cut it.
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
         stackedRow,
         className,
@@ -332,14 +336,26 @@ export type TableHeadProps = ComponentProps<"th"> & {
   sort?: "ascending" | "descending" | "none";
   /** From what width on the column shows. Give each of its cells the same (`TableShowFrom`). */
   showFrom?: TableShowFrom;
+  /**
+   * The heading is for assistive tech only: its words are there, and not drawn. For a column
+   * whose cells need no word above them to be understood by eye: a row's menu, an open button,
+   * a checkbox. Word it as what the column holds („Aktionen“, „Auswahl“). The column is as wide
+   * as its cells; a heading left empty instead would be a column without a name.
+   */
+  hideLabel?: boolean;
 };
 
-/** A column heading: small and muted, so the rows are what is read. */
+/**
+ * A column heading: small and muted, so the rows are what is read. Every column has one, also
+ * the column without visible words (`hideLabel`).
+ */
 export function TableHead({
   className,
   numeric: isNumeric,
   sort,
   showFrom,
+  hideLabel = false,
+  children,
   ...props
 }: TableHeadProps) {
   return (
@@ -361,7 +377,10 @@ export function TableHead({
         className,
       )}
       {...props}
-    />
+    >
+      {/* Positioned by the scrolling box, which is `relative`: it moves with its column. */}
+      {hideLabel ? <span className="sr-only">{children}</span> : children}
+    </th>
   );
 }
 

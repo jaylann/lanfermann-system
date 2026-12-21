@@ -220,8 +220,8 @@ function Board() {
                 <TableHead>Person</TableHead>
                 <TableHead>Rolle</TableHead>
                 <TableHead>Zuletzt aktiv</TableHead>
-                <TableHead className="w-0">
-                  <span className="sr-only">Entfernen</span>
+                <TableHead hideLabel className="w-0">
+                  Entfernen
                 </TableHead>
               </TableRow>
             </TableHeader>
