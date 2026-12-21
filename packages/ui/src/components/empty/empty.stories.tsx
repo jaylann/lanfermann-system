@@ -166,7 +166,9 @@ export const OnAPage: Story = {
 
 /**
  * With a first step its measure widens from 24rem to 36rem: here the line of code a site has to
- * send, which stands whole rather than wraps, and the text above it in two lines, not four.
+ * send, which stands whole rather than wraps, and the text above it in two lines, not four. The
+ * line is a one-line `CodeBlock`, a row as tall as a key with its copy beside it, as wide as the
+ * line and centred; a longer one breaks at the measure.
  */
 export const FirstStepCode: Story = {
   parameters: { visual: { viewport: { width: 760, height: 500 } } },
@@ -181,15 +183,12 @@ export const FirstStepCode: Story = {
         ein, wo sich jemand für einen Tarif anmeldet.
       </EmptyText>
       <EmptyActions>
-        <div className="w-full min-w-0 text-left">
-          <CodeBlock
-            code={'umami.track("anmeldung", { tarif: "pro" })'}
-            language="js"
-            label="Beispielcode"
-            wrap
-            className="w-full"
-          />
-        </div>
+        <CodeBlock
+          code={'umami.track("anmeldung", { tarif: "pro" })'}
+          language="js"
+          label="Beispielcode"
+          wrap
+        />
       </EmptyActions>
     </Empty>
   ),

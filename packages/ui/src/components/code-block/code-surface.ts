@@ -8,7 +8,8 @@
 
 /** The block around the code: corners of a sheet, a hairline, and the type of a machine's text. */
 export const codeRoot = [
-  "relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-hairline bg-code-face",
+  // Code reads from the line's start, also inside something centred (an `Empty`).
+  "relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-hairline bg-code-face text-start",
   "font-mono text-[0.8125rem] leading-[1.375rem] text-code-text [--code-pad-x:1rem]",
   // The fold's fade ends in the face.
   "[--code-face:var(--lf-code-face)]",
