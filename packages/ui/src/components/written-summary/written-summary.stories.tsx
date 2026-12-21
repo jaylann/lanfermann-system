@@ -8,11 +8,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
 
-import { defaultLook, type WrittenLook, WrittenLookContext } from "./written-look";
 import {
   type WrittenColor,
   type WrittenMark,
@@ -130,17 +130,14 @@ const foot = (
 );
 
 function Summary({
-  look,
   paragraphs = POSTS,
   title = "Was funktioniert",
   ...text
-}: Partial<WrittenTextProps> & { look?: Partial<WrittenLook>; title?: string }) {
+}: Partial<WrittenTextProps> & { title?: string }) {
   return (
-    <WrittenLookContext value={{ ...defaultLook, ...look }}>
-      <WrittenSummary title={title} actions={again} footer={foot} className="w-full">
-        <WrittenText paragraphs={paragraphs} {...text} />
-      </WrittenSummary>
-    </WrittenLookContext>
+    <WrittenSummary title={title} actions={again} footer={foot} className="w-full">
+      <WrittenText paragraphs={paragraphs} {...text} />
+    </WrittenSummary>
   );
 }
 
@@ -262,83 +259,225 @@ export const Actions: Story = {
   render: () => <Acting />,
 };
 
-type FeelArgs = WrittenLook & { size: "body" | "lead"; text: "posts" | "long" };
-
-function Replay({ size, text, ...look }: FeelArgs) {
+function Replay() {
   const [run, setRun] = useState(0);
   return (
-    <div className="flex flex-col items-start gap-4">
-      <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
+    <div className="flex w-full flex-col items-start gap-4">
+      <Button
+        variant="secondary"
+        size="sm"
+        data-testid="again"
+        onClick={() => setRun((n) => n + 1)}
+      >
         <Icon icon={RefreshIcon} size={14} />
         Noch einmal schreiben
       </Button>
-      <Summary
-        key={`${run}-${JSON.stringify(look)}-${size}-${text}`}
-        look={look}
-        size={size}
-        paragraphs={text === "long" ? LONG : POSTS}
-      />
+      <Summary key={run} />
     </div>
   );
 }
 
 /**
- * The picks that are felt, not seen: switch them in the controls and write the text again.
- * `landing`: a callout's wash is drawn in behind its words, or it fades like a word. `ink`:
- * new words arrive in the accent and dry. `pace`: a long text is pressed into 2.4 seconds.
+ * Written in: the words fade in where they will stand, each arriving in the accent and drying
+ * to the text colour; a callout's words come first, then its wash is drawn in behind them.
+ * Press the key to see it again.
  */
-export const Feel: StoryObj<FeelArgs> = {
-  tags: ["visual-skip"],
-  args: { ...defaultLook, size: "lead", text: "posts" },
-  argTypes: {
-    landing: { control: "inline-radio", options: ["own", "fade"] },
-    ink: { control: "boolean" },
-    pace: { control: "inline-radio", options: ["pressed", "steady"] },
-    size: { control: "inline-radio", options: ["body", "lead"] },
-    text: { control: "inline-radio", options: ["posts", "long"] },
+export const WrittenIn: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 580 },
+      motion: [{ name: "write", click: '[data-testid="again"]', frames: 10 }],
+    },
   },
-  render: (args) => <Replay {...args} />,
+  render: () => <Replay />,
 };
 
-/** Being written, none yet, written before the latest numbers, and failed. */
-export const States: Story = {
+/** A long text is pressed, so its last word begins within 2.4 seconds. */
+export const Long: Story = {
   args: { title: "Was funktioniert" },
-  parameters: { visual: { viewport: { width: 1290, height: 760 } } },
+  parameters: { visual: { viewport: { width: 760, height: 900 } } },
+  render: () => <Summary paragraphs={LONG} />,
+};
+
+/** A text where most of what is set off does badly: the red must not shout. */
+export const BadHeavy: Story = {
+  args: { title: "Was nicht funktioniert" },
   render: () => (
-    <div className="grid grid-cols-2 items-start gap-6">
-      <WrittenSummary title="Was funktioniert" state="writing" />
-      <WrittenSummary
-        title="Was funktioniert"
-        state="empty"
-        actions={
-          <Button variant="quiet" size="sm" disabled>
-            Schreiben
-          </Button>
-        }
-      >
-        Ab fünf Beiträgen mit Zahlen schreibt Claude hier, was funktioniert. Bisher sind es zwei.
-      </WrittenSummary>
-      <WrittenSummary
-        title="Was funktioniert"
-        state="stale"
-        footer={
-          <WrittenProvenance
-            by="Claude"
-            ai
-            at="2026-12-09T09:12:00+01:00"
-            now={NOW}
-            stale
-            action={again}
-          >
-            aus 96 Beiträgen
-          </WrittenProvenance>
-        }
-      >
-        <WrittenText paragraphs={POSTS.slice(0, 1)} writeIn={false} />
-      </WrittenSummary>
-      <WrittenSummary title="Was funktioniert" state="failed" actions={again}>
-        Die Zusammenfassung konnte nicht geschrieben werden: Das Modell hat nicht geantwortet.
-      </WrittenSummary>
+    <Summary
+      title="Was nicht funktioniert"
+      writeIn={false}
+      paragraphs={[
+        [
+          "Diesen Monat blieb fast alles unter dem Üblichen. ",
+          { text: "Videos", mark: { image: thumbnail, shape: "square" }, color: "danger" },
+          " erreichten nur ",
+          { text: "0,31× üblich", mark: { trend: "down" }, color: "danger", numeric: true },
+          ", ",
+          { text: "Textbeiträge", mark: { icon: TextFontIcon }, color: "danger" },
+          " ",
+          { text: "0,39×", mark: { trend: "down" }, color: "danger", numeric: true },
+          " und Beiträge am ",
+          { text: "Wochenende", mark: { icon: Clock01Icon }, color: "danger" },
+          " ",
+          { text: "0,22×", mark: { trend: "down" }, color: "danger", numeric: true },
+          ".",
+        ],
+        [
+          "Gehalten haben sich allein ",
+          { text: "Karussells", mark: { icon: Layers01Icon }, color: "success" },
+          " mit ",
+          { text: "1,05× üblich", mark: { trend: "flat" }, numeric: true },
+          ".",
+        ],
+      ]}
+    />
+  ),
+};
+
+/** On a phone: the callouts keep to the line, and a line breaks before one, never inside it. */
+export const Phone: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 390, height: 900 } } },
+  render: () => <Summary writeIn={false} />,
+};
+
+const explained: WrittenPart[][] = [
+  [
+    "Karussells erreichten ",
+    {
+      text: "1,75× üblich",
+      mark: { trend: "up" },
+      color: "success",
+      numeric: true,
+      detail: typical,
+      detailDefaultOpen: true,
+    },
+    " und liefen damit am besten.",
+  ],
+];
+
+/** A callout's explanation, open. */
+export const DetailOpen: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 760, height: 360 } } },
+  render: () => (
+    <div className="flex w-full flex-col justify-end pt-24">
+      <Summary paragraphs={explained} writeIn={false} />
     </div>
+  ),
+};
+
+/** The keyboard path: Tab reaches a callout that does something, Enter opens its explanation. */
+export const Keyboard: Story = {
+  args: { title: "Was funktioniert" },
+  render: () => (
+    <WrittenSummary title="Was funktioniert" className="w-full">
+      <WrittenText
+        writeIn={false}
+        paragraphs={[
+          [
+            "Karussells erreichten ",
+            { text: "1,75× üblich", mark: { trend: "up" }, color: "success", detail: typical },
+            ", vor allem am ",
+            { text: "Dienstag", mark: { icon: Clock01Icon }, color: "success" },
+            ".",
+          ],
+        ]}
+      />
+    </WrittenSummary>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const figure = canvas.getByRole("button", { name: /1,75× üblich/ });
+
+    await step(
+      "the arrow is said in words, and a callout that only stands is no control",
+      async () => {
+        await expect(figure).toHaveAccessibleName("Gestiegen: 1,75× üblich");
+        await expect(canvas.getAllByRole("button")).toHaveLength(1);
+      },
+    );
+
+    await step("Tab lands on the callout that explains itself", async () => {
+      await userEvent.tab();
+      await expect(figure).toHaveFocus();
+    });
+
+    await step("Enter opens the explanation", async () => {
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(page.getByText(typical)).toBeVisible());
+    });
+
+    await step("Escape closes it and the focus is back on the callout", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.queryByText(typical)).toBeNull());
+      await expect(figure).toHaveFocus();
+    });
+  },
+};
+
+/** Being written: a run is going on, and the lines of the text to come are already there. */
+export const Writing: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 760, height: 320 } } },
+  render: () => <WrittenSummary title="Was funktioniert" state="writing" className="w-full" />,
+};
+
+/** None yet, and why. */
+export const Empty: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 760, height: 260 } } },
+  render: () => (
+    <WrittenSummary
+      title="Was funktioniert"
+      state="empty"
+      className="w-full"
+      actions={
+        <Button variant="quiet" size="sm" disabled>
+          Schreiben
+        </Button>
+      }
+    >
+      Ab fünf Beiträgen mit Zahlen schreibt Claude hier, was funktioniert. Bisher sind es zwei.
+    </WrittenSummary>
+  ),
+};
+
+/** Written before the latest numbers: the text still stands, and its foot says so. */
+export const Stale: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 760, height: 420 } } },
+  render: () => (
+    <WrittenSummary
+      title="Was funktioniert"
+      state="stale"
+      className="w-full"
+      footer={
+        <WrittenProvenance
+          by="Claude"
+          ai
+          at="2026-12-09T09:12:00+01:00"
+          now={NOW}
+          stale
+          action={again}
+        >
+          aus 96 Beiträgen
+        </WrittenProvenance>
+      }
+    >
+      <WrittenText paragraphs={POSTS.slice(0, 1)} writeIn={false} />
+    </WrittenSummary>
+  ),
+};
+
+/** Failed: what went wrong, and a way to try again. */
+export const Failed: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 760, height: 260 } } },
+  render: () => (
+    <WrittenSummary title="Was funktioniert" state="failed" actions={again} className="w-full">
+      Die Zusammenfassung konnte nicht geschrieben werden: Das Modell hat nicht geantwortet.
+    </WrittenSummary>
   ),
 };

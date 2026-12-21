@@ -6,7 +6,6 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
-  use,
   useId,
   useLayoutEffect,
   useMemo,
@@ -24,7 +23,6 @@ import { forcedInk } from "@/internal/forced-colors";
 import { cn } from "@/lib/cn";
 import { Localized, LocalizedSentence } from "@/locale/localized";
 
-import { WrittenLookContext } from "./written-look";
 import { unitDelays, unitsOf, type WrittenUnit } from "./written-units";
 
 /**
@@ -62,6 +60,8 @@ export type WrittenCallout = {
    * („Üblich ist …“), or anything a small sheet may hold (a post's preview, a few keys).
    */
   detail?: ReactNode;
+  /** The detail stands open from the start: a hint on a first visit. */
+  detailDefaultOpen?: boolean;
   /** Where the callout leads: the post, the channel. It is a link then. */
   href?: string;
   /** With `href`: where the link opens (`"_blank"` for a new tab). */
@@ -157,7 +157,7 @@ function Callout({ part, style }: { part: WrittenCallout; style: CSSProperties }
     );
   if (part.detail === undefined) return face;
   return (
-    <Popover>
+    <Popover defaultOpen={part.detailDefaultOpen}>
       <PopoverTrigger
         openOnHover
         delay={120}
@@ -165,7 +165,13 @@ function Callout({ part, style }: { part: WrittenCallout; style: CSSProperties }
         nativeButton={part.href === undefined}
         render={face}
       />
-      <PopoverContent side="top" sideOffset={6} className="w-auto max-w-72 gap-1 p-3 text-sm">
+      <PopoverContent
+        side="top"
+        sideOffset={6}
+        // The sheet is named by what it explains.
+        aria-label={part.text ?? part.label}
+        className="w-auto max-w-72 gap-1 p-3 text-sm"
+      >
         {part.detail}
       </PopoverContent>
     </Popover>
@@ -209,13 +215,12 @@ export function WrittenText({
   className,
   ...props
 }: WrittenTextProps) {
-  const look = use(WrittenLookContext);
   const root = useRef<HTMLDivElement>(null);
   const lines = useMemo(
     () => paragraphs.map((parts, paragraph) => unitsOf(parts, paragraph)),
     [paragraphs],
   );
-  const delays = useMemo(() => unitDelays(lines.flat(), look.pace), [lines, look.pace]);
+  const delays = useMemo(() => unitDelays(lines.flat()), [lines]);
   const count = delays.length;
   const end = delays.at(-1) ?? 0;
 
@@ -254,8 +259,6 @@ export function WrittenText({
     <div
       ref={root}
       data-slot="written-text"
-      data-ink={look.ink ? "" : undefined}
-      data-landing={look.landing}
       className={cn("flex flex-col text-pretty", sizes[size], className)}
       {...props}
     >

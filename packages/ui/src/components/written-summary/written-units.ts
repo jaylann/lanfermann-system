@@ -36,17 +36,14 @@ export const CALLOUT_STEPS = 3;
 /** One word waits this long for the one before it (ms). */
 export const WORD_STEP = 32;
 
-/** A text that is pressed is written within this span (ms), however long it is. */
+/** A long text is pressed into this span (ms), so nobody waits for it (Justin, 2026-12-21). */
 export const PRESSED_SPAN = 2400;
 
-export type Pace = "steady" | "pressed";
-
 /**
- * When each unit of a whole text begins to appear, in ms from the start. `steady` keeps
- * `WORD_STEP` between words whatever the length; `pressed` keeps it for a short text and
- * shortens it for a long one, so the last word begins within `PRESSED_SPAN`.
+ * When each unit of a whole text begins to appear, in ms from the start: `WORD_STEP` apart
+ * for a short text, closer for a long one, so the last word begins within `PRESSED_SPAN`.
  */
-export function unitDelays(units: readonly WrittenUnit[], pace: Pace): number[] {
+export function unitDelays(units: readonly WrittenUnit[]): number[] {
   const starts: number[] = [];
   let steps = 0;
   for (const unit of units) {
@@ -54,7 +51,6 @@ export function unitDelays(units: readonly WrittenUnit[], pace: Pace): number[] 
     steps += unit.kind === "callout" ? CALLOUT_STEPS : 1;
   }
   const last = starts.at(-1) ?? 0;
-  const step =
-    pace === "pressed" && last > 0 ? Math.min(WORD_STEP, PRESSED_SPAN / last) : WORD_STEP;
+  const step = last > 0 ? Math.min(WORD_STEP, PRESSED_SPAN / last) : WORD_STEP;
   return starts.map((start) => Math.round(start * step));
 }

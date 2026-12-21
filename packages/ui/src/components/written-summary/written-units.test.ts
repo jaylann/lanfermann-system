@@ -25,16 +25,15 @@ describe("unitDelays", () => {
     Array.from({ length: count }, (_, n) => ({ kind: "word", key: String(n), text: "x" }));
 
   it("keeps one step between the words of a short text", () => {
-    expect(unitDelays(words(4), "pressed")).toEqual([0, WORD_STEP, 2 * WORD_STEP, 3 * WORD_STEP]);
+    expect(unitDelays(words(4))).toEqual([0, WORD_STEP, 2 * WORD_STEP, 3 * WORD_STEP]);
   });
 
   it("lets the words after a callout wait for its landing", () => {
     const units: WrittenUnit[] = [...words(1), { kind: "callout", key: "c", part: 0 }, ...words(1)];
-    expect(unitDelays(units, "steady")).toEqual([0, WORD_STEP, 4 * WORD_STEP]);
+    expect(unitDelays(units)).toEqual([0, WORD_STEP, 4 * WORD_STEP]);
   });
 
-  it("presses a long text into the span, and leaves it alone when steady", () => {
-    expect(unitDelays(words(400), "pressed").at(-1)).toBe(PRESSED_SPAN);
-    expect(unitDelays(words(400), "steady").at(-1)).toBe(399 * WORD_STEP);
+  it("presses a long text into the span", () => {
+    expect(unitDelays(words(400)).at(-1)).toBe(PRESSED_SPAN);
   });
 });
