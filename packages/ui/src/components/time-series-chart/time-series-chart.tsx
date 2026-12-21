@@ -13,7 +13,10 @@ import {
   useState,
 } from "react";
 
-import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
+import { useMasked } from "@/components/masked/mask-context";
+import { maskUnit } from "@/components/masked/mask-unit";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import {
   forcedBand,
@@ -229,6 +232,14 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   onPointClick?: (active: TimeSeriesChartActive<Row>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
+  /**
+   * Whether the chart's numbers are hidden: the value axis, the readout, the table and what the
+   * keys say show glyphs or „Ausgeblendet“ in their place, and the lines stay as they are. So the
+   * shape still tells how the figure moved, and nothing tells how large it is. Left out, it
+   * follows the nearest `MaskProvider`. A `target`'s label and the markers' are the caller's
+   * words: leave a figure out of them while the chart is masked.
+   */
+  masked?: boolean;
   /** What stands in the plot without any data. */
   empty?: ReactNode;
   /**
@@ -344,6 +355,7 @@ export function TimeSeriesChart<Row>({
   onActiveChange,
   onPointClick,
   pending = false,
+  masked: maskedProp,
   empty,
   words: wordsProp,
   className,
@@ -371,6 +383,8 @@ export function TimeSeriesChart<Row>({
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const [said, setSaid] = useState("");
   const numbers = chartFormat(locale ?? tag, format);
+  const masked = useMasked(maskedProp);
+  const unit = maskUnit(locale ?? tag, format);
 
   const rows = useMemo(
     () =>
@@ -495,7 +509,9 @@ export function TimeSeriesChart<Row>({
           key: entry.key,
           color: colorOf(entry),
           mark: "line",
-          value: number === null ? words.quiet : numbers.value(number),
+          value:
+            number === null ? words.quiet : masked ? messages.masked.hidden : numbers.value(number),
+          masked: masked && number !== null ? unit : undefined,
           quiet,
           label: entry.label,
           forced: inkOf(entry),
@@ -680,14 +696,19 @@ export function TimeSeriesChart<Row>({
             axisSizer,
           )}
         >
-          {axis.ticks.map((tick) => (
-            <span key={tick} className="col-start-1 row-start-1">
-              {axisLabel(tick)}
-            </span>
-          ))}
+          {masked ? (
+            // As wide as a masked number of the axis: nothing of the values is written here.
+            <MaskedValue unit={unit} count={AXIS_GLYPHS} className="col-start-1 row-start-1" />
+          ) : (
+            axis.ticks.map((tick) => (
+              <span key={tick} className="col-start-1 row-start-1">
+                {axisLabel(tick)}
+              </span>
+            ))
+          )}
         </div>
         {rows.length > 0 && (
-          <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} />
+          <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} masked={masked} />
         )}
 
         <div
@@ -1107,7 +1128,9 @@ export function TimeSeriesChart<Row>({
                     return (
                       <td key={entry.key}>
                         {number !== null
-                          ? numbers.value(number)
+                          ? masked
+                            ? messages.masked.hidden
+                            : numbers.value(number)
                           : quietAt(row, entry)
                             ? words.quiet
                             : "–"}

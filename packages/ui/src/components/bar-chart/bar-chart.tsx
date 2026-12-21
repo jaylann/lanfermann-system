@@ -11,7 +11,10 @@ import {
   useState,
 } from "react";
 
-import { AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
+import { useMasked } from "@/components/masked/mask-context";
+import { maskUnit } from "@/components/masked/mask-unit";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
 import {
@@ -100,6 +103,13 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   drawIn?: boolean;
   /** Data is being fetched again: the chart keeps its picture, quieter. */
   pending?: boolean;
+  /**
+   * Whether the numbers are hidden: glyphs stand in their place and assistive tech hears
+   * „Ausgeblendet“, while the columns keep their heights. So the shape still says how the categories
+   * compare, and nothing says how large they are. Left out, it follows the nearest
+   * `MaskProvider`.
+   */
+  masked?: boolean;
   /** What stands in the plot without any data. */
   empty?: ReactNode;
   /**
@@ -146,6 +156,7 @@ export function BarChart<Row>({
   onActiveChange,
   drawIn = true,
   pending = false,
+  masked: maskedProp,
   empty,
   words: wordsProp,
   className,
@@ -166,6 +177,10 @@ export function BarChart<Row>({
     HTMLDivElement
   >();
   const numbers = chartFormat(locale ?? tag, format);
+  const masked = useMasked(maskedProp);
+  const unit = maskUnit(locale ?? tag, axisFormat(format));
+  /** A figure as it is said and written: not at all while the chart is masked. */
+  const written = (number: number) => (masked ? messages.masked.hidden : numbers.value(number));
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [active, setActive] = useState<{
     index: number;
@@ -233,7 +248,8 @@ export function BarChart<Row>({
       key: entry.key,
       color: colorOf(entry),
       mark: "swatch",
-      value: numbers.value(value(row, entry.key)),
+      value: written(value(row, entry.key)),
+      masked: masked ? unit : undefined,
       label: entry.label,
       forced: ink,
     }));
@@ -242,7 +258,8 @@ export function BarChart<Row>({
         key: "__summe",
         color: "transparent",
         mark: "swatch",
-        value: numbers.value(stack.total),
+        value: written(stack.total),
+        masked: masked ? unit : undefined,
         label: words.total,
       });
     }
@@ -400,14 +417,23 @@ export function BarChart<Row>({
             axisSizer,
           )}
         >
-          {axis.ticks.map((tick) => (
-            <span key={tick} className="col-start-1 row-start-1">
-              {axisLabel(tick)}
-            </span>
-          ))}
+          {masked ? (
+            <MaskedValue unit={unit} count={AXIS_GLYPHS} className="col-start-1 row-start-1" />
+          ) : (
+            axis.ticks.map((tick) => (
+              <span key={tick} className="col-start-1 row-start-1">
+                {axisLabel(tick)}
+              </span>
+            ))
+          )}
         </div>
         {data.length > 0 && (
-          <AxisLabels ticks={ticks} locale={locale ?? tag} format={axisFormat(format)} />
+          <AxisLabels
+            ticks={ticks}
+            locale={locale ?? tag}
+            format={axisFormat(format)}
+            masked={masked}
+          />
         )}
 
         <div
@@ -612,7 +638,7 @@ export function BarChart<Row>({
                 <tr key={index}>
                   <th scope="row">{nameOf(row)}</th>
                   {series.map((entry) => (
-                    <td key={entry.key}>{numbers.value(value(row, entry.key))}</td>
+                    <td key={entry.key}>{written(value(row, entry.key))}</td>
                   ))}
                 </tr>
               ))}
