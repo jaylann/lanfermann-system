@@ -21,6 +21,15 @@ export type EmptyProps = ComponentProps<"div"> & {
  * text says what will appear here, and when. The button is the first step, the thing and then
  * the action ("Erstes Angebot schreiben"). A search that finds nothing is a different case: one
  * sentence that names the kind of thing that was looked for, and no button.
+ *
+ * Its lines are held to 24rem. With a first step (`EmptyActions`) the measure widens to 36rem,
+ * so a line of code, a sample address or two keys stand in one row rather than wrap into a
+ * column; a `max-w-*` in `className` sets the measure instead, with a step or without.
+ *
+ * A page-size one stands in the middle of the room its parent leaves it: in a flex column that
+ * fills the window under the page's header (an app page's body, `flex flex-1 flex-col`), it is
+ * centred on both axes. In a block parent it is centred across and stands at the top. An inline
+ * one is only ever centred across.
  */
 export function Empty({ size = "page", className, ...props }: EmptyProps) {
   return (
@@ -28,8 +37,13 @@ export function Empty({ size = "page", className, ...props }: EmptyProps) {
       data-slot="empty"
       data-size={size}
       className={cn(
-        "group/empty mx-auto flex w-full max-w-sm flex-col items-center text-center",
-        size === "page" ? "gap-2 py-16" : "gap-1.5 py-8",
+        "group/empty flex w-full flex-col items-center text-center",
+        // The measure as a property, so a caller's `max-w-*` replaces it (in the merge) whether or
+        // not a step is there; a widening `has-…:max-w-xl` would outrank it by specificity.
+        "max-w-(--empty-measure) [--empty-measure:24rem] has-data-[slot=empty-actions]:[--empty-measure:36rem]",
+        // Auto margins on the y axis take the free room of a flex column or a grid area, and are
+        // nothing in a block.
+        size === "page" ? "m-auto gap-2 py-16" : "mx-auto gap-1.5 py-8",
         className,
       )}
       {...props}
@@ -46,8 +60,8 @@ export type EmptyCardProps = ComponentProps<"div">;
  * cards as that block with nothing in it. Put the block's own symbol in `EmptyMedia`, the fact
  * in `EmptyTitle` (`level={3}` under a section's heading, 2 in place of a whole tab), what will
  * appear in `EmptyText` and, where there is one, the first step in `EmptyActions`. With a step
- * its measure widens from 24rem to 36rem, so two keys or a line of code stand in one row rather
- * than wrap into a column; give the card the room.
+ * its measure widens from 24rem to 36rem, as every `Empty`'s does, so two keys or a line of
+ * code stand in one row rather than wrap into a column; give the card the room.
  *
  * Inside something that already has a frame (a panel, a dialog), use `Empty size="inline"`.
  * `className` and the rest go to the card. Server-safe.
@@ -55,7 +69,7 @@ export type EmptyCardProps = ComponentProps<"div">;
 export function EmptyCard({ children, ...props }: EmptyCardProps) {
   return (
     <Card {...props}>
-      <Empty size="inline" className="px-5 has-data-[slot=empty-actions]:max-w-xl">
+      <Empty size="inline" className="px-5">
         {children}
       </Empty>
     </Card>
@@ -137,13 +151,19 @@ export function EmptyText({ className, ...props }: ComponentProps<"p">) {
   );
 }
 
-/** The first step, as a `Button`; a second, quieter way beside it at most. */
+/**
+ * The first step, as a `Button`; a second, quieter way beside it at most. Or what has to be
+ * copied for it (a line of code, a sample address): the row is as wide as the measure, so a
+ * `w-full` block in it takes the whole 36rem, and keys stand centred in it.
+ */
 export function EmptyActions({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-actions"
       className={cn(
-        "mt-4 flex flex-wrap items-center justify-center gap-2 group-data-[size=inline]/empty:mt-3",
+        // Stretched across the column: centred (the Empty's `items-center`) it would be only as
+        // wide as its content, and a `w-full` child would have nothing to fill.
+        "mt-4 flex flex-wrap items-center justify-center gap-2 self-stretch group-data-[size=inline]/empty:mt-3",
         className,
       )}
       {...props}

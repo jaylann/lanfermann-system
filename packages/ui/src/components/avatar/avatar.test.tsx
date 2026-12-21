@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Avatar, type AvatarProps } from "./avatar";
+import { spokenText } from "@/internal/spoken-text";
+import { LocaleProvider } from "@/locale/locale";
+
+import { Avatar, AvatarFallback, type AvatarProps } from "./avatar";
 
 /** The classes of the avatar's own element. */
 const classesOf = (html: string) =>
@@ -59,5 +62,94 @@ describe("an avatar with a picture's address", () => {
     );
     expect(html).toContain("MM");
     expect(html).not.toContain("MH");
+  });
+});
+
+/** The opening tag of the avatar's own element. */
+const rootOf = (html: string) => /<[a-z]+[^>]*data-slot="avatar"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("an avatar beside its name", () => {
+  // #413: the initials were read before the name, „DL Dev Login“.
+  it("adds nothing to the name of the button it stands in", () => {
+    const html = renderToStaticMarkup(
+      <button type="button">
+        <Avatar size="sm" name="Dev Login" />
+        Dev Login
+      </button>,
+    );
+    expect(html).toContain(">DL<");
+    expect(spokenText(html)).toBe("Dev Login");
+  });
+
+  it("keeps the initials it is given inside from assistive tech as well", () => {
+    const html = renderToStaticMarkup(
+      <p>
+        <Avatar>
+          <AvatarFallback>SH</AvatarFallback>
+        </Avatar>
+        Schreinerei Huber
+      </p>,
+    );
+    expect(spokenText(html)).toBe("Schreinerei Huber");
+  });
+
+  it("reads what it is given inside when asked to", () => {
+    const html = renderToStaticMarkup(
+      <Avatar>
+        <AvatarFallback aria-hidden={false}>Gast</AvatarFallback>
+      </Avatar>,
+    );
+    expect(html).not.toContain("aria-hidden");
+    expect(spokenText(html)).toBe("Gast");
+  });
+
+  it("is no image and carries no name", () => {
+    const root = rootOf(renderToStaticMarkup(<Avatar name="Maria Huber" />));
+    expect(root).not.toBe("");
+    expect(root).not.toContain("role=");
+    expect(root).not.toContain("aria-label");
+  });
+
+  it("still says the person's presence, in words", () => {
+    const html = renderToStaticMarkup(<Avatar name="Maria Huber" presence="away" />);
+    expect(spokenText(html)).toBe("Abwesend");
+    expect(rootOf(html)).not.toContain("role=");
+  });
+});
+
+describe("an avatar that stands alone", () => {
+  it("is one image named by its aria-label", () => {
+    const html = renderToStaticMarkup(<Avatar name="Maria Huber" aria-label="Maria Huber" />);
+    expect(rootOf(html)).toContain('role="img"');
+    expect(rootOf(html)).toContain('aria-label="Maria Huber"');
+  });
+
+  it("says its presence in its name, once", () => {
+    const html = renderToStaticMarkup(
+      <Avatar name="Maria Huber" aria-label="Maria Huber" presence="online" />,
+    );
+    expect(rootOf(html)).toContain('aria-label="Maria Huber (online)"');
+    // The words beside the dot are left out: the name says them.
+    expect(html).not.toContain("sr-only");
+    expect(spokenText(html)).toBe("");
+  });
+
+  it("takes the presence's own word and the page's language", () => {
+    const own = renderToStaticMarkup(
+      <Avatar aria-label="Jonas Klein" presence="away" presenceLabel="Beschäftigt" />,
+    );
+    expect(rootOf(own)).toContain('aria-label="Jonas Klein (beschäftigt)"');
+    const english = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <Avatar aria-label="Jonas Klein" presence="away" />
+      </LocaleProvider>,
+    );
+    expect(rootOf(english)).toContain('aria-label="Jonas Klein (away)"');
+  });
+
+  it("is an image named by another element too", () => {
+    const html = renderToStaticMarkup(<Avatar name="Maria Huber" aria-labelledby="author" />);
+    expect(rootOf(html)).toContain('role="img"');
+    expect(rootOf(html)).toContain('aria-labelledby="author"');
   });
 });

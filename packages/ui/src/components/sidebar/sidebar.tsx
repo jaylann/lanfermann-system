@@ -743,10 +743,22 @@ type RowParts = {
    * motion in it. A press makes every symbol dip and seat back.
    */
   iconMotion?: keyof typeof symbolMotion;
-  /** A picture in place of the symbol: an `Avatar size="sm"`. */
+  /**
+   * A picture in place of the symbol: an `Avatar size="sm"`, a project's icon. It is not read:
+   * the name beside it says who or what it is, and its initials would stand before the name
+   * („DL Dev Login“). What it says beyond the name goes into `srSuffix`.
+   */
   media?: ReactNode;
   /** A quiet fact at the end of the row: how many wait there (a number), a `Shortcut`. */
   detail?: ReactNode;
+  /**
+   * A word assistive tech hears after the name, in brackets, and that is not shown: what the
+   * row is, where its name alone does not say it. „Konto“ on the person's row is read „Dev Login
+   * (Konto)“, „Arbeitsbereich“ on the workspace's „NeatPass (Arbeitsbereich)“. The name still
+   * starts with what is seen, so voice control finds the row by it, and the rail's tooltip shows
+   * the name alone. Use it in place of an `aria-label`, which would have to repeat the row's text.
+   */
+  srSuffix?: string;
 };
 
 function RowContent({
@@ -754,6 +766,7 @@ function RowContent({
   iconMotion = "none",
   media,
   detail,
+  srSuffix,
   wordmark,
   children,
 }: RowParts & {
@@ -777,6 +790,8 @@ function RowContent({
       ) : media !== undefined ? (
         <span
           data-slot="sidebar-media"
+          // The name beside it says who or what it is, as the brand's word above.
+          aria-hidden
           className="flex size-6 shrink-0 items-center justify-center transition-[scale] spring-seat group-active/row:spring-snap motion-safe:group-active/row:scale-92"
         >
           {media}
@@ -787,6 +802,12 @@ function RowContent({
       <span data-slot="sidebar-label" className={brand ? "sr-only" : rowLabel}>
         {children}
       </span>
+      {/* Out of the row's flow: it takes no gap and never pushes the detail aside. */}
+      {srSuffix ? (
+        <span data-slot="sidebar-sr-suffix" className="sr-only">
+          {` (${srSuffix})`}
+        </span>
+      ) : null}
       {detail !== undefined && (
         <span data-slot="sidebar-detail" className={rowDetail}>
           {detail}
@@ -796,7 +817,8 @@ function RowContent({
   );
 }
 
-export type SidebarItemProps = Omit<useRender.ComponentProps<"a">, "className"> &
+// A link's own `media` (the media query of what it leads to, a string) gives way to the row's.
+export type SidebarItemProps = Omit<useRender.ComponentProps<"a">, "className" | "media"> &
   RowParts & {
     className?: string;
     /** The page this entry leads to is the one being worked on. */
@@ -825,6 +847,7 @@ export function SidebarItem({
   iconMotion,
   media,
   detail,
+  srSuffix,
   current = false,
   sub,
   open = false,
@@ -854,7 +877,13 @@ export function SidebarItem({
     },
     className: cn(row, className),
     children: (
-      <RowContent icon={icon} iconMotion={iconMotion} media={media} detail={detail}>
+      <RowContent
+        icon={icon}
+        iconMotion={iconMotion}
+        media={media}
+        detail={detail}
+        srSuffix={srSuffix}
+      >
         {children}
       </RowContent>
     ),
@@ -1020,6 +1049,7 @@ export function SidebarMenu({
   icon,
   iconMotion,
   media,
+  srSuffix,
   items,
   current = false,
   open,
@@ -1045,7 +1075,13 @@ export function SidebarMenu({
     "data-current": current ? "" : undefined,
     className: cn(row, className),
     children: (
-      <RowContent icon={icon} iconMotion={iconMotion} media={media} detail={<AsideGlyph />}>
+      <RowContent
+        icon={icon}
+        iconMotion={iconMotion}
+        media={media}
+        detail={<AsideGlyph />}
+        srSuffix={srSuffix}
+      >
         {children}
       </RowContent>
     ),
@@ -1105,9 +1141,9 @@ export type SidebarButtonProps = Omit<useRender.ComponentProps<"button">, "class
      * workspace that is switched with a menu (Lanfermann's own, or a project's). The word
      * stands where the symbol and the name stood, from where the entries' symbols start, and
      * on the rail it gives its place to `mark`, the same crossfade. `children` stay the row's
-     * name: the word and the mark are not read, so assistive tech hears the name once (an
-     * `aria-label` may say more, „Arbeitsbereich: Lanfermann“), and the rail's tooltip shows
-     * it. `icon` and `media` are not shown then.
+     * name: the word and the mark are not read, so assistive tech hears the name once
+     * (`srSuffix` may say more after it, „Lanfermann (Arbeitsbereich)“), and the rail's tooltip
+     * shows it. `icon` and `media` are not shown then.
      */
     wordmark?: ReactNode;
     /**
@@ -1124,12 +1160,17 @@ export type SidebarButtonProps = Omit<useRender.ComponentProps<"button">, "class
  * (`<MenuTrigger render={<SidebarButton menu media={…}>…</SidebarButton>} />`). Not for the
  * list of places: those are `SidebarItem`s. With `wordmark` and `mark` it is the brand's row
  * of a workspace switcher, where a `SidebarBrand` would only lead home.
+ *
+ * It is named by what it shows, the name, with what it is after it for assistive tech alone
+ * (`srSuffix="Konto"`: „Dev Login (Konto)“), never by an `aria-label`: a label that leaves out
+ * the row's text fails voice control and axe's „label in name“.
  */
 export function SidebarButton({
   icon,
   iconMotion,
   media,
   detail,
+  srSuffix,
   menu = false,
   wordmark,
   mark,
@@ -1153,6 +1194,7 @@ export function SidebarButton({
           iconMotion={iconMotion}
           media={media}
           detail={menu ? <UnfoldGlyph /> : detail}
+          srSuffix={srSuffix}
           wordmark={brand ? wordmark : undefined}
         >
           {children}

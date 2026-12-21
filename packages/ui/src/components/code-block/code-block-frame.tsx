@@ -32,6 +32,11 @@ type CodeBlockFrameProps = CodeKeyOptions & {
   mark?: ReactNode;
   /** A shell one-liner without a title: one row, a prompt before the command. */
   prompt: boolean;
+  /**
+   * One line, no title and only the copy key: the same single row as a prompt's, without the
+   * prompt, so the key stands centred beside the line instead of in the top corner of a box.
+   */
+  oneLine?: boolean;
   /** The region's name when there is no title. The table's word without it. */
   label?: string;
   fold?: number;
@@ -58,6 +63,7 @@ export function CodeBlockFrame({
   icon,
   mark,
   prompt,
+  oneLine = false,
   label: labelProp,
   fold,
   foldLabel,
@@ -81,23 +87,26 @@ export function CodeBlockFrame({
     />
   );
 
-  if (prompt) {
+  if (prompt || oneLine) {
     return (
       <div
         data-slot="code-block"
         className={cn(codeRoot, "flex-row items-center pr-1.5", className)}
       >
-        <span
-          aria-hidden
-          data-slot="code-block-prompt"
-          className="pl-(--code-pad-x) text-fg-muted select-none"
-        >
-          $
-        </span>
+        {prompt && (
+          <span
+            aria-hidden
+            data-slot="code-block-prompt"
+            className="pl-(--code-pad-x) text-fg-muted select-none"
+          >
+            $
+          </span>
+        )}
         <CodeScroll
           label={label}
           codeRef={codeRef}
-          className="flex-1 [--code-pad-x:0.625rem]"
+          // After a prompt the line starts closer; alone it keeps the block's own inset.
+          className={cn("flex-1", prompt && "[--code-pad-x:0.625rem]")}
           preClassName="py-[0.5625rem]"
         >
           {children}

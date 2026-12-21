@@ -873,6 +873,147 @@ export const BrandMenuNames: Story = {
 };
 
 /**
+ * The workspace's switcher and the person's row of an app, each named by what it shows and a
+ * word after it for assistive tech alone (`srSuffix`): „NeatPass (Arbeitsbereich)“, „Dev Login
+ * (Konto)“. Their avatars are not read.
+ */
+function NamedTriggers(props: Partial<SidebarProps>) {
+  return (
+    <Sidebar aria-label="Hauptnavigation" {...props}>
+      <SidebarHeader>
+        <Menu>
+          <MenuTrigger
+            render={
+              <SidebarButton
+                menu
+                media={<Avatar size="sm" shape="square" name="NeatPass" />}
+                srSuffix="Arbeitsbereich"
+                className="font-medium text-fg"
+              />
+            }
+          >
+            NeatPass
+          </MenuTrigger>
+          <MenuContent side="bottom" align="start" className="min-w-56">
+            <MenuRadioGroup defaultValue="neatpass">
+              <MenuRadioItem value="lanfermann">Lanfermann</MenuRadioItem>
+              <MenuRadioItem value="neatpass">NeatPass</MenuRadioItem>
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarItem icon={Home01Icon} href="#uebersicht" current>
+            {pages.uebersicht}
+          </SidebarItem>
+          <SidebarItem icon={InboxIcon} href="#posteingang" detail="3">
+            {pages.posteingang}
+          </SidebarItem>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <Menu>
+          <MenuTrigger
+            render={
+              <SidebarButton menu media={<Avatar size="sm" name="Dev Login" />} srSuffix="Konto" />
+            }
+          >
+            Dev Login
+          </MenuTrigger>
+          <MenuContent side="top" className="min-w-56">
+            <MenuItem>
+              <Icon icon={Logout01Icon} size={16} className="text-fg-muted" />
+              Abmelden
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
+
+/**
+ * axe's check that a control's name holds its visible text („label in name“) is still
+ * experimental and off by default; these stories turn it on. A story's `rules` replace the
+ * preview's, so its two entries are repeated here.
+ */
+const labelInName = {
+  a11y: {
+    config: {
+      rules: [
+        {
+          id: "aria-hidden-focus",
+          selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+        },
+        {
+          id: "aria-command-name",
+          selector:
+            '[role="link"]:not([data-base-ui-focus-guard]), [role="button"]:not([data-base-ui-focus-guard]), [role="menuitem"]:not([data-base-ui-focus-guard])',
+        },
+        { id: "label-content-name-mismatch", enabled: true },
+      ],
+    },
+  },
+};
+
+/** The two names, as assistive tech computes them: the text first, the word after it. */
+const triggerNames = ["NeatPass (Arbeitsbereich)", "Dev Login (Konto)"] as const;
+
+/**
+ * As a test: the workspace's switcher and the person's row are named „NeatPass
+ * (Arbeitsbereich)“ and „Dev Login (Konto)“, by their text and not by an `aria-label`, and the
+ * initials on their avatars are seen but not read.
+ */
+export const TriggerNames: Story = {
+  parameters: { visual: shell, ...labelInName },
+  render: (args) => (
+    <AppShell>
+      <NamedTriggers {...args} />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas }) => {
+    for (const name of triggerNames) {
+      const trigger = canvas.getByRole("button", { name });
+      await expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+      await expect(trigger).not.toHaveAttribute("aria-label");
+    }
+    await expect(canvas.getByText("DL")).toBeVisible();
+    await expect(canvas.getByText("N")).toBeVisible();
+    await expect(canvas.getByText("(Konto)", { exact: false })).toHaveClass("sr-only");
+  },
+};
+
+/**
+ * On the rail, as a test: the two keep their names, and each one's tooltip shows the name alone,
+ * without the word that only assistive tech hears.
+ */
+export const TriggerNamesRail: Story = {
+  parameters: { visual: shell, ...labelInName },
+  render: (args) => (
+    <AppShell defaultSidebarOpen={false}>
+      <NamedTriggers {...args} />
+      <Page />
+    </AppShell>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const named = () => document.querySelector('[data-slot="tooltip-content"]');
+    // The keyboard first, so a focus shows the tooltip as it does for a reader who tabs.
+    await userEvent.tab();
+    for (const [name, shown] of [
+      [triggerNames[0], "NeatPass"],
+      [triggerNames[1], "Dev Login"],
+    ] as const) {
+      const trigger = canvas.getByRole("button", { name });
+      await expect(trigger).not.toHaveAttribute("aria-label");
+      trigger.focus();
+      await waitFor(() => expect(named()?.textContent).toBe(shown), { timeout: 3000 });
+    }
+  },
+};
+
+/**
  * A sidebar that is shown rather than used: on a design page, beside the app's own. `inline`
  * leaves the shell around it alone, so collapsing the real sidebar does not collapse the
  * specimen, and it is as tall as its place. `collapsed` shows the rail of the same specimen.
