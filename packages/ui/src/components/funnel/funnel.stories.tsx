@@ -402,7 +402,8 @@ const neatPassMotion = [{ name: "period", click: '[data-step="period"]' }];
 /**
  * NeatPass's two doors, its website and the App Store's own search, join at the downloads. Each
  * door keeps its own rates; the downloads behind them count both, their bar cut into the two
- * parts. The layout is still to be picked (`layout`): switch it here, or see both below.
+ * parts. `split` is the layout by default; `columns` is the other (`layout`): switch it here,
+ * or see both below.
  */
 export const NeatPass: StoryObj<{ layout: "split" | "columns" }> = {
   name: "NeatPass",

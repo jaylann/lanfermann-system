@@ -49,7 +49,7 @@ export type FunnelDoorsProps = Omit<ComponentProps<"div">, "children"> & {
    */
   data: readonly FunnelStep[];
   /**
-   * How the doors stand. Both are offered until Justin picks one (DESIGN.md, „Funnel“).
+   * How the doors stand. Use `split` unless the doors are long and of about the same length.
    * - `split` (the default): one funnel whose head splits. The doors' steps stand one after the
    *   other in the funnel's own columns, so every count and rate lines up, and a rail beside
    *   each door runs down to where they join.

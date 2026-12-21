@@ -817,11 +817,13 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   is narrower than 32rem (a container query). `FunnelDoors` joins several doors into one flow:
   each door keeps its own rates, the joined flow's first step counts all of them, its bar cut
   by a 2px gap where each door's part ends, with „davon 410 Website · 1.310 App Store“ under
-  it. Two layouts, awaiting Justin's pick (Claude recommends `split`, the default): `split`, one
-  funnel whose rows share one grid with a rail per door that joins the first beside the joined
-  flow, and `columns`, the doors as funnels side by side over the joined flow, stacked under
-  42rem. The default words („kein Anteil vom Schritt davor“, „Schwächster Schritt“, „Eingang“,
-  „Gemeinsam“, „davon“) await his wording (Claude, 2026-12-21, #410).
+  it. Two layouts: `split`, the default, one funnel whose rows share one grid with a rail per
+  door that joins the first beside the joined flow; `columns` stays as the other, the doors as
+  funnels side by side over the joined flow, stacked under 42rem. After a step without a rate
+  the bars start again at full length, chosen over one scale per door, where every bar after a
+  site's search clicks was a sliver. A mark is amber (`warning`) or, for a step that broke, red
+  (`danger`). The words stay: „kein Anteil vom Schritt davor“, „Schwächster Schritt“,
+  „Eingang“, „Gemeinsam“, „davon“ (Justin, 2026-12-21, #410).
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
