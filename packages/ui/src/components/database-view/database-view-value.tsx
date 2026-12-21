@@ -9,6 +9,8 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatNumber, formatPercent } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
+import { momentOf } from "./calendar/calendar-time";
+import { clockTime } from "./calendar/calendar-words";
 import { isEmpty, optionById, personById, valuesOf } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseValue } from "./types";
@@ -56,6 +58,18 @@ export function formatValueNumber(
     default:
       return formatNumber(value, { locale });
   }
+}
+
+/**
+ * A date value as it is written: the day („4. Dez. 2026“), and after a comma its time of day
+ * where it carries one („4. Dez. 2026, 09:30“). What is no date is written as the page's
+ * formatter reads it.
+ */
+export function formatDateValue(value: string, locale: string): string {
+  const moment = momentOf(value);
+  if (!moment) return formatDate(value, { locale });
+  const day = formatDate(moment.day, { locale });
+  return moment.time === null ? day : `${day}, ${clockTime(moment.time, locale)}`;
 }
 
 /** Whether a value draws anything at all: an unticked box and an empty one draw nothing. */
@@ -156,7 +170,7 @@ export function DatabaseViewValue({
     case "date":
       return shell(
         <span className="truncate text-sm text-fg-body tabular-nums">
-          {formatDate(String(value), { locale: tag })}
+          {formatDateValue(String(value), tag)}
         </span>,
       );
     case "number":

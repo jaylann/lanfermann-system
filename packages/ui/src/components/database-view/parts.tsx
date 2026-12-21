@@ -298,7 +298,7 @@ export function useViewSelection({
   across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
   beside?: (boxes: readonly ItemBox[], from: string, direction: "left" | "right") => string | null;
 }) {
-  const { selected, setSelected, open } = useDatabaseView("useViewSelection");
+  const { selected, setSelected, open, opensOnClick } = useDatabaseView("useViewSelection");
   const coarse = useMediaQuery("(pointer: coarse)");
   const chosenKeys = useMemo(
     () => keys.filter((key) => selected.has(itemOfPlace(key))),
@@ -312,6 +312,7 @@ export function useViewSelection({
     across,
     beside,
     onOpen: open ? (key) => open(itemOfPlace(key)) : undefined,
-    openOnClick: coarse && open !== null,
+    // A tap opens on a touch screen; with a mouse a click does where the page asks for it.
+    openOnClick: (coarse || opensOnClick) && open !== null,
   });
 }

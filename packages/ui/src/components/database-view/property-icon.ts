@@ -57,7 +57,8 @@ export const viewIcons: Record<DatabaseViewType, IconSvgElement> = {
   list: LeftToRightListBulletIcon,
   board: KanbanIcon,
   table: TableIcon,
+  calendar: Calendar03Icon,
 };
 
 /** The layouts in the order they are offered: in „Darstellung“ and in the new-view form. */
-export const viewLayouts: readonly DatabaseViewType[] = ["list", "board", "table"];
+export const viewLayouts: readonly DatabaseViewType[] = ["list", "board", "table", "calendar"];

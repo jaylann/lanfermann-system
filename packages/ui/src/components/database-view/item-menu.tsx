@@ -87,13 +87,15 @@ export type ItemMenuEntriesProps = {
   id: string;
   /** Begins changing the record's title in place. */
   onRename: () => void;
+  /** Entries of the layout's own, after the view's and before „Löschen“: a calendar's move. */
+  children?: ReactNode;
 };
 
 /**
  * The rows of a record's menu: first the page's (its row actions, then `itemMenu`), then the
  * view's own: open, rename, its group, duplicate, delete.
  */
-export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
+export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps) {
   const { open, groupProperty, items, look, commit, can, rowActions, itemMenu } =
     useDatabaseView("ItemMenu");
   const { messages } = useLocale();
@@ -182,9 +184,10 @@ export function ItemMenuEntries({ id, onRename }: ItemMenuEntriesProps) {
           {words.duplicate}
         </MenuItem>
       )}
+      {children}
       {can.delete && (
         <>
-          {(fromPage || ownAbove) && <MenuSeparator />}
+          {(fromPage || ownAbove || holdsEntries(children)) && <MenuSeparator />}
           <MenuItem remove onClick={actions.remove}>
             {words.delete}
           </MenuItem>

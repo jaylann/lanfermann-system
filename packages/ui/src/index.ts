@@ -243,6 +243,10 @@ export {
 } from "./components/cta/cta";
 export { CursorPager, type CursorPagerProps } from "./components/cursor-pager/cursor-pager";
 export {
+  type DatabaseCalendarEntryContext,
+  type DatabaseCalendarRoom,
+} from "./components/database-view/calendar/calendar-scope";
+export {
   DatabaseView,
   type DatabaseViewProps,
   useDatabaseView,
@@ -251,6 +255,14 @@ export {
   DatabaseViewBoard,
   type DatabaseViewBoardProps,
 } from "./components/database-view/database-view-board";
+export {
+  DatabaseViewCalendar,
+  type DatabaseViewCalendarProps,
+} from "./components/database-view/database-view-calendar";
+export {
+  DatabaseViewCalendarNav,
+  type DatabaseViewCalendarNavProps,
+} from "./components/database-view/database-view-calendar-nav";
 export {
   DatabaseViewContent,
   type DatabaseViewContentProps,
@@ -308,6 +320,8 @@ export {
   reflects as reflectsDatabaseChange,
 } from "./components/database-view/model";
 export {
+  type DatabaseCalendarConfig,
+  type DatabaseCalendarSpan,
   type DatabaseChange,
   type DatabaseCheckboxProperty,
   type DatabaseChoiceProperty,

@@ -277,15 +277,15 @@ export const AddView: Story = {
     });
     await step("a board asks what its columns are made of", async () => {
       await expect(within(form).queryByRole("combobox", { name: "Gruppieren nach" })).toBeNull();
-      await userEvent.click(within(form).getByRole("button", { name: "Board" }));
+      await userEvent.click(within(form).getByRole("combobox", { name: "Darstellung" }));
+      await userEvent.click(await body().findByRole("option", { name: "Board" }));
       const group = await within(form).findByRole("combobox", { name: "Gruppieren nach" });
       await userEvent.click(group);
       await userEvent.click(await body().findByRole("option", { name: "Schwere" }));
       await waitFor(() => expect(group).toHaveTextContent("Schwere"));
     });
-    await step("Enter makes it, and it is shown", async () => {
-      await userEvent.click(within(form).getByRole("button", { name: "Board" }));
-      await userEvent.keyboard("{Enter}");
+    await step("„Anlegen“ makes it, and it is shown", async () => {
+      await userEvent.click(within(form).getByRole("button", { name: "Anlegen" }));
       await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
       const segment = canvas.getByRole("button", { name: "Kritische Berichte" });
       await expect(segment).toHaveAttribute("aria-pressed", "true");
@@ -318,21 +318,24 @@ export const AddView: Story = {
 export const AddTable: Story = {
   render: () => <Demo />,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
-    await step("the form offers the three layouts", async () => {
+    await step("the form offers the layouts in a select", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Neue Ansicht" }));
       const form = await body().findByRole("dialog", { name: "Neue Ansicht" });
       await waitFor(() =>
         expect(within(form).getByRole("textbox", { name: "Name" })).toHaveFocus(),
       );
       await userEvent.keyboard("Tabelle der Berichte");
-      for (const name of ["Liste", "Board", "Tabelle"]) {
-        await expect(within(form).getByRole("button", { name })).toBeVisible();
+      await userEvent.click(within(form).getByRole("combobox", { name: "Darstellung" }));
+      for (const name of ["Liste", "Board", "Tabelle", "Kalender"]) {
+        // In the list as it opens; it fades in, so it is not asked whether it shows yet.
+        await expect(await body().findByRole("option", { name })).toBeInTheDocument();
       }
-      await userEvent.click(within(form).getByRole("button", { name: "Tabelle" }));
+      await userEvent.click(body().getByRole("option", { name: "Tabelle" }));
       await expect(within(form).queryByRole("combobox", { name: "Gruppieren nach" })).toBeNull();
     });
-    await step("Enter makes it, and the table is shown", async () => {
-      await userEvent.keyboard("{Enter}");
+    await step("„Anlegen“ makes it, and the table is shown", async () => {
+      const form = body().getByRole("dialog", { name: "Neue Ansicht" });
+      await userEvent.click(within(form).getByRole("button", { name: "Anlegen" }));
       await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
       await expect(canvas.getByRole("button", { name: "Tabelle der Berichte" })).toHaveAttribute(
         "aria-pressed",

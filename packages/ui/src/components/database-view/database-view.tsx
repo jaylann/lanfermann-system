@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,9 +12,11 @@ import {
 } from "react";
 
 import { usePlatform } from "@/components/shortcut/shortcut";
+import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { daysInSight, isDay, monthFrom, monthWeeks, weekFrom } from "./calendar/calendar-time";
 import {
   allAbilities,
   type DatabaseDraft,
@@ -97,6 +100,15 @@ export type DatabaseViewProps = Omit<
    * its own page. Enter, a double click, „Öffnen“ in its menu, and a tap on a touch screen.
    */
   onOpen?: (id: string) => void;
+  /**
+   * What a plain click on a record does with a mouse. `doubleClick` (the default): one click
+   * chooses it, as a file manager does, and a double click or Enter opens it. `click`: one click
+   * opens it (`onOpen`: a dialog, its page, whatever the page does there), and choosing is left
+   * to a click with Cmd, Ctrl or Shift held and to the record's mark. For records that are
+   * looked at far more often than they are chosen: the entries of a calendar. A touch screen
+   * opens on a tap either way; without `onOpen` a click always chooses.
+   */
+  openOn?: "doubleClick" | "click";
   /** The records are on their way: the views show their shapes. */
   loading?: boolean;
   /** Values every new record starts with, beside its group's. */
@@ -134,6 +146,37 @@ export type DatabaseViewProps = Omit<
    * (`DatabaseRowAction.onAction`).
    */
   rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
+  /**
+   * For a calendar view: the day whose month, week or day is shown, as an ISO day
+   * (`"2026-12-21"`), where the page keeps it (with `onCalendarDateChange`), in its address for
+   * one. Today unless given. The span and the date property are the view's (`calendar` in its
+   * `DatabaseViewConfig`) and reach the page with the views (`onViewsChange`). It is a day in
+   * sight, not the period's first: a week that two fingers moved by two days shows Wednesday
+   * to Tuesday, and which day it starts on is the view's to keep.
+   */
+  calendarDate?: string;
+  /** The day a calendar shows at first, where the view keeps it. Today unless given. */
+  defaultCalendarDate?: string;
+  onCalendarDateChange?: (day: string) => void;
+  /**
+   * Called with the first and the last day a calendar draws, once it stands and whenever they
+   * change (another period, another span): the window a page loads its records for. A month
+   * is the rows of weeks its box has in sight, which a scroll moves week by week (so they may
+   * be the end of one month and the start of the next); a week is the seven days in sight,
+   * from whichever weekday they start on, and changes with every day two fingers move it.
+   */
+  onCalendarRangeChange?: (from: string, to: string) => void;
+  /**
+   * The day that counts as today, as an ISO day. The reader's unless given: pass it where the
+   * calendar is drawn on a server, or its first paint has no today and shows no period.
+   */
+  today?: string;
+  /**
+   * The time it is, as a moment on the records' clock (`"2026-12-21T10:40"`): where a calendar's
+   * line of now stands. The reader's clock unless given; a page whose records live in another
+   * zone than its readers gives its own and keeps it going.
+   */
+  now?: string;
   /** The toolbar, the views, the bar of what is chosen. */
   children: ReactNode;
 };
@@ -202,6 +245,7 @@ export function DatabaseView({
   defaultQuery = "",
   onQueryChange,
   onOpen,
+  openOn = "doubleClick",
   loading = false,
   newItemValues,
   createId,
@@ -209,6 +253,12 @@ export function DatabaseView({
   can: canProp,
   itemMenu,
   rowActions,
+  calendarDate,
+  defaultCalendarDate,
+  onCalendarDateChange,
+  onCalendarRangeChange,
+  today: todayProp,
+  now,
   className,
   onKeyDown,
   children,
@@ -368,9 +418,13 @@ export function DatabaseView({
       index: number,
       copied?: DatabaseItem["values"],
       titleLang?: string,
+      extra?: DatabaseItem["values"],
     ) => {
       const id = createId?.() ?? randomId();
-      const values = copied ? { ...copied } : valuesForNew(properties, view, group, newItemValues);
+      const values = {
+        ...(copied ?? valuesForNew(properties, view, group, newItemValues)),
+        ...extra,
+      };
       const item: DatabaseItem = { id, title, values };
       if (titleLang !== undefined) item.titleLang = titleLang;
       commit({ type: "create", item, place: placeAt(sectionIds, index) });
@@ -457,6 +511,59 @@ export function DatabaseView({
     [c, r, d, x, o, v, keepsViews],
   );
 
+  // A calendar's day: the page's, the view's own, or today once the reader's day is known.
+  const today = useToday(todayProp);
+  const [ownDate, setOwnDate] = useState(defaultCalendarDate);
+  const shownDay = calendarDate ?? ownDate ?? today;
+  const span = view.type === "calendar" ? (view.calendar?.span ?? "month") : null;
+  // The first day in sight where a gesture set it: the day two fingers moved a week to, the
+  // row a month was scrolled to. It is the view's own, not the page's: the page keeps a day
+  // that is in sight, and another span starts anew.
+  const [sightFirst, setSightFirst] = useState<string | null>(null);
+  const [sightSpan, setSightSpan] = useState(span);
+  if (sightSpan !== span) {
+    setSightSpan(span);
+    setSightFirst(null);
+  }
+  // How many rows of weeks a month's box holds, once it has measured them.
+  const [monthRows, setMonthRows] = useState<number | null>(null);
+  const setCalendarDate = useCallback(
+    (day: string, first?: string) => {
+      if (calendarDate === undefined) setOwnDate(day);
+      if (first !== undefined) setSightFirst(first);
+      setDraft(null);
+      onCalendarDateChange?.(day);
+    },
+    [calendarDate, onCalendarDateChange],
+  );
+  const calendar = useMemo(() => {
+    const date = isDay(shownDay) ? shownDay : "";
+    const month = span === "month";
+    const weeks = !month ? 1 : (monthRows ?? (date === "" ? 5 : monthWeeks(date).length));
+    const first =
+      date === "" ? "" : month ? monthFrom(date, weeks, sightFirst) : weekFrom(date, sightFirst);
+    return { date, first, weeks, setDate: setCalendarDate, setWeeks: setMonthRows, today, now };
+  }, [shownDay, span, monthRows, sightFirst, setCalendarDate, today, now]);
+  // The days in sight, told to the page once they are known and whenever they change.
+  const sight =
+    span && calendar.date !== ""
+      ? daysInSight(
+          span,
+          calendar.date,
+          calendar.first,
+          span === "month" ? calendar.weeks : undefined,
+        )
+      : null;
+  const sightKey = sight ? `${sight.from}\n${sight.to}` : "";
+  const onRange = useRef(onCalendarRangeChange);
+  useLayoutEffect(() => {
+    onRange.current = onCalendarRangeChange;
+  });
+  useEffect(() => {
+    const [from, to] = sightKey.split("\n");
+    if (from && to) onRange.current?.(from, to);
+  }, [sightKey]);
+
   const marksUnread = useMemo(() => items.some((item) => item.unread !== undefined), [items]);
   const rowActionsOf = rowActions ?? noActions;
 
@@ -482,6 +589,7 @@ export function DatabaseView({
       commit,
       create,
       open: onOpen ?? null,
+      opensOnClick: openOn === "click",
       editing,
       setEditing,
       draft,
@@ -493,6 +601,7 @@ export function DatabaseView({
       marksUnread,
       rowActions: rowActionsOf,
       itemMenu: itemMenu ?? null,
+      calendar,
     }),
     [
       label,
@@ -515,6 +624,7 @@ export function DatabaseView({
       commit,
       create,
       onOpen,
+      openOn,
       editing,
       draft,
       announce,
@@ -524,6 +634,7 @@ export function DatabaseView({
       marksUnread,
       rowActionsOf,
       itemMenu,
+      calendar,
     ],
   );
 
