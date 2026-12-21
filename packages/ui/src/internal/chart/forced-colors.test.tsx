@@ -10,6 +10,7 @@ import { BarChart } from "@/components/bar-chart/bar-chart";
 import { BarList } from "@/components/bar-list/bar-list";
 import { Dumbbell } from "@/components/dumbbell/dumbbell";
 import { Funnel } from "@/components/funnel/funnel";
+import { FunnelDoors } from "@/components/funnel/funnel-doors";
 import { HeatGrid } from "@/components/heat-grid/heat-grid";
 import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { Heatmap } from "@/components/heatmap/heatmap";
@@ -172,6 +173,8 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:bg-[GrayText]": ["background-color: GrayText"],
   "forced-colors:bg-[Highlight]": ["background-color: Highlight"],
   "forced-colors:bg-transparent": ["background-color: transparent"],
+  // An icon among the marks (a funnel's marked step): it takes the text's forced colour.
+  "forced-colors:text-inherit!": ["color: inherit !important"],
   "forced-colors:forced-color-adjust-none": ["forced-color-adjust: none"],
   "forced-colors:outline": [OUTLINE],
   "forced-colors:-outline-offset-1": [INSIDE],
@@ -374,6 +377,27 @@ const sources: [name: string, draw: ReactNode][] = [
   ["a Tracker", <Tracker key="tracker" label="Verfügbarkeit" data={days} />],
   ["a Funnel", <Funnel key="funnel" aria-label="Angebote" data={steps} />],
   ["a Funnel in Indigo", <Funnel key="indigo" aria-label="Angebote" data={steps} tone="accent" />],
+  [
+    "a Funnel with a marked step",
+    <Funnel
+      key="marked"
+      aria-label="Angebote"
+      data={steps}
+      mark={{ step: steps[1]?.name ?? "" }}
+    />,
+  ],
+  [
+    "FunnelDoors",
+    <FunnelDoors
+      key="doors"
+      aria-label="Angebote"
+      doors={[
+        { name: "Website", data: steps },
+        { name: "App Store", data: steps },
+      ]}
+      data={steps}
+    />,
+  ],
   ...tones.map((tone): [string, ReactNode] => [
     `a Meter in its ${tone} tone`,
     <Meter key={tone} value={24} tone={tone} aria-label="Speicher" />,
