@@ -119,9 +119,7 @@ export const Quotes: Story = {
                 <TableHead>Kunde</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead numeric>Betrag</TableHead>
-                <TableHead>
-                  <span className="sr-only">Aktionen</span>
-                </TableHead>
+                <TableHead hideLabel>Aktionen</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

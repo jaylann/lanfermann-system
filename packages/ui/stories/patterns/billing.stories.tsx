@@ -183,8 +183,8 @@ function Board() {
               <TableHead className="max-sm:hidden">Datum</TableHead>
               <TableHead className="max-sm:hidden">Stand</TableHead>
               <TableHead numeric>Betrag</TableHead>
-              <TableHead className="w-0">
-                <span className="sr-only">Herunterladen</span>
+              <TableHead hideLabel className="w-0">
+                Herunterladen
               </TableHead>
             </TableRow>
           </TableHeader>
