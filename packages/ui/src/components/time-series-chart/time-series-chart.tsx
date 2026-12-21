@@ -71,6 +71,15 @@ export type TimeSeriesChartSeries<Row> = {
    * gap on either side, or the only one, is drawn as a small disc, since no line reaches it.
    */
   key: keyof Row & string;
+  /**
+   * The field of a row that says the moment is known and has no value to draw: a rate on a day
+   * nothing happened that it could be a rate of. Where it is true and the value is missing, the
+   * row keeps its place (a marker on that day stands on it), the line runs on from the point
+   * before to the point after, and the readout, the table and the keys say the chart's
+   * `words.quiet` there instead of a value. A missing value without it stays a gap, which
+   * breaks the line: a day the source never held.
+   */
+  quiet?: keyof Row & string;
   /** Its name, in the legend, the readout and the table. */
   label: string;
   /**
@@ -151,6 +160,12 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /** `smooth` bends through the points without overshooting them; `linear` joins them straight. */
   curve?: Curve;
   /**
+   * How the line looks where it runs over moments without a value (a series' `quiet`): `line`,
+   * as everywhere else, or `faint`, at less than half its strength, since nothing was measured
+   * there.
+   */
+  bridge?: "line" | "faint";
+  /**
    * The colour of a single series. `neutral`, the text colour, measures (as a `Meter` does);
    * `accent` is Indigo, for the one chart a view is about. Several series take the series
    * colours in their fixed order; a series that names its own `color` wears that instead.
@@ -219,14 +234,22 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
-   * head of the table's first column (`time`) and what the markers are called in the table and
-   * when the keyboard reaches them (`markers`). Each one left out is the provider's.
+   * head of the table's first column (`time`), what the markers are called in the table and
+   * when the keyboard reaches them (`markers`), and what stands for a value at a moment that has
+   * none (`quiet`, for a series that names such moments: „Nichts zu messen“). Each one left out
+   * is the provider's.
    */
   words?: Partial<TimeSeriesChartWords>;
 };
 
 /** The words a `TimeSeriesChart` says on its own (`words`). */
-export type TimeSeriesChartWords = { chart: string; hint: string; time: string; markers: string };
+export type TimeSeriesChartWords = {
+  chart: string;
+  hint: string;
+  time: string;
+  markers: string;
+  quiet: string;
+};
 
 type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
 
@@ -257,6 +280,26 @@ const value = (row: unknown, key: string): number | null => {
   return Number.isFinite(number) ? number : null;
 };
 
+/** Whether a row is known without a value for this series: bridged by its line, not a gap. */
+const quietAt = (row: unknown, entry: { key: string; quiet?: string }): boolean =>
+  entry.quiet !== undefined &&
+  Boolean((row as Record<string, unknown>)[entry.quiet]) &&
+  value(row, entry.key) === null;
+
+/**
+ * The stretches a line bridges, as shares of the width: from the point before a run of quiet
+ * rows to the point after it. A run at either end of the line, or beside a gap, has no line
+ * over it.
+ */
+function bridges(points: readonly MaybePoint[], rowOf: readonly number[]): [number, number][] {
+  const spans: [number, number][] = [];
+  points.forEach((point, index) => {
+    const next = points[index + 1];
+    if (point && next && rowOf[index + 1]! - rowOf[index]! > 1) spans.push([point.x, next.x]);
+  });
+  return spans;
+}
+
 /**
  * Values over time: revenue by day, requests by hour, sign-ups by month. A line per series,
  * a crosshair that finds the nearest moment wherever the pointer is in the plot, and one readout
@@ -284,6 +327,7 @@ export function TimeSeriesChart<Row>({
   crosshair = "line",
   drawIn = true,
   curve = "smooth",
+  bridge = "line",
   tone = "neutral",
   format,
   integer = writesWhole(format),
@@ -312,6 +356,7 @@ export function TimeSeriesChart<Row>({
     hint: messages.charts.hintValues,
     time: messages.charts.time,
     markers: messages.charts.markers,
+    quiet: messages.charts.quiet,
     ...wordsProp,
   };
   // An id that may stand in `url(#…)`.
@@ -384,25 +429,36 @@ export function TimeSeriesChart<Row>({
   const axisLabel = numbers.axisFor(axis.ticks);
   const base = 1 - Math.min(1, Math.max(0, up(0)));
 
-  const shapes = useMemo<Shape[]>(
-    () =>
-      drawn.map((entry) => ({
-        key: entry.key,
-        curve,
-        base,
-        points: rows.map(({ row }, index): MaybePoint => {
-          const number = value(row, entry.key);
-          return number === null ? null : { x: xs[index]!, y: 1 - up(number) };
-        }),
-      })),
+  // A quiet row is no point of its series' line and no gap in it: left out, the line runs from
+  // the point before to the point after, each at its own moment. `rowsOf` says which row each
+  // point of a shape stands for, since the two no longer count alike.
+  const { shapes, rowsOf } = useMemo(() => {
+    const shapes: Shape[] = [];
+    const rowsOf: number[][] = [];
+    for (const entry of drawn) {
+      const points: MaybePoint[] = [];
+      const rowOf: number[] = [];
+      rows.forEach(({ row }, index) => {
+        if (quietAt(row, entry)) return;
+        const number = value(row, entry.key);
+        points.push(number === null ? null : { x: xs[index]!, y: 1 - up(number) });
+        rowOf.push(index);
+      });
+      shapes.push({ key: entry.key, curve, base, points });
+      rowsOf.push(rowOf);
+    }
+    return { shapes, rowsOf };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, xs, series, hidden, axis, curve],
-  );
+  }, [rows, xs, series, hidden, axis, curve]);
   useMorph(svg, shapes);
   // The points no line reaches (the one month with a figure, a value between two gaps): each is
   // drawn as a disc of its own, as a line would show it only as wide as itself.
   const lone = drawn.flatMap((entry, order) =>
-    lonePoints(shapes[order]?.points ?? []).map(({ index, point }) => ({ entry, index, point })),
+    lonePoints(shapes[order]?.points ?? []).map(({ index, point }) => ({
+      entry,
+      index: rowsOf[order]![index]!,
+      point,
+    })),
   );
   const isLone = (entry: TimeSeriesChartSeries<Row>, index: number) =>
     lone.some((dot) => dot.entry === entry && dot.index === index);
@@ -428,16 +484,24 @@ export function TimeSeriesChart<Row>({
   const activeIndex = active?.shown ? active.index : null;
 
   const readoutRows = (index: number): ReadoutRow[] =>
-    shown
-      .filter((entry) => value(rows[index]!.row, entry.key) !== null)
-      .map((entry) => ({
-        key: entry.key,
-        color: colorOf(entry),
-        mark: "line",
-        value: numbers.value(value(rows[index]!.row, entry.key)!),
-        label: entry.label,
-        forced: inkOf(entry),
-      }));
+    shown.flatMap((entry): ReadoutRow[] => {
+      const { row } = rows[index]!;
+      const number = value(row, entry.key);
+      const quiet = quietAt(row, entry);
+      // A gap says nothing; a moment known without a value says so, in the caller's words.
+      if (number === null && !quiet) return [];
+      return [
+        {
+          key: entry.key,
+          color: colorOf(entry),
+          mark: "line",
+          value: number === null ? words.quiet : numbers.value(number),
+          quiet,
+          label: entry.label,
+          forced: inkOf(entry),
+        },
+      ];
+    });
   const readoutNotes = (index: number): ReadoutNote[] =>
     places.at(index).map((marker) => ({
       key: String(marker.key),
@@ -447,7 +511,8 @@ export function TimeSeriesChart<Row>({
     }));
   const sentence = (index: number) => {
     const values = readoutRows(index)
-      .map((row) => `${row.label} ${row.value}`)
+      // „Klickrate: Nichts zu messen“: words in the place of a value are set off from the name.
+      .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
     const marked = places.at(index).map((marker) => marker.label);
     return `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${values}${
@@ -692,6 +757,8 @@ export function TimeSeriesChart<Row>({
                     : splitAt(entry.incomplete, times, interval, xs);
                 // By its place, not its key, which may hold a space or a bracket.
                 const run = `${id}-${order}`;
+                // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
+                const spans = bridge === "faint" ? bridges(shape.points, rowsOf[order] ?? []) : [];
                 const line = {
                   "data-series": entry.key,
                   "data-shape": "line",
@@ -757,20 +824,61 @@ export function TimeSeriesChart<Row>({
                         </clipPath>
                       </defs>
                     )}
-                    <path
-                      {...line}
-                      d={morphless(shape, "line")}
-                      clipPath={split !== null ? `url(#${run}-done)` : undefined}
-                      style={{ stroke: color }}
-                    />
-                    {split !== null && (
-                      <path
-                        {...line}
-                        d={morphless(shape, "line")}
-                        strokeDasharray="1 5"
-                        clipPath={`url(#${run}-open)`}
-                        style={{ stroke: color }}
-                      />
+                    {spans.length > 0 && (
+                      <defs>
+                        {/* The line as measured: everything but the bridged stretches. */}
+                        <clipPath id={`${run}-measured`}>
+                          {[-1, ...spans.map(([, to]) => to)].map((from, index) => {
+                            const to = spans[index]?.[0] ?? 2;
+                            return (
+                              <rect
+                                key={from}
+                                x={from * SIZE}
+                                y={-SIZE}
+                                width={(to - from) * SIZE}
+                                height={3 * SIZE}
+                              />
+                            );
+                          })}
+                        </clipPath>
+                        <clipPath id={`${run}-bridged`}>
+                          {spans.map(([from, to]) => (
+                            <rect
+                              key={from}
+                              x={from * SIZE}
+                              y={-SIZE}
+                              width={(to - from) * SIZE}
+                              height={3 * SIZE}
+                            />
+                          ))}
+                        </clipPath>
+                      </defs>
+                    )}
+                    {(spans.length > 0 ? (["measured", "bridged"] as const) : [null]).map(
+                      (part) => (
+                        <g
+                          key={part ?? "whole"}
+                          data-bridge={part === "bridged" ? "" : undefined}
+                          clipPath={part ? `url(#${run}-${part})` : undefined}
+                          className={part === "bridged" ? "opacity-40" : undefined}
+                        >
+                          <path
+                            {...line}
+                            d={morphless(shape, "line")}
+                            clipPath={split !== null ? `url(#${run}-done)` : undefined}
+                            style={{ stroke: color }}
+                          />
+                          {split !== null && (
+                            <path
+                              {...line}
+                              d={morphless(shape, "line")}
+                              strokeDasharray="1 5"
+                              clipPath={`url(#${run}-open)`}
+                              style={{ stroke: color }}
+                            />
+                          )}
+                        </g>
+                      ),
                     )}
                   </g>
                 );
@@ -996,7 +1104,15 @@ export function TimeSeriesChart<Row>({
                   </th>
                   {series.map((entry) => {
                     const number = value(row, entry.key);
-                    return <td key={entry.key}>{number === null ? "–" : numbers.value(number)}</td>;
+                    return (
+                      <td key={entry.key}>
+                        {number !== null
+                          ? numbers.value(number)
+                          : quietAt(row, entry)
+                            ? words.quiet
+                            : "–"}
+                      </td>
+                    );
                   })}
                   {flagged && (
                     <td>

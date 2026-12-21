@@ -12,6 +12,7 @@ import { share } from "@/internal/chart/scale";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
 import {
+  clickRateDays,
   costDays,
   firstRevenueMonths,
   ratingWeeks,
@@ -915,6 +916,115 @@ function linksFollowed(element: Element): string[] {
   });
   return followed;
 }
+
+const clickRate = clickRateDays();
+const rate = { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+/** The day the newsletter's new subject line went out: a day nobody opened it yet. */
+const subjectLine = { at: clickRate[12]!.tag, label: "Neue Betreffzeile", tone: 1 } as const;
+
+function ClickRate({ bridge }: { bridge?: "line" | "faint" }) {
+  return (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Klickrate pro Tag"
+      tone="accent"
+      data={clickRate}
+      x="tag"
+      series={[{ key: "klickrate", label: "Klickrate", quiet: "ruhig" }]}
+      format={rate}
+      bridge={bridge}
+      markers={[subjectLine]}
+      words={{ quiet: "Nichts zu messen" }}
+    />
+  );
+}
+
+/**
+ * A rate has days it cannot be measured on: nobody opened the newsletter, so there is no share
+ * of readers who clicked. Such a day is known (`quiet`), unlike a day the source never held: it
+ * keeps its place, a marker stands on it, and the line runs on over it. The two days not held
+ * (the 18th and 19th) break the line as before.
+ */
+export const QuietDays: Story = {
+  name: "Quiet days",
+  render: () => <ClickRate />,
+};
+
+/** `bridge="faint"`: where the line only bridges, it is drawn at less than half its strength. */
+export const QuietDaysFaint: Story = {
+  name: "Quiet days, faint bridge",
+  render: () => <ClickRate bridge="faint" />,
+};
+
+/**
+ * The pointer on a quiet day: the crosshair stands on it without a dot, and the readout says
+ * the caller's words in the place of a value, with what is marked there.
+ */
+export const QuietDayReached: Story = {
+  name: "Quiet day, reached",
+  parameters: {
+    visual: {
+      viewport: { width: 760, height: 460 },
+      motion: [{ name: "read", hover: '[data-slot="time-series-chart-plot"]' }],
+    },
+  },
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Klickrate pro Tag"
+      tone="accent"
+      // 27 days: the quiet 14th stands in the middle, where the capture's pointer is put.
+      data={clickRate.slice(0, 27)}
+      x="tag"
+      series={[{ key: "klickrate", label: "Klickrate", quiet: "ruhig" }]}
+      format={rate}
+      markers={[{ at: clickRate[13]!.tag, label: "Neue Betreffzeile", tone: 1 }]}
+      words={{ quiet: "Nichts zu messen" }}
+    />
+  ),
+};
+
+/** As a test: the keys walk onto a quiet day and say it, and the table holds its words. */
+export const QuietDayKeyboard: Story = {
+  name: "Quiet day, keyboard",
+  render: () => <ClickRate />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Klickrate pro Tag/ });
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+
+    await step("The line bridges the quiet days and breaks at the two not held", async () => {
+      const line = canvasElement.querySelector('path[data-shape="line"]')!;
+      await expect(line.getAttribute("d")!.split("M")).toHaveLength(3);
+      await expect(canvasElement.querySelectorAll('[data-shape="dot"]')).toHaveLength(0);
+    });
+
+    await step("A quiet day is a stop of its own, said with the caller's words", async () => {
+      await userEvent.tab();
+      await expect(plot).toHaveFocus();
+      await userEvent.keyboard("{Home}");
+      for (let day = 0; day < 12; day++) await userEvent.keyboard("{ArrowRight}");
+      await expect(said()).toHaveTextContent(
+        /^Fr\., 13\. Nov\.: Klickrate: Nichts zu messen\. Ereignisse: Neue Betreffzeile$/,
+      );
+      await expect(
+        canvasElement.querySelector('[data-slot="chart-readout"] [data-quiet]'),
+      ).toHaveTextContent("Nichts zu messen");
+    });
+
+    await step("A day not held says no value at all", async () => {
+      for (let day = 12; day < 17; day++) await userEvent.keyboard("{ArrowRight}");
+      await expect(said()).toHaveTextContent(/^Mi\., 18\. Nov\.:$/);
+    });
+
+    await step("The table tells the two apart", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody td:nth-of-type(1)")].map(
+        (cell) => cell.textContent,
+      );
+      await expect(cells[12]).toBe("Nichts zu messen");
+      await expect(cells[17]).toBe("–");
+    });
+  },
+};
 
 /**
  * A moment marked on the chart: a hairline across the plot and a small flag above it. The

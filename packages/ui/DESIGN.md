@@ -692,7 +692,13 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   below the axis. Lines are 2px with round joins; labels `text-xs`, muted, tabular digits; text
   never wears a series colour, the colour stands beside it as a short line or a swatch. A value
   no line reaches (alone, or between two gaps) is a small disc in its series' colour, which grows
-  into the pointer's dot where the pointer stands on it.
+  into the pointer's dot where the pointer stands on it. A moment that is known and has no
+  value (a rate on a day nothing happened it could be a rate of; a series' `quiet` field) is no
+  gap: it keeps its place, a marker stands on it, and the line runs on from the point before to
+  the point after, in full strength or, with `bridge="faint"`, at less than half of it. Under
+  the pointer it has the crosshair and no dot, and the readout, the table and the keys say the
+  caller's words for it (`words.quiet`, „Nichts zu messen“) after the series' name. A gap, a
+  moment the source never held, still breaks the line.
 - **A place is a share.** The marks are drawn in a square of 1000 units that the SVG stretches
   over the plot (`preserveAspectRatio="none"`, strokes `non-scaling-stroke`, so a line stays 2px
   at any width; the monotone curve survives the stretch). Labels, dots, the crosshair and the

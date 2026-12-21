@@ -210,3 +210,28 @@ export function ratingWeeks(): RatingWeek[] {
     bewertung,
   }));
 }
+
+export type ClickRateDay = { tag: string; klickrate: number | null; ruhig: boolean };
+
+/** Where the 28 days of `clickRateDays` have nothing to measure, and where the source has no day. */
+export const CLICK_RATE_QUIET = [5, 6, 12, 13, 21];
+export const CLICK_RATE_NOT_HELD = [17, 18];
+
+/**
+ * A newsletter's click rate per day over the 28 days to 28 November: the share of the day's
+ * readers who followed a link. On five days nobody opened it, so there is no rate to draw
+ * though the day is known (`ruhig`); two days the source does not hold at all.
+ */
+export function clickRateDays(): ClickRateDay[] {
+  const random = seeded(23);
+  return daysUntil(new Date(2026, 10, 28), 28).map((date, index) => {
+    const rate = 0.031 + 0.012 * Math.sin(index / 4) + random() * 0.014 + (index > 13 ? 0.009 : 0);
+    const ruhig = CLICK_RATE_QUIET.includes(index);
+    const held = !CLICK_RATE_NOT_HELD.includes(index);
+    return {
+      tag: iso(date),
+      klickrate: ruhig || !held ? null : Math.round(rate * 1000) / 1000,
+      ruhig,
+    };
+  });
+}

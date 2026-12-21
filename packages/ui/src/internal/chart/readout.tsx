@@ -16,6 +16,11 @@ export type ReadoutRow = {
   /** A short line for a line, a swatch for what is filled, an empty square for nothing. */
   mark: "line" | "swatch" | "empty";
   value: string;
+  /**
+   * `value` is words in the place of a figure (a moment known without a value): written after
+   * the name, in the plain weight, so no reader takes them for a measurement.
+   */
+  quiet?: boolean;
   label: string;
   /**
    * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
@@ -69,10 +74,21 @@ function Body({ title, rows, notes = [] }: Content) {
               )}
               style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
             />
-            <span className="text-right font-medium whitespace-nowrap tabular-nums">
-              {row.value}
-            </span>
-            <span className="whitespace-nowrap text-fg-muted">{row.label}</span>
+            {row.quiet ? (
+              // Words about the series, not a figure of it: the name leads, as in a sentence,
+              // and the two take the row together, so the words do not widen the figures' column.
+              <span className="col-span-2 flex gap-x-2 whitespace-nowrap">
+                <span className="text-fg-muted">{row.label}</span>
+                <span data-quiet="">{row.value}</span>
+              </span>
+            ) : (
+              <>
+                <span className="text-right font-medium whitespace-nowrap tabular-nums">
+                  {row.value}
+                </span>
+                <span className="whitespace-nowrap text-fg-muted">{row.label}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

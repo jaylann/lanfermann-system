@@ -292,3 +292,99 @@ describe("a TimeSeriesChart whose series choose their own run", () => {
     expect(dashOf(html, "vormonat")).toBe(250);
   });
 });
+
+describe("a TimeSeriesChart with moments known without a value", () => {
+  /** 16 to 22 November: the 18th is quiet, the 20th is not held. */
+  const rates = [
+    { tag: "2026-11-16", rate: 0.04, ruhig: false },
+    { tag: "2026-11-17", rate: 0.05, ruhig: false },
+    { tag: "2026-11-18", rate: null, ruhig: true },
+    { tag: "2026-11-19", rate: 0.03, ruhig: false },
+    { tag: "2026-11-20", rate: null, ruhig: false },
+    { tag: "2026-11-21", rate: 0.06, ruhig: false },
+    { tag: "2026-11-22", rate: 0.05, ruhig: false },
+  ];
+  const drawRates = (
+    props: Partial<Parameters<typeof TimeSeriesChart<(typeof rates)[number]>>[0]> = {},
+  ) =>
+    renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Klickrate pro Tag"
+        data={rates}
+        x="tag"
+        curve="linear"
+        series={[{ key: "rate", label: "Klickrate", quiet: "ruhig" }]}
+        format={{ style: "percent", maximumFractionDigits: 0 }}
+        {...props}
+      />,
+    );
+  const lineOf = (html: string) => /data-shape="line"[^>]*\bd="([^"]*)"/.exec(html)?.[1] ?? "";
+  const cells = (html: string) =>
+    [...html.matchAll(/<tr><th scope="row">[^<]*<\/th><td>(.*?)<\/td>/g)].map(([, cell]) =>
+      // `Intl` sets a no-break space before the percent sign.
+      cell?.replace(/\u00a0/g, " "),
+    );
+
+  it("runs the line over a quiet day and breaks it at a day not held", () => {
+    const line = lineOf(drawRates());
+    // Two runs: 16th to 19th across the quiet 18th, then the 21st and 22nd.
+    expect(line.split("M")).toHaveLength(3);
+    // No point at the quiet day's place (a third of the width), and none dropped beside it.
+    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map(([, x]) => Math.round(Number(x)));
+    expect(xs).toEqual([0, 167, 500, 833, 1000]);
+  });
+
+  it("breaks the line at the same day without `quiet`", () => {
+    const html = drawRates({ series: [{ key: "rate", label: "Klickrate" }] });
+    expect(lineOf(html).split("M")).toHaveLength(4);
+  });
+
+  it("says the day in the table with the chart's words, and a day not held with a dash", () => {
+    expect(cells(drawRates())).toEqual(["4 %", "5 %", "Kein Wert", "3 %", "–", "6 %", "5 %"]);
+    expect(cells(drawRates({ words: { quiet: "Nichts zu messen" } }))[2]).toBe("Nichts zu messen");
+  });
+
+  it("says it in English under an English provider", () => {
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <TimeSeriesChart
+          label="Click rate"
+          data={rates}
+          x="tag"
+          series={[{ key: "rate", label: "Click rate", quiet: "ruhig" }]}
+        />
+      </LocaleProvider>,
+    );
+    expect(html).toContain("<td>No value</td>");
+  });
+
+  it("stands a marker on the quiet day itself", () => {
+    const html = drawRates({ markers: [{ at: "2026-11-18T10:00", label: "Neue Betreffzeile" }] });
+    expect(count(html, "time-series-chart-flag")).toBe(1);
+    expect(markerCells(html)).toEqual(["", "", "Neue Betreffzeile", "", "", "", ""]);
+  });
+
+  it("draws no disc for a value whose only neighbour on one side is quiet", () => {
+    // The 19th has the quiet 18th before it and a gap after it: the line still reaches it.
+    expect(drawRates()).not.toContain('data-shape="dot"');
+  });
+
+  it("places the disc of a value no line reaches at its own day, past a quiet one", () => {
+    // Without the 17th the 16th stands alone, and so does the 19th: before it only the quiet
+    // 18th and then a gap. Its disc is the fourth row's, at half the width, though it is the
+    // third point of the line.
+    const html = drawRates({
+      data: rates.map((day, index) => (index === 1 ? { ...day, rate: null } : day)),
+    });
+    expect(html.split('data-shape="dot"')).toHaveLength(3);
+    expect(html).toContain("translate:-50% 0%");
+  });
+
+  it("draws the bridged stretch faint only where asked", () => {
+    expect(drawRates()).not.toContain("data-bridge");
+    const faint = drawRates({ bridge: "faint" });
+    expect(faint.split('data-bridge=""')).toHaveLength(2);
+    // From the 17th to the 19th: a sixth to a half of the width.
+    expect(faint).toMatch(/-bridged"><rect x="166\.6[\d]*" y="-1000" width="333\.3[\d]*"/);
+  });
+});

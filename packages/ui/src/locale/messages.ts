@@ -102,6 +102,8 @@ const german = {
     time: "Zeitpunkt",
     /** The column of a time chart's table, and its announcement, for what is marked on it. */
     markers: "Ereignisse",
+    /** In the place of a value at a moment a time chart knows and has no value for. */
+    quiet: "Kein Wert",
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -903,6 +905,7 @@ export const en: Messages = {
     running: "Running total",
     time: "Time",
     markers: "Events",
+    quiet: "No value",
     category: "Category",
     step: "Step",
     row: "Row",
