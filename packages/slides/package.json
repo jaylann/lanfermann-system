@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@lanfermann/ui": "workspace:*",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "esbuild": "^0.28.2",
     "typescript": "^6.0.3"
   },
@@ -63,9 +63,9 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "playwright-core": "^1.66.0",
-    "tsdown": "^0.23.8",
+    "tsdown": "^0.23.10",
     "vitest": "^5.1.2"
   }
 }
