@@ -564,6 +564,14 @@ const german = {
     /** What a figure that is still on its way says to assistive tech. */
     loading: "Wird geladen",
   },
+  writtenSummary: {
+    /** A run in progress. */
+    writing: "Wird geschrieben",
+    /** Who wrote the text, in its foot. */
+    writtenBy: (name: string) => `Geschrieben von ${name}`,
+    /** The text is older than the numbers it speaks of. */
+    stale: "Vor den neuesten Zahlen",
+  },
   steps: {
     /** Where a step stands, for assistive tech. */
     done: "Erledigt",
@@ -1177,6 +1185,11 @@ export const en: Messages = {
     down: "Down",
     flat: "Unchanged",
     loading: "Loading",
+  },
+  writtenSummary: {
+    writing: "Writing",
+    writtenBy: (name: string) => `Written by ${name}`,
+    stale: "Before the latest numbers",
   },
   steps: {
     done: "Done",

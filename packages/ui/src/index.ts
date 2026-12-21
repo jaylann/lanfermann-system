@@ -1113,6 +1113,18 @@ export {
   type WaterfallStep,
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
+export {
+  type WrittenCallout,
+  type WrittenColor,
+  type WrittenMark,
+  type WrittenPart,
+  WrittenProvenance,
+  type WrittenProvenanceProps,
+  WrittenSummary,
+  type WrittenSummaryProps,
+  WrittenText,
+  type WrittenTextProps,
+} from "./components/written-summary/written-summary";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
