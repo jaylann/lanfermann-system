@@ -87,3 +87,5 @@ seeked = "seeked"
 # German month names a field of months writes and reads („Juli“, „März“ typed as „marz“).
 juli = "juli"
 marz = "marz"
+# A funnel's steps in its tests („Klicks aus der Suche“).
+klicks = "klicks"
