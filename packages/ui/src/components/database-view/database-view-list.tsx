@@ -860,7 +860,7 @@ type ListRowProps = {
  * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
 function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
-  const { editing, setEditing, commit, open, can, rowActions } =
+  const { editing, setEditing, commit, open, can, rowActions, look } =
     useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -1040,7 +1040,12 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
                 property={property}
                 place="row"
                 // A table's number with a change: the changes line up at the column's end.
-                spread={table && property.type === "number" && Boolean(property.change)}
+                spread={
+                  table &&
+                  look.changes === "end" &&
+                  property.type === "number" &&
+                  Boolean(property.change)
+                }
                 // A tick has no key around it: 4px more puts it where its column's name starts.
                 className={table && property.type === "checkbox" ? "px-1" : undefined}
               />

@@ -46,6 +46,12 @@ export type DatabaseViewLook = {
    * number itself in the tone, as Lighthouse writes a score.
    */
   bands: "dot" | "text";
+  /**
+   * Where a number's change stands in a table's column (`change` on a number property): `end`
+   * (the default), at the column's end, so the numbers line up at its start and the changes at
+   * its end; or `beside`, right after its number, as in a list's row and on a card.
+   */
+  changes: "end" | "beside";
 };
 
 export const defaultLook: DatabaseViewLook = {
@@ -57,6 +63,7 @@ export const defaultLook: DatabaseViewLook = {
   rows: "plain",
   landing: "seat",
   bands: "dot",
+  changes: "end",
 };
 
 /** A record that is being written into a group: the title field in its place. */

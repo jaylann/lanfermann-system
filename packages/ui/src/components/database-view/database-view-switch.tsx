@@ -834,12 +834,25 @@ function SegmentedSwitch({
         >
           <span className="inline-flex items-center gap-1.5">
             <span className="relative inline-flex size-4 items-center justify-center">
-              <span className={showsKey ? "invisible" : "contents"}>{symbol}</span>
-              {showsKey && (
+              {/* The view's symbol gives way to the ⋯ under the pointer and comes back after it:
+                  the two cross over, each fading and drawing in a little, never a cut. */}
+              <span
+                className={cn(
+                  "inline-flex items-center justify-center transition-[opacity,scale] spring-snap motion-reduce:scale-100",
+                  showsKey && "scale-75 opacity-0",
+                )}
+              >
+                {symbol}
+              </span>
+              {run.editsViews && (
                 <span
                   aria-hidden
-                  data-slot="database-view-switch-menu-key"
-                  className="absolute inset-0 inline-flex items-center justify-center text-fg-muted"
+                  // Named only while it shows: it is the ⋯ of the view under the pointer.
+                  data-slot={showsKey ? "database-view-switch-menu-key" : undefined}
+                  className={cn(
+                    "absolute inset-0 inline-flex items-center justify-center text-fg-muted transition-[opacity,scale] spring-snap motion-reduce:scale-100",
+                    !showsKey && "scale-75 opacity-0",
+                  )}
                 >
                   <Icon icon={MoreHorizontalIcon} size={16} />
                 </span>
@@ -854,6 +867,9 @@ function SegmentedSwitch({
   const control = (
     <SegmentedControl
       aria-label={words.views}
+      // A pill (Justin, 2026-12-21): a choice of what is seen. Each view's symbol is its mark.
+      shape="round"
+      marks={false}
       value={current}
       onValueChange={choose}
       // On the outermost part: the segments alone, or the box that holds them and „+“.

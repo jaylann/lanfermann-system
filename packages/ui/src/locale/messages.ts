@@ -637,7 +637,7 @@ const german = {
   },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
-    none: "k.\u00a0A.",
+    none: "n/a",
     notMeasured: "Nicht gemessen",
   },
   stat: {
