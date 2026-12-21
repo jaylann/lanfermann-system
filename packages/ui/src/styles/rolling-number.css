@@ -29,7 +29,9 @@
 
     /* The number's own `data-live`, not an ancestor's: inside a list that is live already (a
        chart's axis, a live table) a number that first shows would open every place. */
-    [data-slot="rolling-number"][data-live] & {
+    /* Not a place that takes over from one that looked the same a frame before (`data-still`:
+       the dots of a figure once its value has gone, the digits that come back under them). */
+    [data-slot="rolling-number"][data-live] &:not([data-still]) {
       @starting-style {
         grid-template-columns: 0fr;
         opacity: 0;
@@ -44,6 +46,65 @@
         opacity var(--transition-duration-spring-leave) var(--ease-spring-leave),
         grid-template-columns var(--transition-duration-spring-settle) var(--ease-spring-settle)
           75ms;
+    }
+  }
+
+  /*
+   * A masked figure. A digit and the glyph it turns into share one column (`data-glyph`), which
+   * is a window one line tall: masked, the digit rolls up and out of it and the glyph's reel
+   * follows from below, a few made-up letters passing before its own comes to rest, as if the
+   * column went on turning past the digits. `--slot` staggers the row from the left, so the
+   * figure is blacked out letter by letter; shown again, every column turns back. Only
+   * `translate` moves. What has no glyph (signs, separators, digits past the last glyph)
+   * leaves as a place of a value does.
+   */
+  [data-slot="rolling-number-place"][data-glyph] {
+    --mask-roll: calc(var(--reel-length, 3) * 1lh);
+    height: 1lh;
+    overflow: clip;
+    /* The window's own soft edges, for the letters that pass through it. */
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 calc((1lh - 1cap) / 4),
+      #000 calc(100% - (1lh - 1cap) / 4),
+      transparent
+    );
+
+    > * {
+      grid-area: 1 / 1;
+      transition: translate var(--transition-duration-spring-glide) var(--ease-spring-glide)
+        calc(var(--slot, 0) * 60ms);
+    }
+
+    > [data-slot="masked-glyph"] {
+      /* The place is the window; the reel stands whole above its last glyph, and the place
+         can close on it, as on a symbol (a glyph no digit is left for). */
+      min-width: 0;
+      overflow: visible;
+      translate: 0 var(--mask-roll);
+    }
+
+    [data-slot="rolling-number"][data-masked] & {
+      > [data-slot="rolling-number-window"] {
+        translate: 0 calc(var(--mask-roll) * -1);
+      }
+
+      > [data-slot="masked-glyph"] {
+        translate: 0 0;
+
+        /* A glyph is drawn only once its digit turns into it: it rolls in from below then. */
+        @starting-style {
+          translate: 0 var(--mask-roll);
+        }
+      }
+    }
+
+    /* A place that takes over from one that looked the same (`data-still`) has stood already. */
+    [data-slot="rolling-number"][data-masked] &[data-still] > [data-slot="masked-glyph"] {
+      @starting-style {
+        translate: 0 0;
+      }
     }
   }
 
@@ -86,6 +147,10 @@
   /* Under reduced motion a digit changes at once and nothing beside it slides; places fade. */
   @media (prefers-reduced-motion: reduce) {
     [data-slot="rolling-number-column"] {
+      transition: none;
+    }
+    /* A figure is masked and shown at once. */
+    [data-slot="rolling-number-place"][data-glyph] > * {
       transition: none;
     }
     [data-slot="rolling-number-place"],

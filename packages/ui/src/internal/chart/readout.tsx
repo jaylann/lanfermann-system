@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
 import { forcedBox, forcedEmpty, forcedFlag, forcedKeyLine, type MarkInk } from "./forced-colors";
@@ -21,6 +22,11 @@ export type ReadoutRow = {
    * the name, in the plain weight, so no reader takes them for a measurement.
    */
   quiet?: boolean;
+  /**
+   * The figure is masked: glyphs are drawn in its place, with this unit beside them, and `value`
+   * holds the words assistive tech hears instead („Ausgeblendet“), never the figure.
+   */
+  masked?: { before: string; after: string };
   label: string;
   /**
    * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
@@ -84,7 +90,7 @@ function Body({ title, rows, notes = [] }: Content) {
             ) : (
               <>
                 <span className="text-right font-medium whitespace-nowrap tabular-nums">
-                  {row.value}
+                  {row.masked ? <MaskedValue unit={row.masked} /> : row.value}
                 </span>
                 <span className="whitespace-nowrap text-fg-muted">{row.label}</span>
               </>

@@ -57,6 +57,9 @@ export function useAxisTicks(ticks: readonly number[], domain: [number, number])
   ];
 }
 
+/** The glyphs of a masked axis number: fewer than a figure's six, in the axis' narrow column. */
+export const AXIS_GLYPHS = 3;
+
 /** How a line of the axis comes, moves and goes. */
 function motionOf(tick: AxisTick) {
   return tick.leaving
@@ -73,10 +76,13 @@ export function AxisLabels({
   ticks,
   locale,
   format,
+  masked,
 }: {
   ticks: readonly AxisTick[];
   locale?: Intl.LocalesArgument;
   format?: Intl.NumberFormatOptions;
+  /** The chart is masked: every number of the axis is glyphs, the lines stay where they are. */
+  masked?: boolean;
 }) {
   // The lines that stand decide the decimals together, as the column's sizer does. A line on
   // its way out keeps the ones it was written with, so it does not round as it fades.
@@ -94,6 +100,8 @@ export function AxisLabels({
           <span className="absolute right-0 bottom-0 translate-y-1/2 text-xs whitespace-nowrap text-fg-muted tabular-nums">
             <RollingNumber
               value={tick.value}
+              masked={masked}
+              maskLength={AXIS_GLYPHS}
               locale={locale}
               format={
                 tick.leaving ? axisOptions(format, [...standing, tick.value], locale) : options

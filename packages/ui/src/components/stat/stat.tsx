@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { FirstLine } from "@/components/first-line/first-line";
 import { Icon } from "@/components/icon/icon";
+import { Masked } from "@/components/masked/masked";
 import { Skeleton } from "@/components/skeleton/skeleton";
 import { drawn } from "@/internal/drawn";
 import { renderAs } from "@/internal/render-as";
@@ -147,6 +148,15 @@ export type StatValueProps = ComponentProps<"p"> & {
    * says what is being waited for. The children are not drawn meanwhile.
    */
   loading?: boolean;
+  /**
+   * Whether the figure is hidden, for a figure written as text: glyphs stand in its place, and
+   * it is not on the page (`Masked`). Give it, `true` or `false`, and it wins over a
+   * `MaskProvider`. A `RollingNumber` inside needs none of this: it takes `masked` itself, or
+   * follows the provider, and turns its own digits into the glyphs.
+   */
+  masked?: boolean;
+  /** What stays after the glyphs of a masked figure: its unit („ €“, with its space). */
+  maskedUnit?: ReactNode;
 };
 
 /**
@@ -159,6 +169,8 @@ export type StatValueProps = ComponentProps<"p"> & {
 export function StatValue({
   total,
   loading = false,
+  masked,
+  maskedUnit,
   className,
   children,
   ...props
@@ -197,8 +209,12 @@ export function StatValue({
             <Localized ns="stat" name="loading" />
           </span>
         </>
-      ) : (
+      ) : masked === undefined ? (
         children
+      ) : (
+        <Masked masked={masked} unit={maskedUnit}>
+          {children}
+        </Masked>
       )}
       {total !== undefined && (
         <span data-slot="stat-value-total" className="ms-1.5 text-base font-normal text-fg-muted">

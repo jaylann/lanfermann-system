@@ -652,6 +652,10 @@ const german = {
     none: "n/a",
     notMeasured: "Nicht gemessen",
   },
+  masked: {
+    /** What assistive tech hears in the place of a value that is masked (a privacy mode). */
+    hidden: "Ausgeblendet",
+  },
   stat: {
     /** Which way a change went, for assistive tech. */
     up: "Gestiegen",
@@ -1332,6 +1336,9 @@ export const en: Messages = {
   scoreRing: {
     none: "n/a",
     notMeasured: "Not measured",
+  },
+  masked: {
+    hidden: "Hidden",
   },
   stat: {
     up: "Up",

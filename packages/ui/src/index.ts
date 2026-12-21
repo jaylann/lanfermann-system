@@ -630,6 +630,9 @@ export { Link, type LinkProps } from "./components/link/link";
 export { type LinkVariants, linkVariants } from "./components/link/link-variants";
 export { Logomark, type LogomarkProps } from "./components/logo/logomark";
 export { Wordmark, type WordmarkProps } from "./components/logo/wordmark";
+export { MaskProvider, type MaskProviderProps, useMasked } from "./components/masked/mask-context";
+export { Masked, type MaskedProps } from "./components/masked/masked";
+export { MaskedGlyphs, type MaskedGlyphsProps } from "./components/masked/masked-glyphs";
 export { MediaFrame, type MediaFrameProps } from "./components/media-frame/media-frame";
 export {
   MediaPreview,
