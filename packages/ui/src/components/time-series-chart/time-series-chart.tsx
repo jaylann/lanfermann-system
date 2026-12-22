@@ -18,6 +18,7 @@ import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
+import { type ChartDetail, foldDetails, sayDetails, widestOf } from "@/internal/chart/details";
 import {
   forcedBand,
   forcedBox,
@@ -33,7 +34,7 @@ import {
 } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
 import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
-import { centredAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
+import { aboveAlong, centredAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
 import {
   type ChartMarker,
@@ -52,7 +53,12 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
-import { Readout, type ReadoutNote, type ReadoutRow } from "@/internal/chart/readout";
+import {
+  Readout,
+  type ReadoutContent,
+  type ReadoutNote,
+  type ReadoutRow,
+} from "@/internal/chart/readout";
 import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
@@ -66,6 +72,7 @@ import {
   timeTicks,
   type TimeValue,
 } from "@/internal/chart/time";
+import { useDetails, useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { useLive } from "@/internal/presence";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
@@ -231,6 +238,17 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   incomplete?: TimeSeriesChartIncomplete;
   /** Whether a readout follows the pointer. Leave it on unless the figure above shows the value. */
   readout?: boolean;
+  /**
+   * Lines of your own under a point's values: facts no line draws, such as who a day's
+   * messages came from, or how many of them failed (`tone`). The readout lists them after
+   * the series and before the markers; the keyboard's announcement and the table behind the
+   * chart name every one. Put the most important first: the readout shows about eight and
+   * counts the rest in one line („3 weitere“), though never one with a `tone`. It keeps one
+   * width along the whole chart, also over a point without any. Where half the plot does not
+   * hold it (a phone, a small card), it stands above the plot and covers what is there while it
+   * shows: a heading, a figure. A point without any gives an empty list, or nothing.
+   */
+  details?: (row: Row) => readonly ChartDetail[] | undefined;
   /** Told when the point under the pointer or the keyboard changes, and `null` when it leaves. */
   onActiveChange?: (active: TimeSeriesChartActive<Row> | null) => void;
   /**
@@ -253,8 +271,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * Whether the chart's numbers are hidden: the value axis, the readout, the table and what the
    * keys say show glyphs or „Ausgeblendet“ in their place, and the lines stay as they are. So the
    * shape still tells how the figure moved, and nothing tells how large it is. Left out, it
-   * follows the nearest `MaskProvider`. A `target`'s label and the markers' are the caller's
-   * words: leave a figure out of them while the chart is masked.
+   * follows the nearest `MaskProvider`. A `target`'s label, the markers' and those of `details`
+   * are the caller's words: leave a figure out of them while the chart is masked.
    */
   masked?: boolean;
   /** What stands in the plot without any data. */
@@ -263,9 +281,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
    * head of the table's first column (`time`), what the markers are called in the table and
-   * when the keyboard reaches them (`markers`), and what stands for a value at a moment that has
-   * none (`quiet`, for a series that names such moments: „Nichts zu messen“). Each one left out
-   * is the provider's.
+   * when the keyboard reaches them (`markers`), the head of the table's column for your own
+   * lines (`details`), and what stands for a value at a moment that has none (`quiet`, for a
+   * series that names such moments: „Nichts zu messen“). Each one left out is the provider's.
    */
   words?: Partial<TimeSeriesChartWords>;
 };
@@ -276,10 +294,20 @@ export type TimeSeriesChartWords = {
   hint: string;
   time: string;
   markers: string;
+  details: string;
   quiet: string;
 };
 
-type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
+type Scrub = {
+  index: number;
+  shown: boolean;
+  entry: number;
+  touch: boolean;
+  keyboard: boolean;
+};
+
+/** The room above a plot with markers for their flags, in px (`pt-5` on the plot's grid). */
+const FLAG_STRIP = 20;
 
 /** How the pointer's layers (the crosshair, its dots and the readout) come and go. */
 const pointerFade =
@@ -370,6 +398,7 @@ export function TimeSeriesChart<Row>({
   markers,
   incomplete = false,
   readout = true,
+  details,
   onActiveChange,
   onPointClick,
   onMarkerClick,
@@ -387,6 +416,7 @@ export function TimeSeriesChart<Row>({
     hint: messages.charts.hintValues,
     time: messages.charts.time,
     markers: messages.charts.markers,
+    details: messages.charts.details,
     quiet: messages.charts.quiet,
     ...wordsProp,
   };
@@ -400,9 +430,9 @@ export function TimeSeriesChart<Row>({
   const svg = useRef<SVGSVGElement>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [scrub, setScrub] = useState<Scrub | null>(null);
-  const [said, setSaid] = useState("");
   const numbers = chartFormat(locale ?? tag, format);
   const masked = useMasked(maskedProp);
+  const [said, setSaid] = useSaid(masked);
   const unit = maskUnit(locale ?? tag, format);
 
   const zone = useZone(timeZone);
@@ -551,13 +581,31 @@ export function TimeSeriesChart<Row>({
       color: markerPaint(marker.tone).fill,
       forced: markerInk(marker),
     }));
+  const points = useMemo(() => rows.map(({ row }) => row), [rows]);
+  const lines = useDetails(points, details, { locale: locale ?? tag, format, masked });
+  // What the readout says of a point; with lines of the caller's it keeps room for them all.
+  const contentOf = (index: number): ReadoutContent => ({
+    title: momentAt(index),
+    rows: readoutRows(index),
+    details: lines && foldDetails(lines[index]!, messages.charts.others),
+    notes: readoutNotes(index),
+  });
+  const reached = active !== null;
+  const widest = useMemo(
+    () => (lines && reached ? widestOf(rows.map((_, index) => contentOf(index))) : undefined),
+    // Every text it reads; `lines` changes with the rows, the format, the language and `masked`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reached, lines, series, hidden, places, clock, messages, words.quiet],
+  );
+  const { plot, reach, fit, above } = useReadoutPlace(details !== undefined);
   const sentence = (index: number) => {
     const values = readoutRows(index)
       // „Klickrate: Nichts zu messen“: words in the place of a value are set off from the name.
       .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
+    const own = sayDetails(lines?.[index] ?? []);
     const marked = places.at(index).map((marker) => marker.label);
-    return `${momentAt(index)}: ${values}${
+    return `${momentAt(index)}: ${values}${own ? `. ${own}` : ""}${
       marked.length > 0 ? `. ${words.markers}: ${marked.join(", ")}` : ""
     }`;
   };
@@ -572,6 +620,7 @@ export function TimeSeriesChart<Row>({
   // The caller hears of a change of point, and of the readout going: from the event itself.
   const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
     if (activeIndex !== index) onActiveChange?.(pointAt(index));
+    reach();
     setScrub((old) => ({
       index,
       shown: true,
@@ -758,6 +807,7 @@ export function TimeSeriesChart<Row>({
         )}
 
         <div
+          ref={plot}
           data-slot="time-series-chart-plot"
           data-live={live || undefined}
           data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
@@ -778,8 +828,13 @@ export function TimeSeriesChart<Row>({
             "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
             // A plot whose points can be chosen says so under the pointer.
             onPointClick && "cursor-pointer",
-            // The flags are kept inside the plot's width by its own (`MarkerLayer`).
-            flagged && "@container",
+            // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
+            // readout with lines of the caller's (`aboveAlong`).
+            (flagged || details) && "@container",
+            // Browsers in which a size container stacks its content for itself would draw the
+            // marks of time over a readout taller than the plot. Only while it shows, or the
+            // chart stays over a page's sticky bar.
+            details && active?.shown && "z-10",
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
@@ -1082,7 +1137,8 @@ export function TimeSeriesChart<Row>({
               key={`point-${active.entry}`}
               aria-hidden
               data-shown={active.shown || undefined}
-              className={cn(lane, pointerFade)}
+              // Above the marks of time, which a readout taller than the plot reaches.
+              className={cn(lane, "z-10", pointerFade)}
             >
               {shown.map((entry) => {
                 const number = value(rows[active.index]!.row, entry.key);
@@ -1109,15 +1165,28 @@ export function TimeSeriesChart<Row>({
                 );
               })}
               {readout && (
-                <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
+                <div
+                  // Of its own in either place: where the first width shows that it stands above,
+                  // it is there at once instead of travelling from beside its point.
+                  key={above ? "above" : "beside"}
+                  className={cn(lane, "chart-follow")}
+                  style={laneAt(activeX)}
+                >
                   <Readout
-                    title={momentAt(active.index)}
-                    rows={readoutRows(active.index)}
-                    notes={readoutNotes(active.index)}
+                    {...contentOf(active.index)}
+                    widest={widest}
+                    plot={plot}
+                    onFit={fit}
                     className={cn(
-                      "absolute top-0 right-0 transition-[translate] spring-settle motion-reduce:transition-none",
-                      activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
+                      "absolute top-0 right-0",
+                      above
+                        ? "chart-follow"
+                        : cn(
+                            "transition-[translate] spring-settle motion-reduce:transition-none",
+                            activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
+                          ),
                     )}
+                    style={above ? aboveAlong(activeX, above, flagged ? FLAG_STRIP : 0) : undefined}
                   />
                 </div>
               )}
@@ -1160,6 +1229,7 @@ export function TimeSeriesChart<Row>({
                     {entry.label}
                   </th>
                 ))}
+                {details && <th scope="col">{words.details}</th>}
                 {flagged && <th scope="col">{words.markers}</th>}
               </tr>
             </thead>
@@ -1181,6 +1251,7 @@ export function TimeSeriesChart<Row>({
                       </td>
                     );
                   })}
+                  {lines && <td>{sayDetails(lines[index]!)}</td>}
                   {flagged && (
                     <td>
                       {places.at(index).map((marker, order) => (

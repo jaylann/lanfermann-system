@@ -1,11 +1,20 @@
 "use client";
 
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
+import type { ReadoutDetail, ReadoutWidest } from "./details";
 import { forcedBox, forcedEmpty, forcedFlag, forcedKeyLine, type MarkInk } from "./forced-colors";
+import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
 
 export type ReadoutRow = {
   key: string;
@@ -58,14 +67,40 @@ export type ReadoutNote = {
   forced: MarkInk;
 };
 
-type Content = { title: string; rows: readonly ReadoutRow[]; notes?: readonly ReadoutNote[] };
+/** What a readout says of one place: when or what it is, its values, the caller's lines, its marks. */
+export type ReadoutContent = {
+  title: string;
+  rows: readonly ReadoutRow[];
+  details?: readonly ReadoutDetail[];
+  notes?: readonly ReadoutNote[];
+};
 
-/** The words of a readout: when or what (muted, above), a row per series, then what is marked. */
-function Body({ title, rows, notes = [] }: Content) {
+/**
+ * The words of a readout: when or what (muted, above), a row per series, the caller's own lines in
+ * the same columns, then what is marked.
+ */
+function Body({
+  title,
+  rows,
+  details = [],
+  notes = [],
+  widest,
+}: ReadoutContent & { widest?: ReadoutWidest }) {
+  // With lines of the caller's the readout has a widest size, so its words wrap.
+  const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
   return (
     <div className="px-2.5 pt-1.5 pb-2">
-      <p className="mb-1 text-xs whitespace-nowrap text-fg-muted">{title}</p>
-      <ul className="grid grid-cols-[auto_auto_1fr] items-center gap-x-2 gap-y-0.5">
+      <p className={cn("mb-1 text-xs text-fg-muted", words)}>{title}</p>
+      <ul
+        className={cn(
+          "grid items-center gap-x-2 gap-y-0.5",
+          widest
+            ? // Long words in the place of a figure wrap, and leave the names their room. What the
+              // title or a mark needs beyond the columns is left at their end, not between them.
+              "grid-cols-[auto_fit-content(min(8rem,35cqw))_var(--readout-names,minmax(0,1fr))] justify-start"
+            : "grid-cols-[auto_auto_1fr]",
+        )}
+      >
         {rows.map((row) => (
           <li key={row.key} className="col-span-3 grid grid-cols-subgrid items-center">
             <span
@@ -83,7 +118,7 @@ function Body({ title, rows, notes = [] }: Content) {
             {row.quiet ? (
               // Words about the series, not a figure of it: the name leads, as in a sentence,
               // and the two take the row together, so the words do not widen the figures' column.
-              <span className="col-span-2 flex gap-x-2 whitespace-nowrap">
+              <span className={cn("col-span-2 flex gap-x-2", words)}>
                 <span className="text-fg-muted">{row.label}</span>
                 <span data-quiet="">{row.value}</span>
               </span>
@@ -92,12 +127,17 @@ function Body({ title, rows, notes = [] }: Content) {
                 <span className="text-right font-medium whitespace-nowrap tabular-nums">
                   {row.masked ? <MaskedValue unit={row.masked} /> : row.value}
                 </span>
-                <span className="whitespace-nowrap text-fg-muted">{row.label}</span>
+                <span className={cn("text-fg-muted", words)}>{row.label}</span>
               </>
             )}
           </li>
         ))}
+        {details.map((line, index) => (
+          <DetailLine key={line.key} line={line} after={details[index - 1]} />
+        ))}
+        {widest && <ReadoutRoom widest={widest} />}
       </ul>
+      {widest && <ReadoutTextRoom widest={widest} />}
       {notes.length > 0 && (
         <ul
           data-slot="chart-readout-notes"
@@ -145,12 +185,26 @@ function Body({ title, rows, notes = [] }: Content) {
 export function Readout({
   title,
   rows,
+  details,
   notes,
+  widest,
+  plot,
+  onFit,
   swap,
   way = 1,
   className,
   style,
-}: Content & {
+}: ReadoutContent & {
+  /**
+   * The longest texts of all places it is shown for, where a caller adds lines of its own: the
+   * sheet and its columns then keep one width from place to place, and a long name wraps where
+   * 20rem or the chart (a size container, with `--readout-before` of room before it) end.
+   */
+  widest?: ReadoutWidest;
+  /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
+  plot?: RefObject<HTMLElement | null>;
+  /** Told how wide it is before it is painted, and again when it or its `plot` changes size. */
+  onFit?: (width: number) => void;
   /** What is being read; a new value swaps the content. */
   swap?: string | number;
   /** The way the reader went to it: 1 to the right or later, −1 to the left or earlier. */
@@ -160,12 +214,16 @@ export function Readout({
   style?: CSSProperties;
 }) {
   // What stood when the last swap happened: it is what leaves at the next one.
-  const [shown, setShown] = useState({ swap, title, rows, notes, step: 0, way });
-  const [leaving, setLeaving] = useState<(Content & { step: number; way: 1 | -1 }) | null>(null);
+  const [shown, setShown] = useState({ swap, title, rows, details, notes, step: 0, way });
+  const [leaving, setLeaving] = useState<(ReadoutContent & { step: number; way: 1 | -1 }) | null>(
+    null,
+  );
   // Compared while rendering, as React asks for state that follows a prop.
   if (swap !== undefined && swap !== shown.swap) {
-    setLeaving({ title: shown.title, rows: shown.rows, notes: shown.notes, step: shown.step, way });
-    setShown({ swap, title, rows, notes, step: shown.step + 1, way });
+    // What was read before the chart was masked is not shown once more on its way out.
+    const hidden = rows.some((row) => row.masked) && !shown.rows.some((row) => row.masked);
+    setLeaving(hidden ? null : { ...shown, way });
+    setShown({ swap, title, rows, details, notes, step: shown.step + 1, way });
   }
 
   // A block that leaves is dropped once its motion is over.
@@ -176,25 +234,32 @@ export function Readout({
   }, [leaving]);
 
   // The sheet takes the size of what it holds, and eases to a new size once it has stood.
+  const room = widest && JSON.stringify(widest);
   const sheet = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const outer = sheet.current;
     const content = inner.current;
     if (!outer || !content) return;
+    if (room) fitNames(content);
     const fit = () => {
       outer.style.width = `${content.offsetWidth}px`;
       outer.style.height = `${content.offsetHeight}px`;
+      onFit?.(content.offsetWidth);
     };
     fit();
     const frame = requestAnimationFrame(() => (outer.dataset.sized = ""));
-    const watch = new ResizeObserver(fit);
+    const watch = new ResizeObserver((entries) => {
+      if (room && entries.some((entry) => entry.target !== content)) fitNames(content);
+      fit();
+    });
     watch.observe(content);
+    if (onFit && plot?.current) watch.observe(plot.current);
     return () => {
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, []);
+  }, [onFit, plot, room]);
 
   return (
     <div className={className} style={style}>
@@ -204,7 +269,13 @@ export function Readout({
         data-theme="ink"
         className="overflow-hidden rounded-md bg-sheet text-sm text-fg depth-floating data-sized:transition-[width,height] data-sized:spring-settle"
       >
-        <div ref={inner} className="relative w-max min-w-36">
+        <div
+          ref={inner}
+          className={cn(
+            "relative w-max min-w-36",
+            widest && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
+          )}
+        >
           {leaving && (
             <div
               key={`leaving-${leaving.step}`}
@@ -212,7 +283,13 @@ export function Readout({
               className="absolute inset-x-0 top-0 translate-x-[calc(var(--way)*-0.75rem)] opacity-0 transition-[translate,opacity] spring-leave motion-reduce:translate-x-0 starting:translate-x-0 starting:opacity-100"
               style={{ "--way": leaving.way } as CSSProperties}
             >
-              <Body title={leaving.title} rows={leaving.rows} notes={leaving.notes} />
+              <Body
+                title={leaving.title}
+                rows={leaving.rows}
+                details={leaving.details}
+                notes={leaving.notes}
+                widest={widest}
+              />
             </div>
           )}
           <div
@@ -225,7 +302,7 @@ export function Readout({
             )}
             style={{ "--way": shown.way } as CSSProperties}
           >
-            <Body title={title} rows={rows} notes={notes} />
+            <Body title={title} rows={rows} details={details} notes={notes} widest={widest} />
           </div>
         </div>
       </div>
