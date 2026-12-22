@@ -57,7 +57,7 @@ import {
   type ReadoutNote,
   type ReadoutRow,
 } from "@/internal/chart/readout";
-import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
+import { extent, linesFor, nearest, rankAxis, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
 import {
@@ -154,7 +154,10 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   series: readonly TimeSeriesChartSeries<Row>[];
   /** What the chart shows, in a few words: its accessible name and the caption of its table. */
   label: string;
-  /** `area` washes the room under a single line; with several series it stays `line`. */
+  /**
+   * `area` washes the room under a single line; with several series, or `reversed`, it stays
+   * `line`.
+   */
   variant?: "line" | "area";
   /**
    * The wash of an `area`: `fade` thins out towards the baseline (the default, Justin
@@ -192,8 +195,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the value axis then
    * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
-   * over it.
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent), and for ranks
+   * (`reversed`). A `step` wins over it.
    */
   integer?: boolean;
   /**
@@ -216,8 +219,22 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   interval?: TimeInterval;
   /** The height of the plot in px; the axes come on top. */
   height?: number;
-  /** Whether zero must stand on the value axis. Default: yes, so sizes are told truthfully. */
+  /**
+   * Whether zero must stand on the value axis. Default: yes, so sizes are told truthfully. Of
+   * ranks (`reversed`) it is the 1, as there is no place 0.
+   */
   zero?: boolean;
+  /**
+   * Turns the value axis over, for places in a ranking: 1 stands on top, so a line that rises has
+   * climbed, as it has in the charts beside it. The axis starts at 1 and marks whole places
+   * (1, 5, 10, also for an average like 7.4); a `step` under 5 is counted from 1 (1, 3, 5). Only
+   * the drawing turns: the readout, the table and the keys say the values as they are. There is no
+   * wash, which would hang from the top. A day without a place has no value, not a 0.
+   *
+   * For ranks only, not for everything that is better when lower: a load time or a cost is an
+   * amount, and a line of amounts that rises says "more".
+   */
+  reversed?: boolean;
   /** A level to reach or stay under, drawn as a quiet line with its name. */
   target?: { value: number; label: string };
   /**
@@ -383,7 +400,8 @@ export function TimeSeriesChart<Row>({
   bridge = "line",
   tone = "neutral",
   format,
-  integer = writesWhole(format),
+  reversed = false,
+  integer = reversed || writesWhole(format),
   // Not `step`: that is the width of one point's stretch, for the band below.
   step: lineStep,
   locale,
@@ -497,7 +515,7 @@ export function TimeSeriesChart<Row>({
   const drawn = [...shown].sort(
     (a, b) => Number(b.kind === "comparison") - Number(a.kind === "comparison"),
   );
-  const area = variant === "area" && main.length === 1;
+  const area = variant === "area" && main.length === 1 && !reversed;
   const hasValues = useMemo(
     () => held.some(({ row }) => series.some((entry) => value(row, entry.key) !== null)),
     [held, series],
@@ -508,7 +526,7 @@ export function TimeSeriesChart<Row>({
     for (const entry of shown) for (const { row } of held) values.push(value(row, entry.key));
     if (target) values.push(target.value);
     const axisOf = (count: number) =>
-      valueAxis(extent(values), {
+      (reversed ? rankAxis : valueAxis)(extent(values), {
         zero: zero || area,
         count,
         integer,
@@ -520,7 +538,7 @@ export function TimeSeriesChart<Row>({
     return grouped && axis.ticks.length > linesFor(height) ? axisOf(2) : axis;
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, series, hidden, target, zero, area, height, integer, lineStep, grouped]);
+  }, [held, series, hidden, target, zero, reversed, area, height, integer, lineStep, grouped]);
   // Without any value a chart of a group keeps its place and its baseline, but has no scale.
   const scaled = !group || hasValues;
   // What a chart without any row says; in a group the column does, and the first chart for all of
@@ -528,8 +546,11 @@ export function TimeSeriesChart<Row>({
   const untold = !group || (group.first === id && group.time?.times.length === 0);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
+  // The line at the plot's foot: the lowest value, or the last place of a ranking.
+  const foot = reversed ? axis.ticks.length - 1 : 0;
   const axisLabel = numbers.axisFor(axis.ticks);
-  const base = 1 - Math.min(1, Math.max(0, up(0)));
+  // Of ranks, which have no wash, it is the foot too: one that comes with an amount grows from there.
+  const base = reversed ? 1 : 1 - Math.min(1, Math.max(0, up(0)));
 
   // A quiet row is no point of its series' line and no gap in it: left out, the line runs from
   // the point before to the point after, each at its own moment. `rowsOf` says which row each
@@ -959,8 +980,8 @@ export function TimeSeriesChart<Row>({
           {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
           {(rows.length > 0 || group) && (
             <AxisLines
-              ticks={scaled ? valueTicks : valueTicks.slice(0, 1)}
-              line={(value) => (value === 0 && axis.domain[0] < 0 ? "bg-line" : "bg-hairline")}
+              ticks={scaled ? valueTicks : valueTicks.slice(foot, foot + 1)}
+              line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
             />
           )}
 

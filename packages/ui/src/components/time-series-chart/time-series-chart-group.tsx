@@ -192,12 +192,13 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  *
  * The charts are the group's children, or what a component or a fragment of theirs renders, with no
  * element between: they stand on its grid, which is what lines their plots up. A chart keeps its
- * `format`, `zero`, `target`, `incomplete`, `tone` and the rest, and leaves to the group what the
- * group does for all: its own `markers`, `details`, `readout`, `interval`, `onActiveChange`,
- * `onPointClick` and `onMarkerClick` do nothing here, nor does its `timeZone` beside the group's or
- * that of a chart before it. Keep to one series a chart, or two: each has a
- * line in the column in the place of a legend, and more than two are taller than the plot. The
- * colour says nothing between charts, so leave it alone, unless a series wears one elsewhere.
+ * `format`, `zero`, `reversed` (a rank, which then rises with the figures beside it), `target`,
+ * `incomplete`, `tone` and the rest, and leaves to the group what the group does for all: its own
+ * `markers`, `details`, `readout`, `interval`, `onActiveChange`, `onPointClick` and `onMarkerClick`
+ * do nothing here, nor does its `timeZone` beside the group's or that of a chart before it. Keep to
+ * one series a chart, or two: each has a line in the column in the place of a legend, and more than
+ * two are taller than the plot. The colour says nothing between charts, so leave it alone, unless a
+ * series wears one elsewhere.
  *
  * Keyboard: the group is one stop. The arrows walk the moments of all charts, Home and End jump,
  * Enter follows the link of a moment's only linked marker, Escape leaves. One hidden table holds

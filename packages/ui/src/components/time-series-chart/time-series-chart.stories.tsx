@@ -13,6 +13,7 @@ import {
   pointAway,
   readoutFrames,
 } from "@/components/bar-chart/story-data";
+import { Button } from "@/components/button/button";
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { DetailPane, DetailPaneLayout } from "@/components/detail-pane/detail-pane";
 import { Heading } from "@/components/heading/heading";
@@ -28,6 +29,7 @@ import {
   costDays,
   firstRevenueMonths,
   ordersOnTheLongDay,
+  rankDays,
   ratingWeeks,
   requestHours,
   type RevenueDay,
@@ -1045,6 +1047,122 @@ export const CallersStep: Story = {
       ))}
     </div>
   ),
+};
+
+const ranks = rankDays();
+const place = { maximumFractionDigits: 0 } as const;
+
+/** A place in a ranking (`reversed`): 1 stands on top, so the line rises as the bakery climbs. */
+export const Ranks: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Platz unter den Bäckereien der Stadt"
+      data={ranks}
+      x="tag"
+      series={[{ key: "platz", label: "Platz" }]}
+      format={place}
+      reversed
+    />
+  ),
+};
+
+/**
+ * What stands on the turned axis with the line: the month before, the place to reach, and the last
+ * days still being counted.
+ */
+export const RanksCompared: Story = {
+  name: "Ranks, compared",
+  parameters: { visual: { viewport: { width: 760, height: 460 } } },
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Platz unter den Bäckereien der Stadt, mit dem Vormonat"
+      data={ranks}
+      x="tag"
+      series={[
+        { key: "platz", label: "November" },
+        { key: "vormonat", label: "Oktober", kind: "comparison", incomplete: false },
+      ]}
+      target={{ value: 10, label: "Ziel: Platz 10" }}
+      markers={[{ at: "2026-11-20", label: "Neue Öffnungszeiten eingetragen" }]}
+      incomplete={{ last: 3 }}
+      format={place}
+      reversed
+    />
+  ),
+};
+
+const takings = ranks.map(({ tag }, index) => ({ tag, wert: revenue[index]!.umsatz }));
+const places = ranks.map(({ tag, platz }) => ({ tag, wert: platz }));
+
+/** One chart that shows an amount or a rank, as under `StatTabs`: its axis turns over with it. */
+function TurnedOver() {
+  const [rank, setRank] = useState(false);
+  return (
+    <div className="flex w-[42rem] max-w-full flex-col items-start gap-4">
+      <Button onClick={() => setRank(!rank)}>{rank ? "Umsatz zeigen" : "Platz zeigen"}</Button>
+      <TimeSeriesChart
+        className="w-full"
+        label="Die Bäckerei im November"
+        variant="area"
+        data={rank ? places : takings}
+        x="tag"
+        series={[{ key: "wert", label: rank ? "Platz" : "Umsatz" }]}
+        format={rank ? place : euro}
+        reversed={rank}
+      />
+    </div>
+  );
+}
+
+/** The axis turned over and back, and a point read: the dot on its line, the place as it is. */
+export const RanksRead: Story = {
+  name: "Ranks, read",
+  render: () => <TurnedOver />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvasElement.querySelector('[data-slot="time-series-chart-plot"]')!;
+    /** The axis' numbers that stand, from the top down. */
+    const axis = () =>
+      [...plot.parentElement!.querySelectorAll('[data-slot="rolling-number"]')]
+        .filter((number) => !plot.contains(number))
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map((number) => number.querySelector(".sr-only")!.textContent);
+
+    await step("It turns over with the measure", async () => {
+      await expect(axis().at(-1)).toMatch(/^0/);
+      await userEvent.click(canvas.getByRole("button", { name: "Platz zeigen" }));
+      await waitFor(() => expect(axis()).toEqual(["1", "10", "20", "30"]));
+      await expect(canvasElement.querySelector('[data-shape="area"]')).toBeNull();
+    });
+    await step("The keys say the place, and the dot stands at its height", async () => {
+      (plot as HTMLElement).focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      const { platz } = ranks.at(-1)!;
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        `Mo., 30. Nov.: Platz ${platz}`,
+      );
+      const box = plot.getBoundingClientRect();
+      const at = box.top + ((platz! - 1) / 29) * box.height;
+      await waitFor(() => {
+        const dot = plot
+          .querySelector('[data-slot="time-series-chart-dot"]')!
+          .getBoundingClientRect();
+        void expect(Math.abs(dot.top + dot.height / 2 - at)).toBeLessThan(1);
+      });
+    });
+    await step("And back, the wash on its foot from its first frame", async () => {
+      canvas.getByRole<HTMLButtonElement>("button", { name: "Umsatz zeigen" }).click();
+      const foot = plot.getBoundingClientRect().bottom;
+      for (let count = 0; count < 6; count++) {
+        await new Promise(requestAnimationFrame);
+        const wash = canvasElement.querySelector('[data-shape="area"]')?.getBoundingClientRect();
+        if (wash) await expect(Math.abs(wash.bottom - foot)).toBeLessThan(2);
+      }
+      await waitFor(() => expect(axis().at(-1)).toMatch(/^0/));
+      await expect(canvasElement.querySelector('[data-shape="area"]')).not.toBeNull();
+    });
+  },
 };
 
 const release = { at: "2026-11-09", label: "Neue Website online" } as const;

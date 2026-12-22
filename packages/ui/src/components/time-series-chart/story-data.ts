@@ -226,6 +226,24 @@ export function ratingWeeks(): RatingWeek[] {
   }));
 }
 
+export type RankDay = { tag: string; platz: number | null; vormonat: number };
+
+/**
+ * A bakery's place among the shops of its town, per day of November and of the month before: it
+ * climbs from the twenties to the top five, and on the 9th no list was made.
+ */
+export function rankDays(): RankDay[] {
+  const random = seeded(41);
+  return daysUntil(new Date(2026, 10, 30), 30).map((date, index) => {
+    const climbed = 21 * Math.exp(-index / 11) + (index > 19 ? 0 : 2);
+    return {
+      tag: iso(date),
+      platz: index === 8 ? null : Math.max(1, Math.round(climbed + random() * 3)),
+      vormonat: Math.round(20 + 2.5 * Math.sin(index / 4) + random() * 3),
+    };
+  });
+}
+
 export type ClickRateDay = { tag: string; klickrate: number | null; ruhig: boolean };
 
 /** Where the 28 days of `clickRateDays` have nothing to measure, and where the source has no day. */

@@ -56,7 +56,8 @@ type Measure = {
   trend: StatChangeProps["trend"];
   tone: StatChangeProps["tone"];
   format: Intl.NumberFormatOptions;
-  zero: boolean;
+  /** A place in a ranking: 1 stands on top of the chart. */
+  reversed?: boolean;
 };
 
 const MEASURES: Measure[] = [
@@ -68,7 +69,6 @@ const MEASURES: Measure[] = [
     trend: "up",
     tone: "positive",
     format: { maximumFractionDigits: 0 },
-    zero: true,
   },
   {
     id: "impressionen",
@@ -78,7 +78,6 @@ const MEASURES: Measure[] = [
     trend: "up",
     tone: "positive",
     format: { maximumFractionDigits: 0 },
-    zero: true,
   },
   {
     id: "klickrate",
@@ -88,7 +87,6 @@ const MEASURES: Measure[] = [
     trend: "up",
     tone: "positive",
     format: { style: "percent", maximumFractionDigits: 1 },
-    zero: true,
   },
   {
     id: "position",
@@ -99,7 +97,7 @@ const MEASURES: Measure[] = [
     trend: "down",
     tone: "positive",
     format: { maximumFractionDigits: 1 },
-    zero: false,
+    reversed: true,
   },
 ];
 
@@ -167,7 +165,7 @@ function Search({
                 variant="area"
                 tone="accent"
                 format={measure.format}
-                zero={measure.zero}
+                reversed={measure.reversed}
                 height={220}
                 drawIn={false}
               />

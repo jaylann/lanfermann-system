@@ -785,6 +785,15 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   Where that does not suit, a `BarChart` or a `TimeSeriesChart` takes the caller's `step`
   (`step={0.5}`, `step={2}`); one not above zero, or one whose lines would stand closer than
   24px, is ignored.
+  A place in a ranking stands on an axis that runs downwards (`reversed` on a `TimeSeriesChart`,
+  #507), 1 on top, so a line that rises has climbed, as the impressions and clicks beside it have.
+  Its first line is 1, as no ranking has a place 0, and under it stand the round places: 1, 5, 10,
+  15; a step under five is counted from 1 (1, 3, 5, 7). Always whole places, also for an average of
+  7,4. Only the drawing turns: the readout, the table and the keys say the place as it is, and no
+  word beside the line explains it. No wash, as it would hang from the top. Where a chart turns over
+  (another measure under `StatTabs`), its old value lines fade out and the new ones in, as they would
+  cross on their way. For ranks only: a load time or a cost is an amount, and a line of amounts that
+  rises says "more" (Claude, 2026-12-22).
 - **Motion is a state change.** New data re-forms the lines on `settle` (stepped by hand, as a
   path's `d` does not transition in Safari); bars are fills pushed by `translate`; rows that
   change rank glide (FLIP). A chart draws itself in once where it first shows.

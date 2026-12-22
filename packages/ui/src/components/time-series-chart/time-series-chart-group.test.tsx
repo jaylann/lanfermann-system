@@ -61,6 +61,16 @@ describe("a TimeSeriesChartGroup on a server, which knows no chart's days but it
     for (const day of ["Mo.,", "Di.,", "Mi.,", "Do.,", "Fr.,"]) expect(html).toContain(`>${day}<`);
   });
 
+  it("gives a rank without data its baseline at the foot, as any chart", () => {
+    const noData = (reversed: boolean) =>
+      renderToStaticMarkup(
+        <TimeSeriesChartGroup label="Website">
+          <TimeSeriesChart label="Rang" data={[]} x="tag" series={[]} reversed={reversed} />
+        </TimeSeriesChartGroup>,
+      );
+    expect(noData(true)).toBe(noData(false));
+  });
+
   it("writes no figure while masked, not even in the room it keeps", () => {
     const masked = renderToStaticMarkup(<MaskProvider masked>{group}</MaskProvider>);
     expect(masked).not.toContain("00.000");

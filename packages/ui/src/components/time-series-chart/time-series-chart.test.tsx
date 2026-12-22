@@ -415,3 +415,82 @@ describe("a TimeSeriesChart of days with two moments in the hour that comes twic
     expect(across).toEqual([...across].sort((a, b) => a - b));
   });
 });
+
+describe("a TimeSeriesChart of ranks, drawn from 1 downwards", () => {
+  const ranks = [
+    { tag: "2026-11-16", platz: 15, vormonat: 10, ruhig: false },
+    { tag: "2026-11-17", platz: null, vormonat: 10, ruhig: true },
+    { tag: "2026-11-18", platz: 10, vormonat: 5, ruhig: false },
+    { tag: "2026-11-19", platz: null, vormonat: 5, ruhig: false },
+    { tag: "2026-11-20", platz: 1, vormonat: 5, ruhig: false },
+  ];
+  type Props = Parameters<typeof TimeSeriesChart<(typeof ranks)[number]>>[0];
+  const drawRanks = (props: Partial<Props> = {}) =>
+    renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Platz pro Tag"
+        data={ranks}
+        x="tag"
+        curve="linear"
+        series={[{ key: "platz", label: "Platz", quiet: "ruhig" }]}
+        reversed
+        {...props}
+      />,
+    );
+  /** The heights of a line's points from the top, in the plot's 1000 units. */
+  const heights = (html: string, key = "platz") => {
+    const d = new RegExp(`data-series="${key}" data-shape="line"[^>]*\\bd="([^"]*)"`).exec(
+      html,
+    )![1]!;
+    return [...d.matchAll(/[ML]-?[\d.]+,(-?[\d.]+)/g)].map(([, y]) => Math.round(Number(y)));
+  };
+  const table = (html: string) => /<table>.*<\/table>/.exec(html)![0];
+  // The unseen column that is as wide as the widest label.
+  const labels = (html: string) =>
+    [...html.matchAll(/<span class="col-start-1 row-start-1">([^<]*)<\/span>/g)].map(
+      ([, text]) => text,
+    );
+
+  it("draws the first place on top and marks 1 in the place of 0", () => {
+    const html = drawRanks();
+    expect(labels(html)).toEqual(["1", "5", "10", "15"]);
+    // The line runs over the quiet 17th; the 20th, behind a gap, is a disc on the top line.
+    expect(heights(html)).toEqual([1000, 643, 0, 0]);
+    expect(html).toMatch(/data-shape="dot"/);
+  });
+
+  it("marks whole places for an average with a decimal", () => {
+    const format = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    expect(labels(drawRanks({ format, height: 80 }))).toEqual(["1", "5", "10", "15"]);
+  });
+
+  it("writes the values as they are, in the table as without it", () => {
+    expect(table(drawRanks())).toBe(table(drawRanks({ reversed: false })));
+  });
+
+  it("has no wash, whatever its variant", () => {
+    const html = drawRanks({ variant: "area" });
+    expect(html).not.toContain('data-shape="area"');
+    expect(html).not.toContain("linearGradient");
+    expect(labels(html)).toEqual(["1", "5", "10", "15"]);
+  });
+
+  it("puts a level to reach and a second series on the same turned axis", () => {
+    const html = drawRanks({
+      series: [
+        { key: "platz", label: "November" },
+        { key: "vormonat", label: "Oktober", kind: "comparison" },
+      ],
+      target: { value: 8, label: "Ziel: Platz 8" },
+    });
+    expect(heights(html, "vormonat")).toEqual([643, 643, 286, 286, 286]);
+    // The target stands half way: 8 is as far from 1 as from 15.
+    expect(html).toMatch(/style="translate:0% -50%"><div[^>]*><\/div><span[^>]*>Ziel: Platz 8/);
+  });
+
+  it("is, switched off, the chart without it", () => {
+    const html = drawRanks({ reversed: undefined });
+    expect(drawRanks({ reversed: false })).toBe(html);
+    expect(labels(html)[0]).toBe("0");
+  });
+});
