@@ -1550,10 +1550,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   of the room under the page's header. **EmptyCard** is the inline one on a card of its own, in
   place of a block of an app's page that has nothing to show (a report with nothing in its
   range): the block's own symbol, the title at the outline level of its place
-  (`EmptyTitle level`), its lines kept clear of the card's edges. A page whose empty state
-  should stand open
-  rather than boxed takes `EmptyMedia variant="faint"`: no card, the symbol large and faint as a
-  watermark card's, and the first step under the text.
+  (`EmptyTitle level`), its lines kept clear of the card's edges. An inline one put straight into
+  a `Card`, or under its bar, keeps the same 20px by itself (Claude, 2026-12-22). A page whose
+  empty state should stand open rather than boxed takes `EmptyMedia variant="faint"`: no card, the
+  symbol large and faint as a watermark card's, and the first step under the text.
 - **Skeleton** is the shape of content on its way: a line as tall as its text, a block with the
   corners of what it stands for, so nothing shifts when the content arrives. The shapes of a
   region share one light (`SkeletonGroup`). **Loaded** shows them only when the wait is longer

@@ -3,19 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import { Empty, EmptyActions, EmptyCard, EmptyMedia } from "./empty";
 
-/** The classes of the first element with a class, as written (the markup escapes `&`). */
-const classesOf = (html: string) =>
-  /class="([^"]*)"/.exec(html)?.[1]?.replaceAll("&amp;", "&").split(" ") ?? [];
+/** The classes in the first match of `tag`, as written (the markup escapes `&` and `>`). */
+const classesOf = (html: string, tag = /class="([^"]*)"/) =>
+  tag.exec(html)?.[1]?.replaceAll("&amp;", "&").replaceAll("&gt;", ">").split(" ") ?? [];
 
 /** The classes of the `Empty` in some markup, wherever it stands in it. */
-const emptyClassesOf = (html: string) =>
-  /data-slot="empty"[^>]*class="([^"]*)"/.exec(html)?.[1]?.replaceAll("&amp;", "&").split(" ") ??
-  [];
+const emptyClassesOf = (html: string) => classesOf(html, /data-slot="empty"[^>]*class="([^"]*)"/);
 
 /** What sets an empty state's measure, and what widens it while it holds a first step. */
 const measure = "max-w-(--empty-measure)";
 const narrow = "[--empty-measure:24rem]";
 const widened = "has-data-[slot=empty-actions]:[--empty-measure:36rem]";
+
+/** What keeps an inline one clear of the edges of a card it stands straight in. */
+const inset = ["px-(--empty-inset)", "[[data-slot=card]>&]:[--empty-inset:1.25rem]"];
 
 describe("an empty state", () => {
   it("stands in the middle of a flex column's free room when it is the size of a page", () => {
@@ -50,6 +51,15 @@ describe("an empty state", () => {
     expect(classes).not.toContain(measure);
   });
 
+  it("brings a card's inset when it is inline only, and gives way to a caller's", () => {
+    const inline = renderToStaticMarkup(<Empty size="inline" />);
+    expect(classesOf(inline)).toEqual(expect.arrayContaining(inset));
+    expect(classesOf(renderToStaticMarkup(<Empty />))).not.toContain(inset[0]);
+    const padded = classesOf(renderToStaticMarkup(<Empty size="inline" className="px-8" />));
+    expect(padded).toContain("px-8");
+    expect(padded).not.toContain(inset[0]);
+  });
+
   it("keeps a caller's vertical margin beside its own centring", () => {
     const classes = classesOf(renderToStaticMarkup(<Empty className="my-0" />));
     expect(classes).toEqual(expect.arrayContaining(["m-auto", "my-0"]));
@@ -72,7 +82,7 @@ describe("an empty state on a card", () => {
     );
     const classes = emptyClassesOf(html);
     expect(html).toContain('data-size="inline"');
-    expect(classes).toEqual(expect.arrayContaining(["px-5", measure, narrow, widened]));
+    expect(classes).toEqual(expect.arrayContaining([...inset, measure, narrow, widened]));
     expect(classes).not.toContain("has-data-[slot=empty-actions]:max-w-xl");
   });
 });
