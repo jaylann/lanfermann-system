@@ -303,6 +303,13 @@ export function DraftField({
   );
 }
 
+/** Whether a click on a record opens it: a tap does, and a mouse's where the page asks for it. */
+export function useOpensOnClick(): boolean {
+  const { open, opensOnClick } = useDatabaseView("useOpensOnClick");
+  const coarse = useMediaQuery("(pointer: coarse)");
+  return (coarse || opensOnClick) && open !== null;
+}
+
 /**
  * The selection of a view's places: `useSelection` over their keys, read and written as the
  * records' ids the `DatabaseView` keeps. On a touch screen a tap opens a record.
@@ -318,8 +325,8 @@ export function useViewSelection({
   across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
   beside?: (boxes: readonly ItemBox[], from: string, direction: "left" | "right") => string | null;
 }) {
-  const { selected, setSelected, open, opensOnClick } = useDatabaseView("useViewSelection");
-  const coarse = useMediaQuery("(pointer: coarse)");
+  const { selected, setSelected, open } = useDatabaseView("useViewSelection");
+  const openOnClick = useOpensOnClick();
   const chosenKeys = useMemo(
     () => keys.filter((key) => selected.has(itemOfPlace(key))),
     [keys, selected],
@@ -332,7 +339,6 @@ export function useViewSelection({
     across,
     beside,
     onOpen: open ? (key) => open(itemOfPlace(key)) : undefined,
-    // A tap opens on a touch screen; with a mouse a click does where the page asks for it.
-    openOnClick: (coarse || opensOnClick) && open !== null,
+    openOnClick,
   });
 }

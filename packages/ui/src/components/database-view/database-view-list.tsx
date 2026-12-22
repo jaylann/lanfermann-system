@@ -15,6 +15,8 @@ import {
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -103,6 +105,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
+import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import { useHeadersOwnScroller, useStuckHeaders } from "./stuck-header";
 import type {
   DatabaseItem,
@@ -194,14 +197,16 @@ const pinned = [
 
 /**
  * A row's pinned title wears what its row wears, since it covers the row there: the wash under
- * the pointer (a layer over the ground, as the row's is over the page) and the tint of a chosen
- * row.
+ * the pointer (a layer over the ground, as the row's is over the page) and, fading in over that
+ * as the row's own does (`listTint`), the tint of a chosen row, which covers its rule and so
+ * draws it again.
  */
 const pinnedInRow = [
   pinned,
   "group-[[data-overflow][data-pin]]/view:group-hover/row:bg-linear-to-r group-[[data-overflow][data-pin]]/view:group-hover/row:from-hover group-[[data-overflow][data-pin]]/view:group-hover/row:to-hover",
   "group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:bg-linear-to-r group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:from-hover group-[[data-overflow][data-pin]]/view:group-data-popup-open/row:to-hover",
-  "group-[[data-overflow][data-pin]]/view:group-data-selected/row:bg-tint",
+  "group-[[data-overflow][data-pin]]/view:before:pointer-events-none group-[[data-overflow][data-pin]]/view:before:absolute group-[[data-overflow][data-pin]]/view:before:inset-0 group-[[data-overflow][data-pin]]/view:before:-end-px group-[[data-overflow][data-pin]]/view:before:border-e group-[[data-overflow][data-pin]]/view:before:border-hairline group-[[data-overflow][data-pin]]/view:before:-z-1 group-[[data-overflow][data-pin]]/view:before:bg-tint group-[[data-overflow][data-pin]]/view:before:opacity-0 group-[[data-overflow][data-pin]]/view:before:transition-opacity group-[[data-overflow][data-pin]]/view:before:spring-settle group-[[data-overflow][data-pin]]/view:group-data-selected/row:before:opacity-100",
+  "group-[[data-overflow][data-pin]]/view:forced-colors:before:hidden",
 ].join(" ");
 
 /**
@@ -281,8 +286,10 @@ export type DatabaseViewTableProps = {
   /**
    * In a table that scrolls sideways, the title's column stays at the start while the others
    * pass under it: for a wide table on a desktop, where the names have room to stand beside the
-   * columns looked at. Without it (the default) the title scrolls away with them, which leaves a
-   * phone's width to the values.
+   * columns looked at. Without it the title scrolls away with them, which leaves a phone's width
+   * to the values. Off unless given, and on as soon as the view has `renderNote`: a note stays
+   * in sight, and its button has to say whose it is. Also while no record has a note, or answering
+   * the last one would move the columns.
    */
   pinTitle?: boolean;
 };
@@ -302,7 +309,7 @@ export function DatabaseViewTable({
   className,
   defaultOpenHeader,
   narrow = "hide",
-  pinTitle = false,
+  pinTitle,
 }: DatabaseViewTableProps) {
   return (
     <RecordRows
@@ -321,7 +328,7 @@ function RecordRows({
   table = false,
   defaultOpenHeader,
   narrow = "hide",
-  pinTitle = false,
+  pinTitle,
 }: {
   className?: string;
   table?: boolean;
@@ -330,7 +337,6 @@ function RecordRows({
   pinTitle?: boolean;
 }) {
   const scrolls = table && narrow !== "hide";
-  const pins = scrolls && pinTitle;
   const state = useDatabaseView(table ? "DatabaseViewTable" : "DatabaseViewList");
   const {
     sections,
@@ -352,7 +358,9 @@ function RecordRows({
     can,
     look,
     rowActions,
+    renderNote,
   } = state;
+  const pins = scrolls && (pinTitle ?? renderNote !== null);
   const words = useRecordWords();
   const { tag } = useLocale();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
@@ -439,6 +447,7 @@ function RecordRows({
   useHeadersOwnScroller(box, table, drawn);
   const { places, left } = usePresence(entries, entryKey, box);
   useLeaveWhenFaded(places, left);
+  const notes = useRowNotes(places);
   const live = useLive();
   const [glide] = useState(() => new Glide(box));
 
@@ -591,6 +600,7 @@ function RecordRows({
           key={section.key}
           section={section}
           places={bySection.get(section.key) ?? []}
+          notes={notes}
           grouped={grouped}
           columns={columns}
           folded={folded.has(section.key)}
@@ -612,13 +622,14 @@ function RecordRows({
           onMoveKey={moveByKey}
           table={table}
           scrolls={scrolls}
+          pins={pins}
           // One menu open at a time: the first group's header holds it.
           defaultOpenHeader={index === 0 ? defaultOpenHeader : undefined}
         />
       ))}
       <GlideFrame
         glide={glide}
-        change={`${groups.map((section) => section.key).join(",")}\n${places.map((place) => place.key).join("\n")}`}
+        change={`${groups.map((section) => section.key).join(",")}\n${placesWithNotes(places, notes)}`}
       />
     </div>
   );
@@ -658,6 +669,8 @@ function ListSkeleton({
 type ListGroupProps = {
   section: DatabaseSection;
   places: Place<Entry>[];
+  /** The page's notes by the key of their record's place. */
+  notes: ReadonlyMap<string, ReactNode>;
   grouped: boolean;
   columns: readonly ShownColumn[];
   folded: boolean;
@@ -671,6 +684,8 @@ type ListGroupProps = {
   table: boolean;
   /** The table scrolls sideways when narrow: no column leaves. */
   scrolls: boolean;
+  /** Its title stays at the start then. */
+  pins: boolean;
   /** In a table, the column whose header menu stands open from the start. */
   defaultOpenHeader?: string;
 };
@@ -683,6 +698,7 @@ type ListGroupProps = {
 function ListGroup({
   section,
   places,
+  notes,
   grouped,
   columns,
   folded,
@@ -695,6 +711,7 @@ function ListGroup({
   onMoveKey,
   table,
   scrolls,
+  pins,
   defaultOpenHeader,
 }: ListGroupProps) {
   const { draft, startNew, newLabel, can } = useDatabaseView("DatabaseViewList");
@@ -709,12 +726,14 @@ function ListGroup({
     <ListRow
       key={place.key}
       place={place}
+      note={notes.get(place.key)}
       columns={columns}
       selection={selection}
       left={left}
       onMoveKey={onMoveKey}
       table={table}
       scrolls={scrolls}
+      pins={pins}
     />
   ));
   if (drafting) {
@@ -879,14 +898,39 @@ function ListGroup({
   );
 }
 
+/**
+ * The two lines of a row with a note: its own and the note's. Where a row is higher than 36px (a
+ * list's, a table's on a touch screen) its own line gives up the rest, so the note stands nearer
+ * to its own name than to the next.
+ */
+const notedRow = {
+  table:
+    "grid-rows-[minmax(var(--control-md),auto)_auto] pointer-coarse:grid-rows-[minmax(calc(var(--control-lg)-0.25rem),auto)_auto]",
+  list: "grid-rows-[minmax(calc(var(--control-lg)-0.25rem),auto)_auto]",
+} as const;
+
+/**
+ * The row's ring (the keyboard's focus; in forced colours, chosen) once more, over what covers
+ * its own: a pinned title and a note stand on a face of their own, and an outline is drawn under
+ * what is placed inside its box.
+ */
+const ringOver = [
+  "after:pointer-events-none after:absolute after:inset-0 after:-bottom-px after:z-3",
+  "focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent",
+  "forced-colors:data-selected:not-focus-visible:after:[outline:1px_solid_CanvasText] forced-colors:data-selected:not-focus-visible:after:-outline-offset-1",
+].join(" ");
+
 type ListRowProps = {
   place: Place<Entry>;
+  /** The page's note on the record (`renderNote`), where it has one. */
+  note: ReactNode;
   columns: readonly ShownColumn[];
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
   table: boolean;
   scrolls: boolean;
+  pins: boolean;
 };
 
 /**
@@ -894,7 +938,17 @@ type ListRowProps = {
  * its own, so a table's column header names the cells under it. The title and the properties
  * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
-function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
+function ListRow({
+  place,
+  note,
+  columns,
+  selection,
+  left,
+  onMoveKey,
+  table,
+  scrolls,
+  pins,
+}: ListRowProps) {
   const { editing, setEditing, commit, open, can, rowActions, look } =
     useDatabaseView("DatabaseViewList");
   const words = useRecordWords();
@@ -910,6 +964,9 @@ function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }:
   const quick = quickActions(rowActions(item));
   // None while the title is renamed: the field's end and its caret could stand under them.
   const keys = quick.length > 0 && !renaming;
+  const noted = note !== undefined;
+  const noteId = useId();
+  const noteFocus = useNoteFocus();
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -943,9 +1000,11 @@ function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }:
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
         {...nameProps}
+        aria-describedby={noted ? noteId : undefined}
         render={<div />}
         className={cn(
           subgrid,
+          noted && notedRow[table ? "table" : "list"],
           "group/row relative cursor-default items-center select-none",
           table
             ? [
@@ -958,6 +1017,7 @@ function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }:
           "hover:bg-hover data-popup-open:bg-hover",
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
           listTint,
+          table && (noted || pins) && ringOver,
           glidePlace,
           !table &&
             "group-data-[rows=lines]/database:rounded-none group-data-[rows=lines]/database:border-b group-data-[rows=lines]/database:border-hairline",
@@ -1126,6 +1186,38 @@ function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }:
             </Menu>
           </span>
         </div>
+        {noted && table && (
+          // The columns' rules beside the note, down to the row's line: they end only where it
+          // stands over them.
+          <div aria-hidden className="col-[1/-2] row-start-2 grid grid-cols-subgrid self-stretch">
+            <span className={cn(tableRule, scrolls && pinnedInRow)} />
+            {columns.map(({ property, step }) => (
+              <span key={property.id} {...leaveAt(step)} className={tableRule} />
+            ))}
+          </div>
+        )}
+        {noted && (
+          // The page's note, as wide as the row and asking for no width itself (`contain`), so no
+          // column is measured by it. Over the first line, which its button's target reaches into.
+          <div
+            role="gridcell"
+            className="relative z-2 col-span-full row-start-2 min-w-0 [contain:inline-size]"
+          >
+            <RowNote
+              id={noteId}
+              row={table ? "table" : "list"}
+              {...noteFocus}
+              className={cn(
+                table ? "px-2" : "-mt-1",
+                // At the box's start however far the table is scrolled, and clear of the fade at
+                // its end: always, or it would wrap anew as the page wakes and the box scrolls.
+                scrolls && "sticky left-0 max-w-[100cqi] pe-(--scroll-fade-size,2.5rem)",
+              )}
+            >
+              {note}
+            </RowNote>
+          </div>
+        )}
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ItemMenuEntries id={item.id} onRename={rename} />

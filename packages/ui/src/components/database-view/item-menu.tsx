@@ -87,14 +87,14 @@ export function useItemActions(id: string) {
 }
 
 /**
- * Whether what a page gave for a menu holds anything: not `null`, `false`, nor a fragment (or a
- * list) of only those, which would leave its line standing alone.
+ * Whether what a page gave for a menu or a note holds anything: not `null`, `false`, an empty
+ * string, nor a fragment (or a list) of only those, which would leave its line standing alone.
  */
 export function holdsEntries(node: ReactNode): boolean {
   return Children.toArray(node).some((child) =>
     isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
       ? holdsEntries(child.props.children)
-      : true,
+      : child !== "",
   );
 }
 
