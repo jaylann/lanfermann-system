@@ -2286,6 +2286,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   and why („1 Eintrag bleibt, er kann nicht gelöscht werden.“), and those stay chosen. The bar
   offers no „Löschen“ while none of the chosen takes it (Claude, 2026-12-21, #411; pending
   Justin).
+  `create` may be a test per group, for records that begin in one state only (a run is started
+  under „Wartet“, never under „Fehlgeschlagen“): „Neu“ stands at the head and foot of the groups
+  it takes and nowhere else. The toolbar's and the empty view's start in the first of them, and
+  are left out while none in sight takes one. Where only the records without a value take one,
+  their group counts though it is empty, and a board shows its column. Enter goes on in the same
+  group while the test, asked again with the new record made, still takes one. Where a record is
+  started in no group (an ungrouped view, a calendar's day) the test is asked with `null`
+  (Claude, 2026-12-22, #455).
   „Neu“ may hand the start to the page (`onCreate`) where a record needs a form before it exists
   (a profile's model, a run's prompt): every „Neu“ (the toolbar, a group's „+“ and foot, the
   empty view, a calendar's day) calls it with the values the record would start with and its

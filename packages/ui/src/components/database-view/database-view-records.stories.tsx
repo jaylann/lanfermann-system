@@ -18,10 +18,19 @@ import {
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
 import type { DatabaseNewStart } from "./new-record";
-import { ORIGIN, PROFILE_PROPERTIES, PROFILE_VIEWS, PROFILES } from "./story-agents";
+import {
+  ORIGIN,
+  PROFILE_PROPERTIES,
+  PROFILE_VIEWS,
+  PROFILES,
+  RUN_PROPERTIES,
+  RUNS,
+} from "./story-agents";
 import { placed, ProfileDialog } from "./story-profile-dialog";
 import type {
   DatabaseChange,
+  DatabaseGroup,
+  DatabaseGroupAbility,
   DatabaseItem,
   DatabaseProperty,
   DatabaseViewAbilities,
@@ -40,6 +49,193 @@ const meta = {
 
 export default meta;
 type Story = StoryObj;
+
+// ---------------------------------------------------------------------------------------------
+// „Neu“ per group (#455): a run is started under „Wartet“, and gets everywhere else by itself.
+
+const RUN_GROUPS: DatabaseViewConfig[] = [
+  { id: "liste", label: "Liste", type: "list", groupBy: "status", shown: ["profil", "kosten"] },
+  { id: "tafel", label: "Tafel", type: "board", groupBy: "status", shown: ["profil", "kosten"] },
+  { id: "alle", label: "Alle", type: "table", shown: ["status", "profil", "gestartet"] },
+  { id: "kalender", label: "Kalender", type: "calendar", calendar: { date: "gestartet" } },
+];
+
+/** A run waits first: under any other state there is no „Neu“, in no group there is. */
+const waitingFirst = (group: DatabaseGroup | null) =>
+  group?.property !== "status" || group.value === "wartet";
+
+const runChanges = fn();
+
+function Runs({
+  view = "liste",
+  items: initial = RUNS,
+  create = waitingFirst,
+  most = Infinity,
+}: {
+  view?: string;
+  items?: DatabaseItem[];
+  create?: DatabaseGroupAbility;
+  /** How many runs there may be: with so many, no group takes another. */
+  most?: number;
+}) {
+  const [items, setItems] = useState(initial);
+  return (
+    <DatabaseView
+      aria-label="Läufe"
+      properties={RUN_PROPERTIES}
+      items={items}
+      onItemsChange={(next, change) => {
+        runChanges(change);
+        setItems(next);
+      }}
+      views={RUN_GROUPS}
+      defaultView={view}
+      newLabel="Neuer Lauf"
+      today="2026-12-21"
+      can={{ create: items.length < most && create }}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewFilter />
+        <DatabaseViewOptions />
+        <DatabaseViewNew />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+    </DatabaseView>
+  );
+}
+
+/** Grouped by status, „Neuer Lauf“ stands under „Wartet“ alone. */
+export const NewPerGroup: Story = {
+  render: () => <Runs />,
+};
+
+/** The same as a board: the foot and the head of one column alone carry it. */
+export const NewPerGroupBoard: Story = {
+  render: () => <Runs view="tafel" />,
+};
+
+/**
+ * As a test: where „Neu“ stands in each layout, that the toolbar's starts in the group that takes
+ * it though others stand before it, and that Enter goes on there.
+ */
+export const NewPerGroupKeys: Story = {
+  render: () => <Runs items={RUNS.filter((item) => item.values.status !== "wartet")} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    runChanges.mockClear();
+    const adds = () => [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view-add"]'),
+    ];
+    const heads = () => canvas.queryAllByRole("button", { name: /^Neuer Lauf in/ });
+    const toolbar = () =>
+      within(
+        canvasElement.querySelector<HTMLElement>('[data-slot="database-view-toolbar"]')!,
+      ).queryByRole("button", { name: "Neuer Lauf" });
+
+    await step("no group in sight takes a run: none has „Neuer Lauf“", async () => {
+      await expect(adds()).toHaveLength(0);
+      await expect(heads()).toHaveLength(0);
+    });
+
+    await step("the toolbar's writes it under „Wartet“, and Enter starts the next", async () => {
+      await userEvent.click(toolbar()!);
+      const waiting = await canvas.findByRole("rowgroup", { name: "Wartet" });
+      const field = await within(waiting).findByRole("textbox");
+      await userEvent.type(field, "Post vom Montag{Enter}");
+      await waitFor(() => expect(runChanges).toHaveBeenCalled());
+      const change = runChanges.mock.lastCall?.[0] as DatabaseChange;
+      if (change.type !== "create") throw new Error("the first change is no new run");
+      await expect(change.item.title).toBe("Post vom Montag");
+      await expect(change.item.values.status).toBe("wartet");
+      await userEvent.type(await within(waiting).findByRole("textbox"), "Post vom Dienstag");
+      await userEvent.keyboard("{Enter}{Escape}");
+      await waitFor(() => expect(within(waiting).queryByRole("textbox")).toBeNull());
+      await expect(within(waiting).getAllByRole("row", { name: /^Post vom/ })).toHaveLength(2);
+      await expect(adds()).toHaveLength(1);
+      await expect(waiting).toContainElement(adds()[0]!);
+      await expect(heads()).toHaveLength(1);
+    });
+
+    await step("on a board in one column, at its head and its foot", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Tafel" }));
+      const column = await canvas.findByRole("rowgroup", { name: "Wartet" });
+      await waitFor(() => expect(adds()).toHaveLength(1));
+      await expect(column).toContainElement(adds()[0]!);
+      await expect(heads()).toHaveLength(1);
+      await expect(toolbar()).not.toBeNull();
+    });
+
+    await step("where nothing is grouped, as the test says for no group", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Alle" }));
+      await waitFor(() =>
+        expect(canvasElement.querySelector('[data-slot="database-view-table"]')).not.toBeNull(),
+      );
+      await expect(adds()).toHaveLength(1);
+      await expect(toolbar()).not.toBeNull();
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender" }));
+      await waitFor(() =>
+        expect(canvas.queryAllByRole("button", { name: /^Neuer Lauf am/ }).length).toBeGreaterThan(
+          0,
+        ),
+      );
+    });
+  },
+};
+
+/** As a test: a test that takes no group leaves „Neu“ out of the toolbar and the empty view. */
+export const NewInNoGroup: Story = {
+  render: () => <Runs items={[]} create={() => false} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: /^Neuer Lauf/ })).toBeNull();
+  },
+};
+
+/** As a test: a run begins without a status, and every run has one. */
+export const NewWithoutValue: Story = {
+  render: () => <Runs create={(group) => group === null || group.value === null} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    runChanges.mockClear();
+    await step("the toolbar's writes it in the group without one", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Neuer Lauf" }));
+      await userEvent.type(await canvas.findByRole("textbox"), "Post vom Montag{Enter}{Escape}");
+      await waitFor(() => expect(runChanges).toHaveBeenCalledOnce());
+      const change = runChanges.mock.lastCall?.[0] as DatabaseChange;
+      if (change.type !== "create") throw new Error("the change is no new run");
+      await expect(change.item.values.status ?? null).toBeNull();
+    });
+    await step("and on a board its column carries it", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Tafel" }));
+      await waitFor(() =>
+        expect(canvasElement.querySelectorAll('[data-slot="database-view-add"]')).toHaveLength(1),
+      );
+    });
+  },
+};
+
+/** As a test: the run that reaches the page's limit is the last one, though Enter made it. */
+export const NewUpToALimit: Story = {
+  render: () => <Runs most={RUNS.length + 1} />,
+  play: async ({ canvas, userEvent }) => {
+    runChanges.mockClear();
+    await userEvent.click(canvas.getAllByRole("button", { name: "Neuer Lauf" })[0]!);
+    await userEvent.type(await canvas.findByRole("textbox"), "Post vom Montag{Enter}");
+    await waitFor(() => expect(runChanges).toHaveBeenCalledOnce());
+    await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+  },
+};
+
+/** The same on a calendar's day. */
+export const NewUpToALimitOnADay: Story = {
+  render: () => <Runs view="kalender" most={RUNS.length + 1} />,
+  play: async ({ canvas, userEvent }) => {
+    runChanges.mockClear();
+    await userEvent.click(canvas.getAllByRole("button", { name: /^Neuer Lauf am/ })[0]!);
+    await userEvent.type(await canvas.findByRole("textbox"), "Post vom Montag{Enter}");
+    await waitFor(() => expect(runChanges).toHaveBeenCalledOnce());
+    await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+  },
+};
 
 // ---------------------------------------------------------------------------------------------
 // Abilities per record: the office's workflows, some seeded by the system and never deleted.

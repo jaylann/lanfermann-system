@@ -16,6 +16,7 @@ import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { mayCreate } from "./abilities";
 import { entryCut, EntryFace } from "./calendar/calendar-entry";
 import { CalendarMonth, monthKeys, monthRows } from "./calendar/calendar-month";
 import {
@@ -198,7 +199,7 @@ function Calendar({
     [properties, view],
   );
 
-  const creates = can.create && !property.readOnly;
+  const creates = mayCreate(can, null) && !property.readOnly;
   const startDraft = useCallback(
     (at: string) => startNew({ section: CALENDAR_SECTION, index: 0, at }),
     [startNew],

@@ -49,6 +49,7 @@ import { cn } from "@/lib/cn";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
+import { firstToCreate, mayCreate } from "./abilities";
 import { inSight } from "./calendar/calendar-time";
 import { useCalendar } from "./calendar/use-calendar";
 import { calendarSpans } from "./database-view-calendar-nav";
@@ -771,7 +772,8 @@ export type DatabaseViewNewProps = {
 /**
  * „Neu“: a new record at the top of the first group, its title field open. Enter there starts
  * the next one below it. Where the page makes records itself (`onCreate`), it calls that
- * instead.
+ * instead. Where only some groups take a new record (`can.create` as a test), it goes into the
+ * first of them, and is left out while none in sight does.
  */
 export function DatabaseViewNew({
   children,
@@ -780,7 +782,6 @@ export function DatabaseViewNew({
 }: DatabaseViewNewProps) {
   const { sections, startNew, newLabel, view, can, calendar, properties } =
     useDatabaseView("DatabaseViewNew");
-  if (!can.create) return null;
   // In a calendar it is written on today where today is in sight, else on the day shown.
   const made = view.type === "calendar" ? calendarOf(properties, view) : null;
   const onDay =
@@ -790,13 +791,14 @@ export function DatabaseViewNew({
         ? calendar.today
         : calendar.date
       : null;
-  if (view.type === "calendar" && (!made || made.property.readOnly)) return null;
-  // The first group a record can be written into: on a board its first column, in a list or a
-  // table the first group that is shown (or the whole run).
-  const first =
-    view.type === "board"
-      ? (sections.find((section) => section.key !== NO_VALUE) ?? sections[0])
-      : (sections.find((section) => section.items.length > 0) ?? sections[0]);
+  // The first group that takes a new record: on a board its first column, in a list or a table
+  // the first group that is shown (or the whole run).
+  const first = firstToCreate(can, sections, (section) =>
+    view.type === "board" ? section.key !== NO_VALUE : section.items.length > 0,
+  );
+  if (view.type === "calendar") {
+    if (!made || made.property.readOnly || !mayCreate(can, null)) return null;
+  } else if (!first && can.create !== true) return null;
   return (
     <Button
       variant={variant}

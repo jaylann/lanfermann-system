@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useMemo, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
@@ -10,7 +10,8 @@ import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
-import { itemOfPlace, useDatabaseView } from "./database-view-context";
+import { mayCreate } from "./abilities";
+import { type DatabaseDraft, itemOfPlace, useDatabaseView } from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseGroup, DatabaseItem } from "./types";
@@ -231,6 +232,20 @@ export type DraftFieldProps = {
 };
 
 /**
+ * Where a draft goes on once its field closes: to `next`, where the page still takes a new record
+ * in `group`, else nowhere. The page is asked as it stands then, with the record just made among
+ * its own (a limit it has reached), not as it stood when the field was drawn.
+ */
+export function useNextDraft(group: DatabaseGroup | null): (next: DatabaseDraft | null) => void {
+  const { can, setDraft } = useDatabaseView("DraftField");
+  const latest = useRef(can);
+  useLayoutEffect(() => {
+    latest.current = can;
+  }, [can]);
+  return (next) => setDraft(next && mayCreate(latest.current, group) ? next : null);
+}
+
+/**
  * The title field of a record that is being written into a group. Enter makes it and opens the
  * next field right under it; Escape, or leaving it empty, drops it; leaving it with a title makes
  * it.
@@ -243,7 +258,8 @@ export function DraftField({
   multiline,
   className,
 }: DraftFieldProps) {
-  const { create, setDraft } = useDatabaseView("DraftField");
+  const { create } = useDatabaseView("DraftField");
+  const goOn = useNextDraft(group);
   const { messages } = useLocale();
   const words = messages.databaseView;
   // Whether the field closes by Enter (the next one opens) and whether it made a record.
@@ -270,7 +286,7 @@ export function DraftField({
           const next = byEnter.current && made.current;
           byEnter.current = false;
           made.current = false;
-          setDraft(next ? { section, index: index + 1 } : null);
+          goOn(next ? { section, index: index + 1 } : null);
         }}
         onRename={(title) => {
           create(title, group, sectionIds, index);

@@ -517,14 +517,14 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
 /**
  * The groups of a view, each with its records in the view's order. A record that holds several
  * values stands in each of their groups. The group of empty records shows only while it holds
- * any; `keepEmpty` keeps the other empty groups (a board's columns), else they are left out (a
- * list). Hidden groups are left out and given apart, for the menu that shows them again.
+ * any, or with `keepNoValue`; `keepEmpty` keeps the other empty groups (a board's columns), else
+ * they are left out (a list). Hidden groups are left out and given apart, for the menu that shows them again.
  */
 export function sectionsOf(
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
-  { keepEmpty = false }: { keepEmpty?: boolean } = {},
+  { keepEmpty = false, keepNoValue = false }: { keepEmpty?: boolean; keepNoValue?: boolean } = {},
 ): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
   const property = propertyById(properties, view.groupBy);
   if (!property || !canGroupBy(property)) {
@@ -539,7 +539,7 @@ export function sectionsOf(
   }
   const hiddenKeys = new Set(view.hiddenGroups ?? []);
   const shown = all.filter(
-    (section) => section.items.length > 0 || (keepEmpty && section.key !== NO_VALUE),
+    (section) => section.items.length > 0 || (section.key === NO_VALUE ? keepNoValue : keepEmpty),
   );
   return {
     sections: shown.filter((section) => !hiddenKeys.has(section.key)),

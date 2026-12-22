@@ -17,7 +17,7 @@ import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { useAbilities } from "./abilities";
+import { sectionsToCreateIn, useAbilities } from "./abilities";
 import { daysInSight, isDay, monthFrom, monthWeeks, weekFrom } from "./calendar/calendar-time";
 import {
   type DatabaseDraft,
@@ -42,7 +42,6 @@ import {
   placeAt,
   propertyById,
   reflects,
-  sectionsOf,
   valuesForNew,
   visibleItems,
 } from "./model";
@@ -528,9 +527,14 @@ export function DatabaseView({
     () => visibleItems(items, properties, view, query, kept, tag),
     [items, properties, view, query, kept, tag],
   );
+  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
+  // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
+  // asks the one just given (the database on screen's, a test over the page's own state).
+  // Views are edited only where the page keeps them, unless the page says otherwise.
+  const can = useAbilities(canProp, onViewsChange !== undefined);
   const { sections, hidden } = useMemo(
-    () => sectionsOf(visible, properties, view, { keepEmpty: true }),
-    [visible, properties, view],
+    () => sectionsToCreateIn(can, visible, properties, view),
+    [can, visible, properties, view],
   );
   const groupProperty = propertyById(properties, view.groupBy);
 
@@ -837,11 +841,6 @@ export function DatabaseView({
   );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
-  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
-  // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
-  // asks the one just given (the database on screen's, a test over the page's own state).
-  // Views are edited only where the page keeps them, unless the page says otherwise.
-  const can = useAbilities(canProp, onViewsChange !== undefined);
 
   // A calendar's day: the page's, the view's own, or today once the reader's day is known.
   const today = useToday(todayProp);

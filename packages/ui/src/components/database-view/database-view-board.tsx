@@ -27,7 +27,7 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { may } from "./abilities";
+import { may, mayCreate } from "./abilities";
 import { useBoardDrag } from "./board/use-board-drag";
 import {
   itemOfPlace,
@@ -517,6 +517,7 @@ function BoardColumn({
   const name = sectionName(section, words.noValue);
   const ids = section.items.map((item) => item.id);
   const more = section.items.length - limit;
+  const creates = mayCreate(can, section.group);
   const hue = section.option ? optionHue[section.option.color ?? "default"] : optionHue.default;
 
   const cards = places.map((place) => (
@@ -585,7 +586,7 @@ function BoardColumn({
           </span>
           {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
           <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
-            {can.create && (
+            {creates && (
               <Button
                 variant="quiet"
                 size="sm"
@@ -629,7 +630,7 @@ function BoardColumn({
             </div>
           </div>
         )}
-        {can.create && (
+        {creates && (
           <div role="row" data-board-tail>
             <div role="gridcell">
               <button

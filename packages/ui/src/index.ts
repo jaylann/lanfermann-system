@@ -337,6 +337,7 @@ export {
   type DatabaseDateProperty,
   type DatabaseFilter,
   type DatabaseGroup,
+  type DatabaseGroupAbility,
   type DatabaseItem,
   type DatabaseNumberChange,
   type DatabaseNumberProperty,

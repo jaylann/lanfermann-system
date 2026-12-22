@@ -49,7 +49,7 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { may } from "./abilities";
+import { firstToCreate, may, mayCreate } from "./abilities";
 import {
   ColumnResize,
   ColumnSpan,
@@ -493,7 +493,7 @@ function RecordRows({
   if (loading) return <ListSkeleton label={words.loading} table={table} className={className} />;
 
   if (empty && items.length === 0) {
-    const first = groups[0] ?? sections[0];
+    const first = firstToCreate(can, sections);
     return (
       <Empty className={className}>
         <EmptyMedia>
@@ -501,7 +501,7 @@ function RecordRows({
         </EmptyMedia>
         <EmptyTitle>{words.emptyTitle}</EmptyTitle>
         <EmptyText>{words.emptyText}</EmptyText>
-        {first && can.create && (
+        {first && (
           <EmptyActions>
             <Button onClick={() => startNew({ section: first.key, index: 0 })}>
               <Icon icon={Add01Icon} size={16} />
@@ -681,6 +681,7 @@ function ListGroup({
   const ids = section.items.map((item) => item.id);
   const drafting = draft?.section === section.key ? draft : null;
   const more = section.items.length - limit;
+  const creates = mayCreate(can, section.group);
   const rows = places.map((place) => (
     <ListRow
       key={place.key}
@@ -764,7 +765,7 @@ function ListGroup({
             <span className="text-sm text-fg-muted tabular-nums">{section.items.length}</span>
             {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
             <span className="touch-row flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/header:opacity-100 pointer-coarse:opacity-100">
-              {can.create && (
+              {creates && (
                 <Button
                   variant="quiet"
                   size="sm"
@@ -825,7 +826,7 @@ function ListGroup({
               </div>
             </div>
           )}
-          {can.create && (
+          {creates && (
             <div role="row" className={subgrid}>
               <div role="gridcell" className="col-span-full">
                 <button
