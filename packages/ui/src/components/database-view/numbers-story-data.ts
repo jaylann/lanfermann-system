@@ -1,7 +1,8 @@
 /**
  * The records the number stories of a `DatabaseView` show: the channels a studio posts on with
  * their figures over 30 days, the pages of its sites with their PageSpeed scores, and the runs
- * of its agents. Story code only; not exported.
+ * of its agents. The studio, its projects, channels and sites are made up. Story code only; not
+ * exported.
  */
 import {
   BlueskyIcon,
@@ -38,13 +39,13 @@ const white =
 
 /** The projects' app icons, as a project brings its own. */
 export const MARKS = {
-  neatpass: mark("#1f8a5b", `<path d="M9 16.5l5 5 9-11" ${white}/>`),
-  lanfermann: mark("#3a2bd6", `<path d="M11 8v16h10" ${white}/>`),
-  hub: mark(
+  merkheft: mark("#1f8a5b", `<path d="M9 16.5l5 5 9-11" ${white}/>`),
+  studio: mark("#3a2bd6", `<path d="M11 8v16h10" ${white}/>`),
+  lot: mark(
     "#16151d",
     `<circle cx="16" cy="16" r="6" ${white}/><circle cx="16" cy="16" r="1.5" fill="#fff"/>`,
   ),
-  gbar: mark("#e2572b", `<path d="M9 21V11m7 10V8m7 13v-7" ${white}/>`),
+  takt: mark("#e2572b", `<path d="M9 21V11m7 10V8m7 13v-7" ${white}/>`),
   /** An address that answers with nothing that is a picture. */
   broken: "data:image/png;base64,AAAA",
 } as const;
@@ -54,12 +55,12 @@ export const PROJECT: DatabaseProperty = {
   label: "Projekt",
   type: "select",
   options: [
-    { id: "neatpass", label: "NeatPass", color: "green", src: MARKS.neatpass },
-    { id: "lanfermann", label: "lanfermann.dev", color: "purple", src: MARKS.lanfermann },
-    { id: "hub", label: "Hub", color: "gray", src: MARKS.hub },
-    { id: "gbar", label: "gbar", color: "orange", src: MARKS.gbar },
+    { id: "merkheft", label: "Merkheft", color: "green", src: MARKS.merkheft },
+    { id: "studio", label: "studio.example", color: "purple", src: MARKS.studio },
+    { id: "lot", label: "Lot", color: "gray", src: MARKS.lot },
+    { id: "takt", label: "Takt", color: "orange", src: MARKS.takt },
     // Its picture does not load: its drawn symbol stands in.
-    { id: "rowan", label: "Rowan", color: "blue", src: MARKS.broken, icon: ChartLineData01Icon },
+    { id: "fjord", label: "Fjord", color: "blue", src: MARKS.broken, icon: ChartLineData01Icon },
   ],
 };
 
@@ -162,8 +163,8 @@ type Channel = {
 const CHANNELS: Channel[] = [
   {
     id: "k1",
-    title: "Justin Lanfermann",
-    projekt: "lanfermann",
+    title: "Marlene Bergmoser",
+    projekt: "studio",
     plattform: "linkedin",
     aufrufe: [18_420, 12_960],
     likes: [412, 371],
@@ -174,8 +175,8 @@ const CHANNELS: Channel[] = [
   },
   {
     id: "k2",
-    title: "@neatpass",
-    projekt: "neatpass",
+    title: "@merkheft",
+    projekt: "merkheft",
     plattform: "threads",
     aufrufe: [1317, 2191],
     likes: [1, 5],
@@ -186,8 +187,8 @@ const CHANNELS: Channel[] = [
   },
   {
     id: "k3",
-    title: "@neatpass.app",
-    projekt: "neatpass",
+    title: "@merkheft.app",
+    projekt: "merkheft",
     plattform: "instagram",
     aufrufe: [6240, 6180],
     likes: [288, 240],
@@ -199,8 +200,8 @@ const CHANNELS: Channel[] = [
   // A channel that is 12 days old: its numbers have nothing to be held against.
   {
     id: "k4",
-    title: "@hub.build",
-    projekt: "hub",
+    title: "@lot.example",
+    projekt: "lot",
     plattform: "bluesky",
     aufrufe: [842, null],
     likes: [37, null],
@@ -210,19 +211,19 @@ const CHANNELS: Channel[] = [
     kosten: [0.8, null],
   },
   // X answers no numbers at all.
-  { id: "k5", title: "@jaylann", projekt: "lanfermann", plattform: "x" },
+  { id: "k5", title: "@marlenb", projekt: "studio", plattform: "x" },
   // Its read is slow: the numbers come after the row.
   {
     id: "k6",
-    title: "gbar Videos",
-    projekt: "gbar",
+    title: "Takt Videos",
+    projekt: "takt",
     plattform: "youtube",
     pending: ["aufrufe", "likes", "antworten", "reposts", "rate", "kosten"],
   },
   {
     id: "k7",
-    title: "@rowan@mastodon.social",
-    projekt: "rowan",
+    title: "@fjord@mastodon.example",
+    projekt: "fjord",
     plattform: "mastodon",
     aufrufe: [3105, 1040],
     likes: [96, 22],
@@ -356,14 +357,14 @@ type Page = [
 ];
 
 const PAGES: Page[] = [
-  ["p1", "lanfermann.dev", "lanfermann", "mobil", [96, 91], 100, 100, [1480, 1730], 14],
-  ["p2", "lanfermann.dev/projekte", "lanfermann", "mobil", [74, 82], 96, 92, [3120, 2640], 19.4],
-  ["p3", "neatpass.app", "neatpass", "mobil", [90, 90], 89, 100, [2500, 2510], 22],
-  ["p4", "neatpass.app/preise", "neatpass", "desktop", [50, 38], 91, 85, [4000, 5300], 754],
-  ["p5", "gbar.app/karte", "gbar", "mobil", [45, 61], 72, 49, [6840, 4900], 3900],
+  ["p1", "studio.example", "studio", "mobil", [96, 91], 100, 100, [1480, 1730], 14],
+  ["p2", "studio.example/projekte", "studio", "mobil", [74, 82], 96, 92, [3120, 2640], 19.4],
+  ["p3", "merkheft.example", "merkheft", "mobil", [90, 90], 89, 100, [2500, 2510], 22],
+  ["p4", "merkheft.example/preise", "merkheft", "desktop", [50, 38], 91, 85, [4000, 5300], 754],
+  ["p5", "takt.example/karte", "takt", "mobil", [45, 61], 72, 49, [6840, 4900], 3900],
   // The page did not answer: nothing was measured.
-  ["p6", "hub.lanfermann.dev/login", "hub", "desktop", null, null, null, null, 0.85],
-  ["p7", "rowan.app", "rowan", "desktop", [99, 99], 100, 97, [820, 910], 8.2],
+  ["p6", "lot.example/login", "lot", "desktop", null, null, null, null, 0.85],
+  ["p7", "fjord.example", "fjord", "desktop", [99, 99], 100, 97, [820, 910], 8.2],
 ];
 
 export const PAGE_ITEMS: DatabaseItem[] = PAGES.map(

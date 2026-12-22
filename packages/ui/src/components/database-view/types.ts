@@ -101,6 +101,14 @@ type PropertyBase = {
    */
   readOnly?: boolean;
   /**
+   * What its values count or mean, where its name alone does not say so: „Letzte 30 Tage“. A few
+   * words in sentence case, no full stop. A table says it over the column's name while a pointer
+   * rests on the name or the keyboard's focus is on it, and in the column's menu; the details
+   * write it under the value, where a touch screen finds it as well. Assistive tech hears it
+   * after the column's name.
+   */
+  hint?: string;
+  /**
    * The least its column takes in a table, in px, where its values need more than their type
    * keeps by itself: a note that must be read, not guessed. It only raises that least. In a
    * table whose columns leave (`narrow="hide"`) it counts too: this column and the ones after it
@@ -197,7 +205,8 @@ export type DatabaseNumberChange = {
   good?: "up" | "down" | "none";
   /**
    * What the number is held against, in a few words in sentence case: „Gegenüber den 30 Tagen
-   * davor“. Said once, in the column's menu and in the details, never in every cell.
+   * davor“. Said once, with the property's `hint` (over the column's name, in its menu, in the
+   * details), never in every cell.
    */
   context?: string;
 };

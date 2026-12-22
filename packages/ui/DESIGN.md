@@ -2372,7 +2372,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   line, within half a pixel of the lowercase letters' middle. A press on a name opens its menu:
   sort ascending, sort descending, hide (the title only sorts), written into the view's `sort`
   and `shown` as the toolbar writes them; the sorted column carries an arrow after its name and
-  `aria-sort`. Every row's title, values and keys are cells of their own, so a column's name
+  `aria-sort`. What a column's name leaves open („Letzte 30 Tage“, a property's `hint`) stands in a
+  `Tooltip` over the name, its words starting over the column's symbol, under a resting pointer and
+  with the keyboard's focus; below it what the column's changes are held against. No sign on the
+  name says so, since nothing is only there: the column's menu says the same (the hint first, the
+  other at the sorts by change), the details write it once under the first value of a run that
+  shares it, and assistive tech hears it after the name, as the key's description. It goes when
+  the menu opens, and on a touch screen the menu and the details are the places
+  (Claude, 2026-12-22, #470).
+  Every row's title, values and keys are cells of their own, so a column's name
   belongs to its cells; the column of the rows' menus is named „Aktionen“ for a screen reader.
   On a touch screen the header's keys are a finger high. The title takes 15rem (45% of a narrow
   table) and grows to 22rem; dates, numbers, ticks and faces keep their width, texts and options

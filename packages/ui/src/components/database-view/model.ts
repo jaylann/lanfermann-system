@@ -81,6 +81,15 @@ export function canGroupBy(property: DatabaseProperty | undefined): boolean {
   );
 }
 
+/**
+ * What is said once about a property and not in every value: its hint, and what its change is held
+ * against. In the order it is read.
+ */
+export function propertyNotes(property: DatabaseProperty): string[] {
+  const context = property.type === "number" ? property.change?.context : undefined;
+  return [...new Set([property.hint, context])].filter((note): note is string => Boolean(note));
+}
+
 /** The properties a view shows on its rows or cards, in order. */
 export function shownProperties(
   properties: readonly DatabaseProperty[],

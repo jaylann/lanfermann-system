@@ -12,9 +12,11 @@ import { mergeClassName } from "@/lib/cn";
 export const TooltipProvider = TooltipPrimitive.Provider;
 
 /**
- * A label for a control that has none on screen, such as an icon button. Nobody must miss
- * anything by never seeing it: it does not appear on touch devices, and the trigger still needs
- * its own `aria-label`. For an explanation, use a `Popover` or write it on the page.
+ * A label for a control that has none on screen, such as an icon button, or a few words more on
+ * one whose press says them too, such as a table's column name (`hint` of a `DatabaseView`'s
+ * property). Nobody must miss anything by never seeing it: it does not appear on touch devices,
+ * and the trigger still needs its own `aria-label`. For an explanation, use a `Popover` or write
+ * it on the page.
  */
 export const Tooltip = TooltipPrimitive.Root;
 
