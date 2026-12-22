@@ -196,6 +196,11 @@ export function WorldMap({
   const table = useRef<HTMLDivElement>(null);
   /** Whether the press under way came from a finger: a tap reads and never leads away. */
   const finger = useRef(false);
+  /**
+   * Whether that press began on the key. Its room for a finger lies over the map, and Chromium hands
+   * the click of a tap there to the country underneath.
+   */
+  const onKey = useRef(false);
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
@@ -305,12 +310,18 @@ export function WorldMap({
     return { at, scale: px * a, drawn: countryAt(at, marks, codeOn(top ?? null)) };
   };
 
+  /** From the frame to the whole world, or back. */
+  const turn = () => {
+    onKey.current = false;
+    setWhole(!whole);
+  };
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
     const drawn = placeOf(event)?.drawn ?? null;
     if (drawn !== pointed) setPointed(drawn);
   };
   const onPointerDown = (event: PointerEvent) => {
+    onKey.current = false;
     finger.current = event.pointerType !== "mouse";
     if (!finger.current) return;
     const place = placeOf(event);
@@ -319,9 +330,10 @@ export function WorldMap({
   };
   // Before the links: a tap names the country, and its name in the readout leads on.
   const onClickCapture = (event: MouseEvent) => {
-    if (!finger.current) return;
+    if (!finger.current && !onKey.current) return;
     event.preventDefault();
     event.stopPropagation();
+    if (onKey.current) turn();
   };
   const onClick = (event: MouseEvent) => {
     const row = counted.get(codeOn(event.target) ?? "")?.row;
@@ -606,7 +618,10 @@ export function WorldMap({
                 // At the line's end also where it has to wrap (long words at the scale's ends). Its
                 // room for a finger lies over the map, which would take the lower part of it.
                 className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1]"
-                onClick={() => setWhole(!whole)}
+                onPointerDown={() => {
+                  onKey.current = true;
+                }}
+                onClick={turn}
               >
                 <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
                 {/* As wide as the longer word, so nothing around it moves when it changes. Beside

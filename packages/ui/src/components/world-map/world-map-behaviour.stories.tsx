@@ -329,6 +329,28 @@ export const KeyForAFinger: Story = {
         undo();
       }
     });
+    await step("a tap on it is the key's, whatever the browser hands the click to", async () => {
+      // Chromium gives the click of such a tap to the country that lies under the key's room, since
+      // it looks for something to press by the boxes alone.
+      const [map] = maps;
+      if (!map) throw new Error("There is no map.");
+      const press = async (whole: boolean) => {
+        const key = part(map, "head").querySelector("button");
+        if (!key) throw new Error("The map has no key.");
+        await fireEvent.pointerDown(key, { pointerType: "touch" });
+        await fireEvent.click(shapeOf(map, "SE"));
+        await expect(framed(map)).toBe(!whole);
+        await expect(lineOf(map)).toHaveTextContent(/^Am meisten/);
+      };
+      await press(true);
+      await press(false);
+      await settled(map);
+      map.scrollIntoView({ block: "center" });
+      // The next tap on the map is the map's again.
+      await tap(shapeOf(map, "SE"), pointOn(map, "DE"));
+      await waitFor(() => expect(lineOf(map)).toHaveTextContent(/^Deutschland/));
+      await expect(framed(map)).toBe(true);
+    });
   },
 };
 
