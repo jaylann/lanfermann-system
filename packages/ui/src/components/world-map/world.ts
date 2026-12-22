@@ -90,8 +90,11 @@ export const amountOf = (value: number | null | undefined): number =>
   value != null && Number.isFinite(value) ? value : 0;
 
 export type Tally<Row> = {
-  /** Every row by its code. A code given twice is one country: its first row, both amounts. */
-  rows: ReadonlyMap<string, { row: Row; value: number }>;
+  /**
+   * Every row by its code. A code given twice is one country: its first row, both amounts, and
+   * `several`, since what a row says of its own amount is not true of the sum.
+   */
+  rows: ReadonlyMap<string, { row: Row; value: number; several?: true }>;
   /** The countries on the map with an amount, the one with the most first. */
   ranked: readonly string[];
   /** The codes with an amount that the map has no place for, the one with the most first. */
@@ -99,12 +102,12 @@ export type Tally<Row> = {
 };
 
 export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
-  const rows = new Map<string, { row: Row; value: number }>();
+  const rows = new Map<string, { row: Row; value: number; several?: true }>();
   for (const row of data) {
     const code = codeOf(row.code);
     const found = rows.get(code);
-    if (found) found.value += amountOf(row.value);
-    else rows.set(code, { row, value: amountOf(row.value) });
+    const value = amountOf(row.value) + (found?.value ?? 0);
+    rows.set(code, found ? { row: found.row, value, several: true } : { row, value });
   }
   // Equal amounts by code and not by name: a name can sort differently on the server and in the
   // browser, which would then hydrate into another order.
@@ -118,6 +121,10 @@ export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
     elsewhere: counted.filter((code) => !PLACES.has(code)),
   };
 }
+
+/** Whether a country is a link; an empty address is none. */
+export const leads = (row: { href?: string; render?: unknown }): boolean =>
+  Boolean(row.href) || row.render !== undefined;
 
 /**
  * The step of the heat scale each amount is drawn in: the scale's quartiles, except that the most
@@ -141,10 +148,9 @@ const FRAME_SHARE = 0.75;
 const FRAME_LEAST = 140;
 /** The most: a frame wider than this part of the world would hardly enlarge it. */
 const FRAME_MOST = 0.6;
-/**
- * The room around the framed countries on each side, as a share of the frame's width: what fades
- * at a cut side (`world-map.css`) and a little more.
- */
+/** What fades at a cut side, as a share of the frame's width (`--fade`, `world-map.css`). */
+const FRAME_FADE = 0.06;
+/** The room around the framed countries on each side, as such a share: the fade and a little more. */
 const FRAME_ROOM = 0.07;
 /** What stands around a point, so that a frame of one alone has a box to go by. */
 const POINT_ROOM = 6;
@@ -187,6 +193,20 @@ export function frameOf(ranked: readonly string[], valueOf: (code: string) => nu
   const x = within((left + right - width) / 2, 0, WIDTH - width);
   const y = within((top + bottom - height) / 2, 0, HEIGHT - height);
   return [x, y, x + width, y + height];
+}
+
+/**
+ * Whether a country stands whole in a frame, clear of what fades at the sides that are cut. (A side
+ * at the edge of the world is not.)
+ */
+export function standsIn({ whole }: Place, [left, top, right, bottom]: Box): boolean {
+  const fade = (right - left) * FRAME_FADE;
+  return (
+    (left <= 0 || whole[0] >= left + fade) &&
+    (top <= 0 || whole[1] >= top + fade) &&
+    (right >= WIDTH || whole[2] <= right - fade) &&
+    (bottom >= HEIGHT || whole[3] <= bottom - fade)
+  );
 }
 
 /** How much a frame enlarges the world. */

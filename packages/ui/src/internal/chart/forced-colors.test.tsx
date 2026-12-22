@@ -21,6 +21,7 @@ import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
+import { WorldMap } from "@/components/world-map/world-map";
 
 import {
   forcedBand,
@@ -195,6 +196,10 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  // A map: countries without an amount, the edge of every one, and the line of the one it names.
+  "forced-colors:fill-[Canvas]": ["fill: Canvas"],
+  "forced-colors:[--map-edge:CanvasText]": ["--map-edge: CanvasText"],
+  "forced-colors:stroke-[Highlight]": ["stroke: Highlight"],
   "forced-colors:ring-[Canvas]": ["--tw-ring-color: Canvas"],
   "forced-colors:data-current:outline": [OUTLINE, CURRENT],
   "forced-colors:data-current:-outline-offset-1": [INSIDE, CURRENT],
@@ -407,6 +412,17 @@ const sources: [name: string, draw: ReactNode][] = [
     <BarList key={variant} aria-label="Besuche" variant={variant} data={visits} />,
   ]),
   ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
+  [
+    "a WorldMap, the country it names and one with a mark",
+    <WorldMap
+      key="map"
+      label="Besucher nach Land"
+      data={[
+        { code: "DE", value: 412 },
+        { code: "MT", value: 3 },
+      ]}
+    />,
+  ],
 ];
 const drawings = sources.map(([name, draw]): [name: string, html: string] => [
   name,
@@ -745,6 +761,28 @@ describe("a sparkline in forced colours", () => {
     const [dot] = dots;
     expect(line && wears(line, forcedStroke.quiet)).toBe(true);
     expect(dot && wears(dot, forcedBox.quiet)).toBe(true);
+  });
+});
+
+describe("a map in forced colours", () => {
+  it("draws a country without an amount as the system's ground in its text colour's edge", () => {
+    const html = renderToStaticMarkup(
+      <WorldMap
+        label="Besucher nach Land"
+        data={[
+          { code: "DE", value: 412 },
+          { code: "FR", value: -3 },
+        ]}
+      />,
+    );
+    const [countries] = withAttribute(html, 'data-slot="world-map-countries"');
+    expect(countries && wears(countries, "forced-colors:fill-[Canvas]")).toBe(true);
+    // A fill of its own would stand over that: only one with an amount has it.
+    const fills = (code: string) =>
+      new RegExp(`<path d="[^"]+" data-code="${code}"[^>]* fill=`).test(html);
+    expect(fills("DE")).toBe(true);
+    expect(fills("PL")).toBe(false);
+    expect(fills("FR")).toBe(false);
   });
 });
 

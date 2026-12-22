@@ -25,20 +25,30 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox } from "@/internal/chart/forced-colors";
 import { axisFormat, type ChartNumberFormat } from "@/internal/chart/format";
-import { renderAs } from "@/internal/render-as";
+import { useSaid } from "@/internal/chart/use-details";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { type Counted, MapCountries, MapMarks, ReadMark, ReadOutline } from "./map-shapes";
+import { CountryTable, useCountryWords } from "./country-words";
+import {
+  type Counted,
+  MapCountries,
+  MapMarks,
+  NamedMark,
+  NamedOutline,
+  ReadMark,
+  ReadOutline,
+} from "./map-shapes";
 import type { WorldMapCountry } from "./types";
 import {
   countryAt,
-  countryName,
   countryNear,
   frameOf,
   HEIGHT,
+  leads,
   PLACES,
   roomOf,
+  standsIn,
   stepsOf,
   tallyOf,
   transformOf,
@@ -64,13 +74,18 @@ export type WorldMapWords = {
 };
 
 export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
-  /** The countries with their amounts, in any order. One left out has none. */
+  /**
+   * The countries with their amounts, in any order. One left out has none. The same array from one
+   * render of the page to the next keeps the map from being worked out again.
+   */
   data: readonly WorldMapCountry[];
   /** What the map shows, in a few words: its accessible name and the name of its table. */
   label: string;
   /**
-   * What the line above says while no country is read: „Vier von fünf Bestellungen kommen aus dem
-   * Inland.“ The country with the most when left out („Am meisten: Deutschland · 412 Besucher“).
+   * What the line above says while no country is read: „Vier von fünf kommen aus dem Inland.“ It is
+   * one line, with room for about 45 letters on a phone; what is longer is cut there, and only
+   * assistive tech hears all of it. Left out, the country with the most („Am meisten: Deutschland ·
+   * 412 Besucher“), and nothing where no amount is above zero.
    */
   summary?: string;
   /** What is counted: `{ one: "Besucher", other: "Besucher" }`. */
@@ -97,7 +112,8 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * Whether the amounts are hidden: glyphs stand in their place and assistive tech hears
    * „Ausgeblendet“, while the countries keep their colours. So the map still tells where, and
-   * nothing tells how much. Left out, it follows the nearest `MaskProvider`.
+   * nothing tells how much. A `summary` is the caller's sentence and stays as it is. Left out, it
+   * follows the nearest `MaskProvider`.
    */
   masked?: boolean;
   /**
@@ -183,8 +199,11 @@ export function WorldMap({
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [said, setSaid] = useState("");
+  // Emptied when the amounts are hidden, so none stays behind for assistive tech.
+  const [said, setSaid] = useSaid(masked);
   const [whole, setWhole] = useState(false);
+  /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
+  const [arrived, setArrived] = useState(false);
 
   const { rows, ranked, elsewhere } = useMemo(() => tallyOf(data), [data]);
   const counted = useMemo(() => {
@@ -203,10 +222,16 @@ export function WorldMap({
   );
   const framed = frame !== null && !whole;
 
-  const opens = (row: WorldMapCountry | undefined) =>
-    row !== undefined &&
-    (row.href !== undefined || row.render !== undefined || onCountryPress !== undefined);
-  const pressable = ranked.some((code) => opens(rows.get(code)?.row));
+  const codes = useMemo(() => [...ranked, ...elsewhere], [ranked, elsewhere]);
+  const told = useCountryWords({
+    rows,
+    counts: counted,
+    written,
+    language,
+    masked,
+    onCountryPress,
+  });
+  const pressable = ranked.some(told.opens);
 
   const words: WorldMapWords = {
     chart: messages.charts.map,
@@ -219,18 +244,6 @@ export function WorldMap({
     ...wordsProp,
   };
 
-  // --- what is said of a country ------------------------------------------------------------------
-
-  const nameOf = (code: string) => rows.get(code)?.row.name ?? countryName(code, language);
-  /** The amount in words; „Ausgeblendet“ while the amounts are hidden. */
-  const amountSaid = (code: string): string => {
-    if (masked) return messages.masked.hidden;
-    const found = rows.get(code);
-    return found?.row.text ?? written.amount(found?.value ?? 0);
-  };
-  const detailOf = (code: string) => (masked ? undefined : rows.get(code)?.row.detail);
-  const sentence = (code: string) =>
-    [`${nameOf(code)}: ${amountSaid(code)}`, detailOf(code)].filter(Boolean).join(", ");
   /** The amount as it is drawn: hidden, the glyphs, with the unit in a form that gives no hint. */
   const amountDrawn = (code: string): ReactNode =>
     masked ? (
@@ -239,40 +252,9 @@ export function WorldMap({
         {unit && ` ${unit.other}`}
       </>
     ) : (
-      amountSaid(code)
+      told.amount(code)
     );
   const colorOf = (code: string) => heatStepColor(counted.get(code)?.step ?? 0, tone);
-
-  /**
-   * A name `Intl` wrote. The server's list of names and the browser's can differ by a word
-   * („Falklandinseln“, „Falklandinseln (Malwinen)“): then the server's stays, and nothing is drawn
-   * again for it.
-   */
-  const named = (code: string) => <span suppressHydrationWarning>{nameOf(code)}</span>;
-  /** A country's name, as its link or its key where it leads somewhere. */
-  const linked = (code: string, className?: string) => {
-    const row = rows.get(code)?.row;
-    if (!row || !counted.has(code) || !opens(row)) return named(code);
-    if (row.href === undefined && row.render === undefined) {
-      return (
-        <button
-          type="button"
-          tabIndex={-1}
-          data-country={code}
-          className={className}
-          onClick={() => onCountryPress?.(row)}
-        >
-          {named(code)}
-        </button>
-      );
-    }
-    return renderAs(
-      "a",
-      row.render,
-      { href: row.href, "data-country": code, className, children: named(code) },
-      { tabIndex: -1 },
-    );
-  };
 
   // --- the pointer --------------------------------------------------------------------------------
 
@@ -343,7 +325,7 @@ export function WorldMap({
   };
   const onClick = (event: MouseEvent) => {
     const row = counted.get(codeOn(event.target) ?? "")?.row;
-    if (!row || row.href !== undefined || row.render !== undefined) return;
+    if (!row || leads(row)) return;
     onCountryPress?.(row);
   };
 
@@ -351,8 +333,7 @@ export function WorldMap({
 
   /** Follows a country's link as a click on it would, with the keys held: its row in the table. */
   const open = (code: string, { ctrlKey, metaKey, shiftKey, altKey }: KeyboardEvent) => {
-    const row = counted.get(code)?.row;
-    if (!row || !opens(row)) return false;
+    if (!told.opens(code)) return false;
     table.current?.querySelector(`[data-country="${code}"]`)?.dispatchEvent(
       new window.MouseEvent("click", {
         bubbles: true,
@@ -369,6 +350,8 @@ export function WorldMap({
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (ranked.length === 0) return;
+    // Alt with an arrow goes back a page and Ctrl with Home to its top: the browser's, not the map's.
+    if (event.key !== "Enter" && (event.altKey || event.ctrlKey || event.metaKey)) return;
     const last = ranked.length - 1;
     const from = keyed === null ? -1 : ranked.indexOf(keyed);
     let to: number;
@@ -406,18 +389,28 @@ export function WorldMap({
     if (code === undefined) return;
     setPointed(null);
     setKeyed(code);
-    setSaid(sentence(code));
-    // The keys go to every country, so the map shows the whole world once they leave its frame.
-    const [x, y] = PLACES.get(code)?.at ?? [0, 0];
-    if (frame && (x < frame[0] || x > frame[2] || y < frame[1] || y > frame[3])) setWhole(true);
+    setSaid(told.sentence(code));
+    // The keys go to every country, so the map shows the whole world once one is cut by its frame.
+    const place = PLACES.get(code);
+    if (frame && place && !standsIn(place, frame)) setWhole(true);
+  };
+
+  // --- drawing in ---------------------------------------------------------------------------------
+
+  /** Each part of the world comes in by itself: over when none is left on its way. */
+  const onArrival = () => {
+    const moving = layer.current?.getAnimations({ subtree: true }) ?? [];
+    if (!moving.some((each) => each instanceof CSSAnimation)) setArrived(true);
   };
 
   // --- drawing ------------------------------------------------------------------------------------
 
   const active = pointed ?? (keyed !== null && counted.has(keyed) ? keyed : null);
   // While none is read, the line above names the one with the most, and the map shows which it is.
-  const read = active ?? (summary === undefined ? (ranked[0] ?? null) : null);
-  const outlined = read === null ? undefined : PLACES.get(read);
+  const most = ranked[0];
+  const named =
+    summary === undefined && most !== undefined && (rows.get(most)?.value ?? 0) > 0 ? most : null;
+  const read = active ?? named;
 
   /**
    * What the line above says, in its parts. Where it is too short for all of them the unit goes
@@ -427,12 +420,12 @@ export function WorldMap({
   const line = (code: string) => {
     const first = active === null && ranked.length > 1 ? `${words.most}: ` : "";
     const found = rows.get(code);
-    const text = masked ? undefined : found?.row.text;
+    const text = told.text(code);
     const value = text ?? written.value(found?.value ?? 0);
     const counts = masked ? unit?.other : text === undefined && written.unit(found?.value ?? 0);
-    const detail = detailOf(code);
+    const detail = told.detail(code);
     const least =
-      `${first}${nameOf(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
+      `${first}${told.name(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
     return (
       <>
         <span
@@ -440,9 +433,10 @@ export function WorldMap({
           className={cn("size-2.5 shrink-0 rounded-[3px]", forcedBox.kept)}
           style={{ backgroundColor: colorOf(code) }}
         />
-        <span className="min-w-0 truncate text-fg">
-          {first}
-          {linked(code, nameLink)}
+        {/* The name is cut by itself: a box around both would cut a link's room for a finger, too. */}
+        <span className="flex min-w-0 text-fg">
+          {first && <span className="shrink-0 whitespace-pre">{first}</span>}
+          {told.linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
           <span>
@@ -457,15 +451,16 @@ export function WorldMap({
 
   const none = empty === undefined ? messages.charts.empty : empty;
   const nothing = elsewhere.length > 0 ? words.nowhere : none;
-  const shapes = { counted, tone, drawIn, pressable };
-  const reading = outlined && {
-    place: outlined,
-    color: colorOf(outlined.code),
-    tone,
-    named: active === null,
+  const comesIn = drawIn && !arrived;
+  const shapes = { counted, tone, comesIn, pressable };
+  const shapeOf = (code: string | null) => {
+    const place = code === null ? undefined : PLACES.get(code);
+    return place && { place, tone, pressable, counted: counted.get(place.code) };
   };
-  const readCounted = outlined && counted.get(outlined.code);
-  const [left, top, right, bottom] = frame ?? [0, 0, WIDTH, HEIGHT];
+  const reading = shapeOf(active);
+  const naming = shapeOf(named);
+  const shown = framed ? frame : WORLD;
+  const [left, top, right, bottom] = shown;
   const plot = (
     <div
       ref={map}
@@ -481,12 +476,19 @@ export function WorldMap({
       onPointerLeave={(event) => event.pointerType === "mouse" && setPointed(null)}
       onClickCapture={onClickCapture}
       onClick={onClick}
-      onBlur={() => {
+      // A link in the drawing that a click has given the focus hands it on: the keys are the map's,
+      // and the browser would draw its outline as large as the map is enlarged.
+      onFocus={(event) => {
+        if (event.target !== event.currentTarget)
+          event.currentTarget.focus({ preventScroll: true });
+      }}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
         setKeyed(null);
         setSaid("");
       }}
       className="min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      style={{ "--map-zoom": framed ? zoomOf(frame) : 1 } as CSSProperties}
+      style={{ "--map-zoom": zoomOf(shown) } as CSSProperties}
     >
       <div
         data-slot="world-map-view"
@@ -507,15 +509,29 @@ export function WorldMap({
           <g
             ref={layer}
             className="transition-[transform] spring-glide motion-reduce:transition-none"
-            style={{ transform: framed ? transformOf(frame) : transformOf(WORLD) }}
+            style={{ transform: transformOf(shown) }}
+            onAnimationEnd={onArrival}
           >
             <MapCountries {...shapes} />
-            {reading?.named && <ReadOutline {...reading} />}
-            <MapMarks {...shapes} order={ranked} />
-            {reading && !reading.named && <ReadOutline {...reading} />}
-            {reading && readCounted && (
-              <ReadMark {...reading} counted={readCounted} pressable={pressable} />
+            {naming && (
+              <NamedOutline
+                {...naming}
+                color={colorOf(naming.place.code)}
+                comesIn={comesIn}
+                hidden={active !== null && active !== named}
+              />
             )}
+            <MapMarks {...shapes} order={ranked} />
+            {reading && <ReadOutline place={reading.place} />}
+            {naming?.counted && (
+              <NamedMark
+                {...naming}
+                counted={naming.counted}
+                comesIn={comesIn}
+                hidden={active !== null}
+              />
+            )}
+            {reading?.counted && <ReadMark {...reading} counted={reading.counted} />}
           </g>
         </svg>
       </div>
@@ -531,7 +547,7 @@ export function WorldMap({
       <span>{words.offMap}:</span>
       {elsewhere.slice(0, MOST_OFF_MAP).map((code) => (
         <span key={code} className="flex max-w-full gap-x-1.5 whitespace-nowrap">
-          <span className="min-w-0 truncate">{named(code)}</span>
+          <span className="min-w-0 truncate">{told.named(code)}</span>
           <span className="text-fg-body tabular-nums">{amountDrawn(code)}</span>
         </span>
       ))}
@@ -539,29 +555,6 @@ export function WorldMap({
         <span>{messages.charts.others(elsewhere.length - MOST_OFF_MAP)}</span>
       )}
     </p>
-  );
-
-  const entries = [...ranked, ...elsewhere];
-  const readable = (codes: readonly string[]) => (
-    // Hidden by a box around it, as a table's caption would leak in Safari.
-    <div ref={table} className="sr-only">
-      <table aria-label={label}>
-        <thead>
-          <tr>
-            <th scope="col">{messages.charts.country}</th>
-            <th scope="col">{unit?.other ?? messages.charts.amount}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {codes.map((code) => (
-            <tr key={code}>
-              <th scope="row">{linked(code)}</th>
-              <td>{[amountSaid(code), detailOf(code)].filter(Boolean).join(", ")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 
   return (
@@ -576,11 +569,6 @@ export function WorldMap({
         "forced-colors:[--map-edge:CanvasText]",
         className,
       )}
-      style={
-        {
-          "--heat": tone === "accent" ? "var(--lf-series-1)" : "var(--lf-text)",
-        } as CSSProperties
-      }
       {...props}
     >
       <div className="@container flex min-w-0 flex-col gap-3">
@@ -591,7 +579,8 @@ export function WorldMap({
         >
           <div className="@container min-w-0 flex-1">
             <p
-              aria-hidden
+              // A country's words are the table's and the live region's; a sentence is said here.
+              aria-hidden={read !== null || undefined}
               data-slot="world-map-readout"
               className="flex h-5 min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
             >
@@ -600,18 +589,22 @@ export function WorldMap({
               ) : read !== null ? (
                 line(read)
               ) : (
-                <span className="min-w-0 truncate text-fg-muted">{summary}</span>
+                summary !== undefined && (
+                  <span className="min-w-0 truncate text-fg-muted">{summary}</span>
+                )
               )}
             </p>
           </div>
-          <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3">
+          {/* The scale takes no press, so the room for a finger under a name in the line above it is
+              the name's. */}
+          <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3">
             <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
             {frame && (
               <Button
                 variant="quiet"
                 size="sm"
                 // At the line's end also where it has to wrap (long words at the scale's ends).
-                className="-my-1 -mr-(--control-pad-sm) ml-auto max-w-full"
+                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full"
                 onClick={() => setWhole(!whole)}
               >
                 <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
@@ -638,7 +631,7 @@ export function WorldMap({
         {offMap}
       </div>
 
-      {readable(entries)}
+      <CountryTable ref={table} label={label} unit={unit?.other} codes={codes} words={told} />
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

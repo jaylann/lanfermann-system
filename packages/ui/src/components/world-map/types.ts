@@ -1,6 +1,10 @@
 import type { useRender } from "@base-ui/react/use-render";
 
-/** A country and its amount, as a caller hands it to a `WorldMap`. */
+/**
+ * A country and its amount, as a caller hands it to a `WorldMap`. One given twice is drawn once,
+ * with the sum: its name and where it leads are the first's, and `text` and `detail` are left out,
+ * since they speak of one part of it.
+ */
 export type WorldMapCountry = {
   /**
    * Its ISO 3166-1 alpha-2 code: „DE“. Kosovo is `XK`. A code the map has no place for (an empty

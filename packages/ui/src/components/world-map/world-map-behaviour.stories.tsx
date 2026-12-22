@@ -2,12 +2,29 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { expect, fireEvent, fn, waitFor } from "storybook/test";
+import { expect, fireEvent, fn, spyOn, waitFor } from "storybook/test";
 
 import { LocaleProvider } from "@/locale/locale";
 
 import { InCard, Visitors } from "./story-card";
 import { revenue, visitorsWithPages, visitorsWithShare } from "./story-data";
+import {
+  asOnTouch,
+  followed,
+  framed,
+  lineOf,
+  nextFrame,
+  noteLinks,
+  part,
+  pointAt,
+  pointAway,
+  pointOn,
+  saidOf,
+  settled,
+  shapeOf,
+  tap,
+  tapOn,
+} from "./story-hands";
 import { WorldMap } from "./world-map";
 import { WorldMapSkeleton } from "./world-map-skeleton";
 
@@ -23,67 +40,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj;
-
-/** A part of the map by its slot. */
-function part(root: ParentNode, slot: string): HTMLElement {
-  const found = root.querySelector<HTMLElement>(`[data-slot="world-map-${slot}"]`);
-  if (!found) throw new Error(`The map has no ${slot}.`);
-  return found;
-}
-const lineOf = (root: ParentNode) => part(root, "readout");
-const saidOf = (root: ParentNode) => root.querySelector('[aria-live="polite"]');
-const framed = (root: ParentNode) => part(root, "map").hasAttribute("data-framed");
-
-/** Every transition of the map has ended, so a country stands where it will stay. */
-const settled = (root: ParentNode) =>
-  Promise.all(
-    part(root, "map")
-      .getAnimations({ subtree: true })
-      .map((animation) => animation.finished.catch(() => undefined)),
-  );
-
-/** A point on the screen where a country's own shape or mark is on top. */
-function pointOn(root: ParentNode, code: string) {
-  for (const shape of root.querySelectorAll(`[data-code="${code}"]`)) {
-    const box = shape.getBoundingClientRect();
-    for (let step = 0; step < 81; step++) {
-      const clientX = box.left + (box.width * ((step % 9) + 1)) / 10;
-      const clientY = box.top + (box.height * (Math.floor(step / 9) + 1)) / 10;
-      const under = document.elementFromPoint(clientX, clientY)?.closest("[data-code]");
-      if (under?.getAttribute("data-code") === code) return { clientX, clientY };
-    }
-  }
-  throw new Error(`${code} is nowhere on top.`);
-}
-
-/** The mouse to a point, as a browser reports it: to what lies there. */
-function pointAt(at: { clientX: number; clientY: number }) {
-  const target = document.elementFromPoint(at.clientX, at.clientY) ?? document.body;
-  return fireEvent.pointerMove(target, { ...at, pointerType: "mouse" });
-}
-/** A tap: the finger down and up, then the click a browser sends after it. */
-async function tap(target: Element, at: { clientX: number; clientY: number }) {
-  const finger = { ...at, pointerId: 2, pointerType: "touch", isPrimary: true };
-  await fireEvent.pointerDown(target, finger);
-  await fireEvent.pointerUp(target, finger);
-  return fireEvent.click(target, at);
-}
-const tapOn = (at: { clientX: number; clientY: number }) =>
-  tap(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, at);
-
-const followed = fn<(href: string | null) => void>();
-/** Notes where a link would lead in place of going there, which would close the test's page. */
-function noteLinks() {
-  followed.mockClear();
-  const note = (event: MouseEvent) => {
-    const link = event.target instanceof Element ? event.target.closest("a") : null;
-    if (!link || event.defaultPrevented) return;
-    event.preventDefault();
-    followed(link.getAttribute("href"));
-  };
-  document.addEventListener("click", note);
-  return () => document.removeEventListener("click", note);
-}
 
 /** The map is one tab stop; the arrows go from the country with the most to the least. */
 export const Keyboard: Story = {
@@ -123,6 +79,17 @@ export const Keyboard: Story = {
       await expect(framed(canvasElement)).toBe(true);
     });
 
+    await step("a browser's own shortcut stays the browser's", async () => {
+      const before = line().textContent;
+      for (const held of ["altKey", "ctrlKey", "metaKey"] as const) {
+        for (const key of ["ArrowLeft", "ArrowRight", "ArrowDown", "Home", "End"]) {
+          // True while nothing has prevented it.
+          await expect(await fireEvent.keyDown(map, { key, [held]: true }), held + key).toBe(true);
+        }
+      }
+      await expect(line().textContent).toBe(before);
+    });
+
     await step("a country outside the frame brings the whole world", async () => {
       await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
       await waitFor(() => expect(said()).toHaveTextContent(/^USA: 121 Besucher/));
@@ -152,7 +119,9 @@ export const Pointer: Story = {
   ),
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const line = () => lineOf(canvasElement);
+    /** The line around the country being read, and the quiet one inside the one that is named. */
     const outline = () => canvasElement.querySelector('[data-slot="world-map-reading"]');
+    const hairline = () => canvasElement.querySelector('[data-slot="world-map-named"]');
     /** Whether that line is drawn over the marks of the countries around. */
     const onTop = () => {
       const marks = part(canvasElement, "marks");
@@ -162,12 +131,30 @@ export const Pointer: Story = {
     await settled(canvasElement);
 
     await step("the named country has the quiet line, the read one the strong line", async () => {
-      await expect(outline()).toHaveAttribute("data-named");
-      await expect(onTop()).toBe(false);
+      await expect(hairline()).toBeVisible();
+      await expect(outline()).toBeNull();
       await pointAt(pointOn(canvasElement, "AT"));
       await waitFor(() => expect(line()).toHaveTextContent("Österreich· 236 Besucher · 10,7 %"));
-      await expect(outline()).not.toHaveAttribute("data-named");
+      await expect(hairline()).not.toBeVisible();
+      await expect(outline()).toBeVisible();
       await expect(onTop()).toBe(true);
+    });
+
+    await step("read, the named country has both: never less than at rest", async () => {
+      await pointAt(pointOn(canvasElement, "DE"));
+      await waitFor(() => expect(line()).toHaveTextContent(/^Deutschland·/));
+      await expect(hairline()).toBeVisible();
+      await expect(outline()).toBeVisible();
+    });
+
+    await step("a country crossed writes the line again, not the whole table", async () => {
+      const names = spyOn(Intl.DisplayNames.prototype, "of");
+      for (const code of ["FR", "AT", "CH", "FR"]) await pointAt(pointOn(canvasElement, code));
+      await waitFor(() => expect(line()).toHaveTextContent(/^Frankreich·/));
+      const written = names.mock.calls.length;
+      names.mockRestore();
+      // The line writes a name twice: to show it, and to know how much room it leaves.
+      await expect(written).toBeLessThanOrEqual(4 * 2);
     });
 
     await step("the small ones between larger ones are read as well", async () => {
@@ -189,11 +176,7 @@ export const Pointer: Story = {
     });
 
     await step("away from the map, the one with the most again", async () => {
-      // What a browser sends as the mouse goes: React makes its „leave“ from it.
-      await fireEvent.pointerOut(part(canvasElement, "map"), {
-        pointerType: "mouse",
-        relatedTarget: document.body,
-      });
+      await pointAway(canvasElement);
       await waitFor(() => expect(line()).toHaveTextContent(/^Am meisten: Deutschland/));
     });
 
@@ -237,9 +220,7 @@ export const Tap: Story = {
     });
 
     await step("a browser that hands the tap to a neighbour changes nothing", async () => {
-      const neighbour = canvasElement.querySelector('path[data-code="NL"]');
-      if (!neighbour) throw new Error("The map has no NL.");
-      await tap(neighbour, pointOn(canvasElement, "DE"));
+      await tap(shapeOf(canvasElement, "NL"), pointOn(canvasElement, "DE"));
       await waitFor(() => expect(line()).toHaveTextContent(/^Deutschland·/));
     });
 
@@ -255,6 +236,44 @@ export const Tap: Story = {
       await fireEvent.pointerDown(document.body, { pointerType: "touch" });
       await waitFor(() => expect(line()).toHaveTextContent(/^Am meisten: Deutschland/));
     });
+  },
+};
+
+/**
+ * On a touch screen the name in the line is the way on, so a finger has 44px of it, in a line that
+ * stays 20px high. A name too long for the line is cut, never left out.
+ */
+export const NameForAFinger: Story = {
+  name: "Name for a finger",
+  beforeEach: asOnTouch,
+  render: () => (
+    <div className="flex flex-col gap-16 py-8">
+      {[
+        { code: "DE", value: 1284 },
+        { code: "VC", value: 1284 },
+      ].map((country) => (
+        <div key={country.code} className="w-60">
+          <Visitors data={[{ ...country, href: "#" }, ...visitorsWithPages.slice(1)]} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    for (const head of canvasElement.querySelectorAll('[data-slot="world-map-head"]')) {
+      const link = lineOf(head).querySelector("a");
+      if (!link) throw new Error("The name is no link.");
+      await expect(lineOf(head).getBoundingClientRect().height).toBe(20);
+      const box = link.getBoundingClientRect();
+      await expect(box.width).toBeGreaterThan(40);
+      const x = box.left + box.width / 2;
+      const middle = box.top + box.height / 2;
+      let high = 0;
+      for (let y = Math.floor(middle) - 40; y < middle + 40; y++) {
+        if (link.contains(document.elementFromPoint(x, y))) high++;
+      }
+      await expect(high).toBeGreaterThanOrEqual(43);
+    }
   },
 };
 
@@ -276,10 +295,27 @@ export const Follow: Story = {
       await fireEvent.click(country, at);
       await expect(followed).toHaveBeenLastCalledWith("#land-fr");
     });
+    await step(
+      "the keys stay with the map after a click, and no country keeps the focus",
+      async () => {
+        const map = part(canvasElement, "map");
+        const at = pointOn(canvasElement, "DE");
+        const target = document.elementFromPoint(at.clientX, at.clientY);
+        if (!target) throw new Error("Germany is not there.");
+        await userEvent.pointer([{ keys: "[MouseLeft]", target, coords: at }]);
+        await expect(followed).toHaveBeenLastCalledWith("#land-de");
+        await expect(document.activeElement).toBe(map);
+        await userEvent.keyboard("{ArrowRight}");
+        await expect(document.activeElement).toBe(map);
+        await expect(saidOf(canvasElement)).toHaveTextContent(/^Deutschland:/);
+        await userEvent.keyboard("{Escape}");
+        followed.mockClear();
+      },
+    );
     await step("Enter follows the link of the country the keys are on", async () => {
       canvas.getByRole("group", { name: /mit der Eingabetaste eines öffnen/ }).focus();
       await userEvent.keyboard("{Enter}");
-      await expect(followed).toHaveBeenCalledTimes(1);
+      await expect(followed).not.toHaveBeenCalled();
       await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
       await expect(followed).toHaveBeenLastCalledWith("#land-at");
     });
@@ -355,7 +391,8 @@ export const NarrowLine: Story = {
           await expect(fact.scrollWidth).toBeLessThanOrEqual(fact.clientWidth || fact.scrollWidth);
         }
         // The name is cut only once everything but the amount is gone; the unit goes before the share.
-        if (name.scrollWidth > name.clientWidth) await expect(rest).not.toContain(true);
+        const word = name.lastElementChild ?? name;
+        if (word.scrollWidth > word.clientWidth) await expect(rest).not.toContain(true);
         if (rest.length === 2 && rest[0]) await expect(rest[1]).toBe(true);
         for (const key of head.querySelectorAll("button")) {
           // What it shows ends at the edge; the room around that reaches past it.
@@ -456,13 +493,11 @@ export const OneMovement: Story = {
     // With less motion asked for there is no way between the two.
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const key = () => canvas.getByRole("button", { name: /Ganze Welt|Vergrößern/ });
-    const germany = canvasElement.querySelector('path[data-code="DE"]');
-    if (!germany) throw new Error("The map has no DE.");
+    const germany = shapeOf(canvasElement, "DE");
     const middle = () => {
       const box = germany.getBoundingClientRect();
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     };
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     await settled(canvasElement);
     const inFrame = middle();
     await fireEvent.click(key());
@@ -476,7 +511,7 @@ export const OneMovement: Story = {
       const seen: { x: number; y: number }[] = [];
       await fireEvent.click(key());
       for (let count = 0; count < 200; count++) {
-        await frame();
+        await nextFrame();
         seen.push(middle());
         if (count === turned) await fireEvent.click(key());
         if (

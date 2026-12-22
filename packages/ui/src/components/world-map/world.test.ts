@@ -9,8 +9,10 @@ import {
   countryNear,
   frameOf,
   HEIGHT,
+  leads,
   PLACES,
   roomOf,
+  standsIn,
   stepsOf,
   tallyOf,
   transformOf,
@@ -102,6 +104,43 @@ describe("the room a small country's mark has", () => {
   });
 });
 
+describe("a country that leads somewhere", () => {
+  it("has an address or a link of its caller's", () => {
+    expect(leads({ href: "/de" })).toBe(true);
+    expect(leads({ render: () => null })).toBe(true);
+    expect(leads({ href: "" })).toBe(false);
+    expect(leads({})).toBe(false);
+  });
+});
+
+describe("a country in a frame", () => {
+  const stands = (code: string, frame: Box) => standsIn(place(code), frame);
+
+  it("stands clear of the fade where the frame was made for it", () => {
+    for (const codes of ["DE AT CH", "JP", "ES", "MY SG", "NZ FJ", "RU", "MT"]) {
+      const amounts = Object.fromEntries(codes.split(" ").map((code) => [code, 1]));
+      const frame = framed(amounts);
+      if (!frame) throw new Error(`no frame for ${codes}`);
+      for (const code of codes.split(" ")) expect(stands(code, frame), code).toBe(true);
+    }
+  });
+
+  it("does not where the frame cuts it or it lies in the fade", () => {
+    const spain = framed({ ES: 900, LU: 5 });
+    if (!spain) throw new Error("no frame for Spain");
+    // Inside the frame, but where a cut side is see-through.
+    expect(place("LU").at[1]).toBeGreaterThan(spain[1]);
+    for (const code of ["LU", "DE", "US"]) expect(stands(code, spain), code).toBe(false);
+    expect(stands("PT", spain)).toBe(true);
+  });
+
+  it("does at the edge of the world, where nothing is cut", () => {
+    for (const code of PLACES.keys()) {
+      expect(stands(code, [0, 0, WIDTH, HEIGHT]), code).toBe(true);
+    }
+  });
+});
+
 describe("the amounts", () => {
   it("ranks the countries that have one, equal ones by code", () => {
     const { ranked } = tallyOf([
@@ -130,7 +169,8 @@ describe("the amounts", () => {
     const first = { code: "de", value: 2, name: "zuerst" };
     const { ranked, rows } = tallyOf([first, { code: "DE", value: 3, name: "danach" }]);
     expect(ranked).toEqual(["DE"]);
-    expect(rows.get("DE")).toEqual({ row: first, value: 5 });
+    // Its words are about its own amount and not about the sum.
+    expect(rows.get("DE")).toEqual({ row: first, value: 5, several: true });
   });
 
   it("sets apart what the map has no place for, and what is named like an object's own", () => {

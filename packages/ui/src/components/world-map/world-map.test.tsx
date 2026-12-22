@@ -93,6 +93,44 @@ describe("a world map's countries", () => {
   });
 });
 
+describe("a world map given a country twice", () => {
+  it("says the sum, and drops the words that were about one part of it", () => {
+    const html = draw(
+      [
+        { code: "DE", value: 4, text: "unter 10 Besucher", detail: "1 %", name: "Bund" },
+        { code: "de", value: 900, detail: "80 %" },
+      ],
+      { unit: visitors },
+    );
+    expect(table(html)).toEqual([["Bund", "904 Besucher"]]);
+    expect(html).not.toMatch(/unter 10|1 %|80 %/);
+  });
+});
+
+describe("a world map at rest", () => {
+  const named = (html: string) => html.includes('data-slot="world-map-named"');
+
+  it("names no country as the one with the most where every amount is below zero", () => {
+    const refunds = [
+      { code: "DE", value: -5 },
+      { code: "FR", value: -9 },
+    ];
+    const html = draw(refunds, { unit: visitors });
+    expect(html).not.toContain("Am meisten");
+    expect(named(html)).toBe(false);
+    expect(table(html).map(([name]) => name)).toEqual(["Deutschland", "Frankreich"]);
+    expect(named(draw([...refunds, { code: "AT", value: 1 }]))).toBe(true);
+  });
+
+  it("says the caller's sentence to assistive tech as well, whole, and marks no country", () => {
+    const summary = "Vier von fünf kommen aus dem Inland.";
+    const html = draw([{ code: "DE", value: 5 }], { summary });
+    const heard = html.replace(/<p aria-hidden="true"[^>]*>.*?<\/p>/gs, "");
+    expect(heard).toContain(summary);
+    expect(named(html)).toBe(false);
+  });
+});
+
 describe("a world map without a place for something", () => {
   it("names it under the map and in the table, and never fails at a code", () => {
     const html = draw(
@@ -194,6 +232,10 @@ describe("a world map whose countries lead somewhere", () => {
       expect(link).toContain('href="/laender/de"');
       expect(link).toContain('tabindex="-1"');
     }
+  });
+
+  it("has no link anywhere for an empty address", () => {
+    expect(tags(draw([{ code: "DE", value: 5, href: "" }]), "a")).toEqual([]);
   });
 
   it("takes a router's link in place of the `<a>`", () => {
