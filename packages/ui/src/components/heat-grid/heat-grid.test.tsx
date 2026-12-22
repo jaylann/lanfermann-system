@@ -1,6 +1,9 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { MaskProvider } from "@/components/masked/mask-context";
+import { LocaleProvider } from "@/locale/locale";
+
 import { HeatGrid, type HeatGridColumn, type HeatGridRow } from "./heat-grid";
 
 const columns: HeatGridColumn[] = [
@@ -170,5 +173,91 @@ describe("a heat grid's scale", () => {
     const row = /<div class="([^"]*@lg:flex-row[^"]*)"/.exec(html)?.[1] ?? "";
     expect(row).toContain("flex-col");
     expect(row).toContain("@lg:justify-between");
+  });
+});
+
+describe("a masked heat grid", () => {
+  /** Shares of cohorts, their visitors in the rows' heads; every amount times `by`. */
+  const cohorts = (by = 1): HeatGridRow[] => {
+    const detail = (visitors: number) => String(visitors * by);
+    const values = (...shares: (number | null)[]) =>
+      shares.map((share) => (share === null ? null : share * by));
+    return [
+      {
+        key: "a",
+        label: "Mo",
+        detail: detail(184),
+        name: `Montag, ${detail(184)} Besucher`,
+        values: values(0.41, 0, 0.13),
+      },
+      { key: "b", label: "Di", name: "Dienstag", values: values(0.37, null, 0.29) },
+    ];
+  };
+  const days: HeatGridColumn[] = [
+    { key: "one", label: "A", name: "Tag eins" },
+    { key: "two", label: "B", name: "Tag zwei" },
+    { key: "three", label: "C", name: "Tag drei" },
+  ];
+  const percent = { style: "percent", maximumFractionDigits: 0 } as const;
+  const visitors = { one: "Besucher", other: "Besucher" };
+  /** Every amount and share the grid would write, in the picture, the head and the table. */
+  const leaked = /184|41\s?%|37\s?%|29\s?%|13\s?%|>0\s?%/;
+  const grid = (props: { rows?: HeatGridRow[]; masked?: boolean } = {}) => (
+    <HeatGrid
+      label="Rückkehr"
+      rows={cohorts()}
+      columns={days}
+      format={percent}
+      unit={visitors}
+      {...props}
+    />
+  );
+
+  it("has no amount and no share anywhere on the page, under a provider", () => {
+    const html = text(renderToString(<MaskProvider masked>{grid()}</MaskProvider>));
+    expect(html).not.toMatch(leaked);
+    // The check above means something: without a mask they are there.
+    expect(text(renderToString(grid()))).toMatch(leaked);
+  });
+
+  it("is the same page for amounts a thousand times as large", () => {
+    const page = (by: number) => renderToString(grid({ rows: cohorts(by), masked: true }));
+    expect(page(1000)).toBe(page(1));
+  });
+
+  it("keeps the colours, the names and the cells not counted yet", () => {
+    const html = text(renderToString(grid({ masked: true })));
+    const steps = (page: string) => page.match(/data-(step|empty)="\d?"/g);
+    expect(steps(html)).toEqual(steps(renderToString(grid())));
+    expect(html).toContain("Am meisten: Mo, Tag eins");
+    // With the unit beside the glyphs, in the form that gives no hint.
+    expect(html).toMatch(/ %<\/span> Besucher<\/span>/);
+    expect(html).toContain(
+      '<th scope="row">Dienstag</th><td>Ausgeblendet</td><td>Noch offen</td><td>Ausgeblendet</td>',
+    );
+  });
+
+  it("calls a row by its short name where the full one says its second fact", () => {
+    const html = text(renderToString(grid({ masked: true })));
+    expect(html).toContain('<th scope="row">Mo</th>');
+    expect(text(renderToString(grid()))).toContain('<th scope="row">Montag, 184 Besucher</th>');
+  });
+
+  it("says so in English", () => {
+    const html = text(
+      renderToString(
+        <LocaleProvider locale="en">
+          <MaskProvider masked>{grid()}</MaskProvider>
+        </LocaleProvider>,
+      ),
+    );
+    expect(html).not.toMatch(leaked);
+    expect(html).toContain("<td>Hidden</td>");
+    expect(html).not.toContain("Ausgeblendet");
+  });
+
+  it("shows its amounts under a provider that masks where its own `masked` says so", () => {
+    const open = renderToString(<MaskProvider masked>{grid({ masked: false })}</MaskProvider>);
+    expect(open).toBe(renderToString(grid()));
   });
 });

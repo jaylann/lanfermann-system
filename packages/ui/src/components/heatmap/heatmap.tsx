@@ -19,12 +19,15 @@ import {
   heatStepColor,
   heatStepOf,
 } from "@/components/heatmap/heat-scale";
+import { useMasked } from "@/components/masked/mask-context";
+import { maskUnit } from "@/components/masked/mask-unit";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { useAmount } from "@/internal/chart/amount";
 import { type Calendar, calendar, dayKey } from "@/internal/chart/cells";
 import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
 import { Readout } from "@/internal/chart/readout";
 import { crossesYear, pointLabel, type TimeValue } from "@/internal/chart/time";
+import { useSaid } from "@/internal/chart/use-details";
 import { useZone } from "@/internal/use-zone";
 import { calendarTimeOf } from "@/internal/wall-time";
 import { cn } from "@/lib/cn";
@@ -71,6 +74,13 @@ export type HeatmapProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   drawIn?: boolean;
   /**
+   * Whether the amounts are hidden: glyphs stand in their place and assistive tech hears
+   * „Ausgeblendet“, while the days keep their colours. So the grid still tells when much
+   * happened, and nothing tells how much. Left out, it follows the nearest `MaskProvider`. The
+   * `scaleLabels` are your words: leave a figure out of them while the grid is masked.
+   */
+  masked?: boolean;
+  /**
    * The grid's own words, for one grid worded without a `LocaleProvider`: what assistive tech
    * calls it (`chart`, „Kalender“) and how its keyboard is explained after the name (`hint`).
    * Each one left out is the provider's. (The ends of the scale are `scaleLabels`.)
@@ -111,6 +121,7 @@ export function Heatmap({
   tone = "accent",
   scaleLabels,
   drawIn = true,
+  masked: maskedProp,
   words: wordsProp,
   className,
   style,
@@ -123,12 +134,13 @@ export function Heatmap({
     ...wordsProp,
   };
   const written = useAmount(unit, format, locale ?? tag);
+  const masked = useMasked(maskedProp);
   const zone = useZone(timeZone);
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useSaid(masked);
 
   const values = useMemo(() => {
     const map = new Map<string, number>();
@@ -157,7 +169,7 @@ export function Heatmap({
   const withYear = days.length > 0 && crossesYear(days[0]!.time, days.at(-1)!.time, CALENDAR);
 
   const valueOf = (index: number) => values.get(dayKey(days[index]!.time)) ?? 0;
-  const amount = written.amount;
+  const amount = (value: number) => (masked ? messages.masked.hidden : written.amount(value));
   const dayName = (index: number, year = withYear) =>
     pointLabel(days[index]!.time, "day", { locale: locale ?? tag, withYear: year, zone: CALENDAR });
   const sentence = (index: number) => `${dayName(index)}: ${amount(valueOf(index))}`;
@@ -217,6 +229,8 @@ export function Heatmap({
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
+    // `hide` only empties what was read, which any render's does alike.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.shown, active?.touch]);
 
   const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
@@ -410,8 +424,10 @@ export function Heatmap({
                     // A day with nothing is an empty square, not the trough's colour, which on
                     // the readout's Ink would be a black one.
                     mark: valueOf(active.index) > 0 ? "swatch" : "empty",
-                    value: written.value(valueOf(active.index)),
-                    label: written.unit(valueOf(active.index)),
+                    value: masked ? messages.masked.hidden : written.value(valueOf(active.index)),
+                    masked: masked ? maskUnit(locale ?? tag, format) : undefined,
+                    // The singular would say that a hidden amount is one.
+                    label: masked ? (unit?.other ?? "") : written.unit(valueOf(active.index)),
                   },
                 ]}
               />
