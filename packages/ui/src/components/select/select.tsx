@@ -22,7 +22,7 @@ import {
   listSheet,
   popupMotion,
 } from "@/internal/popup";
-import { mergeClassName } from "@/lib/cn";
+import { cn, mergeClassName } from "@/lib/cn";
 
 /** One entry of a select's `items`. */
 export type SelectOption<Value = string> = {
@@ -46,7 +46,8 @@ export type SelectOption<Value = string> = {
   mark?: ReactNode;
   /**
    * A second, quieter piece of information, set at the right edge in the muted text colour: a
-   * price, a unit, a code ("89 € / Monat", "EUR"). It shows in the list and in the trigger.
+   * price, a unit, a code ("89 € / Monat", "EUR"). It shows in the list and in the trigger; with
+   * `details="list"` on the `Select` in the list only, as a `SectionOption`'s does.
    */
   detail?: ReactNode;
   /** It shows, but cannot be chosen. */
@@ -84,6 +85,9 @@ const ColumnContext = createContext(0);
 /** Whether the options' marks are small tiles (`marks="tile"`), which get a tile's room. */
 const TileMarksContext = createContext(false);
 
+/** Whether the trigger shows the chosen option's detail too (`details`). */
+const TriggerDetailContext = createContext(true);
+
 function isGroup(item: object): item is SelectOptionGroup<unknown> {
   return "items" in item && Array.isArray(item.items);
 }
@@ -115,9 +119,16 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
    * `tile`: an `IconTile size="xs"` each, 22px, for a list where logos and symbols stand on one
    * plate. Each then gets a square of 22px, 4px apart, in the list and in the trigger, and the
    * rows keep their height; an option with an `icon` instead keeps it at 16px in the middle of
-   * such a square. Use the `md` or `lg` trigger with it: the small one is 26px tall.
+   * such a square. The trigger shows the chosen option's own tiles and keeps no column for the
+   * others. The `md` and `lg` triggers have the most room for a tile: the small one is 26px tall.
    */
   marks?: "bare" | "tile";
+  /**
+   * Where an option's `detail` shows. `both` (the default): in the list and in the trigger.
+   * `list`: in the list only, for a fact that helps to choose and says nothing afterwards
+   * („vor 2 Tagen“, a count), or a trigger too narrow for both.
+   */
+  details?: "both" | "list";
 };
 
 /**
@@ -129,6 +140,7 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
 export function Select<Value, Multiple extends boolean | undefined = false>({
   items,
   marks = "bare",
+  details = "both",
   ...props
 }: SelectProps<Value, Multiple>) {
   const options = useMemo(() => flattenOptions(items), [items]);
@@ -139,7 +151,9 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
         <MultipleContext value={props.multiple === true}>
           <ColumnContext value={column}>
             <TileMarksContext value={marks === "tile"}>
-              <SelectPrimitive.Root items={items} {...props} />
+              <TriggerDetailContext value={details === "both"}>
+                <SelectPrimitive.Root items={items} {...props} />
+              </TriggerDetailContext>
             </TileMarksContext>
           </ColumnContext>
         </MultipleContext>
@@ -163,6 +177,7 @@ function renderValue(
   size: keyof typeof iconSize,
   column: number,
   tile: boolean,
+  detailed: boolean,
 ) {
   // Nothing chosen. Where several can be, that is an empty list, not `null`.
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
@@ -185,14 +200,15 @@ function renderValue(
       <Pictures
         mark={option.mark}
         icon={option.icon}
-        column={column}
+        // Tiles are wide: a column kept for two would set one tile's label 26px off.
+        column={tile ? 0 : column}
         size={iconSize[size]}
         tile={tile}
         slot="select-value-pictures"
         className="text-fg-muted"
       />
       <span className="truncate">{option.label}</span>
-      {option.detail !== undefined && (
+      {detailed && option.detail !== undefined && (
         <span data-slot="select-value-detail" className={listItemDetail}>
           {option.detail}
         </span>
@@ -252,13 +268,16 @@ export function SelectTrigger({
   const options = useContext(OptionsContext);
   const column = useContext(ColumnContext);
   const tile = useContext(TileMarksContext);
+  const detailed = useContext(TriggerDetailContext);
   const group = useButtonGroup();
   const resolvedSize = group?.size ?? size ?? "md";
   // For plain options Base UI renders the label itself. Once options carry a picture or a detail
   // we lay the value out ourselves: the pictures' column, label, and the detail at the right edge.
   const rich =
-    options !== undefined && (column > 0 || options.some((option) => option.detail !== undefined))
-      ? (value: unknown) => renderValue(value, options, placeholder, resolvedSize, column, tile)
+    options !== undefined &&
+    (column > 0 || (detailed && options.some((option) => option.detail !== undefined)))
+      ? (value: unknown) =>
+          renderValue(value, options, placeholder, resolvedSize, column, tile, detailed)
       : undefined;
   return (
     <SelectPrimitive.Trigger
@@ -282,7 +301,12 @@ export function SelectTrigger({
       <SelectPrimitive.Value
         data-slot="select-value"
         placeholder={placeholder}
-        className="min-w-0 flex-1 truncate data-placeholder:text-fg-muted data-placeholder:italic"
+        className={cn(
+          "min-w-0 flex-1 truncate data-placeholder:text-fg-muted data-placeholder:italic",
+          // A tile is taller than the line and casts a shadow: the box that cuts a long value
+          // reaches 6px further out on every side, and takes no more room for it.
+          tile && "-m-1.5 p-1.5",
+        )}
       >
         {children ?? rich}
       </SelectPrimitive.Value>

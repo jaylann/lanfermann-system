@@ -1,4 +1,4 @@
-import { Location01Icon } from "@hugeicons/core-free-icons";
+import { Image01Icon, Location01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect } from "storybook/test";
@@ -6,6 +6,8 @@ import { expect } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
 import { Icon } from "@/components/icon/icon";
+import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
+import { StoryLogo } from "@/components/icon-tile/story-marks";
 import { Meter, MeterTrack } from "@/components/meter/meter";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 
@@ -356,4 +358,65 @@ export const CompactLongValues: Story = {
       </StatGroup>
     </Card>
   ),
+};
+
+/**
+ * A label's mark as a small tile: its edge and shadow are whole, though it is taller than the
+ * line, and the figures stand in one line with the one that has no mark.
+ */
+export const WithTiles: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 760, height: 160 } } },
+  render: () => (
+    <Card>
+      <StatGroup variant="ruled">
+        <Stat>
+          <StatLabel
+            mark={
+              <IconTile size="xs" variant="raised" tone="accent">
+                <Icon icon={Image01Icon} size={12} />
+              </IconTile>
+            }
+          >
+            Bilder
+          </StatLabel>
+          <StatValue>318</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel
+            mark={
+              <IconTile size="xs" variant="raised">
+                <IconTileImage>
+                  <StoryLogo provider="stimmwerk" />
+                </IconTileImage>
+              </IconTile>
+            }
+          >
+            Stimmwerk
+          </StatLabel>
+          <StatValue>41</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>Zusammen</StatLabel>
+          <StatValue>359</StatValue>
+        </Stat>
+      </StatGroup>
+    </Card>
+  ),
+};
+
+/** As a test: a label with a mark, beside a key in a narrow row, is cut short and not the row. */
+export const MarkedLabelInRow: Story = {
+  parameters: { layout: "padded" },
+  render: () => (
+    <div data-testid="row" className="flex w-40 items-center gap-2">
+      <StatLabel mark={<Icon icon={Image01Icon} size={14} />}>
+        Durchschnittliche Position bei Google
+      </StatLabel>
+      <span className="shrink-0 text-sm text-fg">Alle</span>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const row = canvas.getByTestId("row");
+    await expect(row.scrollWidth).toBe(row.clientWidth);
+  },
 };

@@ -1048,7 +1048,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   pictures are decoration: the label names the option. Where logos and symbols should stand on
   one plate, every mark is an `IconTile size="xs"` and the select says so (`marks="tile"`): each
   then stands in a square of 22px, 4px apart, and the column gives up the row's padding above
-  and below, so a row is no taller than its words make it.
+  and below, so a row is no taller than its words make it. The trigger shows the chosen option's
+  own tiles, whole with edge and shadow, and starts the label right after them: a column kept for
+  two tiles would set the label of one 26px off. `details="list"` keeps every `detail` in the
+  list (Claude, 2026-12-22, #473).
   A `SelectContent` left empty lists the root's `items` itself, each group under its label (a
   group whose label is left empty lists its options without one, above the others), and an
   option marked `disabled` stands in the list in the disabled text colour. `value` and
@@ -1112,7 +1115,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   may carry a `mark` in place of its symbol (a service's logo chip, a coloured tile), drawn as
   a `Select` draws its pictures: a square of the icon's size, in a column as wide as the most
   any section carries, so the labels start in one line beside symbols too; the trigger shows
-  the chosen section's picture at 14px (hub#1347, the calls filter of the Costs page). A long
+  the chosen section's picture at 14px (hub#1347, the calls filter of the Costs page).
+  `marks="tile"` is `Select`'s: 22px for an `IconTile size="xs"`, in the list and in the trigger,
+  which keep their heights. A long
   list scrolls inside its sheet, at most 20rem tall and never past the window's edge
   (`listScroll`, shared with `Combobox`): the focused row stays in view, a group's heading comes
   into view with its first row, and a pointer opens the list with the chosen row in its middle.
@@ -1756,7 +1761,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   line, so the row keeps its height when the numbers come, and „Wird geladen“ for assistive
   tech (inside a `SkeletonGroup`, only the group speaks). `variant="compact"` is the row of a
   narrow pane: smaller figures, each on the well, two to a row, a long label or value wrapping
-  in its tile; a label may carry a `mark` before its words (the service a figure comes from).
+  in its tile; a label may carry a `mark` before its words (the service a figure comes from),
+  small or as an `IconTile size="xs"`: the tile stands out of the line above and below and moves
+  no figure. A `StatTab` takes the same as `labelMark`, after its ring.
   **StatTabsList** is figures as the tabs of what stands under them, the measures
   of one chart: equal columns, two abreast on a phone, each a label with the mark, the figure
   and its change, and one highlight that glides across and down. As in a `TabsList` the arrow

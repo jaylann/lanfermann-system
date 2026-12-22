@@ -3,6 +3,8 @@ import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { Card, CardContent } from "@/components/card/card";
+import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
+import { STORY_PROVIDERS, StoryLogo } from "@/components/icon-tile/story-marks";
 import { Tabs, TabsPanel } from "@/components/tabs/tabs";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 
@@ -481,5 +483,59 @@ export const Keyboard: Story = {
         canvas.getByRole("figure", { name: "Position in den letzten vier Wochen" }),
       ).toBeVisible();
     });
+  },
+};
+
+/**
+ * Figures by where they come from (`labelMark`), and as a test: the tile is not cut and moves
+ * nothing, so its figure stands in one line with the figure of a tab without one.
+ */
+export const WithTiles: Story = {
+  parameters: { visual: { viewport: { width: 760, height: 200 } } },
+  render: () => (
+    <Card className="mx-auto max-w-2xl">
+      <CardContent>
+        <Tabs defaultValue="alle">
+          <StatTabsList aria-label="Anbieter">
+            <StatTab value="alle" label="Alle Anbieter">
+              1.284
+            </StatTab>
+            {STORY_PROVIDERS.slice(0, 3).map(({ id, name }, index) => (
+              <StatTab
+                key={id}
+                value={id}
+                label={name}
+                labelMark={
+                  <IconTile size="xs" variant="raised">
+                    <IconTileImage>
+                      <StoryLogo provider={id} />
+                    </IconTileImage>
+                  </IconTile>
+                }
+              >
+                {["612", "318", "96"][index]}
+              </StatTab>
+            ))}
+          </StatTabsList>
+        </Tabs>
+      </CardContent>
+    </Card>
+  ),
+  play: async ({ canvas }) => {
+    const [plain, ...tiled] = canvas.getAllByRole("tab");
+    // From the tab's own top: on a phone the tabs stand in two rows.
+    const at = (tab: Element | undefined, slot: string) => {
+      const part = tab?.querySelector(`[data-slot="${slot}"]`);
+      if (!tab || !part) throw new Error(`no ${slot}`);
+      const { top, height } = part.getBoundingClientRect();
+      return { top: top - tab.getBoundingClientRect().top, height };
+    };
+    await expect(tiled).toHaveLength(3);
+    for (const tab of tiled) {
+      await expect(at(tab, "stat-tab-value").top).toBeCloseTo(at(plain, "stat-tab-value").top, 0);
+      await expect(at(tab, "icon-tile").height).toBe(22);
+      const label = tab.querySelector('[data-slot="stat-tab-label"]');
+      await expect(label && getComputedStyle(label).overflow).toBe("visible");
+    }
   },
 };
