@@ -919,6 +919,56 @@ export const LonePointReached: Story = {
   ),
 };
 
+/**
+ * As a test: from a day without a value the dot goes on with the crosshair to the next one, and
+ * does not stand there before it.
+ */
+export const PointerAcrossAGap: Story = {
+  name: "Pointer across a gap",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={outage}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const plot = canvasElement.querySelector('[data-slot="time-series-chart-plot"]')!;
+    const box = plot.getBoundingClientRect();
+    const pointAt = (day: number) =>
+      plot.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          pointerType: "mouse",
+          clientX: box.left + (day / (outage.length - 1)) * box.width,
+          clientY: box.top + 20,
+        }),
+      );
+    const middle = (selector: string) => {
+      const mark = plot.querySelector(selector)!.getBoundingClientRect();
+      return mark.left + mark.width / 2;
+    };
+    const dot = '[data-slot="time-series-chart-dot"]';
+    const apart = () => Math.abs(middle(dot) - middle("[data-shown] .w-px"));
+
+    pointAt(14);
+    await waitFor(() => expect(plot.querySelector(dot)).toHaveStyle({ opacity: "0" }));
+    await expect(apart()).toBeLessThan(1);
+    // The sheet keeps its least width where it has nothing but the date to say.
+    const sheet = plot.querySelector<HTMLElement>('[data-slot="chart-readout"]')!;
+    await waitFor(() => expect(sheet.offsetWidth).toBeGreaterThanOrEqual(144));
+    pointAt(28);
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame);
+      await expect(apart()).toBeLessThan(2);
+    }
+    await waitFor(() => expect(plot.querySelector(dot)).toHaveStyle({ opacity: "1" }));
+  },
+};
+
 /** The keys reach a value no line reaches as they reach the others: its disc grows, and shrinks. */
 export const LonePointKeyboard: Story = {
   name: "Lone point, keyboard",

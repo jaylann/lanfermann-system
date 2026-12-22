@@ -16,7 +16,13 @@ import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
-import { type ChartDetail, foldDetails, sayDetails, widestOf } from "@/internal/chart/details";
+import {
+  type ChartDetail,
+  foldDetails,
+  sayDetails,
+  sayParts,
+  widestOf,
+} from "@/internal/chart/details";
 import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
 import {
   axisFormat,
@@ -321,7 +327,7 @@ export function BarChart<Row>({
     if (keyboard) {
       const values = rowsOf(index).map((row) => `${row.label} ${row.value}`);
       const own = sayDetails(lines?.[index] ?? []);
-      setSaid(`${nameOf(data[index]!)}: ${values.join(", ")}${own ? `. ${own}` : ""}`);
+      setSaid(sayParts([`${nameOf(data[index]!)}: ${values.join(", ")}`, own]));
     }
   };
   const hide = () => {

@@ -49,13 +49,16 @@ export function centredAlong(x: number): CSSProperties {
  */
 export type ReadoutPlot = { width: number; before: number; room: number };
 
-/** Read from the plot itself, whose offset parent is the box that also holds the axis. */
-export function readoutPlot(plot: HTMLElement): ReadoutPlot {
+/**
+ * Read from the plot itself, whose offset parent is the box that also holds the axis. `cut` is
+ * where what stands over it is cut off.
+ */
+export function readoutPlot(plot: HTMLElement, cut = cutAt(plot)): ReadoutPlot {
   const box = plot.getBoundingClientRect();
   const width = plot.offsetWidth;
   // A box is given in px of the window, which differ from the page's own under `zoom`.
   const zoom = width > 0 ? box.width / width : 1;
-  return { width, before: plot.offsetLeft, room: Math.round((box.top - cutAt(plot)) / zoom) };
+  return { width, before: plot.offsetLeft, room: Math.round((box.top - cut) / zoom) };
 }
 
 /** Where what stands over `element` is cut off, in px of the window: a box that scrolls, or 0. */
@@ -66,6 +69,14 @@ function cutAt(element: HTMLElement): number {
     top = Math.max(top, up.getBoundingClientRect().top + up.clientTop);
   }
   return top;
+}
+
+/** The same, under the bar of an app's page (`AppShellBar`), which lies over what scrolls. */
+export function coveredTo(element: HTMLElement): number {
+  const bar = element
+    .closest('[data-slot="app-shell"]')
+    ?.querySelector('[data-slot="app-shell-bar"]');
+  return Math.max(cutAt(element), bar?.getBoundingClientRect().bottom ?? 0);
 }
 
 /**
@@ -97,5 +108,24 @@ export function aboveAlong(x: number, { before, room }: ReadoutPlot, strip = 0):
     translate: `clamp(${left}, 50%, ${round((1 - x) * 100)}cqw) max(calc(-100% - ${strip + GAP}px), ${GAP - room}px)`,
   } as CSSProperties;
 }
+
+/** Edges in px of the page, from a plot's top left corner. */
+export type Edges = { left: number; right: number; top: number; bottom: number };
+
+/** Where `aboveAlong` puts a readout of a known size, for what has to know what it lies on. */
+export function edgesAbove(
+  x: number,
+  size: { width: number; height: number },
+  { width, before, room }: ReadoutPlot,
+): Edges {
+  const right =
+    x * width +
+    Math.max(size.width - x * width - before, Math.min(size.width / 2, (1 - x) * width));
+  const top = Math.max(-size.height - GAP, GAP - room);
+  return { left: right - size.width, right, top, bottom: top + size.height };
+}
+
+export const overlap = (a: Edges, b: Edges): boolean =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 const round = (value: number) => Math.round(value * 1000) / 1000;

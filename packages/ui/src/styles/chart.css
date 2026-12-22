@@ -263,3 +263,57 @@
     animation: none;
   }
 }
+
+/*
+ * Several time charts below each other (`TimeSeriesChartGroup`): one grid, whose columns every
+ * chart takes over (`subgrid`), so all plots begin and end on the same lines however wide their
+ * numbers are, on the server too. Names and values stand over the plots, and beside them, as a
+ * third column, from 42rem on.
+ *
+ * `--group-gap` parts two plots, with a line across half way that is a step stronger than those of
+ * the values. `--group-name` is the room under a name over its plot, `--group-strip` the room over
+ * the first plot for the flags. `--group-reach` is how far a chart's rules and crosshair go up from
+ * its plot: through the gap to the plot before, but not through a name. `--group-flag` is how far
+ * the first one's rules go up to their flags.
+ */
+@utility chart-group {
+  --group-gap: 28px;
+  --group-name: 14px;
+  --group-strip: 0px;
+  --group-reach: 0px;
+  --group-flag: 0px;
+  grid-template-columns: auto minmax(0, 1fr);
+  &[data-flagged] > [data-slot="time-series-chart"] {
+    --group-name: 6px;
+    --group-strip: 20px;
+    --group-flag: 10px;
+  }
+  & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+    --group-name: 14px;
+    --group-strip: 0px;
+    --group-flag: 0px;
+    margin-top: var(--group-gap);
+    &::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: calc(var(--group-gap) / -2);
+      height: 1px;
+      background: color-mix(in oklab, var(--lf-line) 50%, transparent);
+      @media (forced-colors: active) {
+        background: GrayText;
+      }
+    }
+  }
+  @container group (width >= 42rem) {
+    --group-gap: 40px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The flags stand beside the day, at the head of the column. */
+    &[data-flagged] > [data-slot="time-series-chart"] {
+      --group-strip: 0px;
+    }
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+      --group-reach: var(--group-gap);
+    }
+  }
+}

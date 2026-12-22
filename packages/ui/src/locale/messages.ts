@@ -106,6 +106,8 @@ const german = {
     details: "Weitere Angaben",
     /** In the place of a value at a moment a time chart knows and has no value for. */
     quiet: "Kein Wert",
+    /** For a chart of a group at a moment only the others have. */
+    missing: "Keine Daten",
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -928,6 +930,7 @@ export const en: Messages = {
     markers: "Events",
     details: "More details",
     quiet: "No value",
+    missing: "No data",
     category: "Category",
     step: "Step",
     row: "Row",

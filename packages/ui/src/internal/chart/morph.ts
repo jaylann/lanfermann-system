@@ -64,15 +64,22 @@ function paint(
  * The motion is the one a stylesheet cannot run (a path's `d` does not transition in Safari),
  * so it is stepped by hand, as the calendar's selection is (`src/motion/spring-step.ts`).
  * Under reduced motion the lines change at once.
+ *
+ * `passing` names shapes that are replaced before they are painted: the lines set off from what
+ * stood before them.
  */
-export function useMorph(box: RefObject<SVGSVGElement | null>, shapes: readonly Shape[]) {
+export function useMorph(
+  box: RefObject<SVGSVGElement | null>,
+  shapes: readonly Shape[],
+  passing = false,
+) {
   const drawn = useRef(new Map<string, Drawn>());
   const frame = useRef(0);
   const still = useReducedMotion();
 
   useLayoutEffect(() => {
     const svg = box.current;
-    if (!svg) return;
+    if (!svg || passing) return;
     const before = drawn.current;
     const next = new Map<string, Drawn>();
     let moving = false;
@@ -146,7 +153,7 @@ export function useMorph(box: RefObject<SVGSVGElement | null>, shapes: readonly 
       frame.current = requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
-  }, [box, shapes, still]);
+  }, [box, shapes, still, passing]);
 
   useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
 }

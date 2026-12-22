@@ -61,10 +61,10 @@ export function useReadoutPlace(on: boolean, beside?: number) {
 }
 
 /**
- * What the keys said last, for a chart's live region. It is gone once `masked` changes: no figure
- * stays in it after the chart hides them.
+ * What the keys said last, for a chart's live region. It is gone once `masked` changes (for
+ * several charts, which of them are): no figure stays in it after the chart hides them.
  */
-export function useSaid(masked: boolean): [string, (text: string) => void] {
+export function useSaid(masked: boolean | string): [string, (text: string) => void] {
   const [said, setSaid] = useState({ text: "", masked });
   if (said.masked !== masked) setSaid({ text: "", masked });
   return [said.text, (text) => setSaid({ text, masked })];

@@ -27,14 +27,19 @@ export type TimeInterval = "hour" | "day" | "week" | "month" | "year";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** What one point stands for, read from how far apart the points are (the middle distance). */
-export function inferInterval(times: readonly number[]): TimeInterval {
-  if (times.length < 2) return "day";
+/** How far apart points at `times` (sorted) usually stand: the middle distance. */
+export function usualGap(times: readonly number[]): number | undefined {
   const gaps = times
     .slice(1)
     .map((time, index) => time - times[index]!)
     .sort((a, b) => a - b);
-  const typical = gaps[gaps.length >> 1]!;
+  return gaps[gaps.length >> 1];
+}
+
+/** What one point stands for, read from how far apart the points usually are. */
+export function inferInterval(times: readonly number[]): TimeInterval {
+  const typical = usualGap(times);
+  if (typical === undefined) return "day";
   // Each bound lies just under the next unit, so two points never share one label: points six
   // hours apart are read by the hour (not four to a day), a fortnight apart by their date (not
   // two to a month), a quarter apart by their month (not four to a year).

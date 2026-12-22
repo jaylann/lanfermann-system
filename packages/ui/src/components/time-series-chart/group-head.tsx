@@ -1,0 +1,140 @@
+import { Fragment, memo } from "react";
+
+import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { longest } from "@/internal/chart/details";
+import { forcedKeyLine, type MarkInk } from "@/internal/chart/forced-colors";
+import { cn } from "@/lib/cn";
+
+/** What stands for one series of a chart in a group, on the day its column says. */
+export type GroupFigure = {
+  key: string;
+  label: string;
+  color: string;
+  forced: MarkInk;
+  /** Its figure, or `words` in the place of one; nothing until the group has its days. */
+  text: string | undefined;
+  words: boolean;
+  /** The figure is masked: glyphs stand for it, with this unit beside them. */
+  masked: { before: string; after: string } | undefined;
+  /** What the column keeps room for (`patternsOf`), so the plots keep their width. */
+  figures: readonly string[];
+  notes: readonly string[];
+};
+
+const digits = /\p{Decimal_Number}/gu;
+
+/** The figures as they take room, with 0 for every digit: digits are of one width. */
+export const patternsOf = (texts: readonly string[]): readonly string[] =>
+  longest(texts.map((text) => text.replace(digits, "0")));
+
+/** The widest thing it may hold, unseen and without height, in the place of what it holds. */
+const room = "invisible col-start-1 row-start-1 h-0 whitespace-pre";
+
+/**
+ * Room for the widest of `labels`, dates of one form: the widest weekday, day and month together,
+ * since letters differ in width.
+ */
+export const DateRoom = memo(function DateRoom({ labels }: { labels: readonly string[] }) {
+  const words: Set<string>[] = [];
+  for (const label of labels)
+    label
+      .replace(digits, "0")
+      .split(/\s+/)
+      .forEach((word, place) => (words[place] ??= new Set()).add(word));
+  return (
+    <span className={cn(room, "flex")}>
+      {words.map((each, place) => (
+        <span key={place} className="grid">
+          {[...each].map((word) => (
+            <span key={word} className="col-start-1 row-start-1">
+              {place > 0 ? ` ${word}` : word}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+});
+
+function Figure({ figure, className }: { figure: GroupFigure; className?: string }) {
+  const { text, words, masked, figures, notes } = figure;
+  return (
+    <span className={cn("grid justify-items-end tabular-nums", className)}>
+      <span className="col-start-1 row-start-1 whitespace-nowrap">
+        {words ? (
+          <span data-quiet="" className="text-sm text-fg-muted">
+            {text}
+          </span>
+        ) : (
+          <span className="font-medium text-fg">
+            {masked && text !== undefined ? <MaskedValue unit={masked} /> : text}
+          </span>
+        )}
+      </span>
+      {masked && <MaskedValue unit={masked} className={cn(room, "font-medium")} />}
+      {figures.map((pattern) => (
+        <span key={pattern} className={cn(room, "font-medium")}>
+          {pattern}
+        </span>
+      ))}
+      {notes.map((note) => (
+        <span key={note} className={cn(room, "text-sm")}>
+          {note}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A chart's place in the column of its group: its name and its value on the day the column says,
+ * beside its plot, or over it where the group is narrow. A chart with several series has a line for
+ * each. The words change in place, all charts' at once: the column is the readout.
+ */
+export function GroupHead({
+  name,
+  figures,
+  dates,
+}: {
+  name: string;
+  figures: readonly GroupFigure[];
+  /** The chart's own dates, which the column keeps room for until the group has its days. */
+  dates: readonly string[] | undefined;
+}) {
+  return (
+    <div
+      aria-hidden
+      data-slot="time-series-chart-head"
+      className="col-span-full mb-(--group-name) flex items-baseline justify-between gap-3 text-sm @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:row-start-1 @2xl/group:mb-0 @2xl/group:flex-col @2xl/group:items-start @2xl/group:justify-center @2xl/group:gap-0.5 @2xl/group:pl-3"
+    >
+      <span className="text-balance text-fg-muted @2xl/group:max-w-36">{name}</span>
+      {figures.length === 1 ? (
+        <Figure
+          figure={figures[0]!}
+          className="@2xl/group:justify-items-start @2xl/group:text-base"
+        />
+      ) : (
+        // Over the plot the figures end at its edge, as a single one does: the name goes before.
+        <span className="grid grid-flow-row-dense grid-cols-[auto_auto_auto] items-baseline gap-x-2">
+          {figures.map((figure) => (
+            <Fragment key={figure.key}>
+              <span
+                className={cn("h-0.5 w-3 self-center rounded-full", forcedKeyLine[figure.forced])}
+                style={{ backgroundColor: figure.color }}
+              />
+              <Figure figure={figure} className="col-start-3 @2xl/group:col-start-2" />
+              <span className="col-start-2 text-fg-muted @2xl/group:col-start-3 @2xl/group:max-w-36">
+                {figure.label}
+              </span>
+            </Fragment>
+          ))}
+        </span>
+      )}
+      {dates && (
+        <span className="hidden tabular-nums @2xl/group:grid">
+          <DateRoom labels={dates} />
+        </span>
+      )}
+    </div>
+  );
+}

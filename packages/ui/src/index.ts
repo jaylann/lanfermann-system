@@ -1093,6 +1093,11 @@ export {
   type TimeSeriesChartWords,
 } from "./components/time-series-chart/time-series-chart";
 export {
+  TimeSeriesChartGroup,
+  type TimeSeriesChartGroupActive,
+  type TimeSeriesChartGroupProps,
+} from "./components/time-series-chart/time-series-chart-group";
+export {
   Timeline,
   TimelineGroup,
   type TimelineGroupProps,
