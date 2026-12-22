@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { chartFormat } from "@/internal/chart/format";
+import { chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
 
 /** What a chart counts, in the singular and the plural: `{ one: "Angebot", other: "Angebote" }`. */
 export type AmountUnit = { one: string; other: string };
@@ -18,13 +18,13 @@ export type Amount = {
 };
 
 /**
- * How `Heatmap` and `HeatGrid` write a value in their readout and their hidden table: the
- * caller's `format` in `locale`, and the unit in the singular or the plural by the locale's
+ * How `Heatmap`, `HeatGrid` and `WorldMap` write a value in their readout and their hidden table:
+ * the caller's `format` in `locale`, and the unit in the singular or the plural by the locale's
  * rules.
  */
 export function useAmount(
   unit: AmountUnit | undefined,
-  format: Intl.NumberFormatOptions | undefined,
+  format: ChartNumberFormat | undefined,
   locale: string,
 ): Amount {
   const numbers = chartFormat(locale, format);

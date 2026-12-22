@@ -42,6 +42,7 @@ bun run storybook                  # the workshop, http://127.0.0.1:6006
 | `bun run build`                   | Build library, then docs                                     |
 | `bun run gen:motion`              | Regenerate the spring CSS from `src/motion/springs.ts`       |
 | `bun run gen:database-columns`    | Regenerate the widths a database view's columns leave at     |
+| `bun run gen:world-map`           | Regenerate the world map's outlines from Natural Earth       |
 | `bun run lint` / `lint:fix`       | ESLint over the whole workspace                              |
 | `bun run format` / `format:check` | Prettier                                                     |
 | `bun run typecheck`               | `tsc --noEmit` in every workspace                            |
@@ -232,7 +233,8 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
   `Sparkline`, `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
-  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`.
+  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`, and `WorldMap`, from
+  [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
   `SelectField`, `Kbd`, `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`,
@@ -266,8 +268,10 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),
   `THEME_STORAGE_KEY`, `springs`, `transitions`.
 
-The package has four entries: `@lanfermann/ui` above, and three for decks:
+The package has five entries: `@lanfermann/ui` above, one for the [world map](#world-map) and
+three for decks:
 
+- `@lanfermann/ui/world-map`: `WorldMap`, with the types of its props.
 - `@lanfermann/ui/slides` ([Slides](#slides)), the parts of a deck in the groups of the catalog:
   - **Scaffold:** `Deck`, `Slide`, `Stage`, `Spacer`, `Step`, `Split`, `Footer`, `Wordmark`,
     `CoBrand`, `Forms`.
@@ -294,10 +298,50 @@ Beside them stand the stylesheets (`styles.css`, `slides.css`, `slides/player.cs
 player (`slides/player/*`) and the logo files (`brand/*`, which are not under the MIT license:
 `TRADEMARK.md`).
 
+### World map
+
+`WorldMap` shades the countries of the world by an amount. It holds their outlines (26 KB gzipped),
+so it is an entry of its own: an app that shows no map never loads them, whatever else it imports.
+Its styles are in the library's stylesheet.
+
+```tsx
+import { WorldMap } from "@lanfermann/ui/world-map";
+
+<WorldMap
+  label="Besucher nach Land"
+  unit={{ one: "Besucher", other: "Besucher" }}
+  data={[
+    { code: "DE", value: 412, detail: "57 %", href: "/laender/de" },
+    { code: "AT", value: 96, detail: "13 %", href: "/laender/at" },
+  ]}
+/>;
+```
+
+- A country is named by its ISO 3166-1 alpha-2 code; Kosovo is `XK`. A code the map has no place
+  for is named with its amount in a line under it.
+- It is drawn on the server. Where a page shows it only now and then (behind a tab), load it with a
+  dynamic import, and show `WorldMapSkeleton` meanwhile. The skeleton comes from `@lanfermann/ui`:
+  it has no outlines, and imported from the map's entry it would bring them along.
+
+  ```tsx
+  import { WorldMapSkeleton } from "@lanfermann/ui";
+
+  const WorldMap = dynamic(
+    () => import("@lanfermann/ui/world-map").then((module) => module.WorldMap),
+    { loading: () => <WorldMapSkeleton /> },
+  );
+  ```
+
+- With `masked`, or inside a `MaskProvider`, the amounts are hidden and the shading stays: the map
+  still tells where, and never how much.
+- The outlines are made with [Natural Earth](https://www.naturalearthdata.com), which is in the
+  public domain. `bun run gen:world-map` writes them anew. A place is drawn under the code ISO 3166
+  gives it, which says how a figure by code is read and nothing about a border.
+
 ### Slides
 
-The parts of a deck are a second entry, so an app that shows none does not load them. Import the
-stylesheet after the library's, and the parts from `@lanfermann/ui/slides`:
+The parts of a deck are an entry of their own, so an app that shows none does not load them.
+Import the stylesheet after the library's, and the parts from `@lanfermann/ui/slides`:
 
 ```css
 @import "tailwindcss";

@@ -1,7 +1,7 @@
 /**
- * The heat scale: the five steps a count is sorted into and the colour of each, as `Heatmap`
- * and `HeatGrid` draw them. Exported for a figure of one's own that should read the same (a map
- * of countries, a grid the kit has no part for), with `HeatLegend` as its key. Pure and
+ * The heat scale: the five steps a count is sorted into and the colour of each, as `Heatmap`,
+ * `HeatGrid` and `WorldMap` draw them. Exported for a figure of one's own that should read the
+ * same (a plan of rooms, a grid the kit has no part for), with `HeatLegend` as its key. Pure and
  * server-safe.
  */
 
