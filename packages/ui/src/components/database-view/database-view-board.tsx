@@ -2,9 +2,11 @@
 
 import { Add01Icon, MoreHorizontalIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -30,6 +32,7 @@ import { useLocale } from "@/locale/locale";
 
 import { may, mayCreate } from "./abilities";
 import { useBoardDrag } from "./board/use-board-drag";
+import { textRoom } from "./column-room";
 import {
   itemOfPlace,
   movesBetweenGroups,
@@ -38,15 +41,17 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { DatabaseViewValue, showsValue } from "./database-view-value";
+import { DatabaseViewValue, showsValue, UnknownWord } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
+  gatherUnknown,
   holdsSeveral,
   type KeyStep,
   placeAt,
   shownProperties,
   stepTarget,
+  type UnknownGroup,
 } from "./model";
 import { optionHue } from "./option-chip";
 import {
@@ -65,6 +70,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import type { DatabaseItem, DatabaseProperty } from "./types";
+import { hintIds } from "./value-details";
 
 /** How many cards a column shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -98,6 +104,122 @@ export function cardAcross(
   return beyond[0]?.id ?? null;
 }
 
+/** Up to this width, in px, a word such as „k. A.“ would look lost on a row of its own. */
+const SHORT_WORD = 96;
+
+/**
+ * The values of a card that nobody knows, a line for each word and reason: „Klicks, Klickrate:
+ * k. A.“. A card names no other value, but these would say nothing without their names, and a line
+ * for each would be the first thing read on it. The line is one value to the view's hints
+ * (`useValueDetails`), so its reason opens once. A name whose value can be changed is the key that
+ * changes it.
+ *
+ * The names come first in the room there is, as nothing else on the card says them: a word that
+ * does not fit beside them goes below them, and is cut only where the card itself is narrower.
+ *
+ * A name's open field outlives what happens to the others of its line, which is why the line is
+ * known by its word and reason and not by whose value comes first. When the field's own value
+ * arrives from elsewhere the field closes, with what was typed: its key now stands on the value, in
+ * a line of its own.
+ */
+function UnknownValues({
+  item,
+  groups,
+  interactive,
+}: {
+  item: DatabaseItem;
+  groups: readonly UnknownGroup[];
+  interactive: boolean;
+}) {
+  const id = useId();
+  return groups.map(({ unknown, properties }, index) => {
+    const short = textRoom(unknown.word) <= SHORT_WORD;
+    const word = (
+      <span id={`${id}-${index}`} className="inline-flex max-w-full min-w-0">
+        <UnknownWord unknown={unknown} />
+      </span>
+    );
+    return (
+      <div
+        key={JSON.stringify([unknown.word, unknown.reason])}
+        data-slot="database-view-unknown-line"
+        data-value-details={hintIds(properties)}
+        className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] min-w-0 flex-wrap items-center gap-x-1 rounded-sm px-1 text-sm text-fg-muted transition-[background-color] spring-snap data-showing:bg-hover"
+      >
+        {properties.map((property, at) => {
+          const last = at === properties.length - 1;
+          return (
+            // Each name keeps its comma, and the last one a short word too, so that neither stands
+            // at the start of a row unless the name alone fills the card.
+            <span
+              key={property.id}
+              className="inline-flex max-w-full min-w-0 flex-wrap items-center"
+            >
+              <span className="inline-flex max-w-full min-w-0 items-center">
+                {interactive ? (
+                  <PropertyEditor
+                    item={item}
+                    property={property}
+                    place="card"
+                    wordId={`${id}-${index}`}
+                  />
+                ) : (
+                  <span data-slot="database-view-unknown-name" className="truncate">
+                    {property.label}
+                  </span>
+                )}
+                <span className="shrink-0">{!last ? ", " : short ? ":\u00a0" : ": "}</span>
+              </span>
+              {last && short && word}
+            </span>
+          );
+        })}
+        {!short && word}
+      </div>
+    );
+  });
+}
+
+/**
+ * Keeps the focus on a value's key while the value moves on its card: one that is filled in leaves
+ * the line of the unknown ones for a line of its own, and its key is another element there. The
+ * props go on the box that holds the keys.
+ *
+ * Only for a key, or the field it has opened, that goes from the page with the focus on it: React
+ * reports no blur then. Every blur that is heard means that the reader has gone elsewhere, and
+ * nothing brings them back. It has to be heard on its way down: what a field saves as it is left
+ * can be drawn before the same event comes up again, while the focus is still between the two.
+ */
+function useKeyKept() {
+  const ref = useRef<HTMLDivElement>(null);
+  /** What holds the focus, a key or the field it has opened, and the property it belongs to. */
+  const held = useRef<{ element: Element; property: string } | null>(null);
+  useEffect(() => {
+    if (!held.current || held.current.element.isConnected) return;
+    const key = `[data-property="${CSS.escape(held.current.property)}"]`;
+    // Once: a value that was taken away has no key, and one it gets later is nobody's to focus.
+    held.current = null;
+    // An element that goes with the focus on it leaves the focus on the page.
+    if (document.activeElement !== document.body) return;
+    ref.current?.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
+  });
+  return {
+    ref,
+    onFocus: ({ target }: FocusEvent) => {
+      const box = ref.current;
+      // What a key has opened is drawn elsewhere on the page, but its events arrive here too.
+      const key = box?.contains(target)
+        ? target
+        : box?.querySelector('[data-property][aria-expanded="true"]');
+      const property = key instanceof HTMLElement ? key.dataset.property : undefined;
+      held.current = property === undefined ? null : { element: target, property };
+    },
+    onBlurCapture: () => {
+      held.current = null;
+    },
+  };
+}
+
 /** A card's face: its title, then each shown value it holds. The clone a hand carries is the same. */
 export function CardBody({
   item,
@@ -116,6 +238,8 @@ export function CardBody({
 }) {
   const { look } = useDatabaseView("DatabaseViewBoard");
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
+  const unknown = gatherUnknown(shown, item);
+  const keyKept = useKeyKept();
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-start gap-2 pe-6">
@@ -142,8 +266,14 @@ export function CardBody({
         )}
         {title}
       </div>
-      {filled.length > 0 && (
-        <div className="flex min-w-0 flex-col items-start gap-1">
+      {(filled.length > 0 || unknown.length > 0) && (
+        <div
+          {...keyKept}
+          className={cn(
+            "flex min-w-0 flex-col items-start gap-1",
+            unknown.length > 0 && "touch-row",
+          )}
+        >
           {filled.map((property) =>
             interactive ? (
               <PropertyEditor key={property.id} item={item} property={property} place="card" />
@@ -157,6 +287,7 @@ export function CardBody({
               </span>
             ),
           )}
+          <UnknownValues item={item} groups={unknown} interactive={interactive} />
         </div>
       )}
       {note}

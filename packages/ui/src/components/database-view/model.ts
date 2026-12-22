@@ -17,6 +17,7 @@ import type {
   DatabaseProperty,
   DatabasePropertyType,
   DatabaseSort,
+  DatabaseUnknown,
   DatabaseValue,
   DatabaseViewConfig,
   DatabaseViewType,
@@ -65,6 +66,44 @@ export function isEmpty(value: DatabaseValue | undefined): boolean {
   if (value === null || value === undefined || value === "") return true;
   if (Array.isArray(value)) return value.length === 0;
   return typeof value === "number" && Number.isNaN(value);
+}
+
+/**
+ * What stands in place of a record's missing value (`unknown`), or `undefined` where there is
+ * nothing to say: the value is there, it is still on its way (`pending`: whether it will be
+ * missing is not known yet), or the page has no word for it.
+ */
+export function unknownOf(
+  property: DatabaseProperty,
+  item: DatabaseItem,
+): DatabaseUnknown | undefined {
+  if (!("unknown" in property) || !property.unknown) return undefined;
+  if (!isEmpty(item.values[property.id]) || item.pending?.includes(property.id)) return undefined;
+  return property.unknown(item) ?? undefined;
+}
+
+/** Values of one record that are unknown for the same reason, and the word they share. */
+export type UnknownGroup = { unknown: DatabaseUnknown; properties: DatabaseProperty[] };
+
+/**
+ * The unknown ones among a record's values, gathered by their word and their reason: the same word
+ * for another reason is a group of its own. In the order of each group's first property.
+ */
+export function gatherUnknown(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+): UnknownGroup[] {
+  const groups: UnknownGroup[] = [];
+  for (const property of properties) {
+    const unknown = unknownOf(property, item);
+    if (!unknown) continue;
+    const same = groups.find(
+      (group) => group.unknown.word === unknown.word && group.unknown.reason === unknown.reason,
+    );
+    if (same) same.properties.push(property);
+    else groups.push({ unknown, properties: [property] });
+  }
+  return groups;
 }
 
 /** Whether a property holds several values at once. */
@@ -295,7 +334,10 @@ function folded(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").toLowerCase();
 }
 
-/** The words a record can be found by: its title, its texts, the names of its options and people. */
+/**
+ * The words a record can be found by: its title, its texts, the names of its options and people,
+ * and what stands in place of a value nobody knows.
+ */
 function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
   const words = [item.title];
   for (const property of properties) {
@@ -316,6 +358,8 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
       default:
         break;
     }
+    // Whatever the type: a word that is seen is found.
+    words.push(unknownOf(property, item)?.word ?? "");
   }
   return folded(words.join("\n"));
 }
@@ -380,14 +424,20 @@ export type DatabaseValueChange = {
   tone: "positive" | "negative" | "neutral";
 };
 
-/** The amount below which a change is none, in its own measure: a twentieth of a percent or point. */
-const FLAT = { relative: 0.0005, points: 0.05 } as const;
+/** The relative change below which there is none: a twentieth of a percent. */
+const FLAT = 0.0005;
+
+/** The decimals of a share's change in points: as many as the share itself, at least one. */
+export function pointDecimals(property: DatabaseProperty): number {
+  return property.type === "number" ? Math.max(1, property.decimals ?? 1) : 1;
+}
 
 /**
  * How a record's number changed against its earlier one (`change.from`), or `undefined` where
  * there is nothing to say: the property shows no change, either number is missing, or the
  * earlier one is 0 (nothing can be a share of nothing). A share (`format: "percent"`) changes
- * in points, everything else relative to the earlier number.
+ * in points, everything else relative to the earlier number. One that rounds to nothing as it
+ * is written is `flat`.
  */
 export function changeOf(
   property: DatabaseProperty,
@@ -401,7 +451,9 @@ export function changeOf(
   const kind = property.format === "percent" ? "points" : "relative";
   if (kind === "relative" && before === 0) return undefined;
   const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
-  const trend = Math.abs(amount) < FLAT[kind] ? "flat" : amount > 0 ? "up" : "down";
+  // Half of the last decimal the points are written with.
+  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property) : FLAT;
+  const trend = Math.abs(amount) < flat ? "flat" : amount > 0 ? "up" : "down";
   const good = property.change.good ?? "up";
   const tone =
     trend === "flat" || good === "none" ? "neutral" : trend === good ? "positive" : "negative";

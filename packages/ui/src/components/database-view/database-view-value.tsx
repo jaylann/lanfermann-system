@@ -9,7 +9,14 @@ import { StatChange } from "@/components/stat/stat";
 import { TickGlyph } from "@/internal/glyphs";
 import { type Band, bandOf, type BandTone } from "@/lib/bands";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDuration, formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import {
+  formatDate,
+  formatDuration,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  numberFormatter,
+} from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { momentOf } from "./calendar/calendar-time";
@@ -20,10 +27,37 @@ import {
   isEmpty,
   optionById,
   personById,
+  pointDecimals,
   valuesOf,
 } from "./model";
 import { OptionChip, type OptionChipLook, OptionLine, optionLineBox } from "./option-chip";
-import type { DatabasePerson, DatabaseProperty, DatabaseValue } from "./types";
+import type { DatabasePerson, DatabaseProperty, DatabaseUnknown, DatabaseValue } from "./types";
+
+/**
+ * The word in the place of a value nobody knows, in the italics of the words in an empty field.
+ * Every such word has a reason, so a line under each would say nothing new and drown the figures
+ * that carry one: the dotted line comes with the pointer or the focus on the record. Assistive tech
+ * hears the reason after the word.
+ */
+export function UnknownWord({ unknown }: { unknown: DatabaseUnknown }) {
+  return (
+    <>
+      <span
+        data-slot="database-view-unknown"
+        className={cn(
+          "truncate text-sm text-fg-muted italic",
+          "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
+          "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
+          // The system's colours leave no line transparent, so there it is drawn only when it comes.
+          "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
+        )}
+      >
+        {unknown.word}
+      </span>
+      <span className="sr-only">{`, ${unknown.reason}`}</span>
+    </>
+  );
+}
 
 export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "property"> & {
   property: DatabaseProperty;
@@ -48,6 +82,11 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
    * `change.from`). With it the change stands after the number, without it the number alone.
    */
   earlier?: DatabaseValue;
+  /**
+   * What stands here while the value is empty: a word and its reason (the property's
+   * `unknown(item)`). Without it an empty value draws nothing.
+   */
+  unknown?: DatabaseUnknown | null;
   /**
    * How a banded number says its band: `dot` (the default) or `text` (`DatabaseViewLook`'s
    * `bands`).
@@ -82,26 +121,56 @@ export function durationUnit(property: Extract<DatabaseProperty, { type: "number
   return property.unit === "ms" ? 0.001 : 1;
 }
 
+/** Below this a number is what adding floats leaves of a 0 (`0.1 + 0.2 - 0.3`), not an amount. */
+const NOISE = 1e-9;
+
+/**
+ * A number as `write` writes it, except that one too small for its last decimal says so („< 0,01 %“)
+ * and does not read as a 0: a 0 is written for a 0 alone. `least` is the last decimal's one.
+ */
+function neverAsZero(value: number, least: number, write: (value: number) => string): string {
+  const size = Math.abs(value);
+  if (size < NOISE || size >= least || write(value) !== write(0)) return write(value);
+  return value < 0 ? `>\u00a0${write(-least)}` : `<\u00a0${write(least)}`;
+}
+
 /**
  * A number in its property's format: money in euros unless said otherwise, a share as percent, a
- * length of time in its units.
+ * length of time in its units. With at most the property's `decimals`, where it says so. One that
+ * rounds to nothing is not written as 0: „< 0,1 %“.
  */
 export function formatValueNumber(
   property: Extract<DatabaseProperty, { type: "number" }>,
   value: number,
   locale: string,
 ): string {
+  const { decimals } = property;
+  const most = decimals === undefined ? {} : { maximumFractionDigits: decimals };
   switch (property.format) {
-    case "money":
-      return formatMoney(value, { locale, currency: property.currency ?? "EUR" });
-    case "percent":
+    case "money": {
+      const money = { currency: property.currency ?? "EUR", ...most };
+      const { maximumFractionDigits = 2 } = numberFormatter(locale, {
+        style: "currency",
+        ...money,
+      }).resolvedOptions();
+      return neverAsZero(value, 10 ** -maximumFractionDigits, (amount) =>
+        formatMoney(amount, { locale, ...money }),
+      );
+    }
+    case "percent": {
       // Whole from ten percent on; below, a tenth says what a whole number would round away
       // („2,7 %“, not „3 %“).
-      return formatPercent(value, { locale, maximumFractionDigits: Math.abs(value) < 0.1 ? 1 : 0 });
+      const maximumFractionDigits = decimals ?? (Math.abs(value) < 0.1 ? 1 : 0);
+      return neverAsZero(value, 10 ** -(maximumFractionDigits + 2), (share) =>
+        formatPercent(share, { locale, maximumFractionDigits }),
+      );
+    }
     case "duration":
       return formatDuration(value * durationUnit(property), { locale });
     default:
-      return formatNumber(value, { locale });
+      return neverAsZero(value, 10 ** -(decimals ?? 3), (number) =>
+        formatNumber(number, { locale, ...most }),
+      );
   }
 }
 
@@ -119,20 +188,22 @@ export function formatDateValue(value: string, locale: string): string {
 
 /**
  * A change as it is written: a share with its sign („−39,9 %“, a decimal under a hundred
- * percent), or percentage points („+1,2 Pkt.“; `points` puts the word after the amount). One
- * that rounds to nothing has no sign.
+ * percent), or percentage points („+1,2 Pkt.“; `points` puts the word after the amount, and
+ * `decimals` is the most they are written with, `pointDecimals`). One that rounds to nothing
+ * has no sign.
  */
 export function formatValueChange(
   change: Pick<DatabaseValueChange, "amount" | "kind">,
   locale: string,
   points: (amount: string) => string,
+  decimals = 1,
 ): string {
   if (change.kind === "points") {
     return points(
       formatNumber(change.amount, {
         locale,
         signDisplay: "exceptZero",
-        maximumFractionDigits: 1,
+        maximumFractionDigits: decimals,
       }),
     );
   }
@@ -192,8 +263,8 @@ function Person({ person, size = "sm" }: { person: DatabasePerson; size?: "sm" }
 /**
  * One value of a record as it is read: an option as its chip, people as faces with their names,
  * a date written out, a number in its format, an address by its host, a ticked box. Empty, it
- * draws nothing. For an app's own page about a record; a `DatabaseView` draws its rows, cards
- * and details with it.
+ * draws nothing, or the word it is given for a value nobody knows (`unknown`). For an app's own
+ * page about a record; a `DatabaseView` draws its rows, cards and details with it.
  */
 export function DatabaseViewValue({
   property,
@@ -202,6 +273,7 @@ export function DatabaseViewValue({
   look,
   link = true,
   earlier,
+  unknown,
   bandLook = "dot",
   layout = "inline",
   line = false,
@@ -209,7 +281,6 @@ export function DatabaseViewValue({
   ...props
 }: DatabaseViewValueProps) {
   const { tag, messages } = useLocale();
-  if (!showsValue(property, value)) return null;
   const shell = (content: ReactNode, extra?: string) => (
     <span
       data-slot="database-view-value"
@@ -220,6 +291,10 @@ export function DatabaseViewValue({
       {content}
     </span>
   );
+
+  if (!showsValue(property, value)) {
+    return unknown ? shell(<UnknownWord unknown={unknown} />) : null;
+  }
 
   switch (property.type) {
     case "status":
@@ -332,7 +407,12 @@ export function DatabaseViewValue({
             tone={change.tone}
             className="shrink-0 flex-nowrap whitespace-nowrap"
           >
-            {formatValueChange(change, tag, messages.databaseView.changePoints)}
+            {formatValueChange(
+              change,
+              tag,
+              messages.databaseView.changePoints,
+              pointDecimals(property),
+            )}
           </StatChange>
         </>,
         // One line high, and what does not fit goes to a second line that is not shown: where

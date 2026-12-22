@@ -92,7 +92,11 @@ bun add @lanfermann/ui
 import { ThemeScript } from "@lanfermann/ui";
 import { JetBrains_Mono, Sofia_Sans } from "next/font/google";
 
-const sans = Sofia_Sans({ subsets: ["latin"], variable: "--font-sofia-sans" });
+const sans = Sofia_Sans({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-sofia-sans",
+});
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -123,7 +127,9 @@ What the app provides, and what it gets:
 - **Peers:** `react`, `react-dom` and `tailwindcss` 4. `motion` 14 is an optional peer: every
   component animates with CSS so far; it is reserved for gestures.
 - **Fonts:** Sofia Sans and JetBrains Mono, exposed as `--font-sofia-sans` and
-  `--font-jetbrains-mono` on `<html>` (as above), or the Fontsource variable packages.
+  `--font-jetbrains-mono` on `<html>` (as above), or the Fontsource variable packages. Load
+  Sofia Sans' italics too (`style` above, `wght-italic.css` beside Fontsource's `wght.css`):
+  placeholders and the word for an unknown number stand in them, and the browser slants nothing.
 - **Root:** Base UI portals popups to `<body>`. Give the body `relative` and wrap the app in an
   `isolate` element so popups stack above it. The wrapper paints the ground
   (`flow-root min-h-dvh bg-ground`), never the body: Safari fills what lies beyond the page

@@ -585,3 +585,102 @@ export const DetailsOrder: Story = {
     await expect(places).toEqual(places.toSorted((a, b) => a - b));
   },
 };
+
+/** Shorter than the pointer has to rest. */
+const passed = () => new Promise((done) => setTimeout(done, 300));
+
+/**
+ * How long the pointer takes, as a test: one that passes over a value opens nothing, one that rests
+ * does, and down the column the next value's sheet comes without another rest.
+ */
+export const PointerRests: Story = {
+  render: () => <Demo />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const away = () => userEvent.hover(canvas.getByRole("columnheader", { name: "Titel" }));
+    await step("passing over a value opens nothing", async () => {
+      await userEvent.hover(valueIn(canvasElement, "markt", "umsatz"));
+      await passed();
+      await expect(sheet()).toBeNull();
+      await away();
+      await rested();
+      await expect(sheet()).toBeNull();
+    });
+    await step("down the column, without another rest", async () => {
+      await userEvent.hover(valueIn(canvasElement, "markt", "umsatz"));
+      await openSheet();
+      await userEvent.hover(valueIn(canvasElement, "klinikum", "umsatz"));
+      await passed();
+      await expect(sheet()).toHaveTextContent("Kiosk im Eingang der Frauenklinik");
+      await expect(sheet()).not.toHaveTextContent("Vorbestellt318,20 €");
+    });
+    await step("Escape takes it, and it stays away until the pointer comes again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(sheet()).toBeNull());
+      await rested();
+      await expect(sheet()).toBeNull();
+      await away();
+      await userEvent.hover(valueIn(canvasElement, "klinikum", "umsatz"));
+      await openSheet();
+      await away();
+      await waitFor(() => expect(sheet()).toBeNull());
+    });
+  },
+};
+
+/** The pointer's sheet goes out of sight with its value too, as a test. */
+export const PointerScrolledAway: Story = {
+  render: ScrolledAway.render,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.hover(valueIn(canvasElement, "bahnhof", "umsatz"));
+    const open = await openSheet();
+    await waitFor(() => expect(open).toBeVisible());
+    canvas.getByTestId("scroller").scrollTop = 80;
+    await waitFor(() => expect(open).not.toBeVisible());
+  },
+};
+
+/** On a card a pointer opens the one value's sheet, under the value and not beside the card. */
+export const PointerOnCards: Story = {
+  render: () => <Demo view="board" />,
+  play: async ({ canvasElement, userEvent }) => {
+    const value = valueIn(canvasElement, "markt", "umsatz");
+    await userEvent.hover(value);
+    const open = await openSheet();
+    await expect(open).toHaveTextContent("Theke1.284,50 €");
+    await expect(open).not.toHaveTextContent("Vormittags");
+    await waitFor(() =>
+      expect(
+        Math.abs(open.getBoundingClientRect().top - value.getBoundingClientRect().bottom - 4),
+      ).toBeLessThan(2),
+    );
+  },
+};
+
+/**
+ * A value that is a key, as a test: the focus on it opens its own details, and they give way to the
+ * field that a press opens.
+ */
+export const OnAKey: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent, step }) => {
+    const key = within(recordIn(canvasElement, "markt")).getByRole("button", { name: /^Retouren/ });
+    await step("the focus on the key opens its details alone", async () => {
+      recordIn(canvasElement, "markt").focus();
+      await userEvent.tab();
+      for (let stop = 0; stop < 8 && document.activeElement !== key; stop++) await userEvent.tab();
+      await expect(key).toHaveFocus();
+      const open = await openSheet();
+      await expect(open).toHaveTextContent("Brezen12");
+      await expect(open).not.toHaveTextContent("Vormittags");
+    });
+    await step("its field takes their place, also under the pointer", async () => {
+      await userEvent.keyboard("{Enter}");
+      await within(document.body).findByRole("textbox", { name: "Retouren" });
+      await waitFor(() => expect(sheet()).toBeNull());
+      await userEvent.hover(key);
+      await rested();
+      await expect(sheet()).toBeNull();
+      await userEvent.keyboard("{Escape}");
+    });
+  },
+};
