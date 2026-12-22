@@ -133,8 +133,16 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
       <span aria-hidden className="col-start-1 row-start-1 overflow-hidden whitespace-nowrap">
         {shown}
       </span>
-      {/* Unseen and out of the layout: where a cut is measured. */}
-      <span ref={probe} aria-hidden className="invisible absolute whitespace-nowrap" />
+      {/* Unseen: where a cut is measured, as wide as its text. The box around it has no size and
+          clips it, so the text takes no room and nothing around the name can be scrolled to it.
+          The box stands in the grid: placed `absolute` it would hang off whatever is positioned
+          further out, past a scrolling box between the two. */}
+      <span
+        aria-hidden
+        className="invisible col-start-1 row-start-1 block size-0 overflow-hidden whitespace-nowrap"
+      >
+        <span ref={probe} className="block w-max" />
+      </span>
       {/* Unseen, the whole text: it gives the room its width. */}
       <span
         aria-hidden
@@ -142,8 +150,9 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
       >
         {text}
       </span>
-      {/* Read out whole: the cut text would be heard with its ellipsis. */}
-      <span className="sr-only">{text}</span>
+      {/* Read out whole: the cut text would be heard with its ellipsis. Without the margin of
+          `sr-only`, which from right to left reaches a pixel past the end of the page. */}
+      <span className="sr-only m-0">{text}</span>
     </span>
   );
 }
