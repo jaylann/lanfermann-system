@@ -114,12 +114,16 @@ const german = {
     rateFirst: "vom ersten Schritt",
     /** Said for the dash of a funnel's step that is also entered from elsewhere (`rate: false`). */
     rateNone: "kein Anteil vom Schritt davor",
+    /** Said for the dash of a funnel's step whose rate is not known (`rate: null`). */
+    rateUnknown: "Anteil nicht bekannt",
     /** The words of a funnel's marked step, shown and said. */
     marked: "Schwächster Schritt",
     /** Before the name of a door into a funnel (`FunnelDoors`), for assistive tech. */
     door: "Eingang",
     /** The name of the flow the doors join, over it. */
     joined: "Gemeinsam",
+    /** Said after the name of a door that does not lead into the joined flow, by that flow's name. */
+    notJoined: (joined = "Gemeinsam") => `nicht in ${joined} gezählt`,
     /** Before the doors' parts of the joined flow's first step: „davon 390 Website“. */
     origin: "davon",
     /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
@@ -930,9 +934,11 @@ export const en: Messages = {
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
     rateNone: "not a share of the previous step",
+    rateUnknown: "share not known",
     marked: "Weakest step",
     door: "Entry",
     joined: "Combined",
+    notJoined: (joined = "Combined") => `not counted in ${joined}`,
     origin: "of which",
     hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
     from: "From",
