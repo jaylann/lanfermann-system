@@ -19,8 +19,12 @@ import {
   heatStepOf,
   heatStepTextColor,
 } from "@/components/heatmap/heat-scale";
+import { useMasked } from "@/components/masked/mask-context";
+import { maskUnit } from "@/components/masked/mask-unit";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
+import { useSaid } from "@/internal/chart/use-details";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -31,12 +35,13 @@ export type HeatGridRow = {
   label: string;
   /**
    * A second fact in the row's head, quieter, at its end before the cells: the visitors of a
-   * cohort („184“).
+   * cohort („184“). Left out while the grid is masked.
    */
   detail?: string;
   /**
    * The row's name in full, for the readout and the hidden table: „Montag“, „Montag, 2. November,
-   * 184 Besucher“. Say the `detail` here as well. `label` when left out.
+   * 184 Besucher“. Say the `detail` here as well. `label` when left out, and for a row with a
+   * `detail` while the grid is masked, so that the figure in its full name is hidden too.
    */
   name?: string;
   /**
@@ -89,6 +94,7 @@ export type HeatGridProps = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * What the line above says while no cell is read: „Im Schnitt kam ein Drittel nach einem Tag
    * wieder.“ The cell with the most when left out („Am meisten: Montag, 14 Uhr · 37 Besucher“).
+   * Your words, which a masked grid cannot hide: leave a figure out of them while it is masked.
    */
   summary?: string;
   /** What is counted, for the readout and the table: `{ one: "Besucher", other: "Besucher" }`. */
@@ -107,7 +113,7 @@ export type HeatGridProps = Omit<ComponentProps<"figure">, "children"> & {
    * Whether each cell writes its value where it has room for it (the default). The grid hides
    * every value at once when the cells are too narrow for the longest of them, so no cell is
    * left blank beside one that shows; a value longer than eight characters is never written.
-   * Off for a grid of many small cells, a week by hour.
+   * Off for a grid of many small cells, a week by hour. A masked grid writes none.
    */
   cellValues?: boolean;
   /**
@@ -115,6 +121,14 @@ export type HeatGridProps = Omit<ComponentProps<"figure">, "children"> & {
    * (the default, as every chart draws itself in). Off under reduced motion.
    */
   drawIn?: boolean;
+  /**
+   * Whether the amounts are hidden: glyphs stand in their place and assistive tech hears
+   * „Ausgeblendet“, while the cells keep their colours. So the grid still tells when much
+   * happened, and nothing tells how much. Left out, it follows the nearest `MaskProvider`. The
+   * `summary`, the names and the `scaleLabels` are your words: leave a figure out of them while
+   * the grid is masked.
+   */
+  masked?: boolean;
   /**
    * The grid's own words, for one grid worded without a `LocaleProvider`. Each one left out is
    * the provider's. (The ends of the scale are `scaleLabels`.)
@@ -171,6 +185,7 @@ export function HeatGrid({
   scaleLabels,
   cellValues = true,
   drawIn = true,
+  masked: maskedProp,
   words: wordsProp,
   className,
   ...props
@@ -184,11 +199,12 @@ export function HeatGrid({
     ...wordsProp,
   };
   const written = useAmount(unit, format, locale ?? tag);
+  const masked = useMasked(maskedProp);
   const grid = useRef<HTMLDivElement>(null);
   const [pointed, setPointed] = useState<Place | null>(null);
   const [keyed, setKeyed] = useState<Place | null>(null);
   const [touched, setTouched] = useState(false);
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useSaid(masked);
 
   const valueAt = (row: number, column: number): number | null => {
     const value = rows[row]?.values[column];
@@ -217,18 +233,26 @@ export function HeatGrid({
   // The pointer's cell first, so a pointer over the grid is read while the keys rest.
   const active = inGrid(pointed) ?? inGrid(keyed);
 
-  const rowName = (row: number) => rows[row]?.name ?? rows[row]?.label ?? "";
+  const rowName = (index: number) => {
+    const row = rows[index];
+    // The full name says the row's `detail`, a figure: masked, the short one stands for it.
+    const full = masked && row?.detail !== undefined ? undefined : row?.name;
+    return full ?? row?.label ?? "";
+  };
   const columnName = (column: number) => columns[column]?.name ?? columns[column]?.label ?? "";
-  const valueSaid = (value: number | null) =>
-    value === null ? words.notYet : written.amount(value);
+  const valueSaid = (value: number | null) => {
+    if (value === null) return words.notYet;
+    return masked ? messages.masked.hidden : written.amount(value);
+  };
   const sentence = ({ row, column }: Place) =>
     `${rowName(row)}, ${columnName(column)}: ${valueSaid(valueAt(row, column))}`;
 
   // What a cell would write: nothing for nought (the trough says it) or a cell not counted yet.
   const textOf = (value: number | null) =>
     value !== null && value !== 0 ? written.value(value) : null;
+  // Masked, no cell writes one: its colour stays, and not even the longest value's length is told.
   let longest = 0;
-  if (cellValues) {
+  if (cellValues && !masked) {
     for (let row = 0; row < rows.length; row++) {
       for (let column = 0; column < columns.length; column++) {
         const text = textOf(valueAt(row, column));
@@ -360,7 +384,15 @@ export function HeatGrid({
                   {rowName(read.row)}, {columnName(read.column)}
                 </span>
                 <span className="shrink-0 text-fg-muted tabular-nums">
-                  · {valueSaid(readValue)}
+                  {"· "}
+                  {masked && readValue !== null ? (
+                    <>
+                      <MaskedValue unit={maskUnit(locale ?? tag, format)} />
+                      {unit && ` ${unit.other}`}
+                    </>
+                  ) : (
+                    valueSaid(readValue)
+                  )}
                 </span>
               </>
             ) : (
@@ -420,7 +452,7 @@ export function HeatGrid({
             >
               {/* A long name is cut here; the readout and the table say it in full. */}
               <span className="min-w-0 truncate">{row.label}</span>
-              {row.detail !== undefined && (
+              {row.detail !== undefined && !masked && (
                 <span className="shrink-0 tabular-nums">{row.detail}</span>
               )}
             </span>

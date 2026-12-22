@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { HeatGrid } from "./heat-grid";
@@ -284,4 +287,94 @@ export const Neutral: Story = {
       tone="neutral"
     />
   ),
+};
+
+/**
+ * Hidden amounts: the colours still tell when many come, and nothing tells how many. The unit
+ * stays beside the glyphs.
+ */
+export const Masked: Story = {
+  parameters: InACard.parameters,
+  render: () => (
+    <Card className="w-[50rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Wann Besucher kommen
+        </Heading>
+        <span className="text-sm text-fg-muted">Letzte vier Wochen</span>
+      </CardBar>
+      <CardContent>
+        <HeatGrid
+          label="Besucher nach Wochentag und Uhrzeit, letzte vier Wochen"
+          rows={week.rows}
+          columns={week.columns}
+          unit={visitors}
+          cellValues={false}
+          scaleLabels={["Ruhig", "Viel los"]}
+          masked
+        />
+      </CardContent>
+    </Card>
+  ),
+};
+
+/**
+ * Hidden, a grid that writes its values keeps only their colours, and a row loses its second
+ * fact. The cells that cannot be counted yet still show.
+ */
+export const CohortsMasked: Story = {
+  name: "Cohorts, masked",
+  parameters: Cohorts.parameters,
+  render: () => (
+    <HeatGrid
+      className="w-[50rem] max-w-full"
+      label="Wiederkehrende Besucher nach Tag des ersten Besuchs, November"
+      rows={cohorts}
+      columns={cohortColumns}
+      rowsLabel="Erster Besuch"
+      format={share}
+      masked
+    />
+  ),
+};
+
+function MaskedLater() {
+  const [masked, setMasked] = useState(false);
+  return (
+    <div className="flex w-[50rem] max-w-full flex-col items-start gap-4">
+      <Button onClick={() => setMasked(true)}>Zahlen ausblenden</Button>
+      <MaskProvider masked={masked}>
+        <HeatGrid
+          className="w-full"
+          label="Wiederkehrende Besucher nach Tag des ersten Besuchs, November"
+          rows={cohorts}
+          columns={cohortColumns}
+          rowsLabel="Erster Besuch"
+          format={share}
+        />
+      </MaskProvider>
+    </div>
+  );
+}
+
+/** As a test: a grid masked while a cell is read keeps no figure, neither shown nor said. */
+export const MaskedWhileRead: Story = {
+  name: "Masked while read",
+  render: () => <MaskedLater />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const figure = canvasElement.querySelector('[data-slot="heat-grid"]')!;
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+    canvas.getByRole("group", { name: /Wiederkehrende Besucher/ }).focus();
+    await userEvent.keyboard("{Home}");
+    await waitFor(() =>
+      expect(said).toHaveTextContent(/^Montag, 2\. November, 160 Besucher, Tag 1: \d+\s%$/),
+    );
+    // Pressed without the focus a mouse would bring, so the cell stays read.
+    canvas.getByRole("button", { name: "Zahlen ausblenden" }).click();
+    await waitFor(() => expect(said).toBeEmptyDOMElement());
+    await expect(figure.querySelectorAll("[data-current]")).toHaveLength(1);
+    await expect(figure.textContent).not.toMatch(/\d+\s%|160/);
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() => expect(said).toHaveTextContent(/^2\. Nov\., Tag 2: Ausgeblendet$/));
+  },
 };
