@@ -172,14 +172,19 @@ export function transformOf(frame: Box): string {
 
 /** How far from a small country a finger may land and still mean it, in px: a target of 44px. */
 const REACH = 22;
-/** The same where it landed on a country that has an amount itself, which it may have meant. */
+/**
+ * The same where it landed on a country with an amount, and the size from which such a country can
+ * be hit at all: what is smaller than this is meant by a finger beside it.
+ */
 const REACH_OVER = 10;
 
 /**
  * The country a finger meant that landed at `at` (in units of the map) `on` a country's outline or
- * on none: that country, unless one with an amount that is smaller than a finger lies close by.
- * Nobody hits Malta, and a finger beside it means it. `scale` is how many px a unit is, and
- * `counted` the countries with an amount.
+ * on none. A country with an amount that is large enough to be hit is meant where it is hit, but
+ * for a tiny one or a mark right beside the finger: Germany's middle is Germany, its corner at
+ * Luxembourg is Luxembourg. Anywhere else (in the sea, on a country without an amount) it is the
+ * nearest with an amount that is smaller than a finger: nobody hits Malta, and a finger beside it
+ * means it. `scale` is how many px a unit is, and `counted` the countries with an amount.
  */
 export function countryUnder(
   at: readonly [x: number, y: number],
@@ -187,14 +192,15 @@ export function countryUnder(
   scale: number,
   counted: readonly string[],
 ): string | null {
-  const small = (place: Place) => place.marked || sizeOf(place.box) * scale < REACH;
+  const smaller = (place: Place, px: number) => place.marked || sizeOf(place.box) * scale < px;
   const place = on === null ? undefined : PLACES.get(on);
-  const large = place !== undefined && !small(place) && counted.includes(place.code);
+  const hit = place !== undefined && !smaller(place, REACH_OVER) && counted.includes(place.code);
+  const reach = hit ? REACH_OVER : REACH;
   let nearest: string | null = null;
-  let least = large ? REACH_OVER : REACH;
+  let least = reach;
   for (const code of counted) {
     const other = PLACES.get(code);
-    if (!other || !small(other)) continue;
+    if (!other || !smaller(other, reach)) continue;
     const away = Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) * scale;
     if (away > least) continue;
     least = away;

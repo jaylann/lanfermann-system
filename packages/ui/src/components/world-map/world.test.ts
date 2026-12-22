@@ -184,6 +184,16 @@ describe("the country a finger meant", () => {
     expect(countryUnder([x + 12, y], "DE", 1.4, counted)).toBe("DE");
   });
 
+  it("is the one it hit, not a neighbour of its size whose middle is close by", () => {
+    // Austria and Czechia as a phone frames them: each about 20px wide, their middles 7px apart.
+    const [x, y] = place("AT").at;
+    for (const scale of [1.1, 1.3, 1.4, 2]) {
+      expect(countryUnder([x, y], "AT", scale, ["DE", "AT", "CZ"]), String(scale)).toBe("AT");
+      expect(countryUnder([x, y - 3], "AT", scale, ["DE", "AT", "CZ"]), String(scale)).toBe("AT");
+      expect(countryUnder(place("CZ").at, "CZ", scale, ["DE", "AT", "CZ"])).toBe("CZ");
+    }
+  });
+
   it("is the nearest of several small ones", () => {
     const islands = ["GP", "DM", "MQ", "LC", "VC", "GD", "BB"];
     for (const code of islands) {
