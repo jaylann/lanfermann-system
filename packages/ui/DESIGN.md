@@ -872,10 +872,51 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   it. Two layouts: `split`, the default, one funnel whose rows share one grid with a rail per
   door that joins the first beside the joined flow; `columns` stays as the other, the doors as
   funnels side by side over the joined flow, stacked under 42rem. After a step without a rate
-  the bars start again at full length, chosen over one scale per door, where every bar after a
+  the scale starts afresh at that step, chosen over one scale per door, where every bar after a
   site's search clicks was a sliver. A mark is amber (`warning`) or, for a step that broke, red
   (`danger`). The words stay: „kein Anteil vom Schritt davor“, „Schwächster Schritt“,
   „Eingang“, „Gemeinsam“, „davon“ (Justin, 2026-12-21, #410).
+  What a step without a rate looks like, and the row of a step that says more (#471, #472;
+  picked overnight 2026-12-22, Justin to confirm):
+  - **Where nothing is measured there is no bar.** The step that opens a stretch has none of its
+    own: a full one was read as the size of its count, a few clicks as long as thousands of views
+    above them. The scale is as before: the steps after it are measured on it, and the full faint
+    bar of the next one shows it. A step whose share is not known (`rate: null`) does the same, in words
+    of its own („Anteil nicht bekannt“). Only the first step of a flow is full: it is the whole
+    its flow is measured on. Chosen over a dashed line in the bar's place, which read as a divider
+    between two lists, and over a bar by the count against the figure's largest, which drew 2.310
+    visits shorter than the 274 clicks after them.
+  - **A bar follows the rate that is written.** One handed in (`rate: 0.31`), counted over fewer
+    days than the two counts, ends the bar at that share of the bar before, and the steps after it
+    go on from there. Where rates are shares of the first step (`rate="first"`) so is that one, and
+    the steps after it are measured by their counts again. No share is written without its bar:
+    after a step at nought (its rate or its count) one that has a rate starts the scale afresh, as
+    after a step without a rate.
+  - **A change stands by what changed.** Where one step has a rate's change (`rateChange`), every
+    change of the figure follows its own figure, 8px after it, with 32px before the rate; narrower
+    than 42rem each stands under its figure, the detail under the name. There a figure and its
+    change are one cell, 2px apart, beside the name and the detail, so a name on two lines does not
+    part them. Narrower than 18rem the name takes a line of its own, so it need not break inside a
+    word. A rate's change counts only beside a rate. The whole figure decides this once, so no door
+    keeps another order. This differs from a funnel without a rate's change, which keeps its change
+    before the count: with two changes in a row that order read „96 −0,6 Pkt.“, a count beside the
+    rate's change.
+  - **What is said about a step stands under its bar**, a line each, the full width of the row: the
+    mark, where the count came from, the step's `remark` („Gezählt an elf von 28 Tagen“). Without a
+    bar it moves up into its place. The dash does not say why; the remark does. A name is never cut:
+    it wraps, and the figures stand on its first line.
+  - **A door that does not join** (`joins: false`) keeps a rail as long as its own steps, while the
+    others run on; in `columns` no line leaves it, and where no door joins the joined flow stands
+    32px under them, as it does stacked. It is no part of the split, and assistive tech hears „nicht
+    in Gemeinsam gezählt“ after its name (`words.notJoined`). The part of the split no door names
+    stands in the bar like the others and is named last where the caller has a word for it
+    (`words.rest`, „Sonstige“). Where three rails or more stand side by side in a narrow figure they
+    are 6px apart and not 10, so the names keep their room. The doors' names are headings where the
+    page gives them a `level`, so a reader can go from door to door.
+  - **Doors in `columns` stand side by side where each has room.** Two doors from 42rem, and three
+    without a rate's change; three with one, and four or more, from 56rem; four or more with one
+    from 75rem. Before that a door under 200px wide set its detail on three lines, and four of them
+    broke their names inside words.
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the

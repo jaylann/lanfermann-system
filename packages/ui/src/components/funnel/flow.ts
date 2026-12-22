@@ -5,17 +5,26 @@ import { shareOptions } from "@/internal/chart/format";
  * bar behind it, and the share it keeps. Plain functions, so the rules are tested on numbers.
  */
 
+/**
+ * The share into a step, where it is not the count against the count before: handed in (from 0
+ * to 1), `null` for one that is not known, `false` where the step starts a new count.
+ */
+export type FlowRate = number | null | false;
+
 /** What a step needs to be measured. */
 export type FlowStepInput = {
   value: number;
-  /** `false`: the step is also entered from elsewhere, and no share is taken into it. */
-  rate?: false;
+  /** Left out, the share is taken from the counts. */
+  rate?: FlowRate;
 };
 
 /** One step as it is drawn. */
 export type FlowRow = {
-  /** The bar: the step's share of the step its stretch opened with, from 0 to 1. */
-  fraction: number;
+  /**
+   * The bar: the step's share of the step its stretch opened with, from 0 to 1; null where
+   * nothing is measured, at a step without a rate.
+   */
+  fraction: number | null;
   /** The faint bar behind it, the step before on the same base; null where a stretch opens. */
   before: number | null;
   /** The share kept from the step before (or from the stretch's first); null where none is. */
@@ -31,33 +40,64 @@ export function amountOf(value: number): number {
 
 /**
  * The rows of one flow. A flow is measured in stretches: the first opens at the first step, and
- * each step with `rate: false` opens another, since people also reach it from elsewhere (a
- * site's visits come from every referrer, not only from the clicks before). A bar is its step's
+ * each step without a rate opens another: one with `rate: false`, since people also reach it
+ * from elsewhere (a site's visits come from every referrer, not only from the clicks before),
+ * and one with `rate: null`, whose share of the step before nobody knows. A bar is its step's
  * share of the step its stretch opened with, so it never reads as a share of a step it is not
- * part of; a step larger than that fills its track and no more. The step that opens a stretch
- * has no faint bar behind it and no rate.
+ * part of; a step larger than that fills its track and no more. The first step's bar is the
+ * whole its flow is measured on. A step that opens a later stretch has no bar: nothing is
+ * measured there, and a full one would read as the size of its count.
  *
  * The rate is the share of the step before (`previous`) or of the stretch's first step
  * (`first`): after a step without a rate into it, the steps are measured against that step.
+ *
+ * A rate handed in is counted over other days than the two counts, so the bar follows the rate
+ * and not the counts. In `previous` it ends at that share of the bar before, and the steps after
+ * it go on from there: the gap in a bar is so always the rate written beside it. In `first` it is
+ * read as the share of the stretch's first step, as every rate is there, and the steps after it
+ * are measured by their counts again.
+ *
+ * Where the step before has no length (a rate or a count of 0) and the next is a share of it all
+ * the same, half of nothing would be written with no bar beside it. That step starts the scale
+ * anew, as after a step without a rate: the bar before it is full.
  */
 export function flowRows(steps: readonly FlowStepInput[], rate: "previous" | "first"): FlowRow[] {
+  // The count a full bar stands for, and how far the step before reaches on it.
   let base = 0;
+  let reached = 0;
+  const capped = (share: number) => Math.min(1, share);
   return steps.map((step, index): FlowRow => {
     const value = amountOf(step.value);
-    if (index === 0 || step.rate === false) {
+    const given = step.rate === undefined ? undefined : shareOf(step.rate);
+    if (index === 0 || given === null) {
       base = value;
-      return { fraction: value > 0 ? 1 : 0, before: null, kept: null, opens: true };
+      reached = value > 0 ? 1 : 0;
+      return { fraction: index === 0 ? reached : null, before: null, kept: null, opens: true };
     }
-    const before = amountOf(steps[index - 1]?.value ?? 0);
-    const share = (count: number) => (base > 0 ? Math.min(1, count / base) : 0);
-    const against = rate === "first" ? base : before;
+    const against = rate === "first" ? base : amountOf(steps[index - 1]?.value ?? 0);
+    if (rate === "previous" && reached === 0 && (given !== undefined || against > 0)) {
+      base = against;
+      reached = 1;
+    }
+    const before = reached;
+    if (given !== undefined) {
+      reached = rate === "first" ? given : before * given;
+      if (rate === "previous" && reached > 0) base = value / reached;
+      return { fraction: capped(reached), before: capped(before), kept: given, opens: false };
+    }
+    reached = base > 0 ? value / base : 0;
     return {
-      fraction: share(value),
-      before: share(before),
+      fraction: capped(reached),
+      before: capped(before),
       kept: against > 0 ? value / against : null,
       opens: false,
     };
   });
+}
+
+/** A rate handed in as a share: null where there is none, or no number is given. */
+function shareOf(rate: FlowRate): number | null {
+  return rate === false || rate === null || !Number.isFinite(rate) ? null : Math.max(0, rate);
 }
 
 /**
