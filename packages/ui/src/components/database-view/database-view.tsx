@@ -585,14 +585,15 @@ export function DatabaseView({
   // asks the one just given (the database on screen's, a test over the page's own state).
   // Views are edited only where the page keeps them, unless the page says otherwise.
   const can = useAbilities(canProp, onViewsChange !== undefined);
+  const [draft, setDraft] = useState<DatabaseDraft | null>(null);
+  const started = draft?.section;
   const { sections, hidden } = useMemo(
-    () => sectionsToCreateIn(can, visible, properties, view),
-    [can, visible, properties, view],
+    () => sectionsToCreateIn(can, visible, properties, view, started),
+    [can, visible, properties, view, started],
   );
   const groupProperty = propertyById(properties, view.groupBy);
 
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DatabaseDraft | null>(null);
 
   // Another database on screen: what was chosen, renamed or written in the last one stays
   // behind with it.
@@ -751,9 +752,11 @@ export function DatabaseView({
         return;
       }
       setDraft(null);
+      // The groups as a draft there would stand in them.
+      const { sections } = sectionsToCreateIn(can, visible, properties, view, start.section);
       onCreate(newRecordStart(start, { properties, view, sections, visible, newItemValues }));
     },
-    [onCreate, properties, view, sections, visible, newItemValues],
+    [onCreate, can, properties, view, visible, newItemValues],
   );
 
   const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);

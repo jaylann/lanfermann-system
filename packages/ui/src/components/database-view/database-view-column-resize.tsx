@@ -29,6 +29,12 @@ const DRAG_SLOP = 4;
 export const columnTrackVar = (index: number): string => `--database-view-column-${index}`;
 export const columnWidthVar = (index: number): string => `--database-view-column-width-${index}`;
 
+/**
+ * The most a title keeps where the first column's stars need the room (`ViewFit.titleMost`), on
+ * the table itself, so that a title being pulled is held to it as well.
+ */
+export const titleMostVar = "--database-view-title-most";
+
 /** Below this width a table is narrow: Tailwind's `2xl`, 42rem. */
 const NARROW = "42rem";
 
@@ -57,7 +63,7 @@ export function columnTrack(
   if (pins) return `min(${px}px,45%)`;
   // From 42rem on the second length is longer than any width a column can have.
   if (scrolls) return `min(${px}px,max(45%,(100% - ${NARROW}) * 999))`;
-  return `minmax(min(${px}px,15rem,45%),${px}px)`;
+  return `minmax(min(${px}px,15rem,45%,var(${titleMostVar},100%)),${px}px)`;
 }
 
 /** How a table is drawn, as it says itself: the track of a column someone pulls follows it. */

@@ -49,12 +49,13 @@ import { cn } from "@/lib/cn";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
-import { firstToCreate, mayCreate } from "./abilities";
+import { mayCreate, newSection } from "./abilities";
 import { inSight } from "./calendar/calendar-time";
 import { useCalendar } from "./calendar/use-calendar";
 import { calendarSpans } from "./database-view-calendar-nav";
 import {
   CALENDAR_SECTION,
+  type DatabaseRecordWords,
   DatabaseSearchDockContext,
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
@@ -72,19 +73,19 @@ import {
   calendarOf,
   canDateBy,
   canGroupBy,
+  heldKeys,
   hideProperty,
   layoutPatch,
   NO_VALUE,
-  optionById,
-  personById,
   propertyById,
   shownProperties,
   showProperty,
+  starsOf,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
-import { nonModal } from "./parts";
+import { keyName, nonModal, starChoices, StarCount } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
-import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
+import type { DatabaseFilter, DatabaseItem, DatabaseProperty, DatabaseViewType } from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -150,15 +151,18 @@ export function DatabaseViewToolbarSpacer() {
   );
 }
 
-/** What a filter's value is called: an option's or a person's name, Ja and Nein, or none. */
+/**
+ * What a filter's value is called: an option's or a person's name, „4 Sterne“, Ja and Nein, or
+ * none. Stars too in words: a chip under the toolbar is one line of text.
+ */
 function valueName(
   property: DatabaseProperty,
   value: string | boolean | null,
-  words: { yes: string; no: string; noValue: string },
+  words: Pick<DatabaseRecordWords, "yes" | "no" | "noValue" | "stars">,
 ): string {
   if (value === null) return words.noValue;
   if (typeof value === "boolean") return value ? words.yes : words.no;
-  return optionById(property, value)?.label ?? personById(property, value)?.name ?? value;
+  return keyName(property, value, words);
 }
 
 function AppliedChips() {
@@ -410,9 +414,14 @@ function Face({ name, src }: { name: string; src?: string }) {
   );
 }
 
-/** The values one can filter a property by, each with what it shows in the menu. */
+/**
+ * The values one can filter a property by, each with what it shows in the menu. A rating's
+ * „under one star“ is offered only where a record has it or the filter asks for it already.
+ */
 function choicesOf(
   property: DatabaseProperty,
+  items: readonly DatabaseItem[],
+  held: DatabaseFilter["values"],
   words: { yes: string; no: string; noValue: string },
   look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
@@ -446,15 +455,25 @@ function choicesOf(
       empty,
     ];
   }
+  if (property.type === "rating") {
+    const none =
+      held.includes("0") ||
+      items.some((item) => heldKeys(property, item.values[property.id]).includes("0"));
+    return [
+      ...starChoices(property).map(({ id, label }) => ({ value: id, label })),
+      ...(none ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }] : []),
+      empty,
+    ];
+  }
   return [];
 }
 
 /**
- * „Filter“: for each property of options, people or a tick, the values a record must hold one
- * of. Applied, each stands as a chip under the toolbar.
+ * „Filter“: for each property of options, people, stars or a tick, the values a record must hold
+ * one of. Applied, each stands as a chip under the toolbar.
  */
 export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilterProps) {
-  const { view, properties, updateView, look } = useDatabaseView("DatabaseViewFilter");
+  const { view, properties, items, updateView, look } = useDatabaseView("DatabaseViewFilter");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const filters = view.filters ?? [];
@@ -482,7 +501,7 @@ export function DatabaseViewFilter({ className, defaultOpen }: DatabaseViewFilte
                 {property.label}
               </MenuSubTrigger>
               <MenuSubContent>
-                {choicesOf(property, words, look.chips).map((choice) => (
+                {choicesOf(property, items, held, words, look.chips).map((choice) => (
                   <MenuCheckboxItem
                     key={String(choice.value)}
                     checked={held.includes(choice.value)}
@@ -597,7 +616,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const nameOf = (key: string) => {
     if (!group) return key;
     if (key === NO_VALUE) return words.noValue;
-    return optionById(group, key)?.label ?? personById(group, key)?.name ?? key;
+    return keyName(group, key, words);
   };
   return (
     <>
@@ -788,14 +807,15 @@ export type DatabaseViewNewProps = {
  * „Neu“: a new record at the top of the first group, its title field open. Enter there starts
  * the next one below it. Where the page makes records itself (`onCreate`), it calls that
  * instead. Where only some groups take a new record (`can.create` as a test), it goes into the
- * first of them, and is left out while none in sight does.
+ * first of them, and is left out while none in sight does. In a view by a rating it goes into the
+ * group without one, since nobody has given its stars yet; „Neu“ in a group takes that group's.
  */
 export function DatabaseViewNew({
   children,
   variant = "primary",
   className,
 }: DatabaseViewNewProps) {
-  const { sections, startNew, newLabel, view, can, calendar, properties } =
+  const { sections, startNew, newLabel, view, can, calendar, properties, groupProperty } =
     useDatabaseView("DatabaseViewNew");
   // In a calendar it is written on today where today is in sight, else on the day shown.
   const made = view.type === "calendar" ? calendarOf(properties, view) : null;
@@ -808,12 +828,14 @@ export function DatabaseViewNew({
       : null;
   // The first group that takes a new record: on a board its first column, in a list or a table
   // the first group that is shown (or the whole run).
-  const first = firstToCreate(can, sections, (section) =>
+  const start = newSection(can, sections, groupProperty, view.hiddenGroups, (section) =>
     view.type === "board" ? section.key !== NO_VALUE : section.items.length > 0,
   );
   if (view.type === "calendar") {
     if (!made || made.property.readOnly || !mayCreate(can, null)) return null;
-  } else if (!first && can.create !== true) return null;
+  } else if (start === undefined && (can.create !== true || groupProperty?.type === "rating")) {
+    return null;
+  }
   return (
     <Button
       variant={variant}
@@ -823,7 +845,9 @@ export function DatabaseViewNew({
       className={cn("max-sm:ms-auto", className)}
       onClick={() => {
         if (onDay !== null) startNew({ section: CALENDAR_SECTION, index: 0, at: onDay });
-        else if (view.type !== "calendar" && first) startNew({ section: first.key, index: 0 });
+        else if (view.type !== "calendar" && start !== undefined) {
+          startNew({ section: start, index: 0 });
+        }
       }}
     >
       <Icon icon={Add01Icon} size={16} />

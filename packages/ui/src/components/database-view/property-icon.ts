@@ -13,6 +13,7 @@ import {
   LeftToRightListBulletIcon,
   Link01Icon,
   Loading03Icon,
+  StarIcon,
   TableIcon,
   TagsIcon,
   TextAlignLeftIcon,
@@ -27,7 +28,7 @@ import type { DatabaseProperty, DatabasePropertyType, DatabaseViewType } from ".
 /**
  * The symbol of each type of property, as Notion's read: the dashed circle of a status, the
  * chevron of a select, the tags of a multi-select, a face, a calendar, lines of text, a link, a
- * ticked box, a hash.
+ * ticked box, a hash, a star.
  */
 export const propertyTypeIcons: Record<DatabasePropertyType, IconSvgElement> = {
   status: Loading03Icon,
@@ -39,6 +40,7 @@ export const propertyTypeIcons: Record<DatabasePropertyType, IconSvgElement> = {
   url: Link01Icon,
   checkbox: CheckmarkSquare02Icon,
   number: HashtagIcon,
+  rating: StarIcon,
 };
 
 /** The symbol of a record's title, which is no property of its own: „Aa“, as in Notion. */

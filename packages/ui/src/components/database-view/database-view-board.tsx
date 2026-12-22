@@ -452,7 +452,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     announce(
       done.to.key === entry.section
         ? words.movedHere(title, done.place.index + 1, done.count)
-        : words.moved(title, sectionName(done.to, words.noValue), done.place.index + 1, done.count),
+        : words.moved(title, sectionName(done.to, words), done.place.index + 1, done.count),
     );
   };
 
@@ -490,15 +490,10 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       const title = items.find((item) => item.id === moving[0])?.title || words.untitled;
       announce(
         moving.length > 1
-          ? words.movedMany(moving.length, sectionName(done.to, words.noValue))
+          ? words.movedMany(moving.length, sectionName(done.to, words))
           : done.to.key === from
             ? words.movedHere(title, done.place.index + 1, done.count)
-            : words.moved(
-                title,
-                sectionName(done.to, words.noValue),
-                done.place.index + 1,
-                done.count,
-              ),
+            : words.moved(title, sectionName(done.to, words), done.place.index + 1, done.count),
       );
       // The grabbed card's place first: the copy lands on it.
       return moving.map((id) => placeKey(done.to.key, id, several));
@@ -657,7 +652,7 @@ function BoardColumn({
   const { startNew, newLabel, can } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const name = sectionName(section, words.noValue);
+  const name = sectionName(section, words);
   const ids = section.items.map((item) => item.id);
   const more = section.items.length - limit;
   const creates = mayCreate(can, section.group);

@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/po
 import { pickerRow, PickerTime } from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
+import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/calendar-rules";
@@ -37,9 +38,18 @@ import {
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
-import { holdsSeveral, isEmpty, optionById, personById, unknownOf, valuesOf } from "./model";
+import {
+  holdsSeveral,
+  isEmpty,
+  optionById,
+  personById,
+  starsOf,
+  unknownOf,
+  valuesOf,
+} from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
+import { RatingEditor } from "./rating-editor";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
 import { hintOf } from "./value-details";
 
@@ -72,6 +82,8 @@ export function valueText(
       return formatDateValue(String(value), locale);
     case "number":
       return typeof value === "number" ? formatValueNumber(property, value, locale) : String(value);
+    case "rating":
+      return typeof value === "number" ? formatNumber(value, { locale }) : String(value);
     case "url":
       return hostOf(String(value));
     case "text":
@@ -138,6 +150,10 @@ type ValueKeyProps = {
   "aria-describedby"?: string;
 };
 
+/** On the key's wash the outline of an empty star is too faint for what one is about to press. */
+const ratingKey =
+  "hover:[--rating-empty:var(--lf-text-muted)] focus-visible:[--rating-empty:var(--lf-text-muted)] data-popup-open:[--rating-empty:var(--lf-text-muted)]";
+
 /** The dotted line of a value that can say more. */
 const hintLine =
   "[&_.truncate]:underline [&_.truncate]:decoration-fg-muted [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px]";
@@ -171,7 +187,7 @@ export type PropertyEditorProps = {
 
 /**
  * One value of a record that can be changed where it stands: a press on it opens what changes
- * it (the options, the people, a calendar, a field), and a tick toggles. Empty in a row it
+ * it (the options, the people, a calendar, the stars, a field), and a tick toggles. Empty in a row it
  * shows a quiet „+“ under the pointer; in the details it reads what a press does
  * („Termin hinzufügen“). A value nobody knows (`unknown`) stands there as its word, which a press
  * changes as it does a value. Each change is one `update` of this record. A `readOnly` property's
@@ -328,6 +344,7 @@ export function PropertyEditor({
     valueKey[place],
     line,
     spread && "w-full",
+    property.type === "rating" && ratingKey,
     // Names stand side by side, closer than a finger's target: their card is a `touch-row`. Each
     // is as wide as its place, plus the wash that reaches past it.
     wordId !== undefined && "touch-target max-w-[calc(100%+0.5rem)]",
@@ -409,6 +426,19 @@ export function PropertyEditor({
         value={value}
         time={holdsTime(property)}
         timeRequired={needsTime(property)}
+        save={save}
+      />
+    );
+  }
+
+  if (property.type === "rating") {
+    return (
+      <RatingEditor
+        keyProps={keyProps}
+        face={face}
+        label={property.label}
+        max={starsOf(property)}
+        value={value}
         save={save}
       />
     );

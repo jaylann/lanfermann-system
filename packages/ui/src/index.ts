@@ -357,6 +357,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRatingProperty,
   type DatabaseRecordAbility,
   type DatabaseRowAction,
   type DatabaseSort,
@@ -803,6 +804,7 @@ export { Prose } from "./components/prose/prose";
 export { Quote, type QuoteProps } from "./components/quote/quote";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/radio/radio";
 export { RadioCard, type RadioCardProps } from "./components/radio-card/radio-card";
+export { Rating, type RatingProps } from "./components/rating/rating";
 export {
   ReferenceEntry,
   ReferenceEntryBody,

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import { type DatabaseSection, sectionsOf } from "./model";
+import { type DatabaseSection, NO_VALUE, sectionsOf } from "./model";
 import type {
   DatabaseGroup,
   DatabaseItem,
@@ -61,16 +61,43 @@ export function firstToCreate(
 }
 
 /**
+ * The key of the group a „Neu“ outside the groups starts in: the first that takes a new record,
+ * one that is `preferred` before the rest (`firstToCreate`). In a view by a rating it is the group
+ * without one, also before that holds a record: the first would be five stars, which nobody gave.
+ * Where the page's test refuses that group it is the first that takes one after all, and while the
+ * reader has hidden it, none.
+ */
+export function newSection(
+  can: Pick<DatabaseAbilities, "create">,
+  sections: readonly DatabaseSection[],
+  groupProperty: DatabaseProperty | undefined,
+  hiddenGroups: readonly string[] = [],
+  preferred?: (section: DatabaseSection) => boolean,
+): string | undefined {
+  if (
+    groupProperty?.type === "rating" &&
+    mayCreate(can, { property: groupProperty.id, value: null })
+  ) {
+    return hiddenGroups.includes(NO_VALUE) ? undefined : NO_VALUE;
+  }
+  return firstToCreate(can, sections, preferred)?.key;
+}
+
+/**
  * The groups of a view (`sectionsOf`), the empty ones too. The group of the records without a
- * value is left out while it is empty, unless it is the only one in which the page's test lets a
- * new record begin: „Neu“ then has no other place to stand.
+ * value is left out while it is empty, unless a new record is `started` in it, or it is the only
+ * one in which the page's test lets one begin: „Neu“ then has no other place to stand.
  */
 export function sectionsToCreateIn(
   can: Pick<DatabaseAbilities, "create">,
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+  started?: string,
 ): ReturnType<typeof sectionsOf> {
+  if (started === NO_VALUE) {
+    return sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
+  }
   const found = sectionsOf(visible, properties, view, { keepEmpty: true });
   if (typeof can.create === "boolean" || firstToCreate(can, found.sections)) return found;
   const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
