@@ -19,8 +19,9 @@ const VALUE_MOST = 14;
 /** What a text or an address keeps, in rem: it is read from its start, so it may be cut. */
 const TEXT_LEAST = 10;
 /**
- * What options and texts keep in a table whose columns leave, in rem: from the last of the
- * widths below on (72rem), and before it.
+ * What an option and a text keep in a table whose columns leave, in rem: from the last of the
+ * widths below on (72rem), and before it. Several options keep at least what an edge can be
+ * pulled to (`leastWidth`).
  */
 const HIDE_LEAST = { wide: 8, narrow: 6 } as const;
 
@@ -112,6 +113,8 @@ export type FitColumn = {
   room: number;
   /** A table's: the width a reader has set, in px. */
   set?: number;
+  /** A table's: the least that width can be, in px (`leastWidth`); without it, its type's. */
+  least?: number;
   /** A table's: the view is sorted by it, so an arrow stands after its name. */
   sorted?: boolean;
 };
@@ -229,17 +232,26 @@ function typeLeast(column: FitColumn, most: number): number {
   return yields(column.property) ? Math.min(asks, most * REM) : asks;
 }
 
+/** What a column that may be cut keeps where columns leave, in rem. */
+function hideMost({ property, least }: FitColumn, at: keyof typeof HIDE_LEAST): number {
+  const most = HIDE_LEAST[at];
+  return property.type === "multiSelect"
+    ? Math.max(most, (least ?? minColumnWidth(property.type)) / REM)
+    : most;
+}
+
 /**
  * What a table's column narrows to before the last ones leave, in px: its type's least, or what
  * its property asks for (`minWidth`). A width a reader has set is the most the column takes, and
  * it narrows to the least an edge can be pulled to.
  */
-function hideLeast(column: FitColumn, most: number): number {
+function hideLeast(column: FitColumn, at: keyof typeof HIDE_LEAST): number {
   const { property, set } = column;
   const own = property.minWidth ?? 0;
+  const most = hideMost(column, at);
   if (set === undefined) return Math.max(typeLeast(column, most), own);
   const least = yields(property) ? Math.max(typeLeast(column, most), own) : own;
-  return Math.max(minColumnWidth(property.type), Math.min(least, set));
+  return Math.max(column.least ?? minColumnWidth(property.type), Math.min(least, set));
 }
 
 /**
@@ -272,9 +284,10 @@ function sidewaysVars(column: FitColumn, width: string): Record<string, string> 
 
 /**
  * The columns of a table. Sideways (`scrolls`) all stay. Else (`narrow="hide"`) they leave from
- * the last one on, where the options and texts before them would get less than their least: 6rem,
- * and from 72rem on 8 (`--row-cell-narrow`, `--row-cell-wide`). `widthOf` names the property of
- * the table that holds the width set for a column, `title` is the title's own, in px.
+ * the last one on, where the options and texts before them would get less than their least: 6rem
+ * (7.5 for several options), and from 72rem on 8 (`--row-cell-narrow`, `--row-cell-wide`).
+ * `widthOf` names the property of the table that holds the width set for a column, `title` is the
+ * title's own, in px.
  */
 export function tableFit(
   columns: readonly FitColumn[],
@@ -297,8 +310,8 @@ export function tableFit(
     least: Math.min(TABLE_TITLE.least, (titleSet ?? Infinity) / REM),
   };
   const keys = keysRoom(quickKeys, 4);
-  const narrow = columns.map((column) => hideLeast(column, HIDE_LEAST.narrow));
-  const wide = columns.map((column) => hideLeast(column, HIDE_LEAST.wide));
+  const narrow = columns.map((column) => hideLeast(column, "narrow"));
+  const wide = columns.map((column) => hideLeast(column, "wide"));
   const needs = (sum: number) => widthFor(sum + TABLE_END, title);
   const narrowSums = sumsOf(narrow, keys);
   const wideSums = sumsOf(wide, keys);
@@ -332,8 +345,9 @@ export function tableFit(
         const least = beside(leastOf(0, own, width), index);
         return { step, vars: { "--row-cell-narrow": least, "--row-cell-wide": least } };
       }
-      const leastAt = (most: number) => leastOf(typeLeast(column, most), own, width);
-      const [less, more] = [leastAt(HIDE_LEAST.narrow), leastAt(HIDE_LEAST.wide)];
+      const leastAt = (at: keyof typeof HIDE_LEAST) =>
+        leastOf(typeLeast(column, hideMost(column, at)), own, width);
+      const [less, more] = [leastAt("narrow"), leastAt("wide")];
       return {
         step,
         vars: {

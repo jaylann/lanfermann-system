@@ -13,7 +13,6 @@ import {
   COLUMN_STEP_LARGE,
   type DatabaseColumnType,
   MAX_COLUMN_WIDTH,
-  minColumnWidth,
   withWidth,
 } from "./model";
 
@@ -131,23 +130,18 @@ function drawnWidth(cell: HTMLElement, table: HTMLElement): number {
  * Measured by letting the column take what its content asks for, for one read; nothing is
  * drawn that way.
  */
-function fittingWidth(
-  cell: HTMLElement,
-  table: HTMLElement,
-  index: number,
-  type: DatabaseColumnType,
-): number {
+function fittingWidth(cell: HTMLElement, table: HTMLElement, index: number, least: number): number {
   const was = read(table, index);
-  const least = cell.style.minWidth;
+  const { minWidth } = cell.style;
   write(table, index, ["max-content", "0px"]);
   cell.style.minWidth = "0px";
   // Its cells ask for all they hold, not only for the most an automatic column takes.
   table.toggleAttribute("data-fitting", true);
   const width = drawnWidth(cell, table);
   table.toggleAttribute("data-fitting", false);
-  cell.style.minWidth = least;
+  cell.style.minWidth = minWidth;
   write(table, index, was);
-  return clampWidth(type, Math.ceil(width));
+  return clampWidth(least, Math.ceil(width));
 }
 
 export type ColumnResizeProps = {
@@ -157,8 +151,10 @@ export type ColumnResizeProps = {
   index: number;
   /** The column's name, for the edge's own name. */
   label: string;
-  /** What the column holds, which decides the least it can be. */
+  /** What the column holds. */
   type: DatabaseColumnType;
+  /** The least it can be, in px. */
+  least: number;
 };
 
 /**
@@ -172,7 +168,7 @@ export type ColumnResizeProps = {
  * Its header cell must be positioned; the table must carry the column's two properties in its
  * template (`columnTrackVar`, `columnWidthVar`).
  */
-export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
+export function ColumnResize({ id, index, label, type, least }: ColumnResizeProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -182,8 +178,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
   const [measured, setMeasured] = useState<number | null>(null);
 
   const kept = view.widths?.[id];
-  const set = kept === undefined ? undefined : clampWidth(type, kept);
-  const least = minColumnWidth(type);
+  const set = kept === undefined ? undefined : clampWidth(least, kept);
 
   const keep = (px: number | null) => {
     if (px === (set ?? null)) return;
@@ -193,7 +188,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
   const fit = (handle: HTMLElement) => {
     const parts = partsOf(handle);
     if (!parts) return;
-    const fitting = fittingWidth(parts.cell, parts.table, index, type);
+    const fitting = fittingWidth(parts.cell, parts.table, index, least);
     // Fitted already (within a px of rounding): back to the automatic width.
     keep(set !== undefined && Math.abs(set - fitting) <= 1 ? null : fitting);
   };
@@ -250,7 +245,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
       held.moved = true;
       handle.dataset.dragging = "";
     }
-    const width = clampWidth(type, held.start + dx);
+    const width = clampWidth(least, held.start + dx);
     if (width === held.width && held.table.style.getPropertyValue(columnWidthVar(index))) return;
     held.width = width;
     // Where the hand has it, at once: a transition retargeted on every move stalls (motion.md).
@@ -275,7 +270,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
         const step = event.shiftKey ? COLUMN_STEP_LARGE : COLUMN_STEP;
         const from = set ?? Math.round(drawnWidth(parts.cell, parts.table));
         event.preventDefault();
-        keep(clampWidth(type, from + (towardsEnd ? step : -step)));
+        keep(clampWidth(least, from + (towardsEnd ? step : -step)));
         return;
       }
       case "Home":
@@ -311,7 +306,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         const parts = partsOf(event.currentTarget);
-        if (parts) setMeasured(clampWidth(type, drawnWidth(parts.cell, parts.table)));
+        if (parts) setMeasured(clampWidth(least, drawnWidth(parts.cell, parts.table)));
       }}
       className={cn(
         // 9px across the column's rule, its middle on the rule; a finger gets 44px.

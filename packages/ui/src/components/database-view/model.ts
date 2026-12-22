@@ -3,6 +3,7 @@
  * how they fall into groups, and how a change is written into them. Pure, so every rule is tested
  * on its own (`model.test.ts`).
  */
+import type { OptionChipLook } from "./option-chip";
 import type {
   DatabaseCalendarConfig,
   DatabaseCalendarSpan,
@@ -239,10 +240,12 @@ export function minColumnWidth(type: DatabaseColumnType): number {
       return 80;
     case "status":
     case "select":
-    case "multiSelect":
     case "text":
     case "url":
       return 96;
+    case "multiSelect":
+      // The start of a word, and beside it the count of the options that have no room.
+      return 120;
     case "date":
       return 112;
     default: {
@@ -253,11 +256,22 @@ export function minColumnWidth(type: DatabaseColumnType): number {
 }
 
 /**
- * A column's width as it is kept and drawn: whole px, between its type's minimum and
- * `MAX_COLUMN_WIDTH`. What is no number is the minimum.
+ * The least of a property's column (`minColumnWidth`), with the look its options are drawn in: a
+ * chip that has both a dot and a symbol before its word needs the symbol's room as well.
  */
-export function clampWidth(type: DatabaseColumnType, px: number): number {
-  const least = minColumnWidth(type);
+export function leastWidth(property: DatabaseProperty, chips: OptionChipLook): number {
+  const symbols =
+    property.type === "multiSelect" &&
+    chips === "dot" &&
+    property.options.some(({ icon, src }) => icon ?? src);
+  return minColumnWidth(property.type) + (symbols ? 16 : 0);
+}
+
+/**
+ * A column's width as it is kept and drawn: whole px, between its `least` and
+ * `MAX_COLUMN_WIDTH`. What is no number is the least.
+ */
+export function clampWidth(least: number, px: number): number {
   if (!Number.isFinite(px)) return Number.isNaN(px) || px < 0 ? least : MAX_COLUMN_WIDTH;
   return Math.min(MAX_COLUMN_WIDTH, Math.max(least, Math.round(px)));
 }

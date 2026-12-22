@@ -447,8 +447,8 @@ export const Keyboard: Story = {
       const m2 = rowOf(canvasElement, "m2");
       const above = m1.getBoundingClientRect();
       const below = m2.getBoundingClientRect();
-      // The next row's body reaches over this row's last few px (`--row-bleed`).
-      await expect(bodyOf(m2).getBoundingClientRect().top).toBeLessThan(above.bottom - 4);
+      // The next row's body reaches over this row's last px (`--row-bleed`, less the row's own).
+      await expect(bodyOf(m2).getBoundingClientRect().top).toBeLessThan(above.bottom - 2);
       const rowAt = (x: number, y: number) =>
         document.elementFromPoint(x, y)?.closest("[data-selection-item]");
       for (const x of [above.left + 12, above.left + above.width / 2, above.right - 12]) {

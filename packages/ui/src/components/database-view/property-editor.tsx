@@ -144,6 +144,8 @@ export type PropertyEditorProps = {
    * for a table's column, where the changes then line up at its end.
    */
   spread?: boolean;
+  /** Several options stay on one line, as in a table's row, and what has no room is counted. */
+  line?: boolean;
   className?: string;
 };
 
@@ -169,7 +171,14 @@ export function PropertyEditor(props: PropertyEditorProps) {
   );
 }
 
-function ValueEditor({ item, property, place, spread = false, className }: PropertyEditorProps) {
+function ValueEditor({
+  item,
+  property,
+  place,
+  spread = false,
+  line = false,
+  className,
+}: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -225,6 +234,7 @@ function ValueEditor({ item, property, place, spread = false, className }: Prope
           value={value}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
+          line={line}
           {...figure}
         />
       </span>
@@ -261,6 +271,7 @@ function ValueEditor({ item, property, place, spread = false, className }: Prope
         value={value}
         density={place === "row" ? "compact" : "full"}
         look={look.chips}
+        line={line}
         // No link inside the key: the details put one beside it.
         link={false}
         className="pointer-events-none"
