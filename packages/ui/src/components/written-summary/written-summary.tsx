@@ -274,6 +274,11 @@ export type WrittenSummaryProps = Omit<ComponentProps<"section">, "title"> & {
   /** What the text is about, as the card's name: „Was funktioniert“. */
   title: ReactNode;
   /**
+   * The title's level in the page's outline: 3 (the default) under a level 2 heading, 2 beside
+   * cards that head with one. It sets the tag; the title looks the same at every level.
+   */
+  level?: 2 | 3 | 4;
+  /**
    * `written` (the default) shows the text. `writing`: a run is going on. `empty`: none yet,
    * and the children say why („Ab fünf Beiträgen“). `stale`: written before the latest
    * numbers; the text still stands. `failed`: the children say what went wrong.
@@ -294,6 +299,7 @@ export type WrittenSummaryProps = Omit<ComponentProps<"section">, "title"> & {
  */
 export function WrittenSummary({
   title,
+  level = 3,
   state = "written",
   actions,
   footer,
@@ -303,6 +309,7 @@ export function WrittenSummary({
   ...props
 }: WrittenSummaryProps) {
   const name = useId();
+  const Title = `h${level}` as const;
   return (
     <section
       data-slot="written-summary"
@@ -316,9 +323,9 @@ export function WrittenSummary({
         data-slot="written-summary-head"
         className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 pt-4"
       >
-        <h3 id={name} className="text-control font-semibold text-fg">
+        <Title id={name} className="text-control font-semibold text-fg">
           {title}
-        </h3>
+        </Title>
         {actions}
       </header>
       <div data-slot="written-summary-body" className="px-6 pt-2 pb-6">

@@ -61,6 +61,15 @@ describe("a written text", () => {
 });
 
 describe("the card around it", () => {
+  it("heads with the level of its place in the outline, 3 unless given, and looks the same", () => {
+    const heads = ([undefined, 2, 3, 4] as const).map((level) => {
+      const html = renderToStaticMarkup(<WrittenSummary title="Was funktioniert" level={level} />);
+      return /<h(\d) id="[^"]+" class="([^"]*)">Was funktioniert<\/h\1>/.exec(html)?.slice(1);
+    });
+    expect(heads.map((head) => head?.[0])).toEqual(["3", "2", "3", "4"]);
+    expect(new Set(heads.map((head) => head?.[1])).size).toBe(1);
+  });
+
   it("says that a run is going on, in the reader's language", () => {
     const german = renderToStaticMarkup(
       <WrittenSummary title="Was funktioniert" state="writing" />,
