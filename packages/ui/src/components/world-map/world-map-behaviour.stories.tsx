@@ -277,6 +277,61 @@ export const NameForAFinger: Story = {
   },
 };
 
+/**
+ * On a touch screen the key has 44px for a finger, also where that reaches over the map below it.
+ * With a mouse the map has all of its place up to its top edge.
+ */
+export const KeyForAFinger: Story = {
+  name: "Key for a finger",
+  parameters: { visual: { viewport: { width: 960, height: 1100 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[240, 310, 640, 816].map((width) => (
+        <div key={width} style={{ width }}>
+          <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    await document.fonts.ready;
+    const maps = [...canvasElement.querySelectorAll('[data-slot="world-map"]')];
+    /** What lies at a distance from the middle of a map's key, on the screen. */
+    const at = (map: Element, below: number) => {
+      const key = part(map, "head").querySelector("button");
+      if (!key) throw new Error("The map has no key.");
+      key.scrollIntoView({ block: "center" });
+      const box = key.getBoundingClientRect();
+      const found = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2 + below,
+      );
+      return { key, box, isKey: key.contains(found), inMap: part(map, "map").contains(found) };
+    };
+    await step("a mouse is on the map as soon as it has left the key", async () => {
+      for (const map of maps) {
+        const { box } = at(map, 0);
+        const top = part(map, "view").getBoundingClientRect().top - (box.top + box.height / 2);
+        await expect(at(map, Math.max(top, box.height / 2) + 1).inMap, map.ariaLabel ?? "").toBe(
+          true,
+        );
+      }
+    });
+    await step("a finger has 44px", async () => {
+      const undo = asOnTouch();
+      try {
+        for (const map of maps) {
+          for (const below of [-21, -14, 0, 14, 18, 21]) {
+            await expect(at(map, below).isKey, `${map.ariaLabel}, ${below} px`).toBe(true);
+          }
+        }
+      } finally {
+        undo();
+      }
+    });
+  },
+};
+
 /** Countries that lead to a page of their own: with the mouse, and with Enter. */
 export const Follow: Story = {
   render: () => (

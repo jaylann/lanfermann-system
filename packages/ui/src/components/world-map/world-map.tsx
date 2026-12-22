@@ -571,7 +571,7 @@ export function WorldMap({
       )}
       {...props}
     >
-      <div className="@container flex min-w-0 flex-col gap-3">
+      <div className="@container isolate flex min-w-0 flex-col gap-3">
         <div
           data-slot="world-map-head"
           // By width alone, never by whether there is a key, so nothing moves when amounts arrive.
@@ -603,8 +603,9 @@ export function WorldMap({
               <Button
                 variant="quiet"
                 size="sm"
-                // At the line's end also where it has to wrap (long words at the scale's ends).
-                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full"
+                // At the line's end also where it has to wrap (long words at the scale's ends). Its
+                // room for a finger lies over the map, which would take the lower part of it.
+                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1]"
                 onClick={() => setWhole(!whole)}
               >
                 <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
