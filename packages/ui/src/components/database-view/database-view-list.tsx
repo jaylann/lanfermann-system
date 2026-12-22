@@ -92,7 +92,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
-import { useStuckHeaders } from "./stuck-header";
+import { useOwnScroller, useStuckHeaders } from "./stuck-header";
 import type {
   DatabaseItem,
   DatabaseNumberChange,
@@ -315,8 +315,10 @@ export type DatabaseViewTableProps = {
  * symbol. Grouped, each group is a small table of its own under its heading, with its own
  * header. A press on a column's name sorts by it either way or hides it; the column the view is
  * sorted by carries an arrow after its name. A header stays in sight while its rows scroll under
- * it (`--database-view-stuck` moves it down, under a bar of the page's own), and narrows with
- * the rows: their columns leave together.
+ * it, under an `AppShellBar` where there is one, and narrows with the rows: their columns leave
+ * together. `--database-view-stuck` puts it elsewhere, under a bar of the page's own (`auto`: it
+ * does not stick). Leave it out under an `AppShellBar`: it also counts in a box that scrolls by
+ * itself, where the header belongs at the box's top.
  */
 export function DatabaseViewTable({
   className,
@@ -407,8 +409,12 @@ function RecordRows({
   // than it is, and only then scrolls, so a table that fits keeps the header that sticks to
   // the page. The edge where more columns wait fades.
   const none = useRef<HTMLDivElement>(null);
-  useScrollEdges(scrolls ? box : none, "x", loading);
-  useStuckHeaders(box, scrolls && narrow === "scroll-stuck", loading);
+  // An empty state stands in the table's place, and the table that follows it is another element.
+  const empty = visible.length === 0 && draft === null;
+  const drawn = !loading && !empty;
+  useScrollEdges(scrolls ? box : none, "x", drawn);
+  useStuckHeaders(box, scrolls && narrow === "scroll-stuck", drawn);
+  useOwnScroller(box, table, drawn);
   const { places, left } = usePresence(entries, entryKey, box);
   useLeaveWhenFaded(places, left);
   const live = useLive();
@@ -486,7 +492,7 @@ function RecordRows({
 
   if (loading) return <ListSkeleton label={words.loading} table={table} className={className} />;
 
-  if (items.length === 0 && draft === null) {
+  if (empty && items.length === 0) {
     const first = groups[0] ?? sections[0];
     return (
       <Empty className={className}>
@@ -507,7 +513,7 @@ function RecordRows({
     );
   }
 
-  if (visible.length === 0 && draft === null) {
+  if (empty) {
     return (
       <p
         data-slot="database-view-nothing"
@@ -542,6 +548,9 @@ function RecordRows({
         "group/view @container/list grid min-w-0 content-start",
         // A table's columns keep their widths: the rest of the width stays empty after them.
         table && "justify-start",
+        // Where its headers stick: where the page says, else under the bar of an app's shell.
+        table && "[--database-view-top:var(--database-view-stuck,var(--app-shell-top,0px))]",
+        table && "data-own-scroller:[--app-shell-top:0px]",
         scrolls && "data-overflow:overflow-x-auto data-overflow:overscroll-x-contain",
         className,
       )}
@@ -918,7 +927,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
                 // One line on the control's height, a rule under it.
                 "min-h-(--control-md) border-b border-hairline pointer-coarse:min-h-11",
                 // Brought into view with the keys, a table's row stops below its sticky header.
-                "scroll-mt-[calc(var(--database-view-stuck,0px)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-stuck,0px)+2.75rem)]",
+                "scroll-mt-[calc(var(--database-view-top)+var(--control-md))] pointer-coarse:scroll-mt-[calc(var(--database-view-top)+2.75rem)]",
               ]
             : "min-h-(--control-lg) rounded-md px-2",
           "hover:bg-hover data-popup-open:bg-hover",
@@ -1139,7 +1148,7 @@ function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
       data-slot="database-view-header"
       className={cn(
         subgrid,
-        "sticky top-[var(--database-view-stuck,0px)] z-10 min-h-(--control-md) border-y border-hairline",
+        "sticky top-(--database-view-top) z-10 min-h-(--control-md) border-y border-hairline",
         // The view's ground unless the page sets another (a header over a tinted region).
         "bg-[var(--database-view-head,var(--lf-ground))]",
         // On a touch screen each key is a finger high.
@@ -1147,6 +1156,9 @@ function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
         // Where the table scrolls sideways and its header is kept under the page's bar by
         // script (`useStuckHeaders`): moved down by as far as the page has scrolled past it.
         scrolls && "[translate:0_var(--database-view-head-y,0px)]",
+        // Such a table's box is what the header would stick to, and the page's bar is not over
+        // it: kept down by the bar's height there, the header would cover the first row.
+        scrolls && "group-data-overflow/view:top-0",
       )}
     >
       <HeaderCell

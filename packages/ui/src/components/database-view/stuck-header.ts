@@ -1,14 +1,28 @@
 "use client";
 
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect } from "react";
 
 import { scrollParentY } from "./board/auto-scroll";
 
 const OFFSET = "--database-view-head-y";
 const FROM = "--database-view-head-from";
 const MOST = "--database-view-head-most";
+/** Where headers stick: a registered length (table-head.css), so it reads in px, or `auto`. */
+const TOP = "--database-view-top";
 
 const timelines = () => typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
+
+/** Whether a table's own box scrolls up and down, sideways or not. */
+const scrollsItself = (table: HTMLElement) => table.scrollHeight > table.clientHeight + 1;
+
+/**
+ * Whether a script keeps this table's headers in sight: one that scrolls sideways and was asked to
+ * (`scroll-stuck`). One that also scrolls up and down is what its headers stick to.
+ */
+const movedByScript = (table: HTMLElement) =>
+  table.dataset.narrow === "scroll-stuck" &&
+  table.hasAttribute("data-overflow") &&
+  !scrollsItself(table);
 
 /** Takes everything this hook wrote off a header. */
 function clear(header: HTMLElement) {
@@ -31,7 +45,8 @@ function clear(header: HTMLElement) {
  * written on every scroll, once per frame, a frame behind the page.
  *
  * Only custom properties are written and nothing renders. A table that fits its box (no
- * `data-overflow`) keeps the stylesheet's sticky header and this writes nothing.
+ * `data-overflow`), or that scrolls up and down itself, keeps the stylesheet's sticky header and
+ * this writes nothing.
  */
 export function useStuckHeaders(
   ref: RefObject<HTMLElement | null>,
@@ -45,7 +60,8 @@ export function useStuckHeaders(
     const headers = () => box.querySelectorAll<HTMLElement>('[data-slot="database-view-header"]');
     const update = () => {
       frame = 0;
-      if (!box.hasAttribute("data-overflow")) {
+      const place = getComputedStyle(box).getPropertyValue(TOP).trim();
+      if (!movedByScript(box) || place === "auto") {
         for (const header of headers()) clear(header);
         return;
       }
@@ -54,10 +70,10 @@ export function useStuckHeaders(
       const driven = page && timelines();
       // Where what scrolls begins in the window: the line the headers stick under.
       const top = page ? 0 : scroller.getBoundingClientRect().top;
+      const stuck = Number.parseFloat(place) || 0;
       for (const header of headers()) {
         const group = header.parentElement;
         if (!group) continue;
-        const stuck = Number.parseFloat(getComputedStyle(header).top) || 0;
         const height = header.offsetHeight;
         // The header is the first of its group: without the move it stands at the group's top.
         const bounds = group.getBoundingClientRect();
@@ -96,9 +112,13 @@ export function useStuckHeaders(
     const sized = new ResizeObserver(schedule);
     sized.observe(box);
     sized.observe(document.body);
-    // The table starts or stops scrolling sideways (`useScrollEdges` says so on the box).
+    // The table starts or stops scrolling sideways (`useScrollEdges` says so on the box), or
+    // stands in a box of its own (`useOwnScroller`), which changes where its headers stick.
     const told = new MutationObserver(schedule);
-    told.observe(box, { attributes: true, attributeFilter: ["data-overflow"] });
+    told.observe(box, {
+      attributes: true,
+      attributeFilter: ["data-overflow", "data-own-scroller"],
+    });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", scrolled, { capture: true });
@@ -106,6 +126,59 @@ export function useStuckHeaders(
       sized.disconnect();
       told.disconnect();
       for (const header of headers()) clear(header);
+    };
+  }, [ref, enabled, mounted]);
+}
+
+/**
+ * Whether a table's headers keep to a box inside its app shell's page, the table's own included.
+ * Those a script moves (`useStuckHeaders`) go with whatever scrolls up and down; all others stick
+ * to the nearest box that clips, also one that only hides what leaves it.
+ */
+function inOwnScroller(table: HTMLElement): boolean {
+  const page = table.closest('[data-slot="app-shell-page"]');
+  if (!page) return false;
+  if (movedByScript(table)) {
+    const scroller = scrollParentY(table);
+    return scroller !== page && page.contains(scroller);
+  }
+  for (let box: HTMLElement | null = table; box && box !== page; box = box.parentElement) {
+    const { overflowY } = getComputedStyle(box);
+    if (overflowY !== "visible" && overflowY !== "clip") return true;
+  }
+  return false;
+}
+
+/**
+ * Marks a table whose headers stick inside a box of the page's own (`data-own-scroller`): a pane,
+ * a panel of a fixed height, a box that scrolls sideways, the table itself. The app shell's bar is
+ * not over that box, so the bar's height does not count there.
+ *
+ * Asked when the table is mounted (`mounted` changes with it), when it or a box around it changes
+ * its size, and when the table starts or stops scrolling sideways; never on a scroll.
+ */
+export function useOwnScroller(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  mounted?: unknown,
+) {
+  useLayoutEffect(() => {
+    const table = ref.current;
+    if (!enabled || !table) return;
+    const update = () => table.toggleAttribute("data-own-scroller", inOwnScroller(table));
+    update();
+    const page = table.closest('[data-slot="app-shell-page"]');
+    if (!page) return;
+    const sized = new ResizeObserver(update);
+    for (let box: HTMLElement | null = table; box && box !== page; box = box.parentElement) {
+      sized.observe(box);
+    }
+    const told = new MutationObserver(update);
+    told.observe(table, { attributes: true, attributeFilter: ["data-overflow"] });
+    return () => {
+      sized.disconnect();
+      told.disconnect();
+      table.removeAttribute("data-own-scroller");
     };
   }, [ref, enabled, mounted]);
 }

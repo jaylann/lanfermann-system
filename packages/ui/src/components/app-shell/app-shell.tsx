@@ -108,7 +108,8 @@ export function AppShell({
 /**
  * Everything beside the sidebar: the page's bar and its content, one under the other. It says
  * how much of the window's top the bar takes, as `--app-shell-top` (nothing without a bar), so
- * that what sticks in the page (a `StickyDetailPane`, a table's head) can stand clear of it.
+ * that what sticks in the page (a `StickyDetailPane`, a `DatabaseViewTable`'s header) stands
+ * clear of it without being told.
  */
 export function AppShellPage({ className, ...props }: ComponentProps<"div">) {
   return (
@@ -129,6 +130,9 @@ export function AppShellPage({ className, ...props }: ComponentProps<"div">) {
  * what can be done from everywhere (the search). It stays in view while the page scrolls. What
  * belongs to one page only (its title, its actions) stands in the page's `PageHeader`, not here.
  *
+ * It lies over all that sticks or stands in the page (`z-20`; what sticks there keeps to
+ * `z-10`), and under docks, menus and dialogs.
+ *
  * It is 3rem high. For another height set `--app-shell-bar` on the `AppShell` rather than a
  * height on the bar: what sticks under the bar reads the same value.
  */
@@ -137,7 +141,7 @@ export function AppShellBar({ className, ...props }: ComponentProps<"header">) {
     <header
       data-slot="app-shell-bar"
       className={cn(
-        "sticky top-0 z-10 flex h-[var(--app-shell-bar,3rem)] shrink-0 items-center gap-2 border-b border-hairline bg-ground px-3",
+        "sticky top-0 z-20 flex h-[var(--app-shell-bar,3rem)] shrink-0 items-center gap-2 border-b border-hairline bg-ground px-3",
         className,
       )}
       {...props}

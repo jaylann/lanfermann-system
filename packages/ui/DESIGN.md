@@ -2208,8 +2208,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   last row's line; no line before the first column, none in the list. Grouped, each group is a
   small table of its own under its heading, with its own header; ungrouped, one header at the
   top. A header sticks to the top of what scrolls while its own rows pass, on the view's ground
-  (`--database-view-stuck` moves it under a bar of the page's own, `--database-view-head` gives
-  it another colour), and leaves with its group; it narrows with the rows: a column leaves with
+  (under an `AppShellBar` by itself; `--database-view-stuck` puts it under a bar of the page's own,
+  `--database-view-head` gives it another colour), and leaves with its group, under that bar and
+  never over it („What lies over what“); it narrows with the rows: a column leaves with
   its name. Rows are one control high (`--control-md`, a finger high on a touch screen), one line,
   centred; „Neu“ stands under the last row's line. Every name and every value starts at the
   left, on one padding, numbers included (in tabular figures); a symbol is centred on its name's
@@ -2237,9 +2238,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   112px, options and texts 96px, a figure or faces 80px, a tick 64px), the most 960px. Under
   the pointer, with the focus and while held the edge shows as a 2px rule in the accent, over
   the column's hairline, with `col-resize` as the cursor. A set width is the most a column
-  takes, not a promise: the table still never scrolls sideways, so where it runs out of room
+  takes, not a promise: a table does not grow wider than its box, so where it runs out of room
   the columns narrow towards their least and leave as before, and a column that has left takes
-  no room. The other columns' values do not move while there is empty room after the last
+  no room (unless the page asks for `narrow="scroll"`, see Narrow table). The other columns' values do not move while there is empty room after the last
   column; without it they give way. A view made from another, or its copy, starts with its
   widths. Decided as built (Justin, 2026-12-15, on #360): the edge as a 2px rule in the accent
   as high as the header (not down the rows), one stop for Tab per column, the steps of 16px and
@@ -2537,6 +2538,33 @@ from it; a checksum test fails if someone edits them by hand). The rules are the
   Smallest size 16px. The symbol's seam is closed below 48px.
 - Never recoloured, outlined, rotated, boxed, shadowed or set in a font instead.
 - Favicon, app icon and avatar are files, on their Ink tile: `@lanfermann/ui/brand/*`.
+
+## What lies over what
+
+One ladder for the whole page (Claude, 2026-12-22, #463 and #467). A part takes the lowest rung that
+does its job.
+
+| Layer   | What stands on it                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| none    | The page's content: the rows of a table, and what stands on a row (its actions, „Öffnen“, the ⋯ key), which lies over the row by its place in the row, not a layer                          |
+| 1 to 10 | What lies over its neighbours inside one part, which its own box keeps in: a pinned title over the columns that pass, a board's column heads, the key of a calendar's month, a day in focus |
+| `z-10`  | What sticks in the page while it scrolls, over the rows that pass: a table's header, a `SaveBar`; what a part lays over all of itself (a chart's readout)                                   |
+| `z-20`  | The app's bar (`AppShellBar`): everything of the page goes under it, also a header its group pushes up as it ends                                                                           |
+| `z-30`  | The halo and the plate of a `FileDropArea`, while files are held over it: around the whole app they lie over its bar too                                                                    |
+| `z-40`  | What floats over the app: a `SearchDock`, an `ActionBar`, a `DockStack`, a `SiteHeader`                                                                                                     |
+| `z-50`  | What opens: menus, popovers, tooltips, dialogs, drawers, toasts                                                                                                                             |
+| `z-60`  | What a hand carries: a card of a board, the picture of a drag                                                                                                                               |
+
+What sticks in the page sticks under the bar without being told: `AppShellPage` says the bar's
+height as `--app-shell-top`, and a `DatabaseView`'s table, a `StickyDetailPane` and a `StickyRail`
+read it. A page with a bar of its own sets `--database-view-stuck`, on the view or anywhere around
+it, and that wins (`auto`: the header does not stick). Under an `AppShellBar` a page leaves it out: a
+value of its own counts everywhere, also in a box that scrolls by itself, where it would push the
+header down over the first row. In a box of the page's that scrolls by itself, a pane, a panel of a
+fixed height or the table itself, a table's header sticks to the top of that box, since the bar is
+not over it. A table that scrolls sideways (`narrow`) is such a box too: with `scroll` its header
+stands over its own rows and leaves with the page, with `scroll-stuck` it is moved to stand under
+the bar as any other.
 
 ## Touch
 

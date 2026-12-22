@@ -59,8 +59,9 @@ const DropContext = createContext<DropContextValue | null>(null);
 
 const fileDropArea = [
   "relative rounded-xl",
-  // Files over the area itself: the field's halo, on `snap`, laid over whatever it holds.
-  "after:pointer-events-none after:absolute after:inset-0 after:z-10 after:rounded-[inherit] after:opacity-0 after:shadow-field-focus",
+  // Files over the area itself: the field's halo, on `snap`, laid over whatever it holds (an app's bar
+  // too, where the area is the whole app).
+  "after:pointer-events-none after:absolute after:inset-0 after:z-30 after:rounded-[inherit] after:opacity-0 after:shadow-field-focus",
   "after:transition-opacity after:spring-snap data-dragging:after:opacity-100",
 ].join(" ");
 
@@ -69,7 +70,7 @@ const fileDropArea = [
  * bar along its foot). It fades in on `settle` and leaves on `leave`.
  */
 const plate = [
-  "pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4 opacity-0",
+  "pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4 opacity-0",
   "transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-settle",
 ].join(" ");
 
