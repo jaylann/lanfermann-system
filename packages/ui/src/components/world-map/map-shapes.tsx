@@ -187,8 +187,8 @@ type Read = {
   named: boolean;
 };
 
-/** Everything around the map as well, so that what is cut off a country's inside is no more. */
-const AROUND = `M-99-99H${WIDTH + 99}V${HEIGHT + 99}H-99z`;
+/** The map and all that a line at its edge may reach, which a mask has to cover. */
+const ALL = { x: -99, y: -99, width: WIDTH + 198, height: HEIGHT + 198 };
 
 /**
  * The line around a country. While it is read, the line stands outside its shape in a gap of the
@@ -200,7 +200,7 @@ const AROUND = `M-99-99H${WIDTH + 99}V${HEIGHT + 99}H-99z`;
 export function ReadOutline({ place: { d, side }, color, tone, named }: Read) {
   const cut = useId();
   if (d === undefined) return null;
-  const clipPath = `url(#${cut})`;
+  const only = `url(#${cut})`;
   return (
     <g
       data-slot="world-map-reading"
@@ -210,27 +210,34 @@ export function ReadOutline({ place: { d, side }, color, tone, named }: Read) {
       strokeLinejoin="round"
       className="pointer-events-none"
     >
-      <clipPath id={cut}>
-        {named ? <path d={d} /> : <path d={`${AROUND}${d}`} clipRule="evenodd" />}
-      </clipPath>
       {named ? (
         <>
+          <clipPath id={cut}>
+            <path d={d} />
+          </clipPath>
           <path d={d} strokeWidth={1.5} className="stroke-(--map-edge)" />
           {/* Half of the line is outside the shape and cut off (its width: `world-map.css`). */}
           <path
             d={d}
             fill={color}
             data-part="hairline"
-            clipPath={clipPath}
+            clipPath={only}
             className={HAIRLINE[tone]}
           />
         </>
       ) : (
-        // Half of both is inside the shape and cut off, so a mark that lies there still shows.
-        <g clipPath={clipPath}>
-          <path d={d} strokeWidth={5} className={LINE} />
-          <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
-        </g>
+        // Half of both is inside the shape and cut off, so a mark that lies there still shows. By a
+        // mask, which cuts them together: a clip cuts each, and the line's edge greys the gap.
+        <>
+          <mask id={cut} maskUnits="userSpaceOnUse" {...ALL}>
+            <rect {...ALL} fill="white" />
+            <path d={d} fill="black" />
+          </mask>
+          <g mask={only}>
+            <path d={d} strokeWidth={5} className={LINE} />
+            <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
+          </g>
+        </>
       )}
     </g>
   );
