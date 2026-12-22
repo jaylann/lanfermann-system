@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 
+import { libraryStyles } from "../library-styles.ts";
 import {
   classesOf,
   faceOf,
@@ -78,10 +79,7 @@ function copyrightOf(license: string): string[] {
  */
 async function stylesheet(): Promise<{ css: string; classes: string[] }> {
   const input = [
-    '@import "tailwindcss" source(none);',
-    '@import "./src/styles.css";',
-    '@import "./src/styles/slides.css";',
-    '@import "./src/slides/player/chrome.css";',
+    libraryStyles,
     // The grid is a deck's own to use, all twelve spans of it: the parts themselves happen to
     // use seven, and an example in the catalog already sets a twelfth by hand.
     '@source inline("slide-span-{1..12}");',

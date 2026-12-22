@@ -8,7 +8,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { classesKnownTo, lostClasses } from "./lost-classes.ts";
+import { libraryStyles } from "../library-styles.ts";
+import { classesKnownTo, lostInLibrary } from "./lost-classes.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const dist = join(root, "dist");
@@ -19,17 +20,7 @@ const files = readdirSync(dist, { recursive: true, encoding: "utf8" })
   .sort()
   .map((name) => ({ name, text: readFileSync(join(dist, name), "utf8") }));
 
-const knows = await classesKnownTo(
-  [
-    '@import "tailwindcss" source(none);',
-    '@import "./src/styles.css";',
-    '@import "./src/styles/slides.css";',
-    '@import "./src/slides/player/chrome.css";',
-  ].join("\n"),
-  root,
-);
-
-const lost = lostClasses(files, knows);
+const lost = lostInLibrary(files, await classesKnownTo(libraryStyles, root));
 if (lost.length > 0) {
   const list = lost.map(({ name, className }) => `  dist/${name}: ${className}`).join("\n");
   console.error(
