@@ -248,10 +248,12 @@ export function NamedOutline({ place, color, tone, comesIn, hidden }: Named & { 
         <path d={d} />
       </clipPath>
       <path d={d} strokeWidth={1.5} className="stroke-(--map-edge)" />
-      {/* Half of the line is outside the shape and cut off (its width: `world-map.css`). */}
+      {/* Half of the line is outside the shape and cut off (its width: `world-map.css`). The fill
+          covers the gap's inner half where the line is thinner; not while the country comes in,
+          which it would then do ahead of its neighbours, drawn twice. */}
       <path
         d={d}
-        fill={color}
+        fill={comesIn ? undefined : color}
         data-part="hairline"
         clipPath={`url(#${cut})`}
         className={HAIRLINE[tone]}

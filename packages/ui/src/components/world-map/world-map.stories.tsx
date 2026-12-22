@@ -207,14 +207,11 @@ export const Links: Story = {
   ),
 };
 
-/** A sentence of the page's own in the place of the country with the most. */
+/** A sentence of the page's own in the place of the country with the most, short enough for a phone. */
 export const Summary: Story = {
   render: () => (
     <InCard>
-      <Visitors
-        data={visitorsWithShare}
-        summary="Drei von vier Besuchern kommen aus Deutschland, Österreich und der Schweiz."
-      />
+      <Visitors data={visitorsWithShare} summary="Drei von vier kommen aus dem DACH-Raum." />
     </InCard>
   ),
 };

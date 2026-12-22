@@ -93,6 +93,9 @@ export const DrawsIn: Story = {
         await meanwhile?.(count);
         const group = opacityOf(groupOf(code));
         least = Math.min(least, group);
+        // Nor is it drawn twice meanwhile, which would show more of it than of its neighbours.
+        const line = named()?.querySelector('[data-part="hairline"]');
+        if (group < 1 && line) await expect(getComputedStyle(line).fill).toBe("none");
         most = Math.max(most, Math.abs(opacityOf(named()) - group));
       }
       // It was looked at while the group was still coming in, and it has arrived.
