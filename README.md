@@ -300,7 +300,7 @@ player (`slides/player/*`) and the logo files (`brand/*`, which are not under th
 
 ### World map
 
-`WorldMap` shades the countries of the world by an amount. It holds their outlines (26 KB gzipped),
+`WorldMap` shades the countries of the world by an amount. It holds their outlines (28 KB gzipped),
 so it is an entry of its own: an app that shows no map never loads them, whatever else it imports.
 Its styles are in the library's stylesheet.
 
@@ -319,6 +319,11 @@ import { WorldMap } from "@lanfermann/ui/world-map";
 
 - A country is named by its ISO 3166-1 alpha-2 code; Kosovo is `XK`. A code the map has no place
   for is named with its amount in a line under it.
+- It opens on the part of the world that brings most of the amount, and a key shows the rest. The
+  line above names the country with the most until another is read; `summary` puts a sentence of
+  yours there.
+- A country with an `href` or a `render` (a router's link) leads there; `onCountryPress` is told of
+  a press instead. On a touch screen a tap only reads, and the name in the line leads on.
 - It is drawn on the server. Where a page shows it only now and then (behind a tab), load it with a
   dynamic import, and show `WorldMapSkeleton` meanwhile. The skeleton comes from `@lanfermann/ui`:
   it has no outlines, and imported from the map's entry it would bring them along.

@@ -164,7 +164,7 @@ describe("the step of an amount", () => {
   });
 });
 
-describe("the part of the world a narrow map frames", () => {
+describe("the part of the world the map opens on", () => {
   it("is where most of the amount comes from, in the map's proportions", () => {
     const frame = framed({ DE: 700, AT: 100, US: 50, JP: 20 });
     if (!frame) throw new Error("no frame");

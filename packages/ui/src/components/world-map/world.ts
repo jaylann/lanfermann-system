@@ -4,8 +4,8 @@ import { HEIGHT, outlines, points, rooms, SMALL_AREA, WIDTH } from "./outlines.g
 
 /**
  * What the `WorldMap` works out: which countries it can show, which bring something, the part of
- * the world a narrow map frames and which country a finger meant. No React, so the tests read it
- * directly. It imports the outlines (71 KB, 26 KB gzipped): only the entry
+ * the world the map opens on and which country a finger meant. No React, so the tests read it
+ * directly. It imports the outlines (76 KB, 28 KB gzipped): only the entry
  * `@lanfermann/ui/world-map` may import it, never the library's main one.
  */
 
