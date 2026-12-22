@@ -455,3 +455,28 @@ export const SameAnswerTwice: Story = {
     await expect(said).toHaveTextContent("Ja, das Angebot gilt noch.");
   },
 };
+
+/**
+ * As a test: words only assistive tech hears are placed out of the flow. Those far down in the
+ * conversation scroll with it and leave the page as tall as it was.
+ */
+export const Holds: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <Frame>
+      <Conversation className="flex-1">
+        <ConversationContent>
+          <Message from="assistant">
+            <MessageContent>
+              <div className="h-[200vh]" />
+              <span className="sr-only">9 Rechnungen</span>
+            </MessageContent>
+          </Message>
+        </ConversationContent>
+      </Conversation>
+    </Frame>
+  ),
+  play: async () => {
+    await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+  },
+};

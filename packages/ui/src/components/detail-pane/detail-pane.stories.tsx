@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
 
 import {
@@ -36,6 +36,7 @@ import {
   TableRow,
 } from "@/components/table/table";
 import { Text } from "@/components/text/text";
+import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Timeline, TimelineItem } from "@/components/timeline/timeline";
 
 import { DetailPane, DetailPaneLayout, StickyDetailPane } from "./detail-pane";
@@ -530,6 +531,46 @@ export const StickyStays: Story = {
       await waitFor(() => expect(scroller.scrollTop).toBe(0));
       window.scrollTo({ top: 0 });
     });
+  },
+};
+
+/**
+ * As a test: a chart far down in the pane brings a table for assistive tech, which is placed out
+ * of the flow. It scrolls with the pane and leaves the page as tall as it was.
+ */
+export const StickyHolds: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <DetailPaneLayout open className="p-6">
+      <Text>Schreinerei Huber</Text>
+      <StickyDetailPane label="Kunde" padded>
+        <div className="flex flex-col gap-5">
+          <DescriptionList className="min-h-svh">
+            {INVOICES.map((invoice) => (
+              <Fragment key={invoice.id}>
+                <DescriptionTerm>{invoice.id}</DescriptionTerm>
+                <DescriptionDetails>{euro.format(invoice.amount)}</DescriptionDetails>
+              </Fragment>
+            ))}
+          </DescriptionList>
+          <TimeSeriesChart
+            label="Umsatz mit der Schreinerei Huber"
+            data={INVOICES.map((invoice, day) => ({
+              date: new Date(Date.UTC(2026, 10, day + 1)).toISOString().slice(0, 10),
+              umsatz: invoice.amount,
+            }))}
+            x="date"
+            series={[{ key: "umsatz", label: "Umsatz" }]}
+          />
+        </div>
+      </StickyDetailPane>
+    </DetailPaneLayout>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-scroll"]')!;
+    await expect(canvas.getByRole("table", { hidden: true })).toBeInTheDocument();
+    await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
   },
 };
 

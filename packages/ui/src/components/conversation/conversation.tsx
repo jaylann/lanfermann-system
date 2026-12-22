@@ -361,7 +361,9 @@ export function ConversationContent({
       aria-label={label ?? messages.conversation.label}
       // A region that scrolls must be reachable from the keyboard.
       tabIndex={0}
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden"
+      // Positioned: what a message holds out of the flow (a chart's hidden table) scrolls with it
+      // instead of making the page longer.
+      className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden"
     >
       <div
         ref={mergeRefs(content, ref)}
