@@ -673,6 +673,11 @@ const german = {
     warning: "Mittel",
     danger: "Schlecht",
   },
+  rating: {
+    /** What a row of stars says to assistive tech; `value` is written in the page's language. */
+    given: (value: string, max: number) => `${value} von ${max} ${max === 1 ? "Stern" : "Sternen"}`,
+    none: "Keine Bewertung",
+  },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
@@ -1375,6 +1380,10 @@ export const en: Messages = {
     success: "Good",
     warning: "Fair",
     danger: "Poor",
+  },
+  rating: {
+    given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
+    none: "No rating",
   },
   scoreRing: {
     none: "n/a",
