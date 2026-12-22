@@ -99,7 +99,7 @@ describe("a world map without a place for something", () => {
       [
         { code: "DE", value: 5 },
         { code: "", value: 9 },
-        { code: "T1", value: 3, name: "Tor-Netz" },
+        { code: "EU", value: 3, name: "EU, Land unbekannt" },
         { code: "constructor", value: 1 },
       ],
       { unit: visitors },
@@ -108,7 +108,7 @@ describe("a world map without a place for something", () => {
     expect(table(html)).toEqual([
       ["Deutschland", "5 Besucher"],
       ["Unbekannte Region", "9 Besucher"],
-      ["Tor-Netz", "3 Besucher"],
+      ["EU, Land unbekannt", "3 Besucher"],
       ["Unbekannte Region", "1 Besucher"],
     ]);
   });

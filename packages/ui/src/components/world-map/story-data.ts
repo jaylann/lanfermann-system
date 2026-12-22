@@ -43,10 +43,12 @@ function withShare(countries: readonly WorldMapCountry[]): WorldMapCountry[] {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  return countries.map((country) => ({
-    ...country,
-    detail: percent.format((country.value ?? 0) / sum),
-  }));
+  return countries.map((country) => {
+    const share = (country.value ?? 0) / sum;
+    // Neither may one that brought someone say „0,0 %“.
+    const least = share > 0 && share < 0.0005;
+    return { ...country, detail: least ? `unter ${percent.format(0.001)}` : percent.format(share) };
+  });
 }
 
 export const visitorsWithShare = withShare(visitors);
@@ -97,9 +99,15 @@ export const smallCountries: readonly WorldMapCountry[] = [
   { code: "JM", value: 9 },
 ];
 
-/** Some of it from no country the map knows: a hidden address, a code of a provider's own. */
+/** Some of it from no country the map knows: no code at all, and one that is no country's. */
 export const partlyUnknown: readonly WorldMapCountry[] = [
   ...visitors.slice(0, 8),
   { code: "", value: 37 },
-  { code: "T1", value: 5, name: "Tor-Netzwerk" },
+  { code: "EU", value: 5, name: "EU, Land unbekannt" },
 ];
+
+/** Each country with a page of its own. */
+export const visitorsWithPages: readonly WorldMapCountry[] = visitorsWithShare.map((country) => ({
+  ...country,
+  href: `#land-${country.code.toLowerCase()}`,
+}));

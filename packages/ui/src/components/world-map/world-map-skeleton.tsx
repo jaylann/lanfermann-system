@@ -19,12 +19,12 @@ export function WorldMapSkeleton({ className, ...props }: WorldMapSkeletonProps)
       className={cn("@container flex min-w-0 flex-col gap-3", className)}
       {...props}
     >
-      <div className="flex flex-col items-start gap-x-4 gap-y-1 @lg:flex-row @lg:justify-between">
-        <span className="block min-h-5 text-sm">
+      {/* The two rows of the map's head, which are one from the same width on as in the map. */}
+      <div className="flex flex-col gap-x-4 gap-y-1 @2xl:flex-row @2xl:justify-between">
+        <span className="flex h-5 items-center text-sm">
           <Skeleton className="w-52" />
         </span>
-        {/* The scale, on a line of its own where the map is narrow, as in the map itself. */}
-        <span className="block text-xs">
+        <span className="flex h-5 items-center text-xs">
           <Skeleton className="w-36" />
         </span>
       </div>

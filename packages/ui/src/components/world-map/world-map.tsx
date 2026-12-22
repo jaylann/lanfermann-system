@@ -239,7 +239,8 @@ export function WorldMap({
 
   /**
    * A name `Intl` wrote. The server's list of names and the browser's can differ by a word
-   * („Türkei“, „Türkiye“): then the server's stays, and nothing is drawn again for it.
+   * („Falklandinseln“, „Falklandinseln (Malwinen)“): then the server's stays, and nothing is drawn
+   * again for it.
    */
   const named = (code: string) => <span suppressHydrationWarning>{nameOf(code)}</span>;
   /** A country's name, as its link or its key where it leads somewhere. */
