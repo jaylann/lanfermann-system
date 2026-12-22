@@ -790,7 +790,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   The readout lists a point's markers under its values, a span on every point it covers; the
   hidden table has a column for them, and the keyboard says them after the values. A marker
   with a link makes its flag that link, and Enter on its point follows it where it is the
-  point's only one; a group's flag is no link. In forced colours a hairline is the text colour
+  point's only one; a group's flag is no link. An app that opens it in place (a pane beside the
+  chart) is told of both (`onMarkerClick`) and keeps the page; the flag stays a link, and a click
+  that asks for a new tab is the browser's (Claude, 2026-12-22). In forced colours a hairline is the text colour
   (a quiet one the grey), a flag of the muted ink is the text colour with its count in the
   ground, a toned one keeps its colour with an edge, a quiet one is a grey ring, and a span's
   wash gives way to two grey lines at its ends. Nothing moves but the fade a marker comes in

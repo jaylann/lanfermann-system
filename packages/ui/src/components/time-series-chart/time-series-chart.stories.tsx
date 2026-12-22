@@ -4,7 +4,8 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
-import { Card, CardBar } from "@/components/card/card";
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { DetailPane, DetailPaneLayout } from "@/components/detail-pane/detail-pane";
 import { Heading } from "@/components/heading/heading";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
@@ -27,7 +28,11 @@ import {
   revenueMonths,
   visitDays,
 } from "./story-data";
-import { TimeSeriesChart, type TimeSeriesChartActive } from "./time-series-chart";
+import {
+  TimeSeriesChart,
+  type TimeSeriesChartActive,
+  type TimeSeriesChartMarker,
+} from "./time-series-chart";
 
 const meta = {
   title: "Components/TimeSeriesChart",
@@ -1335,6 +1340,135 @@ const clickMarkers = [
   { at: "2026-11-18T15:00", label: "Preise angepasst" },
   { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
 ];
+
+const openings: TimeSeriesChartMarker[] = [
+  { at: "2026-10-29", label: "Zweiter Kursraum geöffnet", href: "#kursraum" },
+  { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
+  { at: "2026-11-16", label: "Preise angepasst", href: "#preise" },
+];
+/** What the pane says of each, found by the caller's own marker. */
+const openingNotes = new Map([
+  [openings[0], "Im Hinterhaus, mit acht Plätzen. Die Abendkurse laufen seitdem doppelt."],
+  [openings[1], "Kurse lassen sich online buchen. Vorher ging das nur am Telefon."],
+  [
+    openings[2],
+    "Der Grundkurs kostet 89 € statt 79 €. Laufende Buchungen bleiben beim alten Preis.",
+  ],
+]);
+
+/** Milestones on a chart: a flag opens its own in the pane beside it, a second press closes it. */
+function Milestones({ initial }: { initial?: TimeSeriesChartMarker }) {
+  const [open, setOpen] = useState(initial);
+  return (
+    <DetailPaneLayout open={open !== undefined} onOpenChange={() => setOpen(undefined)}>
+      <Card>
+        <CardBar>
+          <Heading level={2} size="label">
+            Umsatz pro Tag
+          </Heading>
+        </CardBar>
+        <div className="px-5 py-4">
+          <TimeSeriesChart
+            label="Umsatz pro Tag"
+            data={revenue}
+            x="tag"
+            series={[{ key: "umsatz", label: "Umsatz" }]}
+            format={euro}
+            markers={openings}
+            onMarkerClick={(marker, event) => {
+              event.preventDefault();
+              setOpen((old) => (old === marker ? undefined : marker));
+            }}
+          />
+        </div>
+      </Card>
+      <DetailPane aria-label="Meilenstein">
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <Heading level={2} size="sub">
+              {open?.label}
+            </Heading>
+            <Text size="sm">{openingNotes.get(open)}</Text>
+          </CardContent>
+        </Card>
+      </DetailPane>
+    </DetailPaneLayout>
+  );
+}
+
+/**
+ * Linked markers that open beside the chart (`onMarkerClick`) instead of loading their page: the
+ * flag is still a link, for a new tab and a copied address.
+ */
+export const MarkerClick: Story = {
+  name: "Marker click",
+  parameters: { visual: { viewport: { width: 1100, height: 420 } } },
+  render: () => <Milestones initial={openings[1]} />,
+};
+
+/** A plain click and Enter are the caller's; a click with a modifier stays the browser's. */
+export const MarkerClickHandled: Story = {
+  name: "Marker click, handled",
+  render: () => <Milestones />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const flags = canvasElement.querySelectorAll<HTMLAnchorElement>(
+      'a[data-slot="time-series-chart-flag"]',
+    );
+    const pane = () => canvas.queryByRole("complementary", { name: "Meilenstein" });
+    // What is left to the browser when the chart is through with a click on a link; stopped here,
+    // so the test's page stays and no tab opens.
+    const left: string[] = [];
+    canvasElement.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || event.defaultPrevented) return;
+      event.preventDefault();
+      left.push(link.getAttribute("href") ?? "");
+    });
+
+    await step("Every flag is a real link", async () => {
+      await expect([...flags].map((flag) => flag.getAttribute("href"))).toEqual([
+        "#kursraum",
+        "#neue-website",
+        "#preise",
+      ]);
+    });
+
+    await step("A click opens the marker's own in the pane, and no page", async () => {
+      await userEvent.click(flags[1]!);
+      await waitFor(() => expect(pane()).toHaveTextContent("Neue Website online"));
+      await expect(pane()).toHaveTextContent("Kurse lassen sich online buchen.");
+      await expect(left).toEqual([]);
+    });
+
+    await step("Enter on a point with one linked marker does the same", async () => {
+      plot.focus();
+      await userEvent.keyboard("{End}{ArrowLeft>4/}");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(pane()).toHaveTextContent("Preise angepasst"));
+      await expect(left).toEqual([]);
+    });
+
+    await step("A click with a modifier is the browser's, and the pane stays", async () => {
+      for (const key of ["Control", "Meta", "Shift", "Alt"]) {
+        left.length = 0;
+        await userEvent.keyboard(`{${key}>}`);
+        await userEvent.click(flags[0]!);
+        await userEvent.keyboard(`{/${key}}`);
+        await expect(left).toEqual(["#kursraum"]);
+      }
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+
+    await step("So is the middle button", async () => {
+      left.length = 0;
+      const told = new MouseEvent("click", { bubbles: true, cancelable: true, button: 1 });
+      flags[0]!.dispatchEvent(told);
+      await expect(left).toEqual(["#kursraum"]);
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+  },
+};
 
 /** A point as the story writes it: its day and its markers. */
 const written = (point: TimeSeriesChartActive<RevenueDay> | null) =>
