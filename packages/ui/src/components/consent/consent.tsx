@@ -16,6 +16,7 @@ import {
 
 import { useGround } from "@/components/ground/ground";
 import { linkVariants } from "@/components/link/link-variants";
+import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
 import { cn, mergeClassName } from "@/lib/cn";
 
 import { ConsentCard, type ConsentView } from "./consent-card";
@@ -252,6 +253,8 @@ export function ConsentProvider({
             // Escape is no answer either. The page still hears the key.
             details.cancel();
             details.allowPropagation();
+          } else if (comesFromToast(details.event)) {
+            details.cancel();
           } else {
             setPanel((previous) => ({ ...previous, open: false }));
           }
@@ -331,7 +334,11 @@ function ConsentBanner({ defaultView, ...card }: ConsentBannerProps) {
 
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Viewport data-slot="consent-anchor" className={consentAnchor}>
+      <DialogPrimitive.Viewport
+        ref={toasterSurface}
+        data-slot="consent-anchor"
+        className={consentAnchor}
+      >
         <DialogPrimitive.Popup
           ref={watch}
           data-slot="consent-banner"

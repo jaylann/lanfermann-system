@@ -5,6 +5,7 @@ import { type ComponentProps, createContext, useContext } from "react";
 
 import { Button } from "@/components/button/button";
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
 import { CloseGlyph } from "@/internal/glyphs";
 import { overlayDescription, overlayFooter, overlayHeader, overlayTitle } from "@/internal/overlay";
 import { OverlayBody, type OverlayBodyProps } from "@/internal/overlay-body";
@@ -32,10 +33,17 @@ export type DrawerProps = Omit<DrawerPrimitive.Root.Props, "swipeDirection"> & {
  * Use it where the gesture matters. A task that needs the middle of the screen and a decision
  * is a `Dialog`; a few choices next to a button are a `Menu` or a `Popover`.
  */
-export function Drawer({ side = "bottom", ...props }: DrawerProps) {
+export function Drawer({ side = "bottom", onOpenChange, ...props }: DrawerProps) {
   return (
     <DrawerSideContext value={side}>
-      <DrawerPrimitive.Root swipeDirection={swipeDirections[side]} {...props} />
+      <DrawerPrimitive.Root
+        swipeDirection={swipeDirections[side]}
+        onOpenChange={(open, details) => {
+          if (!open && comesFromToast(details.event)) details.cancel();
+          else onOpenChange?.(open, details);
+        }}
+        {...props}
+      />
     </DrawerSideContext>
   );
 }
@@ -61,7 +69,8 @@ export function DrawerClose(props: DrawerPrimitive.Close.Props) {
  * On another property the two would add up and the sheet would run twice as far as the finger.
  *
  * `--bleed` is sheet beyond the window's edge: pulled the other way, the sheet stretches a
- * little, and no gap opens behind it.
+ * little, and no gap opens behind it. The box around the sheet clips it there (`overflow-clip`):
+ * hidden, it could still be scrolled by a focus or a script, and the sheet would stand too high.
  */
 const sides = {
   bottom: {
@@ -129,7 +138,8 @@ export function DrawerContent({
       />
       <DrawerPrimitive.Viewport
         data-slot="drawer-viewport"
-        className={cn("fixed inset-0 z-50 flex overflow-hidden", sides[side].viewport)}
+        ref={toasterSurface}
+        className={cn("fixed inset-0 z-50 flex overflow-clip", sides[side].viewport)}
       >
         <DrawerPrimitive.Popup
           data-slot="drawer-content"

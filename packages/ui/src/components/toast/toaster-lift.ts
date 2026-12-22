@@ -4,6 +4,8 @@ import { type RefObject, useEffect } from "react";
 
 /** How much of the window's foot each docked part takes right now, by a key of its own. */
 const lifts = new Map<symbol, number>();
+/** Called when a part takes more or less of the foot (`toaster-surface.ts`). */
+export const liftWatchers = new Set<() => void>();
 
 /** The custom property the `Toaster`'s stack reads: the tallest docked part decides. */
 function write(): void {
@@ -14,6 +16,20 @@ function write(): void {
   // Said as an attribute too, so the stack can tell rising (at once) from coming back down
   // (once the part that held it up has faded).
   root.toggleAttribute("data-toaster-lifted", lift > 0);
+}
+
+/** Sets how much of the window's foot one part takes, by its key; 0 is nothing. */
+export function setLift(key: symbol, lift: number): void {
+  if ((lifts.get(key) ?? 0) === lift) return;
+  if (lift > 0) lifts.set(key, lift);
+  else lifts.delete(key);
+  write();
+  for (const told of liftWatchers) told();
+}
+
+/** How much of the window's foot the other parts take. */
+export function liftBeside(key: symbol): number {
+  return Math.max(0, ...[...lifts].map(([other, lift]) => (other === key ? 0 : lift)));
 }
 
 /** A part counts as docked while its lower edge is within this many px of the window's foot. */
@@ -124,11 +140,7 @@ export function useToasterLift(
     let growing = 0;
     const update = () => {
       frame = 0;
-      const lift = measureLift(element);
-      if (lifts.get(key) !== lift) {
-        lifts.set(key, lift);
-        write();
-      }
+      setLift(key, measureLift(element));
       if (growing > 0) frame = requestAnimationFrame(update);
     };
     const schedule = () => {
@@ -161,8 +173,7 @@ export function useToasterLift(
       element.removeEventListener("transitioncancel", ended);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, { capture: true });
-      lifts.delete(key);
-      write();
+      setLift(key, 0);
     };
   }, [ref, active, measureLift]);
 }

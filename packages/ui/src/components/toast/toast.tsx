@@ -1,7 +1,7 @@
 "use client";
 
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -10,6 +10,8 @@ import { CloseGlyph } from "@/internal/glyphs";
 import { statusIcons, statusIconTone, type StatusTone } from "@/internal/status-icon";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
+
+import { placeToasts } from "./toaster-surface";
 
 /** The one stack of the app. `toast()` adds to it from anywhere, also from outside React. */
 export const toastManager = ToastPrimitive.createToastManager();
@@ -86,6 +88,8 @@ function ToneIcon({ type }: { type: string | undefined }) {
 
 function ToastList({ closeLabel }: { closeLabel: string }) {
   const { toasts } = ToastPrimitive.useToastManager();
+  const some = toasts.length > 0;
+  useLayoutEffect(() => (some ? placeToasts() : undefined), [some]);
   return toasts.map((item) => (
     <ToastPrimitive.Root
       key={item.id}
@@ -93,6 +97,11 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
       data-slot="toast"
       // The system's own voice: a toast speaks on Ink, on every ground.
       data-theme="ink"
+      // Base UI closes the toast that holds the focus. The key goes no further, or it would
+      // close the sheet the toast stands over as well.
+      onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+      }}
       className="toast-stack rounded-xl bg-sheet text-fg depth-floating focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <ToastPrimitive.Content
@@ -159,7 +168,12 @@ export type ToasterProps = {
  * be swiped away to the right or downwards.
  *
  * The stack stands clear of what is docked at the window's foot: an `ActionBar` lifts it by
- * itself, and a page's own docked part (a composer) does with `useToasterLift`.
+ * itself, and a page's own docked part (a composer) does with `useToasterLift`. Over an open
+ * `Drawer`, `Dialog` or `AlertDialog` it lies on top and stands above the sheet, or above the
+ * sheet's footer where the window has no room over it: a toast may answer a key of the sheet.
+ * Keys of a sheet that must stay free go in its footer (a `SaveBar` or an `ActionBar` in it counts
+ * as well): without one, the toast lies over what stands at the foot of a sheet as tall as the
+ * window, or of one from the bottom with no room for the toast above it.
  */
 export function Toaster({ limit = 3, timeout = 5000, closeLabel, label }: ToasterProps) {
   const { messages } = useLocale();
@@ -170,8 +184,10 @@ export function Toaster({ limit = 3, timeout = 5000, closeLabel, label }: Toaste
           data-slot="toast-viewport"
           aria-label={label ?? messages.toast.label}
           className={cn(
+            // On the layer of all that opens, so a menu opened later lies over it. Over a sheet it
+            // may answer it lies on top, still under what a hand carries (`z-60`).
             // On a phone the stack keeps clear of the home indicator and the rounded corners.
-            "fixed right-[max(1rem,env(safe-area-inset-right))] bottom-(--toaster-foot) z-50 w-[calc(100vw-2rem)] [--toaster-foot:max(1rem,env(safe-area-inset-bottom))] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:w-90 sm:[--toaster-foot:max(1.5rem,env(safe-area-inset-bottom))]",
+            "fixed right-[max(1rem,env(safe-area-inset-right))] bottom-(--toaster-foot) z-50 w-[calc(100vw-2rem)] [--toaster-foot:max(1rem,env(safe-area-inset-bottom))] data-over-sheet:z-55 sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:w-90 sm:[--toaster-foot:max(1.5rem,env(safe-area-inset-bottom))]",
             // Above whatever is docked at the window's foot (`useToasterLift`), 12px clear of
             // it. The stack is quicker than the bar under it: it is out of the way before the
             // bar is seen, and it waits for a leaving bar to fade before it comes back down.

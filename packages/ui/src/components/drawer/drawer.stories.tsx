@@ -253,6 +253,23 @@ export const ScrollEdges: Story = {
 };
 
 /**
+ * What is shown inside the sheet as it arrives, as a test: it scrolls the body, never the box the
+ * sheet stands in, which would push the sheet off its edge and show what is hidden beyond it.
+ */
+export const ShownWhileArriving: Story = {
+  render: () => <FilterDrawer />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Filter" }));
+    const sheet = await screen.findByRole("dialog", { name: "Angebote filtern." });
+    const buttons = within(sheet).getAllByRole("button");
+    for (const button of buttons) button.scrollIntoView({ block: "nearest" });
+    sheet.scrollIntoView({ block: "end" });
+    await expect(sheet.parentElement?.scrollTop).toBe(0);
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
+/**
  * The keyboard path, as a test: opening moves the focus to the sheet, Tab walks its controls and
  * stays inside it in both directions, and Escape closes it and returns the focus to the trigger.
  */
