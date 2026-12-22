@@ -57,6 +57,7 @@ export function QuoteForm() {
         >
           <NumberFieldInput />
         </NumberField>
+        <FieldError />
       </Field>
       <Field name="gueltig">
         <FieldLabel>Gültig bis</FieldLabel>

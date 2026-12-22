@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/alert/alert";
 import { Button } from "@/components/button/button";
@@ -164,5 +164,80 @@ export const Keyboard: Story = {
       await userEvent.click(submit);
       await waitFor(() => expect(canvas.getByText("Anfrage gesendet.")).toBeVisible());
     });
+  },
+};
+
+/** What a screen reader is given as the focus arrives: the field's description at that moment. */
+function describedAt(event: FocusEvent): string {
+  const input = event.target as HTMLElement;
+  const ids = (input.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+  return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+}
+
+/**
+ * As a test: a refused field has its message before it takes the focus, whether the form
+ * refused it or the server did, so a screen reader reads both together.
+ */
+export const FocusFindsMessage: Story = {
+  name: "Focus finds the message",
+  render: () => <RequestForm />,
+  play: async ({ canvas, userEvent, step }) => {
+    const business = canvas.getByLabelText("Betrieb");
+    const code = canvas.getByLabelText("Gutscheincode");
+    const submit = canvas.getByRole("button", { name: "Angebot anfordern" });
+    const heard: string[] = [];
+    for (const input of [business, code]) {
+      input.addEventListener("focus", (event) => heard.push(describedAt(event)));
+    }
+
+    await step("Refused by the form", async () => {
+      await userEvent.type(canvas.getByLabelText("E-Mail-Adresse"), "max@schreinerei-huber.de");
+      await userEvent.click(submit);
+      await waitFor(() => expect(business).toHaveFocus());
+      await expect(heard).toEqual(["Bitte geben Sie den Namen Ihres Betriebs ein."]);
+    });
+
+    await step("Refused by the server", async () => {
+      await userEvent.type(business, "Schreinerei Huber");
+      await userEvent.type(code, "herbst25");
+      heard.length = 0;
+      await userEvent.click(submit);
+      await waitFor(() => expect(code).toHaveFocus());
+      await expect(heard).toHaveLength(1);
+      await expect(heard[0]).toContain("Dieser Gutscheincode ist abgelaufen.");
+    });
+  },
+};
+
+const TAKEN = "Diesen Namen gibt es schon. Bitte geben Sie einen anderen ein.";
+const check = fn((value: unknown) => (value === "Kornprobst" ? TAKEN : null));
+
+/** As a test: a field's own `validate` is asked once per submit, though its answer comes early. */
+export const AskedOnce: Story = {
+  name: "Asked once",
+  render: () => (
+    <Form className="w-80">
+      <Field name="project" validate={check}>
+        <FieldLabel>Projekt</FieldLabel>
+        <Input defaultValue="Kornprobst" />
+        <FieldError />
+      </Field>
+      <Button type="submit" variant="primary" className="self-start">
+        Projekt anlegen
+      </Button>
+    </Form>
+  ),
+  beforeEach: () => {
+    check.mockClear();
+  },
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByLabelText("Projekt");
+    const submit = canvas.getByRole("button", { name: "Projekt anlegen" });
+    await userEvent.click(submit);
+    await expect(input).toHaveAccessibleDescription(TAKEN);
+    await expect(input).toHaveFocus();
+    await expect(check).toHaveBeenCalledTimes(1);
+    await userEvent.click(submit);
+    await expect(check).toHaveBeenCalledTimes(2);
   },
 };

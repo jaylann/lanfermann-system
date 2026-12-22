@@ -383,7 +383,7 @@ export function DateRangeField({
       if (preset) {
         const range = daysOf(preset, todayIso);
         const problem = outside(range.from) ?? outside(range.to);
-        if (problem) return { problem };
+        if (problem) return { problem, outside: true };
         return toIsoInterval(range);
       }
       if (alone) return { problem: worded(invalid, example) };
@@ -394,14 +394,14 @@ export function DateRangeField({
         }
         const days = monthsAsDays(read.from, read.to);
         const problem = outside(days.from) ?? outside(days.to);
-        if (problem) return { problem };
+        if (problem) return { problem, outside: true };
         return toIsoInterval(days);
       }
       const day = parseMoment(text, locale, now);
       const read = parseRange(text, locale, now) ?? (day && { from: day, to: day });
       if (!read) return { problem: worded(invalid, example) };
       const problem = outside(read.from.date) ?? outside(read.to.date);
-      if (problem) return { problem };
+      if (problem) return { problem, outside: true };
       return toIsoInterval(settle(read.from, read.to, withTime));
     },
   });
@@ -524,6 +524,7 @@ export function DateRangeField({
             // A value given that is not whole months is submitted as the months it is shown as.
             formValue={months ? toIsoInterval(wholeMonths(range)) : typed.value}
             problem={typed.problem}
+            outside={typed.outside}
             disabled={disabled}
             className="tabular-nums"
             {...props}

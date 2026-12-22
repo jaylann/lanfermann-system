@@ -475,6 +475,7 @@ export {
   Field,
   FieldDescription,
   FieldError,
+  type FieldErrorProps,
   FieldLabel,
   type FieldLabelProps,
   FieldRow,
