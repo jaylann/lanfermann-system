@@ -1,10 +1,13 @@
-import { Location01Icon } from "@hugeicons/core-free-icons";
+import { Image01Icon, Location01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
 import { Icon } from "@/components/icon/icon";
+import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
+import { StoryLogo } from "@/components/icon-tile/story-marks";
 import { Meter, MeterTrack } from "@/components/meter/meter";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 
@@ -176,6 +179,67 @@ export const Changing: Story = {
   },
 };
 
+/** Rows aligned by their text: a plain amount, one with its context, and one that rolls. */
+function TextRows() {
+  return (
+    <div className="flex w-80 flex-col gap-3 text-fg">
+      <div data-row className="flex items-baseline justify-between gap-4 text-sm">
+        <span data-text>Anfragen</span>
+        <StatChange trend="up" tone="positive">
+          +12 %
+        </StatChange>
+      </div>
+      <div data-row className="flex items-baseline justify-between gap-4">
+        <span data-text className="text-2xl font-semibold">
+          23
+        </span>
+        <StatChange trend="down" tone="negative" context="zur Vorwoche">
+          −4
+        </StatChange>
+      </div>
+      <div data-row className="flex items-baseline justify-between gap-4">
+        <span data-text>Umsatz im November</span>
+        <StatChange trend="flat">
+          <RollingNumber value={0} format={{ style: "percent", signDisplay: "always" }} />
+        </StatChange>
+      </div>
+    </div>
+  );
+}
+
+/** In a row aligned by its text (`items-baseline`) the change stands on the text's line. */
+export const BesideText: Story = {
+  render: () => <TextRows />,
+};
+
+/** Where the text of `element` stands: the foot of an empty inline box put before it. */
+function baselineOf(element: Element): number {
+  const probe = document.createElement("span");
+  probe.style.display = "inline-block";
+  element.prepend(probe);
+  const { bottom } = probe.getBoundingClientRect();
+  probe.remove();
+  return bottom;
+}
+
+/** The amount shares the baseline of the text beside it, with no class of the caller's. */
+export const Baseline: Story = {
+  render: () => <TextRows />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const rows = [...canvasElement.querySelectorAll("[data-row]")];
+    await expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const text = row.querySelector("[data-text]")!;
+      const amount = row.querySelector('[data-slot="stat-change-amount"]')!;
+      await expect(Math.abs(baselineOf(text) - baselineOf(amount))).toBeLessThan(0.1);
+      // What the arrow's box stands on takes no room.
+      const arrow = row.querySelector('[data-slot="stat-change-arrow"]')!;
+      await expect(arrow.getBoundingClientRect().width).toBe(14);
+    }
+  },
+};
+
 /** The four figures of a dashboard, label and figure, as a page streams them in. */
 function Totals({ loading = false }: { loading?: boolean }) {
   return (
@@ -294,4 +358,65 @@ export const CompactLongValues: Story = {
       </StatGroup>
     </Card>
   ),
+};
+
+/**
+ * A label's mark as a small tile: its edge and shadow are whole, though it is taller than the
+ * line, and the figures stand in one line with the one that has no mark.
+ */
+export const WithTiles: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 760, height: 160 } } },
+  render: () => (
+    <Card>
+      <StatGroup variant="ruled">
+        <Stat>
+          <StatLabel
+            mark={
+              <IconTile size="xs" variant="raised" tone="accent">
+                <Icon icon={Image01Icon} size={12} />
+              </IconTile>
+            }
+          >
+            Bilder
+          </StatLabel>
+          <StatValue>318</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel
+            mark={
+              <IconTile size="xs" variant="raised">
+                <IconTileImage>
+                  <StoryLogo provider="stimmwerk" />
+                </IconTileImage>
+              </IconTile>
+            }
+          >
+            Stimmwerk
+          </StatLabel>
+          <StatValue>41</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>Zusammen</StatLabel>
+          <StatValue>359</StatValue>
+        </Stat>
+      </StatGroup>
+    </Card>
+  ),
+};
+
+/** As a test: a label with a mark, beside a key in a narrow row, is cut short and not the row. */
+export const MarkedLabelInRow: Story = {
+  parameters: { layout: "padded" },
+  render: () => (
+    <div data-testid="row" className="flex w-40 items-center gap-2">
+      <StatLabel mark={<Icon icon={Image01Icon} size={14} />}>
+        Durchschnittliche Position bei Google
+      </StatLabel>
+      <span className="shrink-0 text-sm text-fg">Alle</span>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const row = canvas.getByTestId("row");
+    await expect(row.scrollWidth).toBe(row.clientWidth);
+  },
 };

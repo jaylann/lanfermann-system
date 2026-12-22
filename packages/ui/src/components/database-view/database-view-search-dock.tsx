@@ -27,6 +27,7 @@ import {
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
   useDatabaseView,
+  useRecordWords,
 } from "./database-view-context";
 import { formatDateValue } from "./database-view-value";
 import { calendarOf, type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
@@ -265,8 +266,7 @@ export function DatabaseViewSearchDock({
   const datedBy = dated?.property.id ?? null;
   const host = useContext(DatabaseSearchDockContext);
   const setDock = host?.setDock;
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const [open, setOpen] = useState(defaultOpen);
   const keys = shortcut === false ? [] : alternatives(shortcut ?? DEFAULT_DOCK_KEYS);
   const keysId = keys.join(" ");

@@ -12,19 +12,21 @@ import { EditableName } from "@/components/editable-name/editable-name";
 import { Icon } from "@/components/icon/icon";
 import { MenuItem } from "@/components/menu/menu";
 import { Popover, PopoverContent } from "@/components/popover/popover";
+import { withKey } from "@/internal/link-click";
 import { listTint } from "@/internal/list-mark";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { may } from "../abilities";
-import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
+import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "../database-view-context";
 import { ItemMenuEntries } from "../item-menu";
 import { optionById, valuesOf } from "../model";
 import { optionHue, StatusMark } from "../option-chip";
 import { OptionSymbol } from "../option-symbol";
-import { titleLangOf, UnreadWord, useRecordName } from "../parts";
+import { titleLangOf, UnreadWord, useNextDraft, useRecordName } from "../parts";
 import { DateSheet } from "../property-editor";
 import type { DatabaseItem, DatabaseOption } from "../types";
+import { holdsTime, needsTime } from "./calendar-rules";
 import { type DatabaseCalendarRoom, useCalendarScope } from "./calendar-scope";
 import type { CalendarEntry } from "./calendar-time";
 import { clockTime } from "./calendar-words";
@@ -43,15 +45,31 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
  * where a status stands or a dot. A symbol says more than a hue alone, and a view marked by a
  * select whose options carry symbols reads by them.
  */
-export function EntryMark({ item, option }: { item: DatabaseItem; option?: DatabaseOption }) {
+export function EntryMark({
+  item,
+  option,
+  small = false,
+}: {
+  item: DatabaseItem;
+  option?: DatabaseOption;
+  /** 12px in place of 14: under a day's number in a phone's month. */
+  small?: boolean;
+}) {
   if (option?.src) {
-    return <OptionSymbol option={option} size="mark" />;
+    return (
+      <OptionSymbol
+        option={option}
+        size="mark"
+        // What is drawn in the text's colour takes the icons' here: a shape, a fallback's icon.
+        className={cn("text-(--option-mark,var(--option))", small && "size-3 *:size-3")}
+      />
+    );
   }
   if (option?.icon) {
     return (
       <Icon
         icon={option.icon}
-        size={14}
+        size={small ? 12 : 14}
         data-slot="database-view-calendar-mark"
         className="shrink-0 text-(--option-mark,var(--option))"
       />
@@ -62,7 +80,10 @@ export function EntryMark({ item, option }: { item: DatabaseItem; option?: Datab
       <span
         aria-hidden
         data-slot="database-view-calendar-mark"
-        className="flex size-3.5 shrink-0 items-center justify-center text-(--option-mark,var(--option)) [&>svg]:size-3.5"
+        className={cn(
+          "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
+          small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
+        )}
       >
         {item.icon}
       </span>
@@ -150,15 +171,15 @@ export type CalendarEntryItemProps = {
  * One record on its day: chosen as a row is (a click, Cmd, Shift, the arrows), opened with
  * Enter or a double click, renamed in place (F2), moved to another day with Alt and the arrows
  * or by carrying it there, and with a menu of its own. „Verschieben auf …“ in that menu opens
- * its date beside it.
+ * its date beside it. A record with an address (`href`) is a link over its whole face, whose
+ * plain press stays the entry's.
  */
 export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemProps) {
   const { item, time } = entry;
   const scope = useCalendarScope();
   const { selection, calendar } = scope;
-  const { editing, setEditing, commit, can } = useDatabaseView(PART);
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const { editing, setEditing, commit, can, open } = useDatabaseView(PART);
+  const words = useRecordWords();
   const option = useMarkOption(item);
   const own = selection.itemProps(item.id);
   const chosen = selection.isSelected(item.id);
@@ -166,8 +187,13 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const renaming = editing === item.id;
   const rename = () => setEditing(item.id);
   const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
+  // The page's own face draws neither the title's element nor „Ungelesen“, which the name points
+  // at: the entry is then named by the words of that face.
+  const named = scope.renderEntry ? { "data-unread": nameProps["data-unread"] } : nameProps;
   const anchor = useRef<HTMLElement | null>(null);
+  const link = useRef<HTMLAnchorElement>(null);
   const dating = scope.dating === item.id;
+  const moves = scope.moves(item);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -179,6 +205,16 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
       if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.startsWith("Arrow")) {
         event.preventDefault();
         scope.moveByKey(entry, event.key, room);
+        return;
+      }
+      // The focus stands on the entry and not on its link: Enter is handed on where it is the
+      // link's, with the keys held, so Cmd and Enter open a new tab.
+      if (event.key === "Enter" && link.current && !event.altKey && (withKey(event) || !open)) {
+        event.preventDefault();
+        const { ctrlKey, metaKey, shiftKey } = event;
+        link.current.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey, metaKey, shiftKey }),
+        );
         return;
       }
     }
@@ -215,9 +251,10 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
     </>
   );
 
+  const face = <EntryFace item={item} time={time} room={room} title={title} />;
   const entries = (
     <ItemMenuEntries id={item.id} onRename={rename}>
-      {calendar.moves ? (
+      {moves ? (
         <MenuItem icon={Calendar03Icon} onClick={() => scope.setDating(item.id)}>
           {words.calendar.moveOn}
         </MenuItem>
@@ -235,6 +272,14 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
             own.ref(node);
           }}
           onKeyDown={onKeyDown}
+          onContextMenu={(event) => {
+            // With Shift the browser's own menu of the link opens in place of the entry's (the
+            // keys' event is the entry's own, with Shift and F10 as well).
+            // Base UI also stops it from the document, which must not hear it then.
+            if (!event.shiftKey || !link.current?.contains(event.target as Node)) return;
+            event.preventBaseUIHandler();
+            event.stopPropagation();
+          }}
           onTouchStart={(event) => {
             // The carry's long press lifts the entry: Base UI's own long press would open the
             // menu beside it (see the board's card).
@@ -248,7 +293,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           data-room={room}
           data-selected={chosen ? "" : undefined}
           data-carried={scope.carried === item.id ? "" : undefined}
-          {...nameProps}
+          {...named}
           render={<div />}
           className={cn(
             "group/card relative flex min-w-0 cursor-default touch-manipulation items-stretch select-none [-webkit-touch-callout:none]",
@@ -267,12 +312,29 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           )}
         >
           <div role="gridcell" className="flex min-w-0 flex-1 items-stretch">
-            <EntryFace item={item} time={time} room={room} title={title} />
+            {item.href !== undefined && (!renaming || scope.renderEntry) ? (
+              <a
+                ref={link}
+                href={item.href}
+                data-slot="database-view-calendar-link"
+                // Where the page opens records, a plain press is the entry's (`useSelection`).
+                data-selection-link={open ? "" : undefined}
+                // The entry is carried, not its address; and it holds the grid's one stop.
+                draggable={false}
+                tabIndex={-1}
+                onFocus={() => anchor.current?.focus({ preventScroll: true })}
+                className="flex min-w-0 flex-1 cursor-default items-stretch"
+              >
+                {face}
+              </a>
+            ) : (
+              face
+            )}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>{entries}</ContextMenuContent>
       </ContextMenu>
-      {calendar.moves && (
+      {moves && (
         <Popover
           open={dating}
           onOpenChange={(open) => {
@@ -287,7 +349,9 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           >
             <DateSheet
               value={item.values[calendar.property.id]}
-              time={calendar.property.type === "date" && calendar.property.time === true}
+              time={holdsTime(calendar.property)}
+              timeRequired={needsTime(calendar.property)}
+              takes={scope.limited ? (at) => scope.movesTo(item, at) : undefined}
               save={(next) =>
                 commit({
                   type: "update",
@@ -310,10 +374,10 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
  * a title makes it.
  */
 export function CalendarDraft({ at, className }: { at: string; className?: string }) {
-  const { create, setDraft, draft, visible } = useDatabaseView(PART);
+  const { create, draft, visible } = useDatabaseView(PART);
+  const goOn = useNextDraft(null);
   const { calendar } = useCalendarScope();
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const byEnter = useRef(false);
   const made = useRef(false);
   const index = draft?.index ?? 0;
@@ -343,7 +407,7 @@ export function CalendarDraft({ at, className }: { at: string; className?: strin
           const next = byEnter.current && made.current;
           byEnter.current = false;
           made.current = false;
-          setDraft(next ? { section: CALENDAR_SECTION, index: index + 1, at } : null);
+          goOn(next ? { section: CALENDAR_SECTION, index: index + 1, at } : null);
         }}
         onRename={(title) => {
           const ids = visible.map((item) => item.id);

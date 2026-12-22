@@ -86,6 +86,14 @@ describe("dates", () => {
     }
   });
 
+  it("reads a time written without a zone in the time zone it is given", () => {
+    for (const timeZone of ["America/Los_Angeles", "UTC", "Pacific/Kiritimati"]) {
+      expect(formatDate("2026-11-30T14:05", { timeZone, withTime: true })).toBe(
+        "30. Nov. 2026, 14:05",
+      );
+    }
+  });
+
   it("writes a moment as the day it falls on in the time zone it is given", () => {
     // 23:30 in UTC is half past midnight in Berlin and the afternoon in Los Angeles.
     const late = Date.UTC(2026, 10, 30, 23, 30);
@@ -155,6 +163,15 @@ describe("relative time", () => {
     expect(
       formatRelativeTime(Date.UTC(2026, 2, 28, 21), { now: Date.UTC(2026, 2, 29, 10), ...berlin }),
     ).toBe("gestern");
+  });
+
+  it("takes a day of the calendar as that day in the time zone it is given", () => {
+    for (const timeZone of ["America/Los_Angeles", "UTC", "Pacific/Kiritimati"]) {
+      const options = { now: "2026-11-30T12:00", timeZone };
+      expect(formatRelativeTime("2026-11-29", options)).toBe("gestern");
+      expect(formatRelativeTime("2026-12-01", options)).toBe("morgen");
+      expect(formatRelativeTime("2026-11-20", options)).toBe("20. Nov.");
+    }
   });
 
   it("counts the days in the time zone it is given", () => {

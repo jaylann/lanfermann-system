@@ -240,7 +240,7 @@ export const Keyboard: Story = {
       await userEvent.click(submit);
       // One line: the empty field's line has gone once its leaving ends.
       await waitFor(() => expect(canvas.getAllByText(message)).toHaveLength(1));
-      await expect(canvas.getByText(message)).toBeVisible();
+      await waitFor(() => expect(canvas.getByText(message)).toBeVisible());
       await expect(input).toHaveAttribute("aria-invalid", "true");
     });
 

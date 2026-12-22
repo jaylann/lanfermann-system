@@ -310,12 +310,12 @@ export const WithTiles: Story = {
   ),
 };
 
-/** The same closed, in the two sizes it is made for, with a symbol and with a logo. */
+/** The same closed, in every size, with a symbol and with a logo: no edge or shadow is cut. */
 export const WithTilesClosed: Story = {
-  parameters: { visual: { viewport: { width: 380, height: 240 }, clip: undefined } },
+  parameters: { visual: { viewport: { width: 380, height: 320 }, clip: undefined } },
   render: () => (
     <div className="flex flex-col items-start gap-4">
-      {(["md", "lg"] as const).map((size) => (
+      {(["sm", "md", "lg"] as const).map((size) => (
         <div key={size} className="flex flex-col items-start gap-2">
           {["bilder", "stimmwerk"].map((value) => (
             <Select key={value} items={SERVICES} defaultValue={value} marks="tile">
@@ -376,6 +376,102 @@ export const TilesKeepRowHeight: Story = {
     const logo = rows[3]?.querySelector("[data-logo]")?.getBoundingClientRect();
     await expect([logo?.width, logo?.height]).toEqual([12, 12]);
     await userEvent.keyboard("{Escape}");
+    // Gone before the accessibility check looks: a list that is closing has lost its name.
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  },
+};
+
+/** „Alle“ with a tile for each kind, then one each, with how many costs they had. */
+const TILED: readonly SelectOption[] = [
+  {
+    value: "alle",
+    label: "Alle Dienste",
+    mark: [
+      <OwnTile key="bilder" icon={Image01Icon} />,
+      <LogoTile key="stimmwerk" provider="stimmwerk" />,
+    ],
+    detail: "14",
+  },
+  { value: "bilder", label: "Bilder", mark: <OwnTile icon={Image01Icon} />, detail: "12" },
+  {
+    value: "stimmwerk",
+    label: "Stimmwerk",
+    mark: <LogoTile provider="stimmwerk" />,
+    detail: "2",
+  },
+];
+
+/**
+ * `details="list"`: the counts help to choose and stay in the list. The trigger shows the
+ * chosen option's own tile and starts its label right after it, though „Alle Dienste“ has two.
+ */
+export const DetailInList: Story = {
+  parameters: { visual: { viewport: { width: 380, height: 220 }, clip: "viewport" } },
+  render: () => (
+    <Select
+      items={TILED}
+      defaultValue="bilder"
+      defaultOpen
+      modal={false}
+      marks="tile"
+      details="list"
+    >
+      <SelectTrigger aria-label="Dienst" className="w-60" />
+      <SelectContent />
+    </Select>
+  ),
+};
+
+/**
+ * As a test, in every size: the box that cuts a long value leaves a tile its edge and shadow,
+ * the label starts 8px after the chosen option's own tiles, the trigger is no taller for them,
+ * and a detail meant for the list shows there and not in the trigger.
+ */
+export const TilesInTrigger: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-3">
+      {(["sm", "md", "lg"] as const).map((size) => (
+        <Select key={size} items={TILED} defaultValue="alle" marks="tile" details="list">
+          <SelectTrigger size={size} aria-label={`Dienst ${size}`} className="w-60" />
+          <SelectContent />
+        </Select>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const heights = { sm: "--control-sm", md: "--control-md", lg: "--control-lg" };
+    for (const [size, height] of Object.entries(heights)) {
+      const trigger = canvas.getByRole("combobox", { name: `Dienst ${size}` });
+      for (const [name, wide] of [
+        ["Bilder", 22],
+        ["Alle Dienste", 48],
+      ] as const) {
+        await userEvent.click(trigger);
+        const row = await screen.findByRole("option", { name: new RegExp(name) });
+        await expect(row.querySelector('[data-slot="select-item-detail"]')).not.toBeNull();
+        await userEvent.click(row);
+        await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+        await expect(trigger).toHaveTextContent(name);
+        await expect(trigger.querySelector('[data-slot="select-value-detail"]')).toBeNull();
+
+        const value = trigger.querySelector('[data-slot="select-value"]')?.getBoundingClientRect();
+        const pictures = trigger.querySelector<HTMLElement>('[data-slot="select-value-pictures"]');
+        const label = pictures?.nextElementSibling?.getBoundingClientRect();
+        if (!value || !pictures || !label) throw new Error("the trigger shows no tile");
+        const box = pictures.getBoundingClientRect();
+        await expect(label.left - box.left).toBeCloseTo(wide + 8, 0);
+        for (const tile of pictures.querySelectorAll('[data-slot="icon-tile"]')) {
+          const face = tile.getBoundingClientRect();
+          // The edge is 1px outside the face, the shadow 2px below it.
+          await expect(face.left - value.left).toBeGreaterThanOrEqual(3);
+          await expect(face.top - value.top).toBeGreaterThanOrEqual(3);
+          await expect(value.bottom - face.bottom).toBeGreaterThanOrEqual(3);
+        }
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const least = Number.parseFloat(getComputedStyle(trigger).getPropertyValue(height)) * rem;
+        await expect(trigger.offsetHeight).toBeCloseTo(least, 0);
+      }
+    }
   },
 };
 

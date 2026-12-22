@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -109,6 +109,69 @@ export const Keyboard: Story = {
       await userEvent.click(answer("Entfernen, Links behalten"));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await expect(canvas.getByRole("status")).toHaveTextContent(words.answered.secondary);
+    });
+  },
+};
+
+/**
+ * Two images with a key each: an image goes with either way on, and its key with it, so the page
+ * says where the focus goes. To the image that is left, and back to the key where nothing went.
+ */
+function ImagesGo() {
+  const [images, setImages] = useState(["Werkstatt.jpg", "Treppe Eiche.jpg"]);
+  const [asked, setAsked] = useState<string>();
+  const list = useRef<HTMLUListElement>(null);
+  return (
+    <div className="mx-auto min-h-[480px] max-w-md p-8">
+      <ul ref={list} aria-label="Bilder" className="flex flex-col">
+        {images.map((image) => (
+          <li
+            key={image}
+            className="flex items-center justify-between gap-4 border-b border-hairline py-2 text-control text-fg"
+          >
+            {image}
+            <Button size="sm" aria-label={`${image} entfernen`} onClick={() => setAsked(image)}>
+              Entfernen
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <ChoiceDialog
+        open={asked !== undefined}
+        title="Bild vom CDN nehmen?"
+        description="Zwei Kurzlinks führen zu diesem Bild."
+        primary="Links archivieren und entfernen"
+        secondary="Entfernen, Links behalten"
+        onAnswer={(answer) => {
+          if (answer) setImages((all) => all.filter((image) => image !== asked));
+          setAsked(undefined);
+        }}
+        finalFocus={() => (images.length === 2 ? true : list.current?.querySelector("button"))}
+      />
+    </div>
+  );
+}
+
+/** Where the focus goes when the key that asked goes with the answer, as a test. */
+export const KeyGoes: Story = {
+  render: () => <ImagesGo />,
+  play: async ({ canvas, userEvent, step }) => {
+    const key = (image: string) => canvas.getByRole("button", { name: `${image} entfernen` });
+    const answer = async (name: string) => {
+      await userEvent.click(key("Werkstatt.jpg"));
+      const dialog = await screen.findByRole("alertdialog", { name: "Bild vom CDN nehmen?" });
+      await userEvent.click(within(dialog).getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    };
+
+    await step("cancelled, the key that asked has it again", async () => {
+      await answer("Abbrechen");
+      await waitFor(() => expect(key("Werkstatt.jpg")).toHaveFocus());
+    });
+
+    await step("gone, the image that is left has it", async () => {
+      await answer("Entfernen, Links behalten");
+      await waitFor(() => expect(key("Treppe Eiche.jpg")).toHaveFocus());
     });
   },
 };

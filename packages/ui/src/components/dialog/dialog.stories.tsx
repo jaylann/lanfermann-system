@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -11,6 +12,7 @@ import {
   DialogBody,
   DialogClose,
   DialogContent,
+  type DialogContentProps,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -111,6 +113,121 @@ function TermsDialog() {
 export const Scrolling: Story = {
   parameters: { visual: { viewport: { width: 720, height: 420 }, clip: "viewport" } },
   render: () => <TermsDialog />,
+};
+
+/** A form that brings its own keys: they are the last row of the body, not a foot of the dialog. */
+function FormDialog({ fields, ...props }: { fields: readonly string[] } & DialogContentProps) {
+  return (
+    <Dialog defaultOpen modal={false}>
+      <DialogContent {...props}>
+        <DialogHeader>
+          <DialogTitle>Betrieb bearbeiten.</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <form className="flex flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
+            {fields.map((label) => (
+              <Field key={label}>
+                <FieldLabel>{label}</FieldLabel>
+                <Input />
+              </Field>
+            ))}
+            <div className="flex justify-end gap-2">
+              <DialogClose render={<Button variant="quiet" />}>Abbrechen</DialogClose>
+              <Button type="submit" variant="primary">
+                Speichern
+              </Button>
+            </div>
+          </form>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const shortForm = ["Betrieb", "Ort"];
+const longForm = Array.from({ length: 24 }, (_, index) => `Ansprechperson ${index + 1}`);
+
+/** A form that fits, its keys in the body: they stand whole, on a touch screen as well. */
+export const FormInBody: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 480 }, clip: "viewport" } },
+  render: () => <FormDialog fields={shortForm} />,
+};
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: the 44px target of the
+ * last key reaches past the body, and a form that fits still fades nothing.
+ */
+export const TouchFormFits: Story = {
+  render: () => <FormDialog fields={shortForm} data-pointer="coarse" />,
+  play: async () => {
+    const save = await screen.findByRole("button", { name: "Speichern" });
+    const body = save.closest<HTMLElement>('[data-slot="dialog-body"]')!;
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    await waitFor(() => expect(body).toHaveAttribute("data-scroll-live"));
+    await expect(body).not.toHaveAttribute("data-overflow");
+    await expect(getComputedStyle(body).maskImage).toBe("none");
+  },
+};
+
+/** The same with a form longer than the window, as a test: the edge with more behind it fades. */
+export const TouchFormScrolls: Story = {
+  render: () => <FormDialog fields={longForm} data-pointer="coarse" />,
+  play: async () => {
+    const save = await screen.findByRole("button", { name: "Speichern" });
+    const body = save.closest<HTMLElement>('[data-slot="dialog-body"]')!;
+    await waitFor(() => expect(body).toHaveAttribute("data-overflow", "end"));
+    await expect(getComputedStyle(body).maskImage).toContain("linear-gradient");
+    body.scrollTop = body.scrollHeight;
+    await waitFor(() => expect(body).toHaveAttribute("data-overflow", "start"));
+  },
+};
+
+/** A body of a set height, filled by a form whose list of contacts loads later. */
+function ContactsDialog() {
+  const [contacts, setContacts] = useState<readonly string[]>([]);
+  return (
+    <Dialog defaultOpen modal={false}>
+      <DialogContent data-pointer="coarse">
+        <DialogHeader>
+          <DialogTitle>Ansprechperson wählen.</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="h-72">
+          <form className="flex h-full flex-col" onSubmit={(event) => event.preventDefault()}>
+            <ul className="grow">
+              {contacts.map((contact) => (
+                <li key={contact} className="py-2">
+                  {contact}
+                </li>
+              ))}
+            </ul>
+            <Button size="sm" className="shrink-0 self-end" onClick={() => setContacts(longForm)}>
+              Alle laden
+            </Button>
+          </form>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * On a touch screen, as a test: the list grows inside a form that keeps its height, which the
+ * body is not told of. It can be scrolled to all the same, and the first scroll brings the fade.
+ */
+export const TouchListLoads: Story = {
+  render: () => <ContactsDialog />,
+  play: async ({ userEvent }) => {
+    const load = await screen.findByRole("button", { name: "Alle laden" });
+    const body = load.closest<HTMLElement>('[data-slot="dialog-body"]')!;
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight + 1);
+    await expect(body).not.toHaveAttribute("data-overflow");
+    await userEvent.click(load);
+    await waitFor(() => expect(body.scrollHeight).toBeGreaterThan(body.clientHeight + 200));
+    body.scrollTop = 40;
+    await waitFor(() => expect(body).toHaveAttribute("data-overflow", "start end"));
+    body.scrollTop = body.scrollHeight;
+    await waitFor(() => expect(body).toHaveAttribute("data-overflow", "start"));
+  },
 };
 
 /**

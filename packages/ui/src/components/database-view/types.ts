@@ -57,6 +57,22 @@ export type DatabaseOption = {
    * of a property a symbol of either kind, or none.
    */
   src?: string;
+  /**
+   * The same picture for a dark ground, where `src` would vanish or glare (a black mark's white
+   * version): shown in place of `src` in dark mode and on Ink and Indigo. Without it `src` shows
+   * on every ground.
+   */
+  srcDark?: string;
+  /**
+   * `mono`: the picture is one colour on nothing (a black mark, see-through around it), and only
+   * its shape is used, drawn in the colour of the option's word as an `icon` is. So one file
+   * serves every ground, and `srcDark` is not read. The browser loads such a picture as a mask,
+   * which it allows from the page's own host, from a data address, and from a host that permits
+   * it (CORS); from any other it counts as one that does not load. A mask goes by the page's
+   * referrer policy, so another host may learn which site asked. Without `srcTone` the picture
+   * keeps its own colours.
+   */
+  srcTone?: "mono";
 };
 
 /** Someone a person property can name. */
@@ -84,6 +100,53 @@ type PropertyBase = {
    * the details leave it out while it is empty.
    */
   readOnly?: boolean;
+  /**
+   * What its values count or mean, where its name alone does not say so: „Letzte 30 Tage“. A few
+   * words in sentence case, no full stop. A table says it over the column's name while a pointer
+   * rests on the name or the keyboard's focus is on it, and in the column's menu; the details
+   * write it under the value, where a touch screen finds it as well. Assistive tech hears it
+   * after the column's name.
+   */
+  hint?: string;
+  /**
+   * The least its column takes in a table, in px, where its values need more than their type
+   * keeps by itself: a note that must be read, not guessed. It only raises that least. In a
+   * table whose columns leave (`narrow="hide"`) it counts too: this column and the ones after it
+   * leave sooner rather than get narrower. A width a reader sets (`widths`) goes before it. The
+   * other layouts, a list as well, do not read it.
+   */
+  minWidth?: number;
+};
+
+/** A property whose values can say more than their cell holds: a number, a text or a date. */
+type PropertyWithDetails = PropertyBase & {
+  /**
+   * More about one record's value than its cell can say: what a sum is made of, where a figure
+   * comes from. Called with the record; `null` where it has none (from the function itself: a
+   * component that draws nothing leaves an empty sheet). A value that has some stands
+   * over a dotted line. A pointer that rests on it opens them in a sheet under the value, the
+   * keyboard's focus on the record opens those of all its values in sight together, each under
+   * its property's name, and `DatabaseViewDetails` writes them under the value, where a touch
+   * screen finds them as well.
+   *
+   * A few short lines to read, nothing to press: the pointer goes through the sheet. In the plain
+   * weight and the body's colour, the values in tabular figures. It is called for every value
+   * drawn: keep it quick, and use no hooks in it.
+   *
+   * ```tsx
+   * details: ({ id }) => (
+   *   <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-fg-body">
+   *     {partsOf(id).map(({ name, sum }) => (
+   *       <div key={name} className="contents">
+   *         <dt>{name}</dt>
+   *         <dd className="text-right tabular-nums">{sum}</dd>
+   *       </div>
+   *     ))}
+   *   </dl>
+   * )
+   * ```
+   */
+  details?: (item: DatabaseItem) => ReactNode;
 };
 
 /** A property whose values are options: one (`status`, `select`) or several (`multiSelect`). */
@@ -100,7 +163,7 @@ export type DatabasePersonProperty = PropertyBase & {
   multiple?: boolean;
 };
 
-export type DatabaseDateProperty = PropertyBase & {
+export type DatabaseDateProperty = PropertyWithDetails & {
   type: "date";
   /**
    * Its values may carry a time of day (`"2026-12-04T09:30"`, the wall clock, no zone): an
@@ -108,14 +171,24 @@ export type DatabaseDateProperty = PropertyBase & {
    * view's week and day put the record at its hour. A value without a time stays a day.
    */
   time?: boolean;
+  /**
+   * Every value has its time (a post goes out at a minute, never on a day alone). Read only with
+   * `time`. What has a time then keeps one: the date sheet offers no „Ganztägig“ and no
+   * „Entfernen“ and holds a day picked until its time is there, and a calendar carries nothing
+   * with a time into the strip of days alone, nor makes a record there. A time is asked for only
+   * where the record has one now: a new record on a month's day starts with the day alone (give
+   * it its time in `onCreate`), and one on a day alone still moves from day to day.
+   */
+  timeRequired?: boolean;
 };
 
 /** Free text, or an address (`url`), which is shown as a link. */
-export type DatabaseTextProperty = PropertyBase & { type: "text" | "url" };
+export type DatabaseTextProperty =
+  (PropertyWithDetails & { type: "text" }) | (PropertyBase & { type: "url" });
 
 export type DatabaseCheckboxProperty = PropertyBase & { type: "checkbox" };
 
-export type DatabaseNumberProperty = PropertyBase & {
+export type DatabaseNumberProperty = PropertyWithDetails & {
   type: "number";
   /**
    * `plain` (the default), `money` (with `currency`, euros by default), `percent` (0.25 is
@@ -164,7 +237,8 @@ export type DatabaseNumberChange = {
   good?: "up" | "down" | "none";
   /**
    * What the number is held against, in a few words in sentence case: „Gegenüber den 30 Tagen
-   * davor“. Said once, in the column's menu and in the details, never in every cell.
+   * davor“. Said once, with the property's `hint` (over the column's name, in its menu, in the
+   * details), never in every cell.
    */
   context?: string;
 };
@@ -206,6 +280,17 @@ export type DatabaseItem = {
   titleLang?: string;
   /** A symbol before the title (a 16px `Icon`, an emoji). */
   icon?: ReactNode;
+  /**
+   * The address of its own page (`/termine/t12`). Its entry in a calendar is then a link, and so
+   * is „Öffnen“ in its menu: a middle click or a click with Cmd, Ctrl or Shift goes to the
+   * browser (a new tab, a new window), and Shift with the right click brings the browser's own
+   * menu. A plain click, a tap and Enter do what they do without it (`onOpen`, `openOn`); where
+   * the page gives no `onOpen` they follow the link. The entry is still carried by the mouse and
+   * by a long press. Several entries are then chosen with the keyboard (Space, Shift and the
+   * arrows), since the clicks that chose them are the link's. Read by a calendar and the menus;
+   * a row's or a card's face is no link.
+   */
+  href?: string;
   /** Its values by property id. */
   values: Readonly<Record<string, DatabaseValue>>;
   /**
@@ -294,22 +379,49 @@ export type DatabaseCalendarConfig = {
 export type DatabaseRecordAbility = boolean | ((item: DatabaseItem) => boolean);
 
 /**
+ * An ability over the groups of a view: `true` or `false` for all of them, or a test that answers
+ * per group, by its property and its value (`null` for the group of the empty ones), for records
+ * that begin in one state only: a run is started under „Wartet“, never under „Fehlgeschlagen“.
+ * It is asked with `null` where a record is started in no group: in a view that is not grouped,
+ * and on a day of a calendar. A view may be grouped by any property people choose, so let the
+ * test say what holds for the others too:
+ * `(group) => group?.property !== "status" || group.value === "wartet"`. Keep it quick and pure;
+ * one written inline redraws the view with every render of the page, as a
+ * `DatabaseRecordAbility` does.
+ */
+export type DatabaseGroupAbility = boolean | ((group: DatabaseGroup | null) => boolean);
+
+/**
  * What people may do with the records beside changing their values, each allowed unless set to
  * `false`: for records that come from elsewhere (bug reports an app sends, orders a shop takes),
  * whose titles are someone else's words and which are made and erased elsewhere. `rename`,
- * `duplicate` and `delete` may also be a test per record (`DatabaseRecordAbility`): a record it
+ * `duplicate`, `delete` and `move` may also be a test per record (`DatabaseRecordAbility`): a record it
  * refuses is not offered the action, and of several chosen records only those it takes are acted
- * on.
+ * on. `create` may be a test per group (`DatabaseGroupAbility`).
  */
 export type DatabaseViewAbilities = {
-  /** „Neu“ in the toolbar, at a group's foot and in the empty view. */
-  create?: boolean;
+  /**
+   * „Neu“ in the toolbar, at a group's head and foot, in the empty view and on a calendar's
+   * days. As a test per group it stands only in the groups the test takes; the toolbar's and the
+   * empty view's start in the first of those, and are left out while there is none.
+   * Where the test takes only the records without a value, a board shows their column though it
+   * is empty.
+   */
+  create?: DatabaseGroupAbility;
   /** F2, „Umbenennen“ in a record's menu, and a press on the title in the details. */
   rename?: DatabaseRecordAbility;
   /** „Duplizieren“ in a record's menu. */
   duplicate?: DatabaseRecordAbility;
   /** „Löschen“ in a record's menu and in the bar of what is chosen. */
   delete?: DatabaseRecordAbility;
+  /**
+   * Moving a record to another day or time of a calendar: by carrying it, with Alt and the
+   * arrows, from „Verschieben auf …“ in its menu. A record a test refuses (a post that is out)
+   * offers none of the three. Where a record that may move can go is `calendarAllows`. A date
+   * the page writes itself is `readOnly` on its property. Read by a calendar alone: on a board a
+   * card still goes to another column, unless the property is `readOnly`.
+   */
+  move?: DatabaseRecordAbility;
   /**
    * Moving a record to another place in its own group, by hand or with Alt and the arrows. Off,
    * a record moves only into another group, and the records keep the page's order or the view's
@@ -360,7 +472,12 @@ export type DatabaseViewConfig = {
    * person. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
-  /** The properties a row or a card shows, in order. All but `groupBy` when not given. */
+  /**
+   * The properties a row or a card shows, in order. All but `groupBy` when not given. An id that
+   * names none of the page's properties draws nothing and keeps its place through every change,
+   * so a property that is left out for a while (its source did not answer) comes back where it
+   * stood.
+   */
   shown?: readonly string[];
   /** `null` or missing: the records' own order, which dragging changes. */
   sort?: DatabaseSort | null;
@@ -371,9 +488,10 @@ export type DatabaseViewConfig = {
    * The widths of a table's columns someone has set, in px, by property id (`title` for the
    * title's column). A column without one keeps its automatic width. Written when a column's
    * edge is let go, so a page that keeps its views (`onViewsChange`) keeps the widths with them.
-   * A width is the most its column takes: where the table has less room the column is narrower,
-   * since a table never scrolls sideways. Read only by the `table` layout; a width below its
-   * type's minimum or above the maximum is drawn at that bound.
+   * A width is the most its column takes: where the table has less room the column is narrower.
+   * A table that scrolls sideways (`narrow`) takes it as it is, the title's up to 45% of a narrow
+   * table. Read only by the `table` layout; a width below its type's minimum or above the
+   * maximum is drawn at that bound.
    */
   widths?: Readonly<Record<string, number>>;
   /**

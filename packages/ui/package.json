@@ -72,6 +72,7 @@
     "visual:check": "node scripts/visual/docker.ts check",
     "visual:baseline": "node scripts/visual/docker.ts baseline",
     "gen:motion": "node scripts/generate-motion-css.ts",
+    "gen:database-columns": "node scripts/generate-database-columns-css.ts",
     "gen:slides-catalog": "node scripts/generate-slides-catalog.ts",
     "brand:check": "node scripts/brand/check-copy.ts",
     "brand:grade": "node scripts/brand/grade-skill.ts",

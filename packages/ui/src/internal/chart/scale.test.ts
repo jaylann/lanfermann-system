@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { bands, extent, linesFor, MAX_LINES, nearest, niceStep, share, valueAxis } from "./scale";
+import {
+  bands,
+  extent,
+  linesFor,
+  MAX_LINES,
+  nearest,
+  niceStep,
+  rankAxis,
+  share,
+  valueAxis,
+} from "./scale";
 
 describe("the extent of values", () => {
   it("skips gaps", () => {
@@ -183,6 +193,56 @@ describe("a value axis at the caller's step", () => {
     expect(valueAxis([1e300, 2e300], { zero: false, step: 1e-300 })).toEqual(
       valueAxis([1e300, 2e300], { zero: false }),
     );
+  });
+});
+
+describe("an axis of ranks", () => {
+  it.each([
+    [1, [1, 2]],
+    [3, [1, 2, 3]],
+    [5, [1, 2, 3, 4, 5]],
+    [6, [1, 3, 5, 7]],
+    [9, [1, 3, 5, 7, 9]],
+    [10, [1, 5, 10]],
+    [14.2, [1, 5, 10, 15]],
+    [38, [1, 10, 20, 30, 40]],
+    [97, [1, 25, 50, 75, 100]],
+  ])("starts at 1 and stands on whole places down to a worst of %s", (worst, ticks) => {
+    const axis = rankAxis([Math.min(2, worst), worst]);
+    expect(axis.ticks).toEqual(ticks);
+    // From its foot to its head: the first place is on top.
+    expect(axis.domain).toEqual([ticks.at(-1), 1]);
+    expect(share(1, axis.domain)).toBe(1);
+    expect(share(ticks.at(-1)!, axis.domain)).toBeCloseTo(0, 10);
+  });
+
+  it("may float, but never above the first place", () => {
+    expect(rankAxis([48, 61], { zero: false }).ticks).toEqual([45, 50, 55, 60, 65]);
+    expect(rankAxis([2, 14], { zero: false }).ticks).toEqual([1, 5, 10, 15]);
+    expect(rankAxis([7, 7], { zero: false }).ticks).toEqual([6, 7, 8]);
+    expect(rankAxis([1, 1], { zero: false }).ticks).toEqual([1, 2]);
+  });
+
+  it("takes the caller's step: a small one counted from 1, a larger one on its multiples", () => {
+    expect(rankAxis([1, 7], { step: 2 }).ticks).toEqual([1, 3, 5, 7]);
+    expect(rankAxis([1, 9], { step: 3 }).ticks).toEqual([1, 4, 7, 10]);
+    expect(rankAxis([1, 12], { step: 5 }).ticks).toEqual([1, 5, 10, 15]);
+    expect(rankAxis([1, 12], { step: 20 }).ticks).toEqual([1, 20]);
+    expect(rankAxis([1, 2], { step: 0.5 }).ticks).toEqual([1, 1.5, 2]);
+  });
+
+  it("ignores a caller's step that marks nothing, or more lines than fit", () => {
+    for (const step of [0, -2, Number.NaN, Infinity, 1e-320, 0.01])
+      expect(rankAxis([1, 12], { step }).ticks).toEqual([1, 5, 10, 15]);
+    expect(rankAxis([1, 9], { step: 2, maxLines: 5 }).ticks).toHaveLength(5);
+    expect(rankAxis([1, 12], { step: 2, maxLines: 5 }).ticks).toEqual([1, 5, 10, 15]);
+  });
+
+  it("encloses a value that is no rank, and stands without any", () => {
+    const { ticks } = rankAxis([-3, 8]);
+    expect(ticks[0]).toBeLessThanOrEqual(-3);
+    expect(ticks.at(-1)).toBeGreaterThanOrEqual(8);
+    expect(rankAxis(undefined)).toEqual({ domain: [2, 1], ticks: [1, 2] });
   });
 });
 

@@ -8,7 +8,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -335,7 +335,7 @@ export const BadHeavy: Story = {
   ),
 };
 
-/** On a phone: the callouts keep to the line, and a line breaks before one, never inside it. */
+/** On a phone: a short callout keeps to the line, and a line breaks before one, never inside it. */
 export const Phone: Story = {
   args: { title: "Was funktioniert" },
   parameters: { visual: { viewport: { width: 390, height: 900 } } },
@@ -415,6 +415,431 @@ export const Keyboard: Story = {
       await expect(figure).toHaveFocus();
     });
   },
+};
+
+const good = { color: "success", label: "Gut", mark: { icon: Layers01Icon } } as const;
+const weak = { color: "danger", label: "Schwach", mark: { icon: TextFontIcon } } as const;
+
+/** Callouts a model wrote longer than one should be, between short ones. */
+const WORDY: WrittenPart[][] = [
+  [
+    "In den letzten vier Wochen liefen ",
+    {
+      text: "Karussells mit fünf bis sieben Bildern und klarem Auftakt",
+      ...good,
+      detail: typical,
+    },
+    " am besten: Sie erreichten ",
+    {
+      text: "1,75× üblich",
+      mark: { trend: "up" },
+      color: "success",
+      numeric: true,
+      detail: typical,
+    },
+    ". Dazu kommen ",
+    { text: "Kurze Videos vom Bau", mark: { image: thumbnail, shape: "square" }, color: 2 },
+    ", vor allem am ",
+    { text: "Dienstag, 8 Uhr", mark: { icon: Clock01Icon }, color: "success", label: "Gut" },
+    ".",
+  ],
+  [
+    { text: "Ankündigungen ohne Bild, die nur auf die Website verweisen", ...weak },
+    ", ",
+    {
+      text: "Glückwünsche und Feiertagsgrüße, die auch jeder andere so schreibt",
+      ...weak,
+      mark: { icon: Tag01Icon },
+      onClick: () => {},
+    },
+    " blieben mit ",
+    {
+      text: "0,39× so vielen Kommentaren wie der mittlere Beitrag im Monat",
+      mark: { trend: "down" },
+      color: "danger",
+      numeric: true,
+      detail: typical,
+    },
+    " deutlich zurück.",
+  ],
+  [
+    "Behalte ",
+    {
+      text: "Beiträge, die mit einer Frage beginnen und auf eine Zahl aus einem eigenen Projekt hinauslaufen, die sonst niemand nennt",
+      color: "accent",
+      detail: typical,
+    },
+    " bei. Der stärkste kam von ",
+    { text: "Mara Lindqvist", mark: { image: avatar }, href: "#beitrag" },
+    ".",
+  ],
+];
+
+/**
+ * Callouts of more than 24 characters on a phone: each runs on over the lines with its sentence,
+ * its wash square where it goes on and round where it starts and ends.
+ */
+export const LongCallouts: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 390, height: 900 } } },
+  render: () => <Summary writeIn={false} paragraphs={WORDY} />,
+};
+
+/** The same on a wide screen: a callout that fits on a line may still break where the text does. */
+export const LongCalloutsWide: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 1100, height: 520 } } },
+  render: () => (
+    <Summary
+      writeIn={false}
+      paragraphs={[
+        [
+          "In den letzten vier Wochen liefen ",
+          { text: "Karussells mit fünf bis sieben Bildern", ...good, detail: typical },
+          " am besten, vor allem am ",
+          { text: "Dienstag, 8 Uhr", mark: { icon: Clock01Icon }, color: "success", label: "Gut" },
+          ". ",
+          { text: "Ankündigungen ohne eigenes Bild", ...weak },
+          " blieben mit ",
+          { text: "0,39× üblich", mark: { trend: "down" }, color: "danger", numeric: true },
+          " deutlich zurück.",
+        ],
+        ...WORDY.slice(1),
+      ]}
+    />
+  ),
+};
+
+const ONE_WORD: WrittenPart[] = [
+  "Ein Wort: ",
+  {
+    text: "Gebäudeenergiegesetzänderungsdurchführungsverordnungsentwurf",
+    mark: { icon: Tag01Icon },
+  },
+  ".",
+];
+
+/** Long first words that do not begin with a letter: they break as any other. */
+const OPENED: WrittenPart[] = [
+  "Gut liefen ",
+  { text: "#DigitalisierungImMittelstand2026", mark: { icon: Tag01Icon } },
+  ", ",
+  { text: "„Digitalisierungsoffensive-Mittelstand“ und mehr", mark: { icon: Tag01Icon } },
+  " und ",
+  { text: "(beispiel.de/blog/2026/12/richtfest-halle)" },
+  ".",
+];
+
+/** Every mark before a callout that runs on, and one word longer than the line. */
+export const LongMarks: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 390, height: 760 } } },
+  render: () => (
+    <WrittenText
+      lang="de"
+      writeIn={false}
+      paragraphs={[
+        ["Ohne Zeichen: ", { text: "Beiträge am späten Nachmittag kurz vor den Feiertagen" }, "."],
+        [
+          "Symbol: ",
+          {
+            text: "Dienstag und Donnerstag zwischen acht und neun Uhr",
+            mark: { icon: Clock01Icon },
+            color: "info",
+          },
+          ".",
+        ],
+        [
+          "Rundes Bild: ",
+          {
+            text: "Mara Lindqvist, Bauleitung im Projekt am alten Hafen",
+            mark: { image: avatar },
+            color: "warning",
+          },
+          ".",
+        ],
+        [
+          "Eckiges Bild: ",
+          {
+            text: "Fünf Fehler bei der Bauabnahme und wie man sie vermeidet",
+            mark: { image: thumbnail, shape: "square" },
+            color: 3,
+          },
+          ".",
+        ],
+        [
+          "Pfeil: ",
+          {
+            text: "1,75× so viele Kommentare wie der mittlere Beitrag im Monat",
+            mark: { trend: "up" },
+            color: 4,
+            numeric: true,
+          },
+          ".",
+        ],
+        ONE_WORD,
+      ]}
+    />
+  ),
+};
+
+/** The detail of a callout over several lines hangs above all of them and covers none. */
+export const LongDetailOpen: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: { visual: { viewport: { width: 390, height: 420 } } },
+  render: () => (
+    <div className="flex w-full flex-col justify-end pt-24">
+      <Summary
+        writeIn={false}
+        paragraphs={[
+          [
+            "Im Dezember liefen ",
+            {
+              text: "Karussells mit fünf bis sieben Bildern und klarem Auftakt",
+              ...good,
+              detail: typical,
+              detailDefaultOpen: true,
+            },
+            " am besten.",
+          ],
+        ]}
+      />
+    </div>
+  ),
+};
+
+const partsOf = (root: HTMLElement, selector: string) => [
+  ...root.querySelectorAll<HTMLElement>(selector),
+];
+
+function Arriving() {
+  const [parts, setParts] = useState<WrittenPart[]>([
+    "Am besten lief es ",
+    { text: "Dienstag, 8 Uhr", detail: "Gerechnet aus 34 Beiträgen." },
+  ]);
+  return (
+    <div className="flex flex-col items-start gap-6 pt-24">
+      <WrittenText writeIn={false} paragraphs={[parts]} />
+      <Button onClick={() => setParts((old) => [...old, ", vor allem im November."])}>
+        Weiterschreiben
+      </Button>
+    </div>
+  );
+}
+
+/** Regression check (#453): a comma that arrives after its callout does not draw it anew. */
+export const TextArrives: Story = {
+  args: { title: "Was funktioniert" },
+  render: () => <Arriving />,
+  play: async ({ canvas }) => {
+    const callout = canvas.getByRole("button", { name: "Dienstag, 8 Uhr" });
+    callout.focus();
+    canvas.getByRole("button", { name: "Weiterschreiben" }).click();
+    await waitFor(() => expect(callout.closest("p")).toHaveTextContent(/November/));
+    await expect(callout).toBeInTheDocument();
+    await expect(callout).toHaveFocus();
+  },
+};
+
+/** Regression check (#453): a long callout never pushes its column sideways, however wide it is. */
+export const LongInAnyColumn: Story = {
+  args: { title: "Was funktioniert" },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <div data-testid="column" className="overflow-x-auto">
+        <WrittenText lang="de" writeIn={false} paragraphs={WORDY} />
+      </div>
+      <div data-testid="grid" className="grid w-60">
+        <WrittenText lang="de" writeIn={false} paragraphs={[ONE_WORD, OPENED]} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    // No gutter around the text: what hangs over its edge makes the column scroll.
+    const column = canvas.getByTestId("column");
+    const grid = canvas.getByTestId("grid");
+    const widths = Array.from({ length: 60 }, (_, n) => 230 + 7 * n);
+    const callouts = partsOf(column, '[data-slot="written-callout"]');
+    const tied = partsOf(column, '[data-slot="written-callout-tied"]:has(> [data-unit="word"])');
+    const sideways: number[] = [];
+    const loose: number[] = [];
+    const broken: number[] = [];
+    for (const width of widths) {
+      column.style.width = `${width}px`;
+      if (column.scrollWidth > column.clientWidth) sideways.push(width);
+      for (const pair of tied) {
+        const [callout, mark] = pair.children;
+        const end = [...(callout?.getClientRects() ?? [])].at(-1);
+        const point = mark?.getBoundingClientRect();
+        if (!end || !point || point.top > end.bottom) loose.push(width);
+      }
+      const line = 31;
+      if (width >= 280 && callouts.some((c) => !("run" in c.dataset) && c.offsetHeight > line)) {
+        broken.push(width);
+      }
+    }
+    await step("the column scrolls sideways at no width", async () => {
+      await expect(callouts.filter((callout) => "run" in callout.dataset)).toHaveLength(5);
+      await expect(sideways).toEqual([]);
+    });
+    await step(
+      "a word longer than the line does not widen a column that fits its text",
+      async () => {
+        for (const word of partsOf(grid, "[data-long]")) {
+          // As in a browser that does not know the syllables of the language.
+          word.style.hyphens = "manual";
+        }
+        await expect(grid.scrollWidth).toBe(grid.clientWidth);
+      },
+    );
+    await step("no comma or full stop begins a line", async () => {
+      await expect(tied.length).toBeGreaterThan(3);
+      await expect(loose).toEqual([]);
+    });
+    await step("a short callout stays whole", async () => {
+      await expect(broken).toEqual([]);
+    });
+    await step("the letters of a long one stand on whole pixels, level with the text", async () => {
+      for (const run of partsOf(canvasElement, '[data-slot="written-callout-run"]')) {
+        await expect(Number.parseFloat(getComputedStyle(run).paddingTop) % 1).toBe(0);
+      }
+    });
+  },
+};
+
+const filter = fn();
+
+/**
+ * What a long callout does: its detail opens over the line the pointer is on, over the first
+ * line by the keyboard, and stands still; one that acts is pressed like any button.
+ */
+export const LongKeyboard: Story = {
+  args: { title: "Was funktioniert" },
+  render: () => (
+    <div className="w-[22rem] pt-24">
+      <WrittenText
+        writeIn={false}
+        paragraphs={[
+          [
+            "Im Dezember liefen ",
+            {
+              text: "Karussells mit fünf bis sieben Bildern und klarem Auftakt",
+              ...good,
+              detail: "Üblich: 12",
+            },
+            " am besten.",
+          ],
+          [
+            "Nur diese zeigen: ",
+            { text: "Karussells mit fünf bis sieben Bildern", color: 4, onClick: filter },
+            ".",
+          ],
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    filter.mockClear();
+    const page = within(canvasElement.ownerDocument.body);
+    const callout = canvas.getByRole("button", { name: /^Gut: Karussells .* klarem Auftakt$/ });
+    const middle = ({ left, width }: DOMRect) => left + width / 2;
+    const pieces = () => [...callout.getClientRects()];
+    // Its positioner: the sheet itself still grows as it opens.
+    const sheet = () => {
+      const place = page.getByRole("dialog").closest('[data-slot="popover-positioner"]');
+      if (!place) throw new Error("the detail has no positioner");
+      return place.getBoundingClientRect();
+    };
+    const standsOver = async (piece: DOMRect | undefined) => {
+      if (!piece) throw new Error("the callout has no such line");
+      await waitFor(async () => {
+        await expect(page.getByRole("dialog")).toBeVisible();
+        // The window's edge may push it a few px.
+        await expect(Math.abs(middle(sheet()) - middle(piece))).toBeLessThan(10);
+      });
+      await expect(sheet().bottom).toBeLessThanOrEqual(callout.getBoundingClientRect().top);
+    };
+    const closed = () => waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
+
+    await step("Tab reaches it, Enter opens the detail over its first line", async () => {
+      const [start, end] = [pieces()[0], pieces().at(-1)];
+      if (!start || !end) throw new Error("the callout is not drawn");
+      await expect(middle(start) - middle(end)).toBeGreaterThan(40);
+      await userEvent.tab();
+      await expect(callout).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await standsOver(pieces()[0]);
+    });
+
+    await step("Escape closes it and the focus is back; Space opens it as well", async () => {
+      await userEvent.keyboard("{Escape}");
+      await closed();
+      await expect(callout).toHaveFocus();
+      await userEvent.keyboard(" ");
+      await standsOver(pieces()[0]);
+      await userEvent.keyboard("{Escape}");
+      await closed();
+    });
+
+    await step("one that only acts is pressed with Enter and with Space", async () => {
+      await userEvent.tab();
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard(" ");
+      await expect(filter).toHaveBeenCalledTimes(2);
+    });
+
+    // The pointer of Vitest's browser mode is Playwright's mouse; Storybook's page has none.
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { userEvent: mouse } = await import("vitest/browser");
+    const words = partsOf(callout, '[data-slot="written-callout-word"]');
+    const [first, last] = [words[0], words.at(-1)];
+    if (!first || !last) throw new Error("a long callout has words");
+
+    await step("the pointer on its last line opens the detail over that line", async () => {
+      await mouse.hover(last);
+      await standsOver(pieces().at(-1));
+    });
+
+    await step("it stands still while the pointer moves to the first line", async () => {
+      const { left, top } = sheet();
+      await mouse.hover(first);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await expect(sheet().left).toBeCloseTo(left, 0);
+      await expect(sheet().top).toBeCloseTo(top, 0);
+      await mouse.unhover(first);
+      await closed();
+    });
+  },
+};
+
+function ReplayLong() {
+  const [run, setRun] = useState(0);
+  return (
+    <div className="flex w-full flex-col items-start gap-4">
+      <Button
+        variant="secondary"
+        size="sm"
+        data-testid="again"
+        onClick={() => setRun((n) => n + 1)}
+      >
+        <Icon icon={RefreshIcon} size={14} />
+        Noch einmal schreiben
+      </Button>
+      <Summary key={run} paragraphs={WORDY.slice(0, 1)} />
+    </div>
+  );
+}
+
+/** A long callout written in: its words one after another, then the wash line after line. */
+export const LongWrittenIn: Story = {
+  args: { title: "Was funktioniert" },
+  parameters: {
+    visual: {
+      viewport: { width: 390, height: 480 },
+      motion: [{ name: "write", click: '[data-testid="again"]', frames: 10 }],
+    },
+  },
+  render: () => <ReplayLong />,
 };
 
 /** Being written: a run is going on, and the lines of the text to come are already there. */

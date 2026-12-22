@@ -106,7 +106,7 @@ const place =
  * 2px beside it, and two places must not take each other's taps.
  */
 const reach =
-  "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-11 pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']";
+  "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-(--touch-target-size,2.75rem) pointer-coarse:after:-translate-y-1/2 pointer-coarse:after:content-['']";
 
 /** A pattern with its numbers put in: `{page}` and `{pages}`. */
 function fill(pattern: string, page: number, pages: number) {

@@ -10,13 +10,14 @@ describe("holdsEntries", () => {
     expect(holdsEntries(null)).toBe(false);
     expect(holdsEntries(undefined)).toBe(false);
     expect(holdsEntries(false)).toBe(false);
+    expect(holdsEntries("")).toBe(false);
   });
 
   it("finds nothing in a fragment of nothing, also nested", () => {
     expect(holdsEntries(createElement(Fragment))).toBe(false);
     expect(holdsEntries(createElement(Fragment, null, false, null))).toBe(false);
     expect(holdsEntries(createElement(Fragment, null, createElement(Fragment)))).toBe(false);
-    expect(holdsEntries([null, false])).toBe(false);
+    expect(holdsEntries([null, false, ""])).toBe(false);
   });
 
   it("finds an entry alone, in a fragment, or in a list", () => {

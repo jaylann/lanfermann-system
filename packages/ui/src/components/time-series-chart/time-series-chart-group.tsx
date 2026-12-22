@@ -1,0 +1,616 @@
+"use client";
+
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  memo,
+  type MouseEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { sayParts } from "@/internal/chart/details";
+import {
+  type ChartGroup,
+  ChartGroupContext,
+  type GroupMember,
+  type GroupReading,
+  type GroupTime,
+  type KeyedMarker,
+  pointerFade,
+  type Scrub,
+} from "@/internal/chart/group";
+import {
+  aboveAlong,
+  coveredTo,
+  type Edges,
+  edgesAbove,
+  lane,
+  laneAt,
+  overlap,
+  type ReadoutPlot,
+  readoutPlot,
+} from "@/internal/chart/lane";
+import { markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
+import { Readout, untitledSize } from "@/internal/chart/readout";
+import { nearest } from "@/internal/chart/scale";
+import { sameMoments, shareTime } from "@/internal/chart/shared-time";
+import {
+  chartClock,
+  crossesYear,
+  pointLabel,
+  type TimeInterval,
+  timeTicks,
+} from "@/internal/chart/time";
+import { useSaid } from "@/internal/chart/use-details";
+import { useLive } from "@/internal/presence";
+import { useZone } from "@/internal/use-zone";
+import { cn } from "@/lib/cn";
+import { useLocale } from "@/locale/locale";
+
+import { DateRoom } from "./group-head";
+import { type ChartReading, GroupTable, rowsOf } from "./group-table";
+import { followOnlyLink } from "./marker-layer";
+import { TimeLabels } from "./time-labels";
+import type { TimeSeriesChartMarker } from "./time-series-chart";
+
+/** A moment the pointer, a finger or the keys are on in a group of charts (`onActiveChange`). */
+export type TimeSeriesChartGroupActive = {
+  /** Its place among the moments of all charts as they are when it is told, oldest first. */
+  index: number;
+  /** The moment, as the first chart that has it names it in its `x`. */
+  at: Date | string | number;
+  /** The markers on it: the caller's own objects, in the caller's order. */
+  markers: readonly TimeSeriesChartMarker[];
+};
+
+export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
+  /** What the charts show together, in a few words: the accessible name and the table's caption. */
+  label: string;
+  /**
+   * What happened when, once for all charts: the flags stand over the first one, the rules run
+   * through every one. The forms and the rules are those of a chart's own `markers`.
+   */
+  markers?: readonly TimeSeriesChartMarker[];
+  /** Told which linked marker a click or Enter chose, as a chart's own `onMarkerClick` is. */
+  onMarkerClick?: (marker: TimeSeriesChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
+  /** Told when the moment under the pointer or the keyboard changes, and `null` when it leaves. */
+  onActiveChange?: (active: TimeSeriesChartGroupActive | null) => void;
+  /**
+   * The time zone all its charts are read in, in the forms of a chart's own `timeZone`, which does
+   * not count beside it. Left out, it is the one the first chart that names one names.
+   */
+  timeZone?: string;
+  /** What one point stands for. Read from the chart with the closest points when left out. */
+  interval?: TimeInterval;
+  /** The language its dates and its charts are written in; the provider's when left out. */
+  locale?: string;
+  /** The height of each chart's plot in px, unless the chart names its own. */
+  height?: number;
+};
+
+/** What the sheet says of a day; one that has gone keeps its words and its place while it fades. */
+type Sheet = {
+  entry: number;
+  index: number;
+  /** It names the day as well: the column's head, which does, is out of sight or under it. */
+  dated: boolean;
+  shown: boolean;
+};
+
+/** The sheet's words over their day. While it fades they stay, also when the days are others by now. */
+const SheetWords = memo(
+  ({
+    x,
+    title,
+    markers,
+    place,
+  }: {
+    shown: boolean;
+    x: number;
+    title: string | undefined;
+    markers: readonly KeyedMarker[];
+    place: ReadoutPlot;
+  }) => (
+    <div className={cn(lane, "chart-follow")} style={laneAt(x)}>
+      <Readout
+        title={title}
+        notes={markers.map((marker) => ({
+          key: String(marker.key),
+          label: marker.label,
+          color: markerPaint(marker.tone).fill,
+          forced: markerInk(marker),
+        }))}
+        className="absolute top-0 right-0 chart-follow"
+        style={aboveAlong(x, place)}
+      />
+    </div>
+  ),
+  (_, next) => !next.shown,
+);
+SheetWords.displayName = "SheetWords";
+
+const NO_TIMES: readonly number[] = [];
+const NO_CLOCK = chartClock([]);
+
+/** How long before the last moment one may stand at rest because more charts have a value there. */
+const LOOK_BACK = 7 * 86_400_000;
+
+/** The order the charts stand in on the page, whatever the order they came in. */
+const byPlace = (a: GroupMember, b: GroupMember) =>
+  a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+
+/**
+ * The day a group shows while nobody reads one: the last on which every chart has a value and none
+ * is still being counted. Sources report at different speeds, so the last day of all is often one
+ * most charts lack.
+ */
+function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): number | undefined {
+  const asked = charts.filter((chart) => !chart.empty);
+  const counted = (index: number) =>
+    asked.every((chart) => chart.counting === undefined || times[index]! < chart.counting);
+  const last = times.length - 1;
+  if (last < 0 || charts.length === 0) return undefined;
+  for (let index = last; index >= 0 && times[last]! - times[index]! <= LOOK_BACK; index--)
+    if (counted(index) && asked.every((chart) => chart.has(index))) return index;
+  for (let index = last; index >= 0; index--) if (counted(index)) return index;
+  return last;
+}
+
+/**
+ * Several measures over the same days, below each other on one time axis: how often a website was
+ * shown and clicked, and how fast it was. Their units differ, so each is a slim `TimeSeriesChart`
+ * with a value axis of its own, never a second axis in one plot. The pointer, a finger or the keys
+ * on one stand on the same moment in all of them.
+ *
+ * ```tsx
+ * <TimeSeriesChartGroup label="Website im November" markers={events}>
+ *   <TimeSeriesChart label="Klicks" data={search} x="tag" series={clicks} />
+ *   <TimeSeriesChart label="Ladezeit" data={speed} x="tag" series={loadTime} />
+ * </TimeSeriesChartGroup>
+ * ```
+ *
+ * A column at the right is their one readout: the day at its head, each chart's `label` and value
+ * beside its line. While nobody reads a day it says the last one, looking back a week, that every
+ * chart has a value for and none still counts (`incomplete`; a chart of months has no say in it
+ * among days); else the last finished one. A moment a chart has no row for reads „Keine Daten“
+ * there, never as zero; so do the days between the points of a chart of weeks among charts of days,
+ * and a chart without any data, which keeps its place. The sheet over the plots says what happened
+ * on a day (`markers`), and names the day where the column's head is scrolled away or under the
+ * sheet.
+ *
+ * Sources need not write a day alike: a date, a time on it and midnight in Greenwich are the same
+ * day in the group's `timeZone`, and weeks are the same that begin within three days of each other.
+ * The day being read stays when another chart's data arrive. A caller that keeps it in its state
+ * (`onActiveChange`) gives each chart the same `data` and `series` from render to render, or the
+ * table is built anew at every step.
+ *
+ * The charts are the group's children, or what a component or a fragment of theirs renders, with no
+ * element between: they stand on its grid, which is what lines their plots up. A chart keeps its
+ * `format`, `zero`, `reversed` (a rank, which then rises with the figures beside it), `target`,
+ * `incomplete`, `tone` and the rest, and leaves to the group what the group does for all: its own
+ * `markers`, `details`, `readout`, `interval`, `onActiveChange`, `onPointClick` and `onMarkerClick`
+ * do nothing here, nor does its `timeZone` beside the group's or that of a chart before it. Keep to
+ * one series a chart, or two: each has a line in the column in the place of a legend, and more than
+ * two are taller than the plot. The colour says nothing between charts, so leave it alone, unless a
+ * series wears one elsewhere.
+ *
+ * Keyboard: the group is one stop. The arrows walk the moments of all charts, Home and End jump,
+ * Enter follows the link of a moment's only linked marker, Escape leaves. One hidden table holds
+ * every value.
+ */
+export function TimeSeriesChartGroup({
+  label,
+  markers,
+  onMarkerClick,
+  onActiveChange,
+  timeZone,
+  interval,
+  locale,
+  height = 80,
+  className,
+  children,
+  ...props
+}: TimeSeriesChartGroupProps) {
+  const { messages, tag } = useLocale();
+  const words = messages.charts;
+  const language = locale ?? tag;
+  const live = useLive();
+
+  // --- its charts -----------------------------------------------------------------------------
+
+  const [joined, setJoined] = useState<readonly GroupMember[]>([]);
+  const [readings, setReadings] = useState<ReadonlyMap<string, GroupReading>>(() => new Map());
+  // The same moments in a new list are nothing new: a caller that keeps the active day in its state
+  // may write its data anew at every step.
+  const join = useCallback((member: GroupMember) => {
+    setJoined((old) => {
+      const known = old.find((each) => each.id === member.id);
+      return known?.element === member.element &&
+        known.timeZone === member.timeZone &&
+        sameMoments(known.moments, member.moments)
+        ? old
+        : [...old.filter((each) => each !== known), member].sort(byPlace);
+    });
+  }, []);
+  const leave = useCallback((id: string) => {
+    setJoined((old) => old.filter((each) => each.id !== id));
+  }, []);
+  const tell = useCallback((id: string, reading: GroupReading) => {
+    setReadings((old) => new Map(old).set(id, reading));
+    return () =>
+      setReadings((old) => {
+        const next = new Map(old);
+        next.delete(id);
+        return next;
+      });
+  }, []);
+  // Charts that changed places have not joined anew.
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const watch = new MutationObserver(() =>
+      setJoined((old) =>
+        old.every((chart, index) => index === 0 || byPlace(old[index - 1]!, chart) < 0)
+          ? old
+          : [...old].sort(byPlace),
+      ),
+    );
+    watch.observe(grid.current!, { childList: true });
+    return () => watch.disconnect();
+  }, []);
+
+  const named = timeZone ?? joined.find((chart) => chart.timeZone)?.timeZone;
+  const zone = useZone(named);
+  const time = useMemo(
+    (): GroupTime | undefined =>
+      joined.length === 0
+        ? undefined
+        : {
+            ...shareTime(
+              joined.map((chart) => chart.moments),
+              { interval, zone },
+            ),
+            moments: new Map(joined.map((chart) => [chart.id, chart.moments])),
+          },
+    [joined, interval, zone],
+  );
+  const times = time?.times ?? NO_TIMES;
+  const clock = time?.clock ?? NO_CLOCK;
+  const charts = useMemo(
+    () =>
+      joined.flatMap(({ id }): ChartReading[] => {
+        const reading = readings.get(id);
+        return reading && reading.time === time ? [{ id, ...reading }] : [];
+      }),
+    [joined, readings, time],
+  );
+
+  const start = times[0] ?? 0;
+  const end = times.at(-1) ?? 0;
+  const xs = useMemo(
+    () => times.map((at) => (end > start ? (at - start) / (end - start) : 0.5)),
+    [times, start, end],
+  );
+  const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
+  const flagged = (markers ?? []).length > 0;
+  const places = useMemo(
+    () =>
+      placeMarkers(
+        (markers ?? []).map((marker, key): KeyedMarker => ({ ...marker, key, own: marker })),
+        times,
+        clock,
+      ),
+    [markers, times, clock],
+  );
+  // Each moment as the column writes it, and with its year for the table.
+  const { moments, dated } = useMemo(() => {
+    const written = (withYear: boolean) =>
+      times.map((at) =>
+        pointLabel(at, clock.interval, { locale: language, withYear, zone: clock.zone }),
+      );
+    const dated = written(true);
+    return { dated, moments: crossesYear(start, end, clock.zone) ? dated : written(false) };
+  }, [times, clock, language, start, end]);
+
+  // --- the day being read ---------------------------------------------------------------------
+
+  const [scrub, setScrub] = useState<(Scrub & { time: GroupTime }) | null>(null);
+  // It is a moment, not a place: a chart that arrives may bring earlier ones.
+  const active = useMemo((): Scrub | null => {
+    if (!scrub || scrub.time === time) return scrub;
+    const index = time?.indexOf(scrub.time.given[scrub.index]!);
+    return index === undefined ? null : { ...scrub, index };
+  }, [scrub, time]);
+  const activeIndex = active?.shown ? active.index : null;
+  const gone = scrub?.shown === true && active === null;
+  useEffect(() => {
+    if (!gone) return;
+    onActiveChange?.(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the day went with the data
+    setScrub(null);
+  }, [gone, onActiveChange]);
+  const [said, setSaid] = useSaid(
+    joined
+      .filter(({ id }) => readings.get(id)?.masked)
+      .map(({ id }) => id)
+      .join(" "),
+  );
+
+  const head = useRef<HTMLSpanElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLTableElement>(null);
+  const [place, setPlace] = useState<ReadoutPlot & { headless: boolean; date: Edges }>();
+  // Read from the page when a day is reached and while the page scrolls under one being read.
+  const reach = useCallback(() => {
+    if (!plot.current || !head.current) return;
+    const cut = coveredTo(plot.current);
+    const read = readoutPlot(plot.current, cut);
+    const box = plot.current.getBoundingClientRect();
+    const zoom = read.width > 0 ? box.width / read.width : 1;
+    const line = head.current.getBoundingClientRect();
+    // The room it keeps for its widest date, so that no day differs from the next.
+    const { left, right } = head.current.lastElementChild!.getBoundingClientRect();
+    // The date stands 4px inside its line.
+    const top = line.top + 4 * zoom;
+    const next = {
+      ...read,
+      headless: top < cut,
+      date: {
+        left: (left - box.left) / zoom,
+        right: (right - box.left) / zoom,
+        top: (top - box.top) / zoom,
+        bottom: (line.bottom - box.top) / zoom - 4,
+      },
+    };
+    setPlace((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+  }, []);
+  const reading = activeIndex !== null;
+  useEffect(() => {
+    if (!reading) return;
+    const options = { capture: true, passive: true };
+    window.addEventListener("scroll", reach, options);
+    return () => window.removeEventListener("scroll", reach, options);
+  }, [reading, reach]);
+
+  const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
+    const marked = places.at(index);
+    if (activeIndex !== index)
+      onActiveChange?.({
+        index,
+        at: time!.given[index]!,
+        markers: marked.map((marker) => marker.own),
+      });
+    reach();
+    setScrub((old) => ({
+      index,
+      shown: true,
+      entry: old?.shown ? old.entry : (old?.entry ?? 0) + 1,
+      touch: how.touch ?? false,
+      keyboard: how.keyboard ?? false,
+      time: time!,
+    }));
+    if (!how.keyboard) return;
+    const values = rowsOf(charts, index).map(
+      (row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`,
+    );
+    setSaid(
+      sayParts([
+        `${moments[index]}: ${values.join(", ")}`,
+        marked.length > 0
+          ? `${words.markers}: ${marked.map((marker) => marker.label).join(", ")}`
+          : undefined,
+      ]),
+    );
+  };
+  const hide = () => {
+    if (activeIndex !== null) onActiveChange?.(null);
+    setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
+  };
+
+  // The day under the pointer, or null beside the plots: over an axis or the column. A finger that
+  // went down on the plots keeps its day at either end.
+  const indexAt = (event: PointerEvent<HTMLElement>): number | null => {
+    const box = plot.current?.getBoundingClientRect();
+    if (!box || box.width === 0 || times.length === 0) return null;
+    const at = (event.clientX - box.left) / box.width;
+    return (at < 0 || at > 1) && event.pointerId !== finger.current ? null : nearest(xs, at);
+  };
+  const finger = useRef<number | null>(null);
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" || finger.current !== null) return;
+    const index = indexAt(event);
+    if (index === null) return;
+    finger.current = event.pointerId;
+    show(index, { touch: true });
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
+    const index = indexAt(event);
+    if (index === null) return hide();
+    if (index !== activeIndex) show(index, { touch: event.pointerType !== "mouse" });
+  };
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") {
+      if (event.type === "pointerleave") hide();
+      return;
+    }
+    if (event.pointerId !== finger.current) return;
+    finger.current = null;
+    hide();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Not from inside a chart: what stands in one without data (`empty`) has keys of its own.
+    if (times.length === 0 || event.target !== event.currentTarget) return;
+    const last = times.length - 1;
+    const stops: Record<string, number> = {
+      ArrowRight: activeIndex === null ? last : Math.min(last, activeIndex + 1),
+      ArrowLeft: activeIndex === null ? last : Math.max(0, activeIndex - 1),
+      Home: 0,
+      End: last,
+    };
+    const to = stops[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      show(to, { keyboard: true });
+    } else if (event.key === "Escape" && activeIndex !== null) {
+      event.preventDefault();
+      hide();
+    } else if (event.key === "Enter" && activeIndex !== null) {
+      if (followOnlyLink(places.at(activeIndex), table.current, event)) event.preventDefault();
+    }
+  };
+
+  // --- what the sheet says --------------------------------------------------------------------
+
+  // One that arrives is a sheet of its own, at its full size over its day; one that leaves keeps
+  // what it said and where. Compared while rendering, as React asks for state that follows another.
+  const [sheets, setSheets] = useState<readonly Sheet[]>([]);
+  // How large it is without the date, which so has no say in whether it needs one.
+  const [bare, setBare] = useState<{ width: number; height: number }>();
+  const headless = place?.headless ?? false;
+  const covering =
+    activeIndex !== null &&
+    place !== undefined &&
+    bare !== undefined &&
+    places.at(activeIndex).length > 0 &&
+    overlap(edgesAbove(xs[activeIndex]!, bare, place), place.date);
+  const wanted =
+    activeIndex !== null && (headless || places.at(activeIndex).length > 0)
+      ? { index: activeIndex, dated: headless || covering }
+      : null;
+  const sheet = sheets.at(-1);
+  if (wanted && !sheet?.shown)
+    setSheets([...sheets.slice(-3), { ...wanted, shown: true, entry: (sheet?.entry ?? 0) + 1 }]);
+  else if (wanted && sheet && (sheet.index !== wanted.index || sheet.dated !== wanted.dated))
+    setSheets([...sheets.slice(0, -1), { ...sheet, ...wanted }]);
+  else if (!wanted && sheet?.shown) setSheets([...sheets.slice(0, -1), { ...sheet, shown: false }]);
+
+  const entry = sheet?.shown ? sheet.entry : undefined;
+  useLayoutEffect(() => {
+    if (entry === undefined || activeIndex === null) return;
+    const readout = plot.current?.querySelector('[data-shown] [data-slot="chart-readout"]');
+    const next = readout ? untitledSize(readout) : undefined;
+    setBare((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+  }, [entry, activeIndex, places]);
+
+  // --- drawing --------------------------------------------------------------------------------
+
+  const day = activeIndex ?? dayAtRest(charts, times);
+  const first = joined[0]?.id;
+  const context = useMemo(
+    (): ChartGroup => ({
+      height,
+      timeZone: named,
+      locale,
+      time,
+      active,
+      day,
+      places,
+      first,
+      onMarkerClick,
+      join,
+      leave,
+      tell,
+    }),
+    [height, named, locale, time, active, day, places, first, onMarkerClick, join, leave, tell],
+  );
+
+  return (
+    <figure
+      data-slot="time-series-chart-group"
+      aria-label={label}
+      className={cn("@container/group min-w-0", className)}
+      {...props}
+    >
+      <div
+        ref={grid}
+        data-slot="time-series-chart-group-plot"
+        data-live={live || undefined}
+        data-flagged={flagged || undefined}
+        data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
+        role="group"
+        aria-roledescription={words.chart}
+        aria-label={times.length > 0 ? `${label}. ${words.hintValues}` : label}
+        tabIndex={times.length > 0 ? 0 : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onPointerLeave={onPointerEnd}
+        onKeyDown={onKeyDown}
+        onBlur={hide}
+        className="chart-group relative grid touch-pan-y gap-x-3 rounded-xs select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      >
+        <span
+          ref={head}
+          aria-hidden
+          data-slot="time-series-chart-group-day"
+          className="col-span-full grid h-5 items-center justify-end justify-items-end text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:justify-start @2xl/group:justify-items-start @2xl/group:pl-3"
+        >
+          <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
+          <DateRoom labels={moments} />
+        </span>
+
+        <ChartGroupContext value={context}>{children}</ChartGroupContext>
+
+        <TimeLabels
+          ticks={ticks}
+          start={start}
+          end={end}
+          locale={language}
+          clock={clock}
+          className="mt-2"
+        />
+
+        {/* The column of the plots: where the pointer is read from, and what the sheet stands over. */}
+        <div
+          ref={plot}
+          aria-hidden
+          className={cn(
+            "@container pointer-events-none absolute inset-0 col-[2/3]",
+            // Only while it shows, or the group stays over a page's sticky bar.
+            sheet?.shown && "z-10",
+          )}
+        >
+          {place &&
+            sheets.map((each) => (
+              <div
+                key={each.entry}
+                data-shown={each.shown || undefined}
+                className={cn(lane, pointerFade)}
+              >
+                <SheetWords
+                  shown={each.shown}
+                  x={xs[each.index] ?? 0}
+                  title={each.dated ? moments[each.index] : undefined}
+                  markers={places.at(each.index)}
+                  place={place}
+                />
+              </div>
+            ))}
+        </div>
+      </div>
+
+      {times.length > 0 && (
+        <GroupTable
+          ref={table}
+          label={label}
+          time={words.time}
+          markersHead={flagged ? words.markers : undefined}
+          moments={dated}
+          charts={charts}
+          places={places}
+          onMarkerClick={onMarkerClick}
+        />
+      )}
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+    </figure>
+  );
+}

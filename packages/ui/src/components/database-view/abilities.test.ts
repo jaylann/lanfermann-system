@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { may, resolveAbilities, takenBy } from "./abilities";
+import {
+  firstToCreate,
+  may,
+  mayCreate,
+  resolveAbilities,
+  sectionsToCreateIn,
+  takenBy,
+} from "./abilities";
 import { allAbilities } from "./database-view-context";
-import type { DatabaseItem } from "./types";
+import { type DatabaseSection, NO_VALUE } from "./model";
+import type { DatabaseGroup, DatabaseItem, DatabaseProperty } from "./types";
 
 const own: DatabaseItem = {
   id: "eigener",
@@ -32,6 +40,84 @@ describe("may", () => {
   it("gives nothing a test decides to a record that is not there", () => {
     expect(may({ ...allAbilities, rename: notSystem }, "rename", undefined)).toBe(false);
     expect(may(allAbilities, "rename", undefined)).toBe(true);
+  });
+});
+
+describe("may move", () => {
+  it("is every record's unless the page says, or asks per record", () => {
+    expect(may(resolveAbilities(undefined, false), "move", system)).toBe(true);
+    const can = resolveAbilities({ move: notSystem }, false);
+    expect(may(can, "move", own)).toBe(true);
+    expect(may(can, "move", system)).toBe(false);
+  });
+});
+
+describe("mayCreate", () => {
+  it("answers a plain ability for every group and for none", () => {
+    expect(mayCreate(allAbilities, null)).toBe(true);
+    expect(mayCreate({ create: false }, { property: "status", value: "wartet" })).toBe(false);
+  });
+
+  it("asks the page's test about the group, the empty one and none", () => {
+    const create = (group: DatabaseGroup | null) =>
+      group?.property !== "status" || group.value === "wartet";
+    expect(mayCreate({ create }, { property: "status", value: "wartet" })).toBe(true);
+    expect(mayCreate({ create }, { property: "status", value: "fehler" })).toBe(false);
+    expect(mayCreate({ create }, { property: "status", value: null })).toBe(false);
+    expect(mayCreate({ create }, { property: "wer", value: "maria" })).toBe(true);
+    expect(mayCreate({ create }, null)).toBe(true);
+  });
+});
+
+describe("firstToCreate", () => {
+  const section = (value: string | null, held: DatabaseItem[] = []): DatabaseSection => ({
+    key: value ?? "",
+    group: { property: "status", value },
+    items: held,
+  });
+  const sections = [section(null, [own]), section("fehler", [own]), section("wartet")];
+
+  it("takes a preferred group first, and any other where there is none", () => {
+    const holds = (entry: DatabaseSection) => entry.items.length > 0;
+    expect(firstToCreate(allAbilities, sections, (entry) => entry.key !== "")?.key).toBe("fehler");
+    expect(firstToCreate(allAbilities, sections.slice(2), holds)?.key).toBe("wartet");
+    expect(firstToCreate(allAbilities, sections)).toBe(sections[0]);
+  });
+
+  it("passes over the groups the test refuses", () => {
+    const create = (group: DatabaseGroup | null) => group?.value === "wartet";
+    expect(firstToCreate({ create }, sections, (entry) => entry.items.length > 0)?.key).toBe(
+      "wartet",
+    );
+    expect(firstToCreate({ create }, sections.slice(0, 2))).toBeUndefined();
+    expect(firstToCreate({ create: false }, sections)).toBeUndefined();
+  });
+});
+
+describe("sectionsToCreateIn", () => {
+  const status: DatabaseProperty = {
+    id: "status",
+    label: "Status",
+    type: "status",
+    options: [{ id: "wartet", label: "Wartet" }],
+  };
+  const waiting: DatabaseItem = { id: "a", title: "Belege", values: { status: "wartet" } };
+  const keys = (create: boolean | ((group: DatabaseGroup | null) => boolean), hidden?: string[]) =>
+    sectionsToCreateIn({ create }, [waiting], [status], {
+      groupBy: "status",
+      hiddenGroups: hidden,
+    }).sections.map((section) => section.key);
+
+  it("keeps the empty group without a value where a record can begin only there", () => {
+    expect(keys((group) => group?.value === null)).toEqual([NO_VALUE, "wartet"]);
+  });
+
+  it("leaves it out where another group takes one, or none does", () => {
+    expect(keys(true)).toEqual(["wartet"]);
+    expect(keys(true, ["wartet"])).toEqual([]);
+    expect(keys(() => true)).toEqual(["wartet"]);
+    expect(keys(() => false)).toEqual(["wartet"]);
+    expect(keys((group) => group?.value === null, [NO_VALUE])).toEqual(["wartet"]);
   });
 });
 

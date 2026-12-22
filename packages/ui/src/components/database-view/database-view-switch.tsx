@@ -19,6 +19,7 @@ import {
 } from "react";
 
 import { Button } from "@/components/button/button";
+import { buttonVariants } from "@/components/button/button-variants";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -42,10 +43,15 @@ import {
 import { MenuEntries, type MenuEntry } from "@/components/menu/menu-entries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import { SectionSelect } from "@/components/section-select/section-select";
-import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
+import {
+  Segment,
+  SegmentedControl,
+  SegmentRoom,
+} from "@/components/segmented-control/segmented-control";
 import { SelectField } from "@/components/select-field/select-field";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { listScroll } from "@/internal/popup";
+import { WRITTEN } from "@/internal/word-change";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
@@ -527,6 +533,15 @@ export type DatabaseViewSwitchProps = {
    * `auto` (the default): the groups where they fit in the toolbar's row beside its other
    * parts, else the menu (a phone, a narrow window, many views). The corner variant always
    * lists them grouped.
+   *
+   * With `auto`, a page from a server is painted in the form it keeps where one
+   * `DatabaseViewToolbarSpacer` stands in the toolbar, right after the switch, or nothing else
+   * does. Where other parts follow the switch directly, or a spacer stands before it, only a
+   * script can tell what fits: the groups are painted, and the toolbar may move as the page
+   * wakes. There, name a form or use the corner variant. The toolbar has to be given its width: in
+   * a box as wide as its content (`w-fit`), or with a class that keeps the switch from growing
+   * (`flex-none`), it is always the menu. Groups so small that they fit beside what is left of a
+   * wrapped toolbar's first row stand there as well.
    */
   databases?: "auto" | "groups" | "menu";
   /**
@@ -555,10 +570,21 @@ export function DatabaseViewSwitch({
   databases = "auto",
   defaultOpen,
 }: DatabaseViewSwitchProps) {
+  const several = useDatabaseView("DatabaseViewSwitch").databases.length > 0;
   if (variant === "corner") {
     return <CornerSwitch className={className} corner={corner} defaultOpen={defaultOpen} />;
   }
-  return <SegmentedSwitch className={className} defaultOpen={defaultOpen} layout={databases} />;
+  if (several && databases === "auto") {
+    return <FittedSwitch className={className} defaultOpen={defaultOpen} />;
+  }
+  if (several && databases === "menu") {
+    return (
+      <div data-slot="database-view-switch" data-form="menu" className="min-w-0">
+        <DatabasesMenu className={className} defaultOpen={defaultOpen} />
+      </div>
+    );
+  }
+  return <SegmentedSwitch className={className} defaultOpen={defaultOpen} />;
 }
 
 /** The new-view form in a popover. */
@@ -617,55 +643,177 @@ function choiceOf(value: string, database: string): Choice {
     : { database: value.slice(0, at), view: value.slice(at + SEPARATOR.length) };
 }
 
+/** How the switch lays out several databases. */
+type Form = "groups" | "menu";
+
 /**
- * Whether a switch of several databases has room for its groups in the toolbar's row: its own
- * width, measured while the groups are drawn, with the rest of the row beside it (its spacer
- * left out), against the row's. Where the groups would push the toolbar's other parts onto a
- * row of their own, the menu stands in; it gives way to the groups again once the row has that
- * much room.
+ * A run's parts and their gaps: the switch's own, and the room it is known to take. As tall as the
+ * trough, so its segments are: the chosen one is its thumb's seat until the page is awake.
  */
-function useGroupsFit(
-  box: RefObject<HTMLElement | null>,
-  layout: "auto" | "groups" | "menu",
-  several: boolean,
-): boolean {
-  const [fits, setFits] = useState(true);
-  const need = useRef(0);
+const runBox = "inline-flex h-full items-center gap-0.5";
+const runDivider = "mx-1.5 h-4 w-px shrink-0";
+const runName =
+  "inline-flex items-center gap-1.5 ps-2 pe-1.5 text-control font-semibold whitespace-nowrap";
+const segmentLabel = "inline-flex items-center gap-1.5";
+const symbolBox = "inline-flex size-4 items-center justify-center";
+
+/** A word's width without the word: no reader, no search and no test finds it a second time. */
+function WordRoom({ children }: { children: string }) {
+  return <span data-word-text={children} className={WRITTEN} />;
+}
+
+/** The groups' width, laid out as `SegmentedSwitch` lays them out. */
+function GroupsRoom({ runs, adds }: { runs: readonly Run[]; adds: boolean }) {
+  return (
+    <span className="flex w-max items-center gap-1">
+      <span className="inline-flex">
+        {runs.map((run, index) => (
+          <span key={run.id} className={runBox}>
+            {index > 0 && <span className={runDivider} />}
+            <span className={runName}>
+              {run.icon && <span className={symbolBox} />}
+              <WordRoom>{run.name}</WordRoom>
+            </span>
+            {run.views.map((entry) => (
+              <SegmentRoom key={entry.id} shape="round">
+                <span className={segmentLabel}>
+                  <span className={symbolBox} />
+                  <WordRoom>{entry.label}</WordRoom>
+                </span>
+              </SegmentRoom>
+            ))}
+          </span>
+        ))}
+      </span>
+      {adds && <span className={buttonVariants({ size: "sm", iconOnly: true })} />}
+    </span>
+  );
+}
+
+/** The key's width, laid out as `DatabasesMenu` lays it out. */
+function MenuRoom({ run, view }: { run: Run | undefined; view: DatabaseViewConfig }) {
+  return (
+    <span className={cn(buttonVariants({ size: "sm" }), "flex w-max")}>
+      {run?.icon && <span className={symbolBox} />}
+      <WordRoom>{run?.name ?? ""}</WordRoom>
+      <WordRoom>/</WordRoom>
+      <WordRoom>{view.label}</WordRoom>
+      <ChevronDownGlyph className="shrink-0" />
+    </span>
+  );
+}
+
+/**
+ * Which form of a `FittedSwitch` stands. Before the first look `null`: the stylesheet shows the
+ * one that fits. In a row where it can tell (`database-switch.css`), its answer is read back;
+ * elsewhere the groups' width with the rest of the row beside it (its spacer left out) is held
+ * against the row's.
+ */
+function useShownForm(box: RefObject<HTMLElement | null>): Form | null {
+  const [form, setForm] = useState<Form | null>(null);
   useLayoutEffect(() => {
     const element = box.current;
     const row = element?.parentElement;
-    if (!element || !row || layout !== "auto" || !several) return;
+    const room = element?.querySelector<HTMLElement>('[data-slot="database-view-switch-room"]');
+    const groups = element?.querySelector<HTMLElement>(
+      '[data-slot="database-view-switch-groups-room"] > *',
+    );
+    if (!element || !row || !room || !groups) return;
+    /** The stylesheet's answer, which it gives to what stands in the room. */
+    const told = (): Form | null => {
+      const answer = getComputedStyle(room.firstElementChild ?? room)
+        .getPropertyValue("--database-switch-form")
+        .trim();
+      return answer === "groups" || answer === "menu" ? answer : null;
+    };
     const others = [...row.children].filter(
       (child): child is HTMLElement =>
         child instanceof HTMLElement &&
         child !== element &&
         !child.matches('[data-slot="database-view-toolbar-spacer"]'),
     );
-    const check = () => {
-      // The groups' width, read only while they stand: the menu says nothing of it.
-      if (element.dataset.form === "groups") need.current = element.scrollWidth;
+    const measured = (): Form => {
       const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
       const beside = others.reduce((sum, child) => sum + child.offsetWidth + gap, 0);
-      setFits(need.current + beside <= row.clientWidth);
+      return groups.offsetWidth + beside <= row.clientWidth ? "groups" : "menu";
+    };
+    const check = () => {
+      // Put away with the page around it (a tab's kept panel), it has no width to be judged by: it
+      // stays as it is until it is shown.
+      if (element.checkVisibility?.() === false) return;
+      // Drawn for paper, the rules that tell what fits are off: the form that stands is printed.
+      if (window.matchMedia("print").matches) return;
+      setForm(told() ?? measured());
     };
     const observer = new ResizeObserver(check);
-    observer.observe(row);
-    observer.observe(element);
-    for (const child of others) observer.observe(child);
+    // Where the stylesheet tells, the room it tells it by says enough, and the switch itself, which
+    // alone hears of being shown again.
+    const heard = told() ? [element, room] : [element, row, groups, ...others];
+    for (const each of heard) observer.observe(each);
     check();
     return () => observer.disconnect();
-  }, [box, layout, several, fits]);
-  if (!several || layout === "groups") return true;
-  return layout === "menu" ? false : fits;
+  }, [box]);
+  return form;
+}
+
+/**
+ * The switch of several databases in the form that fits: the groups where they fit in the
+ * toolbar's row beside its other parts, else the key. Which one, the stylesheet decides
+ * (`database-switch.css`), so a page from a server is painted as it will stand: both forms are in
+ * its markup, the one that does not fit put away (`display: none`). Once the page is awake only
+ * the form that stands is kept, and the stylesheet hides nothing more: what is mounted shows.
+ */
+function FittedSwitch({
+  className,
+  defaultOpen,
+}: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen">) {
+  const { databases, database, view } = useDatabaseView("DatabaseViewSwitch");
+  const boxRef = useRef<HTMLDivElement>(null);
+  const form = useShownForm(boxRef);
+  const onScreen = databases.find((entry) => entry.id === database);
+  return (
+    <div
+      ref={boxRef}
+      data-slot="database-view-switch"
+      data-fitted=""
+      data-form={form ?? undefined}
+      className={cn("min-w-0", className)}
+    >
+      {/* A box of its own: a page's class may lay out the outer one as it likes. */}
+      <div className="w-full min-w-0">
+        <div aria-hidden data-slot="database-view-switch-menu-room">
+          <MenuRoom run={onScreen} view={view} />
+        </div>
+        <div data-slot="database-view-switch-measure">
+          <div data-slot="database-view-switch-room">
+            {form !== "menu" && (
+              <div data-slot="database-view-switch-groups">
+                <SegmentedSwitch defaultOpen={defaultOpen} fitted />
+              </div>
+            )}
+            {form !== "groups" && (
+              <div data-slot="database-view-switch-key">
+                <DatabasesMenu defaultOpen={defaultOpen} />
+              </div>
+            )}
+          </div>
+          <div aria-hidden data-slot="database-view-switch-groups-room">
+            <GroupsRoom runs={databases} adds={onScreen?.editsViews ?? false} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** The views as segments, „+“ after them; with several databases, a run per database. */
 function SegmentedSwitch({
   className,
   defaultOpen,
-  layout,
+  fitted = false,
 }: Pick<DatabaseViewSwitchProps, "className" | "defaultOpen"> & {
-  layout: "auto" | "groups" | "menu";
+  /** It stands in a `FittedSwitch`, which is the switch to the page. */
+  fitted?: boolean;
 }) {
   const state = useDatabaseView("DatabaseViewSwitch");
   const { views, view, setView, setDatabase, can, database, databases } = state;
@@ -674,8 +822,6 @@ function SegmentedSwitch({
   const several = databases.length > 0;
   const coarse = useMediaQuery("(pointer: coarse)");
   const boxRef = useRef<HTMLDivElement>(null);
-  const outerRef = useRef<HTMLDivElement>(null);
-  const fits = useGroupsFit(outerRef, layout, several);
   const current = choiceValue(several, database, view.id);
   // The view whose ⋯ shows (under a fine pointer or the keyboard's focus), whose ⋯ menu is
   // open, whose context menu is open, and which is being renamed: by their values.
@@ -707,14 +853,6 @@ function SegmentedSwitch({
   const edits = runs.some((run) => run.editsViews);
   const editsAt = (value: string) =>
     runs.find((run) => run.id === choiceOf(value, database).database)?.editsViews ?? false;
-
-  if (several && !fits) {
-    return (
-      <div ref={outerRef} data-slot="database-view-switch" data-form="menu" className="min-w-0">
-        <DatabasesMenu className={className} defaultOpen={defaultOpen} />
-      </div>
-    );
-  }
 
   const choose = (value: string) => {
     const choice = choiceOf(value, database);
@@ -832,8 +970,8 @@ function SegmentedSwitch({
             }
           }}
         >
-          <span className="inline-flex items-center gap-1.5">
-            <span className="relative inline-flex size-4 items-center justify-center">
+          <span className={segmentLabel}>
+            <span className={cn(symbolBox, "relative")}>
               {/* The view's symbol gives way to the ⋯ under the pointer and comes back after it:
                   the two cross over, each fading and drawing in a little, never a cut. */}
               <span
@@ -883,13 +1021,13 @@ function SegmentedSwitch({
               role="group"
               aria-label={run.name}
               data-slot="database-view-switch-database"
-              className="inline-flex items-center gap-0.5"
+              className={runBox}
             >
               {index > 0 && (
                 <span
                   aria-hidden
                   data-slot="database-view-switch-divider"
-                  className="mx-1.5 h-4 w-px shrink-0 bg-hairline forced-colors:bg-[CanvasText]"
+                  className={cn(runDivider, "bg-hairline forced-colors:bg-[CanvasText]")}
                 />
               )}
               {/* Its symbol and name head its views as a heading does, set apart from them by
@@ -897,7 +1035,7 @@ function SegmentedSwitch({
               <span
                 aria-hidden
                 data-slot="database-view-switch-database-name"
-                className="inline-flex items-center gap-1.5 ps-2 pe-1.5 text-control font-semibold whitespace-nowrap text-fg select-none"
+                className={cn(runName, "text-fg select-none")}
               >
                 {run.icon && <Icon icon={run.icon} size={16} className="text-accent" />}
                 {run.name}
@@ -925,9 +1063,8 @@ function SegmentedSwitch({
   const addLabel = several && onScreen ? words.newViewIn(onScreen.name) : words.newView;
   return (
     <div
-      ref={outerRef}
-      data-slot="database-view-switch"
-      data-form={several ? "groups" : undefined}
+      data-slot={fitted ? undefined : "database-view-switch"}
+      data-form={several && !fitted ? "groups" : undefined}
       className={cn("flex min-w-0 items-center gap-1", className)}
     >
       <ContextMenu

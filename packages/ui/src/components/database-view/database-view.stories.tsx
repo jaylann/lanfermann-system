@@ -57,6 +57,8 @@ type DemoProps = {
   look?: Partial<DatabaseViewLook>;
   onChange?: (change: DatabaseChange) => void;
   onOpen?: (id: string) => void;
+  /** What a plain click does, as a tap does on every touch screen: a record opens. */
+  openOn?: "click";
   boardClassName?: string;
   /** The page's server refuses every change, after a moment. */
   refuse?: boolean;
@@ -84,6 +86,7 @@ function Demo({
   look,
   onChange,
   onOpen,
+  openOn,
   boardClassName,
   refuse = false,
   properties = PROPERTIES,
@@ -127,6 +130,7 @@ function Demo({
         setDetails(id);
         onOpen?.(id);
       }}
+      openOn={openOn}
     >
       <DatabaseViewToolbar>
         <DatabaseViewSwitch />
@@ -1665,12 +1669,13 @@ function touch(
 
 /**
  * A finger held on a card: the board lifts it, and no menu opens while it is held. Let go
- * without moving, the card's menu opens. On the card's mark, which lifts nothing, the menu's own
- * long press stays.
+ * without moving, the card's menu opens, and not the card itself. On the card's mark, which lifts
+ * nothing, the menu's own long press stays.
  */
 export const LongPress: Story = {
-  render: () => <Demo />,
+  render: () => <Demo onOpen={opened} openOn="click" />,
   play: async ({ canvasElement, userEvent, step }) => {
+    opened.mockClear();
     const card = canvasElement.querySelector<HTMLElement>('[data-board-place="a3"]');
     const mark = card?.querySelector<HTMLElement>("[data-selection-toggle]");
     if (!card || !mark) throw new Error("The board has no card a3 with its mark.");
@@ -1690,7 +1695,10 @@ export const LongPress: Story = {
     await step("let go without moving, the card's menu opens", async () => {
       await fireEvent.pointerUp(card, { ...finger, ...at, buttons: 0 });
       touch("touchend", card, at);
+      // What a browser sends after a touch that did not wander: no tap, so nothing opens.
+      await fireEvent.click(card, at);
       await waitFor(() => expect(menu()).not.toBeNull(), { timeout: 2000 });
+      await expect(opened).not.toHaveBeenCalled();
       await expect(card).toHaveAttribute("data-popup-open");
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(menu()).toBeNull());
@@ -1708,6 +1716,17 @@ export const LongPress: Story = {
       touch("touchend", mark, on);
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(menu()).toBeNull());
+    });
+    await step("given up with Escape, the release opens nothing either", async () => {
+      const mouse = { ...pointer, ...at };
+      await fireEvent.pointerDown(card, mouse);
+      await fireEvent.pointerMove(card, { ...mouse, clientX: at.clientX + 12 });
+      await expect(card).toHaveAttribute("data-carried");
+      await fireEvent.keyDown(card, { key: "Escape" });
+      await waitFor(() => expect(card).not.toHaveAttribute("data-carried"), { timeout: 2500 });
+      await fireEvent.pointerUp(card, { ...mouse, buttons: 0 });
+      await fireEvent.click(card, at);
+      await expect(opened).not.toHaveBeenCalled();
     });
   },
 };

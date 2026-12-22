@@ -52,12 +52,18 @@ export type DatabaseViewDatabase = {
   rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The page's entries in a menu of its records. */
   itemMenu?: (ids: string[]) => ReactNode;
+  /** The page's note on one of its records (`DatabaseView`'s `renderNote`). */
+  renderNote?: (item: DatabaseItem) => ReactNode;
   /** Values every new record of it starts with, beside its group's. */
   newItemValues?: Readonly<Record<string, DatabaseValue>>;
   /** Makes its records in the page's own way (`DatabaseView`'s `onCreate`). */
   onCreate?: (start: DatabaseNewStart) => void;
   /** The words of its „Neu“: „Neuer Lauf“, „Neues Profil“. */
   newLabel?: string;
+  /** What the title of its records is called: „Kanal“ (`DatabaseView`'s `titleLabel`). */
+  titleLabel?: string;
+  /** What stands where one has no title: „Ohne Namen“. */
+  untitledLabel?: string;
 };
 
 /**
@@ -136,8 +142,11 @@ export function activeDatabase(
     can: database.can ?? fallbacks.can,
     rowActions: database.rowActions ?? fallbacks.rowActions,
     itemMenu: database.itemMenu ?? fallbacks.itemMenu,
+    renderNote: database.renderNote ?? fallbacks.renderNote,
     newItemValues: database.newItemValues ?? fallbacks.newItemValues,
     onCreate: database.onCreate ?? fallbacks.onCreate,
     newLabel: database.newLabel ?? fallbacks.newLabel,
+    titleLabel: database.titleLabel ?? fallbacks.titleLabel,
+    untitledLabel: database.untitledLabel ?? fallbacks.untitledLabel,
   };
 }

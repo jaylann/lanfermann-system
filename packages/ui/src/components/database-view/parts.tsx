@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useMemo, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
@@ -10,7 +10,13 @@ import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
-import { itemOfPlace, useDatabaseView } from "./database-view-context";
+import { mayCreate } from "./abilities";
+import {
+  type DatabaseDraft,
+  itemOfPlace,
+  useDatabaseView,
+  useRecordWords,
+} from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseGroup, DatabaseItem } from "./types";
@@ -177,7 +183,7 @@ export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean
  * title as written. Spread `nameProps` on the row or card.
  */
 export function useRecordName(item: { title: string; unread?: boolean }, renaming: boolean) {
-  const { messages } = useLocale();
+  const words = useRecordWords();
   const titleId = useId();
   const unreadId = useId();
   const unread = item.unread === true;
@@ -187,7 +193,7 @@ export function useRecordName(item: { title: string; unread?: boolean }, renamin
     unreadId,
     nameProps: {
       "data-unread": unread ? "" : undefined,
-      "aria-label": renaming ? item.title || messages.databaseView.untitled : undefined,
+      "aria-label": renaming ? item.title || words.untitled : undefined,
       "aria-labelledby": renaming ? undefined : unread ? `${unreadId} ${titleId}` : titleId,
     },
   };
@@ -231,6 +237,20 @@ export type DraftFieldProps = {
 };
 
 /**
+ * Where a draft goes on once its field closes: to `next`, where the page still takes a new record
+ * in `group`, else nowhere. The page is asked as it stands then, with the record just made among
+ * its own (a limit it has reached), not as it stood when the field was drawn.
+ */
+export function useNextDraft(group: DatabaseGroup | null): (next: DatabaseDraft | null) => void {
+  const { can, setDraft } = useDatabaseView("DraftField");
+  const latest = useRef(can);
+  useLayoutEffect(() => {
+    latest.current = can;
+  }, [can]);
+  return (next) => setDraft(next && mayCreate(latest.current, group) ? next : null);
+}
+
+/**
  * The title field of a record that is being written into a group. Enter makes it and opens the
  * next field right under it; Escape, or leaving it empty, drops it; leaving it with a title makes
  * it.
@@ -243,9 +263,9 @@ export function DraftField({
   multiline,
   className,
 }: DraftFieldProps) {
-  const { create, setDraft } = useDatabaseView("DraftField");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const { create } = useDatabaseView("DraftField");
+  const goOn = useNextDraft(group);
+  const words = useRecordWords();
   // Whether the field closes by Enter (the next one opens) and whether it made a record.
   const byEnter = useRef(false);
   const made = useRef(false);
@@ -270,7 +290,7 @@ export function DraftField({
           const next = byEnter.current && made.current;
           byEnter.current = false;
           made.current = false;
-          setDraft(next ? { section, index: index + 1 } : null);
+          goOn(next ? { section, index: index + 1 } : null);
         }}
         onRename={(title) => {
           create(title, group, sectionIds, index);
@@ -281,6 +301,13 @@ export function DraftField({
       />
     </div>
   );
+}
+
+/** Whether a click on a record opens it: a tap does, and a mouse's where the page asks for it. */
+export function useOpensOnClick(): boolean {
+  const { open, opensOnClick } = useDatabaseView("useOpensOnClick");
+  const coarse = useMediaQuery("(pointer: coarse)");
+  return (coarse || opensOnClick) && open !== null;
 }
 
 /**
@@ -298,8 +325,8 @@ export function useViewSelection({
   across?: (boxes: readonly ItemBox[], from: string, direction: "up" | "down") => string | null;
   beside?: (boxes: readonly ItemBox[], from: string, direction: "left" | "right") => string | null;
 }) {
-  const { selected, setSelected, open, opensOnClick } = useDatabaseView("useViewSelection");
-  const coarse = useMediaQuery("(pointer: coarse)");
+  const { selected, setSelected, open } = useDatabaseView("useViewSelection");
+  const openOnClick = useOpensOnClick();
   const chosenKeys = useMemo(
     () => keys.filter((key) => selected.has(itemOfPlace(key))),
     [keys, selected],
@@ -312,7 +339,6 @@ export function useViewSelection({
     across,
     beside,
     onOpen: open ? (key) => open(itemOfPlace(key)) : undefined,
-    // A tap opens on a touch screen; with a mouse a click does where the page asks for it.
-    openOnClick: (coarse || opensOnClick) && open !== null,
+    openOnClick,
   });
 }

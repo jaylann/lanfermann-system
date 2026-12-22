@@ -51,7 +51,7 @@ export function niceStep(
 }
 
 export type ValueAxis = {
-  /** The range the axis covers, from its lowest line to its highest. */
+  /** The range the axis covers, from its foot to its head: of ranks, the last place to the first. */
   domain: [number, number];
   /** The values of its lines, lowest first. */
   ticks: number[];
@@ -155,13 +155,62 @@ export function valueAxis(
   return { domain: [start, end], ticks };
 }
 
+/** From this step on the lines of ranks stand on its multiples: 1, 5, 10, not 1, 6, 11. */
+const ROUND_PLACES = 5;
+
+/**
+ * The axis for places in a ranking: the first place on top, its line in the place of a zero no
+ * ranking has. Under it stand the round places people think in (1, 5, 10, 15), or, where the step
+ * is under five, places counted from the first (1, 3, 5, 7). `zero: false` lets it float among the
+ * values, never above the first place. The options are those of `valueAxis`; the lines stand on
+ * whole places unless `integer` is off. A value under 1 is no place, but still enclosed.
+ */
+export function rankAxis(
+  range: [number, number] | undefined,
+  {
+    count = 4,
+    zero = true,
+    integer = true,
+    step: wanted,
+    maxLines = MAX_LINES,
+  }: ValueAxisOptions = {},
+): ValueAxis {
+  let [low, high] = range ?? [1, 2];
+  if (zero) {
+    low = Math.min(1, low);
+    high = Math.max(1, high);
+  }
+  if (low === high) {
+    const pad = positive(wanted) ? wanted : 1;
+    low = low >= 1 ? Math.max(1, low - pad) : low - pad;
+    high += pad;
+  }
+  /** The lines at a step: where they are counted from, and how many follow the first. */
+  const linesAt = (step: number) => {
+    const multiple = Math.floor(low / step + 1e-9) * step;
+    const first = low >= 1 && multiple <= 1;
+    const from = first && step < ROUND_PLACES ? 1 : multiple;
+    return { step, first, from, intervals: Math.ceil((high - from) / step - 1e-9) };
+  };
+  const own = positive(wanted) ? linesAt(wanted) : undefined;
+  // One so small that the quotients overflow counts no lines that could be drawn.
+  const { step, first, from, intervals } =
+    own && own.intervals >= 1 && own.intervals < maxLines
+      ? own
+      : linesAt(niceStep(high - low, count, { integer }));
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) =>
+    first && index === 0 ? 1 : roundTo(from + index * step, step),
+  );
+  return { domain: [ticks.at(-1)!, ticks[0]!], ticks };
+}
+
 /** `value` without the float noise of a step: 0.30000000000000004 becomes 0.3. */
 function roundTo(value: number, step: number) {
   const places = Math.max(0, -Math.floor(Math.log10(step)) + 2);
   return Number(value.toFixed(Math.min(places, 12)));
 }
 
-/** Where `value` stands on `domain`, from 0 (its start) to 1 (its end). */
+/** Where `value` stands on `domain`, from 0 (its start) to 1 (its end); either may be the larger. */
 export function share(value: number, [start, end]: [number, number]): number {
   return end === start ? 0 : (value - start) / (end - start);
 }

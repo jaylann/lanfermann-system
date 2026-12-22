@@ -37,8 +37,14 @@ export type CalendarScope = {
   mark: DatabaseChoiceProperty | undefined;
   renderEntry:
     ((item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode) | undefined;
-  /** Whether a record may be made at, or moved to, a day or a moment. */
+  /** Whether a record may be made at a day or a moment. */
   takes: (at: string) => boolean;
+  /** Whether a record may be moved at all (`can.move`, a property that is written here). */
+  moves: (item: DatabaseItem) => boolean;
+  /** Whether a record may be moved to a day or a moment: the one answer for every way there. */
+  movesTo: (item: DatabaseItem, at: string) => boolean;
+  /** The page says where records may stand (`allows`); else every day and time is open. */
+  limited: boolean;
   /** Whether records may be made here at all. */
   creates: boolean;
   /** Opens the title field of a new record on a day or at a moment. */

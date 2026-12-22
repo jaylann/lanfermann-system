@@ -15,8 +15,10 @@ import {
 import { Card } from "@/components/card/card";
 import { Drawer, DrawerBody, DrawerContent, DrawerTitle } from "@/components/drawer/drawer";
 import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
+import { useOwnScroller } from "@/internal/own-scroller";
 import { WidthChangeContext, WidthChanges } from "@/internal/width-change";
 import { cn } from "@/lib/cn";
+import { mergeRefs } from "@/lib/merge-refs";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
@@ -332,12 +334,16 @@ export type StickyDetailPaneProps = Omit<DetailPaneProps, "aria-label"> & {
  * The pane of a `DetailPaneLayout` beside a list that is longer than the window: its content
  * stands on one `Card`, which stays in view under the app's bar while the page scrolls. It is
  * never taller than the window; content that is scrolls inside the card and fades at the edge
- * where more waits, and its scrolling does not carry on into the page.
+ * where more waits. It is a part of the page: over a pane that fits, and from the end of a longer
+ * one on, the wheel and a swipe move the page.
  *
- * Under an `AppShellBar` it finds the bar's height by itself (`--app-shell-top`). The room
- * between the bar and the card is `--detail-pane-top` (1.5rem, the page's own gutter, so a pane
- * that starts at the top of the page does not move before it sticks). A pane that always shows
- * something keeps its layout `open` and swaps its content instead of closing.
+ * Under an `AppShellBar` it finds the bar's height by itself (`--app-shell-top`). The room between the
+ * bar and the card is `--detail-pane-top` (1.5rem, the page's own gutter, so a pane that starts at
+ * the top of the page does not move before it sticks). In a box of the page's that scrolls by
+ * itself it keeps to that box: on the same line under the box's top, and no taller than the box.
+ * Rendered on the server it stands as on the page until the script runs; a page that sets
+ * `--app-shell-top: 0px` on the box itself has it clear of the bar's height from the start. A pane
+ * that always shows something keeps its layout `open` and swaps its content instead of closing.
  *
  * Where the layout draws it as a `Drawer` (a narrow window, see `DetailPaneLayout`), the sheet
  * takes the card's place: `label` is its name for assistive tech (not drawn: the sheet opens on
@@ -379,16 +385,21 @@ function StickyCard({
   padded = false,
   className,
   children,
+  ref,
   ...props
 }: StickyDetailPaneProps) {
   const scroller = useScrollerFrom(scrollKey);
+  const column = useRef<HTMLElement>(null);
+  useOwnScroller(column);
   return (
     <DetailPane
+      ref={mergeRefs(column, ref)}
       aria-label={label}
       data-sticky=""
       className={cn(
         "[--detail-pane-stuck:calc(var(--app-shell-top,0px)+var(--detail-pane-top,1.5rem))]",
-        "sticky top-(--detail-pane-stuck) flex max-h-[calc(100svh-var(--detail-pane-stuck)-1.5rem)] flex-col",
+        "data-own-scroller:[--app-shell-top:0px]",
+        "sticky top-[calc(var(--detail-pane-stuck)-var(--own-scroller-inset,0px))] flex max-h-[calc(min(100svh,var(--own-scroller-height,100svh))-var(--detail-pane-stuck)-1.5rem)] flex-col",
         className,
       )}
       {...props}
@@ -409,7 +420,7 @@ function StickyCard({
           ref={scroller}
           data-slot="detail-pane-scroll"
           focusable
-          className="min-h-0 scroll-py-10 [scrollbar-width:thin] overscroll-contain rounded-[inherit] focus-visible:outline-hidden"
+          className="min-h-0 scroll-py-10 [scrollbar-width:thin] rounded-[inherit] focus-visible:outline-hidden"
         >
           {padded ? (
             <div data-slot="detail-pane-body" className="px-6 py-5">

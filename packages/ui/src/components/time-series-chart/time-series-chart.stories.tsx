@@ -1,8 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
-import { Card, CardBar } from "@/components/card/card";
+import {
+  type MailDay,
+  mailDays,
+  mailDetails,
+  onTopUnder,
+  pointAtDay,
+  pointAway,
+  readoutFrames,
+} from "@/components/bar-chart/story-data";
+import { Button } from "@/components/button/button";
+import { Card, CardBar, CardContent } from "@/components/card/card";
+import { DetailPane, DetailPaneLayout } from "@/components/detail-pane/detail-pane";
 import { Heading } from "@/components/heading/heading";
 import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
@@ -15,6 +28,8 @@ import {
   clickRateDays,
   costDays,
   firstRevenueMonths,
+  ordersOnTheLongDay,
+  rankDays,
   ratingWeeks,
   requestHours,
   type RevenueDay,
@@ -24,7 +39,12 @@ import {
   revenueMonths,
   visitDays,
 } from "./story-data";
-import { TimeSeriesChart, type TimeSeriesChartActive } from "./time-series-chart";
+import {
+  TimeSeriesChart,
+  type TimeSeriesChartActive,
+  type TimeSeriesChartMarker,
+  type TimeSeriesChartProps,
+} from "./time-series-chart";
 
 const meta = {
   title: "Components/TimeSeriesChart",
@@ -344,6 +364,82 @@ export const Hours: Story = {
       />
     </div>
   ),
+};
+
+/**
+ * The day the clocks go back, in the zone its orders are counted in (`timeZone`), whoever reads
+ * it: 25 hours, each as wide as the next, so the night before the mark at six is seven wide.
+ */
+export const LongDay: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Bestellungen pro Stunde am 25. Oktober"
+      data={ordersOnTheLongDay()}
+      x="stunde"
+      series={[{ key: "bestellungen", label: "Bestellungen" }]}
+      integer
+      timeZone="Europe/Berlin"
+      markers={[{ at: "2026-10-25T03:00", label: "Uhren umgestellt" }]}
+    />
+  ),
+};
+
+const skippedHour = (
+  <TimeSeriesChart
+    className="w-[42rem] max-w-full"
+    label="Bestellungen pro Stunde am 29. März"
+    data={Array.from({ length: 24 }, (_, hour) => ({
+      stunde: `2026-03-29T${String(hour).padStart(2, "0")}:00`,
+      bestellungen: hour,
+    }))}
+    x="stunde"
+    series={[{ key: "bestellungen", label: "Bestellungen" }]}
+  />
+);
+
+/** A chart as a server's page brings it: markup first, which React then takes over. */
+function FromTheServer() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    element.innerHTML = renderToString(skippedHour);
+    let root: Root | undefined;
+    const waking = setTimeout(() => {
+      root = hydrateRoot(element, skippedHour);
+      element.dataset.awake = "";
+    }, 0);
+    return () => {
+      clearTimeout(waking);
+      // Not while React is still rendering the story that goes.
+      queueMicrotask(() => root?.unmount());
+    };
+  }, []);
+  return <div ref={host} />;
+}
+
+/**
+ * As a test: hours written without a zone hold 02:00 on the day Berlin's clocks skip it, which the
+ * page reads as 03:00 until it knows the reader's zone. Every hour has one row before and after.
+ * (A browser in a zone that skips the same hour has nothing to change here.)
+ */
+export const SkippedHour: Story = {
+  name: "Skipped hour, hydrated",
+  render: () => <FromTheServer />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector("[data-awake]")).not.toBeNull());
+    const hour = (iso: string) => pointLabel(toTime(iso), "hour", { withYear: true });
+    // Written in the reader's zone: React has drawn the page again with it.
+    await waitFor(() =>
+      expect(canvasElement.querySelector("tbody th")).toHaveTextContent(hour("2026-03-29T00:00")),
+    );
+    const rows = [...canvasElement.querySelectorAll("tbody tr")];
+    await expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => String(hour)),
+    );
+    await expect(rows[2]!.querySelector("th")).toHaveTextContent(hour("2026-03-29T02:00"));
+  },
 };
 
 /** Nothing measured yet: one sentence where the lines would be, the chart keeps its size. */
@@ -825,6 +921,56 @@ export const LonePointReached: Story = {
   ),
 };
 
+/**
+ * As a test: from a day without a value the dot goes on with the crosshair to the next one, and
+ * does not stand there before it.
+ */
+export const PointerAcrossAGap: Story = {
+  name: "Pointer across a gap",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={outage}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const plot = canvasElement.querySelector('[data-slot="time-series-chart-plot"]')!;
+    const box = plot.getBoundingClientRect();
+    const pointAt = (day: number) =>
+      plot.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          pointerType: "mouse",
+          clientX: box.left + (day / (outage.length - 1)) * box.width,
+          clientY: box.top + 20,
+        }),
+      );
+    const middle = (selector: string) => {
+      const mark = plot.querySelector(selector)!.getBoundingClientRect();
+      return mark.left + mark.width / 2;
+    };
+    const dot = '[data-slot="time-series-chart-dot"]';
+    const apart = () => Math.abs(middle(dot) - middle("[data-shown] .w-px"));
+
+    pointAt(14);
+    await waitFor(() => expect(plot.querySelector(dot)).toHaveStyle({ opacity: "0" }));
+    await expect(apart()).toBeLessThan(1);
+    // The sheet keeps its least width where it has nothing but the date to say.
+    const sheet = plot.querySelector<HTMLElement>('[data-slot="chart-readout"]')!;
+    await waitFor(() => expect(sheet.offsetWidth).toBeGreaterThanOrEqual(144));
+    pointAt(28);
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame);
+      await expect(apart()).toBeLessThan(2);
+    }
+    await waitFor(() => expect(plot.querySelector(dot)).toHaveStyle({ opacity: "1" }));
+  },
+};
+
 /** The keys reach a value no line reaches as they reach the others: its disc grows, and shrinks. */
 export const LonePointKeyboard: Story = {
   name: "Lone point, keyboard",
@@ -901,6 +1047,122 @@ export const CallersStep: Story = {
       ))}
     </div>
   ),
+};
+
+const ranks = rankDays();
+const place = { maximumFractionDigits: 0 } as const;
+
+/** A place in a ranking (`reversed`): 1 stands on top, so the line rises as the bakery climbs. */
+export const Ranks: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Platz unter den Bäckereien der Stadt"
+      data={ranks}
+      x="tag"
+      series={[{ key: "platz", label: "Platz" }]}
+      format={place}
+      reversed
+    />
+  ),
+};
+
+/**
+ * What stands on the turned axis with the line: the month before, the place to reach, and the last
+ * days still being counted.
+ */
+export const RanksCompared: Story = {
+  name: "Ranks, compared",
+  parameters: { visual: { viewport: { width: 760, height: 460 } } },
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Platz unter den Bäckereien der Stadt, mit dem Vormonat"
+      data={ranks}
+      x="tag"
+      series={[
+        { key: "platz", label: "November" },
+        { key: "vormonat", label: "Oktober", kind: "comparison", incomplete: false },
+      ]}
+      target={{ value: 10, label: "Ziel: Platz 10" }}
+      markers={[{ at: "2026-11-20", label: "Neue Öffnungszeiten eingetragen" }]}
+      incomplete={{ last: 3 }}
+      format={place}
+      reversed
+    />
+  ),
+};
+
+const takings = ranks.map(({ tag }, index) => ({ tag, wert: revenue[index]!.umsatz }));
+const places = ranks.map(({ tag, platz }) => ({ tag, wert: platz }));
+
+/** One chart that shows an amount or a rank, as under `StatTabs`: its axis turns over with it. */
+function TurnedOver() {
+  const [rank, setRank] = useState(false);
+  return (
+    <div className="flex w-[42rem] max-w-full flex-col items-start gap-4">
+      <Button onClick={() => setRank(!rank)}>{rank ? "Umsatz zeigen" : "Platz zeigen"}</Button>
+      <TimeSeriesChart
+        className="w-full"
+        label="Die Bäckerei im November"
+        variant="area"
+        data={rank ? places : takings}
+        x="tag"
+        series={[{ key: "wert", label: rank ? "Platz" : "Umsatz" }]}
+        format={rank ? place : euro}
+        reversed={rank}
+      />
+    </div>
+  );
+}
+
+/** The axis turned over and back, and a point read: the dot on its line, the place as it is. */
+export const RanksRead: Story = {
+  name: "Ranks, read",
+  render: () => <TurnedOver />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvasElement.querySelector('[data-slot="time-series-chart-plot"]')!;
+    /** The axis' numbers that stand, from the top down. */
+    const axis = () =>
+      [...plot.parentElement!.querySelectorAll('[data-slot="rolling-number"]')]
+        .filter((number) => !plot.contains(number))
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map((number) => number.querySelector(".sr-only")!.textContent);
+
+    await step("It turns over with the measure", async () => {
+      await expect(axis().at(-1)).toMatch(/^0/);
+      await userEvent.click(canvas.getByRole("button", { name: "Platz zeigen" }));
+      await waitFor(() => expect(axis()).toEqual(["1", "10", "20", "30"]));
+      await expect(canvasElement.querySelector('[data-shape="area"]')).toBeNull();
+    });
+    await step("The keys say the place, and the dot stands at its height", async () => {
+      (plot as HTMLElement).focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      const { platz } = ranks.at(-1)!;
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        `Mo., 30. Nov.: Platz ${platz}`,
+      );
+      const box = plot.getBoundingClientRect();
+      const at = box.top + ((platz! - 1) / 29) * box.height;
+      await waitFor(() => {
+        const dot = plot
+          .querySelector('[data-slot="time-series-chart-dot"]')!
+          .getBoundingClientRect();
+        void expect(Math.abs(dot.top + dot.height / 2 - at)).toBeLessThan(1);
+      });
+    });
+    await step("And back, the wash on its foot from its first frame", async () => {
+      canvas.getByRole<HTMLButtonElement>("button", { name: "Umsatz zeigen" }).click();
+      const foot = plot.getBoundingClientRect().bottom;
+      for (let count = 0; count < 6; count++) {
+        await new Promise(requestAnimationFrame);
+        const wash = canvasElement.querySelector('[data-shape="area"]')?.getBoundingClientRect();
+        if (wash) await expect(Math.abs(wash.bottom - foot)).toBeLessThan(2);
+      }
+      await waitFor(() => expect(axis().at(-1)).toMatch(/^0/));
+      await expect(canvasElement.querySelector('[data-shape="area"]')).not.toBeNull();
+    });
+  },
 };
 
 const release = { at: "2026-11-09", label: "Neue Website online" } as const;
@@ -1257,6 +1519,147 @@ const clickMarkers = [
   { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
 ];
 
+const openings: TimeSeriesChartMarker[] = [
+  { at: "2026-10-29", label: "Zweiter Kursraum geöffnet", href: "#kursraum" },
+  { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
+  { at: "2026-11-16", label: "Preise angepasst", href: "#preise" },
+];
+/** What the pane says of each, found by the caller's own marker. */
+const openingNotes = new Map([
+  [openings[0], "Im Hinterhaus, mit acht Plätzen. Die Abendkurse laufen seitdem doppelt."],
+  [openings[1], "Kurse lassen sich online buchen. Vorher ging das nur am Telefon."],
+  [
+    openings[2],
+    "Der Grundkurs kostet 89 € statt 79 €. Laufende Buchungen bleiben beim alten Preis.",
+  ],
+]);
+
+/** Milestones on a chart: a flag opens its own in the pane beside it, a second press closes it. */
+function Milestones({ initial }: { initial?: TimeSeriesChartMarker }) {
+  const [open, setOpen] = useState(initial);
+  return (
+    <DetailPaneLayout open={open !== undefined} onOpenChange={() => setOpen(undefined)}>
+      <Card>
+        <CardBar>
+          <Heading level={2} size="label">
+            Umsatz pro Tag
+          </Heading>
+        </CardBar>
+        <div className="px-5 py-4">
+          <TimeSeriesChart
+            label="Umsatz pro Tag"
+            data={revenue}
+            x="tag"
+            series={[{ key: "umsatz", label: "Umsatz" }]}
+            format={euro}
+            markers={openings}
+            onMarkerClick={(marker, event) => {
+              event.preventDefault();
+              setOpen((old) => (old === marker ? undefined : marker));
+            }}
+          />
+        </div>
+      </Card>
+      <DetailPane aria-label="Meilenstein">
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <Heading level={2} size="sub">
+              {open?.label}
+            </Heading>
+            <Text size="sm">{openingNotes.get(open)}</Text>
+          </CardContent>
+        </Card>
+      </DetailPane>
+    </DetailPaneLayout>
+  );
+}
+
+/**
+ * Linked markers that open beside the chart (`onMarkerClick`) instead of loading their page: the
+ * flag is still a link, for a new tab and a copied address.
+ */
+export const MarkerClick: Story = {
+  name: "Marker click",
+  parameters: { visual: { viewport: { width: 1100, height: 420 } } },
+  render: () => <Milestones initial={openings[1]} />,
+};
+
+/** A plain click and Enter are the caller's; a click with a modifier stays the browser's. */
+export const MarkerClickHandled: Story = {
+  name: "Marker click, handled",
+  render: () => <Milestones />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const flags = canvasElement.querySelectorAll<HTMLAnchorElement>(
+      'a[data-slot="time-series-chart-flag"]',
+    );
+    const pane = () => canvas.queryByRole("complementary", { name: "Meilenstein" });
+    // What is left to the browser when the chart is through with a click on a link; stopped here,
+    // so the test's page stays and no tab opens.
+    const left: string[] = [];
+    canvasElement.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || event.defaultPrevented) return;
+      event.preventDefault();
+      left.push(link.getAttribute("href") ?? "");
+    });
+
+    await step("Every flag is a real link", async () => {
+      await expect([...flags].map((flag) => flag.getAttribute("href"))).toEqual([
+        "#kursraum",
+        "#neue-website",
+        "#preise",
+      ]);
+    });
+
+    await step("A click opens the marker's own in the pane, and no page", async () => {
+      await userEvent.click(flags[1]!);
+      await waitFor(() => expect(pane()).toHaveTextContent("Neue Website online"));
+      await expect(pane()).toHaveTextContent("Kurse lassen sich online buchen.");
+      await expect(left).toEqual([]);
+    });
+
+    await step("Enter on a point with one linked marker does the same", async () => {
+      plot.focus();
+      await userEvent.keyboard("{End}{ArrowLeft>4/}");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(pane()).toHaveTextContent("Preise angepasst"));
+      await expect(left).toEqual([]);
+    });
+
+    await step("A click with a modifier is the browser's, and the pane stays", async () => {
+      for (const key of ["Control", "Meta", "Shift", "Alt"]) {
+        left.length = 0;
+        await userEvent.keyboard(`{${key}>}`);
+        await userEvent.click(flags[0]!);
+        await userEvent.keyboard(`{/${key}}`);
+        await expect(left).toEqual(["#kursraum"]);
+      }
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+
+    await step("So is Enter with a modifier", async () => {
+      plot.focus();
+      // The 29th of October, the first room's marker.
+      await userEvent.keyboard("{Home}{ArrowRight>7/}");
+      for (const key of ["Control", "Meta", "Shift", "Alt"]) {
+        left.length = 0;
+        await userEvent.keyboard(`{${key}>}{Enter}{/${key}}`);
+        await expect(left).toEqual(["#kursraum"]);
+      }
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+
+    await step("So is the middle button", async () => {
+      left.length = 0;
+      const told = new MouseEvent("click", { bubbles: true, cancelable: true, button: 1 });
+      flags[0]!.dispatchEvent(told);
+      await expect(left).toEqual(["#kursraum"]);
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+  },
+};
+
 /** A point as the story writes it: its day and its markers. */
 const written = (point: TimeSeriesChartActive<RevenueDay> | null) =>
   point
@@ -1374,5 +1777,169 @@ export const PointClick: Story = {
       await waitFor(() => expect(followed).toEqual(["#neue-website", "#neue-website"]));
       await expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt.");
     });
+  },
+};
+
+const mailMarkers = [
+  { at: "2026-12-09", label: "Newsletter zum Advent" },
+  { at: "2026-12-14", until: "2026-12-16", label: "Versandkostenfrei", tone: 2 },
+] as const;
+
+const MailLine = (props: Partial<TimeSeriesChartProps<MailDay>>) => (
+  <TimeSeriesChart
+    label="Gesendete Nachrichten pro Tag"
+    data={mailDays}
+    x="tag"
+    series={[{ key: "gesendet", label: "Gesendet" }]}
+    details={mailDetails}
+    markers={mailMarkers}
+    {...props}
+  />
+);
+
+/** Lines of the caller's own under a day's value (`details`), then the day's markers. */
+export const Details: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 900, height: 460 },
+      motion: [{ name: "read", hover: '[data-slot="time-series-chart-plot"]' }],
+    },
+  },
+  render: () => <MailLine className="w-[52rem] max-w-full" />,
+};
+
+/** The keys say a day's values, its lines and its markers, in the order the readout has them. */
+export const DetailsKeyboard: Story = {
+  name: "Details, keyboard",
+  render: () => <MailLine className="w-[52rem] max-w-full" />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ }).focus();
+    await userEvent.keyboard("{End}");
+    await waitFor(() =>
+      expect(said()).toHaveTextContent(
+        /^Mi\., 16\. Dez\.: Gesendet 1\.128\. newsletter@muehlbach\.example 648, .*Vom Tageslimit aufgehalten 204\. Ereignisse: Versandkostenfrei$/,
+      ),
+    );
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    await waitFor(() => expect(said()).toHaveTextContent(/^So\., 13\. Dez\.: Gesendet 0$/));
+    const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent);
+    await expect(heads).toEqual(["Zeitpunkt", "Gesendet", "Weitere Angaben", "Ereignisse"]);
+    const row = canvasElement.querySelectorAll("tbody tr")[7]!;
+    await expect(row.querySelectorAll("td")[1]).toHaveTextContent(/Nicht zugestellt 23/);
+    await expect(row.querySelectorAll("td")[2]).toHaveTextContent(/^Newsletter zum Advent$/);
+  },
+};
+
+/**
+ * On a narrow plot the readout stands above the strip of the markers' flags, in its place from the
+ * first frame, and keeps one width from day to day, also where a marker is read.
+ */
+export const DetailsNarrow: Story = {
+  name: "Details, narrow",
+  decorators: [
+    (Story) => (
+      <div className="w-[22rem] pt-80">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => <MailLine />,
+  play: async ({ canvas, canvasElement }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const flags = [...canvasElement.querySelectorAll('[data-slot="time-series-chart-flag"]')];
+    const strip = Math.min(...flags.map((flag) => flag.getBoundingClientRect().top));
+    pointAtDay(plot, 7, { type: "pointerdown", by: "touch" });
+    // The dates under the plot are drawn after it: a readout that reaches them lies over them.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-readout"]')!.closest("[data-shown]"),
+      ).toHaveStyle({ zIndex: "10" }),
+    );
+    const first = await readoutFrames(canvasElement, 20);
+    await expect(new Set(first.map((frame) => JSON.stringify(frame))).size).toBe(1);
+    await expect(first[0]!.bottom).toBeLessThanOrEqual(Math.floor(strip));
+    const widths = new Set(first.map(({ width }) => width));
+    for (let day = 0; day < mailDays.length; day++) {
+      pointAtDay(plot, day, { by: "touch" });
+      for (const { width } of await readoutFrames(canvasElement, 3)) widths.add(width);
+    }
+    await expect([...widths]).toHaveLength(1);
+    pointAtDay(plot, 0, { type: "pointerup", by: "touch" });
+  },
+};
+
+/**
+ * As a test: a masked chart's readout keeps its width over a day that has no figure at all, and
+ * short names stand by their figures however wide a marker's words make it.
+ */
+export const DetailsWidth: Story = {
+  name: "Details, one width",
+  render: () => (
+    <div className="flex w-[52rem] max-w-full flex-col gap-8">
+      <TimeSeriesChart
+        label="Ausgeblendet"
+        masked
+        data={mailDays.map((day, index) => ({
+          tag: day.tag,
+          gesendet: index === 4 ? null : day.gesendet,
+        }))}
+        x="tag"
+        series={[{ key: "gesendet", label: "Gesendet" }]}
+        details={(day) =>
+          day.gesendet === null ? [{ label: "Versand pausiert", tone: "warning" }] : undefined
+        }
+      />
+      <MailLine label="Kurze Namen" details={() => [{ label: "Fehler", value: 3 }]} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    await step("Masked, with a day that has a line and no figure", async () => {
+      const plot = canvas.getByRole("group", { name: /Ausgeblendet/ });
+      const widths = new Set<number>();
+      for (const day of [3, 4, 5]) {
+        pointAtDay(plot, day);
+        for (const { width } of await readoutFrames(canvasElement, 5)) widths.add(width);
+      }
+      await expect([...widths]).toHaveLength(1);
+      pointAway(plot);
+    });
+
+    await step("The figures stay 8px from their mark", async () => {
+      const plot = canvas.getByRole("group", { name: /Kurze Namen/ });
+      pointAtDay(plot, 7);
+      await readoutFrames(plot, 5);
+      const [mark, figure] = plot.querySelectorAll('[data-slot="chart-readout"] li > span');
+      await expect(
+        Math.round(figure!.getBoundingClientRect().left - mark!.getBoundingClientRect().right),
+      ).toBe(8);
+    });
+  },
+};
+
+/**
+ * As a test: a chart with markers and nothing else goes under a sticky bar as before, also while
+ * and after the mouse is on it.
+ */
+export const MarkersUnderABar: Story = {
+  name: "Markers, under a sticky bar",
+  render: () => (
+    <div data-testid="box" className="h-96 w-[42rem] overflow-y-auto" tabIndex={-1}>
+      <div data-testid="bar" className="sticky top-0 z-10 h-12 bg-ground">
+        Versand
+      </div>
+      <MailLine details={undefined} />
+      <div className="h-[60rem]" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const [box, bar] = [canvas.getByTestId("box"), canvas.getByTestId("bar")];
+    pointAtDay(plot, 14);
+    await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).not.toBeNull());
+    await expect(await onTopUnder(box, plot, bar)).toBe(bar);
+    pointAway(plot);
+    await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+    await expect(await onTopUnder(box, plot, bar)).toBe(bar);
   },
 };

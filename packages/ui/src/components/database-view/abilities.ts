@@ -3,10 +3,17 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import type { DatabaseItem, DatabaseViewAbilities } from "./types";
+import { type DatabaseSection, sectionsOf } from "./model";
+import type {
+  DatabaseGroup,
+  DatabaseItem,
+  DatabaseProperty,
+  DatabaseViewAbilities,
+  DatabaseViewConfig,
+} from "./types";
 
 /** The abilities that may answer per record (`DatabaseRecordAbility`). */
-export type DatabaseRecordAbilityName = "rename" | "duplicate" | "delete";
+export type DatabaseRecordAbilityName = "rename" | "duplicate" | "delete" | "move";
 
 /** Every ability spelled out: the page's, and the default where it gave none. */
 export type DatabaseAbilities = Required<DatabaseViewAbilities>;
@@ -26,6 +33,48 @@ export function may(
   const rule = can[ability];
   if (typeof rule === "boolean") return rule;
   return item !== undefined && rule(item);
+}
+
+/**
+ * Whether a new record may be started in `group` (`null`: in none): the page's `true` or `false`,
+ * or its test asked about the group. The one reader of `create`: every „Neu“ asks here.
+ */
+export function mayCreate(
+  can: Pick<DatabaseAbilities, "create">,
+  group: DatabaseGroup | null,
+): boolean {
+  const rule = can.create;
+  return typeof rule === "boolean" ? rule : rule(group);
+}
+
+/**
+ * The group a „Neu“ outside the groups starts in: the first that takes a new record, one that is
+ * `preferred` before the rest. `undefined` where none takes one.
+ */
+export function firstToCreate(
+  can: Pick<DatabaseAbilities, "create">,
+  sections: readonly DatabaseSection[],
+  preferred: (section: DatabaseSection) => boolean = () => true,
+): DatabaseSection | undefined {
+  const taking = sections.filter((section) => mayCreate(can, section.group));
+  return taking.find(preferred) ?? taking[0];
+}
+
+/**
+ * The groups of a view (`sectionsOf`), the empty ones too. The group of the records without a
+ * value is left out while it is empty, unless it is the only one in which the page's test lets a
+ * new record begin: „Neu“ then has no other place to stand.
+ */
+export function sectionsToCreateIn(
+  can: Pick<DatabaseAbilities, "create">,
+  visible: readonly DatabaseItem[],
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+): ReturnType<typeof sectionsOf> {
+  const found = sectionsOf(visible, properties, view, { keepEmpty: true });
+  if (typeof can.create === "boolean" || firstToCreate(can, found.sections)) return found;
+  const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
+  return firstToCreate(can, all.sections) ? all : found;
 }
 
 /**
@@ -61,6 +110,7 @@ export function resolveAbilities(
     rename: can?.rename ?? allAbilities.rename,
     duplicate: can?.duplicate ?? allAbilities.duplicate,
     delete: can?.delete ?? allAbilities.delete,
+    move: can?.move ?? allAbilities.move,
     reorder: can?.reorder ?? allAbilities.reorder,
     views: can?.views ?? keepsViews,
   };
@@ -78,10 +128,13 @@ export function useAbilities(
   can: DatabaseViewAbilities | undefined,
   keepsViews: boolean,
 ): DatabaseAbilities {
-  const { create, rename, duplicate, delete: remove, reorder, views } = can ?? {};
+  const { create, rename, duplicate, delete: remove, move, reorder, views } = can ?? {};
   return useMemo(
     () =>
-      resolveAbilities({ create, rename, duplicate, delete: remove, reorder, views }, keepsViews),
-    [create, rename, duplicate, remove, reorder, views, keepsViews],
+      resolveAbilities(
+        { create, rename, duplicate, delete: remove, move, reorder, views },
+        keepsViews,
+      ),
+    [create, rename, duplicate, remove, move, reorder, views, keepsViews],
   );
 }

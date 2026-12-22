@@ -11,6 +11,7 @@ const runs: DatabaseViewDatabase = {
   properties: [],
   views: [LIST],
   newLabel: "Neuer Lauf",
+  titleLabel: "Auftrag",
   can: { delete: false },
 };
 const profiles: DatabaseViewDatabase = {
@@ -40,18 +41,37 @@ describe("activeDatabase", () => {
   const change: DatabaseChange = { type: "delete", ids: ["r1"] };
 
   it("reads the database's own name, columns, views, abilities and words", () => {
-    const active = activeDatabase(DATABASES, "laeufe", { newLabel: "Neu", can: { create: false } });
+    const active = activeDatabase(DATABASES, "laeufe", {
+      newLabel: "Neu",
+      titleLabel: "Name",
+      can: { create: false },
+    });
     expect(active?.key).toBe("laeufe");
     expect(active?.label).toBe("Läufe");
     expect(active?.views).toBe(runs.views);
     expect(active?.newLabel).toBe("Neuer Lauf");
+    expect(active?.titleLabel).toBe("Auftrag");
     expect(active?.can).toEqual({ delete: false });
+  });
+
+  it("asks the database's own note before the view's", () => {
+    const [own, shared] = [vi.fn(), vi.fn()];
+    const databases = [{ ...runs, renderNote: own }, profiles];
+    expect(activeDatabase(databases, "laeufe", { renderNote: shared })?.renderNote).toBe(own);
+    expect(activeDatabase(databases, "profile", { renderNote: shared })?.renderNote).toBe(shared);
   });
 
   it("takes what a database leaves out from the view", () => {
     const can = { create: false };
-    const active = activeDatabase(DATABASES, "profile", { newLabel: "Neu", can });
+    const active = activeDatabase(DATABASES, "profile", {
+      newLabel: "Neu",
+      titleLabel: "Name",
+      untitledLabel: "Ohne Namen",
+      can,
+    });
     expect(active?.newLabel).toBe("Neu");
+    expect(active?.titleLabel).toBe("Name");
+    expect(active?.untitledLabel).toBe("Ohne Namen");
     expect(active?.can).toBe(can);
   });
 

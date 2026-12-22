@@ -1,7 +1,10 @@
 "use client";
 
 import { Form as FormPrimitive } from "@base-ui/react/form";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { FormMessagesContext } from "@/internal/field-context";
 import { mergeClassName } from "@/lib/cn";
 
 /** `FormValues` types what `onFormSubmit` receives: one key per `Field` `name`. */
@@ -21,7 +24,9 @@ export type FormProps<FormValues extends Record<string, any> = Record<string, an
  *   `<Form action={formAction} errors={state.errors}>` (`useActionState`).
  *
  * A required field left empty only complains once the form is submitted; nobody is scolded for
- * tabbing through. Then the first invalid field takes the focus. To check a field as soon as it
+ * tabbing through. Then the first invalid field takes the focus, with its message already
+ * attached, so a screen reader reads both together (also for a server's `errors`, where the
+ * `Field` has its `name`). To check a field as soon as it
  * is left, give that `Field` `validationMode="onBlur"`.
  *
  * A field the server may reject gets one `<FieldError />` without `match`: it shows the server's
@@ -36,17 +41,57 @@ export type FormProps<FormValues extends Record<string, any> = Record<string, an
  * date, time, checkbox, switch) keep it. So control the plain inputs (`value`) whose text must
  * survive a rejected submit; to empty the whole form after a success, give it a new `key`.
  *
+ * Hand `errors` over as the object it is (the action's state): one written anew with every
+ * render (`errors={{ email }}`) has every field looked at again each time.
+ *
  * Fields stand 16px apart. Word an error as what to do ("Bitte geben Sie …").
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function Form<FormValues extends Record<string, any> = Record<string, any>>({
   className,
+  errors,
+  actionsRef,
   onFormSubmit,
+  onSubmitCapture,
   ...props
 }: FormProps<FormValues>) {
-  return (
+  const own = useRef<FormPrimitive.Actions | null>(null);
+  const actions = actionsRef ?? own;
+  const asking = useRef(false);
+
+  // Base UI focuses the refused field in the effect of the commit that brings `errors`, one
+  // render before the field points at its message. So the lines get the errors first, in a
+  // commit of their own, and Base UI in the next: `known` is what it has been given, `settled`
+  // what it has worked through. All of it happens before the browser paints.
+  const [known, setKnown] = useState(errors);
+  const [settled, setSettled] = useState(errors);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the point is a second commit
+  useLayoutEffect(() => setKnown(errors), [errors]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- and a third, after Base UI's
+  useEffect(() => setSettled(known), [known]);
+  const arriving = errors === settled ? undefined : errors;
+  const messages = useMemo(() => ({ asking, arriving }), [arriving]);
+
+  const form = (
     <FormPrimitive<FormValues>
       data-slot="form"
+      errors={known}
+      actionsRef={actions}
+      onSubmitCapture={(event) => {
+        onSubmitCapture?.(event);
+        // The submit of a form in a dialog this one opened passes through here too.
+        if (event.target !== event.currentTarget) return;
+        // Base UI checks the fields and focuses the first refused one in one go, before React
+        // has drawn any message. Asked ahead of it, they are drawn by then. Not so for a form
+        // that is submitted from within an effect: there React cannot draw at once (and says so
+        // in the console), and the message follows the focus.
+        asking.current = true;
+        try {
+          flushSync(() => actions.current?.validate());
+        } finally {
+          asking.current = false;
+        }
+      }}
       className={mergeClassName("flex flex-col gap-4", className)}
       onFormSubmit={
         onFormSubmit &&
@@ -55,6 +100,7 @@ export function Form<FormValues extends Record<string, any> = Record<string, any
       {...props}
     />
   );
+  return <FormMessagesContext value={messages}>{form}</FormMessagesContext>;
 }
 
 /**

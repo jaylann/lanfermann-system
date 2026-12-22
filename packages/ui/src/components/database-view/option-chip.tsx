@@ -87,10 +87,11 @@ export type OptionChipProps = Omit<ComponentProps<"span">, "children"> & {
 
 /**
  * The pill of an option („In Arbeit“): its mark, if it has one, and its word. The look gives its
- * colours; the start's padding depends on the mark.
+ * colours; the start's padding depends on the mark. In forced colours its edge is an outline,
+ * drawn inside the pill: a table's cell cuts what stands past it.
  */
 const optionChipShape =
-  "inline-flex h-[1.375rem] max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-sm pe-2 text-sm font-medium whitespace-nowrap inset-ring inset-ring-current/12 forced-colors:outline";
+  "inline-flex h-[1.375rem] max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-sm pe-2 text-sm font-medium whitespace-nowrap inset-ring inset-ring-current/12 forced-colors:outline forced-colors:-outline-offset-1";
 
 /**
  * Each look's face. A filled chip's wash and word ease when an option changes, as a status does
@@ -134,3 +135,55 @@ export function OptionChip({ option, look = "filled", className, ...props }: Opt
     </span>
   );
 }
+
+/**
+ * Several options on one line, one chip high, for a cell that may be narrower than they are. A
+ * chip that has no room is left out whole, and after the last one there stands how many are not
+ * („+2“); only a chip that is alone in the line is cut. All of them stay in the page, so
+ * assistive tech reads every one. It goes into a box with `optionLineBox`.
+ *
+ * Drawn by the layout alone, right in the server's first picture: what has no room goes to a
+ * second line, which the box does not show. Each chip but the last carries the count of those
+ * after it at its end, where the next one starts: that one covers it, and only where it is
+ * missing the count is seen. The count's room (`--more`) is a margin that the next chip takes
+ * back, so the line breaks where chip and count would no longer fit.
+ */
+export function OptionLine({
+  options,
+  look,
+}: {
+  options: readonly DatabaseOption[];
+  look?: OptionChipLook;
+}) {
+  return options.map((option, index) => {
+    const rest = options.length - 1 - index;
+    return (
+      <span
+        key={option.id}
+        className={cn(
+          "relative inline-flex min-w-0",
+          rest > 0 && "me-(--more)",
+          index > 0 && "-ms-(--more)",
+        )}
+      >
+        <OptionChip option={option} look={look} />
+        {rest > 0 && (
+          <span
+            aria-hidden
+            data-slot="database-view-more"
+            data-count={`+${rest}`}
+            // Drawn, not written: the page's text holds the options alone.
+            className="absolute inset-y-0 start-full ms-1 flex items-center text-sm font-medium text-fg-body tabular-nums before:content-[attr(data-count)]"
+          />
+        )}
+      </span>
+    );
+  });
+}
+
+/** The box of an `OptionLine`: one chip high, and the count's room, for one figure or two. */
+export const optionLineBox = (count: number) =>
+  cn(
+    "h-[1.375rem] flex-wrap content-start gap-1 overflow-hidden",
+    count > 10 ? "[--more:2.125rem]" : "[--more:1.5rem]",
+  );

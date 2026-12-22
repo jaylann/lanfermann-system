@@ -19,7 +19,10 @@ export type DatabaseViewContentProps = {
   boardClassName?: string;
   /** What a table does in a box narrower than its columns (`DatabaseViewTable`'s `narrow`). */
   tableNarrow?: DatabaseTableNarrow;
-  /** Whether a table that scrolls sideways keeps its title at the start (`pinTitle`). */
+  /**
+   * Whether a table that scrolls sideways keeps its title at the start (`DatabaseViewTable`'s
+   * `pinTitle`).
+   */
   tablePinTitle?: boolean;
   /** Classes for the calendar alone: a height (`h-[70vh]`) lets a month fill it. */
   calendarClassName?: string;
@@ -27,6 +30,8 @@ export type DatabaseViewContentProps = {
   calendarEntry?: DatabaseViewCalendarProps["renderEntry"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
+  /** Where a calendar's letters M, W, D and T answer (`DatabaseViewCalendar`'s `shortcuts`). */
+  calendarShortcuts?: DatabaseViewCalendarProps["shortcuts"];
 };
 
 type LayoutProps = Omit<DatabaseViewContentProps, "className"> & { type: DatabaseViewType };
@@ -40,6 +45,7 @@ function Layout({
   calendarClassName,
   calendarEntry,
   calendarAllows,
+  calendarShortcuts,
 }: LayoutProps) {
   switch (type) {
     case "board":
@@ -54,6 +60,7 @@ function Layout({
           className={calendarClassName}
           renderEntry={calendarEntry}
           allows={calendarAllows}
+          shortcuts={calendarShortcuts}
         />
       );
     default: {

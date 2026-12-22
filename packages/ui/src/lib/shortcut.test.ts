@@ -184,6 +184,8 @@ class FakeElement extends EventTarget {
   readonly tagName: string;
   readonly parentElement: FakeElement | null;
   readonly isContentEditable: boolean;
+  /** Closed, and still there while it fades out. */
+  closed = false;
   readonly #role: string | null;
 
   constructor(tagName: string, { role, parent, editable = false }: FakeOptions = {}) {
@@ -195,6 +197,7 @@ class FakeElement extends EventTarget {
   }
 
   getAttribute(name: string): string | null {
+    if (name === "data-closed") return this.closed ? "" : null;
     return name === "role" ? this.#role : null;
   }
 
@@ -280,6 +283,17 @@ describe("the focus checks", () => {
     for (const outside of [body, row, field, null]) {
       expect(isOverlayTarget(outside)).toBe(false);
     }
+  });
+
+  it("do not count an overlay that has been closed and still fades out", () => {
+    const dialog = new FakeElement("div", { role: "dialog" });
+    const menu = new FakeElement("div", { role: "menu", parent: dialog });
+    const row = new FakeElement("div", { role: "menuitem", parent: menu });
+    menu.closed = true;
+    // What it was opened over still stands.
+    expect(isOverlayTarget(row)).toBe(true);
+    dialog.closed = true;
+    expect(isOverlayTarget(row)).toBe(false);
   });
 
   it("count only the overlays asked for, and none for an empty list", () => {

@@ -11,6 +11,7 @@ import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import {
   MenuCheckboxItem,
   MenuItem,
+  MenuLinkItem,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -18,6 +19,7 @@ import {
   MenuSubContent,
   MenuSubTrigger,
 } from "@/components/menu/menu";
+import { plainPress } from "@/internal/link-click";
 import { useLocale } from "@/locale/locale";
 
 import { may, takenBy } from "./abilities";
@@ -85,14 +87,14 @@ export function useItemActions(id: string) {
 }
 
 /**
- * Whether what a page gave for a menu holds anything: not `null`, `false`, nor a fragment (or a
- * list) of only those, which would leave its line standing alone.
+ * Whether what a page gave for a menu or a note holds anything: not `null`, `false`, an empty
+ * string, nor a fragment (or a list) of only those, which would leave its line standing alone.
  */
 export function holdsEntries(node: ReactNode): boolean {
   return Children.toArray(node).some((child) =>
     isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
       ? holdsEntries(child.props.children)
-      : true,
+      : child !== "",
   );
 }
 
@@ -137,13 +139,34 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
   // Of several chosen, where only some take it: how many of how many.
   const some = (count: number, all: string, part: (count: number, of: number) => string) =>
     count === actions.targets.length ? all : part(count, actions.targets.length);
-  const ownAbove = (open !== null && single) || renames || groupChoices.length > 0 || duplicates;
+  const href = single ? item?.href : undefined;
+  const ownAbove =
+    (open !== null && single) ||
+    href !== undefined ||
+    renames ||
+    groupChoices.length > 0 ||
+    duplicates;
   return (
     <>
       <RowActionEntries actions={pageActions} targets={actions.targets} />
       {pageEntries}
       {fromPage && ownAbove && <MenuSeparator />}
-      {open && single && (
+      {href !== undefined && (
+        // A link, for a new tab; a plain press opens the record as the page does.
+        <MenuLinkItem
+          icon={SidebarRight01Icon}
+          href={href}
+          closeOnClick
+          onClick={(event) => {
+            if (!open || !plainPress(event)) return;
+            event.preventDefault();
+            open(id);
+          }}
+        >
+          {words.open}
+        </MenuLinkItem>
+      )}
+      {open && single && href === undefined && (
         <MenuItem icon={SidebarRight01Icon} onClick={() => open(id)}>
           {words.open}
         </MenuItem>

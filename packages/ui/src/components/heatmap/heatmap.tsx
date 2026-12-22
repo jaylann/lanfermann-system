@@ -24,7 +24,9 @@ import { useAmount } from "@/internal/chart/amount";
 import { type Calendar, calendar, dayKey } from "@/internal/chart/cells";
 import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
 import { Readout } from "@/internal/chart/readout";
-import { pointLabel, type TimeValue, toTime } from "@/internal/chart/time";
+import { crossesYear, pointLabel, type TimeValue } from "@/internal/chart/time";
+import { useZone } from "@/internal/use-zone";
+import { calendarTimeOf } from "@/internal/wall-time";
 import { cn } from "@/lib/cn";
 import { dateFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
@@ -50,6 +52,12 @@ export type HeatmapProps = Omit<ComponentProps<"figure">, "children"> & {
   format?: Intl.NumberFormatOptions;
   locale?: string;
   /**
+   * The time zone whose days a moment is counted in (a `Date`, milliseconds): the reader's unless
+   * given, and on a server, which does not know it, Berlin's. An ISO date (`2026-11-20`) is that
+   * day everywhere.
+   */
+  timeZone?: string;
+  /**
    * The hue the steps run to. `accent` (the default) runs from the trough to Indigo: the empty
    * day is grey and the first step already a hue, so "nothing" and "a little" differ by colour,
    * not only by a shade. `neutral` runs to the text colour, for a page where Indigo is spent.
@@ -72,6 +80,9 @@ export type HeatmapProps = Omit<ComponentProps<"figure">, "children"> & {
 
 /** The words a `Heatmap` says on its own (`words`). */
 export type HeatmapWords = { chart: string; hint: string };
+
+/** What the days of a `Calendar` are written in: they are wall times. */
+const CALENDAR = "UTC";
 
 const NO_DAYS: Calendar = { days: [], columns: 0, months: [] };
 
@@ -96,6 +107,7 @@ export function Heatmap({
   unit,
   format,
   locale,
+  timeZone,
   tone = "accent",
   scaleLabels,
   drawIn = true,
@@ -111,6 +123,7 @@ export function Heatmap({
     ...wordsProp,
   };
   const written = useAmount(unit, format, locale ?? tag);
+  const zone = useZone(timeZone);
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<Scrub | null>(null);
@@ -120,34 +133,33 @@ export function Heatmap({
   const values = useMemo(() => {
     const map = new Map<string, number>();
     for (const day of data) {
-      const time = toTime(day.date);
+      const time = calendarTimeOf(day.date, zone);
       // A value that is no number (`NaN`) is a missing one.
       if (!Number.isFinite(time) || day.value == null || !Number.isFinite(day.value)) continue;
       const key = dayKey(time);
       map.set(key, (map.get(key) ?? 0) + day.value);
     }
     return map;
-  }, [data]);
+  }, [data, zone]);
 
   const range = useMemo(() => {
-    const times = data.map((day) => toTime(day.date)).filter(Number.isFinite);
-    const first = start !== undefined ? toTime(start) : Math.min(...times);
-    const last = end !== undefined ? toTime(end) : Math.max(...times);
+    const read = (value: TimeValue) => calendarTimeOf(value, zone);
+    const times = data.map((day) => read(day.date)).filter(Number.isFinite);
+    const first = start !== undefined ? read(start) : Math.min(...times);
+    const last = end !== undefined ? read(end) : Math.max(...times);
     // Without a day to show there is no grid. (`calendar(1, 0)` is not that: both are moments of
     // the same day, 1 January 1970.)
     return Number.isFinite(first) && Number.isFinite(last) ? calendar(first, last) : NO_DAYS;
-  }, [data, start, end]);
+  }, [data, start, end, zone]);
 
   const bounds = useMemo(() => heatStepBounds(values.values()), [values]);
   const days = range.days;
-  const withYear =
-    days.length > 0 &&
-    new Date(days[0]!.time).getFullYear() !== new Date(days.at(-1)!.time).getFullYear();
+  const withYear = days.length > 0 && crossesYear(days[0]!.time, days.at(-1)!.time, CALENDAR);
 
   const valueOf = (index: number) => values.get(dayKey(days[index]!.time)) ?? 0;
   const amount = written.amount;
-  const dayName = (index: number) =>
-    pointLabel(days[index]!.time, "day", { locale: locale ?? tag, withYear });
+  const dayName = (index: number, year = withYear) =>
+    pointLabel(days[index]!.time, "day", { locale: locale ?? tag, withYear: year, zone: CALENDAR });
   const sentence = (index: number) => `${dayName(index)}: ${amount(valueOf(index))}`;
 
   // Opens at the newest week, where the reader looks first, and stays there while the box
@@ -265,7 +277,7 @@ export function Heatmap({
     show(to, { keyboard: true });
   };
 
-  const monthName = dateFormatter(locale ?? tag, { month: "short" });
+  const monthName = dateFormatter(locale ?? tag, { month: "short", timeZone: CALENDAR });
   const weekdayName = dateFormatter(locale ?? tag, { weekday: "short" });
   // Monday, Wednesday and Friday name their rows; the others stay quiet.
   const weekdays = [0, 2, 4].map((row) => ({
@@ -416,8 +428,7 @@ export function Heatmap({
         <ul aria-label={label}>
           {days.map((day, index) => (
             <li key={day.time}>
-              {pointLabel(day.time, "day", { locale: locale ?? tag, withYear: true })}:{" "}
-              {amount(valueOf(index))}
+              {dayName(index, true)}: {amount(valueOf(index))}
             </li>
           ))}
         </ul>

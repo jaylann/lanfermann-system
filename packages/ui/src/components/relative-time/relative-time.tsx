@@ -3,11 +3,9 @@
 import { type ComponentProps, useSyncExternalStore } from "react";
 
 import { clockOf } from "@/internal/clock";
-import { dateFormatter, formatRelativeTime, type TimeValue, toTime } from "@/lib/format";
+import { useZone } from "@/internal/use-zone";
+import { formatDate, formatRelativeTime, type TimeValue, toTime } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
-
-/** The zone a page is written in on the server, where the reader's is not known yet. */
-const SERVER_ZONE = "Europe/Berlin";
 
 /**
  * The page's clock of a quarter of a minute: the words change by the minute at the finest, so
@@ -40,8 +38,6 @@ export type RelativeTimeProps = Omit<ComponentProps<"time">, "children" | "dateT
 
 const still = () => () => {};
 const unknown = () => null;
-const inBrowser = () => true;
-const onServer = () => false;
 
 /**
  * When something happened, the way people say it: „gerade eben“, „vor 5 Minuten“, „gestern“,
@@ -56,7 +52,9 @@ const onServer = () => false;
  * A server cannot read the clock while a page is prerendered, and does not know the reader's
  * zone. So without `now` the server writes the moment itself („21. Nov. 2026, 14:05“) and the
  * browser turns it into words once it has started. A page rendered per request passes the
- * request's moment as `now`, and nothing changes on load. The words: `formatRelativeTime`.
+ * request's moment as `now`, and nothing changes on load. A value without a time
+ * (`2026-11-21`) is a day of the calendar, and written as that day. The words:
+ * `formatRelativeTime`.
  */
 export function RelativeTime({
   value,
@@ -70,31 +68,18 @@ export function RelativeTime({
   ...props
 }: RelativeTimeProps) {
   const { tag } = useLocale();
-  const fixed = now === undefined ? undefined : toTime(now);
-  const browser = useSyncExternalStore(still, inBrowser, onServer);
+  const zone = useZone(timeZone);
   const ticking = useSyncExternalStore(
-    fixed === undefined ? clock.subscribe : still,
-    fixed === undefined ? clock.read : unknown,
+    now === undefined ? clock.subscribe : still,
+    now === undefined ? clock.read : unknown,
     unknown,
   );
-  const moment = fixed ?? ticking;
-  // The server and the first render in the browser write in one zone, so both say the same.
-  const zone = browser ? timeZone : (timeZone ?? SERVER_ZONE);
-  const time = toTime(value);
+  const moment = now ?? ticking;
 
   const text =
     moment === null
-      ? Number.isFinite(time)
-        ? dateFormatter(locale ?? tag, {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: zone,
-          }).format(time)
-        : ""
-      : formatRelativeTime(time, {
+      ? formatDate(value, { locale: locale ?? tag, timeZone: zone, withTime: true })
+      : formatRelativeTime(value, {
           now: moment,
           locale: locale ?? tag,
           style: short ? "short" : "long",
@@ -109,8 +94,8 @@ export function RelativeTime({
       dateTime={
         typeof value === "string"
           ? value
-          : Number.isFinite(time)
-            ? new Date(time).toISOString()
+          : Number.isFinite(toTime(value))
+            ? new Date(value).toISOString()
             : undefined
       }
       // Proportional digits: it stands in sentences, where tabular ones spread a date apart

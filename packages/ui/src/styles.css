@@ -33,6 +33,7 @@
 @import "./styles/motion.css";
 @import "./styles/marks.css";
 @import "./styles/checker.css";
+@import "./styles/picture.css";
 @import "./styles/rail.css";
 @import "./styles/timeline.css";
 @import "./styles/avatar.css";
@@ -48,7 +49,9 @@
 @import "./styles/segmented.css";
 @import "./styles/board.css";
 @import "./styles/row-keys.css";
+@import "./styles/database-columns.generated.css";
 @import "./styles/table-head.css";
+@import "./styles/database-switch.css";
 @import "./styles/button-group.css";
 @import "./styles/scroll-fade.css";
 @import "./styles/consent.css";

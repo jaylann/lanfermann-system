@@ -8,6 +8,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,30 +20,28 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
 import {
+  type ChartDetail,
+  foldDetails,
+  sayDetails,
+  sayParts,
+  widestOf,
+} from "@/internal/chart/details";
+import {
   forcedBand,
   forcedBox,
-  forcedDotRing,
-  forcedFlag,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
-  forcedSpan,
   forcedStroke,
   type MarkInk,
   markInkOf,
 } from "@/internal/chart/forced-colors";
 import { chartFormat, writesWhole } from "@/internal/chart/format";
+import { type GroupReading, pointerFade, type Scrub, useChartGroup } from "@/internal/chart/group";
 import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
-import { centredAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
+import { aboveAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
-import {
-  type ChartMarker,
-  flagLook,
-  markerInk,
-  markerPaint,
-  type MarkerPlaces,
-  placeMarkers,
-} from "@/internal/chart/markers";
+import { type ChartMarker, markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -52,21 +51,35 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
-import { Readout, type ReadoutNote, type ReadoutRow } from "@/internal/chart/readout";
-import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
-import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
-  inferInterval,
+  Readout,
+  type ReadoutContent,
+  type ReadoutNote,
+  type ReadoutRow,
+} from "@/internal/chart/readout";
+import { extent, linesFor, nearest, rankAxis, share, valueAxis } from "@/internal/chart/scale";
+import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
+import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
+import {
+  type ChartClock,
+  chartClock,
+  crossesYear,
   pointLabel,
-  tickLabel,
+  pointTimes,
   type TimeInterval,
   timeTicks,
   type TimeValue,
-  toTime,
 } from "@/internal/chart/time";
+import { useDetails, useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { useLive } from "@/internal/presence";
+import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
+
+import { type GroupFigure, GroupHead, patternsOf } from "./group-head";
+import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer } from "./marker-layer";
+import { PointerDot } from "./pointer-dot";
+import { TimeLabels } from "./time-labels";
 
 export type TimeSeriesChartSeries<Row> = {
   /**
@@ -141,7 +154,10 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   series: readonly TimeSeriesChartSeries<Row>[];
   /** What the chart shows, in a few words: its accessible name and the caption of its table. */
   label: string;
-  /** `area` washes the room under a single line; with several series it stays `line`. */
+  /**
+   * `area` washes the room under a single line; with several series, or `reversed`, it stays
+   * `line`.
+   */
   variant?: "line" | "area";
   /**
    * The wash of an `area`: `fade` thins out towards the baseline (the default, Justin
@@ -179,8 +195,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * Whether the values are whole numbers (visitors, orders, requests): the value axis then
    * marks whole numbers only, so a quiet day's top of 1 reads 0 and 1, not quarters. On where
-   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent). A `step` wins
-   * over it.
+   * `format` writes no decimals (`maximumFractionDigits: 0`, not a percent), and for ranks
+   * (`reversed`). A `step` wins over it.
    */
   integer?: boolean;
   /**
@@ -193,12 +209,32 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    */
   step?: number;
   locale?: string;
+  /**
+   * The time zone its moments are written in and its days counted in (`"Europe/Berlin"`), on the
+   * axis, in the readout and in the table: the reader's unless given, and on a server, which does
+   * not know it, Berlin's. An ISO date (`2026-11-20`) is that day everywhere.
+   */
+  timeZone?: string;
   /** What one point stands for. Read from the data when left out. */
   interval?: TimeInterval;
   /** The height of the plot in px; the axes come on top. */
   height?: number;
-  /** Whether zero must stand on the value axis. Default: yes, so sizes are told truthfully. */
+  /**
+   * Whether zero must stand on the value axis. Default: yes, so sizes are told truthfully. Of
+   * ranks (`reversed`) it is the 1, as there is no place 0.
+   */
   zero?: boolean;
+  /**
+   * Turns the value axis over, for places in a ranking: 1 stands on top, so a line that rises has
+   * climbed, as it has in the charts beside it. The axis starts at 1 and marks whole places
+   * (1, 5, 10, also for an average like 7.4); a `step` under 5 is counted from 1 (1, 3, 5). Only
+   * the drawing turns: the readout, the table and the keys say the values as they are. There is no
+   * wash, which would hang from the top. A day without a place has no value, not a 0.
+   *
+   * For ranks only, not for everything that is better when lower: a load time or a cost is an
+   * amount, and a line of amounts that rises says "more".
+   */
+  reversed?: boolean;
   /** A level to reach or stay under, drawn as a quiet line with its name. */
   target?: { value: number; label: string };
   /**
@@ -208,7 +244,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * one point share a flag with their
    * count. One outside the data's range is not drawn. The readout, the table and the keyboard's
    * announcement name the markers of each point, and Enter follows the link of a point's only
-   * linked marker.
+   * linked marker (`onMarkerClick` opens it in place).
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -222,6 +258,17 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   incomplete?: TimeSeriesChartIncomplete;
   /** Whether a readout follows the pointer. Leave it on unless the figure above shows the value. */
   readout?: boolean;
+  /**
+   * Lines of your own under a point's values: facts no line draws, such as who a day's
+   * messages came from, or how many of them failed (`tone`). The readout lists them after
+   * the series and before the markers; the keyboard's announcement and the table behind the
+   * chart name every one. Put the most important first: the readout shows about eight and
+   * counts the rest in one line („3 weitere“), though never one with a `tone`. It keeps one
+   * width along the whole chart, also over a point without any. Where half the plot does not
+   * hold it (a phone, a small card), it stands above the plot and covers what is there while it
+   * shows: a heading, a figure. A point without any gives an empty list, or nothing.
+   */
+  details?: (row: Row) => readonly ChartDetail[] | undefined;
   /** Told when the point under the pointer or the keyboard changes, and `null` when it leaves. */
   onActiveChange?: (active: TimeSeriesChartActive<Row> | null) => void;
   /**
@@ -230,14 +277,22 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * only link. A click on a marker's link is that link's, not the point's.
    */
   onPointClick?: (active: TimeSeriesChartActive<Row>) => void;
+  /**
+   * Told which linked marker a click on its flag chose, or Enter on the point it is the only linked
+   * one of, or a click on its link in the table: for an app that opens it in place. The marker is
+   * the caller's own object. The flag stays a link to its `href`, which the browser follows unless
+   * the handler calls `event.preventDefault()`; a click or an Enter that asks for a new tab or
+   * window (with Ctrl, Cmd, Shift or Alt, or the middle button) is the browser's and is not told.
+   */
+  onMarkerClick?: (marker: TimeSeriesChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
   /**
    * Whether the chart's numbers are hidden: the value axis, the readout, the table and what the
    * keys say show glyphs or „Ausgeblendet“ in their place, and the lines stay as they are. So the
    * shape still tells how the figure moved, and nothing tells how large it is. Left out, it
-   * follows the nearest `MaskProvider`. A `target`'s label and the markers' are the caller's
-   * words: leave a figure out of them while the chart is masked.
+   * follows the nearest `MaskProvider`. A `target`'s label, the markers' and those of `details`
+   * are the caller's words: leave a figure out of them while the chart is masked.
    */
   masked?: boolean;
   /** What stands in the plot without any data. */
@@ -246,9 +301,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
    * head of the table's first column (`time`), what the markers are called in the table and
-   * when the keyboard reaches them (`markers`), and what stands for a value at a moment that has
-   * none (`quiet`, for a series that names such moments: „Nichts zu messen“). Each one left out
-   * is the provider's.
+   * when the keyboard reaches them (`markers`), the head of the table's column for your own
+   * lines (`details`), and what stands for a value at a moment that has none (`quiet`, for a
+   * series that names such moments: „Nichts zu messen“). Each one left out is the provider's.
    */
   words?: Partial<TimeSeriesChartWords>;
 };
@@ -259,14 +314,9 @@ export type TimeSeriesChartWords = {
   hint: string;
   time: string;
   markers: string;
+  details: string;
   quiet: string;
 };
-
-type Scrub = { index: number; shown: boolean; entry: number; touch: boolean; keyboard: boolean };
-
-/** How the pointer's layers (the crosshair, its dots and the readout) come and go. */
-const pointerFade =
-  "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
 
 /**
  * Where a run still being counted starts dashing a line, as a share of the width: at the point
@@ -276,16 +326,15 @@ const pointerFade =
  */
 const splitAt = (
   run: TimeSeriesChartIncomplete,
-  times: readonly number[],
-  interval: TimeInterval,
-  xs: readonly number[],
+  { times, xs }: { times: readonly number[]; xs: readonly number[] },
+  clock: ChartClock,
 ): number | null => {
-  const counting = times.length >= 2 ? firstIncomplete(run, times, interval) : null;
+  const counting = times.length >= 2 ? firstIncomplete(run, times, clock) : null;
   return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
 };
 
 const value = (row: unknown, key: string): number | null => {
-  const raw = (row as Record<string, unknown>)[key];
+  const raw = (row as Record<string, unknown> | undefined)?.[key];
   if (raw === null || raw === undefined || raw === "") return null;
   const number = typeof raw === "number" ? raw : Number(raw);
   return Number.isFinite(number) ? number : null;
@@ -294,7 +343,7 @@ const value = (row: unknown, key: string): number | null => {
 /** Whether a row is known without a value for this series: bridged by its line, not a gap. */
 const quietAt = (row: unknown, entry: { key: string; quiet?: string }): boolean =>
   entry.quiet !== undefined &&
-  Boolean((row as Record<string, unknown>)[entry.quiet]) &&
+  Boolean((row as Record<string, unknown> | undefined)?.[entry.quiet]) &&
   value(row, entry.key) === null;
 
 /**
@@ -302,11 +351,18 @@ const quietAt = (row: unknown, entry: { key: string; quiet?: string }): boolean 
  * rows to the point after it. A run at either end of the line, or beside a gap, has no line
  * over it.
  */
-function bridges(points: readonly MaybePoint[], rowOf: readonly number[]): [number, number][] {
+function bridges(
+  points: readonly MaybePoint[],
+  rowOf: readonly number[],
+  isQuiet: (row: number) => boolean,
+): [number, number][] {
   const spans: [number, number][] = [];
   points.forEach((point, index) => {
     const next = points[index + 1];
-    if (point && next && rowOf[index + 1]! - rowOf[index]! > 1) spans.push([point.x, next.x]);
+    if (!point || !next) return;
+    // In a group a chart of weeks also passes over days it has no row for.
+    for (let row = rowOf[index]! + 1; row < rowOf[index + 1]!; row++)
+      if (isQuiet(row)) return void spans.push([point.x, next.x]);
   });
   return spans;
 }
@@ -327,6 +383,9 @@ function bridges(points: readonly MaybePoint[], rowOf: readonly number[]): [numb
  * `markers` say what happened when (a release, a campaign), so a jump in the line can be read
  * against it. Word their labels for the reader, short; mark what explains the figures, not
  * every change.
+ *
+ * Several measures over the same days stand in a `TimeSeriesChartGroup`, a chart each, and are read
+ * together.
  */
 export function TimeSeriesChart<Row>({
   data,
@@ -341,19 +400,23 @@ export function TimeSeriesChart<Row>({
   bridge = "line",
   tone = "neutral",
   format,
-  integer = writesWhole(format),
+  reversed = false,
+  integer = reversed || writesWhole(format),
   // Not `step`: that is the width of one point's stretch, for the band below.
   step: lineStep,
   locale,
+  timeZone,
   interval: intervalProp,
-  height = 240,
+  height: heightProp,
   zero = true,
   target,
   markers,
   incomplete = false,
   readout = true,
+  details,
   onActiveChange,
   onPointClick,
+  onMarkerClick,
   pending = false,
   masked: maskedProp,
   empty,
@@ -362,18 +425,26 @@ export function TimeSeriesChart<Row>({
   style,
   ...props
 }: TimeSeriesChartProps<Row>) {
-  const { messages, tag } = useLocale();
+  const { messages, tag: provided } = useLocale();
+  const group = useChartGroup();
+  const tag = group?.locale ?? provided;
   const words: TimeSeriesChartWords = {
     chart: messages.charts.chart,
     hint: messages.charts.hintValues,
     time: messages.charts.time,
     markers: messages.charts.markers,
+    details: messages.charts.details,
     quiet: messages.charts.quiet,
     ...wordsProp,
   };
   // An id that may stand in `url(#…)`.
   const id = `chart${useId().replace(/[^\w-]/g, "")}`;
   const live = useLive();
+  const grouped = group !== null;
+  // A server does not know the days of a group's other charts: the marks wait for them, rather than
+  // standing on this chart's own range first and jumping.
+  const placed = !group || group.time !== undefined;
+  const height = heightProp ?? group?.height ?? 240;
   const { grid: axisGridRef, sizer: axisSizerRef } = useAxisColumn<
     HTMLDivElement,
     HTMLDivElement
@@ -381,27 +452,49 @@ export function TimeSeriesChart<Row>({
   const svg = useRef<SVGSVGElement>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [scrub, setScrub] = useState<Scrub | null>(null);
-  const [said, setSaid] = useState("");
   const numbers = chartFormat(locale ?? tag, format);
   const masked = useMasked(maskedProp);
+  const [said, setSaid] = useSaid(masked);
   const unit = maskUnit(locale ?? tag, format);
 
-  const rows = useMemo(
-    () =>
-      data
-        .map((row) => ({ row, time: toTime(row[x] as TimeValue) }))
-        .filter((entry) => Number.isFinite(entry.time))
-        .sort((a, b) => a.time - b.time),
-    [data, x],
-  );
+  const zone = useZone(group?.timeZone ?? timeZone);
+  const shared = group?.time;
+  const moments = useMemo(() => data.map((row) => row[x] as TimeValue), [data, x]);
+  // `held` are the chart's own points. In a group a row stands for each of the group's stops, so all
+  // charts count alike; where this chart has none, `missing` says whether that is a gap in its line.
+  // `passing` is the pass in which its new moments are not yet among the group's.
+  const { clock, held, rows, missing, passing } = useMemo(() => {
+    const clock =
+      shared?.clock ?? chartClock(moments, { interval: grouped ? undefined : intervalProp, zone });
+    const points = pointTimes(moments, clock, zone);
+    const held = points.map(({ index, time }) => ({ row: data[index], time }));
+    if (!shared) return { clock, held, rows: held, missing: undefined, passing: false };
+    const at = shared.rowsAt(points);
+    return {
+      clock,
+      held,
+      rows: shared.times.map((time, stop) => {
+        const index = at[stop];
+        return { row: index === undefined ? undefined : data[index], time };
+      }),
+      missing: missingAt(at, shared.times),
+      passing: !sameMoments(shared.moments.get(id), moments),
+    };
+  }, [data, moments, intervalProp, zone, grouped, shared, id]);
+  const { interval } = clock;
   const times = useMemo(() => rows.map((entry) => entry.time), [rows]);
-  const interval = intervalProp ?? inferInterval(times);
   const start = times[0] ?? 0;
   const end = times.at(-1) ?? 0;
   const xs = useMemo(
     () => times.map((time) => (end > start ? (time - start) / (end - start) : 0.5)),
     [times, start, end],
   );
+
+  // The points the chart has rows for: in a group, not every moment.
+  const own = useMemo(() => {
+    const has = rows.flatMap(({ row }, index) => (row === undefined ? [] : [index]));
+    return { times: has.map((index) => times[index]!), xs: has.map((index) => xs[index]!) };
+  }, [rows, times, xs]);
 
   // Colours follow the series, not their place among those shown: hiding one repaints nothing.
   const main = series.filter((entry) => entry.kind !== "comparison");
@@ -422,26 +515,42 @@ export function TimeSeriesChart<Row>({
   const drawn = [...shown].sort(
     (a, b) => Number(b.kind === "comparison") - Number(a.kind === "comparison"),
   );
-  const area = variant === "area" && main.length === 1;
+  const area = variant === "area" && main.length === 1 && !reversed;
+  const hasValues = useMemo(
+    () => held.some(({ row }) => series.some((entry) => value(row, entry.key) !== null)),
+    [held, series],
+  );
 
   const axis = useMemo(() => {
     const values: (number | null)[] = [];
-    for (const entry of shown) for (const { row } of rows) values.push(value(row, entry.key));
+    for (const entry of shown) for (const { row } of held) values.push(value(row, entry.key));
     if (target) values.push(target.value);
-    return valueAxis(extent(values), {
-      zero: zero || area,
-      count: height < 160 ? 3 : 4,
-      integer,
-      step: lineStep,
-      maxLines: linesFor(height),
-    });
+    const axisOf = (count: number) =>
+      (reversed ? rankAxis : valueAxis)(extent(values), {
+        zero: zero || area,
+        count,
+        integer,
+        step: lineStep,
+        maxLines: linesFor(height),
+      });
+    const axis = axisOf(height < 160 ? 3 : 4);
+    // A slim chart of a group keeps its numbers apart.
+    return grouped && axis.ticks.length > linesFor(height) ? axisOf(2) : axis;
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, series, hidden, target, zero, area, height, integer, lineStep]);
+  }, [held, series, hidden, target, zero, reversed, area, height, integer, lineStep, grouped]);
+  // Without any value a chart of a group keeps its place and its baseline, but has no scale.
+  const scaled = !group || hasValues;
+  // What a chart without any row says; in a group the column does, and the first chart for all of
+  // them where none has one.
+  const untold = !group || (group.first === id && group.time?.times.length === 0);
   const up = (number: number) => share(number, axis.domain);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain);
+  // The line at the plot's foot: the lowest value, or the last place of a ranking.
+  const foot = reversed ? axis.ticks.length - 1 : 0;
   const axisLabel = numbers.axisFor(axis.ticks);
-  const base = 1 - Math.min(1, Math.max(0, up(0)));
+  // Of ranks, which have no wash, it is the foot too: one that comes with an amount grows from there.
+  const base = reversed ? 1 : 1 - Math.min(1, Math.max(0, up(0)));
 
   // A quiet row is no point of its series' line and no gap in it: left out, the line runs from
   // the point before to the point after, each at its own moment. `rowsOf` says which row each
@@ -453,7 +562,7 @@ export function TimeSeriesChart<Row>({
       const points: MaybePoint[] = [];
       const rowOf: number[] = [];
       rows.forEach(({ row }, index) => {
-        if (quietAt(row, entry)) return;
+        if (quietAt(row, entry) || (row === undefined && !missing?.has(index))) return;
         const number = value(row, entry.key);
         points.push(number === null ? null : { x: xs[index]!, y: 1 - up(number) });
         rowOf.push(index);
@@ -463,8 +572,8 @@ export function TimeSeriesChart<Row>({
     }
     return { shapes, rowsOf };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, xs, series, hidden, axis, curve]);
-  useMorph(svg, shapes);
+  }, [rows, xs, series, hidden, axis, curve, missing]);
+  useMorph(svg, shapes, passing);
   // The points no line reaches (the one month with a figure, a value between two gaps): each is
   // drawn as a disc of its own, as a line would show it only as wide as itself.
   const lone = drawn.flatMap((entry, order) =>
@@ -477,7 +586,7 @@ export function TimeSeriesChart<Row>({
   const isLone = (entry: TimeSeriesChartSeries<Row>, index: number) =>
     lone.some((dot) => dot.entry === entry && dot.index === index);
 
-  const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
+  const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
 
   // Each marker keeps its place in the caller's list as its key, and the caller's own object.
   const places = useMemo(
@@ -485,16 +594,23 @@ export function TimeSeriesChart<Row>({
       placeMarkers(
         (markers ?? []).map((marker, key) => ({ ...marker, key, own: marker })),
         times,
-        interval,
+        clock,
       ),
-    [markers, times, interval],
+    [markers, times, clock],
   );
-  const flagged = places.flags.length > 0;
-  const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
+  const flagged = !group && places.flags.length > 0;
+  const withYear = rows.length > 0 && crossesYear(start, end, clock.zone);
+  const momentAt = (index: number, year = withYear) =>
+    pointLabel(times[index]!, interval, {
+      locale: locale ?? tag,
+      withYear: year,
+      zone: clock.zone,
+    });
 
   // --- the point under the pointer ------------------------------------------------------------
 
-  const active = scrub && rows[scrub.index] ? scrub : null;
+  const read = group ? group.active : scrub;
+  const active = read && rows[read.index] ? read : null;
   const activeIndex = active?.shown ? active.index : null;
 
   const readoutRows = (index: number): ReadoutRow[] =>
@@ -502,17 +618,24 @@ export function TimeSeriesChart<Row>({
       const { row } = rows[index]!;
       const number = value(row, entry.key);
       const quiet = quietAt(row, entry);
-      // A gap says nothing; a moment known without a value says so, in the caller's words.
-      if (number === null && !quiet) return [];
+      // A gap says nothing; a moment known without a value says so, in the caller's words. Beside
+      // the values of other charts a gap is said too, or this one's name would be missing.
+      if (number === null && !quiet && !group) return [];
       return [
         {
           key: entry.key,
           color: colorOf(entry),
           mark: "line",
           value:
-            number === null ? words.quiet : masked ? messages.masked.hidden : numbers.value(number),
+            number === null
+              ? quiet
+                ? words.quiet
+                : messages.charts.missing
+              : masked
+                ? messages.masked.hidden
+                : numbers.value(number),
           masked: masked && number !== null ? unit : undefined,
-          quiet,
+          quiet: number === null,
           label: entry.label,
           forced: inkOf(entry),
         },
@@ -525,27 +648,51 @@ export function TimeSeriesChart<Row>({
       color: markerPaint(marker.tone).fill,
       forced: markerInk(marker),
     }));
+  const points = useMemo(() => rows.map(({ row }) => row as Row), [rows]);
+  const lines = useDetails(points, group ? undefined : details, {
+    locale: locale ?? tag,
+    format,
+    masked,
+  });
+  // What the readout says of a point; with lines of the caller's it keeps room for them all.
+  const contentOf = (index: number): ReadoutContent => ({
+    title: momentAt(index),
+    rows: readoutRows(index),
+    details: lines && foldDetails(lines[index]!, messages.charts.others),
+    notes: readoutNotes(index),
+  });
+  const reached = active !== null;
+  const widest = useMemo(
+    () => (lines && reached ? widestOf(rows.map((_, index) => contentOf(index))) : undefined),
+    // Every text it reads; `lines` changes with the rows, the format, the language and `masked`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reached, lines, series, hidden, places, clock, messages, words.quiet],
+  );
+  const { plot, reach, fit, above } = useReadoutPlace(details !== undefined);
   const sentence = (index: number) => {
     const values = readoutRows(index)
       // „Klickrate: Nichts zu messen“: words in the place of a value are set off from the name.
       .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
     const marked = places.at(index).map((marker) => marker.label);
-    return `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${values}${
-      marked.length > 0 ? `. ${words.markers}: ${marked.join(", ")}` : ""
-    }`;
+    return sayParts([
+      `${momentAt(index)}: ${values}`,
+      sayDetails(lines?.[index] ?? []),
+      marked.length > 0 ? `${words.markers}: ${marked.join(", ")}` : undefined,
+    ]);
   };
   // The table's links: Enter on a point follows the one of its only linked marker.
   const table = useRef<HTMLTableElement>(null);
   const pointAt = (index: number): TimeSeriesChartActive<Row> => ({
     index,
-    row: rows[index]!.row,
+    row: rows[index]!.row as Row,
     markers: places.at(index).map((marker) => marker.own),
   });
 
   // The caller hears of a change of point, and of the readout going: from the event itself.
   const show = (index: number, how: { touch?: boolean; keyboard?: boolean } = {}) => {
     if (activeIndex !== index) onActiveChange?.(pointAt(index));
+    reach();
     setScrub((old) => ({
       index,
       shown: true,
@@ -623,12 +770,8 @@ export function TimeSeriesChart<Row>({
       return;
     }
     if (event.key === "Enter" && from !== null) {
-      const linked = places.at(from).filter((marker) => marker.href);
-      if (linked.length === 1) {
+      if (followOnlyLink(places.at(from), table.current, event)) {
         event.preventDefault();
-        table.current
-          ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
-          ?.click();
       } else if (onPointClick) {
         // A point without a link, or with several (whose flag is no link), is chosen.
         event.preventDefault();
@@ -639,6 +782,79 @@ export function TimeSeriesChart<Row>({
     if (to === undefined) return;
     event.preventDefault();
     show(to, { keyboard: true });
+  };
+
+  // --- in a group -------------------------------------------------------------------------------
+
+  const join = group?.join;
+  const leave = group?.leave;
+  const tell = group?.tell;
+  useLayoutEffect(
+    () => join?.({ id, element: plot.current!, moments, timeZone }),
+    [join, id, moments, timeZone, plot],
+  );
+  useLayoutEffect(() => () => leave?.(id), [leave, id]);
+  const reading = useMemo((): GroupReading => {
+    const runs = main.map((entry) =>
+      firstIncomplete(entry.incomplete ?? incomplete, own.times, clock),
+    );
+    const counting = Math.min(
+      ...runs.map((first) => (first === null ? Infinity : own.times[first]!)),
+    );
+    return {
+      label,
+      time: shared,
+      columns: series.map((entry) => ({ key: entry.key, label: entry.label })),
+      read: readoutRows,
+      // A figure still being counted is no value to rest on, however far apart the rows stand.
+      has: (index) =>
+        !(times[index]! >= counting) &&
+        main.every((entry) => value(rows[index]?.row, entry.key) !== null),
+      counting: Number.isFinite(counting) && !furtherApart(own.times, times) ? counting : undefined,
+      empty: !hasValues,
+      masked,
+    };
+    // Every text it reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared, rows, series, incomplete, tone, label, numbers, masked, words.quiet, messages]);
+  useLayoutEffect(() => tell?.(id, reading), [tell, id, reading]);
+
+  // The words a series may need in the place of a figure, and the figures it has: what the column
+  // keeps room for on every day.
+  const room = useMemo(
+    () =>
+      !grouped
+        ? []
+        : series.map((entry) => {
+            const texts: string[] = [];
+            const notes = new Set<string>();
+            for (const { row } of rows) {
+              const number = value(row, entry.key);
+              if (number === null)
+                notes.add(quietAt(row, entry) ? words.quiet : messages.charts.missing);
+              else if (!masked) texts.push(numbers.value(number));
+            }
+            return { figures: patternsOf(texts), notes: [...notes] };
+          }),
+    // `numbers` is one per locale and format.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [grouped, series, rows, locale, tag, format, masked, words.quiet, messages],
+  );
+  const figuresAt = (day: number | undefined): GroupFigure[] => {
+    const read = day === undefined || !rows[day] ? [] : readoutRows(day);
+    return series.map((entry, order) => {
+      const row = read[order];
+      return {
+        key: entry.key,
+        label: entry.label,
+        color: colorOf(entry),
+        forced: inkOf(entry),
+        text: hasValues ? row?.value : messages.charts.missing,
+        words: !hasValues || row?.quiet === true,
+        masked: masked && hasValues ? unit : undefined,
+        ...room[order]!,
+      };
+    });
   };
 
   // --- drawing --------------------------------------------------------------------------------
@@ -660,31 +876,45 @@ export function TimeSeriesChart<Row>({
     });
 
   // The chart's dashed run, which a series without its own `incomplete` takes.
-  const chartSplit = useMemo(
-    () => splitAt(incomplete, times, interval, xs),
-    [incomplete, times, interval, xs],
-  );
+  const chartSplit = useMemo(() => splitAt(incomplete, own, clock), [incomplete, own, clock]);
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
 
   return (
     <figure
+      // In a group the group is the figure, and this its part.
+      role={group ? "presentation" : undefined}
       data-slot="time-series-chart"
-      aria-label={label}
+      aria-label={group ? undefined : label}
       aria-busy={pending || undefined}
-      className={cn("flex min-w-0 flex-col gap-4", className)}
+      className={cn(
+        group
+          ? "relative col-span-full grid min-w-0 grid-cols-subgrid"
+          : "flex min-w-0 flex-col gap-4",
+        className,
+      )}
       style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
       {...props}
     >
-      {series.length > 1 && <ChartLegend items={legendItems} onToggle={toggle} />}
+      {!group && series.length > 1 && <ChartLegend items={legendItems} onToggle={toggle} />}
+      {group && (
+        <GroupHead
+          name={label}
+          figures={figuresAt(group.day)}
+          dates={shared ? undefined : rows.map((_, index) => momentAt(index))}
+        />
+      )}
 
       <div
-        ref={axisGridRef}
+        ref={group ? undefined : axisGridRef}
         className={cn(
-          "relative grid grid-rows-[auto_auto] gap-x-3 gap-y-2",
+          "relative grid gap-x-3",
+          group
+            ? "col-span-2 col-start-1 grid-cols-subgrid pt-(--group-strip)"
+            : "grid-rows-[auto_auto] gap-y-2",
           // Room above the plot for the markers' flags.
           flagged && "pt-5",
-          axisGrid,
+          !group && axisGrid,
         )}
       >
         {/* The axis' column is as wide as its widest label: every label once, unseen. */}
@@ -696,10 +926,11 @@ export function TimeSeriesChart<Row>({
             axisSizer,
           )}
         >
-          {masked ? (
+          {masked && scaled ? (
             // As wide as a masked number of the axis: nothing of the values is written here.
             <MaskedValue unit={unit} count={AXIS_GLYPHS} className="col-start-1 row-start-1" />
           ) : (
+            scaled &&
             axis.ticks.map((tick) => (
               <span key={tick} className="col-start-1 row-start-1">
                 {axisLabel(tick)}
@@ -707,57 +938,86 @@ export function TimeSeriesChart<Row>({
             ))
           )}
         </div>
-        {rows.length > 0 && (
+        {rows.length > 0 && scaled && (
           <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} masked={masked} />
         )}
 
         <div
+          ref={plot}
           data-slot="time-series-chart-plot"
           data-live={live || undefined}
           data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
-          role="group"
-          aria-roledescription={words.chart}
-          // The keys are named only where there is something to walk.
-          aria-label={rows.length > 0 ? `${label}. ${words.hint}` : label}
-          tabIndex={rows.length > 0 ? 0 : undefined}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
-          onPointerLeave={onPointerEnd}
-          onClick={onClick}
-          onKeyDown={onKeyDown}
-          onBlur={hide}
+          // In a group the group is what the pointer and the keys walk.
+          {...(!group && {
+            role: "group",
+            "aria-roledescription": words.chart,
+            // The keys are named only where there is something to walk.
+            "aria-label": rows.length > 0 ? `${label}. ${words.hint}` : label,
+            tabIndex: rows.length > 0 ? 0 : undefined,
+            onPointerDown,
+            onPointerMove,
+            onPointerUp: onPointerEnd,
+            onPointerCancel: onPointerEnd,
+            onPointerLeave: onPointerEnd,
+            onClick,
+            onKeyDown,
+            onBlur: hide,
+          })}
           className={cn(
             "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
             // A plot whose points can be chosen says so under the pointer.
-            onPointClick && "cursor-pointer",
-            // The flags are kept inside the plot's width by its own (`MarkerLayer`).
-            flagged && "@container",
+            !group && onPointClick && "cursor-pointer",
+            // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
+            // readout with lines of the caller's (`aboveAlong`).
+            (flagged || details || group) && "@container",
+            // Browsers in which a size container stacks its content for itself would draw the
+            // marks of time over a readout taller than the plot. Only while it shows, or the
+            // chart stays over a page's sticky bar.
+            !group && details && active?.shown && "z-10",
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
           {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
-          {rows.length > 0 && (
+          {(rows.length > 0 || group) && (
             <AxisLines
-              ticks={valueTicks}
-              line={(value) => (value === 0 && axis.domain[0] < 0 ? "bg-line" : "bg-hairline")}
+              ticks={scaled ? valueTicks : valueTicks.slice(foot, foot + 1)}
+              line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
             />
           )}
 
+          {group?.places && (
+            <>
+              <MarkerLayer
+                places={group.places}
+                xs={xs}
+                onMarkerClick={group.onMarkerClick}
+                only="rules"
+                className="-top-(--group-reach)"
+              />
+              {group.first === id && (
+                <MarkerLayer
+                  places={group.places}
+                  xs={xs}
+                  onMarkerClick={group.onMarkerClick}
+                  only="flags"
+                />
+              )}
+            </>
+          )}
           {flagged && (
             <MarkerLayer
               places={places}
               xs={xs}
+              onMarkerClick={onMarkerClick}
               className={cn("transition-opacity spring-settle", pending && "opacity-45")}
             />
           )}
 
-          {rows.length === 0 ? (
+          {(group ? !hasValues : rows.length === 0) ? (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
-              {empty === undefined ? messages.charts.empty : empty}
+              {empty === undefined && untold ? messages.charts.empty : empty}
             </p>
-          ) : (
+          ) : placed ? (
             <svg
               ref={svg}
               aria-hidden
@@ -775,11 +1035,16 @@ export function TimeSeriesChart<Row>({
                 const split =
                   entry.incomplete === undefined
                     ? chartSplit
-                    : splitAt(entry.incomplete, times, interval, xs);
+                    : splitAt(entry.incomplete, own, clock);
                 // By its place, not its key, which may hold a space or a bracket.
                 const run = `${id}-${order}`;
                 // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
-                const spans = bridge === "faint" ? bridges(shape.points, rowsOf[order] ?? []) : [];
+                const spans =
+                  bridge === "faint"
+                    ? bridges(shape.points, rowsOf[order] ?? [], (row) =>
+                        quietAt(rows[row]?.row, entry),
+                      )
+                    : [];
                 const line = {
                   "data-series": entry.key,
                   "data-shape": "line",
@@ -853,7 +1118,7 @@ export function TimeSeriesChart<Row>({
                             const to = spans[index]?.[0] ?? 2;
                             return (
                               <rect
-                                key={from}
+                                key={index}
                                 x={from * SIZE}
                                 y={-SIZE}
                                 width={(to - from) * SIZE}
@@ -863,9 +1128,9 @@ export function TimeSeriesChart<Row>({
                           })}
                         </clipPath>
                         <clipPath id={`${run}-bridged`}>
-                          {spans.map(([from, to]) => (
+                          {spans.map(([from, to], index) => (
                             <rect
-                              key={from}
+                              key={index}
                               x={from * SIZE}
                               y={-SIZE}
                               width={(to - from) * SIZE}
@@ -905,9 +1170,9 @@ export function TimeSeriesChart<Row>({
                 );
               })}
             </svg>
-          )}
+          ) : null}
 
-          {target && rows.length > 0 && (
+          {target && rows.length > 0 && scaled && (
             <div
               aria-hidden
               className={cn(
@@ -935,7 +1200,7 @@ export function TimeSeriesChart<Row>({
               key={`crosshair-${active.entry}`}
               aria-hidden
               data-shown={active.shown || undefined}
-              className={cn(lane, pointerFade)}
+              className={cn(lane, group && "-top-(--group-reach)", pointerFade)}
             >
               {crosshair === "band" ? (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
@@ -964,7 +1229,7 @@ export function TimeSeriesChart<Row>({
               lines, that grows into the pointer's dot where the pointer stands on it (Justin,
               2026-12-03). The layer stands with the lines, so a disc that joins later fades in
               rather than drawing in. It lies over the target's line, as the series' lines do. */}
-          {rows.length > 0 && (
+          {rows.length > 0 && placed && (
             <div
               aria-hidden
               className={cn(
@@ -980,7 +1245,9 @@ export function TimeSeriesChart<Row>({
                   // Across, a disc stands at once where its moment is, as the line's points and
                   // the time labels do; only its height glides, as the line re-forms.
                   <div
-                    key={`${entry.key}:${times[index] ?? index}`}
+                    // By its moment, so it stays the same disc as the data moves on; two points of one
+                    // moment are told apart by their place.
+                    key={`${entry.key}:${times[index]}${times[index] === times[index - 1] ? `:${index}` : ""}`}
                     className={cn(
                       lane,
                       "transition-opacity spring-settle in-data-live:starting:opacity-0",
@@ -1033,45 +1300,45 @@ export function TimeSeriesChart<Row>({
               key={`point-${active.entry}`}
               aria-hidden
               data-shown={active.shown || undefined}
-              className={cn(lane, pointerFade)}
+              // Above the marks of time, which a readout taller than the plot reaches.
+              className={cn(lane, !group && "z-10", pointerFade)}
             >
               {shown.map((entry) => {
                 const number = value(rows[active.index]!.row, entry.key);
-                // A value no line reaches is its own disc, grown into this dot.
-                if (number === null || isLone(entry, active.index)) return null;
                 return (
-                  <div
+                  <PointerDot
                     key={entry.key}
-                    className={cn(lane, "chart-follow")}
-                    style={laneAt(activeX, up(number))}
-                  >
-                    {/* A flat dot with a ring of the ground, so it stays clear where it
-                        crosses another line (Justin, 2026-11-20). Forced colours drop the ring:
-                        there a dot on a line of a forced colour is the highlight. */}
-                    <span
-                      className={cn(
-                        "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
-                        forcedPointerDot[inkOf(entry)],
-                        forcedDotRing,
-                      )}
-                      style={{ backgroundColor: colorOf(entry) }}
-                    />
-                  </div>
+                    x={activeX}
+                    // A value no line reaches is its own disc, grown into this dot.
+                    up={number === null || isLone(entry, active.index) ? null : up(number)}
+                    color={colorOf(entry)}
+                    forced={inkOf(entry)}
+                  />
                 );
               })}
-              {readout && (
-                <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
+              {readout && !group && (
+                <div
+                  // Of its own in either place: where the first width shows that it stands above,
+                  // it is there at once instead of travelling from beside its point.
+                  key={above ? "above" : "beside"}
+                  className={cn(lane, "chart-follow")}
+                  style={laneAt(activeX)}
+                >
                   <Readout
-                    title={pointLabel(times[active.index]!, interval, {
-                      locale: locale ?? tag,
-                      withYear,
-                    })}
-                    rows={readoutRows(active.index)}
-                    notes={readoutNotes(active.index)}
+                    {...contentOf(active.index)}
+                    widest={widest}
+                    plot={plot}
+                    onFit={fit}
                     className={cn(
-                      "absolute top-0 right-0 transition-[translate] spring-settle motion-reduce:transition-none",
-                      activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
+                      "absolute top-0 right-0",
+                      above
+                        ? "chart-follow"
+                        : cn(
+                            "transition-[translate] spring-settle motion-reduce:transition-none",
+                            activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
+                          ),
                     )}
+                    style={above ? aboveAlong(activeX, above, flagged ? FLAG_STRIP : 0) : undefined}
                   />
                 </div>
               )}
@@ -1079,30 +1346,21 @@ export function TimeSeriesChart<Row>({
           )}
         </div>
 
-        {/* The marks of time: the coarser ones stay as the chart narrows (`chart-ticks`). */}
-        <div
-          aria-hidden
-          className="chart-ticks relative col-start-2 row-start-2 h-3 text-xs leading-none text-fg-muted"
-        >
-          {ticks.map((tick) => {
-            const at = end > start ? (tick.time - start) / (end - start) : 0.5;
-            return (
-              <div key={tick.time} data-level={tick.level} className={lane} style={laneAt(at)}>
-                <span
-                  className="absolute top-0 right-0 whitespace-nowrap tabular-nums"
-                  style={labelAlong(at)}
-                >
-                  {tickLabel(tick, locale ?? tag)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {!group && (
+          <TimeLabels
+            ticks={ticks}
+            start={start}
+            end={end}
+            locale={locale ?? tag}
+            clock={clock}
+            className="row-start-2"
+          />
+        )}
       </div>
 
       {/* Hidden by a box around it: `sr-only` on the table itself clips the table's box, and
           Safari draws a caption outside that box, so the caption showed over the plot. */}
-      {rows.length > 0 && (
+      {!group && rows.length > 0 && (
         <div className="sr-only">
           <table ref={table}>
             <caption>{label}</caption>
@@ -1114,15 +1372,14 @@ export function TimeSeriesChart<Row>({
                     {entry.label}
                   </th>
                 ))}
+                {details && <th scope="col">{words.details}</th>}
                 {flagged && <th scope="col">{words.markers}</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ row, time }, index) => (
-                <tr key={time}>
-                  <th scope="row">
-                    {pointLabel(time, interval, { locale: locale ?? tag, withYear: true })}
-                  </th>
+              {rows.map(({ row }, index) => (
+                <tr key={index}>
+                  <th scope="row">{momentAt(index, true)}</th>
                   {series.map((entry) => {
                     const number = value(row, entry.key);
                     return (
@@ -1137,23 +1394,9 @@ export function TimeSeriesChart<Row>({
                       </td>
                     );
                   })}
+                  {lines && <td>{sayDetails(lines[index]!)}</td>}
                   {flagged && (
-                    <td>
-                      {places.at(index).map((marker, order) => (
-                        <span key={marker.key}>
-                          {order > 0 && ", "}
-                          {marker.href ? (
-                            // Out of the tab order, as the table is unseen: the keyboard reaches
-                            // it with Enter on the plot, a screen reader in the table.
-                            <a href={marker.href} data-marker={marker.key} tabIndex={-1}>
-                              {marker.label}
-                            </a>
-                          ) : (
-                            marker.label
-                          )}
-                        </span>
-                      ))}
-                    </td>
+                    <MarkerCell markers={places.at(index)} onMarkerClick={onMarkerClick} />
                   )}
                 </tr>
               ))}
@@ -1161,9 +1404,11 @@ export function TimeSeriesChart<Row>({
           </table>
         </div>
       )}
-      <p aria-live="polite" className="sr-only">
-        {said}
-      </p>
+      {!group && (
+        <p aria-live="polite" className="sr-only">
+          {said}
+        </p>
+      )}
     </figure>
   );
 }
@@ -1173,106 +1418,4 @@ function morphless(shape: Shape, kind: "line" | "area") {
   return kind === "area"
     ? areaPath(shape.points, shape.base, shape.curve)
     : linePath(shape.points, shape.curve);
-}
-
-type KeyedMarker = TimeSeriesChartMarker & { key: number; own: TimeSeriesChartMarker };
-
-/**
- * The markers, under the lines: a quiet band over each span, a hairline at each moment, and a
- * small flag above the plot for each point that has any: a disc for one, its count for several.
- * A flag stands centred on its hairline, and by the right edge slides along so it never reaches
- * past the plot (`cqw` is the plot's width). Pointing at a flag reads its point, as anywhere in
- * the plot; one of a single linked marker is that link.
- */
-function MarkerLayer({
-  places,
-  xs,
-  className,
-}: {
-  places: MarkerPlaces<KeyedMarker>;
-  xs: readonly number[];
-  className?: string;
-}) {
-  const last = xs.length - 1;
-  // Half way to the neighbouring point: a span covers the whole stretch of its first and last.
-  const before = (index: number) => (index > 0 ? (xs[index - 1]! + xs[index]!) / 2 : 0);
-  const after = (index: number) => (index < last ? (xs[index]! + xs[index + 1]!) / 2 : 1);
-  const item = "transition-opacity spring-settle in-data-live:starting:opacity-0";
-  return (
-    <div aria-hidden data-slot="time-series-chart-markers" className={cn(lane, className)}>
-      {places.spans.map(({ from, to, marker }) => {
-        const left = before(from);
-        const right = after(to);
-        return (
-          <div key={marker.key} className={cn(lane, item)} style={laneAt(right)}>
-            <div
-              data-slot="time-series-chart-span"
-              data-quiet={marker.quiet || undefined}
-              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan)}
-              style={
-                {
-                  width: `${(right - left) * 100}%`,
-                  "--marker-wash": `color-mix(in oklab, ${markerPaint(marker.tone).fill} ${marker.quiet ? 4 : 7}%, transparent)`,
-                } as CSSProperties
-              }
-            />
-          </div>
-        );
-      })}
-      {places.flags.map(({ index, markers, moments }) => {
-        const x = xs[index]!;
-        const line = flagLook(moments);
-        const look = flagLook(markers);
-        const paint = markerPaint(look.tone);
-        const link = markers.length === 1 ? markers[0]!.href : undefined;
-        const ink = markerInk(look);
-        const Flag = link ? "a" : "span";
-        const flag = cn(
-          // A ring of the ground parts two flags on neighbouring points, as it parts a dot from
-          // a line.
-          "pointer-events-auto absolute right-0 bottom-full flex items-center justify-center rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
-          // Both centred 10px above the plot, where the hairline ends.
-          markers.length > 1
-            ? "mb-0.5 h-4 min-w-4 px-1 text-xs leading-none font-medium tabular-nums"
-            : "mb-1.5 size-2",
-          ink === "quiet"
-            ? "border bg-ground text-fg-muted in-data-[slot=card]:bg-surface"
-            : undefined,
-          forcedFlag[ink],
-          forcedDotRing,
-          link && "touch-target",
-        );
-        return (
-          <div key={index} className={cn(lane, item)} style={laneAt(x)}>
-            {moments.length > 0 && (
-              <div
-                data-slot="time-series-chart-marker"
-                data-quiet={line.quiet || undefined}
-                className={cn(
-                  "absolute -top-2.5 right-0 bottom-0 w-px translate-x-1/2",
-                  line.quiet ? "opacity-25" : "opacity-50",
-                  forcedBox[line.quiet ? "quiet" : "text"],
-                )}
-                style={{ backgroundColor: markerPaint(line.tone).fill }}
-              />
-            )}
-            <Flag
-              href={link}
-              tabIndex={link ? -1 : undefined}
-              data-slot="time-series-chart-flag"
-              className={flag}
-              style={{
-                ...centredAlong(x),
-                ...(ink === "quiet"
-                  ? { borderColor: paint.fill }
-                  : { backgroundColor: paint.fill, color: paint.on }),
-              }}
-            >
-              {markers.length > 1 ? markers.length : null}
-            </Flag>
-          </div>
-        );
-      })}
-    </div>
-  );
 }

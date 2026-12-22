@@ -250,6 +250,7 @@ export {
   type DatabaseCalendarEntryContext,
   type DatabaseCalendarRoom,
 } from "./components/database-view/calendar/calendar-scope";
+export { type DatabaseCalendarShortcuts } from "./components/database-view/calendar/use-calendar-keys";
 export {
   DatabaseView,
   type DatabaseViewProps,
@@ -325,6 +326,7 @@ export {
   applyChange as applyDatabaseChange,
   type DatabaseValueChange,
   changeOf as databaseValueChange,
+  matchesFilters as matchesDatabaseFilters,
   reflects as reflectsDatabaseChange,
 } from "./components/database-view/model";
 export { type DatabaseNewStart } from "./components/database-view/new-record";
@@ -337,6 +339,7 @@ export {
   type DatabaseDateProperty,
   type DatabaseFilter,
   type DatabaseGroup,
+  type DatabaseGroupAbility,
   type DatabaseItem,
   type DatabaseNumberChange,
   type DatabaseNumberProperty,
@@ -474,6 +477,7 @@ export {
   Field,
   FieldDescription,
   FieldError,
+  type FieldErrorProps,
   FieldLabel,
   type FieldLabelProps,
   FieldRow,
@@ -1091,6 +1095,11 @@ export {
   type TimeSeriesChartWords,
 } from "./components/time-series-chart/time-series-chart";
 export {
+  TimeSeriesChartGroup,
+  type TimeSeriesChartGroupActive,
+  type TimeSeriesChartGroupProps,
+} from "./components/time-series-chart/time-series-chart-group";
+export {
   Timeline,
   TimelineGroup,
   type TimelineGroupProps,
@@ -1167,6 +1176,7 @@ export {
   WrittenText,
   type WrittenTextProps,
 } from "./components/written-summary/written-summary";
+export { type ChartDetail } from "./internal/chart/details";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";

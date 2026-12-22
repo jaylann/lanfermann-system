@@ -161,6 +161,21 @@ export function requestHours(seed = 5): RequestHour[] {
   });
 }
 
+/**
+ * Orders per hour over 25 October 2026 in Berlin, the day the clocks go back: 25 hours, as
+ * moments, from midnight on.
+ */
+export function ordersOnTheLongDay(): { stunde: number; bestellungen: number }[] {
+  const random = seeded(29);
+  const midnight = Date.parse("2026-10-24T22:00:00Z");
+  return Array.from({ length: 25 }, (_, index) => ({
+    stunde: midnight + index * 3_600_000,
+    bestellungen: Math.round(
+      4 + 22 * Math.max(0, Math.sin(((index - 7) / 18) * Math.PI)) + random() * 5,
+    ),
+  }));
+}
+
 export type FirstRevenueMonth = { monat: string; umsatz: number | null };
 
 /**
@@ -211,6 +226,24 @@ export function ratingWeeks(): RatingWeek[] {
   }));
 }
 
+export type RankDay = { tag: string; platz: number | null; vormonat: number };
+
+/**
+ * A bakery's place among the shops of its town, per day of November and of the month before: it
+ * climbs from the twenties to the top five, and on the 9th no list was made.
+ */
+export function rankDays(): RankDay[] {
+  const random = seeded(41);
+  return daysUntil(new Date(2026, 10, 30), 30).map((date, index) => {
+    const climbed = 21 * Math.exp(-index / 11) + (index > 19 ? 0 : 2);
+    return {
+      tag: iso(date),
+      platz: index === 8 ? null : Math.max(1, Math.round(climbed + random() * 3)),
+      vormonat: Math.round(20 + 2.5 * Math.sin(index / 4) + random() * 3),
+    };
+  });
+}
+
 export type ClickRateDay = { tag: string; klickrate: number | null; ruhig: boolean };
 
 /** Where the 28 days of `clickRateDays` have nothing to measure, and where the source has no day. */
@@ -234,4 +267,58 @@ export function clickRateDays(): ClickRateDay[] {
       ruhig,
     };
   });
+}
+
+export type SearchDay = { tag: string; impressionen: number; position: number; klicks: number };
+export type LoadTimeDay = { tag: string; ladezeit: number };
+
+/** The days the load time was not measured: the service that takes it was out. */
+const NOT_MEASURED = new Set([12, 13, 14]);
+
+/**
+ * One website over the 30 days of November, from two sources: what a search engine counted, and how
+ * long the start page took to load, which three days are missing of.
+ */
+export function websiteDays(seed = 31): { search: SearchDay[]; loadTime: LoadTimeDay[] } {
+  const random = seeded(seed);
+  const days = daysUntil(new Date(2026, 10, 30), 30);
+  const search = days.map((date, index) => {
+    const weekend = date.getDay() === 0 || date.getDay() === 6;
+    const lift = index > 15 ? 1.45 : 1;
+    const impressionen = Math.round((weekend ? 780 : 1120) * lift + random() * 260 + index * 9);
+    const position = 14.2 - index * 0.16 - (index > 15 ? 1.8 : 0) + random() * 1.3;
+    const rate = 0.031 + (index > 15 ? 0.012 : 0) + random() * 0.01;
+    return {
+      tag: iso(date),
+      impressionen,
+      position: Math.round(position * 10) / 10,
+      klicks: Math.round(impressionen * rate),
+    };
+  });
+  const loadTime = days.flatMap((date, index) =>
+    NOT_MEASURED.has(index)
+      ? []
+      : [
+          {
+            tag: iso(date),
+            ladezeit:
+              Math.round(((index < 9 ? 1.6 : index < 23 ? 2.7 : 1.3) + random() * 0.4) * 100) / 100,
+          },
+        ],
+  );
+  return { search, loadTime };
+}
+
+export type ShopDay = { tag: string; suche: number; rang: number; klicks: number; tempo: number };
+
+/** A shop's search over the 24 days round New Year, with no day missing. */
+export function searchOverNewYear(seed = 5): ShopDay[] {
+  const random = seeded(seed);
+  return daysUntil(new Date(2027, 0, 11), 24).map((date) => ({
+    tag: iso(date),
+    suche: Math.round(420 + random() * 160),
+    rang: Math.round((6 + random() * 3) * 10) / 10,
+    klicks: Math.round(18 + random() * 14),
+    tempo: Math.round((1.2 + random() * 0.6) * 10) / 10,
+  }));
 }

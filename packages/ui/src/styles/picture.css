@@ -1,0 +1,32 @@
+/*
+ * A picture in two versions, one for light grounds and one for dark ones (a black mark, which
+ * vanishes in the dark, beside its white one). Both stand in the same place, and each shows only
+ * where the ground's own `color-scheme` is its own: in dark mode, on Ink and on Indigo the dark
+ * one, on Paper and Tint and in a light scope of a dark page the light one. So no part asks which
+ * ground it stands on, and a server renders both without knowing the reader's mode.
+ *
+ * A picture that is not shown is masked away as a whole: `light-dark()` holds colours only, and
+ * the mask's alpha is one. (`display` would need a token on every ground.)
+ *
+ * In forced colours the ground is the reader's, whatever the page set: there the reader's own
+ * palette chooses (`prefers-color-scheme` says whether its canvas is dark).
+ */
+@utility picture-on-light {
+  mask-image: linear-gradient(light-dark(#000, transparent), light-dark(#000, transparent));
+  @media (forced-colors: active) {
+    mask-image: none;
+    @media (prefers-color-scheme: dark) {
+      mask-image: linear-gradient(transparent, transparent);
+    }
+  }
+}
+
+@utility picture-on-dark {
+  mask-image: linear-gradient(light-dark(transparent, #000), light-dark(transparent, #000));
+  @media (forced-colors: active) {
+    mask-image: linear-gradient(transparent, transparent);
+    @media (prefers-color-scheme: dark) {
+      mask-image: none;
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import type { ComponentProps } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { toasterSurface } from "@/components/toast/toaster-surface";
 import {
   overlayBackdrop,
   overlayDescription,
@@ -43,7 +44,11 @@ export function AlertDialogContent({ className, ...props }: AlertDialogPrimitive
         data-slot="alert-dialog-backdrop"
         className={overlayBackdrop}
       />
-      <AlertDialogPrimitive.Viewport data-slot="alert-dialog-viewport" className={overlayViewport}>
+      <AlertDialogPrimitive.Viewport
+        ref={toasterSurface}
+        data-slot="alert-dialog-viewport"
+        className={overlayViewport}
+      >
         <AlertDialogPrimitive.Popup
           data-slot="alert-dialog-content"
           data-theme={ground}

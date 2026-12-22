@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
+import type { Messages } from "@/locale/messages";
 
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
@@ -107,6 +108,9 @@ export type DatabaseCalendarState = {
   setDate: (day: string, first?: string) => void;
   /** Says how many rows of weeks a month's box holds. */
   setWeeks: (weeks: number) => void;
+  /** Whether M, W, D and T answer from anywhere on the page, as the calendar says (`setPageKeys`). */
+  pageKeys: boolean;
+  setPageKeys: (on: boolean) => void;
   /** Today as an ISO day; `""` on the server and in the first render unless the page gave it. */
   today: string;
   /** The clock the page gave (`now`), as a moment; the reader's own where it gave none. */
@@ -211,13 +215,19 @@ export type DatabaseViewState = {
   startNew: (start: DatabaseDraft) => void;
   /** The words of every „Neu“: the page's `newLabel`, else the locale's „Neu“. */
   newLabel: string;
+  /**
+   * The locale's words of a view, with the page's own for a record's title (`titleLabel`,
+   * `untitledLabel`) in place of „Titel“ and „Ohne Titel“. Read through `useRecordWords`.
+   */
+  recordWords: DatabaseRecordWords;
   /** Says something once to assistive tech. */
   announce: (text: string) => void;
   look: DatabaseViewLook;
   loading: boolean;
   /**
-   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`
-   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`).
+   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`,
+   * `delete` and `move` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`);
+   * `create` may be one per group: read it through `mayCreate`.
    */
   can: Required<DatabaseViewAbilities>;
   /** Some record says whether it is read: rows and cards keep the unread dot's place. */
@@ -226,6 +236,8 @@ export type DatabaseViewState = {
   rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
   itemMenu: ((ids: string[]) => ReactNode) | null;
+  /** The page's note on a record (`renderNote`), `null` where the view has none. */
+  renderNote: ((item: DatabaseItem) => ReactNode) | null;
   /** A calendar view's day and clock. */
   calendar: DatabaseCalendarState;
 };
@@ -236,6 +248,7 @@ export const allAbilities: Required<DatabaseViewAbilities> = {
   rename: true,
   duplicate: true,
   delete: true,
+  move: true,
   reorder: true,
   views: true,
 };
@@ -260,6 +273,17 @@ export function useDatabaseView(part: string): DatabaseViewState {
   const state = useContext(DatabaseViewContext);
   if (!state) throw new Error(`<${part}> must be used inside a <DatabaseView>.`);
   return state;
+}
+
+/** The words of a view, as every part that names a record's title or stands in for one says them. */
+export type DatabaseRecordWords = Messages["databaseView"];
+
+/**
+ * The words of the view around a part (`recordWords`). The one reader of `title`,
+ * `titlePlaceholder` and `untitled`: never take those from the locale's messages.
+ */
+export function useRecordWords(): DatabaseRecordWords {
+  return useDatabaseView("useRecordWords").recordWords;
 }
 
 /** The separator of a place's key: its section and its record, where a record stands in several. */

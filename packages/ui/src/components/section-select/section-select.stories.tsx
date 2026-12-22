@@ -1,4 +1,4 @@
-import { GridViewIcon, Layers01Icon, ListViewIcon } from "@hugeicons/core-free-icons";
+import { GridViewIcon, Image01Icon, Layers01Icon, ListViewIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
@@ -6,6 +6,9 @@ import { expect, fn, screen, waitFor } from "storybook/test";
 import { Badge } from "@/components/badge/badge";
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { Icon } from "@/components/icon/icon";
+import { IconTile, IconTileImage } from "@/components/icon-tile/icon-tile";
+import { STORY_PROVIDERS, StoryLogo } from "@/components/icon-tile/story-marks";
 
 import {
   type SectionEntry,
@@ -300,6 +303,69 @@ export const WithGroups: Story = {
 export const WithGroupsOpen: Story = {
   parameters: { visual: { viewport: { width: 460, height: 380 } } },
   render: () => <CallsCard initial="gemini" defaultOpen modal={false} />,
+};
+
+/** The product's own part and other companies' logos, each on the small raised tile. */
+const TILED: readonly SectionEntry<string>[] = [
+  { value: "alle", label: "Alle Aufrufe", icon: Layers01Icon },
+  {
+    label: "Eigene Dienste",
+    sections: [
+      {
+        value: "bilder",
+        label: "Bilder",
+        mark: (
+          <IconTile size="xs" variant="raised" tone="accent">
+            <Icon icon={Image01Icon} size={12} />
+          </IconTile>
+        ),
+      },
+    ],
+  },
+  {
+    label: "Anbieter",
+    sections: STORY_PROVIDERS.map(({ id, name }) => ({
+      value: id,
+      label: name,
+      mark: (
+        <IconTile size="xs" variant="raised">
+          <IconTileImage>
+            <StoryLogo provider={id} />
+          </IconTileImage>
+        </IconTile>
+      ),
+    })),
+  },
+];
+
+/**
+ * `marks="tile"`, held open: each tile has a square of 22px in the list and in the trigger, a
+ * symbol stands in the middle of one, and neither the rows nor the trigger grow for it.
+ */
+export const WithTiles: Story = {
+  parameters: { visual: { viewport: { width: 460, height: 380 } } },
+  render: () => (
+    <Card className="w-full max-w-96">
+      <CardBar>
+        <Heading level={3} size="label">
+          Aufrufe
+        </Heading>
+        <SectionSelect
+          value="bilder"
+          onValueChange={() => undefined}
+          sections={TILED}
+          marks="tile"
+          label="Dienst"
+          corner="end"
+          defaultOpen
+          modal={false}
+        />
+      </CardBar>
+      <CardContent className="px-5 py-4 text-fg-body">
+        318 Aufrufe in den letzten 7 Tagen.
+      </CardContent>
+    </Card>
+  ),
 };
 
 /** An analytics page's dimensions, by kind, each with how many values it has seen. */

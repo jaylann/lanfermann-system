@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
 
 import {
@@ -36,7 +36,9 @@ import {
   TableRow,
 } from "@/components/table/table";
 import { Text } from "@/components/text/text";
+import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Timeline, TimelineItem } from "@/components/timeline/timeline";
+import { passesTheWheelOn } from "@/internal/story-wheel";
 
 import { DetailPane, DetailPaneLayout, StickyDetailPane } from "./detail-pane";
 import type { DetailPaneResize } from "./pane-resize";
@@ -530,6 +532,117 @@ export const StickyStays: Story = {
       await waitFor(() => expect(scroller.scrollTop).toBe(0));
       window.scrollTo({ top: 0 });
     });
+  },
+};
+
+const overThePane: Story["play"] = async ({ canvasElement }) => {
+  const find = (slot: string) => canvasElement.querySelector(`[data-slot="${slot}"]`)!;
+  await passesTheWheelOn(find("detail-pane-scroll"), find("detail-pane-scroll"));
+};
+
+/** As a test: over a pane that fits, the wheel moves the page as it does over the list. */
+export const WheelOverPane: Story = {
+  name: "Wheel over pane",
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-115" />,
+  play: overThePane,
+};
+
+/** As a test: a pane longer than the window scrolls first, and from its end on the page does. */
+export const WheelOverTallPane: Story = {
+  name: "Wheel over tall pane",
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-115" history />,
+  play: overThePane,
+};
+
+/**
+ * In a box of the page's that scrolls by itself, as a test: the bar is not over that box, so the
+ * card stands 24px under the box's top, and it is no taller than the box has room.
+ */
+export const StickyOwnScroller: Story = {
+  parameters: stickyParameters,
+  render: () => (
+    <AppShell>
+      <AppShellPage>
+        <AppShellBar />
+        <AppShellMain>
+          <div
+            data-testid="box"
+            className="h-[500px] overflow-y-auto rounded-xl border border-line p-6"
+          >
+            <DetailPaneLayout open>
+              <DescriptionList className="min-h-[1100px]">
+                <DescriptionTerm>Ort</DescriptionTerm>
+                <DescriptionDetails>Augsburg</DescriptionDetails>
+              </DescriptionList>
+              <StickyDetailPane label="Verlauf" padded>
+                {Array.from({ length: 24 }, (_, index) => (
+                  <p key={index} className="py-1.5 text-fg-body">
+                    {24 - index}. November: Rechnung geöffnet.
+                  </p>
+                ))}
+              </StickyDetailPane>
+            </DetailPaneLayout>
+          </div>
+        </AppShellMain>
+      </AppShellPage>
+    </AppShell>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    const card = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="detail-pane"] [data-slot="card"]',
+    )!;
+    for (const scrolled of [0, 320, 560]) {
+      box.scrollTop = scrolled;
+      await waitFor(async () => {
+        const from = box.getBoundingClientRect().top + box.clientTop;
+        const { top, bottom } = card.getBoundingClientRect();
+        await expect(Math.round(top - from)).toBe(24);
+        await expect(Math.round(from + box.clientHeight - bottom)).toBe(24);
+      });
+    }
+  },
+};
+
+/**
+ * As a test: a chart far down in the pane brings a table for assistive tech, which is placed out
+ * of the flow. It scrolls with the pane and leaves the page as tall as it was.
+ */
+export const StickyHolds: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <DetailPaneLayout open className="p-6">
+      <Text>Schreinerei Huber</Text>
+      <StickyDetailPane label="Kunde" padded>
+        <div className="flex flex-col gap-5">
+          <DescriptionList className="min-h-svh">
+            {INVOICES.map((invoice) => (
+              <Fragment key={invoice.id}>
+                <DescriptionTerm>{invoice.id}</DescriptionTerm>
+                <DescriptionDetails>{euro.format(invoice.amount)}</DescriptionDetails>
+              </Fragment>
+            ))}
+          </DescriptionList>
+          <TimeSeriesChart
+            label="Umsatz mit der Schreinerei Huber"
+            data={INVOICES.map((invoice, day) => ({
+              date: new Date(Date.UTC(2026, 10, day + 1)).toISOString().slice(0, 10),
+              umsatz: invoice.amount,
+            }))}
+            x="date"
+            series={[{ key: "umsatz", label: "Umsatz" }]}
+          />
+        </div>
+      </StickyDetailPane>
+    </DetailPaneLayout>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="detail-pane-scroll"]')!;
+    await expect(canvas.getByRole("table", { hidden: true })).toBeInTheDocument();
+    await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
   },
 };
 

@@ -47,7 +47,10 @@ export const overlayDescription = "text-fg-body";
 
 /**
  * The part that scrolls when the content is long. It bleeds to the sheet's edges, and keeps 4px
- * of its own so the focus halo of a field at the edge is not clipped.
+ * of its own so the focus halo of a field at the edge is not clipped. Not positioned, unlike the
+ * other boxes that scroll: a dock in it is placed at the sheet's foot, outside what scrolls
+ * (`useDockColumn`), and what stands past its end cannot make the page longer, since the
+ * viewport around the sheet clips.
  */
 export const overlayBody = "-mx-6 -my-1 min-h-0 overflow-y-auto px-6 py-1";
 

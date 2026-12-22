@@ -49,7 +49,9 @@ import { cn } from "@/lib/cn";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
+import { firstToCreate, mayCreate } from "./abilities";
 import { inSight } from "./calendar/calendar-time";
+import { useCalendar } from "./calendar/use-calendar";
 import { calendarSpans } from "./database-view-calendar-nav";
 import {
   CALENDAR_SECTION,
@@ -57,6 +59,7 @@ import {
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
   useDatabaseView,
+  useRecordWords,
   useSearchDock,
 } from "./database-view-context";
 import {
@@ -69,21 +72,19 @@ import {
   calendarOf,
   canDateBy,
   canGroupBy,
+  hideProperty,
   layoutPatch,
   NO_VALUE,
   optionById,
   personById,
   propertyById,
+  shownProperties,
+  showProperty,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
-import type {
-  DatabaseCalendarSpan,
-  DatabaseFilter,
-  DatabaseProperty,
-  DatabaseViewType,
-} from "./types";
+import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -126,7 +127,12 @@ export function DatabaseViewToolbar({ className, children, ...props }: DatabaseV
       className={cn("flex flex-col gap-2", className)}
       {...props}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">{children}</div>
+      <div
+        data-slot="database-view-toolbar-row"
+        className="flex min-w-0 flex-wrap items-center gap-x-(--database-view-toolbar-gap) gap-y-2 [--database-view-toolbar-gap:--spacing(2)]"
+      >
+        {children}
+      </div>
       <AppliedChips />
     </div>
   );
@@ -134,7 +140,14 @@ export function DatabaseViewToolbar({ className, children, ...props }: DatabaseV
 
 /** Pushes what follows it in the toolbar to the end. */
 export function DatabaseViewToolbarSpacer() {
-  return <span aria-hidden data-slot="database-view-toolbar-spacer" className="flex-1" />;
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-toolbar-spacer"
+      // A switch of several databases takes this room itself (`database-switch.css`).
+      className="flex-1 [[data-fitted]:not([data-slot=database-view-toolbar-spacer]~*)+&]:grow-0"
+    />
+  );
 }
 
 /** What a filter's value is called: an option's or a person's name, Ja and Nein, or none. */
@@ -155,8 +168,7 @@ function AppliedChips() {
   const attach = host?.attach;
   // Here a kept search can be said: a dock that asks for the chip leaves out its pill.
   useLayoutEffect(() => attach?.("chips"), [attach]);
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   // A search kept while its dock is closed is said here, once, where the dock asks for the chip
   // (`keptSearch`); by default its own pill says it.
   const kept =
@@ -506,8 +518,7 @@ const MANUAL = "__manual__";
 /** „Sortieren“: the records' own order (which dragging changes), or by a property, either way. */
 export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewSort");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const sort = view.sort ?? null;
   return (
     <Menu defaultOpen={defaultOpen} {...nonModal}>
@@ -578,11 +589,11 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const act = (action: ViewAction) => {
     keepFocus.current = actions.run(view.id, action, () => setRenaming(true)) === false;
   };
-  const shown = view.shown ?? properties.filter((p) => p.id !== view.groupBy).map((p) => p.id);
+  const shown = new Set(shownProperties(properties, view).map((property) => property.id));
   const groupable = properties.filter(canGroupBy);
   const group = propertyById(properties, view.groupBy);
   // A calendar is made of a span and a date property, not of groups.
-  const calendar = view.type === "calendar" ? calendarOf(properties, view) : null;
+  const calendar = useCalendar("DatabaseViewOptions");
   const nameOf = (key: string) => {
     if (!group) return key;
     if (key === NO_VALUE) return words.noValue;
@@ -604,7 +615,11 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
           finalFocus={() => {
             const keep = keepFocus.current;
             keepFocus.current = false;
-            return !keep;
+            // It is asked once the menu has faded out: by then a letter may have taken the focus
+            // on (F, into the search), and there it stays.
+            const now = document.activeElement;
+            const moved = now !== null && now !== document.body && !now.closest("[data-closed]");
+            return !keep && !moved;
           }}
         >
           <MenuSub>
@@ -638,12 +653,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
             <>
               <MenuGroup>
                 <MenuGroupLabel>{words.calendar.span}</MenuGroupLabel>
-                <MenuRadioGroup
-                  value={calendar.span}
-                  onValueChange={(value: DatabaseCalendarSpan) =>
-                    updateView({ calendar: { date: calendar.property.id, span: value } })
-                  }
-                >
+                <MenuRadioGroup value={calendar.span} onValueChange={calendar.setSpan}>
                   {calendarSpans.map((value) => (
                     <MenuRadioItem key={value} value={value}>
                       {words.calendar.spans[value]}
@@ -705,14 +715,10 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
               <MenuCheckboxItem
                 key={property.id}
                 icon={propertyIcon(property)}
-                checked={shown.includes(property.id)}
+                checked={shown.has(property.id)}
                 onCheckedChange={(checked) =>
                   updateView({
-                    shown: checked
-                      ? properties
-                          .map((p) => p.id)
-                          .filter((id) => id === property.id || shown.includes(id))
-                      : shown.filter((id) => id !== property.id),
+                    shown: (checked ? showProperty : hideProperty)(properties, view, property.id),
                   })
                 }
               >
@@ -781,7 +787,8 @@ export type DatabaseViewNewProps = {
 /**
  * „Neu“: a new record at the top of the first group, its title field open. Enter there starts
  * the next one below it. Where the page makes records itself (`onCreate`), it calls that
- * instead.
+ * instead. Where only some groups take a new record (`can.create` as a test), it goes into the
+ * first of them, and is left out while none in sight does.
  */
 export function DatabaseViewNew({
   children,
@@ -790,7 +797,6 @@ export function DatabaseViewNew({
 }: DatabaseViewNewProps) {
   const { sections, startNew, newLabel, view, can, calendar, properties } =
     useDatabaseView("DatabaseViewNew");
-  if (!can.create) return null;
   // In a calendar it is written on today where today is in sight, else on the day shown.
   const made = view.type === "calendar" ? calendarOf(properties, view) : null;
   const onDay =
@@ -800,13 +806,14 @@ export function DatabaseViewNew({
         ? calendar.today
         : calendar.date
       : null;
-  if (view.type === "calendar" && (!made || made.property.readOnly)) return null;
-  // The first group a record can be written into: on a board its first column, in a list or a
-  // table the first group that is shown (or the whole run).
-  const first =
-    view.type === "board"
-      ? (sections.find((section) => section.key !== NO_VALUE) ?? sections[0])
-      : (sections.find((section) => section.items.length > 0) ?? sections[0]);
+  // The first group that takes a new record: on a board its first column, in a list or a table
+  // the first group that is shown (or the whole run).
+  const first = firstToCreate(can, sections, (section) =>
+    view.type === "board" ? section.key !== NO_VALUE : section.items.length > 0,
+  );
+  if (view.type === "calendar") {
+    if (!made || made.property.readOnly || !mayCreate(can, null)) return null;
+  } else if (!first && can.create !== true) return null;
   return (
     <Button
       variant={variant}

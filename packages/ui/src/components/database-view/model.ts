@@ -3,7 +3,9 @@
  * how they fall into groups, and how a change is written into them. Pure, so every rule is tested
  * on its own (`model.test.ts`).
  */
+import type { OptionChipLook } from "./option-chip";
 import type {
+  DatabaseCalendarConfig,
   DatabaseCalendarSpan,
   DatabaseChange,
   DatabaseFilter,
@@ -80,6 +82,15 @@ export function canGroupBy(property: DatabaseProperty | undefined): boolean {
   );
 }
 
+/**
+ * What is said once about a property and not in every value: its hint, and what its change is held
+ * against. In the order it is read.
+ */
+export function propertyNotes(property: DatabaseProperty): string[] {
+  const context = property.type === "number" ? property.change?.context : undefined;
+  return [...new Set([property.hint, context])].filter((note): note is string => Boolean(note));
+}
+
 /** The properties a view shows on its rows or cards, in order. */
 export function shownProperties(
   properties: readonly DatabaseProperty[],
@@ -95,17 +106,40 @@ export function shownProperties(
 }
 
 /**
- * The `shown` of a view once one property is hidden from it (a table's header menu): what it
- * shows now, in its order, without that one. Ids of properties that no longer exist drop out.
+ * The ids a view shows, in order, with those that name no property right now: a property the page
+ * leaves out for a while (its source did not answer) keeps its place until it is back.
  */
+function shownIds(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+): readonly string[] {
+  return view.shown ?? shownProperties(properties, view).map((property) => property.id);
+}
+
+/** The `shown` of a view once one property is hidden from it: the rest keep their places. */
 export function hideProperty(
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
   id: string,
 ): string[] {
-  return shownProperties(properties, view)
-    .map((property) => property.id)
-    .filter((other) => other !== id);
+  return shownIds(properties, view).filter((other) => other !== id);
+}
+
+/**
+ * The `shown` of a view once one property is shown in it: after the nearest shown one that comes
+ * before it among the page's properties, or first. The rest keep their places.
+ */
+export function showProperty(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+  id: string,
+): string[] {
+  const shown = shownIds(properties, view);
+  if (shown.includes(id)) return [...shown];
+  const at = properties.findIndex((property) => property.id === id);
+  const before = properties.slice(0, Math.max(0, at)).findLast((other) => shown.includes(other.id));
+  const place = before ? shown.indexOf(before.id) + 1 : 0;
+  return [...shown.slice(0, place), id, ...shown.slice(place)];
 }
 
 /** Whether a calendar can stand on a property: its values are dates. */
@@ -128,6 +162,23 @@ export function calendarOf(
 }
 
 /**
+ * What a calendar view is made of, with another `span` where one is given. A date property it
+ * names that the page leaves out right now stays named, though the calendar stands on another
+ * until it is back.
+ */
+export function calendarWithSpan(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "calendar">,
+  span?: DatabaseCalendarSpan,
+): DatabaseCalendarConfig | null {
+  const made = calendarOf(properties, view);
+  if (!made) return null;
+  const named = view.calendar?.date;
+  const absent = named !== undefined && !propertyById(properties, named);
+  return { date: absent ? named : made.property.id, span: span ?? made.span };
+}
+
+/**
  * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
  * is not grouped by anything a board can show, the first property it can be grouped by. A new
  * grouping shows every group again; on a board the cards' properties leave out the grouping (the
@@ -143,11 +194,9 @@ export function layoutPatch(
   Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown" | "calendar">
 > | null {
   if (type === "calendar") {
-    const made = calendarOf(properties, view);
-    if (!made) return null;
-    return made.property.id === view.calendar?.date
-      ? { type }
-      : { type, calendar: { date: made.property.id, span: made.span } };
+    const calendar = calendarWithSpan(properties, view);
+    if (!calendar) return null;
+    return calendar.date === view.calendar?.date ? { type } : { type, calendar };
   }
   if (type !== "board") return { type };
   const kept = view.groupBy;
@@ -191,10 +240,12 @@ export function minColumnWidth(type: DatabaseColumnType): number {
       return 80;
     case "status":
     case "select":
-    case "multiSelect":
     case "text":
     case "url":
       return 96;
+    case "multiSelect":
+      // The start of a word, and beside it the count of the options that have no room.
+      return 120;
     case "date":
       return 112;
     default: {
@@ -205,11 +256,22 @@ export function minColumnWidth(type: DatabaseColumnType): number {
 }
 
 /**
- * A column's width as it is kept and drawn: whole px, between its type's minimum and
- * `MAX_COLUMN_WIDTH`. What is no number is the minimum.
+ * The least of a property's column (`minColumnWidth`), with the look its options are drawn in: a
+ * chip that has both a dot and a symbol before its word needs the symbol's room as well.
  */
-export function clampWidth(type: DatabaseColumnType, px: number): number {
-  const least = minColumnWidth(type);
+export function leastWidth(property: DatabaseProperty, chips: OptionChipLook): number {
+  const symbols =
+    property.type === "multiSelect" &&
+    chips === "dot" &&
+    property.options.some(({ icon, src }) => icon ?? src);
+  return minColumnWidth(property.type) + (symbols ? 16 : 0);
+}
+
+/**
+ * A column's width as it is kept and drawn: whole px, between its `least` and
+ * `MAX_COLUMN_WIDTH`. What is no number is the least.
+ */
+export function clampWidth(least: number, px: number): number {
   if (!Number.isFinite(px)) return Number.isNaN(px) || px < 0 ? least : MAX_COLUMN_WIDTH;
   return Math.min(MAX_COLUMN_WIDTH, Math.max(least, Math.round(px)));
 }
@@ -270,7 +332,13 @@ export function matchesQuery(
   return terms.every((term) => words.includes(term));
 }
 
-/** Whether a record passes every filter: its property holds one of the filter's values. */
+/**
+ * Whether a record passes a view's filters (`view.filters`), as the view itself asks before it
+ * draws one: its value of each filter's property is among the filter's `values`, where `null`
+ * stands for none. A property with several values passes with any of them; a filter without
+ * values, or on a property that is gone, lets every record pass. What is searched for is not
+ * asked. For a page that counts beside the view what the filters leave.
+ */
 export function matchesFilters(
   item: DatabaseItem,
   properties: readonly DatabaseProperty[],
@@ -478,14 +546,14 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
 /**
  * The groups of a view, each with its records in the view's order. A record that holds several
  * values stands in each of their groups. The group of empty records shows only while it holds
- * any; `keepEmpty` keeps the other empty groups (a board's columns), else they are left out (a
- * list). Hidden groups are left out and given apart, for the menu that shows them again.
+ * any, or with `keepNoValue`; `keepEmpty` keeps the other empty groups (a board's columns), else
+ * they are left out (a list). Hidden groups are left out and given apart, for the menu that shows them again.
  */
 export function sectionsOf(
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
-  { keepEmpty = false }: { keepEmpty?: boolean } = {},
+  { keepEmpty = false, keepNoValue = false }: { keepEmpty?: boolean; keepNoValue?: boolean } = {},
 ): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
   const property = propertyById(properties, view.groupBy);
   if (!property || !canGroupBy(property)) {
@@ -500,7 +568,7 @@ export function sectionsOf(
   }
   const hiddenKeys = new Set(view.hiddenGroups ?? []);
   const shown = all.filter(
-    (section) => section.items.length > 0 || (keepEmpty && section.key !== NO_VALUE),
+    (section) => section.items.length > 0 || (section.key === NO_VALUE ? keepNoValue : keepEmpty),
   );
   return {
     sections: shown.filter((section) => !hiddenKeys.has(section.key)),

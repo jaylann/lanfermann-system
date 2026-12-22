@@ -11,16 +11,18 @@
  * Server-safe. Nothing here reads the clock unless the caller leaves out `now`.
  */
 
+import { momentIn, wallTimeOf } from "@/internal/wall-time";
 import { getMessages, type Locale } from "@/locale/messages";
 
-/** A moment: a `Date`, milliseconds, or an ISO string. An ISO date alone is local midnight. */
+/**
+ * A moment: a `Date`, milliseconds, or an ISO string. An ISO date alone is that day's midnight, and
+ * one with a time and no zone that time of day: where the code runs, or in the `timeZone` a
+ * function takes.
+ */
 export type TimeValue = Date | string | number;
 
 /** An ISO date without a time: `2026-11-14`. */
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** An ISO month or year without a day: `2026-11`, `2026`. */
-const ISO_MONTH = /^(\d{4})(?:-(\d{2}))?$/;
 
 /**
  * A moment as milliseconds. An ISO date without a time (`2026-11-14`) is local midnight, and so
@@ -28,13 +30,7 @@ const ISO_MONTH = /^(\d{4})(?:-(\d{2}))?$/;
  * read those two in UTC, which west of it is the evening before, in the month before.
  */
 export function toTime(value: TimeValue): number {
-  if (typeof value === "number") return value;
-  if (value instanceof Date) return value.getTime();
-  const date = ISO_DATE.exec(value);
-  if (date) return new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
-  const month = ISO_MONTH.exec(value);
-  if (month) return new Date(Number(month[1]), Number(month[2] ?? 1) - 1, 1).getTime();
-  return new Date(value).getTime();
+  return momentIn(value);
 }
 
 const DEFAULT_LOCALE = "de-DE";
@@ -192,7 +188,8 @@ export type DateOptions = {
   /**
    * The time zone a moment is written in: the reader's unless given, as `formatRelativeTime`
    * does. A page rendered on a server passes one (`"Europe/Berlin"`), so the server and the
-   * browser write the same day. A date without a time ignores it.
+   * browser write the same day. A date without a time ignores it, and a time written without a
+   * zone (`"2026-11-30T14:05"`) is a time there.
    */
   timeZone?: string;
   /** The time of day after the date: „30. Nov. 2026, 14:05“. Not for a date without a time. */
@@ -209,8 +206,9 @@ const TIME_PARTS = { hour: "2-digit", minute: "2-digit" } as const;
  *
  * An ISO date without a time (`"2026-11-30"`) is a day of the calendar, not a moment: it is
  * written as that day in every time zone, so a due date never moves to the 29th in New York.
- * Everything else (a `Date`, milliseconds, an ISO string with a time) is a moment, written as
- * the day it falls on in `timeZone`. `""` for what is no date.
+ * An ISO string with a time and no zone (`"2026-11-30T14:05"`) is that day and time in `timeZone`,
+ * and written as it stands. Everything else (a `Date`, milliseconds, an ISO string with its zone)
+ * is a moment, written as the day it falls on in `timeZone`. `""` for what is no date.
  */
 export function formatDate(
   value: TimeValue,
@@ -225,7 +223,7 @@ export function formatDate(
     if (date.getUTCMonth() !== month || date.getUTCDate() !== Number(day[3])) return "";
     return dateFormatter(locale, { ...DAY_PARTS, timeZone: "UTC" }).format(date);
   }
-  const time = toTime(value);
+  const time = momentIn(value, timeZone);
   if (!Number.isFinite(time)) return "";
   return dateFormatter(locale, {
     ...DAY_PARTS,
@@ -242,8 +240,8 @@ export type RelativeTimeOptions = {
   /** `short` for a tight place: „vor 5 Min.“, „vor 3 Std.“. */
   style?: "long" | "short";
   /**
-   * The time zone the days are counted in (when „gestern“ begins) and the date is written in.
-   * The reader's unless given.
+   * The time zone the days are counted in (when „gestern“ begins) and the date is written in; a
+   * day or a time written without a zone (`"2026-11-30"`) is one there. The reader's unless given.
    */
   timeZone?: string;
   /**
@@ -264,21 +262,8 @@ const DAY = 24 * HOUR;
 
 /** The day a moment falls on in a time zone, as a count of days, and its year. */
 function dayOf(time: number, timeZone?: string) {
-  if (timeZone === undefined) {
-    const date = new Date(time);
-    const year = date.getFullYear();
-    return { day: Date.UTC(year, date.getMonth(), date.getDate()) / DAY, year };
-  }
-  // The parts in the zone, read from a format whose parts are plain numbers.
-  const parts = dateFormatter("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(time);
-  const part = (type: string) => Number(parts.find((each) => each.type === type)?.value);
-  const year = part("year");
-  return { day: Date.UTC(year, part("month") - 1, part("day")) / DAY, year };
+  const wall = wallTimeOf(time, timeZone);
+  return { day: Math.floor(wall / DAY), year: new Date(wall).getUTCFullYear() };
 }
 
 /** The kit's language a tag is written in (`de-AT` is German), or none it speaks. */
@@ -315,8 +300,8 @@ export function formatRelativeTime(
     soon,
   }: RelativeTimeOptions = {},
 ): string {
-  const time = toTime(value);
-  const current = now === undefined ? Date.now() : toTime(now);
+  const time = momentIn(value, timeZone);
+  const current = now === undefined ? Date.now() : momentIn(now, timeZone);
   if (!Number.isFinite(time) || !Number.isFinite(current)) return "";
   const words = relativeFormatter(locale, style);
   const ahead = time > current;

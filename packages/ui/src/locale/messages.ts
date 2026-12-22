@@ -102,8 +102,12 @@ const german = {
     time: "Zeitpunkt",
     /** The column of a time chart's table, and its announcement, for what is marked on it. */
     markers: "Ereignisse",
+    /** The column of a chart's table for the lines a caller adds to its readout. */
+    details: "Weitere Angaben",
     /** In the place of a value at a moment a time chart knows and has no value for. */
     quiet: "Kein Wert",
+    /** For a chart of a group at a moment only the others have. */
+    missing: "Keine Daten",
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -112,12 +116,16 @@ const german = {
     rateFirst: "vom ersten Schritt",
     /** Said for the dash of a funnel's step that is also entered from elsewhere (`rate: false`). */
     rateNone: "kein Anteil vom Schritt davor",
+    /** Said for the dash of a funnel's step whose rate is not known (`rate: null`). */
+    rateUnknown: "Anteil nicht bekannt",
     /** The words of a funnel's marked step, shown and said. */
     marked: "Schwächster Schritt",
     /** Before the name of a door into a funnel (`FunnelDoors`), for assistive tech. */
     door: "Eingang",
     /** The name of the flow the doors join, over it. */
     joined: "Gemeinsam",
+    /** Said after the name of a door that does not lead into the joined flow, by that flow's name. */
+    notJoined: (joined = "Gemeinsam") => `nicht in ${joined} gezählt`,
     /** Before the doors' parts of the joined flow's first step: „davon 390 Website“. */
     origin: "davon",
     /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
@@ -471,6 +479,9 @@ const german = {
       /** Under the calendar of a date with a time: the field's name, and the key that closes. */
       time: "Uhrzeit",
       done: "Fertig",
+      /** Under that field while „Fertig“ waits: a time the page refuses on this day, and none. */
+      timeRefused: (time: string) => `Wähle eine andere Uhrzeit als ${time}.`,
+      timeMissing: "Gib eine Uhrzeit ein.",
     },
   },
   cta: {
@@ -578,6 +589,17 @@ const german = {
     increment: "Erhöhen",
     /** What a screen reader says the field is (`aria-roledescription`). */
     role: "Zahlenfeld",
+    /** What a number outside the field's limits is told, where the caller gave no words. */
+    limits: {
+      between: (min: string, max: string) => `Gib eine Zahl zwischen ${min} und ${max} ein.`,
+      from: (min: string) => `Gib eine Zahl ab ${min} ein.`,
+      until: (max: string) => `Gib eine Zahl bis ${max} ein.`,
+    },
+    /** What a number between two steps is told. */
+    whole: "Gib eine ganze Zahl ein.",
+    step: (step: string) => `Gib eine Zahl in Schritten von ${step} ein.`,
+    stepFrom: (step: string, min: string) =>
+      `Gib eine Zahl in Schritten von ${step} ab ${min} ein.`,
   },
   avatar: {
     /** What a presence dot is called. */
@@ -909,16 +931,20 @@ export const en: Messages = {
     running: "Running total",
     time: "Time",
     markers: "Events",
+    details: "More details",
     quiet: "No value",
+    missing: "No data",
     category: "Category",
     step: "Step",
     row: "Row",
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
     rateNone: "not a share of the previous step",
+    rateUnknown: "share not known",
     marked: "Weakest step",
     door: "Entry",
     joined: "Combined",
+    notJoined: (joined = "Combined") => `not counted in ${joined}`,
     origin: "of which",
     hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
     from: "From",
@@ -1186,6 +1212,8 @@ export const en: Messages = {
       emptyHint: "Click a day to create an entry.",
       time: "Time",
       done: "Done",
+      timeRefused: (time) => `Choose a time other than ${time}.`,
+      timeMissing: "Enter a time.",
     },
   },
   cta: {
@@ -1280,6 +1308,14 @@ export const en: Messages = {
     decrement: "Decrease",
     increment: "Increase",
     role: "Number field",
+    limits: {
+      between: (min, max) => `Enter a number between ${min} and ${max}.`,
+      from: (min) => `Enter a number of ${min} or more.`,
+      until: (max) => `Enter a number up to ${max}.`,
+    },
+    whole: "Enter a whole number.",
+    step: (step) => `Enter a number in steps of ${step}.`,
+    stepFrom: (step, min) => `Enter a number in steps of ${step} from ${min} on.`,
   },
   avatar: {
     presence: {

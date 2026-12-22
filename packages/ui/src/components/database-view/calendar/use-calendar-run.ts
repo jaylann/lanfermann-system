@@ -6,24 +6,39 @@ import { flushSync } from "react-dom";
 import { addDays, daysBetween, monthInSight } from "./calendar-time";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-/** The least height of a month's row, in px: `min-h-36`, and `min-h-14` where the box is narrow. */
-const MIN_ROW = { wide: 144, narrow: 56 } as const;
+/**
+ * The least heights of a month's row, in px: one a day has room to breathe in, a close one with
+ * room for two lines, and a `narrow` box's.
+ */
+const MIN_ROW = { wide: 144, close: 90, narrow: 56 } as const;
+/** The weeks of most months: a box shows as many before its rows get more than their least height. */
+const MONTH_ROWS = 5;
 /** A box never shows more rows than a month has weeks. */
 const MAX_ROWS = 6;
 /** A scroll has come to rest when no scroll event came for this long. */
 const REST_MS = 150;
+/** Two sizes of a step, in px, that are one: a width read while the box scrolls is not exact. */
+const SAME_STEP = 0.02;
 /** How long a scroll the calendar started may take to send its first event. */
 const GUIDE_MS = 500;
 
 /**
- * How many rows of weeks a box of `height` px has in sight: as many as fit at their least
- * height, at least one and at most six. Each row is then the box's height divided by them, so
- * the rows fill the box exactly and every row's edge is a place to rest on.
+ * How many rows of weeks a box of `height` px has in sight, at least one and at most six. Five,
+ * the weeks of a month, wherever each still has a close row's height, and a sixth once all have a
+ * roomy one's. Each row is then the box's height divided by them, so the rows fill the box
+ * exactly and every row's edge is a place to rest on. It goes by the box alone and never by the
+ * month shown: a month of six weeks would else change every row's height as it comes by.
  */
 export function rowsThatFit(height: number, narrow: boolean): number {
-  const least = narrow ? MIN_ROW.narrow : MIN_ROW.wide;
   if (!(height > 0)) return 1;
-  return Math.max(1, Math.min(MAX_ROWS, Math.floor(height / least)));
+  const fit = (least: number) => Math.max(1, Math.min(MAX_ROWS, Math.floor(height / least)));
+  if (narrow) return fit(MIN_ROW.narrow);
+  return Math.max(fit(MIN_ROW.wide), Math.min(MONTH_ROWS, fit(MIN_ROW.close)));
+}
+
+/** Whether a month's rows of `px` are close ones, whose cells keep less air. */
+export function isCloseRow(px: number, narrow: boolean): boolean {
+  return !narrow && px < MIN_ROW.wide;
 }
 
 /**
@@ -48,8 +63,12 @@ export type UseCalendarRunOptions = {
   beyond: number;
   /** A step's size along the axis in px, read from the box as it stands. */
   size: (box: HTMLElement) => number;
-  /** Called before the box is placed anew: when it is first drawn and when its size changes. */
-  measure?: (box: HTMLElement) => void;
+  /**
+   * Called before the box is placed anew (when it is first drawn and when its size changes) and
+   * once a scroll has come to rest. `moving` while the reader scrolls: what would change the
+   * steps in sight then waits for the rest, or the box would leave the reader's place.
+   */
+  measure?: (box: HTMLElement, moving: boolean) => void;
   /** What a step's size depends on beside the box's own size: placed anew when it changes. */
   layout?: string | number | boolean;
   /**
@@ -60,6 +79,21 @@ export type UseCalendarRunOptions = {
   /** Says that the steps in sight now start at `first`. */
   tell: (first: string) => void;
 };
+
+/**
+ * Where a box stands once its steps have another size: on the same step, and as far into it, as
+ * before. `beyond` steps are drawn before the first in sight, which may be another number then.
+ */
+export function placeAfter(
+  at: number,
+  before: { step: number; beyond: number },
+  after: { step: number; beyond: number },
+): number {
+  const steps = at / before.step - before.beyond;
+  // At rest it stands on the first step to the pixel: nothing adds up over many sizes.
+  const off = Math.abs(steps * before.step) < 1 ? 0 : steps;
+  return (after.beyond + off) * after.step;
+}
 
 /**
  * Scrolls a calendar's days as Apple's does: an endless run of steps (a grid's days side by
@@ -79,6 +113,10 @@ export type UseCalendarRunOptions = {
  * Where `first` changes by another hand (back and on, „Heute“, a day beyond the steps in
  * sight), the box keeps the days it showed and scrolls to the new first step, smoothly, or at
  * once under reduced motion; a step further than what is drawn starts from its edge.
+ *
+ * A box that changes its size (a foot that streams in under it, a dock) keeps its place in the
+ * run: the step it rested on, the one a guided scroll is bound for, or the reader's own place
+ * while the reader scrolls. None of it is told as a new `first`: only a hand's scroll is.
  */
 export function useCalendarRun({
   box,
@@ -103,6 +141,8 @@ export function useCalendarRun({
    * itself, to stay on the step it had snapped to.
    */
   const at = useRef(0);
+  /** How the steps stood when the box was last placed; `null` where it is not drawn. */
+  const placed = useRef<{ step: number; beyond: number } | null>(null);
 
   const latest = useRef({ first, days, beyond, size, measure, hurry, tell });
   useLayoutEffect(() => {
@@ -116,10 +156,47 @@ export function useCalendarRun({
     at.current = read(node);
   };
 
+  /** Scrolls the box to the first step in sight. */
+  const guide = (node: HTMLElement, home: number) => {
+    guided.current = true;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(rest, GUIDE_MS);
+    node.scrollTo({
+      [axis === "x" ? "left" : "top"]: home,
+      behavior: window.matchMedia(REDUCED).matches ? "auto" : "smooth",
+    });
+  };
+
+  /**
+   * Brings the box to its place where its steps have another size than when it was last placed,
+   * and says how large a step is now (`0` where the box is not drawn). Called as the box changes
+   * its size, and before its place is read: a scroll may be heard first.
+   */
+  const fit = (node: HTMLElement): number => {
+    const { size: sizeOf, beyond: ahead, measure: measured } = latest.current;
+    const step = sizeOf(node);
+    const before = placed.current;
+    if (!(step > 0)) {
+      placed.current = null;
+      return 0;
+    }
+    if (before && Math.abs(before.step - step) < SAME_STEP && before.beyond === ahead) return step;
+    const after = { step, beyond: ahead };
+    placed.current = after;
+    const home = ahead * step;
+    const to = before ? placeAfter(at.current, before, after) : home;
+    const away = Math.abs(to - home) >= 1;
+    measured?.(node, away && !guided.current);
+    write(node, to);
+    // A place set by script ends the scroll on its way: it sets off again from there.
+    if (guided.current && away) guide(node, home);
+    return step;
+  };
+
   /** The step at the box's start, and the day it starts on. */
   const startOf = (node: HTMLElement): { index: number; first: string } | null => {
+    const step = fit(node);
     const now = latest.current;
-    const step = now.size(node);
     if (!(step > 0)) return null;
     const index = Math.round(read(node) / step);
     return { index, first: addDays(now.first, (index - now.beyond) * now.days) };
@@ -140,29 +217,36 @@ export function useCalendarRun({
     // Quiet, but between two steps: fingers hold the box there, or the browser has yet to
     // bring it to an edge. Drawing the steps anew now would set the box's place by script,
     // which ends the hold and lets the snap jump. It is asked again once it stands on an edge.
-    const step = latest.current.size(node);
+    const step = fit(node);
     if (step > 0 && Math.abs(read(node) - Math.round(read(node) / step) * step) > 1) {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(rest, REST_MS);
       return;
     }
-    guided.current = false;
-    const start = startOf(node);
-    if (start) say(node, start.first);
+    if (guided.current) {
+      guided.current = false;
+      // The calendar asked for this step, and no hand has moved the box: wherever the scroll
+      // was left (a browser ends it where the box is laid out anew), it belongs there.
+      const home = latest.current.beyond * step;
+      if (step > 0 && Math.abs(read(node) - home) > 1) write(node, home);
+    } else {
+      const start = startOf(node);
+      if (start) say(node, start.first);
+    }
+    latest.current.measure?.(node, false);
   };
 
-  // The box is drawn, or has another size: the first step in sight stands at its start.
+  // The box is drawn, or has another size.
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return;
-    const place = () => {
-      const now = latest.current;
-      now.measure?.(node);
-      const step = now.size(node);
-      if (step > 0 && !guided.current) write(node, now.beyond * step);
-    };
-    place();
-    const observer = new ResizeObserver(place);
+    fit(node);
+    const observer = new ResizeObserver(() => {
+      const step = fit(node);
+      // Another height may hold more steps of the same size: then `fit` has nothing to place.
+      const away = Math.abs(read(node) - latest.current.beyond * step) >= 1;
+      if (step > 0) latest.current.measure?.(node, away && !guided.current);
+    });
     observer.observe(node);
     return () => observer.disconnect();
     // The box stands for as long as the span does; what changes is read from `latest`.
@@ -177,7 +261,7 @@ export function useCalendarRun({
     was.current = first;
     const node = box.current;
     if (!node || before === first || before === "" || first === "") return;
-    const step = size(node);
+    const step = fit(node);
     if (!(step > 0)) return;
     const home = beyond * step;
     const kept = at.current - (daysBetween(before, first) / days) * step;
@@ -191,13 +275,7 @@ export function useCalendarRun({
       axis === "x" ? node.scrollWidth - node.clientWidth : node.scrollHeight - node.clientHeight;
     write(node, Math.max(0, Math.min(end, kept)));
     if (Math.abs(at.current - home) < 1) return;
-    guided.current = true;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(rest, GUIDE_MS);
-    node.scrollTo({
-      [axis === "x" ? "left" : "top"]: home,
-      behavior: window.matchMedia(REDUCED).matches ? "auto" : "smooth",
-    });
+    guide(node, home);
     // Only a new first step moves the box.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [first]);
@@ -218,6 +296,8 @@ export function useCalendarRun({
     };
 
     const onScroll = () => {
+      // Another size may be heard here first: a browser that keeps to its step moves the box.
+      fit(node);
       at.current = read(node);
       if (frame === 0) frame = requestAnimationFrame(track);
       window.clearTimeout(timer.current);

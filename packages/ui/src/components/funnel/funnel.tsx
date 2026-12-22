@@ -8,7 +8,7 @@ import {
   type FunnelStep,
   FunnelSteps,
   type FunnelWords,
-  hasDetails,
+  stepsColumns,
   stepsList,
 } from "./funnel-steps";
 
@@ -27,7 +27,7 @@ export type FunnelProps = Omit<ComponentProps<"ol">, "children"> & {
   /**
    * What each step's rate is measured against: the step before (`previous`, the default: where
    * the flow loses people) or the first step (`first`: how many of all get this far). After a
-   * step with `rate: false`, `first` is that step.
+   * step without a rate (`rate: false` or `null`), `first` is that step.
    */
   rate?: "previous" | "first";
   /** The words a screen reader hears after a rate. */
@@ -51,11 +51,16 @@ export type FunnelProps = Omit<ComponentProps<"ol">, "children"> & {
  * of the first step, and the faint bar behind it is the step before, so what was lost between
  * two steps is the gap between the two. One hue: the steps are one flow.
  *
- * A step that people also reach from elsewhere (`rate: false`) has no rate into it and starts
- * the bars afresh. A step's name links where it has `href`; `detail` and `change` stand quietly
- * beside its count, and fold under its name where the funnel is narrower than 32rem (it then
- * takes the width of its place, as a container). Two doors that join one flow are a
- * `FunnelDoors`.
+ * A step that people also reach from elsewhere (`rate: false`), or whose rate nobody knows
+ * (`rate: null`), has a dash and no bar, and the bars start afresh after it; its `remark` says
+ * why. A rate counted over fewer days than the counts is handed in (`rate: 0.31`), and the bar
+ * follows it.
+ *
+ * A step's name links where it has `href`; `detail` and `change` stand quietly beside its count,
+ * and fold under its name where the funnel is narrower than 32rem (it then takes the width of
+ * its place, as a container). With a `rateChange` every change stands after its own figure, and
+ * under it where the funnel is narrower than 42rem. A `remark` stands under the bar. Two doors
+ * that join one flow are a `FunnelDoors`.
  *
  * Name it with an `aria-label`; it is an ordered list, read step by step. Plain markup and
  * server-safe: bars are fills pushed by `translate` and grow in by CSS.
@@ -73,9 +78,9 @@ export function Funnel({
   className,
   ...props
 }: FunnelProps) {
-  const details = hasDetails(data);
+  const columns = stepsColumns([data], rate);
   return (
-    <ol data-slot="funnel" className={cn(stepsList(details), className)} {...props}>
+    <ol data-slot="funnel" className={cn(stepsList(columns), className)} {...props}>
       <FunnelSteps
         steps={data}
         locale={locale}
@@ -87,8 +92,8 @@ export function Funnel({
         drawIn={drawIn}
         queue={0}
         mark={mark}
-        noRate={words?.noRate}
-        details={details}
+        words={words}
+        columns={columns}
       />
     </ol>
   );

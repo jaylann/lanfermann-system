@@ -54,6 +54,26 @@ export const Limited: Story = {
   args: { defaultValue: "2026-11-20", min: "2026-11-14", max: "2026-12-15" },
 };
 
+/** `allows` asks per day, where no first and last day say it: here no weekends are taken. */
+export const AllowedDays: Story = {
+  args: {
+    defaultValue: "2026-11-20",
+    allows: (iso) => ![0, 6].includes(new Date(`${iso}T12:00`).getDay()),
+  },
+  play: async ({ canvas, userEvent }) => {
+    const key = (name: RegExp) => canvas.getByRole("button", { name });
+    await expect(key(/21\. November 2026/)).toBeDisabled();
+    await expect(key(/22\. November 2026/)).toBeDisabled();
+    await userEvent.click(key(/23\. November 2026/));
+    await waitFor(() =>
+      expect(key(/23\. November 2026/).closest("[data-day]")).toHaveAttribute(
+        "data-selected",
+        "true",
+      ),
+    );
+  },
+};
+
 /**
  * `mode="range"`: a first and a last day. The range is one raised shape, filled from its first
  * day to its last, also where it runs on into the next week.

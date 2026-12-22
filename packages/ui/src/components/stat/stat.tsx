@@ -99,7 +99,9 @@ const compactWrap =
 export type StatLabelProps = ComponentProps<"p"> & {
   /**
    * Before the words: the mark of where the figure comes from (a service's symbol, a series'
-   * colour), about 14px. It is decoration to assistive tech unless it carries a name of its own.
+   * colour), about 14px, or an `IconTile size="xs"`, 22px. A tile stands out of the line a little
+   * above and below and leaves the figure where it is. It is decoration to assistive tech
+   * unless it carries a name of its own.
    */
   mark?: ReactNode;
 };
@@ -114,9 +116,10 @@ export function StatLabel({ mark, className, children, ...props }: StatLabelProp
     <p
       data-slot="stat-label"
       className={cn(
-        "truncate text-sm text-fg-muted",
+        "text-sm text-fg-muted",
+        // With a mark only the words are cut short: a tile's edge and shadow reach past the line.
+        marked ? "flex min-w-0 items-start gap-1.5 whitespace-nowrap" : "truncate",
         compactWrap,
-        marked && "flex items-start gap-1.5",
         className,
       )}
       {...props}
@@ -258,6 +261,8 @@ export type StatChangeProps = useRender.ComponentProps<"p"> & {
  * give the amount as a `RollingNumber` (`{ style: "percent", signDisplay: "exceptZero" }`), as
  * the `StatValue` takes one: it rolls to the new amount and its sign turns over.
  *
+ * In a row aligned by its text (`items-baseline`) it stands on the amount's line.
+ *
  * It is a paragraph. Inside a control, where a paragraph may not stand (the tab of a
  * `StatTab`, a button, a link), hand it the element to be: `render={<span />}`.
  */
@@ -273,18 +278,27 @@ export function StatChange({
 }: StatChangeProps) {
   const parts = (
     <>
-      <Icon
-        icon={ArrowUpRight01Icon}
-        size={14}
-        stroke={1.75}
-        className={cn(
-          // It turns on `seat`; its colour eases on `settle` (a colour cannot bounce).
-          "shrink-0 [transition:rotate_var(--transition-duration-spring-seat)_var(--ease-spring-seat),color_var(--transition-duration-spring-settle)_var(--ease-spring-settle)] motion-reduce:[transition:color_var(--transition-duration-spring-settle)_var(--ease-spring-settle)]",
-          turn[trend],
-          toneClass[tone],
-        )}
-      />
+      {/* The first item gives the row its baseline, and an arrow alone would give its own foot:
+          an empty character centred with it gives that of the amount. The box stays as high as
+          the arrow, so the character makes no line taller. */}
       <span
+        data-slot="stat-change-arrow"
+        className="flex h-3.5 shrink-0 items-center before:content-['\200b']"
+      >
+        <Icon
+          icon={ArrowUpRight01Icon}
+          size={14}
+          stroke={1.75}
+          className={cn(
+            // It turns on `seat`; its colour eases on `settle` (a colour cannot bounce).
+            "shrink-0 [transition:rotate_var(--transition-duration-spring-seat)_var(--ease-spring-seat),color_var(--transition-duration-spring-settle)_var(--ease-spring-settle)] motion-reduce:[transition:color_var(--transition-duration-spring-settle)_var(--ease-spring-settle)]",
+            turn[trend],
+            toneClass[tone],
+          )}
+        />
+      </span>
+      <span
+        data-slot="stat-change-amount"
         className={cn(
           "shrink-0 font-medium tabular-nums transition-colors spring-settle",
           toneClass[tone],

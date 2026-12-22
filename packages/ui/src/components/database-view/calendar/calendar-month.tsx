@@ -12,18 +12,20 @@ import {
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import { PlusGlyph } from "@/internal/glyphs";
+import { plainPress } from "@/internal/link-click";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
+import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "../database-view-context";
 import { optionById, valuesOf } from "../model";
 import { optionHue } from "../option-chip";
 import { titleLangOf } from "../parts";
-import { CalendarDraft, CalendarEntryItem, EntryFace } from "./calendar-entry";
+import { CalendarDraft, CalendarEntryItem, EntryFace, EntryMark } from "./calendar-entry";
+import { marksOf } from "./calendar-marks";
 import { type CalendarScope, CalendarScopeContext, useCalendarScope } from "./calendar-scope";
 import { addDays, type CalendarEntry, daysBetween, isoWeek } from "./calendar-time";
 import { dayNumber, fullDay, longDay, monthName, weekdayName } from "./calendar-words";
-import { dayInSight, rowsThatFit, useCalendarRun } from "./use-calendar-run";
+import { dayInSight, isCloseRow, rowsThatFit, useCalendarRun } from "./use-calendar-run";
 
 const PART = "DatabaseViewCalendar";
 
@@ -32,8 +34,6 @@ const ROW = 24;
 const GAP = 2;
 /** The rows a cell shows before it is measured. */
 const ROWS_UNMEASURED = 3;
-/** How many dots a narrow cell shows at most. */
-const DOTS = 4;
 const NO_ENTRIES: readonly CalendarEntry[] = [];
 /**
  * How many weeks a month draws out of sight beyond each edge of its box: more than a month, so
@@ -100,7 +100,7 @@ export function monthRows(first: string, weeks: number): string[][] {
 
 export type CalendarMonthProps = {
   byDay: ReadonlyMap<string, readonly CalendarEntry[]>;
-  /** A box too narrow for rows in its cells: they show dots, and the picked day's entries below. */
+  /** A box too narrow for rows in its cells: they show marks, and the picked day's entries below. */
   narrow: boolean;
   /** The day a narrow month lists; the grid's own state is the page's to keep nowhere. */
   picked: string;
@@ -161,20 +161,25 @@ export function CalendarMonth({
     // A row is the box's height divided by the rows it has in sight (`rowsThatFit`), so they
     // fill it exactly; the box tells the calendar how many those are.
     size: (node) => node.clientHeight / rowsThatFit(node.clientHeight, narrow),
-    measure: (node) => {
+    measure: (node, moving) => {
       const height = node.clientHeight;
       if (height <= 0) return;
       const count = rowsThatFit(height, narrow);
       node.style.setProperty("--month-row", `${height / count}px`);
-      if (count !== weeks) calendar.setWeeks(count);
+      node.toggleAttribute("data-close", isCloseRow(height / count, narrow));
+      // Said also where it is what the month shown has by itself: the next may have another number.
+      if (!moving) calendar.setWeeks(count);
     },
     // The title follows once the weeks rest: drawing them anew on the way sets the box's place
     // by script, which breaks the browser's own glide to a row (seen as a stop between two
     // rows and a jump).
     // The day shown stays while it is in sight; else it is one of the month now named.
     tell: (top) => {
+      // A box resized under the scroll may hold another number of rows by now.
+      const count = box.current ? rowsThatFit(box.current.clientHeight, narrow) : weeks;
       const into = daysBetween(top, date);
-      const day = into >= 0 && into < weeks * 7 ? date : dayInSight(top, weeks);
+      const day = into >= 0 && into < count * 7 ? date : dayInSight(top, count);
+      if (count !== weeks) calendar.setWeeks(count);
       calendar.show(day, undefined, top);
     },
   });
@@ -260,7 +265,7 @@ export function CalendarMonth({
           // it would say how far down an endless run one is.
           "relative snap-y snap-mandatory [scrollbar-width:none] overflow-y-auto overscroll-none [overflow-anchor:none] [&::-webkit-scrollbar]:hidden",
           // Narrow, the picked day's list stands under the box, which is six rows high.
-          narrow ? "h-[21rem] shrink-0" : "min-h-0 flex-1",
+          narrow ? "@container h-[21rem] shrink-0" : "min-h-0 flex-1",
         )}
       >
         {drawn.map(({ week, out }, at) => {
@@ -286,7 +291,7 @@ export function CalendarMonth({
                       aria-label={words.openWeek(number)}
                       onClick={() => calendar.show(week[0] ?? date, "week")}
                       // The press reaches down the row; the highlight stays a key around the number.
-                      className="group/week flex flex-1 cursor-pointer justify-center rounded-sm pt-1.5 text-xs text-fg-muted tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                      className="group/week flex flex-1 cursor-pointer justify-center rounded-sm pt-1.5 text-xs text-fg-muted tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent in-data-close:pt-1"
                     >
                       <span className="flex h-6 min-w-6 items-center justify-center rounded-full px-1 group-hover/week:bg-hover group-hover/week:text-fg">
                         {number}
@@ -362,7 +367,7 @@ function MonthCell({
   hint,
   onWalk,
 }: MonthCellProps) {
-  const { calendar, creates, takes, startDraft, mark } = useCalendarScope();
+  const { calendar, creates, takes, startDraft } = useCalendarScope();
   const { newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
@@ -388,12 +393,15 @@ function MonthCell({
       onClick={onFree}
       className={cn(
         "group/day relative flex min-w-0 flex-col gap-1 border-s border-hairline p-1.5",
+        // A close row gives up its air before it gives up a line.
+        "in-data-close:gap-0.5 in-data-close:pt-1 in-data-close:pb-0.5",
         // Narrow, no week's number stands before the first day: no rule at the grid's edge.
         narrow && "items-center px-0.5 first:border-s-0",
         outside && "bg-well",
         // Where a carried entry would land: the tint and the accent's edge, inside the cell.
         "data-landing:bg-tint data-landing:inset-ring-2 data-landing:inset-ring-accent",
-        narrow && "data-picked:bg-tint",
+        narrow &&
+          "data-picked:bg-tint forced-colors:data-picked:outline-2 forced-colors:data-picked:-outline-offset-2 forced-colors:data-picked:outline-[Highlight]",
       )}
     >
       <Line
@@ -418,7 +426,7 @@ function MonthCell({
               narrow && "after:absolute after:-inset-x-3 after:-top-2 after:-bottom-8",
               // Today stands on a filled disc (Justin, 2026-12-21: easier to find than a ring).
               isToday
-                ? "bg-accent font-semibold text-on-accent forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                ? "bg-accent font-semibold text-on-accent forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]"
                 : "text-fg-body hover:bg-hover",
             )}
           >
@@ -447,19 +455,7 @@ function MonthCell({
         )}
       </Line>
       {narrow ? (
-        <div
-          aria-hidden
-          className="pointer-events-none flex h-2 items-center justify-center gap-0.5"
-        >
-          {entries.slice(0, DOTS).map(({ item }) => {
-            const option = mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
-            return (
-              <span key={item.id} className={cn("flex", optionHue[option?.color ?? "default"])}>
-                <span className="size-1.5 rounded-full bg-(--option) forced-colors:bg-[CanvasText]" />
-              </span>
-            );
-          })}
-        </div>
+        <DayMarks entries={entries} />
       ) : (
         <div
           ref={fitRef}
@@ -481,10 +477,43 @@ function MonthCell({
           )}
           {hint && entries.length === 0 && !drafting && (
             <Line className="pointer-events-none">
-              <span className="px-1.5 text-xs text-pretty text-fg-muted">{words.emptyHint}</span>
+              <span className="px-1.5 text-xs text-pretty text-fg-muted in-data-close:leading-3.5">
+                {words.emptyHint}
+              </span>
             </Line>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A narrow day's entries under its number, each by the mark it has in the list under the grid, so
+ * a state is told apart by its drawing and not by its hue alone. A full day shows two and „+n“
+ * (`marksOf`). The columns of the smallest screens (under 48px) close the marks up.
+ */
+function DayMarks({ entries }: { entries: readonly CalendarEntry[] }) {
+  const { mark } = useCalendarScope();
+  const optionOf = ({ item }: CalendarEntry) =>
+    mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
+  const { shown, more } = marksOf(entries, optionOf);
+  return (
+    <div
+      aria-hidden
+      data-slot="database-view-calendar-marks"
+      className="pointer-events-none flex h-3 items-center justify-center gap-0.5 @max-[21rem]:gap-px"
+    >
+      {shown.map((entry) => {
+        const option = optionOf(entry);
+        return (
+          <span key={entry.item.id} className={cn("flex", optionHue[option?.color ?? "default"])}>
+            <EntryMark item={entry.item} option={option} small />
+          </span>
+        );
+      })}
+      {more > 0 && (
+        <span className="text-xs leading-3 font-medium text-fg-muted">{`+${more}`}</span>
       )}
     </div>
   );
@@ -526,6 +555,10 @@ export function Line({
 const moreKey =
   "flex h-6 min-w-0 flex-1 cursor-pointer items-center rounded-sm px-1.5 text-left text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
 
+/** An entry in the list behind „+n weitere“ that opens: a key, or a link where it has an address. */
+const listedEntry =
+  "flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left text-fg [--entry-quiet:var(--lf-text-muted)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+
 /**
  * „+n weitere“ under a day's entries: the whole day in a popover, so the month stays where it
  * is. A press on one opens it; the day's name at the top opens the day.
@@ -544,8 +577,8 @@ export function MoreOfDay({
 }) {
   const { calendar } = useCalendarScope();
   const { open } = useDatabaseView(PART);
-  const { tag, messages } = useLocale();
-  const words = messages.databaseView;
+  const { tag } = useLocale();
+  const words = useRecordWords();
   const [shown, setShown] = useState(false);
   const name = fullDay(day, tag);
   return (
@@ -589,14 +622,27 @@ export function MoreOfDay({
             );
             return (
               <li key={item.id} className="flex min-w-0">
-                {open ? (
+                {item.href !== undefined ? (
+                  <a
+                    href={item.href}
+                    onClick={(event) => {
+                      if (!open || !plainPress(event)) return;
+                      event.preventDefault();
+                      setShown(false);
+                      open(item.id);
+                    }}
+                    className={listedEntry}
+                  >
+                    <MarkHue item={item}>{face}</MarkHue>
+                  </a>
+                ) : open ? (
                   <button
                     type="button"
                     onClick={() => {
                       setShown(false);
                       open(item.id);
                     }}
-                    className="flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left text-fg [--entry-quiet:var(--lf-text-muted)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className={listedEntry}
                   >
                     <MarkHue item={item}>{face}</MarkHue>
                   </button>

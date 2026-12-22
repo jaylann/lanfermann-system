@@ -198,12 +198,13 @@ const EMPTY: SearchDockValue = { text: "", tokens: [] };
 const DEFAULT_KEYS = ["f", "/"] as const;
 
 /**
- * The roles of what holds the focus over a page: a page's single key rests while one is open.
+ * The roles of what holds the focus over a page: a page's single key rests while one is open,
+ * and no longer once it is on its way out.
  * The dock keeps its own listener rather than `useShortcuts`, which rests in fewer of them (no
  * menubar, no tree) and does not yet stand aside while an input method is composing.
  */
 const OVERLAYS =
-  '[role="dialog"],[role="alertdialog"],[role="menu"],[role="menubar"],[role="listbox"],[role="tree"]';
+  ':is([role="dialog"],[role="alertdialog"],[role="menu"],[role="menubar"],[role="listbox"],[role="tree"]):not([data-closed])';
 
 /** The row of a suggestion, as Base UI's items are drawn. */
 function rowIcon(suggestion: Suggestion) {

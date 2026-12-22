@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyChange,
+  calendarWithSpan,
   clampWidth,
   COLUMN_STEP,
   COLUMN_STEP_LARGE,
@@ -9,6 +10,7 @@ import {
   groupKey,
   hideProperty,
   layoutPatch,
+  leastWidth,
   matchesFilters,
   matchesQuery,
   MAX_COLUMN_WIDTH,
@@ -17,10 +19,12 @@ import {
   NO_VALUE,
   patchView,
   placeAt,
+  propertyNotes,
   reflects,
   removeView,
   sectionsOf,
   shownProperties,
+  showProperty,
   sortItems,
   stepTarget,
   valuesForNew,
@@ -28,7 +32,13 @@ import {
   withGroupValue,
   withWidth,
 } from "./model";
-import type { DatabaseChange, DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseChange,
+  DatabaseItem,
+  DatabaseOption,
+  DatabaseProperty,
+  DatabaseViewConfig,
+} from "./types";
 
 const status: DatabaseProperty = {
   id: "status",
@@ -188,9 +198,48 @@ describe("what a view shows", () => {
       "bezahlt",
       "notiz",
     ]);
-    expect(hideProperty(properties, { shown: ["fällig", "nichts", "wer"] }, "fällig")).toEqual([
+  });
+
+  it("keeps the place of a property the page does not hand in right now", () => {
+    const view = { shown: ["weg", "fällig", "fern", "wer", "fort"] };
+    expect(hideProperty(properties, view, "fällig")).toEqual(["weg", "fern", "wer", "fort"]);
+    expect(showProperty(properties, view, "betrag")).toEqual([
+      "weg",
+      "fällig",
+      "betrag",
+      "fern",
       "wer",
+      "fort",
     ]);
+    // Hidden and shown again, and nothing the page knows left.
+    expect(showProperty(properties, { shown: ["weg", "fern"] }, "wer")).toEqual([
+      "wer",
+      "weg",
+      "fern",
+    ]);
+  });
+
+  it("shows a property after the one it follows among the properties, keeping the view's order", () => {
+    expect(showProperty(properties, { groupBy: "status" }, "status")).toEqual([
+      "status",
+      "wer",
+      "fällig",
+      "betrag",
+      "bezahlt",
+      "notiz",
+    ]);
+    expect(showProperty(properties, { shown: ["status", "fällig", "notiz"] }, "betrag")).toEqual([
+      "status",
+      "fällig",
+      "betrag",
+      "notiz",
+    ]);
+    expect(showProperty(properties, { shown: ["notiz", "wer"] }, "fällig")).toEqual([
+      "notiz",
+      "wer",
+      "fällig",
+    ]);
+    expect(showProperty(properties, { shown: ["wer"] }, "wer")).toEqual(["wer"]);
   });
 
   it("leaves what a view shows as it is when the hidden one is not shown", () => {
@@ -235,6 +284,17 @@ describe("layouts", () => {
     expect(
       layoutPatch(properties, { groupBy: null, shown: ["status", "wer", "fällig"] }, "board"),
     ).toEqual({ type: "board", groupBy: "status", hiddenGroups: [], shown: ["wer", "fällig"] });
+  });
+
+  it("keeps a calendar's date property that is absent right now", () => {
+    const away = { calendar: { date: "weg", span: "week" as const } };
+    expect(layoutPatch(properties, away, "calendar")).toEqual({ type: "calendar" });
+    expect(calendarWithSpan(properties, away, "day")).toEqual({ date: "weg", span: "day" });
+    // One that is there but holds no dates gives way.
+    const wrong = { calendar: { date: "wer" } };
+    expect(calendarWithSpan(properties, wrong, "day")).toEqual({ date: "fällig", span: "day" });
+    expect(calendarWithSpan(properties, {}, "week")).toEqual({ date: "fällig", span: "week" });
+    expect(calendarWithSpan([sum], {}, "week")).toBeNull();
   });
 
   it("makes no board where nothing can make its columns", () => {
@@ -615,19 +675,34 @@ describe("views made and edited in the switch", () => {
 
 describe("column widths", () => {
   it("keeps a width between its type's minimum and the maximum, in whole px", () => {
-    expect(clampWidth("text", 212.4)).toBe(212);
-    expect(clampWidth("text", 212.5)).toBe(213);
-    expect(clampWidth("text", 10)).toBe(minColumnWidth("text"));
-    expect(clampWidth("text", -40)).toBe(minColumnWidth("text"));
-    expect(clampWidth("text", 5000)).toBe(MAX_COLUMN_WIDTH);
-    expect(clampWidth("text", minColumnWidth("text"))).toBe(minColumnWidth("text"));
-    expect(clampWidth("text", MAX_COLUMN_WIDTH)).toBe(MAX_COLUMN_WIDTH);
+    expect(clampWidth(minColumnWidth("text"), 212.4)).toBe(212);
+    expect(clampWidth(minColumnWidth("text"), 212.5)).toBe(213);
+    expect(clampWidth(minColumnWidth("text"), 10)).toBe(minColumnWidth("text"));
+    expect(clampWidth(minColumnWidth("text"), -40)).toBe(minColumnWidth("text"));
+    expect(clampWidth(minColumnWidth("text"), 5000)).toBe(MAX_COLUMN_WIDTH);
+    expect(clampWidth(minColumnWidth("text"), minColumnWidth("text"))).toBe(minColumnWidth("text"));
+    expect(clampWidth(minColumnWidth("text"), MAX_COLUMN_WIDTH)).toBe(MAX_COLUMN_WIDTH);
   });
 
   it("gives the title more room at the least than a tick", () => {
-    expect(clampWidth("title", 0)).toBe(160);
-    expect(clampWidth("checkbox", 0)).toBe(64);
+    expect(clampWidth(minColumnWidth("title"), 0)).toBe(160);
+    expect(clampWidth(minColumnWidth("checkbox"), 0)).toBe(64);
     expect(minColumnWidth("title")).toBeGreaterThan(minColumnWidth("date"));
+  });
+
+  it("keeps several options a word and the count, and a symbol after a dot its room", () => {
+    const themes = (options: DatabaseOption[]): DatabaseProperty => ({
+      id: "themen",
+      label: "Themen",
+      type: "multiSelect",
+      options,
+    });
+    const plain = [{ id: "team", label: "Team" }];
+    const pictured = [...plain, { id: "haus", label: "Haus", src: "data:," }];
+    expect(leastWidth(status, "dot")).toBe(96);
+    expect(leastWidth(themes(plain), "dot")).toBe(120);
+    expect(leastWidth(themes(pictured), "filled")).toBe(120);
+    expect(leastWidth(themes(pictured), "dot")).toBe(136);
   });
 
   it("has a minimum below the maximum for every kind of column", () => {
@@ -650,9 +725,11 @@ describe("column widths", () => {
   });
 
   it("reads what is no number as the minimum, and what has no end as the maximum", () => {
-    expect(clampWidth("date", Number.NaN)).toBe(minColumnWidth("date"));
-    expect(clampWidth("date", Number.NEGATIVE_INFINITY)).toBe(minColumnWidth("date"));
-    expect(clampWidth("date", Number.POSITIVE_INFINITY)).toBe(MAX_COLUMN_WIDTH);
+    expect(clampWidth(minColumnWidth("date"), Number.NaN)).toBe(minColumnWidth("date"));
+    expect(clampWidth(minColumnWidth("date"), Number.NEGATIVE_INFINITY)).toBe(
+      minColumnWidth("date"),
+    );
+    expect(clampWidth(minColumnWidth("date"), Number.POSITIVE_INFINITY)).toBe(MAX_COLUMN_WIDTH);
   });
 
   it("sets one column's width and keeps the others, without changing the view", () => {
@@ -672,5 +749,20 @@ describe("column widths", () => {
   it("steps by less than the narrowest column is wide", () => {
     expect(COLUMN_STEP).toBeLessThan(COLUMN_STEP_LARGE);
     expect(COLUMN_STEP_LARGE).toBeLessThanOrEqual(minColumnWidth("checkbox"));
+  });
+});
+
+describe("propertyNotes", () => {
+  it("says the hint before what the change is held against, and nothing where there is neither", () => {
+    const change = { from: "betragDavor", context: "Gegenüber dem Vormonat" };
+    expect(propertyNotes({ ...sum, hint: "Letzte 30 Tage", change })).toEqual([
+      "Letzte 30 Tage",
+      "Gegenüber dem Vormonat",
+    ]);
+    expect(propertyNotes({ ...sum, change })).toEqual(["Gegenüber dem Vormonat"]);
+    expect(propertyNotes({ ...sum, hint: change.context, change })).toEqual([change.context]);
+    expect(propertyNotes({ ...status, hint: "Von der Werkstatt" })).toEqual(["Von der Werkstatt"]);
+    expect(propertyNotes({ ...sum, hint: "" })).toEqual([]);
+    expect(propertyNotes(status)).toEqual([]);
   });
 });

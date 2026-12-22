@@ -347,3 +347,95 @@ export const RingAtTheEdge: Story = {
     });
   },
 };
+
+/**
+ * As a test: words only assistive tech hears are placed out of the flow. Those far down in the
+ * box, past the window's foot, scroll with it and leave the page as tall as it was.
+ */
+export const Holds: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <ScrollFade className="max-h-64">
+      <div className="h-[200vh]">
+        <Link href="#rechnungen">Alle Rechnungen</Link>
+      </div>
+      <span className="sr-only">9 Rechnungen</span>
+    </ScrollFade>
+  ),
+  play: async () => {
+    await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+  },
+};
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: a box whose last key's
+ * target alone reaches past its end fades nothing, and a script may still scroll it. One whose
+ * content is a few pixels too long fades, also when that content grew deep inside a part of a set
+ * height, which no observer reports.
+ */
+export const TouchTargets: Story = {
+  render: () => (
+    <div data-pointer="coarse" className="w-64">
+      {/* The box is 96px high, and so is what it holds. */}
+      <ScrollFade className="h-24">
+        <div data-part="" className="flex h-24 flex-col items-start">
+          <div data-list="" className="h-[70px] shrink-0" />
+          <Button size="sm" className="shrink-0">
+            Weitere laden
+          </Button>
+        </div>
+      </ScrollFade>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-slot="scroll-fade"]')!;
+    const part = box.querySelector<HTMLElement>("[data-part]")!;
+    const list = box.querySelector<HTMLElement>("[data-list]")!;
+    const nextFrames = () =>
+      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+    await step("Only the target reaches past the end: nothing fades", async () => {
+      await expect(box.scrollHeight).toBeGreaterThan(box.clientHeight + 1);
+      await expect(box).not.toHaveAttribute("data-overflow");
+    });
+
+    await step("A script scrolls it, and it stays there", async () => {
+      box.scrollTop = 4;
+      await nextFrames();
+      await expect(box.scrollTop).toBe(4);
+      await expect(box).not.toHaveAttribute("data-overflow");
+      box.scrollTop = 0;
+    });
+
+    await step("6px too long, it fades once its size has come to rest", async () => {
+      part.style.height = "102px";
+      list.style.height = "76px";
+      await waitFor(() => expect(box).toHaveAttribute("data-overflow", "end"));
+      box.scrollTop = box.scrollHeight;
+      const end = box.scrollTop;
+      await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start"));
+      await expect(box.scrollTop).toBe(end);
+    });
+
+    await step("Short again, it fades nothing", async () => {
+      part.style.height = "96px";
+      list.style.height = "70px";
+      await waitFor(() => expect(box).not.toHaveAttribute("data-overflow"));
+    });
+
+    await step("What grows deep inside can be scrolled to, and fades", async () => {
+      // Longer than a target reaches, then by less: neither changes the size of the box's child.
+      for (const height of ["400px", "76px"]) {
+        list.style.height = height;
+        box.scrollTop = 2;
+        await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start end"));
+        box.scrollTop = box.scrollHeight;
+        await waitFor(() => expect(box).toHaveAttribute("data-overflow", "start"));
+        await expect(box.scrollTop).toBe(box.scrollHeight - box.clientHeight);
+        list.style.height = "70px";
+        box.scrollTop = 1;
+        await waitFor(() => expect(box).not.toHaveAttribute("data-overflow"));
+      }
+    });
+  },
+};

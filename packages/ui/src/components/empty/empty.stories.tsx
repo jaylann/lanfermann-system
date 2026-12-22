@@ -7,6 +7,7 @@ import {
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 
 import {
   AppShell,
@@ -16,15 +17,17 @@ import {
 } from "@/components/app-shell/app-shell";
 import { BreadcrumbItem, BreadcrumbPage, Breadcrumbs } from "@/components/breadcrumbs/breadcrumbs";
 import { Button } from "@/components/button/button";
-import { Card } from "@/components/card/card";
+import { Card, CardBar, CardContent } from "@/components/card/card";
 import { Code } from "@/components/code/code";
 import { CodeBlock } from "@/components/code-block/code-block";
+import { Heading } from "@/components/heading/heading";
 import { Icon } from "@/components/icon/icon";
 import {
   PageHeader,
   PageHeaderDescription,
   PageHeaderTitle,
 } from "@/components/page-header/page-header";
+import { Loaded } from "@/components/skeleton/loaded";
 
 import { Empty, EmptyActions, EmptyCard, EmptyMedia, EmptyText, EmptyTitle } from "./empty";
 
@@ -257,4 +260,92 @@ export const CardFirstStep: Story = {
       </EmptyActions>
     </EmptyCard>
   ),
+};
+
+/** The fact and what will appear, long enough to fill a phone's width. */
+function NoInvoices() {
+  return (
+    <>
+      <EmptyTitle level={3}>
+        In diesem Zeitraum haben Sie noch keine Rechnung geschrieben.
+      </EmptyTitle>
+      <EmptyText>
+        Sobald Sie ein Angebot abrechnen, erscheint die Rechnung hier mit Betrag und Fälligkeit.
+      </EmptyText>
+    </>
+  );
+}
+
+/** Straight in a card, under its bar, in a `Loaded`, in a `CardContent`, and with an inset of the caller's. */
+function OnCards() {
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <Card>
+        <Empty size="inline">
+          <NoInvoices />
+        </Empty>
+      </Card>
+      <Card>
+        <CardBar>
+          <Heading level={2} size="label">
+            Rechnungen
+          </Heading>
+        </CardBar>
+        <Empty size="inline">
+          <NoInvoices />
+        </Empty>
+      </Card>
+      <Card>
+        <Loaded ready skeleton={null}>
+          <Empty size="inline">
+            <NoInvoices />
+          </Empty>
+        </Loaded>
+      </Card>
+      <Card>
+        <CardContent>
+          <Empty size="inline">
+            <NoInvoices />
+          </Empty>
+        </CardContent>
+      </Card>
+      <Card>
+        <Empty size="inline" className="px-10">
+          <NoInvoices />
+        </Empty>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * On a phone: an inline one straight in a card keeps its lines clear of the card's edges, under a
+ * bar as well. In a `CardContent` it has the content's inset and none of its own.
+ */
+export const InCardPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1060 } } },
+  render: () => <OnCards />,
+};
+
+/** The inset of each, as a test: 20px straight in a card, and never twice. */
+export const CardInset: Story = {
+  render: () => (
+    <div className="w-[22rem]">
+      <OnCards />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const insets = [...canvasElement.querySelectorAll('[data-slot="empty"]')].map((empty) => {
+      const card = empty.closest('[data-slot="card"]')!.getBoundingClientRect();
+      const text = empty.querySelector('[data-slot="empty-text"]')!.getBoundingClientRect();
+      return [text.left - card.left, card.right - text.right].map(Math.round);
+    });
+    await expect(insets).toEqual([
+      [20, 20],
+      [20, 20],
+      [20, 20],
+      [24, 24],
+      [40, 40],
+    ]);
+  },
 };

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, fn, waitFor, within } from "storybook/test";
+import { type ReactNode, useEffect, useState } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { expect, fn, spyOn, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
@@ -59,14 +61,48 @@ type AgentsProps = {
   /** How the switch lays out the databases. */
   layout?: DatabaseViewSwitchProps["databases"];
   open?: DatabaseViewSwitchProps["defaultOpen"];
+  /** The page's own class on the switch. */
+  switchClass?: string;
   /** The switch in the corner of a card's bar. */
   corner?: boolean;
   /** The runs' views are the page's own: nobody makes or edits them. */
   runViewsFixed?: boolean;
+  /** Four databases: the templates and the plans beside the runs and the profiles. */
+  four?: boolean;
 };
 
+/** Two more databases of the page, with views of their own. */
+const MORE: readonly DatabaseViewDatabase[] = [
+  {
+    id: "vorlagen",
+    name: "Vorlagen",
+    icon: PROFILES_ICON,
+    properties: PROFILE_PROPERTIES,
+    defaultItems: PROFILES,
+    views: PROFILE_VIEWS,
+    newLabel: "Neue Vorlage",
+  },
+  {
+    id: "zeitplaene",
+    name: "Zeitpläne",
+    icon: RUNS_ICON,
+    properties: RUN_PROPERTIES,
+    defaultItems: RUNS,
+    views: RUN_VIEWS.slice(0, 2),
+    newLabel: "Neuer Zeitplan",
+  },
+];
+
 /** The page: it keeps the records and the views of both databases, as the hub does. */
-function Agents({ database, layout, open, corner = false, runViewsFixed = false }: AgentsProps) {
+function Agents({
+  database,
+  layout,
+  open,
+  switchClass,
+  corner = false,
+  runViewsFixed = false,
+  four = false,
+}: AgentsProps) {
   const [runs, setRuns] = useState(RUNS);
   const [profiles, setProfiles] = useState(PROFILES);
   const [runViews, setRunViews] = useState<DatabaseViewConfig[]>(RUN_VIEWS);
@@ -105,6 +141,7 @@ function Agents({ database, layout, open, corner = false, runViewsFixed = false 
         setStart(next);
       },
     },
+    ...(four ? MORE : []),
   ];
   const parts = (
     <>
@@ -136,7 +173,7 @@ function Agents({ database, layout, open, corner = false, runViewsFixed = false 
         ) : (
           <>
             <DatabaseViewToolbar>
-              <DatabaseViewSwitch databases={layout} defaultOpen={open} />
+              <DatabaseViewSwitch databases={layout} defaultOpen={open} className={switchClass} />
               <DatabaseViewToolbarSpacer />
               {parts}
               <DatabaseViewSearch />
@@ -230,14 +267,22 @@ export const NewViewOpen: Story = {
   render: () => <Agents database="profile" open="new" />,
 };
 
+/** Four databases: their groups are too wide beside the rest at 1440, so the one key stands. */
+export const Four: Story = {
+  parameters: { visual: { viewport: { width: 1440, height: 760 } } },
+  render: () => <Agents four />,
+};
+
 const body = () => within(document.body);
 
-/** The toolbar of the view in `root`: its „Neu“ is named as the group's foot is. */
-function toolbarOf(root: HTMLElement) {
+function toolbarIn(root: HTMLElement) {
   const toolbar = root.querySelector<HTMLElement>('[data-slot="database-view-toolbar"]');
   if (!toolbar) throw new Error("The story draws no toolbar.");
-  return within(toolbar);
+  return toolbar;
 }
+
+/** The toolbar of the view in `root`: its „Neu“ is named as the group's foot is. */
+const toolbarOf = (root: HTMLElement) => within(toolbarIn(root));
 
 /** The arrows walk every view of both databases; a choice in the other shows that database. */
 export const Keyboard: Story = {
@@ -501,5 +546,341 @@ export const PageKeptSelection: Story = {
       );
       await waitFor(() => expect(bar()).not.toHaveAttribute("data-open"));
     });
+  },
+};
+
+const frames = () =>
+  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined))));
+
+/** Where the toolbar, every part in it that is drawn, and the records below it stand. */
+function placesIn(host: HTMLElement) {
+  const toolbar = toolbarIn(host);
+  const parts = [
+    ...toolbar.querySelectorAll<HTMLElement>('button, input, [role="group"]'),
+    toolbar,
+    toolbar.nextElementSibling,
+  ];
+  return parts
+    .filter((part) => part instanceof HTMLElement)
+    .filter((part) => part.getClientRects().length > 0 && !part.closest("[inert]"))
+    .map((part) => {
+      const { left, top, width, height } = part.getBoundingClientRect();
+      const name = part.getAttribute("aria-label") ?? part.dataset.slot ?? part.textContent;
+      return `${name}: ${[left, top, width, height].map((side) => side.toFixed(1)).join(" ")}`;
+    });
+}
+
+/** The switch's form as it is drawn, by the parts a reader finds. */
+function formsIn(host: HTMLElement) {
+  return [
+    ...within(host)
+      .queryAllByRole("group", { name: "Ansichten" })
+      .map(() => "groups"),
+    ...within(host)
+      .queryAllByRole("button", { name: /^Ansichten: / })
+      .map(() => "menu"),
+  ];
+}
+
+/** How wide the form that stands is, and the unseen copy the stylesheet knows its width by. */
+function widthsIn(host: HTMLElement, form: "groups" | "menu") {
+  const copy = host.querySelector(`[data-slot="database-view-switch-${form}-room"] > *`);
+  const stands =
+    form === "groups"
+      ? host.querySelector('[data-slot="database-view-switch-groups"]')
+      : host.querySelector('[data-slot="database-view-switch-menu"]');
+  return {
+    copy: copy?.getBoundingClientRect().width,
+    stands: stands?.getBoundingClientRect().width,
+  };
+}
+
+/** Tells that the page around it is awake. */
+function Woken({ onWoken }: { onWoken: () => void }) {
+  useEffect(onWoken, [onWoken]);
+  return null;
+}
+
+/** Paints the server's markup in `host`, wakes it, and holds the two against each other. */
+async function wakesInPlace(host: HTMLElement, view: ReactNode, form: "groups" | "menu") {
+  const woken = fn();
+  const tree = (
+    <>
+      {view}
+      <Woken onWoken={woken} />
+    </>
+  );
+  host.innerHTML = renderToString(tree);
+  await document.fonts.ready;
+  await frames();
+  await expect(formsIn(host)).toEqual([form]);
+  const painted = placesIn(host);
+  const seat = host.querySelector('[data-slot="segment"][data-pressed]')?.getBoundingClientRect();
+
+  // Chromium alone counts what moved.
+  let shifted = 0;
+  const shifts = new PerformanceObserver((list) => {
+    shifted += list.getEntries().length;
+  });
+  if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+    shifts.observe({ type: "layout-shift" });
+  }
+  const said = spyOn(console, "error");
+  const mismatches: unknown[] = [];
+  const root = hydrateRoot(host, tree, { onRecoverableError: (error) => mismatches.push(error) });
+  try {
+    await waitFor(() => expect(woken).toHaveBeenCalled());
+    await frames();
+    await frames();
+    await expect(formsIn(host)).toEqual([form]);
+    await expect(placesIn(host)).toEqual(painted);
+    if (form === "groups") {
+      const thumb = host.querySelector('[data-slot="segment-thumb"]')?.getBoundingClientRect();
+      await expect(thumb?.height).toBe(seat?.height);
+      await expect(thumb?.width).toBeCloseTo(seat?.width ?? 0, 0);
+    }
+    const { copy, stands } = widthsIn(host, form);
+    await expect(copy).toBeGreaterThan(0);
+    await expect(copy).toBeCloseTo(stands ?? 0, 0);
+    await expect(shifted).toBe(0);
+    await expect(mismatches).toEqual([]);
+    await expect(said).not.toHaveBeenCalled();
+  } finally {
+    shifts.disconnect();
+    said.mockRestore();
+    root.unmount();
+  }
+}
+
+/** A window of a set size, for a story that is about the page's width. */
+const inWindow = (width: number) => ({
+  globals: { viewport: { value: "own", isRotated: false } },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: { own: { name: "own", styles: { width: `${width}px`, height: "900px" } } },
+    },
+  },
+});
+
+/**
+ * The server's markup at 1440, and as wide as other windows leave the view: the switch is painted
+ * in the form it keeps, and neither the toolbar nor what is below it moves as the page wakes.
+ */
+export const ServerMarkup: Story = {
+  ...inWindow(1440),
+  render: () => <div data-testid="host" />,
+  play: async ({ canvas, step }) => {
+    const host = canvas.getByTestId("host");
+    await expect(window.innerWidth).toBe(1440);
+    const cases = [
+      { width: 1440, two: "groups" },
+      { width: 768, two: "menu" },
+      { width: 1024, two: "menu" },
+      { width: 1290, two: "menu" },
+      { width: 1920, two: "groups" },
+    ] as const;
+    for (const { width, two } of cases) {
+      host.style.width = `${width}px`;
+      await step(`two databases at ${width}`, () => wakesInPlace(host, <Agents />, two));
+      await step(`four databases at ${width}`, () => wakesInPlace(host, <Agents four />, "menu"));
+    }
+  },
+};
+
+/** The same on a phone, where the search takes what is left of its row. */
+export const ServerMarkupPhone: Story = {
+  ...inWindow(390),
+  render: () => <div data-testid="host" />,
+  play: async ({ canvas, step }) => {
+    const host = canvas.getByTestId("host");
+    await expect(window.innerWidth).toBe(390);
+    await step("two databases", () => wakesInPlace(host, <Agents />, "menu"));
+    await step("four databases", () => wakesInPlace(host, <Agents four />, "menu"));
+  },
+};
+
+/** The page narrows and widens: one form gives way to the other, and each works. */
+export const Fitted: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box">
+      <Agents />
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const box = canvas.getByTestId("box");
+    // An observer that changes what it observes says so on the window, in every error tracker.
+    const failed = fn();
+    window.addEventListener("error", failed);
+    await step("the arrows run across the databases, and F2 renames", async () => {
+      await expect(formsIn(box)).toEqual(["groups"]);
+      within(canvas.getByRole("group", { name: "Läufe" }))
+        .getByRole("button", { name: "Tafel" })
+        .focus();
+      await userEvent.keyboard("{ArrowRight}{Enter}");
+      const profiles = canvas.getByRole("group", { name: "Profile" });
+      const all = within(profiles).getByRole("button", { name: "Alle" });
+      await expect(all).toHaveFocus();
+      await waitFor(() => expect(all).toHaveAttribute("aria-pressed", "true"));
+      await userEvent.keyboard("{F2}");
+      await body().findByRole("dialog", { name: "Ansicht umbenennen" });
+      await userEvent.keyboard("Alle Profile{Enter}");
+      await waitFor(() => expect(body().queryByRole("dialog")).toBeNull());
+    });
+    await step("narrower, the one key names the view and lists every other", async () => {
+      box.style.width = "900px";
+      await waitFor(() => expect(formsIn(box)).toEqual(["menu"]));
+      const key = canvas.getByRole("button", { name: /^Ansichten: / });
+      await expect(key).toHaveTextContent("Alle Profile");
+      await userEvent.click(key);
+      const menu = await body().findByRole("menu", { name: "Ansichten" });
+      await expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(6);
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Tafel" }));
+      await waitFor(() => expect(key).toHaveTextContent("Tafel"));
+    });
+    await step("wide again, the thumb stands on that view", async () => {
+      box.style.width = "";
+      await waitFor(() => expect(formsIn(box)).toEqual(["groups"]));
+      const board = canvas.getByRole("button", { name: "Tafel" });
+      await expect(board).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() => {
+        const thumb = box.querySelector('[data-slot="segment-thumb"]')?.getBoundingClientRect();
+        void expect(thumb?.left).toBeCloseTo(board.getBoundingClientRect().left, 0);
+      });
+    });
+    window.removeEventListener("error", failed);
+    await expect(failed).not.toHaveBeenCalled();
+  },
+};
+
+/** The box's page is put away and shown again, as a tab's kept panel is, at any width. */
+export const Hidden: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box" hidden>
+      <Agents />
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const box = canvas.getByTestId("box");
+    const shownAt = async (width: number, form: "groups" | "menu") => {
+      box.style.width = `${width}px`;
+      box.hidden = false;
+      await waitFor(() => expect(formsIn(box)).toEqual([form]));
+      await frames();
+      await expect(formsIn(box)).toEqual([form]);
+    };
+    await step("woken unseen, it is shown narrow: the one key", () => shownAt(900, "menu"));
+    await step("put away, then shown wide: the groups", async () => {
+      box.hidden = true;
+      await frames();
+      await shownAt(1440, "groups");
+    });
+    await step("and narrow again: the key", async () => {
+      box.hidden = true;
+      await frames();
+      await shownAt(900, "menu");
+    });
+  },
+};
+
+/** A page's own class on the switch, one that lays it out as a row, changes neither form. */
+export const OwnClass: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box">
+      <Agents switchClass="flex" />
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const box = canvas.getByTestId("box");
+    await step("the groups, where they fit", () => expect(formsIn(box)).toEqual(["groups"]));
+    await step("the key at its full width, where the toolbar starts", async () => {
+      box.style.width = "900px";
+      await waitFor(() => expect(formsIn(box)).toEqual(["menu"]));
+      const { copy, stands } = widthsIn(box, "menu");
+      await expect(stands).toBeCloseTo(copy ?? 0, 0);
+      const key = canvas.getByRole("button", { name: /^Ansichten: / });
+      await expect(key.getBoundingClientRect().left).toBe(
+        toolbarIn(box).getBoundingClientRect().left,
+      );
+    });
+  },
+};
+
+/** Every rule for paper on the page, those nested in others included. */
+function printRules(rules: CSSRuleList): CSSMediaRule[] {
+  return [...rules].flatMap((rule) => {
+    const nested =
+      rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule
+        ? printRules(rule.cssRules)
+        : [];
+    return rule instanceof CSSMediaRule && rule.media.mediaText === "print"
+      ? [rule, ...nested]
+      : nested;
+  });
+}
+
+/**
+ * A page that stood wide goes onto narrower paper, where no script runs any more: the groups it
+ * stands in are printed, on a row of their own.
+ */
+export const Printed: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box">
+      <Agents />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const box = canvas.getByTestId("box");
+    await waitFor(() => expect(formsIn(box)).toEqual(["groups"]));
+    const rules = [...document.styleSheets].flatMap((sheet) => printRules(sheet.cssRules));
+    // The rules for paper hold, on the paper's width, and all is read before a script hears of it.
+    for (const rule of rules) rule.media.mediaText = "all";
+    box.style.width = "800px";
+    const forms = formsIn(box);
+    const control = box.querySelector('[data-slot="segmented-control"]');
+    const groups = control?.getBoundingClientRect();
+    const next = canvas.getByRole("button", { name: "Filter" }).getBoundingClientRect();
+    for (const rule of rules) rule.media.mediaText = "print";
+    await expect(rules.length).toBeGreaterThan(0);
+    await expect(forms).toEqual(["groups"]);
+    await expect(groups?.width).toBeGreaterThan(600);
+    await expect(next.top).toBeGreaterThanOrEqual(groups?.bottom ?? Infinity);
+  },
+};
+
+/**
+ * A browser that draws the page for paper while its scripts run (a print preview, a browser's
+ * print emulation): the form that stands is kept, since the rules for paper tell of no room.
+ */
+export const PrintedAwake: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box" style={{ width: 800 }}>
+      <Agents />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const box = canvas.getByTestId("box");
+    await waitFor(() => expect(formsIn(box)).toEqual(["menu"]));
+    const rules = [...document.styleSheets].flatMap((sheet) => printRules(sheet.cssRules));
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => matchMedia(query === "print" ? "all" : query);
+    for (const rule of rules) rule.media.mediaText = "all";
+    box.style.width = "790px";
+    // Two frames: the box's new width is heard after the first, and its answer drawn by the second.
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    await frame();
+    const forms = formsIn(box);
+    for (const rule of rules) rule.media.mediaText = "print";
+    window.matchMedia = matchMedia;
+    await expect(forms).toEqual(["menu"]);
+    // Off the paper it follows the room again.
+    box.style.width = "1440px";
+    await waitFor(() => expect(formsIn(box)).toEqual(["groups"]));
   },
 };

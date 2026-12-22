@@ -27,8 +27,10 @@ describe("a sticky rail", () => {
     expect(classes).toContain(
       "[--sticky-rail-stuck:calc(var(--app-shell-top,0px)+var(--detail-pane-top,1.5rem))]",
     );
-    expect(classes).toContain("top-(--sticky-rail-stuck)");
-    expect(classes).toContain("max-h-[calc(100svh-var(--sticky-rail-stuck)-1.5rem)]");
+    expect(classes).toContain("top-[calc(var(--sticky-rail-stuck)-var(--own-scroller-inset,0px))]");
+    expect(classes).toContain(
+      "max-h-[calc(min(100svh,var(--own-scroller-height,100svh))-var(--sticky-rail-stuck)-1.5rem)]",
+    );
   });
 
   it("open, it is in reach and widens and narrows on its springs", () => {

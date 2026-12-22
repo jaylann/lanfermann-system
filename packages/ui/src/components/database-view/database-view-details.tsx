@@ -5,21 +5,22 @@ import { type ComponentProps, useState } from "react";
 import { EditableName } from "@/components/editable-name/editable-name";
 import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
-import { useLocale } from "@/locale/locale";
 
 import { may } from "./abilities";
-import { useDatabaseView } from "./database-view-context";
+import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { showsValue } from "./database-view-value";
 import { changeOf } from "./model";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
 import type { DatabaseItem, DatabaseProperty } from "./types";
+import { detailsOf } from "./value-details";
 
-/** A property's change context, where its record shows a change at all. */
+/** A property's change context, where its record shows a change and the hint says it not already. */
 function contextOf(property: DatabaseProperty | undefined, item: DatabaseItem): string | undefined {
   if (!property || property.type !== "number" || !changeOf(property, item.values)) return undefined;
-  return property.change?.context;
+  const context = property.change?.context;
+  return context === property.hint ? undefined : context;
 }
 
 /**
@@ -40,6 +41,9 @@ function contextAt(
   return before === own ? undefined : own;
 }
 
+/** Words under a value, which start where it does. */
+const noteUnder = "col-start-2 -mt-1 min-w-0 px-2 pb-1 text-sm wrap-break-word text-fg-muted";
+
 export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> & {
   /** The record whose details are shown. */
   id: string;
@@ -58,12 +62,15 @@ export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> &
  */
 export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDetailsProps) {
   const { items, properties, commit, can } = useDatabaseView("DatabaseViewDetails");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const [renaming, setRenaming] = useState(false);
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;
   const titleLang = titleLangOf(item);
+  // An empty value nobody may set here says nothing.
+  const drawn = properties.filter(
+    (property) => !property.readOnly || showsValue(property, item.values[property.id]),
+  );
   return (
     <div
       data-slot="database-view-details"
@@ -107,9 +114,12 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
         aria-label={words.details.replace("{title}", item.title || words.untitled)}
         className="grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] items-center gap-x-4 gap-y-0.5"
       >
-        {properties.map((property, index) =>
-          // An empty value nobody may set here says nothing.
-          property.readOnly && !showsValue(property, item.values[property.id]) ? null : (
+        {drawn.map((property, index) => {
+          const context = contextAt(drawn, item, index);
+          const details = showsValue(property, item.values[property.id])
+            ? detailsOf(property, item)
+            : null;
+          return (
             <div key={property.id} className="contents">
               <dt className="flex min-h-(--control-md) items-center gap-2 text-sm text-fg-muted">
                 <Icon icon={propertyIcon(property)} size={16} />
@@ -118,19 +128,29 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
               <dd className="flex min-w-0 items-center">
                 <PropertyEditor item={item} property={property} place="details" />
               </dd>
-              {/* What the changes are held against, said once under the first of a run of
-                  values that share it, not under each. */}
-              {contextAt(properties, item, index) !== undefined && (
+              {/* What values count and what their changes are held against is said once, under the
+                  first of a run that shares it, not under each. */}
+              {property.hint && property.hint !== drawn[index - 1]?.hint && (
+                <dd data-slot="database-view-hint" className={noteUnder}>
+                  {property.hint}
+                </dd>
+              )}
+              {context !== undefined && (
+                <dd data-slot="database-view-change-context" className={noteUnder}>
+                  {context}
+                </dd>
+              )}
+              {details !== null && (
                 <dd
-                  data-slot="database-view-change-context"
-                  className="col-start-2 -mt-1 px-2 pb-1 text-sm text-fg-muted"
+                  data-slot="database-view-value-details"
+                  className="col-span-2 min-w-0 ps-6 pb-2 text-sm wrap-break-word"
                 >
-                  {contextAt(properties, item, index)}
+                  {details}
                 </dd>
               )}
             </div>
-          ),
-        )}
+          );
+        })}
       </dl>
     </div>
   );

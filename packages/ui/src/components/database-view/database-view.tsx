@@ -1,5 +1,6 @@
 "use client";
 
+import { mergeProps } from "@base-ui/react/merge-props";
 import {
   type ComponentProps,
   type ReactNode,
@@ -17,7 +18,7 @@ import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { useAbilities } from "./abilities";
+import { sectionsToCreateIn, useAbilities } from "./abilities";
 import { daysInSight, isDay, monthFrom, monthWeeks, weekFrom } from "./calendar/calendar-time";
 import {
   type DatabaseDraft,
@@ -42,7 +43,6 @@ import {
   placeAt,
   propertyById,
   reflects,
-  sectionsOf,
   valuesForNew,
   visibleItems,
 } from "./model";
@@ -58,10 +58,15 @@ import type {
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
+import { useValueDetails, ValueDetailsProvider } from "./value-details";
 
 /** The props of a `DatabaseView` that holds one database: its columns, records and views. */
 type OneDatabase = {
-  /** The columns every record has. */
+  /**
+   * The columns every record has. Keep the array (a constant, or `useMemo`): how wide the values
+   * of a property are is worked out once for each record, and again for all of them where the
+   * property is a new object.
+   */
   properties: readonly DatabaseProperty[];
   /** The records, where the page keeps them (with `onItemsChange`). */
   items?: readonly DatabaseItem[];
@@ -174,7 +179,9 @@ type DatabaseViewCommonProps = Omit<
    * opens it (`onOpen`: a dialog, its page, whatever the page does there), and choosing is left
    * to a click with Cmd, Ctrl or Shift held and to the record's mark. For records that are
    * looked at far more often than they are chosen: the entries of a calendar. A touch screen
-   * opens on a tap either way; without `onOpen` a click always chooses.
+   * opens on a tap either way; without `onOpen` a click always chooses. An entry of a calendar
+   * whose record has an address (`href`) is a link: there a click with one of those keys is the
+   * browser's, and without `onOpen` a plain one follows it.
    */
   openOn?: "doubleClick" | "click";
   /** The records are on their way: the views show their shapes. */
@@ -196,6 +203,15 @@ type DatabaseViewCommonProps = Omit<
    * calendar's day are named by it. `DatabaseViewNew`'s own `children` still win in the toolbar.
    */
   newLabel?: string;
+  /**
+   * What the title of a record is called, in a word, sentence case, where the records are named
+   * by something more telling: „Kanal“ for a list of channels, „Website“ for one of sites. It
+   * heads the title's column and names it in the sort, its menu, its edge and the field that
+   * changes a title, and it asks for the title of a new record. „Titel“ unless given.
+   */
+  titleLabel?: string;
+  /** What stands where a record has no title: „Ohne Namen“. „Ohne Titel“ unless given. */
+  untitledLabel?: string;
   /** Makes the id of a new record, and of a new view. A random one unless given. */
   createId?: () => string;
   /**
@@ -220,13 +236,34 @@ type DatabaseViewCommonProps = Omit<
    */
   itemMenu?: (ids: string[]) => ReactNode;
   /**
+   * A line of the page's own on a record, always in sight: a state that asks for something, and
+   * the button that answers it („Anmeldung fällig“, „Neu anmelden“). It is the row's second line,
+   * under the name, and a card's last. In a table that scrolls sideways it stays at the start with
+   * its button, however far the table is scrolled, and the title stays beside it, also while no
+   * record has a note (`pinTitle`).
+   *
+   * Return a fragment of a `Badge` or two (a word or two in each), a short sentence in a `span`
+   * (about 60 characters: it wraps, it is never cut) and a `Button size="sm"`. Return `null` where
+   * a record has none, and its row stays one line; `null` itself, since a component that draws
+   * nothing would leave an empty line. While the button works, give it `loading` and not
+   * `disabled`, which would drop the keyboard's focus. A press in the note, or in a dialog opened
+   * from it, opens no record and lifts no card. The record is described by the note for assistive
+   * tech, so put nothing in it that changes by the second. It is called for every record drawn:
+   * keep it quick, and use no hooks in it.
+   *
+   * A calendar does not draw it: its entries are one line high. Say it there in the entry itself
+   * (`calendarEntry` of `DatabaseViewContent`).
+   */
+  renderNote?: (item: DatabaseItem) => ReactNode;
+  /**
    * The page's actions on a record, as data (`DatabaseRowAction`): keys before a row's ⋯ under
    * the pointer or the keyboard's focus, laid over its last value (the date), which fades out
    * under them, entries at the top of its menus (on a touch screen the only way to them), and
    * single letters on a focused row. One or two, the most frequent: an inbox's
    * „Als gelesen markieren“ and „Archivieren“. With several records chosen, a menu or a letter
    * offers the actions of the record it is on and hands each the ids of all that are chosen
-   * (`DatabaseRowAction.onAction`).
+   * (`DatabaseRowAction.onAction`). It is asked for every record of the view, not only the ones
+   * drawn (the last column keeps the keys' room): keep it quick.
    */
   rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /**
@@ -307,7 +344,7 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  *
  *   <DatabaseView aria-label="Aufträge" properties={…} items={…} onItemsChange={…} views={…}>
  *     <DatabaseViewToolbar>
- *       <DatabaseViewSwitch />
+ *       <DatabaseViewSwitch /> <DatabaseViewToolbarSpacer />
  *       <DatabaseViewFilter /> <DatabaseViewSort /> <DatabaseViewOptions />
  *       <DatabaseViewSearch /> <DatabaseViewNew />
  *     </DatabaseViewToolbar>
@@ -352,10 +389,13 @@ export function DatabaseView({
   newItemValues: newItemValuesGiven,
   onCreate: onCreateGiven,
   newLabel: newLabelGiven,
+  titleLabel: titleLabelGiven,
+  untitledLabel: untitledLabelGiven,
   createId,
   look: lookProp,
   can: canGiven,
   itemMenu: itemMenuGiven,
+  renderNote: renderNoteGiven,
   rowActions: rowActionsGiven,
   calendarDate,
   defaultCalendarDate,
@@ -387,9 +427,12 @@ export function DatabaseView({
           can: canGiven,
           rowActions: rowActionsGiven,
           itemMenu: itemMenuGiven,
+          renderNote: renderNoteGiven,
           newItemValues: newItemValuesGiven,
           onCreate: onCreateGiven,
           newLabel: newLabelGiven,
+          titleLabel: titleLabelGiven,
+          untitledLabel: untitledLabelGiven,
         })) || {
         key: "",
         label,
@@ -402,9 +445,12 @@ export function DatabaseView({
         can: canGiven,
         rowActions: rowActionsGiven,
         itemMenu: itemMenuGiven,
+        renderNote: renderNoteGiven,
         newItemValues: newItemValuesGiven,
         onCreate: onCreateGiven,
         newLabel: newLabelGiven,
+        titleLabel: titleLabelGiven,
+        untitledLabel: untitledLabelGiven,
       },
     [
       databasesGiven,
@@ -419,9 +465,12 @@ export function DatabaseView({
       canGiven,
       rowActionsGiven,
       itemMenuGiven,
+      renderNoteGiven,
       newItemValuesGiven,
       onCreateGiven,
       newLabelGiven,
+      titleLabelGiven,
+      untitledLabelGiven,
     ],
   );
   const {
@@ -432,10 +481,13 @@ export function DatabaseView({
     onViewsChange,
     can: canProp,
     itemMenu,
+    renderNote,
     rowActions,
     newItemValues,
     onCreate,
     newLabel,
+    titleLabel,
+    untitledLabel,
   } = active;
   const defaultItems = active.defaultItems ?? NO_ITEMS;
 
@@ -528,9 +580,14 @@ export function DatabaseView({
     () => visibleItems(items, properties, view, query, kept, tag),
     [items, properties, view, query, kept, tag],
   );
+  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
+  // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
+  // asks the one just given (the database on screen's, a test over the page's own state).
+  // Views are edited only where the page keeps them, unless the page says otherwise.
+  const can = useAbilities(canProp, onViewsChange !== undefined);
   const { sections, hidden } = useMemo(
-    () => sectionsOf(visible, properties, view, { keepEmpty: true }),
-    [visible, properties, view],
+    () => sectionsToCreateIn(can, visible, properties, view),
+    [can, visible, properties, view],
   );
   const groupProperty = propertyById(properties, view.groupBy);
 
@@ -837,11 +894,6 @@ export function DatabaseView({
   );
 
   const look = useMemo(() => ({ ...defaultLook, ...lookProp }), [lookProp]);
-  // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
-  // rebuild the state on every render. A test per record is keyed by itself, so what is drawn
-  // asks the one just given (the database on screen's, a test over the page's own state).
-  // Views are edited only where the page keeps them, unless the page says otherwise.
-  const can = useAbilities(canProp, onViewsChange !== undefined);
 
   // A calendar's day: the page's, the view's own, or today once the reader's day is known.
   const today = useToday(todayProp);
@@ -859,6 +911,7 @@ export function DatabaseView({
   }
   // How many rows of weeks a month's box holds, once it has measured them.
   const [monthRows, setMonthRows] = useState<number | null>(null);
+  const [pageKeys, setPageKeys] = useState(false);
   const setCalendarDate = useCallback(
     (day: string, first?: string) => {
       if (calendarDate === undefined) setOwnDate(day);
@@ -874,8 +927,18 @@ export function DatabaseView({
     const weeks = !month ? 1 : (monthRows ?? (date === "" ? 5 : monthWeeks(date).length));
     const first =
       date === "" ? "" : month ? monthFrom(date, weeks, sightFirst) : weekFrom(date, sightFirst);
-    return { date, first, weeks, setDate: setCalendarDate, setWeeks: setMonthRows, today, now };
-  }, [shownDay, span, monthRows, sightFirst, setCalendarDate, today, now]);
+    return {
+      date,
+      first,
+      weeks,
+      setDate: setCalendarDate,
+      setWeeks: setMonthRows,
+      pageKeys,
+      setPageKeys,
+      today,
+      now,
+    };
+  }, [shownDay, span, monthRows, sightFirst, setCalendarDate, pageKeys, today, now]);
   // The days in sight, told to the page once they are known and whenever they change.
   const sight =
     span && calendar.date !== ""
@@ -907,6 +970,17 @@ export function DatabaseView({
           ? (id: string) => onOpen(id, database)
           : (id: string) => onOpen(id),
     [onOpen, databasesGiven, database],
+  );
+
+  // A new record's field asks for the title by the label alone, which needs no article.
+  const recordWords = useMemo(
+    () => ({
+      ...words,
+      title: titleLabel ?? words.title,
+      titlePlaceholder: titleLabel ?? words.titlePlaceholder,
+      untitled: untitledLabel ?? words.untitled,
+    }),
+    [words, titleLabel, untitledLabel],
   );
 
   const state = useMemo<DatabaseViewState>(
@@ -942,6 +1016,7 @@ export function DatabaseView({
       setDraft,
       startNew,
       newLabel: newLabel ?? words.new,
+      recordWords,
       announce,
       look,
       loading,
@@ -949,6 +1024,7 @@ export function DatabaseView({
       marksUnread,
       rowActions: rowActionsOf,
       itemMenu: itemMenu ?? null,
+      renderNote: renderNote ?? null,
       calendar,
     }),
     [
@@ -982,6 +1058,7 @@ export function DatabaseView({
       startNew,
       newLabel,
       words.new,
+      recordWords,
       announce,
       look,
       loading,
@@ -989,9 +1066,12 @@ export function DatabaseView({
       marksUnread,
       rowActionsOf,
       itemMenu,
+      renderNote,
       calendar,
     ],
   );
+
+  const { props: detailsProps, ...valueDetails } = useValueDetails(view.type === "board");
 
   return (
     <DatabaseViewContext value={state}>
@@ -1012,12 +1092,14 @@ export function DatabaseView({
           onKeyDown?.(event);
           runRowShortcut(event, state, platform);
         }}
-        {...props}
+        {...mergeProps<"div">(detailsProps, props)}
       >
         {/* Its docks stand at the window's foot across the view, where no change of its records
             moves them (`column`, #430). */}
         <DockPositionContext value="column">
-          <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
+          <DatabaseSearchDockContext value={dockHost}>
+            <ValueDetailsProvider {...valueDetails}>{children}</ValueDetailsProvider>
+          </DatabaseSearchDockContext>
         </DockPositionContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">
           {said}

@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -27,7 +28,7 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { may } from "./abilities";
+import { may, mayCreate } from "./abilities";
 import { useBoardDrag } from "./board/use-board-drag";
 import {
   itemOfPlace,
@@ -35,6 +36,7 @@ import {
   ordersByHand,
   placeKey,
   useDatabaseView,
+  useRecordWords,
 } from "./database-view-context";
 import { DatabaseViewValue, showsValue } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
@@ -61,6 +63,7 @@ import {
   useViewSelection,
 } from "./parts";
 import { PropertyEditor } from "./property-editor";
+import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
 /** How many cards a column shows before „N weitere anzeigen“. */
@@ -101,12 +104,15 @@ export function CardBody({
   shown,
   title,
   interactive,
+  note,
 }: {
   item: DatabaseItem;
   shown: readonly DatabaseProperty[];
   /** What stands in the title's place: the title, or its field while it is renamed. */
   title: ReactNode;
   interactive: boolean;
+  /** The page's note (`RowNote`), the card's last line. */
+  note?: ReactNode;
 }) {
   const { look } = useDatabaseView("DatabaseViewBoard");
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
@@ -153,6 +159,7 @@ export function CardBody({
           )}
         </div>
       )}
+      {note}
     </div>
   );
 }
@@ -202,8 +209,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     can,
     marksUnread,
   } = state;
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
@@ -225,6 +231,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
   const lane = useRef<HTMLDivElement>(null);
   const { places, left } = usePresence(entries, entryKey, lane);
   useLeaveWhenFaded(places, left);
+  const notes = useRowNotes(places);
   const live = useLive();
   const [glide] = useState(() => new Glide(lane));
 
@@ -384,6 +391,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             item={item}
             shown={shown}
             interactive={false}
+            note={notes.has(key) && <RowNote className="pt-0.5">{notes.get(key)}</RowNote>}
             title={
               <span
                 lang={titleLangOf(item)}
@@ -436,6 +444,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
             key={section.key}
             section={section}
             places={bySection.get(section.key) ?? []}
+            notes={notes}
             shown={shown}
             limit={limitOf(section.key)}
             onMore={() =>
@@ -451,7 +460,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
         ))}
         <GlideFrame
           glide={glide}
-          change={`${columns.map((section) => section.key).join(",")}\n${places.map((place) => place.key).join("\n")}`}
+          change={`${columns.map((section) => section.key).join(",")}\n${placesWithNotes(places, notes)}`}
         />
       </div>
       {drag.layer}
@@ -486,6 +495,8 @@ const onWash = "group-data-[columns=tinted]/database:text-fg-body";
 type BoardColumnProps = {
   section: DatabaseSection;
   places: Place<Entry>[];
+  /** The page's notes by the key of their record's place. */
+  notes: ReadonlyMap<string, ReactNode>;
   shown: readonly DatabaseProperty[];
   limit: number;
   onMore: () => void;
@@ -501,6 +512,7 @@ type BoardColumnProps = {
 function BoardColumn({
   section,
   places,
+  notes,
   shown,
   limit,
   onMore,
@@ -517,12 +529,14 @@ function BoardColumn({
   const name = sectionName(section, words.noValue);
   const ids = section.items.map((item) => item.id);
   const more = section.items.length - limit;
+  const creates = mayCreate(can, section.group);
   const hue = section.option ? optionHue[section.option.color ?? "default"] : optionHue.default;
 
   const cards = places.map((place) => (
     <BoardCard
       key={place.key}
       place={place}
+      note={notes.get(place.key)}
       shown={shown}
       selection={selection}
       left={left}
@@ -585,7 +599,7 @@ function BoardColumn({
           </span>
           {/* 2px apart: on a touch screen their targets lie under their faces (touch.css). */}
           <span className="touch-row ms-auto flex items-center gap-0.5 opacity-0 transition-opacity spring-snap group-focus-within/header:opacity-100 group-hover/column:opacity-100 pointer-coarse:opacity-100">
-            {can.create && (
+            {creates && (
               <Button
                 variant="quiet"
                 size="sm"
@@ -629,7 +643,7 @@ function BoardColumn({
             </div>
           </div>
         )}
-        {can.create && (
+        {creates && (
           <div role="row" data-board-tail>
             <div role="gridcell">
               <button
@@ -654,6 +668,8 @@ function BoardColumn({
 
 type BoardCardProps = {
   place: Place<Entry>;
+  /** The page's note on the record (`renderNote`), where it has one. */
+  note: ReactNode;
   shown: readonly DatabaseProperty[];
   selection: Selection;
   left: (key: string) => void;
@@ -663,10 +679,9 @@ type BoardCardProps = {
 };
 
 /** A card: its title and values on a bevelled face, its menu, its mark. */
-function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
+function BoardCard({ place, note, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
   const { editing, setEditing, commit, can, marksUnread } = useDatabaseView("DatabaseViewBoard");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const { item } = place.item;
   const key = place.key;
   const own = selection.itemProps(key);
@@ -676,6 +691,8 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
   const menu = selection.menuProps(key);
   const rename = () => setEditing(item.id);
   const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
+  const noteId = useId();
+  const noteFocus = useNoteFocus();
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -753,6 +770,7 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         data-joining={place.joining ? "" : undefined}
         data-selected={chosen ? "" : undefined}
         {...nameProps}
+        aria-describedby={note === undefined ? undefined : noteId}
         render={<div />}
         className={cn(
           cardFace,
@@ -767,7 +785,19 @@ function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: Boa
         )}
       >
         <div role="gridcell">
-          <CardBody item={item} shown={shown} title={title} interactive />
+          <CardBody
+            item={item}
+            shown={shown}
+            title={title}
+            interactive
+            note={
+              note !== undefined && (
+                <RowNote id={noteId} className="pt-0.5" {...noteFocus}>
+                  {note}
+                </RowNote>
+              )
+            }
+          />
           <span className="absolute end-2 top-2 flex items-center gap-1">
             <Menu {...menu} {...nonModal}>
               <MenuTrigger

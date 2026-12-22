@@ -13,6 +13,14 @@ export type EmptyProps = ComponentProps<"div"> & {
 };
 
 /**
+ * Straight in a `Card` (or in a `Loaded` there), the 20px its bar keeps at the sides; anywhere
+ * else nothing, since what stands around it (a `CardContent`, a panel) brings the inset. A
+ * property, so a caller's `px-*` replaces it in the merge.
+ */
+const cardInset =
+  "px-(--empty-inset) [--empty-inset:0px] [[data-slot=card]>&]:[--empty-inset:1.25rem] [[data-slot=card]>[data-slot=loaded]>&]:[--empty-inset:1.25rem]";
+
+/**
  * What stands where a list, a table or a page has nothing in it yet. It is read, so it is flat.
  * Put an `EmptyMedia` with a symbol, an `EmptyTitle`, an `EmptyText` and the first step in
  * `EmptyActions` inside.
@@ -30,6 +38,10 @@ export type EmptyProps = ComponentProps<"div"> & {
  * fills the window under the page's header (an app page's body, `flex flex-1 flex-col`), it is
  * centred on both axes. In a block parent it is centred across and stands at the top. An inline
  * one is only ever centred across.
+ *
+ * Straight in a `Card`, under its `CardBar` or in a `Loaded` there, an inline one keeps its lines
+ * 20px clear of the card's edges; in a `CardContent` it takes that part's inset. In a card with
+ * padding of its own (`p-5`) give it `px-0`, or it stands in twice.
  */
 export function Empty({ size = "page", className, ...props }: EmptyProps) {
   return (
@@ -43,7 +55,7 @@ export function Empty({ size = "page", className, ...props }: EmptyProps) {
         "max-w-(--empty-measure) [--empty-measure:24rem] has-data-[slot=empty-actions]:[--empty-measure:36rem]",
         // Auto margins on the y axis take the free room of a flex column or a grid area, and are
         // nothing in a block.
-        size === "page" ? "m-auto gap-2 py-16" : "mx-auto gap-1.5 py-8",
+        size === "page" ? "m-auto gap-2 py-16" : ["mx-auto gap-1.5 py-8", cardInset],
         className,
       )}
       {...props}
@@ -69,9 +81,7 @@ export type EmptyCardProps = ComponentProps<"div">;
 export function EmptyCard({ children, ...props }: EmptyCardProps) {
   return (
     <Card {...props}>
-      <Empty size="inline" className="px-5">
-        {children}
-      </Empty>
+      <Empty size="inline">{children}</Empty>
     </Card>
   );
 }

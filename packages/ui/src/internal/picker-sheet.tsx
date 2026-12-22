@@ -1,5 +1,6 @@
 "use client";
 
+import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { Fragment, type ReactNode, useCallback, useContext, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import { PopoverClose, PopoverContent, PopoverTrigger } from "@/components/popov
 import { TimeField, type TimeFieldProps } from "@/components/time-field/time-field";
 import type { FieldSize } from "@/internal/field";
 import { FieldDisabledContext } from "@/internal/field-context";
+import { FieldErrorLine } from "@/internal/field-error-line";
 import type { TypedInputProps } from "@/internal/typed-input";
 import { useLocale } from "@/locale/locale";
 
@@ -96,6 +98,7 @@ const within = (node: EventTarget | null, part: HTMLElement | null) =>
  *   with the focus on that day, as before.
  * - A press into the text while it is open, or the focus coming back to the text, does not
  *   close it. Tab, Enter (the text is read, as always), Escape and a press anywhere else do.
+ *   Escape closes the sheet alone, not a dialog the field stands in: that is the next one's.
  *   Opened from the text, it gives the focus back to the text when it closes from inside.
  * - The calendar button, pressed while the sheet stands open over the text, goes into the
  *   calendar instead of closing it.
@@ -182,6 +185,12 @@ export function usePickerSheet({
         }
       } else if (open && (event.key === "Tab" || event.key === "Enter")) {
         // Typing has ended: the text is read (`TypedInput`) and the sheet makes room.
+        shut();
+      } else if (open && event.key === "Escape" && !event.nativeEvent.isComposing) {
+        // The focus is not in the sheet, so the key does not pass through it. It goes no further
+        // either, or it would close a dialog the field stands in as well.
+        event.preventDefault();
+        event.stopPropagation();
         shut();
       }
       own.onKeyDown?.(event);
@@ -286,13 +295,31 @@ export function PickerSheet({
 export function PickerTime({
   label,
   hourCycle,
+  explains = false,
+  problem,
+  children,
   ...props
-}: Pick<TimeFieldProps, "value" | "onValueChange" | "hourCycle" | "onKeyDown"> & {
+}: Pick<
+  TimeFieldProps,
+  "value" | "onValueChange" | "hourCycle" | "onKeyDown" | "min" | "max" | "disabled" | "placeholder"
+> & {
   /** Names the time: "Uhrzeit", "Von", "bis". */
   label: string;
+  /**
+   * Says under the whole row why the text cannot be used, where no field around the sheet does.
+   * The line takes the sheet's width and never widens it.
+   */
+  explains?: boolean;
+  /**
+   * With `explains`: why the sheet waits for another time, where the field finds nothing wrong
+   * with the one it holds. What the field says of its text comes first.
+   */
+  problem?: string;
+  /** What stands at the end of the time's row: the key that takes the time away. */
+  children?: ReactNode;
 }) {
-  return (
-    <Field className="flex-row items-center gap-2">
+  const row = (
+    <>
       <FieldLabel className="font-normal text-fg-body">{label}</FieldLabel>
       <TimeField
         size="sm"
@@ -300,6 +327,30 @@ export function PickerTime({
         className={hourCycle === 12 ? "w-[6.75rem]" : "w-[5.5rem]"}
         {...props}
       />
+    </>
+  );
+  if (!explains) {
+    return (
+      <>
+        <Field className="flex-row items-center gap-2">{row}</Field>
+        {children}
+      </>
+    );
+  }
+  return (
+    <Field invalid={problem === undefined ? undefined : true} className="min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">{row}</div>
+        {children}
+      </div>
+      <FieldPrimitive.Validity>
+        {({ validity }) => (
+          <FieldErrorLine
+            error={validity.customError ? undefined : problem}
+            className="w-0 min-w-full"
+          />
+        )}
+      </FieldPrimitive.Validity>
     </Field>
   );
 }

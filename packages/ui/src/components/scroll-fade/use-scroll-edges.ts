@@ -39,6 +39,40 @@ export function scrollingFlag(
   };
 }
 
+/** How far a touch target can reach past its control, in px: half of its 44px (touch.css). */
+const TARGET_REACH = 22;
+
+/** How long sizes have to stand before a box is measured without targets, in ms. */
+const SIZES_REST = 100;
+
+/** What the box shows of its content along `axis`, and all there is, in px. */
+function extentOf(box: HTMLElement, axis: "x" | "y") {
+  return axis === "x"
+    ? { visible: box.clientWidth, total: box.scrollWidth }
+    : { visible: box.clientHeight, total: box.scrollHeight };
+}
+
+/** Whether the controls in the box carry touch targets: for a finger, or where one is forced. */
+const drawsTargets = (box: HTMLElement) =>
+  window.matchMedia("(pointer: coarse)").matches || box.closest('[data-pointer="coarse"]') !== null;
+
+/**
+ * Whether the content fits once the touch targets are left out: the invisible one under the last
+ * key reaches past the box's end, and the browser counts it as more to scroll to. Measured, so an
+ * overflow of the content's own, however small, is never taken for one. It lays the box out
+ * twice more, which is dear where it holds many targets.
+ */
+function fitsWithoutTargets(box: HTMLElement, axis: "x" | "y"): boolean {
+  const { scrollLeft, scrollTop } = box;
+  box.style.setProperty("--touch-target-size", "0px");
+  const { visible, total } = extentOf(box, axis);
+  box.style.removeProperty("--touch-target-size");
+  // A box at its very end was moved back while it had less to scroll.
+  if (box.scrollLeft !== scrollLeft) box.scrollLeft = scrollLeft;
+  if (box.scrollTop !== scrollTop) box.scrollTop = scrollTop;
+  return total - visible <= 1;
+}
+
 /**
  * Says on a box that scrolls which of its ends has more to show: `data-overflow` holds `start`,
  * `end`, both, or is absent. The stylesheet fades those edges (scroll-fade.css) once the box
@@ -55,6 +89,10 @@ export function scrollingFlag(
  * that holds nothing focusable, and one whose content fits is passed over. A box that stops
  * scrolling while it holds the focus keeps it, and leaves the order once the focus has moved on.
  * Give that box no `tabIndex` of its own.
+ *
+ * A box whose content fits says and fades nothing on a touch screen either, where the invisible
+ * target of its last key reaches past its end. Only the edges are decided so: the box still
+ * scrolls by those few pixels, and a script finds it as the browser lays it out.
  *
  * While the box scrolls, and until 600ms after its last scroll, it carries `data-scrolling`, so
  * a quiet scroll bar can show itself (`data-scroll-bar="quiet"`, scroll-fade.css).
@@ -73,16 +111,44 @@ export function useScrollEdges(
     const scroller = ref.current;
     if (!scroller) return;
     let frame = 0;
+    // Whether the content fits, and the extent it was found at.
+    let verdict: { fits: boolean; visible: number; total: number } | undefined;
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    // Set by the observers: a size changed, whether or not the extent did.
+    let sized = false;
+    const judge = () => {
+      resting = undefined;
+      verdict = { ...extentOf(scroller, axis), fits: fitsWithoutTargets(scroller, axis) };
+    };
     const update = () => {
       frame = 0;
+      const { visible, total } = extentOf(scroller, axis);
+      const over = total - visible;
+      if (over <= 1 || over > TARGET_REACH || !drawsTargets(scroller)) {
+        clearTimeout(resting);
+        resting = undefined;
+        verdict = { visible, total, fits: over <= 1 };
+      } else if (!verdict) judge();
+      else {
+        // The last verdict holds while sizes change (a sidebar's glide), until they rest.
+        const moved = verdict.visible !== visible || verdict.total !== total;
+        if (sized || (moved && resting === undefined)) {
+          clearTimeout(resting);
+          resting = setTimeout(() => {
+            judge();
+            schedule();
+          }, SIZES_REST);
+        }
+      }
+      sized = false;
       // Read from the right, a box counts its way back in negative numbers: its start is still
       // where nothing has been scrolled past.
       const start = Math.abs(axis === "x" ? scroller.scrollLeft : scroller.scrollTop);
-      const visible = axis === "x" ? scroller.clientWidth : scroller.clientHeight;
-      const total = axis === "x" ? scroller.scrollWidth : scroller.scrollHeight;
-      const overflow = [start > 1 ? "start" : "", start + visible < total - 1 ? "end" : ""]
-        .filter(Boolean)
-        .join(" ");
+      const overflow = verdict?.fits
+        ? ""
+        : [start > 1 ? "start" : "", start + visible < total - 1 ? "end" : ""]
+            .filter(Boolean)
+            .join(" ");
       if (overflow) scroller.dataset.overflow = overflow;
       else delete scroller.dataset.overflow;
       if (!focusable) return;
@@ -112,13 +178,17 @@ export function useScrollEdges(
     // A box that stopped scrolling while it held the focus leaves the order when the focus does.
     if (focusable) scroller.addEventListener("blur", schedule);
     // The box, and what it holds: the overflow changes when either changes its size.
-    const observer = new ResizeObserver(schedule);
+    const changed = () => {
+      sized = true;
+      schedule();
+    };
+    const observer = new ResizeObserver(changed);
     observer.observe(scroller);
     // Also what joins later (rows that load, a form that opens): observing a child twice does
     // nothing, so every change of the list watches them all again.
     const watch = () => {
       for (const child of scroller.children) observer.observe(child);
-      schedule();
+      changed();
     };
     watch();
     const joined = new MutationObserver(watch);
@@ -127,6 +197,7 @@ export function useScrollEdges(
       cancelAnimationFrame(frame);
       cancelAnimationFrame(live);
       scroller.removeAttribute("data-scroll-live");
+      clearTimeout(resting);
       scrolling.stop();
       scroller.removeEventListener("scroll", scrolled);
       scroller.removeEventListener("blur", schedule);

@@ -22,7 +22,7 @@ import {
   personById,
   valuesOf,
 } from "./model";
-import { OptionChip, type OptionChipLook } from "./option-chip";
+import { OptionChip, type OptionChipLook, OptionLine, optionLineBox } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseValue } from "./types";
 
 export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "property"> & {
@@ -61,6 +61,11 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
    * that may grow taller (a record's details).
    */
   layout?: "inline" | "spread" | "wrap";
+  /**
+   * Several options stay on one line, as in a table: a chip that has no room is left out, and a
+   * count after the last one says how many are not shown („+2“).
+   */
+  line?: boolean;
 };
 
 /** An address as it is read: its host without „www.“, „huber-holz.de“. */
@@ -199,6 +204,7 @@ export function DatabaseViewValue({
   earlier,
   bandLook = "dot",
   layout = "inline",
+  line = false,
   className,
   ...props
 }: DatabaseViewValueProps) {
@@ -224,6 +230,9 @@ export function DatabaseViewValue({
         return option ? [option] : [];
       });
       if (options.length === 0) return null;
+      if (line && options.length > 1) {
+        return shell(<OptionLine options={options} look={look} />, optionLineBox(options.length));
+      }
       return shell(
         options.map((option) => <OptionChip key={option.id} option={option} look={look} />),
         "flex-wrap gap-1",
@@ -330,7 +339,8 @@ export function DatabaseViewValue({
         // its place is too narrow for both, the change is left out whole, never cut.
         cn(
           "flex-wrap gap-x-2.5 text-sm",
-          layout !== "wrap" && "max-h-[1lh] overflow-hidden",
+          // Two lines keep the room above and below that one has in a field's height.
+          layout === "wrap" ? "py-1.5" : "max-h-[1lh] overflow-hidden",
           layout === "spread" && "w-full justify-between",
         ),
       );

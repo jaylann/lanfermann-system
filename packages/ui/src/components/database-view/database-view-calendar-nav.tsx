@@ -5,19 +5,26 @@ import { CalendarRemove01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
-import { SegmentedControl } from "@/components/segmented-control/segmented-control";
+import { Segment, SegmentedControl } from "@/components/segmented-control/segmented-control";
 import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
-import { useDatabaseView } from "./database-view-context";
+import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseCalendarSpan, DatabaseProperty } from "./types";
 
 /** The spans in the order the switch offers them. */
 export const calendarSpans: readonly DatabaseCalendarSpan[] = ["month", "week", "day"];
+
+/** The letter of each span, told to assistive tech while it answers here (`useCalendarKeys`). */
+const spanKeys: Readonly<Record<DatabaseCalendarSpan, string>> = {
+  month: "M",
+  week: "W",
+  day: "D",
+};
 
 export type DatabaseViewCalendarNavProps = {
   /** `false` leaves the switch between month, week and day to „Ansicht“. */
@@ -35,6 +42,7 @@ export type DatabaseViewCalendarNavProps = {
  */
 export function DatabaseViewCalendarNav({ spans = true, className }: DatabaseViewCalendarNavProps) {
   const calendar = useCalendar("DatabaseViewCalendarNav");
+  const { pageKeys } = useDatabaseView("DatabaseViewCalendarNav").calendar;
   const { messages } = useLocale();
   const words = messages.databaseView.calendar;
   if (!calendar) return null;
@@ -62,11 +70,23 @@ export function DatabaseViewCalendarNav({ spans = true, className }: DatabaseVie
           shape="round"
           marks={false}
           value={span}
-          items={calendarSpans.map((value) => ({ value, label: words.spans[value] }))}
-          onValueChange={calendar.setSpan}
+          onValueChange={(next) => {
+            const chosen = calendarSpans.find((value) => value === next);
+            if (chosen) calendar.setSpan(chosen);
+          }}
           // On a phone the row has no room for it: „Ansicht“ holds the same choice.
           className="max-sm:hidden"
-        />
+        >
+          {calendarSpans.map((value) => (
+            <Segment
+              key={value}
+              value={value}
+              aria-keyshortcuts={pageKeys ? spanKeys[value] : undefined}
+            >
+              {words.spans[value]}
+            </Segment>
+          ))}
+        </SegmentedControl>
       )}
       {/* Three quiet keys that belong together. „Heute“ stays flat wherever the calendar
           stands: its word is muted while today is in sight and takes the text's colour once it
@@ -89,6 +109,7 @@ export function DatabaseViewCalendarNav({ spans = true, className }: DatabaseVie
           variant="quiet"
           size="sm"
           data-in-sight={todayInSight ? "" : undefined}
+          aria-keyshortcuts={pageKeys ? "T" : undefined}
           onClick={calendar.showToday}
           className={todayInSight ? "text-fg-muted" : "text-fg"}
         >
@@ -115,8 +136,7 @@ export function DatabaseViewCalendarNav({ spans = true, className }: DatabaseVie
 function Undated({ property }: { property: DatabaseProperty }) {
   const { undated } = useCalendarEntries(property.id);
   const { loading } = useDatabaseView("DatabaseViewCalendarNav");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   if (loading || undated.length === 0) return null;
   return (
     <Popover>
