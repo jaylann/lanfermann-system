@@ -159,7 +159,7 @@ const PIECE =
  * Draws a copy's words as generated content from `data-word-text`, which neither `textContent`
  * nor `innerText` includes: while the words leave, the button's text is still only its label.
  */
-const WRITTEN = "before:content-[attr(data-word-text)]";
+export const WRITTEN = "before:content-[attr(data-word-text)]";
 
 /** What a word looks like at one moment: the values its transitions move. */
 type Look = { opacity: string; translate: string; filter: string };

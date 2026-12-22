@@ -127,7 +127,12 @@ export function DatabaseViewToolbar({ className, children, ...props }: DatabaseV
       className={cn("flex flex-col gap-2", className)}
       {...props}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">{children}</div>
+      <div
+        data-slot="database-view-toolbar-row"
+        className="flex min-w-0 flex-wrap items-center gap-x-(--database-view-toolbar-gap) gap-y-2 [--database-view-toolbar-gap:--spacing(2)]"
+      >
+        {children}
+      </div>
       <AppliedChips />
     </div>
   );
@@ -135,7 +140,14 @@ export function DatabaseViewToolbar({ className, children, ...props }: DatabaseV
 
 /** Pushes what follows it in the toolbar to the end. */
 export function DatabaseViewToolbarSpacer() {
-  return <span aria-hidden data-slot="database-view-toolbar-spacer" className="flex-1" />;
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-toolbar-spacer"
+      // A switch of several databases takes this room itself (`database-switch.css`).
+      className="flex-1 [[data-fitted]:not([data-slot=database-view-toolbar-spacer]~*)+&]:grow-0"
+    />
+  );
 }
 
 /** What a filter's value is called: an option's or a person's name, Ja and Nein, or none. */

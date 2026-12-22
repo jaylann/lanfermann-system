@@ -699,6 +699,15 @@ const segmentText =
   "inline-flex items-center justify-center text-control font-medium whitespace-nowrap select-none";
 
 /**
+ * The room a segment takes, and nothing drawn: a box and its text as `Segment` lays them out, for
+ * a part of the kit that has to know a control's width where the control is not drawn (the switch
+ * of a `DatabaseView`). Not part of the library.
+ */
+export function SegmentRoom({ shape, children }: { shape: Shape; children: ReactNode }) {
+  return <span className={cn(segmentText, segmentBox[shape])}>{children}</span>;
+}
+
+/**
  * A segment that cannot be chosen, on its label and a round segment's mark: the label in the
  * text colour, faded as a whole by `--lf-segment-fade`, the one disabled part of the kit drawn
  * with opacity (Justin, 2026-12-15; `DESIGN.md`, "Disabled segment"). Beside segments at rest
