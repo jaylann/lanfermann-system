@@ -5,11 +5,11 @@ import { columnSteps } from "./column-steps";
 import type { DatabaseProperty } from "./types";
 
 const REM = 16;
-type Type = "number" | "text" | "status";
+type Type = "number" | "text" | "status" | "multiSelect";
 const property = (type: Type, minWidth?: number): DatabaseProperty => ({
   id: type,
   label: "Wert",
-  ...(type === "status" ? { type, options: [] } : { type }),
+  ...(type === "status" || type === "multiSelect" ? { type, options: [] } : { type }),
   ...(minWidth === undefined ? {} : { minWidth }),
 });
 const columns = (count: number, room: number, type: Type = "number"): FitColumn[] =>
@@ -181,6 +181,19 @@ describe("tableFit where columns leave", () => {
       "--row-cell-wide": "min(8rem,var(--w,8rem))",
     });
     expect(hide(columns(1, 900)).columns[0]?.vars).toEqual({});
+  });
+
+  it("keeps several options what an edge can be pulled to, for a word and the count", () => {
+    const narrow = (least?: number) =>
+      hide(columns(1, 900, "multiSelect").map((column) => ({ ...column, least }))).columns[0]?.vars;
+    expect(narrow()).toEqual({
+      "--row-cell-narrow": "min(7.5rem,var(--w,7.5rem))",
+      "--row-cell-wide": "min(8rem,var(--w,8rem))",
+    });
+    expect(narrow(136)).toEqual({
+      "--row-cell-narrow": "min(8.5rem,var(--w,8.5rem))",
+      "--row-cell-wide": "min(8.5rem,var(--w,8.5rem))",
+    });
   });
 });
 
