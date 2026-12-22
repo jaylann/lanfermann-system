@@ -2162,6 +2162,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   „N weitere anzeigen“ and „Neu“ are in the body text. An option's symbol (`icon`) stands before
   its word in the word's colour: first in a filled chip, after a status's mark, and after the dot
   in the dot style.
+  A picture in its place (`src`) keeps its own colours, unless the page says it is one colour
+  (`srcTone="mono"`): then only its shape is used, in the word's colour, so a black mark reads on
+  every ground. A mark that needs another version in the dark brings it (`srcDark`), shown in
+  dark mode and on Ink and Indigo, and never in a light scope; a forced dark palette takes it too
+  (`src/styles/picture.css`) (Claude, 2026-12-22, #464).
   Records are chosen as files are (`useSelection`; on a board left and right go by
   columns), the chosen ones on the accent edge with the bar of what is chosen at the foot; Enter,
   a double click or „Öffnen“ under the pointer opens one (`DatabaseViewDetails` beside the view,

@@ -45,7 +45,14 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
  */
 export function EntryMark({ item, option }: { item: DatabaseItem; option?: DatabaseOption }) {
   if (option?.src) {
-    return <OptionSymbol option={option} size="mark" />;
+    return (
+      <OptionSymbol
+        option={option}
+        size="mark"
+        // What is drawn in the text's colour takes the icons' here: a shape, a fallback's icon.
+        className="text-(--option-mark,var(--option))"
+      />
+    );
   }
   if (option?.icon) {
     return (

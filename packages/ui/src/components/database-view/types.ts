@@ -57,6 +57,22 @@ export type DatabaseOption = {
    * of a property a symbol of either kind, or none.
    */
   src?: string;
+  /**
+   * The same picture for a dark ground, where `src` would vanish or glare (a black mark's white
+   * version): shown in place of `src` in dark mode and on Ink and Indigo. Without it `src` shows
+   * on every ground.
+   */
+  srcDark?: string;
+  /**
+   * `mono`: the picture is one colour on nothing (a black mark, see-through around it), and only
+   * its shape is used, drawn in the colour of the option's word as an `icon` is. So one file
+   * serves every ground, and `srcDark` is not read. The browser loads such a picture as a mask,
+   * which it allows from the page's own host, from a data address, and from a host that permits
+   * it (CORS); from any other it counts as one that does not load. A mask goes by the page's
+   * referrer policy, so another host may learn which site asked. Without `srcTone` the picture
+   * keeps its own colours.
+   */
+  srcTone?: "mono";
 };
 
 /** Someone a person property can name. */
