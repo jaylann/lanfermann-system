@@ -37,7 +37,7 @@ import {
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
-import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
+import { holdsSeveral, isEmpty, optionById, personById, unknownOf, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
@@ -85,9 +85,10 @@ export function valueText(
 
 /**
  * Reads a number typed the way the page's language writes it: „1.234,50“ in German, „1,234.50“
- * in English, with or without the grouping. `null` for what is no number.
+ * in English, with or without the grouping. `null` for what is no number. A `share` may be typed
+ * with its sign: „0,08 %“ is 0.0008, and a number without the sign is the share itself.
  */
-export function readNumber(text: string, locale: string): number | null {
+export function readNumber(text: string, locale: string, share = false): number | null {
   const decimal = (1.5).toLocaleString(locale).charAt(1);
   const group = decimal === "," ? "." : ",";
   const cleaned = text
@@ -97,7 +98,8 @@ export function readNumber(text: string, locale: string): number | null {
     .join("")
     .replace(decimal, ".");
   if (cleaned === "" || !/^-?\d*\.?\d+$/.test(cleaned)) return null;
-  return Number(cleaned);
+  // As an exponent, which reads the decimals as they stand: 0.07 / 100 has a float's long tail.
+  return Number(share && text.includes("%") ? `${cleaned}e-2` : cleaned);
 }
 
 /**
@@ -153,7 +155,8 @@ export type PropertyEditorProps = {
  * One value of a record that can be changed where it stands: a press on it opens what changes
  * it (the options, the people, a calendar, a field), and a tick toggles. Empty in a row it
  * shows a quiet „+“ under the pointer; in the details it reads what a press does
- * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
+ * („Termin hinzufügen“). A value nobody knows (`unknown`) stands there as its word, which a press
+ * changes as it does a value. Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
 export function PropertyEditor(props: PropertyEditorProps) {
@@ -186,6 +189,7 @@ function ValueEditor({
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
+  const unknown = unknownOf(property, item);
   // What a number's face needs beside the number: its earlier one, and how the view draws it.
   const figure =
     property.type === "number"
@@ -214,9 +218,10 @@ function ValueEditor({
     );
   }
 
-  // A value another system writes: read where it stands, never a key. Empty, it draws nothing.
+  // A value another system writes: read where it stands, never a key. Empty, it draws nothing,
+  // or the word for why.
   if (property.readOnly) {
-    if (!shows) return null;
+    if (!shows && !unknown) return null;
     return (
       <span
         data-slot="database-view-property"
@@ -232,6 +237,7 @@ function ValueEditor({
         <DatabaseViewValue
           property={property}
           value={value}
+          unknown={unknown}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
           line={line}
@@ -263,33 +269,35 @@ function ValueEditor({
    * Dez. 2026“), or where it is empty, what a press does. Its words are its name, so what is
    * seen is what is heard.
    */
-  const face: ReactNode = shows ? (
-    <>
-      <span className="sr-only">{`${property.label}: `}</span>
-      <DatabaseViewValue
-        property={property}
-        value={value}
-        density={place === "row" ? "compact" : "full"}
-        look={look.chips}
-        line={line}
-        // No link inside the key: the details put one beside it.
-        link={false}
-        className="pointer-events-none"
-        {...figure}
-      />
-    </>
-  ) : place === "details" ? (
-    <span className="text-fg-muted">{words.add(property.label)}</span>
-  ) : (
-    <>
-      <span className="sr-only">{words.add(property.label)}</span>
-      <Icon
-        icon={Add01Icon}
-        size={14}
-        className="text-fg-muted opacity-0 transition-opacity spring-snap group-focus-within/row:opacity-100 group-hover/row:opacity-100"
-      />
-    </>
-  );
+  const face: ReactNode =
+    shows || unknown ? (
+      <>
+        <span className="sr-only">{`${property.label}: `}</span>
+        <DatabaseViewValue
+          property={property}
+          value={value}
+          unknown={unknown}
+          density={place === "row" ? "compact" : "full"}
+          look={look.chips}
+          line={line}
+          // No link inside the key: the details put one beside it.
+          link={false}
+          className="pointer-events-none"
+          {...figure}
+        />
+      </>
+    ) : place === "details" ? (
+      <span className="text-fg-muted">{words.add(property.label)}</span>
+    ) : (
+      <>
+        <span className="sr-only">{words.add(property.label)}</span>
+        <Icon
+          icon={Add01Icon}
+          size={14}
+          className="text-fg-muted opacity-0 transition-opacity spring-snap group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+        />
+      </>
+    );
   const keyClass = cn(valueKeyLook, valueKey[place], spread && "w-full", className);
 
   if ("options" in property || property.type === "person") {
@@ -651,13 +659,14 @@ function TextEditor({
         : "";
   const [text, setText] = useState(shown);
   const take = () => {
-    // A length of time is shown rounded („12 min 34 s“): left as it stood, it keeps its number.
-    if (duration && text === shown) return;
+    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): left as it stood, it
+    // keeps every digit it had.
+    if (property.type === "number" && text === shown) return;
     const next =
       property.type === "number"
         ? duration
           ? durationValue(text, durationUnit(property))
-          : readNumber(text, tag)
+          : readNumber(text, tag, property.format === "percent")
         : text.trim() === ""
           ? null
           : text.trim();

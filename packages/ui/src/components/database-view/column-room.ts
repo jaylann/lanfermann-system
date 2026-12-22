@@ -6,7 +6,7 @@ import {
   formatValueNumber,
   hostOf,
 } from "./database-view-value";
-import { changeOf, optionById, valuesOf } from "./model";
+import { changeOf, isEmpty, optionById, pointDecimals, unknownOf, valuesOf } from "./model";
 import type { OptionChipLook } from "./option-chip";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -94,14 +94,16 @@ function valueRoom(
       if (typeof value !== "string" || value === "") break;
       return KEY + textRoom(formatDateValue(value, locale), true);
     case "number": {
-      if (typeof value !== "number") break;
+      if (typeof value !== "number" || isEmpty(value)) break;
       const change = changeOf(property, item.values);
       return (
         KEY +
         textRoom(formatValueNumber(property, value, locale), true) +
         (property.bands ? 12 : 0) +
         // The gap before a change, and its arrow.
-        (change ? 28 + textRoom(formatValueChange(change, locale, points), true) : 0)
+        (change
+          ? 28 + textRoom(formatValueChange(change, locale, points, pointDecimals(property)), true)
+          : 0)
       );
     }
     case "text":
@@ -116,6 +118,8 @@ function valueRoom(
     }
   }
   if (item.pending?.includes(property.id)) return KEY + PENDING;
+  const unknown = unknownOf(property, item);
+  if (unknown) return KEY + textRoom(unknown.word);
   return property.readOnly ? 0 : KEY + PLUS;
 }
 

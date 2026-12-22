@@ -361,6 +361,7 @@ export {
   type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
+  type DatabaseUnknown,
   type DatabaseValue,
   type DatabaseViewAbilities,
   type DatabaseViewConfig,

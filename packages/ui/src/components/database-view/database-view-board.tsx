@@ -47,6 +47,7 @@ import {
   placeAt,
   shownProperties,
   stepTarget,
+  unknownOf,
 } from "./model";
 import { optionHue } from "./option-chip";
 import {
@@ -115,7 +116,10 @@ export function CardBody({
   note?: ReactNode;
 }) {
   const { look } = useDatabaseView("DatabaseViewBoard");
-  const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
+  const filled = shown.filter(
+    (property) =>
+      showsValue(property, item.values[property.id]) || unknownOf(property, item) !== undefined,
+  );
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-start gap-2 pe-6">
@@ -152,6 +156,7 @@ export function CardBody({
                 <DatabaseViewValue
                   property={property}
                   value={item.values[property.id]}
+                  unknown={unknownOf(property, item)}
                   look={look.chips}
                 />
               </span>

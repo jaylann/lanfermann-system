@@ -2474,6 +2474,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   value's own sheet, as a resting pointer does. The record's details write the parts below the value
   and what it counts, from the label's words to the pane's end, where a finger finds them (picked
   overnight 2026-12-22, Justin to confirm; #449).
+  A number nobody knows is not a blank, which could be read as a 0: its property says a word for it
+  and why (`unknown`: „zu wenige“, „Unter 10 Klicks im Zeitraum“). The word stands in the value's
+  place in every layout and in the details, a real 0 is never replaced, a value on its way keeps its
+  placeholder, and a number that is simply empty still draws nothing. The word belongs to the page,
+  since only the page knows why. Everywhere else the value counts as the empty one it is: last in
+  both directions of a sort, among the empty ones in a filter and a group. The search finds a record
+  by the word, and assistive tech hears the word, then the reason. `decimals` is the most decimals a
+  number is written with: a column of rates far below one percent takes two („0,08 %“, not „0,1 %“),
+  and a share's change in points then has as many (#534).
   Every row's title, values and keys are cells of their own, so a column's name
   belongs to its cells; the column of the rows' menus is named „Aktionen“ for a screen reader.
   On a touch screen the header's keys are a finger high. The title takes 15rem (45% of a narrow

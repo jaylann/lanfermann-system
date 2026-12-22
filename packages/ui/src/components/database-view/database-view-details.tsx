@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { may } from "./abilities";
 import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { showsValue } from "./database-view-value";
-import { changeOf } from "./model";
+import { changeOf, unknownOf } from "./model";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
@@ -53,8 +53,8 @@ export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> &
  * Everything one record holds, each value changed where it stands, the empty ones too
  * („Termin hinzufügen“): what opens beside the view when a record is opened. Each label stands
  * after its property's symbol. A press on the title changes it (unless `can.rename` is off).
- * An empty read-only value is left out. Put it inside the `DatabaseView`, so it reads and writes
- * the same records.
+ * An empty read-only value is left out, unless its property says why it is missing (`unknown`).
+ * Put it inside the `DatabaseView`, so it reads and writes the same records.
  *
  * It brings no spacing of its own: what holds it gives it. Beside the view that is a
  * `StickyDetailPane padded` in a `DetailPaneLayout` with `onOpenChange`, which gives it the
@@ -67,9 +67,12 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;
   const titleLang = titleLangOf(item);
-  // An empty value nobody may set here says nothing.
+  // An empty value nobody may set here says nothing, unless the page says why it is missing.
   const drawn = properties.filter(
-    (property) => !property.readOnly || showsValue(property, item.values[property.id]),
+    (property) =>
+      !property.readOnly ||
+      showsValue(property, item.values[property.id]) ||
+      unknownOf(property, item) !== undefined,
   );
   return (
     <div
