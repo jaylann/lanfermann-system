@@ -50,6 +50,9 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { firstToCreate, may, mayCreate } from "./abilities";
+import { type ColumnFit, type FitColumn, listFit, tableFit, tableTrack } from "./column-fit";
+import { useHeldFit } from "./column-hold";
+import { columnRooms } from "./column-room";
 import {
   ColumnResize,
   ColumnSpan,
@@ -115,49 +118,32 @@ const KEY_STEPS: Record<string, KeyStep> = {
 };
 
 /**
- * Below these widths of the list a row shows fewer properties, so its title keeps room: the
- * first two stay down to 42rem, the first down to 18rem (a phone keeps one), none below.
+ * Where a cell leaves: the attributes the stylesheet's steps read
+ * (`database-columns.generated.css`). A table that scrolls sideways keeps every column.
  */
-const narrowHides = ["@max-2xs/list:hidden", "@max-md/list:hidden", "@max-2xl/list:hidden"];
-/**
- * A table's columns keep the width of a date, a figure or faces, so more of them leave, and
- * sooner: the fourth and fifth below 56rem, the sixth and later below 72rem. The table then
- * stays inside its box: it does not scroll sideways, which would take its header out of reach
- * of the page's scroll.
- */
-const tableHides = [
-  ...narrowHides,
-  "@max-4xl/list:hidden",
-  "@max-4xl/list:hidden",
-  "@max-6xl/list:hidden",
-];
-const hideAt = (index: number, table: boolean, scrolls = false) => {
-  // A table that scrolls sideways keeps every column.
-  if (scrolls) return "";
-  const steps = table ? tableHides : narrowHides;
-  return steps[Math.min(index, steps.length - 1)] ?? "";
-};
+const leaveAt = (step: ColumnFit["step"]) =>
+  step ? { "data-leaves-below": step.leaves } : undefined;
 
 /**
  * Where a row has quick keys, its last shown cell keeps their room (`--row-keys-room`, the keys
  * and their fade, `row-keys.css`), so they lie over that cell alone: a narrow last column (a
  * tick, a figure) widens rather than let them reach the column before, its rule or „Öffnen“.
  * Always, not under the pointer only, so nothing moves when they come. Which cell is last
- * follows the steps of `hideAt`: the last one, and one whose next cell leaves at a wider step.
+ * follows the steps: the last one, and one whose next cell leaves before it does
+ * (`data-last-below`, which the stylesheet's steps read as well).
  */
-const roomBelow: Record<string, string> = {
-  "@max-2xs/list:hidden": "@max-2xs/list:[--row-cell-room:var(--row-keys-room,0px)]",
-  "@max-md/list:hidden": "@max-md/list:[--row-cell-room:var(--row-keys-room,0px)]",
-  "@max-2xl/list:hidden": "@max-2xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
-  "@max-4xl/list:hidden": "@max-4xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
-  "@max-6xl/list:hidden": "@max-6xl/list:[--row-cell-room:var(--row-keys-room,0px)]",
-};
-const keysRoomAt = (index: number, count: number, table: boolean, scrolls = false) => {
-  if (index === count - 1) return "[--row-cell-room:var(--row-keys-room,0px)]";
-  if (scrolls) return "";
-  const next = hideAt(index + 1, table);
-  return next === hideAt(index, table) ? "" : (roomBelow[next] ?? "");
-};
+const keysRoom = "[--row-cell-room:var(--row-keys-room,0px)]";
+
+/**
+ * The most a value takes in a table that scrolls sideways, where a column of options is as wide
+ * as they are: 14rem with its cell, or the width that is set. None while a column is fitted to
+ * its widest value. Held on what the cell holds, not on the cell, whose rule stands at the
+ * column's end wherever that is.
+ */
+const valueMost = "*:max-w-(--row-value-most,none) group-data-fitting/view:*:max-w-none!";
+/** The same for a column's name, whose key has the cell's 16px of padding inside it. */
+const nameMost =
+  "*:max-w-[calc(var(--row-value-most,100vw)+1rem)] group-data-fitting/view:*:max-w-none!";
 
 /** Every part of the list lines up on the list's own columns: the title, each property, the key. */
 const subgrid = "col-span-full grid grid-cols-subgrid";
@@ -182,9 +168,10 @@ const tableCell = cn(
 
 /**
  * How a table stands in a box narrower than its columns (`DatabaseViewTable`'s `narrow`).
- * `hide`: columns leave, the last ones first. `scroll`: every column stays and the table scrolls
- * sideways inside its box; while it does, its header leaves with the page. `scroll-stuck`: the same, and the header keeps its place under the
- * page's bar (`useStuckHeaders`).
+ * `hide`: columns leave, the last ones first. `scroll`: every column stays, no narrower than its
+ * values need, and the table scrolls sideways inside its box; while it does, its header leaves
+ * with the page. `scroll-stuck`: the same, and the header keeps its place under the page's bar
+ * (`useStuckHeaders`).
  */
 export type DatabaseTableNarrow = "hide" | "scroll" | "scroll-stuck";
 
@@ -211,55 +198,26 @@ const pinnedInRow = [
 ].join(" ");
 
 /**
- * A table's title column: 15rem (or 45% of a narrow table), growing to 22rem where there is
- * room. The properties stand right after it, each as wide as its type asks, and what is left of
- * the width stays empty after the last column, as in Notion: a wide page does not pull the
- * columns apart.
- */
-const TABLE_TITLE = "minmax(min(15rem,45%),22rem)";
-
-/**
- * A table's column for a property: a date, a number, a tick or faces keep their whole width
- * (cut, they would say something else); texts, options and addresses take up to 14rem and the
- * cut where space runs out.
- */
-function tableColumn(property: DatabaseProperty): string {
-  switch (property.type) {
-    case "date":
-    case "number":
-    case "checkbox":
-    case "person":
-      return "max-content";
-    case "status":
-    case "select":
-    case "multiSelect":
-    case "text":
-    case "url":
-      return "fit-content(14rem)";
-    default: {
-      const never: never = property;
-      return never;
-    }
-  }
-}
-
-/**
  * A table's columns: the title's, each shown property's, and the rows' keys'. Each column's
  * track is a property of the table with its automatic track as the fallback, so a column
  * someone has set a width for (the view's `widths`) takes that, and a pull on a column's edge
- * can write one on every move (`database-view-column-resize.tsx`). A set width is the most a
- * column takes: the table still never grows wider than its box.
+ * can write one on every move (`database-view-column-resize.tsx`).
+ *
+ * A date, a number, a tick or faces keep their whole width (cut, they would say something
+ * else). Texts, options and addresses take up to 14rem and give way down to their least; a
+ * table that scrolls sideways has room for every option whole (`column-fit.ts`).
  */
 function tableStyle(
   shown: readonly DatabaseProperty[],
   widths: DatabaseViewConfig["widths"],
+  { title, scrolls, pins }: { title: string; scrolls: boolean; pins: boolean },
 ): CSSProperties {
   const columns: { id: string; type: DatabaseColumnType; automatic: string }[] = [
-    { id: "title", type: "title", automatic: TABLE_TITLE },
+    { id: "title", type: "title", automatic: title },
     ...shown.map((property) => ({
       id: property.id,
       type: property.type,
-      automatic: tableColumn(property),
+      automatic: tableTrack(property, scrolls),
     })),
   ];
   const set: Record<string, string> = {};
@@ -267,7 +225,7 @@ function tableStyle(
     const kept = widths?.[id];
     if (kept === undefined) return;
     const width = clampWidth(type, kept);
-    set[columnTrackVar(index)] = columnTrack(type, width);
+    set[columnTrackVar(index)] = columnTrack(type, width, { scrolls, pins });
     set[columnWidthVar(index)] = `${width}px`;
   });
   const tracks = columns.map(
@@ -275,6 +233,9 @@ function tableStyle(
   );
   return { ...set, gridTemplateColumns: `${tracks.join(" ")} auto` };
 }
+
+/** A shown property as its cells are drawn: how narrow they get, and where they leave. */
+type ShownColumn = ColumnFit & { property: DatabaseProperty };
 
 export type DatabaseViewListProps = { className?: string };
 
@@ -284,6 +245,10 @@ export type DatabaseViewListProps = { className?: string };
  * is chosen as a file is, opened with Enter or a double click (or „Öffnen“ under the pointer),
  * renamed with F2, and its values change where they stand. Alt and the arrows move it, also into
  * the group before or after. „Neu“ under a group writes a new record in place.
+ *
+ * The title keeps 12rem (40% of a narrow list). Properties that no longer fit beside it leave
+ * from the end, the same ones in every row; order `shown` by what matters most. The details
+ * hold them all.
  */
 export function DatabaseViewList({ className }: DatabaseViewListProps) {
   return <RecordRows className={className} />;
@@ -298,14 +263,19 @@ export type DatabaseViewTableProps = {
   defaultOpenHeader?: string;
   /**
    * What a table does in a box narrower than its columns. `hide` (the default) takes columns
-   * away from the end. `scroll` keeps them all and scrolls the table sideways inside its box,
-   * its header leaving with the page. `scroll-stuck` does the same and keeps the header under
+   * away from the end, before their options and texts get narrower than 6rem (8rem in a table
+   * of 72rem or more) and before a figure is cut. `scroll` keeps
+   * them all, each as wide as its values need (an option whole up to 14rem, a text at least
+   * 10rem; `minWidth` asks for more), and scrolls the table sideways inside its box, its header
+   * leaving with the page. `scroll-stuck` does the same and keeps the header under
    * the page's bar. A table that fits is the same in all three.
    */
   narrow?: DatabaseTableNarrow;
   /**
    * In a table that scrolls sideways, the title's column stays at the start while the others
-   * pass under it. Without it (the default) the title scrolls away with them.
+   * pass under it: for a wide table on a desktop, where the names have room to stand beside the
+   * columns looked at. Without it (the default) the title scrolls away with them, which leaves a
+   * phone's width to the values.
    */
   pinTitle?: boolean;
 };
@@ -373,8 +343,11 @@ function RecordRows({
     label,
     updateView,
     can,
+    look,
+    rowActions,
   } = state;
   const words = useRecordWords();
+  const { tag } = useLocale();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const grouped = sections.some((section) => section.group !== null);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
@@ -404,6 +377,37 @@ function RecordRows({
       ),
     [groups, limits, several],
   );
+  const points = words.changePoints;
+  const { chips } = look;
+  const roomOf = useMemo(() => columnRooms({ locale: tag, points, chips }), [tag, points, chips]);
+  const quickKeys = useMemo(
+    () => items.reduce((most, item) => Math.max(most, quickActions(rowActions(item)).length), 0),
+    [items, rowActions],
+  );
+  const widths = table ? view.widths : undefined;
+  const newFit = useMemo(() => {
+    const setFor = (id: string, type: DatabaseColumnType) => {
+      const px = widths?.[id];
+      return px === undefined ? undefined : clampWidth(type, px);
+    };
+    const all = shown.map((property): FitColumn => ({
+      property,
+      // From every record of the view, also those the search or a filter hides: columns that
+      // came and went with what is typed would be worse than one that leaves a little early.
+      room: roomOf(property, items),
+      set: setFor(property.id, property.type),
+      sorted: view.sort?.property === property.id,
+    }));
+    return table
+      ? tableFit(all, {
+          quickKeys,
+          scrolls,
+          title: setFor("title", "title"),
+          // The title's column is the first.
+          widthOf: (index) => columnWidthVar(index + 1),
+        })
+      : listFit(all, quickKeys);
+  }, [shown, roomOf, items, quickKeys, table, scrolls, widths, view.sort]);
   const box = useRef<HTMLDivElement>(null);
   // A table that scrolls sideways: the box says with `data-overflow` that its columns are wider
   // than it is, and only then scrolls, so a table that fits keeps the header that sticks to
@@ -412,6 +416,17 @@ function RecordRows({
   // An empty state stands in the table's place, and the table that follows it is another element.
   const empty = visible.length === 0 && draft === null;
   const drawn = !loading && !empty;
+  const layout = JSON.stringify([
+    scrolls,
+    widths?.["title"],
+    ...shown.map(({ id }) => [id, widths?.[id]]),
+  ]);
+  const { fit, onFocus } = useHeldFit(box, drawn, newFit, layout);
+  const columns = useMemo(
+    () =>
+      shown.map((property, index): ShownColumn => ({ vars: {}, ...fit.columns[index], property })),
+    [shown, fit],
+  );
   useScrollEdges(scrolls ? box : none, "x", drawn);
   useStuckHeaders(box, scrolls && narrow === "scroll-stuck", drawn);
   useHeadersOwnScroller(box, table, drawn);
@@ -543,6 +558,7 @@ function RecordRows({
       data-fade-edges={pins ? "end" : undefined}
       data-pin={pins ? "" : undefined}
       aria-label={label}
+      onFocusCapture={onFocus}
       {...selection.containerProps}
       className={cn(
         "group/view @container/list grid min-w-0 content-start",
@@ -556,10 +572,10 @@ function RecordRows({
       )}
       style={
         table
-          ? tableStyle(shown, view.widths)
+          ? tableStyle(shown, widths, { title: fit.title, scrolls, pins })
           : {
               // Not `repeat(0, auto)`, which is no template at all: ⋯ then fell to a line of its own.
-              gridTemplateColumns: `minmax(0,1fr) ${"auto ".repeat(shown.length)}auto`,
+              gridTemplateColumns: `${fit.title} ${"auto ".repeat(shown.length)}auto`,
             }
       }
     >
@@ -569,7 +585,7 @@ function RecordRows({
           section={section}
           places={bySection.get(section.key) ?? []}
           grouped={grouped}
-          shown={shown}
+          columns={columns}
           folded={folded.has(section.key)}
           onFold={() =>
             setFolded((old) => {
@@ -636,7 +652,7 @@ type ListGroupProps = {
   section: DatabaseSection;
   places: Place<Entry>[];
   grouped: boolean;
-  shown: readonly DatabaseProperty[];
+  columns: readonly ShownColumn[];
   folded: boolean;
   onFold: () => void;
   onHide: () => void;
@@ -661,7 +677,7 @@ function ListGroup({
   section,
   places,
   grouped,
-  shown,
+  columns,
   folded,
   onFold,
   onHide,
@@ -686,7 +702,7 @@ function ListGroup({
     <ListRow
       key={place.key}
       place={place}
-      shown={shown}
+      columns={columns}
       selection={selection}
       left={left}
       onMoveKey={onMoveKey}
@@ -803,7 +819,9 @@ function ListGroup({
       >
         {/* Clipped, not a scroller: a table's header still sticks to the page's scroll. */}
         <div inert={folded} className={cn(subgrid, "min-h-0 content-start overflow-clip")}>
-          {table && <TableHeader shown={shown} defaultOpen={defaultOpenHeader} scrolls={scrolls} />}
+          {table && (
+            <TableHeader columns={columns} defaultOpen={defaultOpenHeader} scrolls={scrolls} />
+          )}
           {rows}
           {more > 0 && (
             <div role="row" className={subgrid}>
@@ -856,7 +874,7 @@ function ListGroup({
 
 type ListRowProps = {
   place: Place<Entry>;
-  shown: readonly DatabaseProperty[];
+  columns: readonly ShownColumn[];
   selection: Selection;
   left: (key: string) => void;
   onMoveKey: (entry: Entry, step: KeyStep) => void;
@@ -869,7 +887,7 @@ type ListRowProps = {
  * its own, so a table's column header names the cells under it. The title and the properties
  * stand in one box, the row's body, which the quick keys lie over at its end (`row-keys.css`).
  */
-function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
+function ListRow({ place, columns, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
   const { editing, setEditing, commit, open, can, rowActions, look } =
     useDatabaseView("DatabaseViewList");
   const words = useRecordWords();
@@ -994,6 +1012,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
               <button
                 type="button"
                 data-slot="database-view-open"
+                data-last-below={keys ? columns[0]?.step?.leaves : undefined}
                 // For the pointer only: Enter on the row opens it. As a Tab stop it would show
                 // when the row has the focus and vanish as soon as Tab left the row for it,
                 // dropping the focus on the page.
@@ -1006,13 +1025,11 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
                   // and out of the way until then: the title has the whole cell.
                   "hidden group-hover/row:inline-flex group-focus-visible/row:inline-flex pointer-coarse:hidden!",
                   "hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-                  // Where the title's cell is the last before ⋯ (no property shown, or all hidden
-                  // below 18rem, as `narrowHides` hides the first), the quick keys lie over its
-                  // end: „Öffnen“ stands clear of them and their fade.
+                  // Where the title's cell is the last before ⋯ (no property shown, or the first
+                  // has left: `data-last-below`), the quick keys lie over its end: „Öffnen“
+                  // stands clear of them and their fade.
                   keys &&
-                    (shown.length === 0
-                      ? "me-(--row-keys-clear)"
-                      : !scrolls && "@max-2xs/list:me-(--row-keys-clear)"),
+                    (columns.length === 0 ? "me-(--row-keys-clear)" : "me-(--row-cell-room,0px)"),
                 )}
               >
                 <Icon icon={SidebarRight01Icon} size={12} />
@@ -1020,28 +1037,30 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
               </button>
             )}
           </div>
-          {shown.map((property, index) => (
+          {columns.map(({ property, step, vars }, index) => (
             <div
               key={property.id}
               role="gridcell"
               data-slot="database-view-cell"
+              {...leaveAt(step)}
+              data-last-below={keys ? step?.last : undefined}
+              style={vars as CSSProperties}
               className={cn(
                 // At least its `--row-cell-min` and its `--row-cell-room`, else nothing.
                 "flex min-w-[max(var(--row-cell-min,0px),var(--row-cell-room,0px))] items-center",
                 table ? tableCell : "max-w-56 ps-4",
-                // In a narrow table (a phone's, two columns at most) a column that takes the cut
-                // keeps 6rem, so a short chip stays whole beside a title that would take it all.
+                // Where columns leave, the ones that stay keep a least of their own, a wider one
+                // from 72rem on (`tableFit`): a chip is a word beside any title.
                 table &&
-                  tableColumn(property) !== "max-content" &&
-                  // One that scrolls sideways has the room: 10rem, a state's chip whole.
-                  (scrolls
-                    ? "@max-4xl/list:[--row-cell-min:10rem]"
-                    : "@max-2xl/list:[--row-cell-min:6rem]"),
-                keys && keysRoomAt(index, shown.length, table, scrolls),
-                // A list puts a figure at its column's end; a table starts every value at the left,
-                // as its column's name does (Notion's).
-                !table && property.type === "number" && "justify-end",
-                hideAt(index, table, scrolls),
+                  !scrolls &&
+                  "[--row-cell-min:var(--row-cell-narrow,0px)] @6xl/list:[--row-cell-min:var(--row-cell-wide,0px)]",
+                scrolls && valueMost,
+                keys && index === columns.length - 1 && keysRoom,
+                // A list puts a figure at its column's end, also one whose change has no room; a
+                // table starts every value at the left, as its column's name does (Notion's).
+                !table &&
+                  property.type === "number" &&
+                  "justify-end [&_[data-slot=database-view-value]]:justify-end",
               )}
             >
               <PropertyEditor
@@ -1109,7 +1128,7 @@ function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: L
 }
 
 type TableHeaderProps = {
-  shown: readonly DatabaseProperty[];
+  columns: readonly ShownColumn[];
   /** The column whose menu stands open from the start. */
   defaultOpen?: string;
   /** The table scrolls sideways when narrow: no column leaves. */
@@ -1121,7 +1140,7 @@ type TableHeaderProps = {
  * the rows' own columns, between two rules. It stays at the top of what scrolls while its rows
  * pass under it; in a grouped table it leaves with its group.
  */
-function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
+function TableHeader({ columns, defaultOpen, scrolls }: TableHeaderProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
   const words = useRecordWords();
   const row = useRef<HTMLDivElement>(null);
@@ -1168,8 +1187,9 @@ function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
         icon={titleIcon}
         defaultOpen={defaultOpen === "title"}
         className={scrolls ? pinned : undefined}
+        scrolls={scrolls}
       />
-      {shown.map((property, index) => (
+      {columns.map(({ property, step, vars }, index) => (
         <HeaderCell
           key={property.id}
           id={property.id}
@@ -1185,7 +1205,9 @@ function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
             refocus.current = index + 1;
             updateView({ shown: hideProperty(properties, view, property.id) });
           }}
-          className={hideAt(index, true, scrolls)}
+          step={step}
+          vars={vars}
+          scrolls={scrolls}
         />
       ))}
       {/* Over the rows' menu keys, in the last column as theirs: named for a screen reader,
@@ -1211,6 +1233,11 @@ type HeaderCellProps = {
   onHide?: () => void;
   /** A number's change, where its column shows one: the menu then sorts by it as well. */
   change?: DatabaseNumberChange;
+  /** Where the column leaves; none for the title and in a table that scrolls sideways. */
+  step?: ColumnFit["step"];
+  /** The custom properties of the column's cells. */
+  vars?: ShownColumn["vars"];
+  scrolls: boolean;
   className?: string;
 };
 
@@ -1231,29 +1258,42 @@ function HeaderCell({
   defaultOpen,
   onHide,
   change,
+  step,
+  vars,
+  scrolls,
   className,
 }: HeaderCellProps) {
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
   const title = onHide === undefined;
+  const least = scrolls
+    ? `var(${columnWidthVar(index)}, 0px)`
+    : view.widths?.[id] === undefined
+      ? undefined
+      : minColumnWidth(type);
   const direction = view.sort?.property === id ? view.sort.direction : null;
   const sorted: HeaderSort | null =
     direction === null ? null : view.sort?.by === "change" ? `change-${direction}` : direction;
   return (
     <div
       role="columnheader"
+      {...leaveAt(step)}
       // Named by its column alone: the edge inside it has a name of its own, which is not the
       // column's.
       aria-label={label}
       aria-sort={direction === null ? undefined : direction === "asc" ? "ascending" : "descending"}
       // One cell that holds the key and, under it, what asks for a set width (`ColumnSpan`).
-      className={cn("relative grid min-w-0 grid-cols-[minmax(0,1fr)]", tableRule, className)}
-      // A property's column with a width keeps its type's least where the table runs out of
-      // room. The title's least is its track's own (45% of a narrow table).
-      style={
-        title || view.widths?.[id] === undefined ? undefined : { minWidth: minColumnWidth(type) }
-      }
+      className={cn(
+        "relative grid min-w-0 grid-cols-[minmax(0,1fr)]",
+        tableRule,
+        scrolls && nameMost,
+        className,
+      )}
+      // A property's column with a width is held to it by its header: to the width itself in a
+      // table that scrolls sideways, else to its type's least, where the table runs out of room.
+      // The title's least is its track's own (45% of a narrow table).
+      style={{ ...vars, ...(title ? undefined : { minWidth: least }) }}
     >
       <Menu {...nonModal} defaultOpen={defaultOpen}>
         <MenuTrigger

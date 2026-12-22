@@ -60,7 +60,11 @@ import type {
 
 /** The props of a `DatabaseView` that holds one database: its columns, records and views. */
 type OneDatabase = {
-  /** The columns every record has. */
+  /**
+   * The columns every record has. Keep the array (a constant, or `useMemo`): how wide the values
+   * of a property are is worked out once for each record, and again for all of them where the
+   * property is a new object.
+   */
   properties: readonly DatabaseProperty[];
   /** The records, where the page keeps them (with `onItemsChange`). */
   items?: readonly DatabaseItem[];
@@ -234,7 +238,8 @@ type DatabaseViewCommonProps = Omit<
    * single letters on a focused row. One or two, the most frequent: an inbox's
    * „Als gelesen markieren“ and „Archivieren“. With several records chosen, a menu or a letter
    * offers the actions of the record it is on and hands each the ids of all that are chosen
-   * (`DatabaseRowAction.onAction`).
+   * (`DatabaseRowAction.onAction`). It is asked for every record of the view, not only the ones
+   * drawn (the last column keeps the keys' room): keep it quick.
    */
   rowActions?: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /**

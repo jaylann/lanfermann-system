@@ -41,6 +41,7 @@ bun run storybook                  # the workshop, http://127.0.0.1:6006
 | `bun run dev`                     | Library in watch mode + docs dev server                      |
 | `bun run build`                   | Build library, then docs                                     |
 | `bun run gen:motion`              | Regenerate the spring CSS from `src/motion/springs.ts`       |
+| `bun run gen:database-columns`    | Regenerate the widths a database view's columns leave at     |
 | `bun run lint` / `lint:fix`       | ESLint over the whole workspace                              |
 | `bun run format` / `format:check` | Prettier                                                     |
 | `bun run typecheck`               | `tsc --noEmit` in every workspace                            |

@@ -100,6 +100,14 @@ type PropertyBase = {
    * the details leave it out while it is empty.
    */
   readOnly?: boolean;
+  /**
+   * The least its column takes in a table, in px, where its values need more than their type
+   * keeps by itself: a note that must be read, not guessed. It only raises that least. In a
+   * table whose columns leave (`narrow="hide"`) it counts too: this column and the ones after it
+   * leave sooner rather than get narrower. A width a reader sets (`widths`) goes before it. The
+   * other layouts, a list as well, do not read it.
+   */
+  minWidth?: number;
 };
 
 /** A property whose values are options: one (`status`, `select`) or several (`multiSelect`). */
@@ -411,9 +419,10 @@ export type DatabaseViewConfig = {
    * The widths of a table's columns someone has set, in px, by property id (`title` for the
    * title's column). A column without one keeps its automatic width. Written when a column's
    * edge is let go, so a page that keeps its views (`onViewsChange`) keeps the widths with them.
-   * A width is the most its column takes: where the table has less room the column is narrower
-   * (unless `narrow` lets the table scroll sideways). Read only by the `table` layout; a width below its
-   * type's minimum or above the maximum is drawn at that bound.
+   * A width is the most its column takes: where the table has less room the column is narrower.
+   * A table that scrolls sideways (`narrow`) takes it as it is, the title's up to 45% of a narrow
+   * table. Read only by the `table` layout; a width below its type's minimum or above the
+   * maximum is drawn at that bound.
    */
   widths?: Readonly<Record<string, number>>;
   /**
