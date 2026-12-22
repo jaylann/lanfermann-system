@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
@@ -21,9 +21,8 @@ import {
   manyPages,
   PAGE_ITEMS,
   PAGE_PROPERTIES,
-  PAGE_PROPERTIES_LONG,
-  PAGE_PROPERTIES_WITHOUT,
   PAGE_VIEWS,
+  pagePropertiesSaying,
 } from "./story-unknown";
 import type { DatabaseItem, DatabaseProperty, DatabaseSort, DatabaseViewConfig } from "./types";
 
@@ -52,6 +51,11 @@ type DemoProps = {
   onSaved?: (items: DatabaseItem[]) => void;
 };
 
+/** Someone else at work: a record changes with no hand on this page. */
+const elsewhere = new EventTarget();
+const changeElsewhere = (id: string, values: DatabaseItem["values"]) =>
+  elsewhere.dispatchEvent(new CustomEvent("change", { detail: { id, values } }));
+
 function Demo({
   properties = PAGE_PROPERTIES,
   items: initial = PAGE_ITEMS,
@@ -63,6 +67,19 @@ function Demo({
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [details, setDetails] = useState<string | null>(initialDetails ?? null);
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const { id, values } = event.detail as Pick<DatabaseItem, "id" | "values">;
+      setItems((old) =>
+        old.map((item) =>
+          item.id === id ? { ...item, values: { ...item.values, ...values } } : item,
+        ),
+      );
+    };
+    elsewhere.addEventListener("change", onChange);
+    return () => elsewhere.removeEventListener("change", onChange);
+  }, []);
   const content = <DatabaseViewContent tableNarrow={narrow} />;
   return (
     <DatabaseView
@@ -169,11 +186,13 @@ export const Details: Story = {
   render: () => <Demo details="team" />,
 };
 
+const LONG = pagePropertiesSaying("nicht auswertbar");
+
 /** A word longer than a figure, in columns as narrow as they can be pulled: its sheet says it. */
 export const LongWord: Story = {
   render: () => (
     <Demo
-      properties={PAGE_PROPERTIES_LONG}
+      properties={LONG}
       views={[
         {
           id: "t",
@@ -197,11 +216,47 @@ export const Phone: Story = {
   ),
 };
 
+/** Beside its name this word has no room on a card, but a row of its own holds it. */
+const BELOW = "nicht auswertbar im gewählten Zeitraum";
+/** No row of a card holds this one. */
+const WIDER_THAN_A_CARD = "im gewählten Zeitraum leider nicht auswertbar";
+const LONGER = pagePropertiesSaying(BELOW).map((property): DatabaseProperty => {
+  if (property.id === "einblendungen")
+    return { ...property, label: "Einblendungen in der Bildersuche" };
+  if (property.id !== "anfragen" || property.type !== "number") return property;
+  return {
+    ...property,
+    unknown: (item) => {
+      const said = property.unknown?.(item);
+      return said ? { ...said, word: WIDER_THAN_A_CARD } : null;
+    },
+  };
+});
+
+/**
+ * On a card the names keep their room and a long word goes below them. One that is wider than the
+ * card is cut, and its hint says it in full.
+ */
+export const LongWordBoard: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 1290, height: 860 },
+      target: cardLine("schnitt"),
+    },
+  },
+  render: () => <Demo properties={LONGER} view="tafel" />,
+};
+
 /** Figures people fill in themselves: the word stands on the key that changes the value. */
 const EDITED: DatabaseProperty[] = PAGE_PROPERTIES.map((property) => ({
   ...property,
   readOnly: false,
 }));
+
+/** The same where no word stands for what is missing. */
+const EDITED_WITHOUT: DatabaseProperty[] = EDITED.map((property) =>
+  property.type === "number" ? { ...property, unknown: undefined } : property,
+);
 
 export const Editable: Story = {
   render: () => <Demo properties={EDITED} details="boden" />,
@@ -218,25 +273,12 @@ export const EditableBoard: Story = {
   render: () => <Demo properties={EDITED} view="tafel" />,
 };
 
-type ManyArgs = { words: boolean };
-
-/**
- * A large site: 2,000 pages with 14 figures each, about a third of them unknown. `words: false`
- * leaves the words out, to measure what they cost.
- */
-export const TwoThousand: StoryObj<ManyArgs> = {
-  args: { words: true },
+/** A large site: 2,000 pages with 14 figures each, about a third of them unknown. */
+export const TwoThousand: Story = {
   parameters: { visual: { viewport: { width: 1290, height: 900 } } },
-  render: function Many({ words }) {
+  render: function Many() {
     const items = useMemo(() => manyPages(2000), []);
-    return (
-      <Demo
-        properties={words ? PAGE_PROPERTIES : PAGE_PROPERTIES_WITHOUT}
-        items={items}
-        view="alle"
-        narrow="scroll"
-      />
-    );
+    return <Demo items={items} view="alle" narrow="scroll" />;
   },
 };
 
@@ -502,6 +544,59 @@ export const HintOfACutWord: Story = {
   },
 };
 
+/** A long word on a card, as a test: every name can be read, and the word here or in the hint. */
+export const HintOfALongWordOnACard: Story = {
+  ...LongWordBoard,
+  play: async ({ canvasElement, step, userEvent }) => {
+    const cut = (element: Element) => element.scrollWidth > element.clientWidth;
+    const namesOf = (line: Element) => [
+      ...line.querySelectorAll('[data-slot="database-view-unknown-name"]'),
+    ];
+    await step("the names keep their room, the word is below them", async () => {
+      const lines = ["schnitt", "boden", "giessen", "team"].flatMap((id) =>
+        linesIn(canvasElement, id),
+      );
+      await expect(lines).toHaveLength(6);
+      for (const line of lines) {
+        const names = namesOf(line);
+        await expect(names.length).toBeGreaterThan(0);
+        await expect(names.filter(cut)).toEqual([]);
+        const [said] = line.querySelectorAll('[data-slot="database-view-unknown"]');
+        await expect(said?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          Math.max(...names.map((name) => name.getBoundingClientRect().bottom)),
+        );
+        await expect(said && cut(said)).toBe(said?.textContent === WIDER_THAN_A_CARD);
+        const card = line.closest("[data-selection-item]");
+        await expect(card && cut(card)).toBe(false);
+      }
+    });
+    await step("the names share a row while they fit on one", async () => {
+      const tops = namesOf(lineIn(canvasElement, "schnitt")).map(
+        (name) => name.getBoundingClientRect().top,
+      );
+      await expect(tops).toHaveLength(2);
+      await expect(tops[1]).toBe(tops[0]);
+    });
+    await step("by the pointer: over its reason only where it is cut", async () => {
+      await userEvent.hover(lineIn(canvasElement, "schnitt"));
+      await sheetSays(FEW);
+      await expect(parts()).toEqual([[null, FEW]]);
+      await userEvent.hover(lineIn(canvasElement, "team", 1));
+      await sheetSays(NOT_MEASURED);
+      await expect(parts()).toEqual([[WIDER_THAN_A_CARD, NOT_MEASURED]]);
+    });
+    await step("by the keys: after the name, where it is cut", async () => {
+      recordIn(canvasElement, "boden").focus();
+      await userEvent.keyboard("{ArrowDown}");
+      await sheetSays(NO_ANSWER);
+      await expect(parts()).toEqual([
+        ["Klicks, Klickrate, Position, Einblendungen in der Bildersuche", NO_ANSWER],
+        [`Anfragen: ${WIDER_THAN_A_CARD}`, NOT_MEASURED],
+      ]);
+    });
+  },
+};
+
 /**
  * On a card, as a test: a line for each word and reason, with one hint for the whole line; the
  * word never stands alone on a line of its own.
@@ -631,5 +726,205 @@ export const ReasonsInDetails: Story = {
       ["Anfragequote", NOT_MEASURED],
       ["Besuche", NOT_MEASURED],
     ]);
+  },
+};
+
+/** Two frames: what a change of the records does to the focus has happened. */
+const settled = () =>
+  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+/** A board under a field of the page's own, with room below to press on nothing and to scroll. */
+const OnAPage = ({ properties }: { properties: DatabaseProperty[] }) => (
+  <div>
+    <input aria-label="Notiz" className="mb-4 rounded-sm border border-line px-2" />
+    <Demo properties={properties} view="tafel" />
+    <div data-testid="nothing" className="h-[200vh]" />
+  </div>
+);
+
+/** Who has left a card is not brought back to it when its record changes. */
+const leftAlone: Story["play"] = async ({ canvas, canvasElement, step, userEvent }) => {
+  const page = within(canvasElement.ownerDocument.body);
+  const clicks = () =>
+    within(recordIn(canvasElement, "schnitt")).getByRole("button", { name: /^Klicks: / });
+  const stays = async (klicks: number) => {
+    window.scrollTo(0, 600);
+    const at = window.scrollY;
+    await expect(at).toBeGreaterThan(300);
+    changeElsewhere("schnitt", { klicks });
+    await waitFor(() => expect(clicks()).toHaveAccessibleName(`Klicks: ${klicks}`));
+    await settled();
+    await expect(document.body).toHaveFocus();
+    await expect(window.scrollY).toBe(at);
+    window.scrollTo(0, 0);
+  };
+  await step("by the mouse: a value, Escape, a field elsewhere, then nothing", async () => {
+    await userEvent.click(clicks());
+    await page.findByRole("textbox", { name: "Klicks" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(clicks()).toHaveFocus());
+    await userEvent.click(canvas.getByRole("textbox", { name: "Notiz" }));
+    await userEvent.click(canvas.getByTestId("nothing"));
+    await stays(8);
+  });
+  await step("by the keys: on to another part of the page, which lets the focus go", async () => {
+    clicks().focus();
+    canvas.getByRole("textbox", { name: "Notiz" }).focus();
+    canvas.getByRole("textbox", { name: "Notiz" }).blur();
+    await stays(9);
+  });
+  await step("an open field left for one elsewhere", async () => {
+    await userEvent.click(clicks());
+    await page.findByRole("textbox", { name: "Klicks" });
+    await userEvent.click(canvas.getByRole("textbox", { name: "Notiz" }));
+    await waitFor(() => expect(page.queryByRole("textbox", { name: "Klicks" })).toBeNull());
+    canvas.getByRole("textbox", { name: "Notiz" }).blur();
+    await stays(10);
+  });
+};
+
+/** The focus is the reader's, as a test: a record that changes does not take it to its card. */
+export const FocusLeftAlone: Story = {
+  render: () => <OnAPage properties={EDITED} />,
+  play: leftAlone,
+};
+
+/** The same on a board that has a word for nothing, where a value taken away leaves no key. */
+export const FocusLeftAloneWithoutWords: Story = {
+  render: () => <OnAPage properties={EDITED_WITHOUT} />,
+  play: async (context) => {
+    await leftAlone(context);
+    const { canvasElement, step, userEvent } = context;
+    const card = within(recordIn(canvasElement, "schnitt"));
+    await step("a value taken away, and filled in later by someone else", async () => {
+      await userEvent.click(card.getByRole("button", { name: /^Klicks: / }));
+      const field = await within(document.body).findByRole("textbox", { name: "Klicks" });
+      await userEvent.clear(field);
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(card.queryByRole("button", { name: /^Klicks: / })).toBeNull());
+      await waitFor(() => expect(document.body).toHaveFocus());
+      changeElsewhere("schnitt", { klicks: 11 });
+      await waitFor(() => expect(card.getByRole("button", { name: "Klicks: 11" })).toBeVisible());
+      await settled();
+      await expect(document.body).toHaveFocus();
+    });
+  },
+};
+
+/** One name of a card's line changes while another is at work, as a test. */
+export const LineChangesUnderAField: Story = {
+  render: () => <Demo properties={EDITED} view="tafel" />,
+  play: async ({ canvasElement, step, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const card = within(recordIn(canvasElement, "schnitt"));
+    const field = (name: string) => page.queryByRole("textbox", { name });
+    await step("the first name's value arrives: the second's field and its text stay", async () => {
+      const key = card.getByRole("button", { name: "Anfragequote" });
+      await userEvent.click(key);
+      await userEvent.type(await page.findByRole("textbox", { name: "Anfragequote" }), "0,08");
+      changeElsewhere("schnitt", { klickrate: 0.05 });
+      await waitFor(() =>
+        expect(card.getByRole("button", { name: /^Klickrate: 5\s%/ })).toBeVisible(),
+      );
+      await settled();
+      await expect(key).toBeInTheDocument();
+      await expect(field("Anfragequote")).toHaveValue("0,08");
+      await expect(field("Anfragequote")).toHaveFocus();
+    });
+    await step("its own value arrives: the field closes, the focus is on the value", async () => {
+      changeElsewhere("schnitt", { anfragequote: 0.02 });
+      const key = await card.findByRole("button", { name: /^Anfragequote: 2\s%$/ });
+      await waitFor(() => expect(field("Anfragequote")).toBeNull());
+      await waitFor(() => expect(key).toHaveFocus());
+      await expect(linesIn(canvasElement, "schnitt")).toEqual([]);
+    });
+    await step("the first filled in, and straight on to the second", async () => {
+      changeElsewhere("schnitt", { klickrate: null, anfragequote: null });
+      const second = await card.findByRole("button", { name: "Anfragequote" });
+      await userEvent.click(card.getByRole("button", { name: "Klickrate" }));
+      await userEvent.type(await page.findByRole("textbox", { name: "Klickrate" }), "0,08 %");
+      await userEvent.click(second);
+      await waitFor(() =>
+        expect(card.getByRole("button", { name: /^Klickrate: 0,08\s%/ })).toBeVisible(),
+      );
+      // The key that was pressed is still the one on the page, so the press counts.
+      await expect(second).toBeInTheDocument();
+      await waitFor(() => expect(field("Anfragequote")).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(field("Anfragequote")).toBeNull());
+    });
+  },
+};
+
+/** The last sheet's value is filled in: the next record's hint still opens, as a test. */
+export const HintAfterAFilledValue: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement, userEvent }) => {
+    recordIn(canvasElement, "schnitt").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(recordIn(canvasElement, "boden")).toHaveFocus();
+    await sheetSays(FEW);
+    changeElsewhere("boden", { anfragequote: 0.01 });
+    await sheetGone();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(recordIn(canvasElement, "giessen")).toHaveFocus();
+    await sheetSays(NO_ANSWER);
+  },
+};
+
+/** On an editable card the keyboard's sheet says each name once, as on any other, as a test. */
+export const HintOnAnEditableCard: Story = {
+  ...EditableBoard,
+  play: async ({ canvasElement, userEvent }) => {
+    recordIn(canvasElement, "boden").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(recordIn(canvasElement, "giessen")).toHaveFocus();
+    await sheetSays(NO_ANSWER);
+    await expect(parts()).toEqual([
+      ["Klicks, Klickrate, Position, Einblendungen", NO_ANSWER],
+      ["Anfragen", NOT_MEASURED],
+    ]);
+    await waitFor(() =>
+      expect(said(canvasElement)).toBe(
+        `Klicks, Klickrate, Position, Einblendungen: ${NO_ANSWER}. Anfragen: ${NOT_MEASURED}`,
+      ),
+    );
+  },
+};
+
+/** What a browser reports of the mouse at a place: also when the page moved and the mouse did not. */
+const mouseAt = (over: Element, clientX: number, clientY: number) => {
+  for (const type of ["pointerover", "pointermove"]) {
+    over.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerType: "mouse", clientX, clientY }),
+    );
+  }
+};
+
+/** Rows that scroll under a still mouse take nothing from the keyboard, as a test. */
+export const StillMouse: Story = {
+  render: () => <Demo />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    const under = wordIn(canvasElement, "schnitt", "klickrate");
+    const next = wordIn(canvasElement, "team", "anfragequote");
+    mouseAt(canvas.getByRole("columnheader", { name: "Titel" }), 200, 200);
+    await step("while the focus rests", async () => {
+      recordIn(canvasElement, "boden").focus();
+      await userEvent.keyboard("{ArrowDown}");
+      mouseAt(under, 200, 200);
+      await sheetSays(NO_ANSWER);
+    });
+    await step("while the record's sheet is open", async () => {
+      mouseAt(next, 200, 200);
+      await rested();
+      mouseAt(canvas.getByRole("columnheader", { name: "Titel" }), 200, 200);
+      await rested();
+      await expect(sheet()).toHaveTextContent(NO_ANSWER);
+    });
+    await step("a mouse that moves and rests on a value has its own again", async () => {
+      mouseAt(under, 204, 201);
+      await sheetSays(FEW);
+      await expect(parts()).toEqual([[null, FEW]]);
+    });
   },
 };

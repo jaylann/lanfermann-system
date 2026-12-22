@@ -32,6 +32,7 @@ import { useLocale } from "@/locale/locale";
 
 import { may, mayCreate } from "./abilities";
 import { useBoardDrag } from "./board/use-board-drag";
+import { textRoom } from "./column-room";
 import {
   itemOfPlace,
   movesBetweenGroups,
@@ -69,6 +70,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import type { DatabaseItem, DatabaseProperty } from "./types";
+import { hintIds } from "./value-details";
 
 /** How many cards a column shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -102,12 +104,23 @@ export function cardAcross(
   return beyond[0]?.id ?? null;
 }
 
+/** Up to this width, in px, a word such as „k. A.“ would look lost on a row of its own. */
+const SHORT_WORD = 96;
+
 /**
  * The values of a card that nobody knows, a line for each word and reason: „Klicks, Klickrate:
  * k. A.“. A card names no other value, but these would say nothing without their names, and a line
  * for each would be the first thing read on it. The line is one value to the view's hints
  * (`useValueDetails`), so its reason opens once. A name whose value can be changed is the key that
  * changes it.
+ *
+ * The names come first in the room there is, as nothing else on the card says them: a word that
+ * does not fit beside them goes below them, and is cut only where the card itself is narrower.
+ *
+ * A name's open field outlives what happens to the others of its line, which is why the line is
+ * known by its word and reason and not by whose value comes first. When the field's own value
+ * arrives from elsewhere the field closes, with what was typed: its key now stands on the value, in
+ * a line of its own.
  */
 function UnknownValues({
   item,
@@ -119,47 +132,62 @@ function UnknownValues({
   interactive: boolean;
 }) {
   const id = useId();
-  return groups.map(({ unknown, properties }, index) => (
-    <div
-      key={properties[0]?.id}
-      data-slot="database-view-unknown-line"
-      data-value-details=""
-      className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] min-w-0 flex-wrap items-center gap-x-1 rounded-sm px-1 text-sm text-fg-muted transition-[background-color] spring-snap data-showing:bg-hover"
-    >
-      {properties.map((property, at) => {
-        const last = at === properties.length - 1;
-        return (
-          // Each name stays with what follows it, so neither a comma nor the word, nor a part of
-          // it, stands alone at the start of the next line.
-          <span key={property.id} className="inline-flex max-w-full min-w-0 items-center">
-            {interactive ? (
-              <PropertyEditor
-                item={item}
-                property={property}
-                place="card"
-                wordId={`${id}-${index}`}
-              />
-            ) : (
-              <span className="truncate">{property.label}</span>
-            )}
-            <span className="shrink-0">{last ? ":\u00a0" : ", "}</span>
-            {last && (
-              <span id={`${id}-${index}`} className="inline-flex max-w-full shrink-0">
-                <UnknownWord>{unknown.word}</UnknownWord>
-                <span className="sr-only">{`, ${unknown.reason}`}</span>
+  return groups.map(({ unknown, properties }, index) => {
+    const short = textRoom(unknown.word) <= SHORT_WORD;
+    const word = (
+      <span id={`${id}-${index}`} className="inline-flex max-w-full min-w-0">
+        <UnknownWord unknown={unknown} />
+      </span>
+    );
+    return (
+      <div
+        key={JSON.stringify([unknown.word, unknown.reason])}
+        data-slot="database-view-unknown-line"
+        data-value-details={hintIds(properties)}
+        className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] min-w-0 flex-wrap items-center gap-x-1 rounded-sm px-1 text-sm text-fg-muted transition-[background-color] spring-snap data-showing:bg-hover"
+      >
+        {properties.map((property, at) => {
+          const last = at === properties.length - 1;
+          return (
+            // Each name keeps its comma, and the last one a short word too, so that neither stands
+            // at the start of a row unless the name alone fills the card.
+            <span
+              key={property.id}
+              className="inline-flex max-w-full min-w-0 flex-wrap items-center"
+            >
+              <span className="inline-flex max-w-full min-w-0 items-center">
+                {interactive ? (
+                  <PropertyEditor
+                    item={item}
+                    property={property}
+                    place="card"
+                    wordId={`${id}-${index}`}
+                  />
+                ) : (
+                  <span data-slot="database-view-unknown-name" className="truncate">
+                    {property.label}
+                  </span>
+                )}
+                <span className="shrink-0">{!last ? ", " : short ? ":\u00a0" : ": "}</span>
               </span>
-            )}
-          </span>
-        );
-      })}
-    </div>
-  ));
+              {last && short && word}
+            </span>
+          );
+        })}
+        {!short && word}
+      </div>
+    );
+  });
 }
 
 /**
  * Keeps the focus on a value's key while the value moves on its card: one that is filled in leaves
  * the line of the unknown ones for a line of its own, and its key is another element there. The
  * props go on the box that holds the keys.
+ *
+ * Only for a key, or the field it has opened, that goes from the page with the focus on it: React
+ * reports no blur then. Every blur that is heard means that the reader has gone elsewhere, and
+ * nothing brings them back.
  */
 function useKeyKept() {
   const ref = useRef<HTMLDivElement>(null);
@@ -169,16 +197,22 @@ function useKeyKept() {
     // An element that goes with the focus on it leaves the focus on the page.
     if (held.current === null || document.activeElement !== document.body) return;
     const key = `[data-property="${CSS.escape(held.current)}"]`;
-    ref.current?.querySelector<HTMLElement>(key)?.focus();
+    // Once: a value that was taken away has no key, and one it gets later is nobody's to focus.
+    held.current = null;
+    ref.current?.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
   });
   return {
     ref,
     onFocus: ({ target }: FocusEvent) => {
-      const id = target instanceof HTMLElement ? target.dataset.property : undefined;
-      if (id !== undefined) held.current = id;
+      const box = ref.current;
+      // What a key has opened is drawn elsewhere on the page, but its events arrive here too.
+      const key = box?.contains(target)
+        ? target
+        : box?.querySelector('[data-property][aria-expanded="true"]');
+      held.current = key instanceof HTMLElement ? (key.dataset.property ?? null) : null;
     },
-    onBlur: ({ relatedTarget }: FocusEvent) => {
-      if (relatedTarget === null) held.current = null;
+    onBlur: () => {
+      held.current = null;
     },
   };
 }

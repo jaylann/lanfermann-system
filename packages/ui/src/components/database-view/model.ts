@@ -356,9 +356,10 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
         for (const id of valuesOf(value)) words.push(personById(property, id)?.name ?? "");
         break;
       default:
-        words.push(unknownOf(property, item)?.word ?? "");
         break;
     }
+    // Whatever the type: a word that is seen is found.
+    words.push(unknownOf(property, item)?.word ?? "");
   }
   return folded(words.join("\n"));
 }

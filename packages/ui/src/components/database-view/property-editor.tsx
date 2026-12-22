@@ -219,7 +219,7 @@ export function PropertyEditor({
   const name = <span className="sr-only">{`${property.label}: `}</span>;
 
   const label = (
-    <span data-property={property.id} className="truncate text-fg-muted">
+    <span data-slot="database-view-unknown-name" className="truncate text-fg-muted">
       {property.label}
     </span>
   );

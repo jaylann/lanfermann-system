@@ -76,22 +76,16 @@ export const FIGURES: DatabaseNumberProperty[] = [
 
 export const PAGE_PROPERTIES: DatabaseProperty[] = [AREA, ...FIGURES];
 
-/** The same with a word as long as one gets, for figures that cannot be worked out. */
-export const PAGE_PROPERTIES_LONG: DatabaseProperty[] = [
+/** The same with another word for every figure that is unknown, for one longer than it should be. */
+export const pagePropertiesSaying = (word: string): DatabaseProperty[] => [
   AREA,
   ...FIGURES.map((property): DatabaseNumberProperty => ({
     ...property,
     unknown: (item) => {
       const said = property.unknown?.(item);
-      return said ? { ...said, word: "nicht auswertbar" } : null;
+      return said ? { ...said, word } : null;
     },
   })),
-];
-
-/** The same without a word for what is missing: every such cell is empty. */
-export const PAGE_PROPERTIES_WITHOUT: DatabaseProperty[] = [
-  AREA,
-  ...FIGURES.map((property) => ({ ...property, unknown: undefined })),
 ];
 
 /** A figure of a page: a number, why it is unknown, or `null` where there is simply none. */
@@ -163,18 +157,15 @@ const MOST = [900, 0.02, 80, 0.01, 12, 90_000, 2400, 0.9, 400, 4800, 0.004, 4200
 /** A page's position is a mean from 1 on, never 0; the other large figures are counts. */
 const POSITION = FIGURES.findIndex(({ id }) => id === "position");
 
-/**
- * As many pages as a large site has: about a third of their figures unknown, or the share given,
- * and a tenth 0.
- */
-export const manyPages = (count: number, unknown = 0.32): DatabaseItem[] =>
+/** As many pages as a large site has: about a third of their figures unknown, and a tenth 0. */
+export const manyPages = (count: number): DatabaseItem[] =>
   Array.from({ length: count }, (_, row) => {
     const cells = MOST.map((most, column): Cell => {
       const draw = chance(row * 31 + column * 7 + 1);
-      if (draw < unknown * 0.625) return "wenige";
-      if (draw < unknown) return "ohne";
-      if (draw < unknown + 0.1 && column !== POSITION) return 0;
-      if (draw < unknown + 0.15) return null;
+      if (draw < 0.2) return "wenige";
+      if (draw < 0.32) return "ohne";
+      if (draw < 0.42 && column !== POSITION) return 0;
+      if (draw < 0.47) return null;
       const value = chance(row * 17 + column * 13 + 5) * most;
       return most <= 1 ? value : column === POSITION ? Math.max(1, value) : Math.round(value);
     });

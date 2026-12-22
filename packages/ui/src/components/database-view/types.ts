@@ -172,7 +172,8 @@ type PropertyWithUnknown = {
    * has no value: a 0 is never replaced. While the value is on its way (`pending`) the
    * placeholder stands and nothing is asked.
    *
-   * Every layout and the details show the word, and the search finds a record by it. Everything
+   * Every layout that shows values (a calendar does not) and the details show the word, and the
+   * search finds a record by it. Everything
    * else takes the value as the empty one it is: it sorts last in both directions and passes a
    * filter on `null`. A value that can be changed is changed by a press on the word, on a card by
    * one on the property's name, since a card says a word once for all the values it is said of.
@@ -248,8 +249,8 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * often far below one percent takes `2`: 0.0008 is then „0,08 %“, not „0,1 %“. A share's
      * change is written with as many, and at least one. Not read with `format: "duration"`.
      *
-     * With or without it, a number that is not 0 never reads as 0: what rounding would make a 0
-     * is written as less than the last decimal („< 0,01 %“).
+     * With or without it, a share, an amount or a plain number that is not 0 never reads as 0:
+     * what rounding would make a 0 is written as less than the last decimal („< 0,01 %“).
      */
     decimals?: number;
     /**

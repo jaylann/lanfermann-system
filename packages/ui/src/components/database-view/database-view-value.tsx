@@ -36,22 +36,26 @@ import type { DatabasePerson, DatabaseProperty, DatabaseUnknown, DatabaseValue }
 /**
  * The word in the place of a value nobody knows, in the italics of the words in an empty field.
  * Every such word has a reason, so a line under each would say nothing new and drown the figures
- * that carry one: the dotted line comes with the pointer or the focus on the record.
+ * that carry one: the dotted line comes with the pointer or the focus on the record. Assistive tech
+ * hears the reason after the word.
  */
-export function UnknownWord({ children }: { children: string }) {
+export function UnknownWord({ unknown }: { unknown: DatabaseUnknown }) {
   return (
-    <span
-      data-slot="database-view-unknown"
-      className={cn(
-        "truncate text-sm text-fg-muted italic",
-        "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
-        "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
-        // The system's colours leave no line transparent, so there it is drawn only when it comes.
-        "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
-      )}
-    >
-      {children}
-    </span>
+    <>
+      <span
+        data-slot="database-view-unknown"
+        className={cn(
+          "truncate text-sm text-fg-muted italic",
+          "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
+          "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
+          // The system's colours leave no line transparent, so there it is drawn only when it comes.
+          "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
+        )}
+      >
+        {unknown.word}
+      </span>
+      <span className="sr-only">{`, ${unknown.reason}`}</span>
+    </>
   );
 }
 
@@ -289,13 +293,7 @@ export function DatabaseViewValue({
   );
 
   if (!showsValue(property, value)) {
-    if (!unknown) return null;
-    return shell(
-      <>
-        <UnknownWord>{unknown.word}</UnknownWord>
-        <span className="sr-only">{`, ${unknown.reason}`}</span>
-      </>,
-    );
+    return unknown ? shell(<UnknownWord unknown={unknown} />) : null;
   }
 
   switch (property.type) {
