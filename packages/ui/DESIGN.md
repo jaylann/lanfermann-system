@@ -2430,6 +2430,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   every „Neu“ for what the view makes („Neues Profil“), the group's „+“ as „Neues Profil in
   „Gründlich““ and a day's as „Neues Profil am …“; a calendar's empty hint stays as it is
   (Claude, 2026-12-21, #420; pending Justin).
+  A calendar whose box changes its height or width (a foot that streams in under it, a search
+  dock) keeps its place: the week or day it shows, the one a scroll of its own is bound for, or,
+  while the reader scrolls, the reader's. Only a scroll by hand, a key or a press is told as
+  another day (Claude, 2026-12-22, #477).
   A page names the title by its own word where „Titel“ says too little (`titleLabel`: „Kanal“,
   „Website“), and what stands where there is none (`untitledLabel`: „Ohne Namen“): in the
   header, the sort, the edge's name, the field that renames it, the details, the dock and all
