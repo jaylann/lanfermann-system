@@ -14,7 +14,7 @@ import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
 import type { DatabaseItem, DatabaseProperty } from "./types";
-import { detailsOf } from "./value-details";
+import { hintOf } from "./value-details";
 
 /** A property's change context, where its record shows a change and the hint says it not already. */
 function contextOf(property: DatabaseProperty | undefined, item: DatabaseItem): string | undefined {
@@ -39,6 +39,19 @@ function contextAt(
     .map((property) => contextOf(property, item))
     .findLast((context) => context !== undefined);
   return before === own ? undefined : own;
+}
+
+/** Why the value at `index` is not known, unless the last unknown one before it said the same. */
+function reasonAt(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+  index: number,
+): string | undefined {
+  const reasons = properties
+    .slice(0, index + 1)
+    .map((property) => unknownOf(property, item)?.reason);
+  const own = reasons.pop();
+  return own === reasons.findLast((reason) => reason !== undefined) ? undefined : own;
 }
 
 /** Words under a value, which start where it does. */
@@ -119,9 +132,9 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
       >
         {drawn.map((property, index) => {
           const context = contextAt(drawn, item, index);
-          const details = showsValue(property, item.values[property.id])
-            ? detailsOf(property, item)
-            : null;
+          const reason = reasonAt(drawn, item, index);
+          const hint = hintOf(property, item);
+          const details = hint && "details" in hint ? hint.details : null;
           return (
             <div key={property.id} className="contents">
               <dt className="flex min-h-(--control-md) items-center gap-2 text-sm text-fg-muted">
@@ -131,6 +144,12 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
               <dd className="flex min-w-0 items-center">
                 <PropertyEditor item={item} property={property} place="details" />
               </dd>
+              {/* The value's words are followed by it for assistive tech (`DatabaseViewValue`). */}
+              {reason !== undefined && (
+                <dd aria-hidden data-slot="database-view-reason" className={noteUnder}>
+                  {reason}
+                </dd>
+              )}
               {/* What values count and what their changes are held against is said once, under the
                   first of a run that shares it, not under each. */}
               {property.hint && property.hint !== drawn[index - 1]?.hint && (

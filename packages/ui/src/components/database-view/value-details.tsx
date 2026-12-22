@@ -1,53 +1,65 @@
 "use client";
 
-import { PreviewCard } from "@base-ui/react/preview-card";
 import {
-  createContext,
   type FocusEvent,
   type KeyboardEvent,
-  type ReactElement,
+  type PointerEvent,
   type ReactNode,
   type SyntheticEvent,
-  useContext,
   useEffect,
-  useId,
-  useMemo,
   useRef,
   useState,
 } from "react";
 
 import { HoverCard, HoverCardContent } from "@/components/hover-card/hover-card";
-import { cn } from "@/lib/cn";
 
-import { useDatabaseView } from "./database-view-context";
+import { itemOfPlace, useDatabaseView } from "./database-view-context";
+import { showsValue } from "./database-view-value";
 import { holdsEntries } from "./item-menu";
-import { propertyById } from "./model";
-import type { DatabaseItem, DatabaseProperty } from "./types";
+import { propertyById, unknownOf } from "./model";
+import type { DatabaseItem, DatabaseProperty, DatabaseUnknown } from "./types";
 
-/** The value a trigger stands for, by the ids of its record and its property. */
-type ValueRef = { item: string; property: string };
-/** What the keyboard's sheet is about: all of a record's values in sight that have details. */
-type RecordRef = {
+/** What the sheet is about: one value, or all of a record's values in sight that say more. */
+type About = {
   item: string;
   properties: string[];
-  /** The card the sheet stands beside, on a board. */
-  card: Element | null;
+  /** The value the sheet stands under, the first of a record's. */
+  value: HTMLElement;
+  /** The card it stands beside instead, on a board, where it is about several values. */
+  card: HTMLElement | null;
+  /** The word of an unknown value is cut in its cell, so the sheet says it in full. */
+  cut: boolean;
+  /** The keyboard opened it: the focus stays where it is, so what the sheet says is read out. */
+  keys: boolean;
 };
-type Handle = ReturnType<typeof PreviewCard.createHandle<ValueRef>>;
 
-/** How long the keyboard rests on a record before its details open: as long as a pointer does. */
+/** How long a pointer or the focus rests before the sheet opens, and how long it stays after. */
 const REST = 600;
+const LEAVE = 300;
+
+/** Whether an element belongs to the view an event was heard on: not to an inner view. */
+const inView = (element: Element, view: Element) =>
+  element.closest('[data-slot="database-view"]') === view;
 
 /** The record of this view that an event is about: not a popup's part, nor an inner view's. */
 function recordOf({ target, currentTarget }: SyntheticEvent<HTMLElement>): HTMLElement | null {
   return target instanceof HTMLElement &&
     target.matches("[data-selection-item]") &&
-    target.closest('[data-slot="database-view"]') === currentTarget
+    inView(target, currentTarget)
     ? target
     : null;
 }
 
-const HandleContext = createContext<Handle | null>(null);
+/** The value of this view that an event is about, where it can say more. */
+function valueOf({ target, currentTarget }: SyntheticEvent<HTMLElement>): HTMLElement | null {
+  const value =
+    target instanceof Element ? target.closest<HTMLElement>("[data-value-details]") : null;
+  return value && inView(value, currentTarget) ? value : null;
+}
+
+/** The id of the record an element stands in, or is. */
+const itemIdAt = (element: Element) =>
+  itemOfPlace(element.closest<HTMLElement>("[data-selection-item]")?.dataset.selectionItem ?? "");
 
 /** The details of a record's value, where its property has some for this record. */
 export function detailsOf(property: DatabaseProperty, item: DatabaseItem): ReactNode {
@@ -55,65 +67,110 @@ export function detailsOf(property: DatabaseProperty, item: DatabaseItem): React
   return holdsEntries(node) ? node : null;
 }
 
+/** What a value says beside itself: what it is made of, or why nobody knows it. */
+export type ValueHint = { details: ReactNode } | DatabaseUnknown;
+
+/** The hint of a record's value: the details of one that is there, the reason of one unknown. */
+export function hintOf(property: DatabaseProperty, item: DatabaseItem): ValueHint | null {
+  if (!showsValue(property, item.values[property.id])) {
+    return unknownOf(property, item) ?? null;
+  }
+  const details = detailsOf(property, item);
+  return details === null ? null : { details };
+}
+
 /**
- * The triggers of a record whose values stand in sight, in their order. One that the table has
+ * The values of a record that say more and stand in sight, in their order. One that the table has
  * scrolled away or keeps under its pinned title is not: a sheet there would point at nothing.
  */
-function triggersInSight(record: Element): HTMLElement[] {
-  return [...record.querySelectorAll<HTMLElement>("[data-value-details]")].filter((trigger) => {
-    const { left, top, height } = trigger.getBoundingClientRect();
-    return height > 0 && trigger.contains(document.elementFromPoint(left + 1, top + height / 2));
+function valuesInSight(record: Element): HTMLElement[] {
+  return [...record.querySelectorAll<HTMLElement>("[data-value-details]")].filter((value) => {
+    const { left, top, height } = value.getBoundingClientRect();
+    return height > 0 && value.contains(document.elementFromPoint(left + 1, top + height / 2));
   });
 }
 
 /**
- * The details of a view's values: one sheet for all of them, opened by a pointer that rests on a
- * value and by the keyboard's focus that rests on a record. `props` go on the view's own element,
- * the rest to `ValueDetailsProvider`.
+ * The hints of a view's values: one sheet for all of them, opened by a pointer that rests on a
+ * value and by the keyboard's focus that rests on a record, or on a value that is a key. `props`
+ * go on the view's own element and hear for all of it: a table can hold hundreds of such values,
+ * so a value only says that it has a hint (`data-value-details`, its property's id) and carries
+ * no listener. The rest goes to `ValueDetailsSheet`.
  */
 export function useValueDetails(board: boolean) {
-  const handle = useMemo(() => PreviewCard.createHandle<ValueRef>(), []);
-  const [record, setRecord] = useState<RecordRef | null>(null);
+  const [about, setAbout] = useState<About | null>(null);
+  const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The value under the pointer. */
+  const under = useRef<HTMLElement | null>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const show = (element: HTMLElement) => {
-    const triggers = triggersInSight(element);
-    const [first] = triggers;
-    if (!first) return;
-    setRecord({
-      item: element.dataset.selectionItem ?? "",
-      properties: triggers.map((trigger) => trigger.dataset.valueDetails ?? ""),
-      card: board ? element : null,
-    });
-    handle.open(first.id);
-  };
   const close = () => {
     clearTimeout(timer.current);
-    if (handle.isOpen) handle.close();
+    setOpen(false);
+  };
+  const show = (values: HTMLElement[], keys: boolean, record: HTMLElement | null = null) => {
+    const [value] = values;
+    // While what changes the value stands open, its hint stays away.
+    if (!value?.isConnected || value.matches('[aria-expanded="true"]')) return close();
+    const word = value.querySelector('[data-slot="database-view-unknown"]');
+    setAbout({
+      item: itemIdAt(value),
+      properties: values.map((each) => each.dataset.valueDetails ?? ""),
+      value,
+      card: board && values.length > 1 ? record : null,
+      cut: word !== null && word.scrollWidth > word.clientWidth,
+      keys,
+    });
+    setOpen(true);
+  };
+  /** The pointer has come to a value, or left the last one. */
+  const point = (value: HTMLElement | null) => {
+    if (value === under.current) return;
+    under.current = value;
+    clearTimeout(timer.current);
+    if (value && open) show([value], false);
+    else if (value) timer.current = setTimeout(() => show([value], false), REST);
+    else timer.current = setTimeout(close, LEAVE);
   };
 
+  // The value the sheet stands under wears a wash while it does.
+  useEffect(() => {
+    if (!open || !about) return;
+    about.value.setAttribute("data-showing", "");
+    return () => about.value.removeAttribute("data-showing");
+  }, [open, about]);
+
   return {
-    handle,
-    record,
-    setRecord,
+    about,
+    open,
+    close,
     props: {
+      onPointerOver: (event: PointerEvent<HTMLElement>) => {
+        if (event.pointerType !== "touch") point(valueOf(event));
+      },
+      onPointerLeave: () => point(null),
       onFocus: (event: FocusEvent<HTMLElement>) => {
-        const focused = recordOf(event);
-        if (!focused) return;
+        const record = recordOf(event);
+        const value = record ? null : valueOf(event);
+        if (!record && !value) return;
         close();
-        if (!focused.matches(":focus-visible")) return;
+        const { target } = event;
+        if (!target.matches(":focus-visible")) return;
         timer.current = setTimeout(() => {
-          if (document.activeElement === focused) show(focused);
+          if (document.activeElement !== target) return;
+          if (value) return show([value], false);
+          const values = valuesInSight(target);
+          if (values.length > 0) show(values, true, record);
         }, REST);
       },
       onBlur: (event: FocusEvent<HTMLElement>) => {
-        if (recordOf(event)) close();
+        if (recordOf(event) ?? valueOf(event)) close();
       },
       onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
-        // Enter opens the record, whose own details say the same.
-        if (event.key === "Enter" && recordOf(event)) close();
-        if (event.key !== "Escape" || event.nativeEvent.isComposing || !handle.isOpen) return;
+        // Enter opens the record, whose own details say the same, or what changes the value.
+        if (event.key === "Enter" && (recordOf(event) ?? valueOf(event))) close();
+        if (event.key !== "Escape" || event.nativeEvent.isComposing || !open) return;
         // Before the record hears it: the sheet goes first, then whatever Escape does there.
         event.preventDefault();
         event.stopPropagation();
@@ -123,141 +180,105 @@ export function useValueDetails(board: boolean) {
   };
 }
 
-/** Around a value that may have details: what a pointer rests on, over a dotted line. */
-export function ValueDetails({
-  item,
-  property,
-  place,
-  has,
-  spread,
-  children,
-}: {
-  item: DatabaseItem;
-  property: DatabaseProperty;
-  place: "row" | "card";
-  /** The value has details now. Without them nothing shows and nothing opens. */
-  has: boolean;
-  /** The value takes the whole width of its place (`PropertyEditor`). */
-  spread?: boolean;
-  children: ReactElement;
-}) {
-  const handle = useContext(HandleContext);
-  const id = useId();
-  if (!handle) return children;
-  return (
-    <PreviewCard.Trigger
-      handle={handle}
-      id={id}
-      payload={{ item: item.id, property: property.id }}
-      render={(props, { open }) => (
-        <span
-          {...props}
-          // Not Base UI's own word for it, by which a table holds its columns (`useHeldFit`): who
-          // only looks at a value is not at work on it.
-          data-popup-open={undefined}
-          data-showing={open ? "" : undefined}
-        />
-      )}
-      data-slot="database-view-value-details-trigger"
-      data-value-details={has ? property.id : undefined}
-      className={cn(
-        "inline-flex max-w-full min-w-0 items-center rounded-sm transition-[background-color] spring-snap",
-        spread && "w-full",
-        // A value that is a key has a wash of its own.
-        "not-has-[button]:data-showing:bg-hover",
-        has &&
-          "[&_.truncate]:underline [&_.truncate]:decoration-fg-muted [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px]",
-        place === "card" && "-mx-1 max-w-[calc(100%+0.5rem)]",
-      )}
-    >
-      {children}
-    </PreviewCard.Trigger>
-  );
+/** A part of the sheet: what it says, and the name of each value it says it of. */
+type Part = { names: string[]; says: ReactNode; unknown?: DatabaseUnknown };
+
+/** What the sheet says of a record's values, each reason once for all it is the reason of. */
+function partsOf(
+  item: DatabaseItem | undefined,
+  properties: readonly DatabaseProperty[],
+  about: readonly string[],
+): Part[] {
+  const parts: Part[] = [];
+  for (const id of about) {
+    const property = propertyById(properties, id);
+    const hint = item && property ? hintOf(property, item) : null;
+    if (!property || !hint) continue;
+    if ("details" in hint) {
+      parts.push({ names: [property.label], says: hint.details });
+      continue;
+    }
+    const same = parts.find((part) => part.unknown?.reason === hint.reason);
+    if (same) same.names.push(property.label);
+    else parts.push({ names: [property.label], says: hint.reason, unknown: hint });
+  }
+  return parts;
 }
 
-type Part = { property: DatabaseProperty; details: ReactNode };
-
-/** What stands in the sheet, each part under its value's name where there are several. */
-function DetailsParts({ parts, record }: { parts: readonly Part[]; record: RecordRef | null }) {
+/**
+ * What stands in the sheet, each part under its values' names where the sheet is about several. One
+ * value needs no name, but its word where the cell has cut it.
+ */
+function DetailsParts({ parts, about }: { parts: readonly Part[]; about: About }) {
   const { announce } = useDatabaseView("ValueDetails");
   const box = useRef<HTMLDivElement>(null);
-  // The focus stays on the record, so what the keys opened is said, each part after its name.
+  // The focus stays on the record, so what the keys opened is said, each part after its names.
   useEffect(() => {
-    if (!record || !box.current) return;
+    if (!about.keys || !box.current) return;
     const said = [...box.current.querySelectorAll<HTMLElement>("[data-of]")].map(
       (part) => `${part.dataset.of}: ${part.innerText.trim().replace(/\s*\n\s*/g, ", ")}`,
     );
     announce(said.join(". "));
-  }, [record, announce]);
+  }, [about, announce]);
   return (
     <div ref={box} className="flex flex-col gap-2.5">
-      {parts.map(({ property, details }) => (
-        <div key={property.id} className="flex flex-col gap-0.5">
-          {parts.length > 1 && <span className="text-xs text-fg-muted">{property.label}</span>}
-          <div data-of={property.label}>{details}</div>
-        </div>
-      ))}
+      {parts.map(({ names, says, unknown }) => {
+        const over =
+          about.properties.length > 1 ? names.join(", ") : about.cut ? unknown?.word : undefined;
+        return (
+          <div key={names[0]} className="flex flex-col gap-0.5">
+            {over !== undefined && <span className="text-xs text-fg-muted">{over}</span>}
+            <div data-of={names.join(", ")}>{says}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** The one sheet of a view: about a value under the pointer, or about a record for the keys. */
-function DetailsSheet({ value, record }: { value?: ValueRef; record: RecordRef | null }) {
+function DetailsSheet({ about, close }: { about: About; close: () => void }) {
   const { items, properties } = useDatabaseView("ValueDetails");
-  const id = record?.item ?? value?.item;
-  const item = items.find((entry) => entry.id === id);
-  const about = record?.properties ?? (value ? [value.property] : []);
-  const parts = about.flatMap((name): Part[] => {
-    const property = propertyById(properties, name);
-    const details = item && property ? detailsOf(property, item) : null;
-    return property && details !== null ? [{ property, details }] : [];
+  const parts = partsOf(
+    items.find((entry) => entry.id === about.item),
+    properties,
+    about.properties,
+  );
+  const empty = parts.length === 0;
+  // The records changed under it: the value has nothing more to say, or is gone.
+  useEffect(() => {
+    if (empty || !about.value.isConnected) close();
   });
-  if (parts.length === 0) return null;
-  const card = parts.length > 1 ? (record?.card ?? undefined) : undefined;
+  if (empty) return null;
   return (
     <HoverCardContent
-      {...(card
-        ? { anchor: card, side: "right", sideOffset: 8 }
+      {...(about.card
+        ? { anchor: about.card, side: "right", sideOffset: 8 }
         : // Its words start under the value's own.
-          { sideOffset: 4, alignOffset: -8 })}
+          { anchor: about.value, sideOffset: 4, alignOffset: -8 })}
       // Nothing in it is to press, and it lies over the next records' values: a pointer that
       // runs down a column goes through it and meets them. Where the window is too low for all of
       // it, the end is cut and not the start.
       className="pointer-events-none max-h-(--available-height) w-auto max-w-80 min-w-0 overflow-hidden rounded-lg p-3 text-sm"
     >
-      <DetailsParts parts={parts} record={record} />
+      <DetailsParts parts={parts} about={about} />
     </HoverCardContent>
   );
 }
 
-/** Around the parts of a view: gives their values the sheet, and holds it. */
-export function ValueDetailsProvider({
-  handle,
-  record,
-  setRecord,
-  children,
-}: Omit<ReturnType<typeof useValueDetails>, "props"> & { children: ReactNode }) {
+/** The one sheet of a view: about a value under the pointer, or about a record for the keys. */
+export function ValueDetailsSheet({
+  about,
+  open,
+  close,
+}: Omit<ReturnType<typeof useValueDetails>, "props">) {
   return (
-    <HandleContext value={handle}>
-      {children}
-      <HoverCard
-        handle={handle}
-        onOpenChange={(open, details) => {
-          if (!open) return;
-          const { trigger, reason } = details;
-          if (
-            !trigger?.hasAttribute("data-value-details") ||
-            // While what changes the value stands open, its details stay away.
-            trigger.querySelector('[aria-expanded="true"]')
-          ) {
-            details.cancel();
-            // The value the pointer came from has its sheet no longer.
-            if (reason === "trigger-hover" && handle.isOpen) handle.close();
-          } else if (reason !== "imperative-action") setRecord(null);
-        }}
-      >
-        {({ payload }) => <DetailsSheet value={payload} record={record} />}
-      </HoverCard>
-    </HandleContext>
+    <HoverCard
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      {about && <DetailsSheet about={about} close={close} />}
+    </HoverCard>
   );
 }

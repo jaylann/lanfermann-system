@@ -149,10 +149,36 @@ describe("decimals", () => {
     expect(write({ format: "duration", decimals: 0 }, 2.4)).toBe("2,4 s");
   });
 
-  it("never writes a minus before a 0", () => {
-    for (const decimals of [undefined, 0, 1, 2]) {
-      expect(write({ format: "percent", decimals }, -0.00004)).toBe("0 %");
-      expect(write({ decimals: decimals ?? 0 }, -0.0004)).toBe("0");
+  it("writes a 0 for a 0 alone: what is too small for its last decimal says so", () => {
+    expect(write({ format: "percent" }, 0.0004)).toBe("< 0,1 %");
+    expect(write({ format: "percent", decimals: 2 }, 0.00004)).toBe("< 0,01 %");
+    expect(write({ format: "percent", decimals: 2 }, 0.00004, "en-GB")).toBe("< 0.01%");
+    expect(write({ format: "percent", decimals: 0 }, 0.004)).toBe("< 1 %");
+    expect(write({}, 0.0004)).toBe("< 0,001");
+    expect(write({ decimals: 0 }, 0.4)).toBe("< 1");
+    expect(write({ format: "money" }, 0.004)).toBe("< 0,01 €");
+    expect(write({ format: "money", decimals: 0 }, 0.4)).toBe("< 1 €");
+    expect(write({ format: "money", currency: "JPY" }, 0.4)).toBe("< 1 ¥");
+  });
+
+  it("rounds as before from half of the last decimal on", () => {
+    expect(write({ format: "percent" }, 0.0005)).toBe("0,1 %");
+    expect(write({ format: "percent", decimals: 2 }, 0.00005)).toBe("0,01 %");
+    expect(write({ format: "money" }, 0.005)).toBe("0,01 €");
+  });
+
+  it("says the same of a number just below 0", () => {
+    expect(write({ format: "percent", decimals: 2 }, -0.00004)).toBe("> -0,01 %");
+    expect(write({ decimals: 1 }, -0.04)).toBe("> -0,1");
+  });
+
+  it("writes 0 for what adding floats leaves of one, and never a minus before it", () => {
+    for (const format of ["plain", "percent"] as const) {
+      const zero = format === "percent" ? "0 %" : "0";
+      for (const none of [0, -0, 0.1 + 0.2 - 0.3, 0.3 - 0.1 - 0.2]) {
+        expect(write({ format }, none)).toBe(zero);
+        expect(write({ format, decimals: 2 }, none)).toBe(zero);
+      }
     }
   });
 

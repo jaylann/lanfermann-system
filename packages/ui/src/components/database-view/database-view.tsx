@@ -58,7 +58,7 @@ import type {
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
-import { useValueDetails, ValueDetailsProvider } from "./value-details";
+import { useValueDetails, ValueDetailsSheet } from "./value-details";
 
 /** The props of a `DatabaseView` that holds one database: its columns, records and views. */
 type OneDatabase = {
@@ -1098,7 +1098,8 @@ export function DatabaseView({
             moves them (`column`, #430). */}
         <DockPositionContext value="column">
           <DatabaseSearchDockContext value={dockHost}>
-            <ValueDetailsProvider {...valueDetails}>{children}</ValueDetailsProvider>
+            {children}
+            <ValueDetailsSheet {...valueDetails} />
           </DatabaseSearchDockContext>
         </DockPositionContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">

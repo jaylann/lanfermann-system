@@ -1,7 +1,7 @@
 "use client";
 
 import { Add01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, use, useRef, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
@@ -41,7 +41,8 @@ import { holdsSeveral, isEmpty, optionById, personById, unknownOf, valuesOf } fr
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
-import { detailsOf, ValueDetails } from "./value-details";
+import { UnknownLookContext } from "./unknown-look";
+import { hintOf } from "./value-details";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
 export type PropertyPlace = "row" | "card" | "details";
@@ -128,6 +129,13 @@ const valueKeyLook = [
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
 ].join(" ");
 
+/** The dotted line of a value that can say more. */
+const hintLine =
+  "[&_.truncate]:underline [&_.truncate]:decoration-fg-muted [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px]";
+/** The same, while the pointer is on the record or the focus in it. */
+const hintLineNear =
+  "[&_.truncate]:underline [&_.truncate]:decoration-transparent [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px] [&_.truncate]:transition-[text-decoration-color] [&_.truncate]:spring-snap group-hover/row:[&_.truncate]:decoration-fg-muted group-focus-within/row:[&_.truncate]:decoration-fg-muted group-focus-visible/row:[&_.truncate]:decoration-fg-muted group-hover/card:[&_.truncate]:decoration-fg-muted group-focus-visible/card:[&_.truncate]:decoration-fg-muted";
+
 /** A face before a person's name in a menu. */
 function Face({ name, src }: { name: string; src?: string }) {
   return (
@@ -159,27 +167,12 @@ export type PropertyEditorProps = {
  * changes as it does a value. Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
-export function PropertyEditor(props: PropertyEditorProps) {
-  const { item, property, place, spread, className } = props;
-  const has = showsValue(property, item.values[property.id]) && detailsOf(property, item) !== null;
-  // A value that can be changed stays in the trigger while it is empty or has no details: taken
-  // out of it its editor would start anew, and lose what is open in it and the focus.
-  const stays = !property.readOnly && "details" in property && property.details !== undefined;
-  if (place === "details" || !(has || stays)) return <ValueEditor {...props} />;
-  return (
-    <ValueDetails item={item} property={property} place={place} has={has} spread={spread}>
-      {/* On a card the value reaches past its line at both ends: here what is around it does. */}
-      <ValueEditor {...props} className={cn(place === "card" && "mx-0", className)} />
-    </ValueDetails>
-  );
-}
-
-function ValueEditor({
+export function PropertyEditor({
   item,
   property,
   place,
-  spread = false,
-  line = false,
+  spread: spreads = false,
+  line: oneLine = false,
   className,
 }: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
@@ -190,6 +183,20 @@ function ValueEditor({
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
   const unknown = unknownOf(property, item);
+  // A word stands alone, with no change at its column's end: its place is as wide as it is.
+  const spread = spreads && !unknown;
+  const unknownLook = use(UnknownLookContext);
+  // Beside the view the details write what a value says more; everywhere else the view's sheet
+  // does, which finds the value by its property's id (`useValueDetails`).
+  const hinted = place !== "details" && hintOf(property, item) !== null;
+  const says = hinted ? property.id : undefined;
+  const line = !hinted
+    ? undefined
+    : shows || unknownLook.word === "line"
+      ? hintLine
+      : unknownLook.word === "near"
+        ? hintLineNear
+        : undefined;
   // What a number's face needs beside the number: its earlier one, and how the view draws it.
   const figure =
     property.type === "number"
@@ -203,6 +210,16 @@ function ValueEditor({
               : ("inline" as const),
         }
       : undefined;
+
+  // For assistive tech, except on a card, where nothing else says what an unknown value is of.
+  const name =
+    place === "card" && unknown && !shows ? (
+      <span className="me-1 overflow-hidden text-ellipsis whitespace-nowrap text-fg-muted">
+        {`${property.label}: `}
+      </span>
+    ) : (
+      <span className="sr-only">{`${property.label}: `}</span>
+    );
 
   // Still on its way: its placeholder, where an empty value would offer to be filled in.
   if (!shows && item.pending?.includes(property.id)) {
@@ -226,21 +243,23 @@ function ValueEditor({
       <span
         data-slot="database-view-property"
         data-read-only=""
+        data-value-details={says}
         className={cn(
-          "inline-flex max-w-full min-w-0 items-center text-sm",
+          "inline-flex max-w-full min-w-0 items-center rounded-sm text-sm transition-[background-color] spring-snap data-showing:bg-hover",
           valueKey[place],
+          line,
           spread && "w-full",
           className,
         )}
       >
-        <span className="sr-only">{`${property.label}: `}</span>
+        {name}
         <DatabaseViewValue
           property={property}
           value={value}
           unknown={unknown}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
-          line={line}
+          line={oneLine}
           {...figure}
         />
       </span>
@@ -272,14 +291,14 @@ function ValueEditor({
   const face: ReactNode =
     shows || unknown ? (
       <>
-        <span className="sr-only">{`${property.label}: `}</span>
+        {name}
         <DatabaseViewValue
           property={property}
           value={value}
           unknown={unknown}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
-          line={line}
+          line={oneLine}
           // No link inside the key: the details put one beside it.
           link={false}
           className="pointer-events-none"
@@ -298,7 +317,7 @@ function ValueEditor({
         />
       </>
     );
-  const keyClass = cn(valueKeyLook, valueKey[place], spread && "w-full", className);
+  const keyClass = cn(valueKeyLook, valueKey[place], line, spread && "w-full", className);
 
   if ("options" in property || property.type === "person") {
     const several = holdsSeveral(property);
@@ -364,6 +383,7 @@ function ValueEditor({
   if (property.type === "date") {
     return (
       <DateEditor
+        says={says}
         keyClass={keyClass}
         face={face}
         value={value}
@@ -375,7 +395,14 @@ function ValueEditor({
   }
 
   const editor = (
-    <TextEditor property={property} keyClass={keyClass} face={face} value={value} save={save} />
+    <TextEditor
+      property={property}
+      says={says}
+      keyClass={keyClass}
+      face={face}
+      value={value}
+      save={save}
+    />
   );
   // In the details an address can be followed by a key of its own beside the one that changes
   // it. A row and a card keep only the address: a second key there crowds the value.
@@ -597,6 +624,7 @@ export function DateSheet({
 }
 
 function DateEditor({
+  says,
   keyClass,
   face,
   value,
@@ -604,6 +632,8 @@ function DateEditor({
   timeRequired,
   save,
 }: {
+  /** The property's id, where the value has a hint (`useValueDetails`). */
+  says?: string;
   keyClass: string;
   face: ReactNode;
   value: DatabaseValue | undefined;
@@ -614,7 +644,11 @@ function DateEditor({
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger data-slot="database-view-property" className={keyClass}>
+      <PopoverTrigger
+        data-slot="database-view-property"
+        data-value-details={says}
+        className={keyClass}
+      >
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
@@ -632,12 +666,15 @@ function DateEditor({
 
 function TextEditor({
   property,
+  says,
   keyClass,
   face,
   value,
   save,
 }: {
   property: Extract<DatabaseProperty, { type: "text" | "url" | "number" }>;
+  /** The property's id, where the value has a hint (`useValueDetails`). */
+  says?: string;
   keyClass: string;
   face: ReactNode;
   value: DatabaseValue | undefined;
@@ -682,7 +719,11 @@ function TextEditor({
         setOpen(next);
       }}
     >
-      <PopoverTrigger data-slot="database-view-property" className={keyClass}>
+      <PopoverTrigger
+        data-slot="database-view-property"
+        data-value-details={says}
+        className={keyClass}
+      >
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">

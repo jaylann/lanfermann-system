@@ -155,7 +155,8 @@ export type DatabaseUnknown = {
   word: string;
   /**
    * Why it is not known, in a few words in sentence case, no full stop: „Unter 10 Klicks im
-   * Zeitraum“. Assistive tech hears it after the word.
+   * Zeitraum“. It opens beside the word under a resting pointer and for the record that has the
+   * keyboard, stands under it in the details, and assistive tech hears it after the word.
    */
   reason: string;
 };
@@ -244,8 +245,10 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * left out, except an amount's cents. Without it a share has one below ten percent and none
      * from there on, a plain number up to three, and money its currency's two. A share that is
      * often far below one percent takes `2`: 0.0008 is then „0,08 %“, not „0,1 %“. A share's
-     * change is written with as many, and at least one. A number smaller than the last decimal
-     * is still written as 0. Not read with `format: "duration"`.
+     * change is written with as many, and at least one. Not read with `format: "duration"`.
+     *
+     * With or without it, a number that is not 0 never reads as 0: what rounding would make a 0
+     * is written as less than the last decimal („< 0,01 %“).
      */
     decimals?: number;
     /**

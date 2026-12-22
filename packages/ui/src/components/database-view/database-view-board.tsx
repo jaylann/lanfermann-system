@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
+  use,
   useId,
   useLayoutEffect,
   useMemo,
@@ -66,6 +67,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import type { DatabaseItem, DatabaseProperty } from "./types";
+import { UnknownLookContext } from "./unknown-look";
 
 /** How many cards a column shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -99,6 +101,50 @@ export function cardAcross(
   return beyond[0]?.id ?? null;
 }
 
+/**
+ * The values of a card that nobody knows, gathered by their word: „Klicks, Klickrate: k. A.“. A
+ * card names no other value, but these would say nothing without their names.
+ */
+function UnknownValues({
+  item,
+  properties,
+}: {
+  item: DatabaseItem;
+  properties: readonly DatabaseProperty[];
+}) {
+  const { word: look } = use(UnknownLookContext);
+  const byWord = new Map<string, DatabaseProperty[]>();
+  for (const property of properties) {
+    const word = unknownOf(property, item)?.word;
+    if (word !== undefined) byWord.set(word, [...(byWord.get(word) ?? []), property]);
+  }
+  return [...byWord].map(([word, named]) => (
+    <p key={word} className="py-0.5 text-sm text-pretty text-fg-muted">
+      {named.map((property, index) => (
+        <span key={property.id}>
+          {index > 0 && ", "}
+          <span
+            data-slot="database-view-unknown-name"
+            data-value-details={property.id}
+            className={cn(
+              "underline decoration-dotted decoration-1 underline-offset-[3px]",
+              look === "line"
+                ? "decoration-fg-muted"
+                : look === "near"
+                  ? "decoration-transparent transition-[text-decoration-color] spring-snap group-hover/card:decoration-fg-muted group-focus-visible/card:decoration-fg-muted"
+                  : "no-underline",
+            )}
+          >
+            {property.label}
+          </span>
+        </span>
+      ))}
+      {": "}
+      <span className={cn(look === "near" && "italic")}>{word}</span>
+    </p>
+  ));
+}
+
 /** A card's face: its title, then each shown value it holds. The clone a hand carries is the same. */
 export function CardBody({
   item,
@@ -116,9 +162,11 @@ export function CardBody({
   note?: ReactNode;
 }) {
   const { look } = useDatabaseView("DatabaseViewBoard");
+  const { card } = use(UnknownLookContext);
   const filled = shown.filter(
     (property) =>
-      showsValue(property, item.values[property.id]) || unknownOf(property, item) !== undefined,
+      showsValue(property, item.values[property.id]) ||
+      (card === "named" && unknownOf(property, item) !== undefined),
   );
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -146,13 +194,16 @@ export function CardBody({
         )}
         {title}
       </div>
-      {filled.length > 0 && (
-        <div className="flex min-w-0 flex-col items-start gap-1">
+      {(filled.length > 0 || card === "gathered") && (
+        <div className="flex min-w-0 flex-col items-start gap-1 empty:hidden">
           {filled.map((property) =>
             interactive ? (
               <PropertyEditor key={property.id} item={item} property={property} place="card" />
             ) : (
               <span key={property.id} className="flex min-h-6 max-w-full items-center">
+                {unknownOf(property, item) && (
+                  <span className="me-1 text-sm text-fg-muted">{property.label}:</span>
+                )}
                 <DatabaseViewValue
                   property={property}
                   value={item.values[property.id]}
@@ -162,6 +213,7 @@ export function CardBody({
               </span>
             ),
           )}
+          {card === "gathered" && <UnknownValues item={item} properties={shown} />}
         </div>
       )}
       {note}

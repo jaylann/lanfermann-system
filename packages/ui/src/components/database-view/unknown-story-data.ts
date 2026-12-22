@@ -151,15 +151,18 @@ const MOST = [900, 0.02, 80, 0.01, 12, 90_000, 2400, 0.9, 400, 4800, 0.004, 4200
 /** A page's position is a mean from 1 on, never 0; the other large figures are counts. */
 const POSITION = FIGURES.findIndex(({ id }) => id === "position");
 
-/** As many pages as a large site has: about a third of their figures unknown, a tenth 0. */
-export const manyPages = (count: number): DatabaseItem[] =>
+/**
+ * As many pages as a large site has: about a third of their figures unknown, or the share given,
+ * and a tenth 0.
+ */
+export const manyPages = (count: number, unknown = 0.32): DatabaseItem[] =>
   Array.from({ length: count }, (_, row) => {
     const cells = MOST.map((most, column): Cell => {
       const draw = chance(row * 31 + column * 7 + 1);
-      if (draw < 0.2) return "wenige";
-      if (draw < 0.32) return "ohne";
-      if (draw < 0.42 && column !== POSITION) return 0;
-      if (draw < 0.47) return null;
+      if (draw < unknown * 0.625) return "wenige";
+      if (draw < unknown) return "ohne";
+      if (draw < unknown + 0.1 && column !== POSITION) return 0;
+      if (draw < unknown + 0.15) return null;
       const value = chance(row * 17 + column * 13 + 5) * most;
       return most <= 1 ? value : column === POSITION ? Math.max(1, value) : Math.round(value);
     });
