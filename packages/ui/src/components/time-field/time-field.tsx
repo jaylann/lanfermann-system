@@ -124,12 +124,14 @@ export function TimeField({
             written(min),
             written(max),
           ),
+          outside: true,
         };
       }
       return {
         problem: min
           ? worded(labels?.from ?? messages.timeField.from, written(min))
           : worded(labels?.until ?? messages.timeField.until, written(max!)),
+        outside: true,
       };
     },
   });
@@ -189,6 +191,7 @@ export function TimeField({
                 onCommit={typed.commit}
                 formValue={typed.value}
                 problem={typed.problem}
+                outside={typed.outside}
                 readOnly={readOnly}
                 className="tabular-nums"
                 {...props}

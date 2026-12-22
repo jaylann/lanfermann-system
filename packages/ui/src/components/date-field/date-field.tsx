@@ -137,8 +137,8 @@ export function DateField({
             : worded(labels?.invalid ?? messages.dateField.invalid, exampleDate(locale)),
         };
       }
-      const outside = outsideLimits(read.date, min, max, limits, locale);
-      if (outside) return { problem: outside };
+      const problem = outsideLimits(read.date, min, max, limits, locale);
+      if (problem) return { problem, outside: true };
       return time ? `${read.date}T${read.time || DEFAULT_TIME}` : read.date;
     },
   });
@@ -164,6 +164,7 @@ export function DateField({
           onCommit={typed.commit}
           formValue={typed.value}
           problem={typed.problem}
+          outside={typed.outside}
           disabled={disabled}
           className="tabular-nums"
           {...props}

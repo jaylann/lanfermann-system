@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
 import { Card, CardBar, CardContent } from "@/components/card/card";
+import { DateField } from "@/components/date-field/date-field";
+import { DateRangeField } from "@/components/date-range-field/date-range-field";
 import { Fieldset, FieldsetLegend } from "@/components/fieldset/fieldset";
 import { Heading } from "@/components/heading/heading";
 import { Input } from "@/components/input/input";
@@ -10,6 +12,7 @@ import { NumberField, NumberFieldInput } from "@/components/number-field/number-
 import { Select, SelectContent, SelectTrigger } from "@/components/select/select";
 import { SelectField } from "@/components/select-field/select-field";
 import { Switch } from "@/components/switch/switch";
+import { TimeField } from "@/components/time-field/time-field";
 
 import { Field, FieldDescription, FieldError, FieldLabel, FieldRow, FieldRowGroup } from "./field";
 
@@ -506,5 +509,81 @@ export const OptionalNames: Story = {
     await expect(required).not.toHaveAttribute("aria-describedby");
     await userEvent.click(canvas.getByText("Optional"));
     await expect(optional).toHaveFocus();
+  },
+};
+
+const HANDOVER = "Die Übergabe ist erst nach dem Umzug möglich, ab dem 14.12.2026.";
+const SPAN = "Abgerechnet wird nur das laufende Jahr.";
+const CALL = "Wir rufen zwischen 8 und 18 Uhr zurück.";
+
+/**
+ * As a test: a date, a range of months and a time outside their limits are told of in the
+ * caller's words too (`outOfRangeMessage`). Text that is none of them still gets the field's own
+ * sentence, with its example.
+ */
+export const OutOfRangeWords: Story = {
+  name: "Out of range words",
+  render: () => (
+    <div className="flex w-80 flex-col gap-4">
+      <Field>
+        <FieldLabel>Rückruf</FieldLabel>
+        <TimeField min="08:00" max="18:00" />
+        <FieldError outOfRangeMessage={CALL} />
+      </Field>
+      <Field>
+        <FieldLabel>Übergabe</FieldLabel>
+        <DateField min="2026-12-14" today="2026-12-01" />
+        <FieldError outOfRangeMessage={HANDOVER} />
+      </Field>
+      <Field>
+        <FieldLabel>Abrechnung</FieldLabel>
+        <DateRangeField granularity="month" min="2026-01-01" max="2026-12-31" today="2026-12-01" />
+        <FieldError outOfRangeMessage={SPAN} />
+      </Field>
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    for (const { label, outside, words, own, right } of [
+      {
+        label: "Rückruf",
+        outside: "20:00",
+        words: CALL,
+        own: "Gib eine Uhrzeit ein, zum Beispiel 09:30.",
+        right: "09:30",
+      },
+      {
+        label: "Übergabe",
+        outside: "01.12.2026",
+        words: HANDOVER,
+        own: "Gib ein Datum ein, zum Beispiel 30.11.2026.",
+        right: "14.12.2026",
+      },
+      {
+        label: "Abrechnung",
+        outside: "Nov. 2024",
+        words: SPAN,
+        own: /^Gib .+ zum Beispiel/,
+        right: "Nov. 2026",
+      },
+    ]) {
+      const input = canvas.getByLabelText(label);
+      const type = async (text: string) => {
+        await userEvent.clear(input);
+        await userEvent.type(input, text);
+        await userEvent.tab();
+      };
+      await step(`${label}: outside the limits, the caller's words`, async () => {
+        await type(outside);
+        await waitFor(() => expect(input).toHaveAccessibleDescription(words));
+      });
+      await step(`${label}: unreadable, the field's own`, async () => {
+        await type("bald");
+        await waitFor(() => expect(input).toHaveAccessibleDescription(own));
+      });
+      await step(`${label}: within them, none`, async () => {
+        await type(right);
+        await waitFor(() => expect(input).not.toBeInvalid());
+      });
+    }
   },
 };

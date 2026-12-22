@@ -1025,6 +1025,25 @@ Every component belongs to one of the four matters, and takes its treatment from
   `layout`. Its input is natively `required`, so any form refuses it empty; the kit's `Form` also
   refuses spaces alone and says so in `requiredMessage`'s words or the browser's. The browser
   fills in nothing unless `autoComplete` says what.
+- **FieldError** is the one line a field answers in, whatever refused it. What a field says in the
+  caller's own words goes in there for every control alike: `requiredMessage` for one left empty,
+  `outOfRangeMessage` for a number, a date or a time outside its limits. The words of the kit are
+  general, so they never replace what the field's `validate` answered. `TextField` and
+  `SelectField` hand their `requiredMessage` to the same line, so there is no second way (Claude,
+  2026-12-22). In a `Form` the message is attached to its field before the field takes the focus,
+  for what the form refuses and for what the server does, so a screen reader reads both at once.
+- **NumberField** inside a `Field` does not move a typed number to its limits (Claude,
+  2026-12-22). One outside `min` and `max` stays as typed, and the field says so as soon as it is
+  left: in the caller's `outOfRangeMessage`, or by naming its limits in its own format, as the
+  date fields do („Gib eine Zahl zwischen 1 und 90 ein.“, en "Enter a number between 1 and
+  90."). The arrow keys and the steppers stop at the limits. With no `Field` around it nothing could say so, and a typed number
+  is set to the nearest limit. What `format` rounds is still rounded: without decimals, 1,6 is 2.
+  A point in a German number („1.5“) is the decimal mark unless exactly three digits follow it
+  and one to three lead it, the first no zero: „1.500“ is one thousand five hundred, „0.125“ an
+  eighth. The comma of an English one likewise; a mark that leaves no number („1.5.0“) is not
+  taken, as a letter is not. The field shows the marks as typed until it is left. The group marks
+  it wrote itself go with the first change, so one digit off „1.500“ leaves „150“ and never a
+  „1.50“ that would be read otherwise.
 - **SegmentedControl** may be filled from data as a `Select` is: `items` in place of `Segment`
   children, each `{ value, label, disabled? }`, and `value` and `onValueChange` take the
   entries' own type, so a page hands over its setter as it is. It came from the hub's

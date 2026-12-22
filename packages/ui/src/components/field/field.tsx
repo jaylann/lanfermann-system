@@ -1,11 +1,16 @@
 "use client";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";
-import { AlertCircleIcon } from "@hugeicons/core-free-icons";
-import { type ComponentProps, useRef } from "react";
+import { type ComponentProps, useContext, useMemo, useRef, useState } from "react";
 
-import { Icon } from "@/components/icon/icon";
-import { FieldActionsContext, FieldDisabledContext } from "@/internal/field-context";
+import {
+  type ControlWords,
+  FieldActionsContext,
+  FieldDisabledContext,
+  FieldWordsContext,
+  FormMessagesContext,
+} from "@/internal/field-context";
+import { FieldErrorLine, type FieldErrorProps } from "@/internal/field-error-line";
 import { fieldRow, fieldRowGroup } from "@/internal/field-layout";
 import { OptionalMark, OptionalNoteWords } from "@/internal/optional-mark";
 import { cn, mergeClassName } from "@/lib/cn";
@@ -14,23 +19,59 @@ import { cn, mergeClassName } from "@/lib/cn";
  * Groups one control with its label, description and error, and wires them for assistive tech.
  * Validation, touched/dirty state and server errors come from Base UI's Field and Form.
  */
-export function Field({ className, actionsRef, children, ...props }: FieldPrimitive.Root.Props) {
+export function Field({
+  className,
+  actionsRef,
+  validate,
+  children,
+  ...props
+}: FieldPrimitive.Root.Props) {
   const own = useRef<FieldPrimitive.Root.Actions | null>(null);
   const actions = actionsRef ?? own;
+  const { name } = props;
+  const [words, setWords] = useState<ControlWords | null>(null);
+  const askedOnce = useAskedOnce(validate);
+  const wording = useMemo(() => ({ name, words, setWords }), [name, words]);
   return (
     <FieldPrimitive.Root
       data-slot="field"
       className={mergeClassName("flex flex-col gap-1.5", className)}
       actionsRef={actions}
+      validate={askedOnce}
       {...props}
     >
       {/* For a control that knows by itself when its text cannot be used: a date field. */}
       <FieldActionsContext value={actions}>
-        <FieldDisabledContext value={props.disabled ?? false}>{children}</FieldDisabledContext>
+        <FieldDisabledContext value={props.disabled ?? false}>
+          <FieldWordsContext value={wording}>{children}</FieldWordsContext>
+        </FieldDisabledContext>
       </FieldActionsContext>
     </FieldPrimitive.Root>
   );
 }
+
+type Validate = NonNullable<FieldPrimitive.Root.Props["validate"]>;
+
+/**
+ * The caller's `validate`, asked once per submit. A `Form` has its fields say what is wrong ahead
+ * of Base UI's own submit, which then asks them again: that second time the answer of a moment
+ * ago is handed back, so a `validate` that asks a server sends one request, not two.
+ */
+function useAskedOnce(validate: Validate | undefined): Validate | undefined {
+  const form = useContext(FormMessagesContext);
+  const answer = useRef<{ value: unknown; result: ReturnType<Validate> } | null>(null);
+  if (!validate) return undefined;
+  return (value, formValues) => {
+    const held = answer.current;
+    answer.current = null;
+    if (held && Object.is(held.value, value)) return held.result;
+    const result = validate(value, formValues);
+    if (form?.asking.current) answer.current = { value, result };
+    return result;
+  };
+}
+
+export type { FieldErrorProps };
 
 export type FieldLabelProps = FieldPrimitive.Label.Props & {
   /**
@@ -133,36 +174,15 @@ export function FieldDescription({ className, ...props }: FieldPrimitive.Descrip
  * The error, shown when the field is invalid. A status never relies on colour: it carries an icon
  * and words that start with what to do ("Bitte geben Sie …").
  *
+ * One `<FieldError />` answers for everything a field can be refused for. What the caller words
+ * itself goes in as `requiredMessage` (left empty) and `outOfRangeMessage` (outside `min` and
+ * `max`), for any control in the field: a `Textarea`, a `NumberField`, a `DateField`. The same line
+ * says what the server rejected (`Form`'s `errors`) and what the field's `validate` returns. A
+ * line with a `match` of its own, or with `children`, is for one case it alone speaks to.
+ *
  * It opens by growing (`settle`), so what stands below is pushed down instead of jumping. The
  * negative margin cancels the field's gap while it is closed; the gap lives inside it instead.
  */
-export function FieldError({ className, ...props }: FieldPrimitive.Error.Props) {
-  return (
-    <FieldPrimitive.Error
-      data-slot="field-error"
-      className={mergeClassName(
-        [
-          "-mt-1.5 grid grid-rows-[1fr] text-sm font-semibold text-danger",
-          "transition-[grid-template-rows,opacity] spring-settle",
-          "data-starting-style:grid-rows-[0fr] data-starting-style:opacity-0",
-          "data-ending-style:grid-rows-[0fr] data-ending-style:opacity-0 data-ending-style:spring-leave",
-        ],
-        className,
-      )}
-      // Base UI supplies the validation message as `children` when the caller passes none.
-      render={({ children, ...rest }) => (
-        <div {...rest}>
-          {/* The gap is padding inside the clipped row, so a closed line takes no room at all and
-              its mount and unmount move nothing below it. */}
-          <div className="min-h-0 overflow-hidden">
-            <div className="flex items-start gap-1.5 pt-1.5">
-              <Icon icon={AlertCircleIcon} size={14} className="mt-[0.2rem]" />
-              <span>{children}</span>
-            </div>
-          </div>
-        </div>
-      )}
-      {...props}
-    />
-  );
+export function FieldError(props: FieldErrorProps) {
+  return <FieldErrorLine {...props} />;
 }

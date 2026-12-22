@@ -3,7 +3,7 @@
 import { type ComponentProps, useContext, useEffect, useRef, useState } from "react";
 
 import { Input } from "@/components/input/input";
-import { FieldActionsContext } from "@/internal/field-context";
+import { FieldActionsContext, FieldWordsContext } from "@/internal/field-context";
 
 export type TypedInputProps = Omit<
   ComponentProps<typeof Input>,
@@ -21,6 +21,8 @@ export type TypedInputProps = Omit<
   formValue: string;
   /** Why the current text cannot be used, as last found out; empty when it can. */
   problem: string;
+  /** The problem is that the value lies outside the field's limits: the caller may word that. */
+  outside?: boolean;
 };
 
 /**
@@ -45,12 +47,14 @@ export function TypedInput({
   onCommit,
   formValue,
   problem,
+  outside = false,
   onBlur,
   onKeyDown,
   ...props
 }: TypedInputProps) {
   const input = useRef<HTMLInputElement>(null);
   const field = useContext(FieldActionsContext);
+  const setWords = useContext(FieldWordsContext)?.setWords;
   // What the input's own validity says right now, and what the `Field` was last shown.
   const told = useRef("");
   const shown = useRef("");
@@ -76,6 +80,12 @@ export function TypedInput({
       field?.current?.validate();
     }
   });
+
+  useEffect(() => {
+    if (!outside || !setWords) return;
+    setWords({ outside });
+    return () => setWords(null);
+  }, [outside, setWords]);
 
   // On commit it has to be in place before Base UI validates, which happens in the same event
   // when the field validates on blur: our handlers run first, an effect would come too late.
@@ -136,8 +146,11 @@ export type TypedValueOptions = {
   /** The value at first (uncontrolled). */
   defaultValue?: string;
   onValueChange?: (value: string) => void;
-  /** Reads typed text: the value, or why the text cannot be used. Never called with nothing. */
-  read: (text: string) => string | { problem: string };
+  /**
+   * Reads typed text: the value, or why the text cannot be used (`outside`: it can be read, and
+   * lies outside the field's limits). Never called with nothing.
+   */
+  read: (text: string) => string | { problem: string; outside?: boolean };
   /** Writes a value the way the field shows it. */
   show: (value: string) => string;
   /**
@@ -171,6 +184,7 @@ export function useTypedValue({
   const current = value ?? inner;
   const [text, setText] = useState(() => show(current));
   const [problem, setProblem] = useState("");
+  const [outside, setOutside] = useState(false);
 
   // A value that came from outside (a controlled field was given another): show it.
   const [shown, setShown] = useState(current);
@@ -208,6 +222,7 @@ export function useTypedValue({
     text,
     setText,
     problem,
+    outside: problem !== "" && outside,
     /** A value that was chosen, not typed: from a calendar, an arrow key. */
     set: (next: string) => {
       setText(show(next));
@@ -236,6 +251,7 @@ export function useTypedValue({
       const result = read(text);
       if (typeof result !== "string") {
         setProblem(result.problem);
+        setOutside(result.outside ?? false);
         change("");
         return result.problem;
       }

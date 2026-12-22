@@ -580,6 +580,17 @@ const german = {
     increment: "Erhöhen",
     /** What a screen reader says the field is (`aria-roledescription`). */
     role: "Zahlenfeld",
+    /** What a number outside the field's limits is told, where the caller gave no words. */
+    limits: {
+      between: (min: string, max: string) => `Gib eine Zahl zwischen ${min} und ${max} ein.`,
+      from: (min: string) => `Gib eine Zahl ab ${min} ein.`,
+      until: (max: string) => `Gib eine Zahl bis ${max} ein.`,
+    },
+    /** What a number between two steps is told. */
+    whole: "Gib eine ganze Zahl ein.",
+    step: (step: string) => `Gib eine Zahl in Schritten von ${step} ein.`,
+    stepFrom: (step: string, min: string) =>
+      `Gib eine Zahl in Schritten von ${step} ab ${min} ein.`,
   },
   avatar: {
     /** What a presence dot is called. */
@@ -1283,6 +1294,14 @@ export const en: Messages = {
     decrement: "Decrease",
     increment: "Increase",
     role: "Number field",
+    limits: {
+      between: (min, max) => `Enter a number between ${min} and ${max}.`,
+      from: (min) => `Enter a number of ${min} or more.`,
+      until: (max) => `Enter a number up to ${max}.`,
+    },
+    whole: "Enter a whole number.",
+    step: (step) => `Enter a number in steps of ${step}.`,
+    stepFrom: (step, min) => `Enter a number in steps of ${step} from ${min} on.`,
   },
   avatar: {
     presence: {
