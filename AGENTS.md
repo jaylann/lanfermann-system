@@ -29,6 +29,9 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
     package because bun installs are isolated per workspace.
   - `scripts/visual/capture.ts` — screenshots, state strips and motion strips of every story;
     `compare.ts` and `docker.ts` diff them against `visual-baseline/` (the committed pictures).
+  - `scripts/classes/check-dist.ts` — runs in every build: fails when a class in `dist` is written
+    differently from what the element carries (a double quote, a backslash), since an app's
+    Tailwind reads `dist` as text and would not find it.
   - `vitest.config.ts` — two projects: `unit` (`bun run test`) and `storybook`
     (`bun run test:stories`: every story in a browser, axe at `error`, `play` functions).
 - `packages/slides` — the deck tool, published as `@lanfermann/slides`: the commands `init`,
