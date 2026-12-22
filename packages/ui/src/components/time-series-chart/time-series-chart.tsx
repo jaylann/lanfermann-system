@@ -82,7 +82,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { type GroupFigure, GroupHead, patternsOf } from "./group-head";
+import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
 import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
 import { TimeLabels } from "./time-labels";
@@ -950,9 +950,7 @@ export function TimeSeriesChart<Row>({
           <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} masked={masked} />
         )}
 
-        {/* As high as its row, which the head beside it may make higher than the plot: what joins a
-            group's plots is measured from it (`chart-group`). */}
-        <div className={cn("col-start-2 row-start-1", group && "[container-type:size]")}>
+        <PlotRow grouped={grouped}>
           <div
             ref={plot}
             data-slot="time-series-chart-plot"
@@ -975,7 +973,7 @@ export function TimeSeriesChart<Row>({
               onBlur: hide,
             })}
             className={cn(
-              "relative h-(--chart-height) touch-pan-y select-none",
+              "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
               // A plot whose points can be chosen says so under the pointer.
               !group && onPointClick && "cursor-pointer",
               // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
@@ -1367,7 +1365,7 @@ export function TimeSeriesChart<Row>({
               </div>
             )}
           </div>
-        </div>
+        </PlotRow>
 
         {!group && (
           <TimeLabels

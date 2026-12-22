@@ -233,6 +233,31 @@ describe("spans", () => {
     expect(places.at(3)).toEqual([campaign, press]);
   });
 
+  it("go without a flag where they say so, and still lie over every point", () => {
+    const period = mark("2026-11-12", { until: "2026-11-14", label: "Zeitraum", flag: false });
+    const places = placeMarkers([period], tenDays, local("day"));
+    expect(places.spans).toEqual([{ from: 2, to: 4, marker: period }]);
+    expect(places.flags).toEqual([]);
+    expect(places.at(2)).toEqual([period]);
+    expect(places.at(4)).toEqual([period]);
+  });
+
+  it("leave the flag on their first point to what happened there", () => {
+    const period = mark("2026-11-12", { until: "2026-11-14", quiet: true, flag: false });
+    const release = mark("2026-11-12", { label: "Version 2.3", tone: 2 });
+    const places = placeMarkers([period, release], tenDays, local("day"));
+    expect(places.flags).toEqual([{ index: 2, markers: [release], moments: [release] }]);
+    expect(places.at(2)).toEqual([period, release]);
+  });
+
+  it("have a flag with it left out, or true; a moment has one whatever it says", () => {
+    const spans = [mark("2026-11-11", { until: "2026-11-12", flag: true })];
+    const moments = [mark("2026-11-15", { flag: false }), mark("2026-11-17", { flag: false })];
+    const unread = mark("2026-11-18", { until: "bald", flag: false });
+    const places = placeMarkers([...spans, ...moments, unread], tenDays, local("day"));
+    expect(places.flags.map(({ index }) => index)).toEqual([1, 5, 7, 8]);
+  });
+
   it("are a moment where their end cannot be read", () => {
     const places = placeMarkers([mark("2026-11-12", { until: "bald" })], tenDays, local("day"));
     expect(places.spans).toEqual([]);
