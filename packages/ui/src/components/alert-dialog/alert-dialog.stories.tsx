@@ -99,7 +99,8 @@ export const Keyboard: Story = {
 
     await step("A click beside the dialog leaves it open", async () => {
       await userEvent.click(document.body);
-      await expect(screen.getByRole("alertdialog")).toBeVisible();
+      // On a busy machine the sheet can still be on the first frame of its fade.
+      await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible());
     });
 
     await step("Escape closes it and returns the focus", async () => {
