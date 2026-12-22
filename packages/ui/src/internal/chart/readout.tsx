@@ -13,7 +13,14 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
-import { forcedBox, forcedEmpty, forcedFlag, forcedKeyLine, type MarkInk } from "./forced-colors";
+import {
+  forcedBox,
+  forcedEmpty,
+  forcedFlag,
+  forcedKeyLine,
+  forcedSpan,
+  type MarkInk,
+} from "./forced-colors";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
 
 export type ReadoutRow = {
@@ -56,7 +63,7 @@ function forcedMark(row: ReadoutRow): string | undefined {
 
 /**
  * Something noted where the reader is (a release, a campaign that runs), under the values: a
- * small disc in its colour, or a piece of its `ground`, and its words.
+ * small disc in its colour, or a slice of its `ground`, and its words.
  */
 export type ReadoutNote = {
   key: string;
@@ -69,8 +76,8 @@ export type ReadoutNote = {
    */
   forced: MarkInk;
   /**
-   * It is a ground without a flag, so no disc stands for it anywhere: a small piece of that ground,
-   * with an edge, keys it instead.
+   * It is a ground without a flag, so no disc stands for it anywhere: a slice of that ground keys
+   * it, fainter where it is quiet. Not a square, which would read as a box to tick.
    */
   ground?: boolean;
 };
@@ -171,8 +178,9 @@ function Body({
                 <span
                   aria-hidden
                   className={cn(
-                    "mt-1.5 size-2 shrink-0 rounded-[2px] bg-current/25 inset-ring inset-ring-current/60",
-                    forcedEmpty,
+                    "mt-[3px] h-3.5 w-2 shrink-0",
+                    note.forced === "quiet" ? "bg-current/20" : "bg-current/35",
+                    forcedSpan(),
                   )}
                   style={{ color: note.color }}
                 />

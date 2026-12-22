@@ -124,7 +124,8 @@ describe("a TimeSeriesChart with markers", () => {
     expect(count(among, "time-series-chart-flag")).toBe(1);
     expect(among).toMatch(/data-slot="time-series-chart-flag"[^>]*><\/span>/);
     expect(among).toContain("pt-5");
-    expect(markerCells(among)[1]).toBe("Zeitraum des Berichts, Version 2.3");
+    // What happened that day comes before the stretch it lies in.
+    expect(markerCells(among)[1]).toBe("Version 2.3, Zeitraum des Berichts");
   });
 
   it("keeps the flag of a moment, which has nothing else", () => {
@@ -183,14 +184,14 @@ describe("a readout with notes", () => {
     expect(notes).toContain('style="border-color:var(--lf-series-2)"');
   });
 
-  it("keys a ground without a flag by a piece of it, not by a disc", () => {
+  it("keys a ground without a flag by a slice of it, not by a disc", () => {
     const note = { key: "0", label: "Zeitraum", color: "var(--lf-series-2)" };
     const keyOf = (ground: boolean) =>
       renderToStaticMarkup(<Readout notes={[{ ...note, forced: "quiet", ground }]} />).split(
         "<li",
       )[1]!;
     expect(keyOf(true)).not.toContain("rounded-full");
-    expect(keyOf(true)).toContain("rounded-[2px]");
+    expect(keyOf(true)).toContain("bg-current/20");
     expect(keyOf(false)).toContain("rounded-full");
   });
 

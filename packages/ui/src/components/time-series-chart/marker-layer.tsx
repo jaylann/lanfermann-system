@@ -1,6 +1,11 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 
-import { forcedBox, forcedDotRing, forcedFlag, forcedSpan } from "@/internal/chart/forced-colors";
+import {
+  forcedDotRing,
+  forcedFlag,
+  forcedHairline,
+  forcedSpan,
+} from "@/internal/chart/forced-colors";
 import type { KeyedMarker } from "@/internal/chart/group";
 import { centredAlong, lane, laneAt } from "@/internal/chart/lane";
 import {
@@ -116,7 +121,7 @@ export function MarkerLayer({
   const item = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   return (
     <div aria-hidden data-slot="time-series-chart-markers" className={cn(lane, className)}>
-      {(only === "flags" ? [] : places.spans).map(({ from, to, marker, cut }) => {
+      {(only === "flags" ? [] : places.spans).map(({ from, to, marker, ...runs }) => {
         const left = before(from);
         const right = after(to);
         return (
@@ -124,13 +129,10 @@ export function MarkerLayer({
             <div
               data-slot="time-series-chart-span"
               data-quiet={marker.quiet || undefined}
-              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan)}
-              data-flagless={marker.until !== undefined && marker.flag === false ? "" : undefined}
-              data-cut={cut}
+              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan(runs))}
               style={
                 {
                   width: `${(right - left) * 100}%`,
-                  "--marker-ink": markerPaint(marker.tone).fill,
                   "--marker-wash": `color-mix(in oklab, ${markerPaint(marker.tone).fill} ${marker.quiet ? 4 : 7}%, transparent)`,
                 } as CSSProperties
               }
@@ -173,7 +175,7 @@ export function MarkerLayer({
                   only
                     ? cn("-top-(--group-flag)", line.quiet ? "opacity-15" : "opacity-30")
                     : cn("-top-2.5", line.quiet ? "opacity-25" : "opacity-50"),
-                  forcedBox[line.quiet ? "quiet" : "text"],
+                  forcedHairline[line.quiet ? "quiet" : "text"],
                 )}
                 style={{ backgroundColor: markerPaint(line.tone).fill }}
               />

@@ -65,7 +65,7 @@ export type TimeSeriesChartGroupActive = {
   index: number;
   /** The moment, as the first chart that has it names it in its `x`. */
   at: Date | string | number;
-  /** The markers on it: the caller's own objects, in the caller's order. */
+  /** The markers on it: the caller's own objects, in the caller's order, spans without a flag last. */
   markers: readonly TimeSeriesChartMarker[];
 };
 
@@ -73,8 +73,8 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   /** What the charts show together, in a few words: the accessible name and the table's caption. */
   label: string;
   /**
-   * What happened when, once for all charts: the flags stand over the first one, the rules run
-   * through every one. The forms and the rules are those of a chart's own `markers`.
+   * What happened when, once for all charts: the flags stand over the first one, the rules and the
+   * grounds of spans run through every one, as low as it may be. The forms and the rules are those of a chart's own `markers`.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /** Told which linked marker a click or Enter chose, as a chart's own `onMarkerClick` is. */

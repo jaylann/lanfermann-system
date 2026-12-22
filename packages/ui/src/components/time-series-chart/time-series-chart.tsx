@@ -131,7 +131,7 @@ export type TimeSeriesChartActive<Row> = {
   row: Row;
   /**
    * The markers on it, as the readout lists them: the caller's own objects, in the caller's
-   * order, a span on every point it covers. Empty where there are none.
+   * order (spans without a flag last), a span on every point it covers. Empty where there are none.
    */
   markers: readonly TimeSeriesChartMarker[];
 };
@@ -147,8 +147,8 @@ export type TimeSeriesChartIncomplete = ChartIncomplete;
  * change, a campaign. `at` and `until` take the forms `x` does. Its `label` is worded already
  * („Version 2.3 im App Store“): the chart writes it in its readout, its table and what it says.
  * `tone` is one of the series colours or `muted` (without it, the muted text colour); `quiet`
- * draws it fainter, for one kept for the record that explains nothing; `href` makes its flag a
- * link.
+ * draws it fainter, for one kept for the record that explains nothing; `flag: false` leaves a span
+ * its ground alone, for a stretch that is only set off; `href` makes its flag a link.
  */
 export type TimeSeriesChartMarker = ChartMarker;
 
@@ -245,7 +245,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   target?: { value: number; label: string };
   /**
    * What happened when: a hairline across the plot with a small flag above it, or a quiet band
-   * over a span (`until`). Each belongs to the point whose stretch holds it (the `interval`
+   * over a span (`until`), with a flag where it begins unless `flag: false`. Each belongs to the point whose stretch holds it (the `interval`
    * decides: on a chart of days, the whole day; on one of quarters, the quarter); several on
    * one point share a flag with their
    * count. One outside the data's range is not drawn. The readout, the table and the keyboard's

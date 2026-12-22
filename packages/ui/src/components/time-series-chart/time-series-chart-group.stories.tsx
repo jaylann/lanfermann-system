@@ -227,7 +227,6 @@ const reported: TimeSeriesChartMarker = {
   at: "2026-11-15",
   until: "2026-11-28",
   label: "Zeitraum des Berichts",
-  quiet: true,
   flag: false,
 };
 
@@ -266,7 +265,7 @@ const lowCharts = (
 /**
  * Low charts, whose names and values are higher than their plots: a rule and the ground of a span
  * run through every chart all the same. The report's own weeks are only set off (`flag: false`),
- * so no ring stands among the discs of what happened.
+ * so no flag stands for them among the discs of what happened.
  */
 export const LowCharts: Story = {
   name: "Low charts",
@@ -1311,6 +1310,21 @@ const piecesDown = (root: ParentNode, find: (plot: HTMLElement) => Element | nul
 const breaks = (pieces: readonly DOMRect[]) =>
   pieces.slice(1).map((piece, index) => piece.top - pieces[index]!.bottom);
 
+/** How far each number of a plot's value axis stands from the line it names. */
+const labelsOff = (plot: HTMLElement) => {
+  const centre = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  const row = plot.closest('[data-slot="time-series-chart"]')!;
+  const numbers = [...row.querySelectorAll('[data-slot="rolling-number"]')].map((number) =>
+    centre(number.parentElement!),
+  );
+  const lines = [...plot.querySelectorAll(".h-px")].map(centre);
+  // Without data a chart has its baseline and no number.
+  return numbers.map((at, index) => Math.abs(at - lines[index]!));
+};
+
 const headsOf: Record<string, readonly [string, string, string]> = {
   "one line": ["Klicks", "Anfragen", "Ladezeit"],
   "two lines": ["Klicks aus der Suche", "Anfragen über das Formular", "Ladezeit der Startseite"],
@@ -1382,6 +1396,8 @@ export const MarksRunThrough: Story = {
           // It ends on the last baseline, not under it, where the last head is the higher one.
           await expect(pieces.at(-1)!.bottom, `${name}: ${mark}`).toBeCloseTo(last.bottom, 1);
         }
+        for (const plot of plotsOf(group))
+          for (const off of labelsOff(plot)) await expect(off, `${name}: value`).toBeLessThan(0.6);
         await expect(marks.span[0]!.top).toBeCloseTo(first.top, 1);
         await expect(marks.rule[0]!.top).toBeCloseTo(first.top - 10, 1);
         pointAway(group);
@@ -1410,7 +1426,7 @@ export const MarksRunThrough: Story = {
   },
 };
 
-/** A span without a flag is read as any other: only the ring over its first day is gone. */
+/** A span without a flag is read as any other, after what happened on the day. */
 export const SpanWithoutAFlag: Story = {
   name: "Span without a flag, read",
   render: () => <Website>{lowCharts}</Website>,
@@ -1439,9 +1455,9 @@ export const SpanWithoutAFlag: Story = {
       await waitFor(() => expect(shownSheets(canvasElement)).toHaveLength(1));
       const notes = [...shownSheets(canvasElement)[0]!.querySelectorAll("li")];
       await expect(notes.map((note) => note.textContent)).toEqual([
-        reported.label,
         events[2]!.label,
         events[3]!.label,
+        reported.label,
       ]);
       pointAway(canvasElement);
     });

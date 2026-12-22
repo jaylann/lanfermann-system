@@ -33,6 +33,7 @@ import {
   forcedEmpty,
   forcedFill,
   forcedFlag,
+  forcedHairline,
   forcedKeyLine,
   forcedPointer,
   forcedPointerDot,
@@ -105,7 +106,8 @@ const recipeClasses = [
   ...Object.values(forcedFill),
   ...Object.values(forcedPointerDot),
   ...Object.values(forcedFlag),
-  forcedSpan,
+  ...Object.values(forcedHairline),
+  forcedSpan(),
   forcedRule,
   forcedBand,
   forcedPointer,
@@ -186,9 +188,10 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
   ],
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
-  "forced-colors:border-x": [
-    "border-inline-style: var(--tw-border-style); border-inline-width: 1px",
-  ],
+  "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
+  "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
+  "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
+  "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
   "forced-colors:border-[GrayText]": ["border-color: GrayText"],
   "forced-colors:text-[Canvas]!": ["color: Canvas !important"],
@@ -711,9 +714,9 @@ describe("the markers of a time series in forced colours", () => {
 
   it("draws a moment's hairline in the text colour, a quiet one in the grey", () => {
     const [plain, toned, quiet] = slot("marker");
-    expect(plain && wears(plain, forcedBox.text)).toBe(true);
-    expect(toned && wears(toned, forcedBox.text)).toBe(true);
-    expect(quiet && wears(quiet, forcedBox.quiet)).toBe(true);
+    expect(plain && wears(plain, forcedHairline.text)).toBe(true);
+    expect(toned && wears(toned, forcedHairline.text)).toBe(true);
+    expect(quiet && wears(quiet, forcedHairline.quiet)).toBe(true);
   });
 
   it("inks a flag as text, keeps a toned one's colour, and rings a quiet one in grey", () => {
@@ -728,7 +731,32 @@ describe("the markers of a time series in forced colours", () => {
 
   it("edges a span at both ends, as its wash is gone", () => {
     const [span] = slot("span");
-    expect(span && wears(span, forcedSpan)).toBe(true);
+    expect(span && wears(span, forcedSpan())).toBe(true);
+  });
+
+  it("draws no end where a span runs past the range", () => {
+    const edges = (at: string, until: string) => {
+      const [span] = withAttribute(
+        renderToStaticMarkup(
+          <TimeSeriesChart
+            data={months}
+            x="month"
+            series={one}
+            label="Umsatz"
+            markers={[{ at, until, label: "Herbstaktion", flag: false }]}
+          />,
+        ),
+        'data-slot="time-series-chart-span"',
+      );
+      return ["forced-colors:border-l", "forced-colors:border-r"].map((edge) =>
+        span?.classes.includes(edge),
+      );
+    };
+    // Over the whole range, and no day further: both ends are there.
+    expect(edges("2026-10-01", "2026-12-31")).toEqual([true, true]);
+    expect(edges("2026-09-30", "2026-11-01")).toEqual([false, true]);
+    expect(edges("2026-11-01", "2027-01-01")).toEqual([true, false]);
+    expect(edges("2025-01-01", "2028-01-01")).toEqual([false, false]);
   });
 });
 

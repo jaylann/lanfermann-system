@@ -1374,7 +1374,8 @@ export const SpanWithoutAFlag: Story = {
 
 /**
  * Spans without flags at their edges: one that began before the data and one that goes on after
- * it, two that overlap, one of a single day, and a quiet one beside a toned one that has its flag.
+ * it, one of a single day, two that overlap, and one that meets the weeks before it, which are
+ * `quiet` so that the two stay apart. The toned one has its flag.
  */
 export const SpansWithoutFlags: Story = {
   name: "Spans without flags, at their edges",
@@ -1387,12 +1388,18 @@ export const SpansWithoutFlags: Story = {
       series={[{ key: "umsatz", label: "Umsatz" }]}
       format={euro}
       markers={[
-        { at: "2026-10-01", until: "2026-10-24", label: "Oktober", quiet: true, flag: false },
-        { at: "2026-10-27", until: "2026-10-27", label: "Inventur", quiet: true, flag: false },
-        { at: "2026-10-30", until: "2026-11-04", label: "Herbstaktion", tone: 1 },
-        { at: "2026-11-03", until: "2026-11-09", label: "Testwoche", quiet: true, flag: false },
-        { at: "2026-11-07", until: "2026-11-13", label: "Messewoche", quiet: true, flag: false },
-        { at: "2026-11-17", until: "2026-12-24", label: "Weihnachtsgeschäft", flag: false },
+        { at: "2026-10-01", until: "2026-10-24", label: "Herbstferien", flag: false },
+        { at: "2026-10-27", until: "2026-10-27", label: "Inventur", flag: false },
+        { at: "2026-10-30", until: "2026-11-03", label: "Messewoche", flag: false },
+        { at: "2026-11-02", until: "2026-11-05", label: "Herbstaktion", tone: 1 },
+        {
+          at: "2026-11-08",
+          until: "2026-11-13",
+          label: "Zeitraum davor",
+          quiet: true,
+          flag: false,
+        },
+        { at: "2026-11-14", until: "2026-12-24", label: "Zeitraum des Berichts", flag: false },
         { at: "2026-11-18", label: "Preise angepasst" },
       ]}
     />
