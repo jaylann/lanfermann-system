@@ -148,6 +148,7 @@ const german = {
      * the heads of its table, what it has no place for, and its two views on a phone.
      */
     map: "Weltkarte",
+    mostCountry: "Am meisten",
     hintCountries: "Mit den Pfeiltasten durch die Länder gehen.",
     hintCountriesOpen:
       "Mit den Pfeiltasten durch die Länder gehen, mit der Eingabetaste eines öffnen.",
@@ -155,7 +156,7 @@ const german = {
     amount: "Wert",
     offMap: "Nicht auf der Karte",
     wholeMap: "Ganze Welt",
-    framedMap: "Ausschnitt",
+    framedMap: "Vergrößern",
   },
   sources: {
     title: "Quellen",
@@ -983,13 +984,14 @@ export const en: Messages = {
     most: "Peak",
     notYet: "Not yet",
     map: "World map",
+    mostCountry: "Most",
     hintCountries: "Use the arrow keys to move through the countries.",
     hintCountriesOpen: "Use the arrow keys to move through the countries, Enter to open one.",
     country: "Country",
     amount: "Value",
     offMap: "Not on the map",
     wholeMap: "Whole world",
-    framedMap: "Close-up",
+    framedMap: "Zoom in",
   },
   sources: {
     title: "Sources",

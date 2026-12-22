@@ -1,4 +1,4 @@
-import { type ComponentProps, type CSSProperties, memo, type ReactNode } from "react";
+import { type CSSProperties, memo, type ReactNode } from "react";
 
 import { type HeatStep, heatStepColor, type HeatTone } from "@/components/heatmap/heat-scale";
 import { renderAs } from "@/internal/render-as";
@@ -8,7 +8,12 @@ import type { WorldMapCountry } from "./types";
 import { type Place, PLACES, WIDTH } from "./world";
 
 /** A country with an amount, as the map draws it. */
-export type Counted = { step: HeatStep; row: WorldMapCountry };
+export type Counted = {
+  step: HeatStep;
+  row: WorldMapCountry;
+  /** How wide its mark may be for a neighbour's sake, in units (`roomOf`). */
+  room: number | null;
+};
 
 /**
  * The countries in bands from west to east, each a group that comes in by itself where the map
@@ -25,47 +30,40 @@ for (const place of PLACES.values()) {
 const comesIn = (x: number): CSSProperties =>
   ({ "--chart-cell-at": Math.round((x / WIDTH) * 100) / 100 }) as CSSProperties;
 
-/** What a stroke needs to keep its width in px at any size of the map and in any frame. */
-const FIXED = "[&_path]:[vector-effect:non-scaling-stroke]";
-
 /** The line around what is being read: the system's highlight in forced colours. */
 const READING = "stroke-fg forced-colors:stroke-[Highlight]";
+/** The same around the country the line above names while nothing is read, which is quieter. */
+const NAMED = "stroke-fg-muted forced-colors:stroke-[Highlight]";
 
 /**
- * A disc at a place, `more` px wider than a mark (`--map-mark`): the round end of a line that has
- * no length, so it is as large on a phone as on a wide page.
+ * A mark: its colour in a gap of the ground, which parts it from what it lies on. Each is the
+ * round end of a line that has no length, as wide as its stroke: how wide that is, and whether the
+ * country gets a mark at all, is decided by the map's size (`world-map.css`).
  */
-function Disc({
-  at: [x, y],
-  more = 0,
-  ...props
-}: { at: Place["at"]; more?: number } & ComponentProps<"path">) {
-  return (
-    <path
-      d={`M${x} ${y}h.01`}
-      style={{ strokeWidth: more ? `calc(var(--map-mark) + ${more}px)` : "var(--map-mark)" }}
-      {...props}
-    />
-  );
-}
-
-/** A mark: its colour in a gap of the ground, which parts it from what it lies on. */
 function Mark({
-  place,
+  place: { at, code, side },
   color,
   counted,
+  room,
+  ring,
 }: {
   place: Place;
   color: string;
-  /** Left out on the ring around a mark, which nothing points at. */
-  counted?: Counted;
+  counted: Counted;
+  /** How wide it may be for a neighbour's sake, in units. */
+  room: number | null;
+  /** The class of a ring around it. */
+  ring?: string;
 }) {
-  const named = counted && { "data-code": place.code, "data-step": counted.step };
+  const [x, y] = at;
+  const disc = { d: `M${x} ${y}h.01`, "data-slot": "world-map-mark" };
+  const pointed = { ...disc, "data-code": code, "data-step": counted.step };
   return (
-    <>
-      <Disc at={place.at} more={2.5} {...named} className="stroke-(--map-edge)" />
-      <Disc at={place.at} {...named} stroke={color} />
-    </>
+    <g style={{ "--side": side.toFixed(2), "--room": room ?? undefined } as CSSProperties}>
+      {ring && <path {...disc} data-part="ring" className={cn("pointer-events-none", ring)} />}
+      <path {...pointed} className="stroke-(--map-edge)" />
+      <path {...pointed} data-part="face" stroke={color} />
+    </g>
   );
 }
 
@@ -79,6 +77,7 @@ function Linked({ row, children }: { row: WorldMapCountry | undefined; children:
 }
 
 type Shapes = {
+  /** The countries with an amount. */
   counted: ReadonlyMap<string, Counted>;
   tone: HeatTone;
   drawIn: boolean;
@@ -102,7 +101,7 @@ export const MapCountries = memo(function MapCountries({
       fill={heatStepColor(0, tone)}
       strokeWidth={0.5}
       strokeLinejoin="round"
-      className={cn("stroke-(--map-edge)", FIXED)}
+      className="stroke-(--map-edge)"
     >
       {bands.map((places, band) => (
         <g
@@ -139,12 +138,12 @@ export const MapMarks = memo(function MapMarks({
   pressable,
 }: Shapes & { order: readonly string[] }) {
   return (
-    <g data-slot="world-map-marks" fill="none" strokeLinecap="round" className={FIXED}>
+    <g data-slot="world-map-marks">
       {/* The one with the most is drawn last, on top where several lie close together. */}
       {order.toReversed().map((code) => {
         const place = PLACES.get(code);
         const found = counted.get(code);
-        if (!place?.marked || !found) return null;
+        if (!place?.small || !found) return null;
         return (
           <g
             key={code}
@@ -152,7 +151,12 @@ export const MapMarks = memo(function MapMarks({
             style={drawIn ? comesIn(place.at[0]) : undefined}
           >
             <Linked row={found.row}>
-              <Mark place={place} counted={found} color={heatStepColor(found.step, tone)} />
+              <Mark
+                place={place}
+                counted={found}
+                room={found.room}
+                color={heatStepColor(found.step, tone)}
+              />
             </Linked>
           </g>
         );
@@ -161,34 +165,58 @@ export const MapMarks = memo(function MapMarks({
   );
 });
 
+type Read = {
+  place: Place;
+  color: string;
+  /** Whether it is only named by the line above and not being read: its line is quieter then. */
+  named: boolean;
+};
+
 /**
- * The line around the country being read, outside its shape, as the ring around a cell of a
- * `HeatGrid` is: the shape is drawn once more over its own line, so a small one keeps its colour.
- * It stands under the marks, which lie on the country too.
+ * The line around a country, outside its shape, as the ring around a cell of a `HeatGrid` is: the
+ * shape is drawn once more over its own line, so a small one keeps its colour. It stands under the
+ * marks, which lie on the country too.
  */
-export function ReadOutline({ place: { d }, color }: { place: Place; color: string }) {
+export function ReadOutline({ place: { d }, color, named }: Read) {
   if (d === undefined) return null;
   return (
     <g
       data-slot="world-map-reading"
+      data-named={named || undefined}
       fill="none"
       strokeLinejoin="round"
-      className={cn("pointer-events-none", FIXED)}
+      className="pointer-events-none"
     >
-      <path d={d} strokeWidth={5} className={READING} />
+      <path d={d} strokeWidth={named ? 4 : 5} className={named ? NAMED : READING} />
       <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
       <path d={d} fill={color} />
     </g>
   );
 }
 
-/** The ring around the mark being read. */
-export function ReadMark({ place, color }: { place: Place; color: string }) {
-  if (!place.marked) return null;
+/**
+ * The mark of the country being read, over all others and in a ring. It is the country's link or
+ * key as well, so where marks cover one another a press is on the one that is named.
+ */
+export function ReadMark({
+  place,
+  color,
+  named,
+  counted,
+  pressable,
+}: Read & { counted: Counted; pressable: boolean }) {
+  if (!place.small) return null;
   return (
-    <g strokeLinecap="round" className={cn("pointer-events-none", FIXED)}>
-      <Disc at={place.at} more={5.5} className={READING} />
-      <Mark place={place} color={color} />
+    <g className={cn(pressable && "cursor-pointer")}>
+      <Linked row={counted.row}>
+        <Mark
+          place={place}
+          counted={counted}
+          room={named ? counted.room : null}
+          color={color}
+          ring={named ? NAMED : READING}
+        />
+      </Linked>
     </g>
   );
 }

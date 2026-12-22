@@ -1,0 +1,95 @@
+/*
+ * WorldMap (`src/components/world-map/`): the marks of small countries, the line around the
+ * country being read, and how the map's sides fade where they are cut.
+ *
+ * The drawing is 1000 units wide and fills its container, so a unit is a thousandth of the
+ * container's width, times how close the map stands (`--map-zoom`). Every width below is in px on
+ * the screen (`vector-effect: non-scaling-stroke`), decided here and not in a script, so the
+ * server's page is right at every width.
+ */
+
+/* From 0, the whole world, to 1, a part of it; and how close the map stands. Registered, so the
+   fade and the marks go along with the zoom. */
+@property --map-cut {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --map-zoom {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@layer components {
+  [data-slot="world-map-map"] {
+    --map-unit: calc(0.1cqw * var(--map-zoom));
+    /* A mark is 6px wide on a phone and 8px from 800px on, in a gap of the ground around it. */
+    --map-mark: calc(clamp(6px, 4px + 0.5cqw, 8px) * 1.3);
+    transition-property: --map-cut, --map-zoom;
+    transition-duration: var(--transition-duration-spring-glide);
+    transition-timing-function: var(--ease-spring-glide);
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    path {
+      vector-effect: non-scaling-stroke;
+    }
+    &[data-framed] {
+      --map-cut: 1;
+    }
+  }
+
+  /*
+   * The box the map shows in, 8px larger on every side: the whole world keeps the marks at its
+   * edges whole. A side that is cut (`--cut-*`, 1 or 0) fades there instead, as a `ScrollFade`
+   * does where more waits: the 8px are gone and the next few carry the fade.
+   */
+  [data-slot="world-map-view"] {
+    --bleed: 8px;
+    --fade: clamp(1rem, 6cqw, 3rem);
+    margin: calc(-1 * var(--bleed));
+    padding: var(--bleed);
+    overflow: clip;
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent calc(var(--map-cut) * var(--cut-left) * var(--bleed) - 1px),
+        #000 calc(var(--map-cut) * var(--cut-left) * (var(--bleed) + var(--fade))),
+        #000 calc(100% - var(--map-cut) * var(--cut-right) * (var(--bleed) + var(--fade))),
+        transparent calc(100% - var(--map-cut) * var(--cut-right) * var(--bleed) + 1px)
+      ),
+      linear-gradient(
+        to bottom,
+        transparent calc(var(--map-cut) * var(--cut-top) * var(--bleed) - 1px),
+        #000 calc(var(--map-cut) * var(--cut-top) * (var(--bleed) + var(--fade))),
+        #000 calc(100% - var(--map-cut) * var(--cut-bottom) * (var(--bleed) + var(--fade))),
+        transparent calc(100% - var(--map-cut) * var(--cut-bottom) * var(--bleed) + 1px)
+      );
+    mask-composite: intersect;
+  }
+
+  /*
+   * A mark, `--wide` with its gap, and none at all in two cases, each a step from everything to
+   * nothing: where the country's own shape shows (`--side`, the side of a square of its size, from
+   * 4px on), and where what it may cover of a neighbour that brings more (`--room`, in units)
+   * leaves less than 4px. In between it is as wide as its room.
+   */
+  [data-slot="world-map-mark"] {
+    --shape-lost: calc((4px - var(--side) * var(--map-unit)) * 999);
+    --fits: min(var(--map-mark), var(--room, 999) * var(--map-unit));
+    --wide: max(0px, min(var(--fits), var(--shape-lost), (var(--fits) - 4px) * 999));
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: var(--wide);
+
+    &[data-part="face"] {
+      stroke-width: calc(var(--wide) / 1.3);
+    }
+    /* The ring around the one being read, whose mark shows whatever lies around it. */
+    &[data-part="ring"] {
+      stroke-width: max(0px, min(var(--map-mark) + 3px, var(--shape-lost)));
+    }
+  }
+}

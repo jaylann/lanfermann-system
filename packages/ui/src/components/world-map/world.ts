@@ -1,6 +1,6 @@
 import { type HeatStep, heatStepBounds, heatStepOf } from "@/components/heatmap/heat-scale";
 
-import { HEIGHT, outlines, points, WIDTH } from "./outlines.generated";
+import { HEIGHT, outlines, points, rooms, SMALL_AREA, WIDTH } from "./outlines.generated";
 
 /**
  * What the `WorldMap` works out: which countries it can show, which bring something, the part of
@@ -24,15 +24,18 @@ export type Place = {
   box: Box;
   /** The middle of that box. */
   at: readonly [x: number, y: number];
-  /** So small that a mark has to stand for it: a point, or an outline smaller than the mark. */
-  marked: boolean;
+  /**
+   * The side of a square with its area: how large it looks, whatever its shape. Nothing for a
+   * point.
+   */
+  side: number;
+  /**
+   * Whether a mark may stand for it: it is a point, or covers so little that it is lost where the
+   * map is small. How large the mark is, and whether there is one, goes by the map's own size
+   * (`world-map.css`).
+   */
+  small: boolean;
 };
-
-/**
- * The longer side of an outline's box up to which a mark stands on it, in units: on a map 800px
- * wide such a country (Luxembourg, Lebanon, Kosovo) is under 5px, less than the mark itself.
- */
-const MARKED_SIZE = 6;
 
 const sizeOf = ([left, top, right, bottom]: Box): number => Math.max(right - left, bottom - top);
 
@@ -42,14 +45,34 @@ const sizeOf = ([left, top, right, bottom]: Box): number => Math.max(right - lef
  */
 export const PLACES: ReadonlyMap<string, Place> = new Map(
   [
-    ...outlines.map(([code, d, box]): Place => {
+    ...outlines.map(([code, d, box, area]): Place => {
       const [left, top, right, bottom] = box;
       const at = [(left + right) / 2, (top + bottom) / 2] as const;
-      return { code, d, box, at, marked: sizeOf(box) <= MARKED_SIZE };
+      return { code, d, box, at, side: Math.sqrt(area), small: area <= SMALL_AREA };
     }),
-    ...points.map(([code, x, y]): Place => ({ code, box: [x, y, x, y], at: [x, y], marked: true })),
+    ...points.map(([code, x, y]): Place => ({
+      code,
+      box: [x, y, x, y],
+      at: [x, y],
+      side: 0,
+      small: true,
+    })),
   ].map((place) => [place.code, place]),
 );
+
+const beside = new Map(rooms.map(([code, ...neighbours]) => [code, neighbours]));
+
+/**
+ * How wide the mark of a small country may be, in units, so that it covers no neighbour with a
+ * larger amount (no more than an eighth of it): `null` where none holds it back. Liechtenstein's
+ * would hide Switzerland, which brings more. On a neighbour that brings less it may lie: the marks
+ * would else be gone wherever the world is densely settled.
+ */
+export function roomOf(code: string, valueOf: (code: string) => number): number | null {
+  const own = valueOf(code);
+  const held = beside.get(code)?.find(([neighbour]) => valueOf(neighbour) > own);
+  return held ? held[1] : null;
+}
 
 // --- the amounts --------------------------------------------------------------------------------
 
@@ -108,12 +131,16 @@ export function stepsOf(amounts: readonly number[]): HeatStep[] {
 
 /** The share of the whole that the framed countries bring together. */
 const FRAME_SHARE = 0.75;
-/** The least a frame shows, about Europe's width: a country keeps its neighbours. */
-const FRAME_LEAST = 240;
+/**
+ * The least a frame shows, about from Ireland to the Black Sea: a country keeps its neighbours, and
+ * the outlines, drawn for a map of the whole world, still look like coasts and not like corners.
+ */
+const FRAME_LEAST = 140;
 /** The most: a frame wider than this part of the world would hardly enlarge it. */
 const FRAME_MOST = 0.6;
-/** The room around the framed countries, on each side, as a share of their box. */
-const FRAME_ROOM = 0.1;
+/** The room around the framed countries on each side, as a share of the frame's width: what fades
+ * at a cut side (`world-map.css`) and a little more. */
+const FRAME_ROOM = 0.07;
 /** What stands around a point, so that a frame of one alone has a box to go by. */
 const POINT_ROOM = 6;
 
@@ -121,7 +148,7 @@ const within = (value: number, least: number, most: number): number =>
   Math.min(Math.max(value, least), most);
 
 /**
- * The part of the world a narrow map shows: the countries that together bring most of the amount,
+ * The part of the world the map shows first: the countries that together bring most of the amount,
  * the largest first, with room around them, in the map's own proportions (so it keeps its height)
  * and inside the world. `null` where that is most of the world anyway, or no country has an
  * amount: then the whole world is shown.
@@ -145,10 +172,9 @@ export function frameOf(ranked: readonly string[], valueOf: (code: string) => nu
     counted += value;
     if (counted >= enough) break;
   }
-  const roomy = 1 + 2 * FRAME_ROOM;
   const width = Math.max(
-    (right - left) * roomy,
-    ((bottom - top) * roomy * WIDTH) / HEIGHT,
+    (right - left) / (1 - 2 * FRAME_ROOM),
+    (bottom - top) / (HEIGHT / WIDTH - 2 * FRAME_ROOM),
     FRAME_LEAST,
   );
   if (width > WIDTH * FRAME_MOST) return null;
@@ -168,45 +194,59 @@ export function transformOf(frame: Box): string {
   return `scale(${round(zoomOf(frame))}) translate(${round(-left)}px, ${round(-top)}px)`;
 }
 
-// --- a finger -----------------------------------------------------------------------------------
+// --- the pointer --------------------------------------------------------------------------------
+
+/** How far a place lies from a country's middle, in units. */
+const away = (place: Place, [x, y]: readonly [number, number]): number =>
+  Math.hypot(place.at[0] - x, place.at[1] - y);
+
+/**
+ * The country drawn at a point: of the `marks` that lie there, which cover one another where
+ * islands are close, the one whose middle is nearest; without a mark, the country whose `outline`
+ * lies there.
+ */
+export function countryAt(
+  at: readonly [x: number, y: number],
+  marks: readonly string[],
+  outline: string | null,
+): string | null {
+  let nearest = outline;
+  let least = Infinity;
+  for (const code of marks) {
+    const place = PLACES.get(code);
+    if (!place || away(place, at) >= least) continue;
+    least = away(place, at);
+    nearest = code;
+  }
+  return nearest;
+}
 
 /** How far from a small country a finger may land and still mean it, in px: a target of 44px. */
 const REACH = 22;
-/**
- * The same where it landed on a country with an amount, and the size from which such a country can
- * be hit at all: what is smaller than this is meant by a finger beside it.
- */
-const REACH_OVER = 10;
 
 /**
- * The country a finger meant that landed at `at` (in units of the map) `on` a country's outline or
- * on none. A country with an amount that is large enough to be hit is meant where it is hit, but
- * for a tiny one or a mark right beside the finger: Germany's middle is Germany, its corner at
- * Luxembourg is Luxembourg. Anywhere else (in the sea, on a country without an amount) it is the
- * nearest with an amount that is smaller than a finger: nobody hits Malta, and a finger beside it
- * means it. `scale` is how many px a unit is, and `counted` the countries with an amount.
+ * The country a finger meant where `drawn` is drawn under it (`countryAt`). A country with an
+ * amount is what it says it is. In the sea and on a country without one, it is the nearest with an
+ * amount that is smaller than a finger: nobody hits Malta, and a finger beside it means it. `scale`
+ * is how many px a unit is, and `counted` the countries with an amount.
  */
-export function countryUnder(
+export function countryNear(
   at: readonly [x: number, y: number],
-  on: string | null,
+  drawn: string | null,
   scale: number,
   counted: readonly string[],
 ): string | null {
-  const smaller = (place: Place, px: number) => place.marked || sizeOf(place.box) * scale < px;
-  const place = on === null ? undefined : PLACES.get(on);
-  const hit = place !== undefined && !smaller(place, REACH_OVER) && counted.includes(place.code);
-  const reach = hit ? REACH_OVER : REACH;
-  let nearest: string | null = null;
-  let least = reach;
+  if (drawn !== null && counted.includes(drawn)) return drawn;
+  let nearest = drawn;
+  let least = REACH;
   for (const code of counted) {
-    const other = PLACES.get(code);
-    if (!other || !smaller(other, reach)) continue;
-    const away = Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) * scale;
-    if (away > least) continue;
-    least = away;
+    const place = PLACES.get(code);
+    if (!place || !(place.small || sizeOf(place.box) * scale < REACH)) continue;
+    if (away(place, at) * scale > least) continue;
+    least = away(place, at) * scale;
     nearest = code;
   }
-  return nearest ?? on;
+  return nearest;
 }
 
 // --- the names ----------------------------------------------------------------------------------

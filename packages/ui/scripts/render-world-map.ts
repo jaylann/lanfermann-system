@@ -10,6 +10,8 @@ import { equalEarth } from "./equal-earth.ts";
  * - **Keys:** ISO 3166-1 alpha-2 codes, and `XK` for Kosovo, which most sources use though ISO has
  *   not assigned it.
  * - **Size:** coordinates in tenths of a unit, relative after the first of each ring.
+ * - **Small countries:** the ones the map may have to mark, each with its larger neighbours and how
+ *   wide a mark on it may be before it covers too much of each (`rooms`).
  *
  * **Which country a place is drawn under.** Figures come with ISO 3166 codes, so a place has to be
  * drawn under the code a figure from there carries, or the map would shade one country and name
@@ -102,13 +104,19 @@ export type WorldOutline = {
   d: string;
   /** The box of its largest part (France without Guiana): left, top, right, bottom. */
   box: readonly [number, number, number, number];
+  /** The area all its parts cover, in square units. */
+  area: number;
 };
+
+/** A small country, and for each neighbour how wide a mark on it may be for that one's sake. */
+export type Room = { code: string; beside: readonly (readonly [code: string, widest: number])[] };
 
 export type World = {
   height: number;
   outlines: WorldOutline[];
   /** The countries too small for an outline, each where it lies. */
   points: { code: string; at: readonly [number, number] }[];
+  rooms: Room[];
 };
 
 // --- the map ------------------------------------------------------------------------------------
@@ -356,8 +364,13 @@ function cornersOf(ring: Ring, name: string): Tenths[] {
   return corners;
 }
 
-function outlineOf(code: string, polygons: readonly Polygon[]): WorldOutline {
+/** An outline with its corners in units, by ring, which the rooms are measured from. */
+type Drawn = WorldOutline & { rings: (readonly (readonly [number, number])[])[] };
+
+function outlineOf(code: string, polygons: readonly Polygon[]): Drawn {
   let d = "";
+  let area = 0;
+  const rings: Drawn["rings"] = [];
   let largest: { size: number; corners: readonly Tenths[] } = { size: 0, corners: [] };
   for (const polygon of polygons) {
     for (const [index, ring] of polygon.entries()) {
@@ -367,8 +380,12 @@ function outlineOf(code: string, polygons: readonly Polygon[]): WorldOutline {
       if (!first || corners.length < 3) continue;
       const steps = pairs(corners).flatMap(([[x, y], [nextX, nextY]]) => [nextX - x, nextY - y]);
       d += `M${numbers(first)}l${numbers(steps)}z`;
-      const size = Math.abs(signedArea([...corners, first]));
+      const closed = [...corners, first];
+      const size = Math.abs(signedArea(closed));
       if (index === 0 && size > largest.size) largest = { size, corners };
+      // Twice the area, in tenths by tenths; a hole takes its share away again.
+      area += ((index === 0 ? 1 : -1) * size) / 200;
+      rings.push(closed.map(([x, y]) => [x / 10, y / 10]));
     }
   }
   if (d === "") throw new Error(`${code} is too small for an outline at this scale.`);
@@ -383,7 +400,73 @@ function outlineOf(code: string, polygons: readonly Polygon[]): WorldOutline {
       Math.ceil(Math.max(...xs)),
       Math.ceil(Math.max(...ys)),
     ],
+    area: Math.max(0.1, Math.round(area * 10) / 10),
+    rings,
   };
+}
+
+// --- the room for a mark ------------------------------------------------------------------------
+
+/**
+ * The most area, in square units, that an outline may cover to count as small: about 21 000 km²
+ * (Israel, El Salvador, Montenegro). By area and not by length, so Jamaica is small too. What has
+ * no outline is small as well.
+ */
+export const SMALL_AREA = 18;
+/** The share of a neighbour that a mark may cover at the most. */
+const COVERED = 1 / 8;
+/** Wider than this no mark is, in units: 8px on a map 310px wide. */
+const WIDEST = 26;
+
+/** How far a point lies from an outline's nearest border; nothing where it lies inside. */
+function distanceTo([x, y]: readonly [number, number], rings: Drawn["rings"]): number {
+  let inside = false;
+  let least = Infinity;
+  for (const ring of rings) {
+    for (const [[ax, ay], [bx, by]] of pairs(ring)) {
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+      const long = (bx - ax) ** 2 + (by - ay) ** 2;
+      const along = long === 0 ? 0 : ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long;
+      const at = Math.min(Math.max(along, 0), 1);
+      least = Math.min(least, Math.hypot(ax + at * (bx - ax) - x, ay + at * (by - ay) - y));
+    }
+  }
+  return inside ? 0 : least;
+}
+
+/**
+ * How wide a round mark at a small country may be, in units, before it covers more than an eighth
+ * of each neighbour: as wide as it stays clear of the border, or as an eighth of the neighbour's
+ * area allows, whichever is more. Which neighbours count is up to the figures (the ones with a
+ * larger amount), so each is written down, except those that never hold a mark back.
+ */
+function roomsOf(outlines: readonly Drawn[], points: World["points"]): Room[] {
+  const small = [
+    ...outlines
+      .filter(({ area }) => area <= SMALL_AREA)
+      .map(({ code, box: [left, top, right, bottom] }) => ({
+        code,
+        at: [(left + right) / 2, (top + bottom) / 2] as const,
+      })),
+    ...points,
+  ];
+  return small
+    .map(({ code, at }) => ({
+      code,
+      beside: outlines
+        .filter((outline) => outline.code !== code)
+        .map(({ code: beside, area, rings }) => {
+          const clear = 2 * distanceTo(at, rings);
+          const covered = 2 * Math.sqrt((COVERED * area) / Math.PI);
+          const widest = Math.max(clear, covered);
+          // To a tenth where it matters, and whole beyond.
+          return [beside, widest < 10 ? Math.floor(widest * 10) / 10 : Math.floor(widest)] as const;
+        })
+        .filter(([, widest]) => widest < WIDEST)
+        .sort(([, a], [, b]) => a - b),
+    }))
+    .filter(({ beside }) => beside.length > 0)
+    .sort((a, b) => byKey([a.code, a], [b.code, b]));
 }
 
 /** By code unit, so the file is the same whatever language the machine sorts in. */
@@ -405,11 +488,16 @@ export function drawWorld(coarse: unknown, detailed: unknown): World {
     .filter(([code]) => !outlined.has(code))
     .sort(byKey)
     .map(([code, [lon, lat]]) => ({ code, at: pointOnMap([lon, Math.max(lat, SOUTH + 1)]) }));
-  return { height: HEIGHT, outlines, points };
+  return {
+    height: HEIGHT,
+    outlines: outlines.map(({ code, d, box, area }) => ({ code, d, box, area })),
+    points,
+    rooms: roomsOf(outlines, points),
+  };
 }
 
 /** The file the `WorldMap` reads: the world as plain lists, a line per country. */
-export function renderWorldMap({ height, outlines, points }: World, source: string): string {
+export function renderWorldMap({ height, outlines, points, rooms }: World, source: string): string {
   return [
     "// Generated by `bun run gen:world-map`; do not edit.",
     `// Made with Natural Earth (naturalearthdata.com), which is in the public domain: ${source}.`,
@@ -419,21 +507,37 @@ export function renderWorldMap({ height, outlines, points }: World, source: stri
     `export const WIDTH = ${WIDTH};`,
     `export const HEIGHT = ${height};`,
     "",
-    "/** A country's code, its path, and the box of its largest part (left, top, right, bottom). */",
+    "/**",
+    " * A country's code, its path, the box of its largest part (left, top, right, bottom) and the area",
+    " * of all its parts, in square units.",
+    " */",
     "export type OutlineEntry = readonly [",
     "  code: string,",
     "  d: string,",
     "  box: readonly [left: number, top: number, right: number, bottom: number],",
+    "  area: number,",
     "];",
     "/** The code of a country too small for an outline, and where it lies. */",
     "export type PointEntry = readonly [code: string, x: number, y: number];",
+    "/**",
+    " * A small country's code, and its neighbours, each with how wide a mark on the small one may be, in",
+    " * units, before it covers too much of that neighbour.",
+    " */",
+    "export type RoomEntry = readonly [code: string, ...beside: (readonly [string, number])[]];",
     "",
     "export const outlines: readonly OutlineEntry[] = [",
-    ...outlines.map(({ code, d, box }) => `  ${JSON.stringify([code, d, box])},`),
+    ...outlines.map(({ code, d, box, area }) => `  ${JSON.stringify([code, d, box, area])},`),
     "];",
     "",
     "export const points: readonly PointEntry[] = [",
     ...points.map(({ code, at }) => `  ${JSON.stringify([code, ...at])},`),
+    "];",
+    "",
+    `/** The most area an outline covers whose country is small. */`,
+    `export const SMALL_AREA = ${SMALL_AREA};`,
+    "",
+    "export const rooms: readonly RoomEntry[] = [",
+    ...rooms.map(({ code, beside }) => `  ${JSON.stringify([code, ...beside])},`),
     "];",
     "",
   ].join("\n");

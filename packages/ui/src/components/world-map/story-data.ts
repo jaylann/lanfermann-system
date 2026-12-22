@@ -34,28 +34,49 @@ export const visitors: readonly WorldMapCountry[] = [
   { code: "ZA", value: 1 },
 ];
 
-const sum = visitors.reduce((total, { value }) => total + (value ?? 0), 0);
+/** Each country with its share of the whole as its second fact. */
+function withShare(countries: readonly WorldMapCountry[]): WorldMapCountry[] {
+  const sum = countries.reduce((total, { value }) => total + (value ?? 0), 0);
+  // One decimal, or the last ones would say „0 %“ for a country that brought someone.
+  const percent = new Intl.NumberFormat("de-DE", {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return countries.map((country) => ({
+    ...country,
+    detail: percent.format((country.value ?? 0) / sum),
+  }));
+}
 
-/** The same with each country's share as its second fact. */
-export const visitorsWithShare: readonly WorldMapCountry[] = visitors.map((country) => ({
-  ...country,
-  detail: new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 }).format(
-    (country.value ?? 0) / sum,
-  ),
-}));
+export const visitorsWithShare = withShare(visitors);
 
-/** Revenue with the longest name there is at the top, and amounts from one cent to a million. */
-export const revenue: readonly WorldMapCountry[] = [
-  { code: "GS", value: 1234567.89, detail: "57 %" },
-  { code: "BA", value: 412903.4, detail: "19 %" },
-  { code: "AE", value: 298411.05, detail: "14 %" },
-  { code: "VC", value: 120344.12, detail: "6 %" },
-  { code: "DE", value: 98120, detail: "5 %" },
-  { code: "CF", value: 4211.9, detail: "0 %" },
-  { code: "TT", value: 312.5, detail: "0 %" },
-  { code: "PG", value: 1, detail: "0 %" },
-  { code: "NZ", value: 0.01, detail: "0 %" },
-];
+/** The same from countries far apart: no part of the world has most of them. */
+export const visitorsFarApart = withShare([
+  { code: "US", value: 1180 },
+  { code: "DE", value: 964 },
+  { code: "JP", value: 731 },
+  { code: "BR", value: 522 },
+  { code: "GB", value: 208 },
+  { code: "AU", value: 96 },
+  { code: "CA", value: 71 },
+  { code: "FR", value: 38 },
+  { code: "SG", value: 24 },
+  { code: "KR", value: 19 },
+]);
+
+/** Revenue with the longest name there is at the top, and amounts from ten euros to a million. */
+export const revenue = withShare([
+  { code: "GS", value: 1234567.89 },
+  { code: "BA", value: 412903.4 },
+  { code: "AE", value: 298411.05 },
+  { code: "VC", value: 120344.12 },
+  { code: "DE", value: 98120 },
+  { code: "CF", value: 42110.9 },
+  { code: "TT", value: 3120.5 },
+  { code: "PG", value: 1190 },
+  { code: "NZ", value: 1084.01 },
+]);
 
 /** An amount for every country there is: many small ones, a few large ones. */
 export const everyCountry: readonly WorldMapCountry[] = [...PLACES.keys()]
