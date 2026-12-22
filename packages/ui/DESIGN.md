@@ -1528,7 +1528,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   `settle`, 24px from the end going deeper and from the start coming back, fading in (only the
   fade under reduced motion). A page that loads on a level shows it still. The tint is placed
   anew on the entering list, which starts at its top, and the focus goes from the entry that
-  left to the new level's current entry (#230).
+  left to the new level's current entry (#230), or to the name of its group where the group is
+  folded and hides it (Claude, 2026-12-22).
 - **AppFramePreview** is a picture of an app on a ground: a sidebar, open or on its rail, with
   the brand in its header, on the page's ground behind a hairline or, with
   `sidebarSurface="quiet"`, on a quieter surface of its own (where the current row stands on

@@ -330,7 +330,7 @@ export type SidebarContentProps = ComponentProps<"nav"> & {
  * in on `settle` (it slides 24px by direction and fades in; under reduced motion it only
  * fades), starts at its top, and places the travelling tint anew on it. A page that loads on a
  * level shows it still. Where the focus stood on an entry that leaves, it goes to the new
- * level's current entry, or its first.
+ * level's current entry, or its first; to the name of its group where the group is folded.
  */
 export function SidebarContent({ level = 0, className, children, ...props }: SidebarContentProps) {
   const { label } = useContext(SidebarLayoutContext);
@@ -410,7 +410,12 @@ function SidebarLevel({
     const entry =
       list.current?.querySelector<HTMLElement>(CURRENT_ENTRY) ??
       list.current?.querySelector<HTMLElement>(ANY_ENTRY);
-    entry?.focus({ preventScroll: true });
+    // In a folded group the entry is hidden and takes no focus: the group's name stands for it.
+    const folded = entry
+      ?.closest('[data-slot="sidebar-group-panel"][hidden]')
+      ?.closest('[data-slot="sidebar-group"]')
+      ?.querySelector<HTMLElement>('[data-slot="sidebar-group-title"]');
+    (folded ?? entry)?.focus({ preventScroll: true });
   }, [from, scroller, focusWithin]);
   return (
     <ul
