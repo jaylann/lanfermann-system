@@ -113,12 +113,14 @@ describe("a world map without a place for something", () => {
     ]);
   });
 
-  it("has no tab stop, no scale and no country's name while nothing has an amount", () => {
+  it("has no tab stop, no key and no country's name while nothing has an amount", () => {
     for (const data of [[], [{ code: "DE", value: 0 }], [{ code: "FR", value: null }]]) {
       const html = draw(data, { empty: "In diesem Zeitraum war niemand da." });
       expect(html).toContain("In diesem Zeitraum war niemand da.");
       expect(html).toContain('data-code="DE"');
-      expect(html).not.toMatch(/tabindex|data-step|Weniger|Deutschland|Frankreich|NaN/i);
+      // The scale keeps its row, so the page does not move when the first amounts arrive.
+      expect(html).toContain("Weniger");
+      expect(html).not.toMatch(/tabindex|data-step|Ganze Welt|Deutschland|Frankreich|NaN/i);
     }
   });
 });

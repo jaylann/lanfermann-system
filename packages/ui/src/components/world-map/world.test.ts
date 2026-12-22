@@ -4,11 +4,13 @@ import { outlines, points } from "./outlines.generated";
 import {
   type Box,
   codeOf,
+  countryAt,
   countryName,
-  countryUnder,
+  countryNear,
   frameOf,
   HEIGHT,
   PLACES,
+  roomOf,
   stepsOf,
   tallyOf,
   transformOf,
@@ -59,11 +61,44 @@ describe("the world's places", () => {
     }
   });
 
-  it("marks a country too small to see, with an outline or without", () => {
-    for (const code of ["SG", "MT", "HK", "LI", "BB", "LU", "LB"]) {
-      expect(place(code).marked, code).toBe(true);
+  it("knows a small country by its area, however long it is", () => {
+    for (const code of ["SG", "MT", "HK", "LI", "BB", "LU", "LB", "JM", "PR", "GM"]) {
+      expect(place(code).small, code).toBe(true);
     }
-    for (const code of ["DE", "BE", "CH", "SI"]) expect(place(code).marked, code).toBe(false);
+    for (const code of ["DE", "BE", "CH", "HT", "DK"]) expect(place(code).small, code).toBe(false);
+  });
+});
+
+describe("the room a small country's mark has", () => {
+  /** The room beside the others given, by code and amount. */
+  const room = (code: string, amounts: Record<string, number>) =>
+    roomOf(code, (each) => amounts[each] ?? 0);
+
+  it("is held back by a neighbour that brings more, and by no other", () => {
+    // Liechtenstein's mark lay over all of Switzerland, which brought twenty times as much.
+    const beside = room("LI", { LI: 9, CH: 188 });
+    expect(beside).toBeLessThan(3);
+    expect(room("LI", { LI: 9, CH: 5 })).toBeNull();
+    expect(room("LI", { LI: 9, CH: 9 })).toBeNull();
+    expect(room("LI", { LI: 9 })).toBeNull();
+    // Of several, by the one that leaves the least.
+    expect(room("LI", { LI: 9, DE: 1284, CH: 188 })).toBe(beside);
+    expect(room("LI", { LI: 9, DE: 1284 })).toBeGreaterThan(beside ?? 0);
+  });
+
+  it("covers no more than an eighth of a neighbour it lies against", () => {
+    for (const [small, large] of [
+      ["LI", "CH"],
+      ["LU", "BE"],
+      ["GM", "SN"],
+    ] as const) {
+      const wide = room(small, { [small]: 1, [large]: 2 }) ?? Infinity;
+      expect(Math.PI * (wide / 2) ** 2, small).toBeLessThanOrEqual(place(large).side ** 2 / 8);
+    }
+  });
+
+  it("is free at sea", () => {
+    expect(room("MU", { MU: 1, MG: 99, IN: 99 })).toBeNull();
   });
 });
 
@@ -144,7 +179,7 @@ describe("the part of the world a narrow map frames", () => {
       const frame = framed({ [code]: 1 });
       if (!frame) throw new Error(`no frame for ${code}`);
       const [left, top, right, bottom] = frame;
-      expect(right - left, code).toBeGreaterThanOrEqual(240);
+      expect(right - left, code).toBeGreaterThanOrEqual(140);
       expect(inside(left, top) && inside(right, bottom), code).toBe(true);
       expect(holds(frame, place(code).box), code).toBe(true);
     }
@@ -168,46 +203,49 @@ describe("the part of the world a narrow map frames", () => {
   });
 });
 
+describe("the country drawn at a point", () => {
+  it("is the nearest of the marks that cover one another, whichever lies on top", () => {
+    const islands = ["GP", "DM", "MQ", "LC", "VC", "GD", "BB"];
+    for (const code of islands) {
+      expect(countryAt(place(code).at, islands, "GP"), code).toBe(code);
+      expect(countryAt(place(code).at, islands.toReversed(), null), code).toBe(code);
+    }
+  });
+
+  it("is the outline where no mark lies, and none at sea", () => {
+    expect(countryAt(place("DE").at, [], "DE")).toBe("DE");
+    expect(countryAt([0, 0], [], null)).toBeNull();
+  });
+});
+
 describe("the country a finger meant", () => {
-  const counted = ["DE", "FR", "BE", "LU", "MT", "SG"];
+  const counted = ["DE", "FR", "AT", "CZ", "BE", "NL", "LU", "MT", "SG"];
+
+  it("is the one with an amount that is drawn under it, whatever lies close by", () => {
+    // All over Germany a tap read Luxembourg, in the middle of Austria Czechia.
+    const [x, y] = place("LU").at;
+    for (const scale of [0.3, 1.3, 2.2, 6]) {
+      expect(countryNear([x + 2, y], "DE", scale, counted), String(scale)).toBe("DE");
+      expect(countryNear(place("AT").at, "AT", scale, counted), String(scale)).toBe("AT");
+      expect(countryNear(place("BE").at, "BE", scale, counted), String(scale)).toBe("BE");
+    }
+  });
 
   it("is a small one beside it, in the sea or over a country without an amount", () => {
     const [x, y] = place("MT").at;
-    expect(countryUnder([x + 10, y], null, 1.4, counted)).toBe("MT");
-    expect(countryUnder([x + 10, y], "IT", 1.4, counted)).toBe("MT");
-    expect(countryUnder([x + 30, y], null, 1.4, counted)).toBeNull();
-  });
-
-  it("is the large one it stands on, unless it is all but on a small one", () => {
-    const [x, y] = place("LU").at;
-    expect(countryUnder([x + 2, y], "DE", 1.4, counted)).toBe("LU");
-    expect(countryUnder([x + 12, y], "DE", 1.4, counted)).toBe("DE");
-  });
-
-  it("is the one it hit, not a neighbour of its size whose middle is close by", () => {
-    // Austria and Czechia as a phone frames them: each about 20px wide, their middles 7px apart.
-    const [x, y] = place("AT").at;
-    for (const scale of [1.1, 1.3, 1.4, 2]) {
-      expect(countryUnder([x, y], "AT", scale, ["DE", "AT", "CZ"]), String(scale)).toBe("AT");
-      expect(countryUnder([x, y - 3], "AT", scale, ["DE", "AT", "CZ"]), String(scale)).toBe("AT");
-      expect(countryUnder(place("CZ").at, "CZ", scale, ["DE", "AT", "CZ"])).toBe("CZ");
-    }
-  });
-
-  it("is the nearest of several small ones", () => {
-    const islands = ["GP", "DM", "MQ", "LC", "VC", "GD", "BB"];
-    for (const code of islands) {
-      expect(countryUnder(place(code).at, null, 1.4, islands), code).toBe(code);
-    }
+    expect(countryNear([x + 10, y], null, 1.4, counted)).toBe("MT");
+    expect(countryNear([x + 10, y], "IT", 1.4, counted)).toBe("MT");
+    expect(countryNear([x + 30, y], null, 1.4, counted)).toBeNull();
+    expect(countryNear([x + 30, y], "TN", 1.4, counted)).toBe("TN");
   });
 
   it("is a small one only where it has an amount", () => {
-    expect(countryUnder(place("LU").at, "LU", 1.4, ["DE"])).toBe("LU");
-    expect(countryUnder(place("LI").at, "CH", 1.4, ["DE"])).toBe("CH");
+    expect(countryNear(place("LU").at, "LU", 1.4, ["DE"])).toBe("LU");
+    expect(countryNear(place("LI").at, "CH", 1.4, ["DE"])).toBe("CH");
   });
 
   it("on a map so small that a country is no wider than a finger, is the one nearest to it", () => {
-    expect(countryUnder(place("BE").at, null, 0.35, counted)).toBe("BE");
+    expect(countryNear(place("BE").at, null, 0.35, counted)).toBe("BE");
   });
 });
 

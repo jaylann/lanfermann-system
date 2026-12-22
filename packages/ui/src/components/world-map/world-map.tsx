@@ -56,7 +56,7 @@ export type WorldMapWords = {
   most: string;
   /** Before what the map has no place for: „Nicht auf der Karte“. */
   offMap: string;
-  /** The key that shows the whole world on a phone, and the one back to the frame. */
+  /** The key that shows the whole world, and the one back to where most of the amount is. */
   wholeMap: string;
   framedMap: string;
 };
@@ -266,12 +266,14 @@ export function WorldMap({
       ? (node.closest("[data-code]")?.getAttribute("data-code") ?? null)
       : null;
 
-  /** Where a pointer is, in units of the map, with how many px one is, and what is drawn there. */
+  /**
+   * Where a pointer is, in units of the map, with how many px one is, and what is drawn there. Read
+   * from the point and not from the event's target: a browser hands a tap to something it takes for
+   * pressable close by, so one on Germany's edge arrived at the Netherlands.
+   */
   const placeOf = (event: PointerEvent) => {
-    const drawn = codeOn(event.target);
-    const svg = layer.current?.ownerSVGElement;
-    const box = svg?.getBoundingClientRect();
-    if (!layer.current || !box?.width) return { at: null, scale: 1, drawn };
+    const box = layer.current?.ownerSVGElement?.getBoundingClientRect();
+    if (!layer.current || !box?.width) return null;
     const px = box.width / WIDTH;
     // As it stands now: while the map zooms, somewhere between the world and its frame.
     const { a, e, f } = new DOMMatrix(getComputedStyle(layer.current).transform);
@@ -279,31 +281,29 @@ export function WorldMap({
       ((event.clientX - box.left) / px - e) / a,
       ((event.clientY - box.top) / px - f) / a,
     ] as const;
-    if (!(event.target instanceof Element && event.target.matches(MARK))) {
-      return { at, scale: px * a, drawn };
-    }
-    // Marks cover one another where islands are close, and the one drawn last is not the one meant.
-    const root = event.target.getRootNode();
+    const root = layer.current.getRootNode();
     const under =
       root instanceof Document || root instanceof ShadowRoot
         ? root.elementsFromPoint(event.clientX, event.clientY)
         : [];
-    const marks = under
-      .filter((node) => node.matches(MARK) && layer.current?.contains(node))
-      .flatMap((node) => codeOn(node) ?? []);
-    return { at, scale: px * a, drawn: countryAt(at, marks, drawn) };
+    const [top] = under;
+    // Marks cover one another where islands are close, and the one drawn last is not the one meant.
+    const marks = top?.matches(MARK)
+      ? under.filter((node) => node.matches(MARK)).flatMap((node) => codeOn(node) ?? [])
+      : [];
+    return { at, scale: px * a, drawn: countryAt(at, marks, codeOn(top ?? null)) };
   };
 
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
-    const { drawn } = placeOf(event);
+    const drawn = placeOf(event)?.drawn ?? null;
     if (drawn !== pointed) setPointed(drawn);
   };
   const onPointerDown = (event: PointerEvent) => {
     finger.current = event.pointerType !== "mouse";
     if (!finger.current) return;
-    const { at, scale, drawn } = placeOf(event);
-    setPointed(at ? countryNear(at, drawn, scale, ranked) : drawn);
+    const place = placeOf(event);
+    setPointed(place && countryNear(place.at, place.drawn, place.scale, ranked));
     setTouched(true);
   };
   // Before the links: a tap names the country, and its name in the readout leads on.
@@ -565,12 +565,8 @@ export function WorldMap({
       <div className="@container flex min-w-0 flex-col gap-3">
         <div
           data-slot="world-map-head"
-          className={cn(
-            "flex flex-col gap-x-4 gap-y-1",
-            frame
-              ? "@2xl:flex-row @2xl:items-center"
-              : "@lg:flex-row @lg:items-center @lg:justify-between",
-          )}
+          // By width alone, never by whether there is a key, so nothing moves when amounts arrive.
+          className="flex flex-col gap-x-4 gap-y-1 @2xl:flex-row @2xl:items-center"
         >
           <div className="@container min-w-0 flex-1">
             <p
