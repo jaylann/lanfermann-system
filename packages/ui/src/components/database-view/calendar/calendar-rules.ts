@@ -2,9 +2,11 @@
  * Where a record may go on a calendar: one answer for a carry, the keys and the date sheet of
  * „Verschieben auf …“. Pure (`calendar-rules.test.ts`).
  */
+import { DEFAULT_TIME } from "@/internal/iso-date";
+
 import type { DatabaseProperty, DatabaseValue } from "../types";
 import { SLOT_MINUTES } from "./calendar-slots";
-import { momentOf, timeOfMinutes, valueOf } from "./calendar-time";
+import { minutesOf, momentOf, timeOfMinutes, valueOf } from "./calendar-time";
 
 /** Whether a day (`"2026-12-21"`) or a moment (`"2026-12-21T09:30"`) is taken. */
 export type TakesDate = (at: string) => boolean;
@@ -32,6 +34,24 @@ export function hasTimeAsked(
 ): boolean {
   const timed = (value: DatabaseValue | undefined) => (momentOf(value)?.time ?? null) !== null;
   return !needsTime(property) || !timed(now) || timed(at);
+}
+
+/**
+ * What a new record starts with on a day of a week: the day alone, or, where every value has its
+ * time (`needsTime`), the first quarter hour `takes` allows from the start of a working day on,
+ * else the last one before it. `null` where the day takes none.
+ */
+export function startOn(property: DatabaseProperty, day: string, takes: TakesDate): string | null {
+  if (!needsTime(property)) return takes(day) ? day : null;
+  const from = minutesOf(DEFAULT_TIME);
+  const at = (minute: number) => valueOf(day, timeOfMinutes(minute));
+  for (let minute = from; minute <= LAST_MINUTE; minute += SLOT_MINUTES) {
+    if (takes(at(minute))) return at(minute);
+  }
+  for (let minute = from - SLOT_MINUTES; minute >= 0; minute -= SLOT_MINUTES) {
+    if (takes(at(minute))) return at(minute);
+  }
+  return null;
 }
 
 /**

@@ -250,6 +250,7 @@ export {
   type DatabaseCalendarEntryContext,
   type DatabaseCalendarRoom,
 } from "./components/database-view/calendar/calendar-scope";
+export { type DatabaseCalendarShortcuts } from "./components/database-view/calendar/use-calendar-keys";
 export {
   DatabaseView,
   type DatabaseViewProps,
@@ -325,6 +326,7 @@ export {
   applyChange as applyDatabaseChange,
   type DatabaseValueChange,
   changeOf as databaseValueChange,
+  matchesFilters as matchesDatabaseFilters,
   reflects as reflectsDatabaseChange,
 } from "./components/database-view/model";
 export { type DatabaseNewStart } from "./components/database-view/new-record";

@@ -14,6 +14,7 @@ import { itemBeside, type Selection } from "@/components/selection/use-selection
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
+import { isTypingTarget } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
 import { may, mayCreate } from "./abilities";
@@ -44,6 +45,7 @@ import { CalendarTimeGrid, gridDays, gridKeys } from "./calendar/calendar-time-g
 import { clockTime, fullDay } from "./calendar/calendar-words";
 import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
 import { useCalendarDrag } from "./calendar/use-calendar-drag";
+import { type DatabaseCalendarShortcuts, useCalendarKeys } from "./calendar/use-calendar-keys";
 import { cardAcross } from "./database-view-board";
 import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "./database-view-context";
 import { optionById, shownProperties, valuesOf } from "./model";
@@ -80,19 +82,42 @@ export type DatabaseViewCalendarProps = {
    * Keep it quick and pure: the sheet asks it for each day it draws, and for a day that refuses
    * the record's time up to about 100 times, a quarter hour apart, to find the times it does
    * take. A stretch of less than 15 minutes between two quarter hours is not found: such a day
-   * is drawn as one that cannot be chosen.
+   * is drawn as one that cannot be chosen. Where every date has its time (`timeRequired`) each
+   * day of a week is asked the same way for the time its „+“ begins with, once for as long as
+   * the function stays the same: hand in one that does not change with every render.
    */
   allows?: (at: string, item?: DatabaseItem) => boolean;
+  /**
+   * Where the letters M, W and D (month, week, day) and T (today) answer. Anywhere on the `page`
+   * unless given, as F raises the search dock: they rest while the focus is in a field, a menu,
+   * a list, a dialog or a drawer, in another `DatabaseView`, and, with two calendars on the page,
+   * outside of both views. With `focus` they answer only in the calendar itself, and `false`
+   * turns them off, for a page whose readers need single keys free (those who speak to their
+   * computer; WCAG 2.1.4). An M, W, D or T of the page's own (`useShortcut`) comes first, and
+   * the calendar's then does nothing. Page Up and Page Down, and N on a day, always answer.
+   */
+  shortcuts?: DatabaseCalendarShortcuts;
 };
 
 const everywhere = () => true;
+
+/**
+ * The height of a calendar the page gives none: its hours, and a month's weeks, scroll in a box
+ * of their own. A month's holds five rows of nine rem under the weekdays' names, or in a lower
+ * window as much as leaves the toolbar in sight.
+ */
+const calendarHeight = {
+  month: "h-[47rem] max-h-[80dvh]",
+  hours: "h-[44rem] max-h-[80dvh]",
+} as const;
 
 /**
  * The records on the days of a date property, Notion's calendar: a month of days, or a week or
  * a day of hours (the view's `calendar.span`). An entry is chosen as a row is, opened with Enter
  * or a double click, and moved to another day with Alt and the arrows, by carrying it there, or
  * from „Verschieben auf …“ in its menu. A press on a day's free space writes a new record there.
- * T shows today, Page Up and Page Down the period before and after. No period is a page: a
+ * M, W and D show the month, the week and the day and T today, from anywhere on the page
+ * (`shortcuts`), Page Up and Page Down the period before and after. No period is a page: a
  * month scrolls week by week and a week or a day sideways day by day, by a wheel, two fingers
  * or a finger, and comes to rest on a week's or a day's edge. So a month may show the end of
  * one month and the start of the next, and a week need not start on a Monday.
@@ -104,9 +129,18 @@ export function DatabaseViewCalendar({
   className,
   renderEntry,
   allows = everywhere,
+  shortcuts = "page",
 }: DatabaseViewCalendarProps) {
   const calendar = useCalendar(PART);
-  const { loading } = useDatabaseView(PART);
+  const { loading, calendar: shared } = useDatabaseView(PART);
+  const { setPageKeys } = shared;
+  // The keys of the toolbar name the letters while these answer there: not before the calendar
+  // is drawn, which listens for them.
+  const answers = shortcuts === "page" && !loading && Boolean(calendar?.date);
+  useLayoutEffect(() => {
+    setPageKeys(answers);
+    return () => setPageKeys(false);
+  }, [setPageKeys, answers]);
   const { messages } = useLocale();
   const words = messages.databaseView;
   if (!calendar) {
@@ -118,10 +152,21 @@ export function DatabaseViewCalendar({
   }
   // Until the reader's day is known there is no period to draw.
   if (loading || calendar.date === "") {
-    return <CalendarSkeleton label={words.loading} className={className} />;
+    return (
+      <CalendarSkeleton
+        label={words.loading}
+        className={cn(calendarHeight[calendar.span === "month" ? "month" : "hours"], className)}
+      />
+    );
   }
   return (
-    <Calendar calendar={calendar} className={className} renderEntry={renderEntry} allows={allows} />
+    <Calendar
+      calendar={calendar}
+      className={className}
+      renderEntry={renderEntry}
+      allows={allows}
+      shortcuts={shortcuts}
+    />
   );
 }
 
@@ -130,11 +175,13 @@ function Calendar({
   className,
   renderEntry,
   allows,
+  shortcuts,
 }: {
   calendar: NonNullable<ReturnType<typeof useCalendar>>;
   className?: string;
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
   allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
+  shortcuts: DatabaseCalendarShortcuts;
 }) {
   const state = useDatabaseView(PART);
   const {
@@ -406,17 +453,48 @@ function Calendar({
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
     const target = event.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable]")) return;
-    const key = event.key.toLowerCase();
-    if (key === "t") calendar.showToday();
-    else if (event.key === "PageUp") calendar.turn(-1);
+    // The sheet opened from an entry hands its keys on too, though it stands elsewhere.
+    if (!event.currentTarget.contains(target) || isTypingTarget(target)) return;
+    if (event.key === "PageUp") calendar.turn(-1);
     else if (event.key === "PageDown") calendar.turn(1);
-    else if (key === "m") calendar.setSpan("month");
-    else if (key === "w") calendar.setSpan("week");
-    else if (key === "d") calendar.setSpan("day");
     else return;
     event.preventDefault();
   };
+
+  // Another span is drawn anew, and what had the focus goes with the old one: the same entry
+  // takes it in the new span, else the day shown, else the calendar's stop. A day alone without
+  // entries has none of them: the calendar's own box keeps the focus, so the next letter answers.
+  const leaving = useRef<{ entry: string | undefined } | null>(null);
+  useCalendarKeys({
+    root,
+    shortcuts,
+    onToday: calendar.showToday,
+    onSpan: (next) => {
+      // The span shown already: nothing for the page to hear of or to keep.
+      if (next === span) return;
+      const active = document.activeElement;
+      if (root.current?.contains(active)) {
+        const entry = active?.closest<HTMLElement>("[data-calendar-entry]")?.dataset.calendarEntry;
+        leaving.current = { entry };
+      }
+      calendar.setSpan(next);
+    },
+  });
+  useLayoutEffect(() => {
+    const left = leaving.current;
+    leaving.current = null;
+    const now = document.activeElement;
+    if (left === null || (now !== document.body && now !== root.current)) return;
+    const find = (selector: string) => root.current?.querySelector<HTMLElement>(selector);
+    const to =
+      (left.entry !== undefined && find(`[data-calendar-entry="${CSS.escape(left.entry)}"]`)) ||
+      find(`[data-calendar-day-key="${date}"]`) ||
+      find('[data-calendar-entry][tabindex="0"]') ||
+      root.current;
+    to?.focus({ preventScroll: true });
+    // Only another span takes the focus away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [span]);
 
   const empty = visible.length === 0;
   const page =
@@ -439,6 +517,8 @@ function Calendar({
     <CalendarScopeContext value={scope}>
       <div
         ref={root}
+        // No stop for Tab: where the focus stays when a new span has nothing else to take it.
+        tabIndex={-1}
         data-slot="database-view-calendar"
         data-span={span}
         data-narrow={narrow ? "" : undefined}
@@ -449,12 +529,11 @@ function Calendar({
         onKeyDown={onKeyDown}
         className={cn(
           "group/view relative flex min-w-0 flex-col",
-          // The hours scroll in a box of their own, which needs a height.
-          span !== "month" && "h-[44rem] max-h-[80dvh]",
-          // So do a month's weeks: five rows of nine rem under the weekdays' names, unless the
-          // page gives a height. Narrow, the box of weeks has its own, and the picked day's
-          // list stands under it at whatever length it has.
-          span === "month" && !narrow && "h-[47rem] max-h-[80dvh]",
+          // Outside the box: the days' heads and the hours' gutter would lie over a ring within.
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          // Narrow, a month's box of weeks has a height of its own, and the picked day's list
+          // stands under it at whatever length it has.
+          span === "month" ? !narrow && calendarHeight.month : calendarHeight.hours,
           className,
         )}
       >
@@ -532,17 +611,24 @@ function EntryClone({
   );
 }
 
-/** A month's shape while the records are on their way. */
+/**
+ * A month's shape while the records are on their way, its five rows as high as a wide month's
+ * will be.
+ */
 function CalendarSkeleton({ label, className }: { label: string; className?: string }) {
   // Which cells hold how many lines: fixed, so the shape stands still from render to render.
   const lines = [
     1, 0, 2, 0, 1, 0, 0, 0, 2, 0, 1, 0, 3, 0, 1, 0, 0, 2, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1,
   ];
   return (
-    <SkeletonGroup label={label} className={cn("flex min-w-0 flex-col", className)}>
-      <div className="h-8 border-y border-hairline" />
+    <SkeletonGroup label={label} className={cn("flex min-w-0 flex-col overflow-hidden", className)}>
+      {/* As high as the weekdays' names over a month. */}
+      <div className="shrink-0 border-y border-hairline py-1.5 text-xs">{"\u00a0"}</div>
       {Array.from({ length: 5 }, (_, week) => (
-        <div key={week} className="grid min-h-32 flex-1 grid-cols-7 border-b border-hairline ps-9">
+        <div
+          key={week}
+          className="grid min-h-[5.625rem] flex-1 grid-cols-7 border-b border-hairline ps-9"
+        >
           {Array.from({ length: 7 }, (_, day) => (
             <span key={day} className="flex min-w-0 flex-col gap-1.5 border-s border-hairline p-2">
               <Skeleton shape="block" className="size-5 rounded-full" />

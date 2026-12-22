@@ -45,14 +45,23 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
  * where a status stands or a dot. A symbol says more than a hue alone, and a view marked by a
  * select whose options carry symbols reads by them.
  */
-export function EntryMark({ item, option }: { item: DatabaseItem; option?: DatabaseOption }) {
+export function EntryMark({
+  item,
+  option,
+  small = false,
+}: {
+  item: DatabaseItem;
+  option?: DatabaseOption;
+  /** 12px in place of 14: under a day's number in a phone's month. */
+  small?: boolean;
+}) {
   if (option?.src) {
     return (
       <OptionSymbol
         option={option}
         size="mark"
         // What is drawn in the text's colour takes the icons' here: a shape, a fallback's icon.
-        className="text-(--option-mark,var(--option))"
+        className={cn("text-(--option-mark,var(--option))", small && "size-3 *:size-3")}
       />
     );
   }
@@ -60,7 +69,7 @@ export function EntryMark({ item, option }: { item: DatabaseItem; option?: Datab
     return (
       <Icon
         icon={option.icon}
-        size={14}
+        size={small ? 12 : 14}
         data-slot="database-view-calendar-mark"
         className="shrink-0 text-(--option-mark,var(--option))"
       />
@@ -71,7 +80,10 @@ export function EntryMark({ item, option }: { item: DatabaseItem; option?: Datab
       <span
         aria-hidden
         data-slot="database-view-calendar-mark"
-        className="flex size-3.5 shrink-0 items-center justify-center text-(--option-mark,var(--option)) [&>svg]:size-3.5"
+        className={cn(
+          "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
+          small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
+        )}
       >
         {item.icon}
       </span>

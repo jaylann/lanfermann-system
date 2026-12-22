@@ -911,6 +911,7 @@ export function DatabaseView({
   }
   // How many rows of weeks a month's box holds, once it has measured them.
   const [monthRows, setMonthRows] = useState<number | null>(null);
+  const [pageKeys, setPageKeys] = useState(false);
   const setCalendarDate = useCallback(
     (day: string, first?: string) => {
       if (calendarDate === undefined) setOwnDate(day);
@@ -926,8 +927,18 @@ export function DatabaseView({
     const weeks = !month ? 1 : (monthRows ?? (date === "" ? 5 : monthWeeks(date).length));
     const first =
       date === "" ? "" : month ? monthFrom(date, weeks, sightFirst) : weekFrom(date, sightFirst);
-    return { date, first, weeks, setDate: setCalendarDate, setWeeks: setMonthRows, today, now };
-  }, [shownDay, span, monthRows, sightFirst, setCalendarDate, today, now]);
+    return {
+      date,
+      first,
+      weeks,
+      setDate: setCalendarDate,
+      setWeeks: setMonthRows,
+      pageKeys,
+      setPageKeys,
+      today,
+      now,
+    };
+  }, [shownDay, span, monthRows, sightFirst, setCalendarDate, pageKeys, today, now]);
   // The days in sight, told to the page once they are known and whenever they change.
   const sight =
     span && calendar.date !== ""
