@@ -11,6 +11,10 @@
  *
  * `data-pointer="coarse"` on any element turns the targets on for its subtree without a touch
  * device: for a kiosk, and for looking at them on a desk (see the Foundations/Touch board).
+ *
+ * `--touch-target-size` is the size of every target. `useScrollEdges` sets it to `0px` on a box
+ * for a moment, to measure what the box holds without them; a control that draws its own target
+ * reads it too.
  */
 
 /*
@@ -25,8 +29,8 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      width: max(100%, 2.75rem);
-      height: max(100%, 2.75rem);
+      width: max(100%, var(--touch-target-size, 2.75rem));
+      height: max(100%, var(--touch-target-size, 2.75rem));
       translate: -50% -50%;
       z-index: var(--touch-target-z, auto);
     }
@@ -36,8 +40,8 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 2.75rem);
-    height: max(100%, 2.75rem);
+    width: max(100%, var(--touch-target-size, 2.75rem));
+    height: max(100%, var(--touch-target-size, 2.75rem));
     translate: -50% -50%;
     z-index: var(--touch-target-z, auto);
   }

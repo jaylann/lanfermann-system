@@ -2561,6 +2561,12 @@ are: laid under, a key's target would shrink to its face. The layer and the posi
 exist only under a coarse pointer, where the targets are: at a fine pointer they would change how
 the row is drawn.
 
+A target takes no room in the layout, but a browser counts it as something to scroll to. So a box
+that scrolls and whose content fits (a dialog's body, a drawer's, the row of an `ActionBar`) does
+not fade its last key, though a finger can still move it by the few pixels the target reaches out;
+content of its own that is too long, by however little, still fades. A `StickyRail` cuts its
+content where it scrolls, so one that fits does not scroll at all (Claude, 2026-12-22).
+
 Every pattern and overlay holds at 390px without scrolling sideways. Look at a change on a real
 phone before calling it done: `bun run storybook:phone` serves the built workshop on the local
 network, with a plain list of stories at `/stories`.

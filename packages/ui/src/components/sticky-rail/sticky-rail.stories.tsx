@@ -325,6 +325,33 @@ export const Stays: Story = {
 };
 
 /**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: the rail ends on a
+ * small key whose 44px target reaches past it. A rail that fits still does not scroll.
+ */
+export const TouchFits: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <div data-pointer="coarse" className="flex p-6">
+      <StickyRail>
+        <Folders />
+        <Button size="sm" variant="quiet" className="self-start">
+          Neuer Ordner
+        </Button>
+      </StickyRail>
+      <Card className="h-96 flex-1" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="sticky-rail-scroll"]')!;
+    const key = canvas.getByRole("button", { name: "Neuer Ordner" }).getBoundingClientRect();
+    const reach = key.top + key.height / 2 + 22 - scroller.getBoundingClientRect().bottom;
+    await expect(reach).toBeGreaterThan(1);
+    await expect(scroller.scrollHeight).toBe(scroller.clientHeight);
+    await expect(scroller).not.toHaveAttribute("data-overflow");
+  },
+};
+
+/**
  * As a test: the key shuts the rail, which is then out of reach and gives the list its room;
  * pressed again, the rail is back and the list stands a rail and its gutter further in.
  */

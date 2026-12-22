@@ -89,9 +89,16 @@ export function StickyRail({
             at its edges inside the scrolling box, which clips. */}
         <ScrollFade
           data-slot="sticky-rail-scroll"
-          className="-m-1 min-h-0 [scrollbar-width:thin] overscroll-contain p-1"
+          className="-m-1 min-h-0 [scrollbar-width:thin] overscroll-contain"
         >
-          {children}
+          {/* Cut where the scrolling box cuts: the touch target of the last key, which reaches
+              further out than the padding, then gives a rail that fits nothing to scroll to. */}
+          <div
+            data-slot="sticky-rail-list"
+            className="p-1 in-data-[pointer=coarse]:overflow-clip pointer-coarse:overflow-clip"
+          >
+            {children}
+          </div>
         </ScrollFade>
       </div>
     </div>

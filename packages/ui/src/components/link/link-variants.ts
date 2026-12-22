@@ -38,9 +38,10 @@ export const linkVariants = cva(
          *
          * On a touch screen it reaches 12px further up and down for the finger, 44px around a
          * line of small text: padding inside the cut (a `touch-target` would be cut away), and
-         * a negative margin of the same size keeps the line and the row as high as before.
+         * a negative margin of the same size keeps the line and the row as high as before. It is
+         * a target all the same, so it goes by the targets' size (touch.css).
          */
-        row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current pointer-coarse:-my-3 pointer-coarse:py-3",
+        row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current pointer-coarse:-my-[min(0.75rem,var(--touch-target-size,0.75rem))] pointer-coarse:py-[min(0.75rem,var(--touch-target-size,0.75rem))]",
       },
     },
     defaultVariants: { variant: "accent" },

@@ -46,8 +46,8 @@ describe("touch", () => {
     const targets = blocks(touch, /::after$/);
     expect(targets).toHaveLength(2);
     expect(targets[0]).toEqual(targets[1]);
-    expect(targets[0]).toContain("width: max(100%, 2.75rem)");
-    expect(targets[0]).toContain("height: max(100%, 2.75rem)");
+    expect(targets[0]).toContain("width: max(100%, var(--touch-target-size, 2.75rem))");
+    expect(targets[0]).toContain("height: max(100%, var(--touch-target-size, 2.75rem))");
   });
 
   it("lays a row's targets under its keys for a real touch pointer and a forced one alike", () => {
