@@ -16,6 +16,7 @@ import { starsGiven } from "@/components/rating/rating-value";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import type { FocusHome } from "./focus-home";
 import { isEmpty } from "./model";
 import type { DatabaseValue } from "./types";
 
@@ -159,6 +160,7 @@ export function RatingEditor({
   value,
   save,
   keyProps,
+  popup,
   face,
 }: {
   label: string;
@@ -166,6 +168,8 @@ export function RatingEditor({
   value: DatabaseValue | undefined;
   save: (next: number | null) => void;
   keyProps: PopoverTriggerProps;
+  /** Where the focus goes as the sheet closes (`focusHome`). */
+  popup: FocusHome["popup"];
   face: ReactNode;
 }) {
   const { messages } = useLocale();
@@ -193,7 +197,7 @@ export function RatingEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={label} className="w-auto gap-1 p-2">
+      <PopoverContent {...popup} align="start" aria-label={label} className="w-auto gap-1 p-2">
         <Stars
           label={label}
           asking={open}

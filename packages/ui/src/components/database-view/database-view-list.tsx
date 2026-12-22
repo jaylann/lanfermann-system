@@ -178,12 +178,13 @@ const tableRule = "self-stretch border-e border-hairline";
 
 /**
  * A property's cell in a table: as high as its row, its chips on one line, cut where the column
- * is narrower, so every row keeps one height. 8px of padding, and the value's key 4px more, puts
+ * is narrower, so every row keeps one height. Several chips and a number with its change wrap in a
+ * box one line high instead: what has no room goes whole (`DatabaseViewValue`). 8px of padding, and the value's key 4px more, puts
  * the value where its column's name starts (or, a number, ends).
  */
 const tableCell = cn(
   tableRule,
-  "px-2 [&_[data-slot=database-view-value]]:overflow-hidden [&_[data-slot=database-view-value]:not([data-type=multiSelect])]:flex-nowrap",
+  "px-2 [&_[data-slot=database-view-value]]:overflow-hidden [&_[data-slot=database-view-value]:not([data-type=multiSelect],[data-type=number])]:flex-nowrap",
 );
 
 /**

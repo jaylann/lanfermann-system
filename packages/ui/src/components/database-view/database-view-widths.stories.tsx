@@ -151,6 +151,20 @@ export const TwelveFiguresPhone: Story = {
   render: () => <Demo {...channels} view={channelView(12)} />,
 };
 
+/** Columns set narrower than a number and its change: the number stays, the change goes. */
+export const NarrowFigures: Story = {
+  render: () => (
+    <Demo
+      {...channels}
+      view={{
+        ...channelTable,
+        shown: ["aufrufe", "reichweite", "follower", "rate", "kosten"],
+        widths: { aufrufe: 80, reichweite: 112, follower: 144, rate: 96, kosten: 80 },
+      }}
+    />
+  ),
+};
+
 const REM = 16;
 const widthOf = (element: Element) => element.getBoundingClientRect().width;
 
@@ -685,5 +699,54 @@ export const HintHoldsNoColumn: Story = {
     await expect(key).not.toHaveAttribute("data-popup-open");
     await userEvent.click(key);
     await expect(key).toHaveAttribute("data-popup-open");
+  },
+};
+
+/**
+ * A column narrowed by the keyboard down to its least, as a test: at every width each number stands
+ * at its column's start, and its change is there whole or not at all.
+ */
+export const NumberOverChange: Story = {
+  render: () => <Demo {...channels} view={{ ...channelTable, shown: ["aufrufe", "rate"] }} />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    /** How many changes show in a column, once every number in it has been looked at. */
+    const changesIn = async (column: number, said: string) => {
+      let shown = 0;
+      for (const row of rowsOf(canvasElement)) {
+        const value = partOf(cellsOf(row)[column]!, '[data-slot="database-view-value"]');
+        const place = value.getBoundingClientRect();
+        const number = partOf(value, '[data-slot="database-view-number"]');
+        const word = partOf(number, ".truncate");
+        const at = number.getBoundingClientRect();
+        await expect(Math.abs(at.left - place.left), said).toBeLessThan(0.5);
+        await expect(Math.abs(at.top - place.top), said).toBeLessThan(0.5);
+        // Cut only where the column is narrower than the number alone.
+        if (word.scrollWidth > word.clientWidth)
+          await expect(place.width - at.width, said).toBeLessThan(0.5);
+        const change = value.querySelector('[data-slot="stat-change"]')?.getBoundingClientRect();
+        if (!change || change.top >= place.bottom - 0.5) continue;
+        shown += 1;
+        await expect(change.right, said).toBeLessThanOrEqual(place.right + 0.5);
+        await expect(change.left, said).toBeGreaterThanOrEqual(at.right);
+      }
+      return shown;
+    };
+    for (const [column, name] of ["Aufrufe", "Interaktionsrate"].entries()) {
+      await step(name, async () => {
+        const edge = canvas.getByRole("separator", { name: `Breite der Spalte „${name}“` });
+        const width = () => Number(edge.getAttribute("aria-valuenow"));
+        edge.focus();
+        await waitFor(() => expect(width()).toBeGreaterThan(100));
+        await expect(await changesIn(column, `${name}, as wide as it asks for`)).toBe(5);
+        const least = Number(edge.getAttribute("aria-valuemin"));
+        while (width() > least) {
+          const before = width();
+          await userEvent.keyboard("{ArrowLeft}");
+          await waitFor(() => expect(width()).toBeLessThan(before));
+          await changesIn(column, `${name} at ${width()}px`);
+        }
+        await expect(await changesIn(column, `${name} at its least`)).toBeLessThan(5);
+      });
+    }
   },
 };

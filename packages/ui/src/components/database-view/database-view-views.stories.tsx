@@ -704,3 +704,194 @@ export const NotKept: Story = {
     await expect(canvas.queryByRole("button", { name: "Neue Ansicht" })).toBeNull();
   },
 };
+
+/** Six views of the reports: more than a phone is wide. */
+const SIX_VIEWS: DatabaseViewConfig[] = [
+  ...VIEWS,
+  { id: "schwere", label: "Nach Schwere", type: "board", groupBy: "schwere", shown: ["status"] },
+  { id: "offen", label: "Offene", type: "list", shown: ["schwere", "gemeldet"] },
+  { id: "abstuerze", label: "Abstürze", type: "table", shown: ["status", "geraet"] },
+  {
+    id: "gemeldet",
+    label: "Nach Datum",
+    type: "calendar",
+    calendar: { date: "gemeldet" },
+    shown: ["schwere"],
+  },
+];
+
+/** The day the six views are looked at, so that their calendar draws the same every day. */
+const TODAY = "2026-12-14";
+const NOW = "2026-12-14T10:40";
+
+/** The same reports with the view shown, the views kept by the page or not. */
+function ManyViews({
+  view,
+  kept = true,
+  label = "Fehlerberichte",
+}: {
+  view: string;
+  kept?: boolean;
+  label?: string;
+}) {
+  const [views, setViews] = useState(SIX_VIEWS);
+  return (
+    <DatabaseView
+      aria-label={label}
+      properties={PROPERTIES}
+      defaultItems={ITEMS}
+      views={views}
+      onViewsChange={kept ? setViews : undefined}
+      defaultView={view}
+      today={TODAY}
+      now={NOW}
+      can={{ create: false, rename: false, delete: false }}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewFilter />
+        <DatabaseViewSort />
+        <DatabaseViewOptions />
+        <DatabaseViewSearch />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+    </DatabaseView>
+  );
+}
+
+const phone = { visual: { viewport: { width: 390, height: 620 } } };
+
+/** Six views on a phone: the switch scrolls inside itself, its edge fades, „+“ keeps its place. */
+export const SixViewsPhone: Story = {
+  parameters: phone,
+  render: () => <ManyViews view="alle" />,
+};
+
+/** One from the middle is shown: it is in sight, and both edges fade. */
+export const SixViewsPhoneMiddle: Story = {
+  parameters: phone,
+  render: () => <ManyViews view="offen" />,
+};
+
+/** The last one shown, on a page that keeps no views. */
+export const SixViewsPhoneNotKept: Story = {
+  parameters: phone,
+  render: () => <ManyViews view="gemeldet" kept={false} />,
+};
+
+/** Six views in a phone's window, as a test: with the views kept by the page, and without. */
+export const SixViewsReached: Story = {
+  globals: { viewport: { value: "own", isRotated: false } },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: { own: { name: "own", styles: { width: "390px", height: "900px" } } },
+    },
+  },
+  render: () => (
+    <div className="flex flex-col gap-10 px-4">
+      <div data-testid="kept">
+        <ManyViews view="offen" />
+      </div>
+      <div data-testid="shown">
+        <ManyViews view="gemeldet" kept={false} label="Fehlerberichte, nur gezeigt" />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas, step, userEvent }) => {
+    await expect(window.innerWidth).toBe(390);
+    for (const [place, first] of [
+      ["kept", "Offene"],
+      ["shown", "Nach Datum"],
+    ] as const) {
+      const host = canvas.getByTestId(place);
+      const control = within(host).getByRole("group", { name: "Ansichten" });
+      const segments = within(control)
+        .getAllByRole("button")
+        .filter((segment) => segment.dataset.slot === "segment");
+      const row = control.closest<HTMLElement>("[data-scroll-fade]")!;
+      const named = (name: string) => within(control).getByRole("button", { name });
+      /** Whole in the row, clear of an edge that fades. */
+      const inSight = (segment: HTMLElement) =>
+        waitFor(async () => {
+          const seen = row.getBoundingClientRect();
+          const box = segment.getBoundingClientRect();
+          const faded = row.dataset.overflow ?? "";
+          await expect(box.left).toBeGreaterThanOrEqual(
+            seen.left + (faded.includes("start") ? 39 : 0),
+          );
+          await expect(box.right).toBeLessThanOrEqual(
+            seen.right - (faded.includes("end") ? 39 : 0),
+          );
+        });
+      await step(`${place}: only the switch scrolls sideways`, async () => {
+        await expect(segments).toHaveLength(6);
+        const page = document.scrollingElement!;
+        await expect(page.scrollWidth).toBe(page.clientWidth);
+        await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+        await expect(
+          [...host.querySelectorAll('[data-slot^="database-view-toolbar"]')].filter(
+            (part) => part.scrollWidth > part.clientWidth + 8,
+          ),
+        ).toEqual([]);
+        // A finger's pull moves the row; where the views fit it is the thumb's.
+        await expect(getComputedStyle(control).touchAction).toBe("auto");
+      });
+      await step(`${place}: the view shown is in sight from the start`, async () => {
+        await expect(named(first)).toHaveAttribute("aria-pressed", "true");
+        await inSight(named(first));
+      });
+      await step(`${place}: the arrows bring each view into sight`, async () => {
+        segments[0]?.focus();
+        await inSight(segments[0]!);
+        for (const segment of segments.slice(1)) {
+          await userEvent.keyboard("{ArrowRight}");
+          await expect(segment).toHaveFocus();
+          await inSight(segment);
+        }
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(segments[5]).toHaveAttribute("aria-pressed", "true"));
+      });
+      await step(`${place}: a view pressed at the edge comes whole into sight`, async () => {
+        row.scrollTo({ left: 0, behavior: "instant" });
+        await userEvent.click(named("Nach Status"));
+        await inSight(named("Nach Status"));
+      });
+    }
+    await step("a narrower window keeps the view shown in sight", async () => {
+      const host = canvas.getByTestId("kept");
+      await userEvent.click(within(host).getByRole("button", { name: "Abstürze" }));
+      host.style.width = "280px";
+      const shown = within(host).getByRole("button", { name: "Abstürze" });
+      const row = shown.closest<HTMLElement>("[data-scroll-fade]")!;
+      await waitFor(async () => {
+        await expect(row.clientWidth).toBeLessThan(280);
+        await expect(shown.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+          row.getBoundingClientRect().left,
+        );
+        await expect(shown.getBoundingClientRect().right).toBeLessThanOrEqual(
+          row.getBoundingClientRect().right,
+        );
+      });
+    });
+    await step("a view made is shown and in sight, and „+“ was never out of it", async () => {
+      const host = canvas.getByTestId("kept");
+      const add = within(host).getByRole("button", { name: "Neue Ansicht" });
+      await expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
+        host.getBoundingClientRect().right,
+      );
+      await userEvent.click(add);
+      const name = await body().findByRole("textbox", { name: "Name" });
+      await waitFor(() => expect(name).toHaveFocus());
+      await userEvent.keyboard("Diese Woche{Enter}");
+      const made = await within(host).findByRole("button", { name: "Diese Woche" });
+      const row = made.closest<HTMLElement>("[data-scroll-fade]")!;
+      await waitFor(() =>
+        expect(made.getBoundingClientRect().right).toBeLessThanOrEqual(
+          row.getBoundingClientRect().right,
+        ),
+      );
+    });
+  },
+};

@@ -2434,7 +2434,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   every value changed in place, the empty ones reading what a press does; it stands in a
   `StickyDetailPane padded`, which gives it the card's inner spacing, and on a phone in the
   pane's sheet from the bottom, not over the list: #263). F2 renames in place, a
-  value's chip opens what changes it, „Neu“ writes a record where it will stand and Enter starts
+  value's chip opens what changes it (a field nobody typed in saves nothing, whatever arrived
+  meanwhile; where the value goes and its key with it, the focus stays on its record, unless one has
+  gone on to something else: #549),
+  „Neu“ writes a record where it will stand and Enter starts
   the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
   shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a
   long title ends in an ellipsis before it and has the whole cell again when it goes (Claude,
@@ -2456,6 +2459,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   Löschen, which the last view refuses with its reason): a right click or a long press on it, a
   ⋯ that takes its symbol's place under the pointer or the keyboard's focus (so the segment keeps
   its width), F2 to rename it in a small popover, and on a touch screen a tap on the view shown.
+  More views than the switch has room for stay in one row, as tabs do (Long tab rows): the trough
+  scrolls sideways inside itself and fades where more wait, the view shown and the one the keys
+  reach are brought into sight, and „+“ keeps its place after it. A finger's sideways pull moves
+  the row then, and the thumb only where all views fit (Claude, 2026-12-22, #549).
   `DatabaseViewSwitch variant="corner"` shows the view as a `SectionSelect` in the corner of a
   `CardBar`, „Neue Ansicht“ at the foot of its list; there the view is renamed, duplicated, laid
   out anew and deleted from the foot of „Ansicht“, which offers the same whenever views may be

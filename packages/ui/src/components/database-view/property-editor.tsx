@@ -22,7 +22,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/po
 import { pickerRow, PickerTime } from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
-import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/calendar-rules";
@@ -32,21 +31,12 @@ import {
   DatabaseViewValue,
   DatabaseViewValuePending,
   durationUnit,
-  formatDateValue,
   formatValueNumber,
-  hostOf,
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
-import {
-  holdsSeveral,
-  isEmpty,
-  optionById,
-  personById,
-  starsOf,
-  unknownOf,
-  valuesOf,
-} from "./model";
+import { type FocusHome, focusHome } from "./focus-home";
+import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import { RatingEditor } from "./rating-editor";
@@ -57,43 +47,6 @@ import { hintOf } from "./value-details";
 export type PropertyPlace = "row" | "card" | "details";
 
 const NONE = "__none__";
-
-/** A value said in words, for a key's name and for what is announced. */
-export function valueText(
-  property: DatabaseProperty,
-  value: DatabaseValue | undefined,
-  locale: string,
-  words: { yes: string; no: string; noValue: string },
-): string {
-  if (property.type === "checkbox") return value === true ? words.yes : words.no;
-  if (isEmpty(value)) return words.noValue;
-  switch (property.type) {
-    case "status":
-    case "select":
-    case "multiSelect":
-      return valuesOf(value)
-        .map((id) => optionById(property, id)?.label ?? id)
-        .join(", ");
-    case "person":
-      return valuesOf(value)
-        .map((id) => personById(property, id)?.name ?? id)
-        .join(", ");
-    case "date":
-      return formatDateValue(String(value), locale);
-    case "number":
-      return typeof value === "number" ? formatValueNumber(property, value, locale) : String(value);
-    case "rating":
-      return typeof value === "number" ? formatNumber(value, { locale }) : String(value);
-    case "url":
-      return hostOf(String(value));
-    case "text":
-      return String(value);
-    default: {
-      const never: never = property;
-      return never;
-    }
-  }
-}
 
 /**
  * Reads a number typed the way the page's language writes it: „1.234,50“ in German, „1,234.50“
@@ -142,6 +95,7 @@ const valueKeyLook = [
 
 /** What the key of a value carries, whatever it opens. */
 type ValueKeyProps = {
+  ref: (element: HTMLElement | null) => void;
   className: string;
   /** The property's id: where a card looks for the key of a value that has moved on it. */
   "data-property": string;
@@ -205,6 +159,7 @@ export function PropertyEditor({
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const [home] = useState(focusHome);
   const value = item.values[property.id];
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
@@ -351,6 +306,7 @@ export function PropertyEditor({
     className,
   );
   const keyProps: ValueKeyProps = {
+    ref: home.key,
     className: keyClass,
     "data-property": property.id,
     "data-value-details": says,
@@ -385,7 +341,7 @@ export function PropertyEditor({
         >
           {face}
         </MenuTrigger>
-        <MenuContent className="max-h-80 overflow-y-auto">
+        <MenuContent {...home.popup} className="max-h-80 overflow-y-auto">
           {several ? (
             choices.map((choice) => (
               <MenuCheckboxItem
@@ -422,6 +378,7 @@ export function PropertyEditor({
     return (
       <DateEditor
         keyProps={keyProps}
+        popup={home.popup}
         face={face}
         value={value}
         time={holdsTime(property)}
@@ -435,6 +392,7 @@ export function PropertyEditor({
     return (
       <RatingEditor
         keyProps={keyProps}
+        popup={home.popup}
         face={face}
         label={property.label}
         max={starsOf(property)}
@@ -445,7 +403,14 @@ export function PropertyEditor({
   }
 
   const editor = (
-    <TextEditor property={property} keyProps={keyProps} face={face} value={value} save={save} />
+    <TextEditor
+      property={property}
+      keyProps={keyProps}
+      popup={home.popup}
+      face={face}
+      value={value}
+      save={save}
+    />
   );
   // In the details an address can be followed by a key of its own beside the one that changes
   // it. A row and a card keep only the address: a second key there crowds the value.
@@ -668,6 +633,7 @@ export function DateSheet({
 
 function DateEditor({
   keyProps,
+  popup,
   face,
   value,
   time,
@@ -675,6 +641,7 @@ function DateEditor({
   save,
 }: {
   keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   time: boolean;
@@ -687,7 +654,7 @@ function DateEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-2 p-2">
+      <PopoverContent {...popup} align="start" className="w-auto gap-2 p-2">
         <DateSheet
           value={value}
           time={time}
@@ -703,12 +670,14 @@ function DateEditor({
 function TextEditor({
   property,
   keyProps,
+  popup,
   face,
   value,
   save,
 }: {
   property: Extract<DatabaseProperty, { type: "text" | "url" | "number" }>;
   keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   save: (next: DatabaseValue) => void;
@@ -727,13 +696,19 @@ function TextEditor({
       : typeof value === "string"
         ? value
         : "";
-  const [text, setText] = useState(shown);
+  // What the field opened with: the value may change elsewhere while it is open.
+  const [opened, setOpened] = useState({ text: shown, value });
+  // What was typed: `null` until something is, and then leaving the field saves nothing.
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? opened.text;
   const take = () => {
-    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): left as it stood, it
-    // keeps every digit it had.
-    if (property.type === "number" && text === shown) return;
-    const next =
-      property.type === "number"
+    if (typed === null) return;
+    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): typed back to what it
+    // was, it has every digit again.
+    const back = property.type === "number" && text === opened.text;
+    const next = back
+      ? (opened.value ?? null)
+      : property.type === "number"
         ? duration
           ? durationValue(text, durationUnit(property))
           : readNumber(text, tag, property.format === "percent")
@@ -747,15 +722,17 @@ function TextEditor({
     <Popover
       open={open}
       onOpenChange={(next, details) => {
-        if (next) setText(shown);
-        else if (details.reason !== "escape-key") take();
+        if (next) {
+          setOpened({ text: shown, value });
+          setTyped(null);
+        } else if (details.reason !== "escape-key") take();
         setOpen(next);
       }}
     >
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2">
+      <PopoverContent {...popup} align="start" className="w-64 p-2">
         <Input
           size="sm"
           aria-label={property.label}
@@ -769,7 +746,7 @@ function TextEditor({
           }
           type={property.type === "url" ? "url" : "text"}
           autoFocus
-          onChange={(event) => setText(event.currentTarget.value)}
+          onChange={(event) => setTyped(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();

@@ -41,7 +41,7 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { DatabaseViewValue, showsValue, UnknownWord } from "./database-view-value";
+import { showsValue, UnknownWord } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
@@ -236,7 +236,6 @@ export function CardBody({
   /** The page's note (`RowNote`), the card's last line. */
   note?: ReactNode;
 }) {
-  const { look } = useDatabaseView("DatabaseViewBoard");
   const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
   const unknown = gatherUnknown(shown, item);
   const keyKept = useKeyKept();
@@ -274,19 +273,15 @@ export function CardBody({
             unknown.length > 0 && "touch-row",
           )}
         >
-          {filled.map((property) =>
-            interactive ? (
-              <PropertyEditor key={property.id} item={item} property={property} place="card" />
-            ) : (
-              <span key={property.id} className="flex min-h-6 max-w-full items-center">
-                <DatabaseViewValue
-                  property={property}
-                  value={item.values[property.id]}
-                  look={look.chips}
-                />
-              </span>
-            ),
-          )}
+          {filled.map((property) => (
+            // The copy reads what the card shows, in the same box: its change, its band, its line.
+            <PropertyEditor
+              key={property.id}
+              item={item}
+              property={interactive ? property : { ...property, readOnly: true }}
+              place="card"
+            />
+          ))}
           <UnknownValues item={item} groups={unknown} interactive={interactive} />
         </div>
       )}
