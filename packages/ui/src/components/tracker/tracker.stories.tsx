@@ -4,7 +4,7 @@ import { expect, waitFor } from "storybook/test";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 
-import { exportRuns, uptimeDays } from "./story-data";
+import { exportRuns, nightHours, uptimeDays } from "./story-data";
 import { Tracker } from "./tracker";
 
 const meta = {
@@ -62,6 +62,31 @@ export const Runs: Story = {
       </CardBar>
       <div className="px-5 py-4">
         <Tracker label="Die letzten 30 Läufe des Rechnungsexports" data={exportRuns()} />
+      </div>
+    </Card>
+  ),
+};
+
+/**
+ * The hours of one day, written in the zone they were counted in (`timeZone`), whoever reads
+ * them: the 25 hours of the day the clocks go back in Berlin.
+ */
+export const Hours: Story = {
+  parameters: { visual: { viewport: { width: 640, height: 220 } } },
+  render: () => (
+    <Card className="w-[34rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Kasse erreichbar
+        </Heading>
+        <span className="text-sm text-fg-muted">Sonntag, 25. Oktober</span>
+      </CardBar>
+      <div className="px-5 py-4">
+        <Tracker
+          label="Erreichbarkeit der Kasse am 25. Oktober"
+          data={nightHours()}
+          timeZone="Europe/Berlin"
+        />
       </div>
     </Card>
   ),
@@ -165,5 +190,50 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{ArrowLeft}");
       await waitFor(() => expect(said()).toHaveTextContent(/^Fr\., 20\. Nov\.: In Ordnung/));
     });
+  },
+};
+
+/** The ends, the readout and the list say the zone's hours, wherever the page is read. */
+export const HoursInTheirZone: Story = {
+  render: () => (
+    <div className="flex w-[34rem] max-w-full flex-col gap-6">
+      {["Europe/Berlin", "Asia/Tokyo"].map((timeZone) => (
+        <Tracker
+          key={timeZone}
+          label={`Kasse, ${timeZone}`}
+          data={nightHours()}
+          timeZone={timeZone}
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const strip = (zone: string) =>
+      canvasElement.querySelector(`figure[aria-label="Kasse, ${zone}"]`)!;
+
+    await step("The ends stand in each strip's zone", async () => {
+      await expect(strip("Europe/Berlin")).toHaveTextContent("25. Okt., 00:0025. Okt., 23:00");
+      await expect(strip("Asia/Tokyo")).toHaveTextContent("25. Okt., 07:0026. Okt., 07:00");
+    });
+
+    await step(
+      "The hour that comes twice is there twice, in the list and the readout",
+      async () => {
+        const hours = [...strip("Europe/Berlin").querySelectorAll("li")].map(
+          (li) => li.textContent,
+        );
+        await expect(hours).toHaveLength(25);
+        await expect(hours.filter((hour) => hour.startsWith("So., 25. Okt., 02:00"))).toHaveLength(
+          2,
+        );
+        canvas.getByRole("group", { name: /Kasse, Europe/ }).focus();
+        await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+        await waitFor(() =>
+          expect(canvasElement.querySelector('[data-slot="chart-readout"]')).toHaveTextContent(
+            /So\., 25\. Okt\., 02:00.*Ausgefallen/,
+          ),
+        );
+      },
+    );
   },
 };

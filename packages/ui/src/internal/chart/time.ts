@@ -1,9 +1,13 @@
 /**
  * The time side of a chart: which moments mark its axis and how they are written.
  *
- * The marks sit on the calendar (whole hours, the 1st, 5th, 10th … of a month, quarters, years)
- * in local time, never every n milliseconds, so a change to summer time or a short February
- * does not shift them. The candidates form one chain, each set inside the one before it (every
+ * A chart places its points and writes them by a `ChartClock`: days by the calendar, hours by
+ * the moment. Every function here takes the zone its times are in (`ChartClock.zone`); without
+ * one it is the runtime's.
+ *
+ * The marks sit on the calendar (whole hours, the 1st, 5th, 10th … of a month, quarters, years),
+ * never every n milliseconds, so a change to summer time or a short February does not shift
+ * them. The candidates form one chain, each set inside the one before it (every
  * quarter is a month, every month's 1st is a day of the 1st and 15th, …), so an axis can drop
  * the finer marks where it is narrow and keep the coarser ones in place: each mark carries the
  * coarsest set it belongs to, and CSS hides the finer ones by the chart's width.
@@ -11,7 +15,8 @@
  * Pure and server-safe.
  */
 
-import { dateFormatter as format } from "@/lib/format";
+import { calendarTimeOf, momentIn, momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
+import { dateFormatter as format, type TimeValue } from "@/lib/format";
 
 // A moment as charts take it: the system's, so a chart and a `RelativeTime` read the same values.
 export { type TimeValue, toTime } from "@/lib/format";
@@ -40,20 +45,99 @@ export function inferInterval(times: readonly number[]): TimeInterval {
   return "year";
 }
 
+/** How a chart reads its moments: what turns a value into its place in time, and how it is written. */
+export type ChartClock = {
+  /** What one point stands for. */
+  interval: TimeInterval;
+  /** The zone the times are written in; undefined is the runtime's. */
+  zone: string | undefined;
+  /** A value (a point's, a marker's) as a time of this chart, `NaN` for what is none. */
+  read: (value: TimeValue) => number;
+};
+
+/**
+ * The clock of a chart whose points stand at `values`, in the zone the reader reads
+ * (`useZone`).
+ *
+ * Points a day or more apart are days of the calendar. They stand at their wall time, which has no
+ * change of the clocks: `"2026-10-25"` stands a day from the 24th and the 26th, on a server in UTC
+ * and in a browser in Berlin, and a moment at its date and time of day in the zone. Points closer
+ * than that are moments: they stand as far apart as they are, all 25 hours of a day the clocks go
+ * back on, and are only written in the zone.
+ */
+export function chartClock(
+  values: readonly TimeValue[],
+  { interval: named, zone }: { interval?: TimeInterval; zone?: string } = {},
+): ChartClock {
+  // How far apart they are is the same in every zone, so the days are not looked up in one.
+  const moments = values
+    .map((value) => momentIn(value, "UTC"))
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const apart = inferInterval(moments);
+  const interval = named ?? apart;
+  // Hours named days (`interval="day"` over hourly points) are still moments: at their wall time
+  // the hour that comes twice would hold two points in one place.
+  if (interval === "hour" || apart === "hour") {
+    return { interval, zone, read: (value) => momentIn(value, zone) };
+  }
+  return { interval, zone: "UTC", read: (value) => calendarTimeOf(value, zone) };
+}
+
+/**
+ * The points at `values` in the order they happened, each with its place in the list and its time
+ * on `clock`, the one the chart made of them in `zone`; what is no moment is left out.
+ *
+ * On a chart of days a moment stands at its wall time, and the hour that comes twice as the clocks
+ * go back would put two moments in one place, or the later one first. The later one stands just
+ * after the earlier instead, so every moment has a time of its own.
+ */
+export function pointTimes(
+  values: readonly TimeValue[],
+  clock: ChartClock,
+  zone?: string,
+): { index: number; time: number }[] {
+  const points = values
+    .map((value, index) => ({ index, time: clock.read(value), moment: momentIn(value, zone) }))
+    .filter((point) => Number.isFinite(point.time))
+    .sort((a, b) => a.moment - b.moment);
+  let last: { time: number; moment: number } | undefined;
+  return points.map(({ index, time, moment }) => {
+    const earliest = last ? last.time + (moment > last.moment ? 1 : 0) : time;
+    last = { time: Math.max(time, earliest), moment };
+    return { index, time: last.time };
+  });
+}
+
+/** Whether two times lie in different years, so their labels need one. */
+export function crossesYear(start: number, end: number, zone?: string): boolean {
+  const year = (time: number) => new Date(wallTimeOf(time, zone)).getUTCFullYear();
+  return year(start) !== year(end);
+}
+
+/** A moment on the axis, with its date and time of day in the axis' zone. */
+type Mark = {
+  time: number;
+  /** Its wall time: read with the UTC methods. */
+  wall: Date;
+  /**
+   * Whether it is the first moment of its day. Not "00:00": where summer time begins at midnight
+   * (Cairo, Beirut, Santiago, Havana), that day starts at 01:00.
+   */
+  dawn: boolean;
+};
+
 type Level = {
   /** The finest kind of moment in the set. */
   unit: "hour" | "day" | "month" | "year";
   /** Whether a moment belongs to the set. */
-  holds(date: Date): boolean;
+  holds(mark: Mark): boolean;
   /** About how long from one moment of the set to the next, to skip sets far too fine. */
   typical: number;
 };
 
-// The first moment of a local day. Not "00:00": where summer time begins at midnight (Cairo,
-// Beirut, Santiago, Havana), that day starts at 01:00.
-const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0) === date.getTime();
-const firstOfMonth = (date: Date) => midnight(date) && date.getDate() === 1;
-const newYear = (date: Date) => firstOfMonth(date) && date.getMonth() === 0;
+const firstOfMonth = ({ wall, dawn }: Mark) => dawn && wall.getUTCDate() === 1;
+const newYear = (mark: Mark) => firstOfMonth(mark) && mark.wall.getUTCMonth() === 0;
 
 const DAYS_BY_FIVE = new Set([1, 5, 10, 15, 20, 25]);
 
@@ -61,29 +145,29 @@ const DAYS_BY_FIVE = new Set([1, 5, 10, 15, 20, 25]);
 const LEVELS: Level[] = [
   ...[1, 3, 6, 12].map((hours): Level => ({
     unit: "hour",
-    holds: (date) =>
-      date.getMinutes() === 0 && date.getSeconds() === 0 && date.getHours() % hours === 0,
+    holds: ({ wall }) =>
+      wall.getUTCMinutes() === 0 && wall.getUTCSeconds() === 0 && wall.getUTCHours() % hours === 0,
     typical: hours * HOUR,
   })),
-  { unit: "day", holds: midnight, typical: DAY },
+  { unit: "day", holds: ({ dawn }) => dawn, typical: DAY },
   {
     unit: "day",
-    holds: (date) => midnight(date) && DAYS_BY_FIVE.has(date.getDate()),
+    holds: ({ wall, dawn }) => dawn && DAYS_BY_FIVE.has(wall.getUTCDate()),
     typical: 5 * DAY,
   },
   {
     unit: "day",
-    holds: (date) => midnight(date) && (date.getDate() === 1 || date.getDate() === 15),
+    holds: ({ wall, dawn }) => dawn && (wall.getUTCDate() === 1 || wall.getUTCDate() === 15),
     typical: 15 * DAY,
   },
   ...[1, 3, 6].map((months): Level => ({
     unit: "month",
-    holds: (date) => firstOfMonth(date) && date.getMonth() % months === 0,
+    holds: (mark) => firstOfMonth(mark) && mark.wall.getUTCMonth() % months === 0,
     typical: months * 30.4 * DAY,
   })),
   ...[1, 5, 10, 50].map((years): Level => ({
     unit: "year",
-    holds: (date) => newYear(date) && date.getFullYear() % years === 0,
+    holds: (mark) => newYear(mark) && mark.wall.getUTCFullYear() % years === 0,
     typical: years * 365 * DAY,
   })),
 ];
@@ -96,44 +180,61 @@ const FINEST: Record<TimeInterval, number> = {
   year: 10,
 };
 
-/** Moves `date` on by one `unit` on the calendar, in local time (a week is seven days). */
-export function stepOn(date: Date, unit: TimeInterval): void {
+/** Moves a wall time on by one `unit` on the calendar (a week is seven days). */
+export function stepOn(wall: Date, unit: TimeInterval): void {
   switch (unit) {
     case "hour":
-      date.setHours(date.getHours() + 1);
+      wall.setUTCHours(wall.getUTCHours() + 1);
       return;
     case "day":
-      date.setDate(date.getDate() + 1);
+      wall.setUTCDate(wall.getUTCDate() + 1);
       return;
     case "week":
-      date.setDate(date.getDate() + 7);
+      wall.setUTCDate(wall.getUTCDate() + 7);
       return;
     case "month":
-      date.setMonth(date.getMonth() + 1);
+      wall.setUTCMonth(wall.getUTCMonth() + 1);
       return;
     case "year":
-      date.setFullYear(date.getFullYear() + 1);
+      wall.setUTCFullYear(wall.getUTCFullYear() + 1);
       return;
   }
 }
 
+/** Moves a wall time back to where its `unit` starts: its hour, its day (of a week too), its 1st. */
+export function floorTo(wall: Date, unit: TimeInterval): void {
+  if (unit === "hour") wall.setUTCMinutes(0, 0, 0);
+  else wall.setUTCHours(0, 0, 0, 0);
+  if (unit === "month" || unit === "year") wall.setUTCDate(1);
+  if (unit === "year") wall.setUTCMonth(0);
+}
+
+/** Where the unit of `interval` that holds `time` starts: its hour, its day, its month's 1st. */
+export function unitStart(time: number, interval: TimeInterval, zone?: string): number {
+  const wall = new Date(wallTimeOf(time, zone));
+  const into = wall.getTime();
+  floorTo(wall, interval);
+  // Back by as much as it is into its hour, not to that hour on the clock, which may come twice.
+  if (interval === "hour") return time - (into - wall.getTime());
+  // A day that starts at 01:00, as one whose summer time begins at midnight: still its start.
+  return momentOfWallTime(wall.getTime(), zone);
+}
+
 /** Every moment of the finest set a level needs, from `start` to `end`. */
-function walk(unit: Level["unit"], start: number, end: number): Date[] {
-  const date = new Date(start);
-  if (unit === "hour") date.setMinutes(0, 0, 0);
-  else date.setHours(0, 0, 0, 0);
-  if (unit === "month" || unit === "year") date.setDate(1);
-  if (unit === "year") date.setMonth(0);
-  // Back to the start of the day after every step: a day without a midnight starts at 01:00,
-  // and every day after it would be walked at 01:00 and never be a mark.
-  if (unit !== "hour") date.setHours(0, 0, 0, 0);
-  const moments: Date[] = [];
-  while (date.getTime() <= end) {
-    if (date.getTime() >= start) moments.push(new Date(date));
-    stepOn(date, unit);
-    if (unit !== "hour") date.setHours(0, 0, 0, 0);
+function walk(unit: Level["unit"], start: number, end: number, zone: string | undefined): Mark[] {
+  const next = new Date(wallTimeOf(start, zone));
+  floorTo(next, unit);
+  const marks: Mark[] = [];
+  for (;;) {
+    const time = momentOfWallTime(next.getTime(), zone);
+    if (time > end) return marks;
+    // An hour the clocks skip is the moment of the one after it, which is not marked twice.
+    if (time >= start && time !== marks.at(-1)?.time) {
+      const wall = new Date(wallTimeOf(time, zone));
+      marks.push({ time, wall, dawn: unitStart(time, "day", zone) === time });
+    }
+    stepOn(next, unit);
   }
-  return moments;
 }
 
 export type TimeTick = {
@@ -154,6 +255,8 @@ export type TimeTickOptions = {
   interval?: TimeInterval;
   /** At most how many marks at each width: wide, medium, narrow. */
   counts?: [number, number, number];
+  /** The zone `start` and `end` are in. */
+  zone?: string;
 };
 
 /**
@@ -163,16 +266,19 @@ export type TimeTickOptions = {
 export function timeTicks(
   start: number,
   end: number,
-  { interval = "day", counts = [8, 5, 3] }: TimeTickOptions = {},
+  { interval = "day", counts = [8, 5, 3], zone }: TimeTickOptions = {},
 ): TimeTick[] {
   if (!(end > start)) return [];
   const span = end - start;
   const from = FINEST[interval];
 
   // Count every level that could be wanted; skip the ones that would be thousands of marks.
-  const sets: (Date[] | undefined)[] = LEVELS.map((level, index) => {
+  const walked = new Map<Level["unit"], Mark[]>();
+  const sets: (Mark[] | undefined)[] = LEVELS.map((level, index) => {
     if (index < from || span / level.typical > 400) return undefined;
-    return walk(level.unit, start, end).filter((date) => level.holds(date));
+    const marks = walked.get(level.unit) ?? walk(level.unit, start, end, zone);
+    walked.set(level.unit, marks);
+    return marks.filter((mark) => level.holds(mark));
   });
 
   /** The finest level with at most `count` marks, preferring one that shows at least two. */
@@ -193,21 +299,14 @@ export function timeTicks(
   const marks = sets[wide] ?? [];
   const unit = LEVELS[wide]!.unit;
 
-  return marks.map((date) => {
+  return marks.map((mark) => {
     let rank = wide;
-    while (rank + 1 < LEVELS.length && LEVELS[rank + 1]!.holds(date)) rank++;
+    while (rank + 1 < LEVELS.length && LEVELS[rank + 1]!.holds(mark)) rank++;
     return {
-      time: date.getTime(),
+      time: mark.time,
       level: rank >= narrow ? 0 : rank >= medium ? 1 : 2,
       unit,
-      turn:
-        unit === "hour"
-          ? midnight(date)
-          : unit === "day"
-            ? firstOfMonth(date) && date.getMonth() === 0
-            : unit === "month"
-              ? newYear(date)
-              : false,
+      turn: unit === "hour" ? mark.dawn : unit === "year" ? false : newYear(mark),
     };
   });
 }
@@ -216,24 +315,22 @@ export function timeTicks(
  * The label of an axis mark, short: „14:00“, „12. Nov.“, „Nov.“, „2026“. Where a mark turns
  * into the next coarser unit it names that instead: midnight is its day, January its year.
  */
-export function tickLabel(tick: TimeTick, locale: Intl.LocalesArgument = "de-DE"): string {
-  const date = new Date(tick.time);
+export function tickLabel(
+  tick: TimeTick,
+  locale: Intl.LocalesArgument = "de-DE",
+  zone?: string,
+): string {
+  const written = (parts: Intl.DateTimeFormatOptions) =>
+    format(locale, { ...parts, timeZone: zone }).format(tick.time);
   if (tick.unit === "hour") {
     return tick.turn
-      ? format(locale, { day: "numeric", month: "short" }).format(date)
-      : format(locale, { hour: "2-digit", minute: "2-digit" }).format(date);
+      ? written({ day: "numeric", month: "short" })
+      : written({ hour: "2-digit", minute: "2-digit" });
   }
-  if (tick.unit === "day") {
-    return tick.turn
-      ? format(locale, { year: "numeric" }).format(date)
-      : format(locale, { day: "numeric", month: "short" }).format(date);
-  }
-  if (tick.unit === "month") {
-    return tick.turn
-      ? format(locale, { year: "numeric" }).format(date)
-      : format(locale, { month: "short" }).format(date);
-  }
-  return format(locale, { year: "numeric" }).format(date);
+  if (tick.turn || tick.unit === "year") return written({ year: "numeric" });
+  return tick.unit === "day"
+    ? written({ day: "numeric", month: "short" })
+    : written({ month: "short" });
 }
 
 /**
@@ -246,29 +343,26 @@ export function pointLabel(
   {
     locale = "de-DE",
     withYear = false,
-  }: { locale?: Intl.LocalesArgument; withYear?: boolean } = {},
+    zone,
+  }: { locale?: Intl.LocalesArgument; withYear?: boolean; zone?: string } = {},
 ): string {
-  const date = new Date(time);
-  const year = withYear ? ({ year: "numeric" } as const) : {};
+  const written = (parts: Intl.DateTimeFormatOptions) =>
+    format(locale, { ...parts, timeZone: zone }).format(time);
+  const day: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+  };
   switch (interval) {
     case "hour":
-      return format(locale, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        ...year,
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(date);
+      return written({ weekday: "short", ...day, hour: "2-digit", minute: "2-digit" });
     case "day":
-      return format(locale, { weekday: "short", day: "numeric", month: "short", ...year }).format(
-        date,
-      );
+      return written({ weekday: "short", ...day });
     case "week":
-      return format(locale, { day: "numeric", month: "short", ...year }).format(date);
+      return written(day);
     case "month":
-      return format(locale, { month: "long", year: "numeric" }).format(date);
+      return written({ month: "long", year: "numeric" });
     case "year":
-      return format(locale, { year: "numeric" }).format(date);
+      return written({ year: "numeric" });
   }
 }

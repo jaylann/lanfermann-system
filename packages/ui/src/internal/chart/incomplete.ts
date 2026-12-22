@@ -10,8 +10,8 @@
  * Pure and server-safe.
  */
 
-import { stretchEnd, unitsApart } from "./markers";
-import { type TimeInterval, type TimeValue, toTime } from "./time";
+import { stretchEnds } from "./markers";
+import type { ChartClock, TimeValue } from "./time";
 
 /**
  * What a time chart still counts: `true` its last point (today, this month), `{ from }` every
@@ -22,13 +22,13 @@ export type ChartIncomplete = boolean | { from: TimeValue } | { last: number };
 
 /**
  * The index of the first point still being counted among the points at `times` (sorted, oldest
- * first), each of which stands for one `interval`; null where none is. A moment before the first
- * point, or a count at least as large as the data, gives 0: every point.
+ * first), each of which stands for one unit of the chart's `clock`; null where none is. A moment
+ * before the first point, or a count at least as large as the data, gives 0: every point.
  */
 export function firstIncomplete(
   incomplete: ChartIncomplete | undefined,
   times: readonly number[],
-  interval: TimeInterval,
+  clock: ChartClock,
 ): number | null {
   if (!incomplete || times.length === 0) return null;
   if (incomplete === true) return times.length - 1;
@@ -36,9 +36,9 @@ export function firstIncomplete(
     const count = Math.floor(incomplete.last);
     return count >= 1 ? Math.max(0, times.length - count) : null;
   }
-  const from = toTime(incomplete.from);
+  const from = clock.read(incomplete.from);
   if (!Number.isFinite(from)) return null;
-  const count = unitsApart(times, interval);
-  const first = times.findIndex((time) => stretchEnd(time, interval, count) > from);
+  const endOf = stretchEnds(times, clock);
+  const first = times.findIndex((_, index) => endOf(index) > from);
   return first === -1 ? null : first;
 }

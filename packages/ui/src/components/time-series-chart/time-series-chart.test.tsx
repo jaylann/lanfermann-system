@@ -388,3 +388,30 @@ describe("a TimeSeriesChart with moments known without a value", () => {
     expect(faint).toMatch(/-bridged"><rect x="166\.6[\d]*" y="-1000" width="333\.3[\d]*"/);
   });
 });
+
+describe("a TimeSeriesChart of days with two moments in the hour that comes twice", () => {
+  it("lists and draws them in the order they happened", () => {
+    // 02:45 before the clocks go back in Berlin, 02:15 after it.
+    const html = renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Messung pro Tag"
+        data={[
+          { at: "2026-10-23T10:00:00Z", wert: 1 },
+          { at: "2026-10-24T10:00:00Z", wert: 2 },
+          { at: "2026-10-25T00:45:00Z", wert: 3 },
+          { at: "2026-10-25T01:15:00Z", wert: 4 },
+          { at: "2026-10-26T10:00:00Z", wert: 5 },
+        ]}
+        x="at"
+        series={[{ key: "wert", label: "Messung" }]}
+        curve="linear"
+        timeZone="Europe/Berlin"
+      />,
+    );
+    expect([...html.matchAll(/<td>(\d)<\/td>/g)].map(([, wert]) => wert)).toEqual([..."12345"]);
+    const line = /data-shape="line"[^>]* d="([^"]+)"/.exec(html)?.[1] ?? "";
+    const across = [...line.matchAll(/[ML](-?[\d.]+),/g)].map(([, x]) => Number(x));
+    expect(across).toHaveLength(5);
+    expect(across).toEqual([...across].sort((a, b) => a - b));
+  });
+});
