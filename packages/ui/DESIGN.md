@@ -1192,6 +1192,17 @@ Every component belongs to one of the four matters, and takes its treatment from
   really stands at the foot and under the toasts' column (a narrow bar in a wide window moves
   nothing). The stack is quicker than the bar (`settle`), so it is out of the way before the
   bar is seen, and it waits for a leaving bar to fade before it comes back down.
+  Over a `Drawer`, a `Dialog`, an `AlertDialog` and the consent card a toast lies on top
+  (`z-55` while one is open, over all that opens and under what a hand carries), since it may be
+  the answer to a key pressed there. It covers no key of their footers, nor of a `SaveBar` or an
+  `ActionBar` in them: a sheet it would touch is docked to it like a bar, so it stands 12px above the sheet, closer where the window has less room, and only where
+  there is none (a drawer from the side, a dialog as tall as the window) above the sheet's
+  footer. Keys that must stay free go in the footer: without one, the toast lies over whatever
+  stands at the foot of a sheet as tall as the window, or of one from the bottom with no room for
+  the toast above it. Under a dialog in the middle of the window it stays in its corner. With
+  several open the one on top decides. Spread, the stack comes down over the sheet until all of it is in the
+  window. A press in a toast never closes the sheet, Escape in a toast closes the toast only,
+  and a modal sheet does not hide the toasts from assistive tech (Claude, 2026-12-22, #466).
 - **Consent** is a card in the bottom right corner (spanning the width on a phone) that does not
   take the page away: no scrim, nothing inert, Escape and a click elsewhere are no answer. It is
   a sheet on the page's ground, white on a light page and dark on a dark one. „Alle ablehnen“
@@ -2661,8 +2672,8 @@ from it; a checksum test fails if someone edits them by hand). The rules are the
 
 ## What lies over what
 
-One ladder for the whole page (Claude, 2026-12-22, #463 and #467). A part takes the lowest rung that
-does its job.
+One ladder for the whole page (Claude, 2026-12-22, #463, #467 and #466). A part takes the lowest
+rung that does its job.
 
 | Layer   | What stands on it                                                                                                                                                                           |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2673,6 +2684,7 @@ does its job.
 | `z-30`  | The halo and the plate of a `FileDropArea`, while files are held over it: around the whole app they lie over its bar too                                                                    |
 | `z-40`  | What floats over the app: a `SearchDock`, an `ActionBar`, a `DockStack`, a `SiteHeader`                                                                                                     |
 | `z-50`  | What opens: menus, popovers, tooltips, dialogs, drawers, toasts                                                                                                                             |
+| `z-55`  | A toast while a sheet is open, whose key it may answer                                                                                                                                      |
 | `z-60`  | What a hand carries: a card of a board, the picture of a drag                                                                                                                               |
 
 What sticks in the page sticks under the bar without being told: `AppShellPage` says the bar's

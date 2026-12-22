@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/button/button";
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
 import { CloseGlyph } from "@/internal/glyphs";
 import {
   overlayBackdrop,
@@ -24,7 +25,20 @@ import { useLocale } from "@/locale/locale";
  * behind it is dimmed and inert. Escape, a click outside or the close button leave it; if leaving
  * must not happen by accident, use an `AlertDialog`.
  */
-export const Dialog = DialogPrimitive.Root;
+export function Dialog<Payload = unknown>({
+  onOpenChange,
+  ...props
+}: DialogPrimitive.Root.Props<Payload>) {
+  return (
+    <DialogPrimitive.Root
+      onOpenChange={(open, details) => {
+        if (!open && comesFromToast(details.event)) details.cancel();
+        else onOpenChange?.(open, details);
+      }}
+      {...props}
+    />
+  );
+}
 
 export function DialogTrigger(props: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
@@ -59,7 +73,11 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop data-slot="dialog-backdrop" className={overlayBackdrop} />
-      <DialogPrimitive.Viewport data-slot="dialog-viewport" className={overlayViewport}>
+      <DialogPrimitive.Viewport
+        ref={toasterSurface}
+        data-slot="dialog-viewport"
+        className={overlayViewport}
+      >
         <DialogPrimitive.Popup
           data-slot="dialog-content"
           data-theme={ground}
