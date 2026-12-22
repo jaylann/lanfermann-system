@@ -234,6 +234,26 @@ type DatabaseViewCommonProps = Omit<
    */
   itemMenu?: (ids: string[]) => ReactNode;
   /**
+   * A line of the page's own on a record, always in sight: a state that asks for something, and
+   * the button that answers it („Anmeldung fällig“, „Neu anmelden“). It is the row's second line,
+   * under the name, and a card's last. In a table that scrolls sideways it stays at the start with
+   * its button, however far the table is scrolled, and the title stays beside it, also while no
+   * record has a note (`pinTitle`).
+   *
+   * Return a fragment of a `Badge` or two (a word or two in each), a short sentence in a `span`
+   * (about 60 characters: it wraps, it is never cut) and a `Button size="sm"`. Return `null` where
+   * a record has none, and its row stays one line; `null` itself, since a component that draws
+   * nothing would leave an empty line. While the button works, give it `loading` and not
+   * `disabled`, which would drop the keyboard's focus. A press in the note, or in a dialog opened
+   * from it, opens no record and lifts no card. The record is described by the note for assistive
+   * tech, so put nothing in it that changes by the second. It is called for every record drawn:
+   * keep it quick, and use no hooks in it.
+   *
+   * A calendar does not draw it: its entries are one line high. Say it there in the entry itself
+   * (`calendarEntry` of `DatabaseViewContent`).
+   */
+  renderNote?: (item: DatabaseItem) => ReactNode;
+  /**
    * The page's actions on a record, as data (`DatabaseRowAction`): keys before a row's ⋯ under
    * the pointer or the keyboard's focus, laid over its last value (the date), which fades out
    * under them, entries at the top of its menus (on a touch screen the only way to them), and
@@ -373,6 +393,7 @@ export function DatabaseView({
   look: lookProp,
   can: canGiven,
   itemMenu: itemMenuGiven,
+  renderNote: renderNoteGiven,
   rowActions: rowActionsGiven,
   calendarDate,
   defaultCalendarDate,
@@ -404,6 +425,7 @@ export function DatabaseView({
           can: canGiven,
           rowActions: rowActionsGiven,
           itemMenu: itemMenuGiven,
+          renderNote: renderNoteGiven,
           newItemValues: newItemValuesGiven,
           onCreate: onCreateGiven,
           newLabel: newLabelGiven,
@@ -421,6 +443,7 @@ export function DatabaseView({
         can: canGiven,
         rowActions: rowActionsGiven,
         itemMenu: itemMenuGiven,
+        renderNote: renderNoteGiven,
         newItemValues: newItemValuesGiven,
         onCreate: onCreateGiven,
         newLabel: newLabelGiven,
@@ -440,6 +463,7 @@ export function DatabaseView({
       canGiven,
       rowActionsGiven,
       itemMenuGiven,
+      renderNoteGiven,
       newItemValuesGiven,
       onCreateGiven,
       newLabelGiven,
@@ -455,6 +479,7 @@ export function DatabaseView({
     onViewsChange,
     can: canProp,
     itemMenu,
+    renderNote,
     rowActions,
     newItemValues,
     onCreate,
@@ -986,6 +1011,7 @@ export function DatabaseView({
       marksUnread,
       rowActions: rowActionsOf,
       itemMenu: itemMenu ?? null,
+      renderNote: renderNote ?? null,
       calendar,
     }),
     [
@@ -1027,6 +1053,7 @@ export function DatabaseView({
       marksUnread,
       rowActionsOf,
       itemMenu,
+      renderNote,
       calendar,
     ],
   );

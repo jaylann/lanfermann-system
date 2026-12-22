@@ -19,7 +19,10 @@ export type DatabaseViewContentProps = {
   boardClassName?: string;
   /** What a table does in a box narrower than its columns (`DatabaseViewTable`'s `narrow`). */
   tableNarrow?: DatabaseTableNarrow;
-  /** Whether a table that scrolls sideways keeps its title at the start (`pinTitle`). */
+  /**
+   * Whether a table that scrolls sideways keeps its title at the start (`DatabaseViewTable`'s
+   * `pinTitle`).
+   */
   tablePinTitle?: boolean;
   /** Classes for the calendar alone: a height (`h-[70vh]`) lets a month fill it. */
   calendarClassName?: string;

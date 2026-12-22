@@ -54,6 +54,13 @@ describe("activeDatabase", () => {
     expect(active?.can).toEqual({ delete: false });
   });
 
+  it("asks the database's own note before the view's", () => {
+    const [own, shared] = [vi.fn(), vi.fn()];
+    const databases = [{ ...runs, renderNote: own }, profiles];
+    expect(activeDatabase(databases, "laeufe", { renderNote: shared })?.renderNote).toBe(own);
+    expect(activeDatabase(databases, "profile", { renderNote: shared })?.renderNote).toBe(shared);
+  });
+
   it("takes what a database leaves out from the view", () => {
     const can = { create: false };
     const active = activeDatabase(DATABASES, "profile", {

@@ -233,6 +233,8 @@ export type DatabaseViewState = {
   rowActions: (item: DatabaseItem) => readonly DatabaseRowAction[];
   /** The page's entries in a record's menus (`itemMenu`), `null` where it gives none. */
   itemMenu: ((ids: string[]) => ReactNode) | null;
+  /** The page's note on a record (`renderNote`), `null` where the view has none. */
+  renderNote: ((item: DatabaseItem) => ReactNode) | null;
   /** A calendar view's day and clock. */
   calendar: DatabaseCalendarState;
 };
