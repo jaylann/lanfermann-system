@@ -1,5 +1,6 @@
 "use client";
 
+import { mergeProps } from "@base-ui/react/merge-props";
 import {
   type ComponentProps,
   type ReactNode,
@@ -57,6 +58,7 @@ import type {
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
+import { useValueDetails, ValueDetailsProvider } from "./value-details";
 
 /** The props of a `DatabaseView` that holds one database: its columns, records and views. */
 type OneDatabase = {
@@ -1058,6 +1060,8 @@ export function DatabaseView({
     ],
   );
 
+  const { props: detailsProps, ...valueDetails } = useValueDetails(view.type === "board");
+
   return (
     <DatabaseViewContext value={state}>
       <div
@@ -1077,12 +1081,14 @@ export function DatabaseView({
           onKeyDown?.(event);
           runRowShortcut(event, state, platform);
         }}
-        {...props}
+        {...mergeProps<"div">(detailsProps, props)}
       >
         {/* Its docks stand at the window's foot across the view, where no change of its records
             moves them (`column`, #430). */}
         <DockPositionContext value="column">
-          <DatabaseSearchDockContext value={dockHost}>{children}</DatabaseSearchDockContext>
+          <DatabaseSearchDockContext value={dockHost}>
+            <ValueDetailsProvider {...valueDetails}>{children}</ValueDetailsProvider>
+          </DatabaseSearchDockContext>
         </DockPositionContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">
           {said}

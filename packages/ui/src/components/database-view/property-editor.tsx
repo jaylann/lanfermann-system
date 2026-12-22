@@ -41,6 +41,7 @@ import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
+import { detailsOf, ValueDetails } from "./value-details";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
 export type PropertyPlace = "row" | "card" | "details";
@@ -153,13 +154,22 @@ export type PropertyEditorProps = {
  * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
-export function PropertyEditor({
-  item,
-  property,
-  place,
-  spread = false,
-  className,
-}: PropertyEditorProps) {
+export function PropertyEditor(props: PropertyEditorProps) {
+  const { item, property, place, spread, className } = props;
+  const has = showsValue(property, item.values[property.id]) && detailsOf(property, item) !== null;
+  // A value that can be changed stays in the trigger while it is empty or has no details: taken
+  // out of it its editor would start anew, and lose what is open in it and the focus.
+  const stays = !property.readOnly && "details" in property && property.details !== undefined;
+  if (place === "details" || !(has || stays)) return <ValueEditor {...props} />;
+  return (
+    <ValueDetails item={item} property={property} place={place} has={has} spread={spread}>
+      {/* On a card the value reaches past its line at both ends: here what is around it does. */}
+      <ValueEditor {...props} className={cn(place === "card" && "mx-0", className)} />
+    </ValueDetails>
+  );
+}
+
+function ValueEditor({ item, property, place, spread = false, className }: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;

@@ -118,6 +118,37 @@ type PropertyBase = {
   minWidth?: number;
 };
 
+/** A property whose values can say more than their cell holds: a number, a text or a date. */
+type PropertyWithDetails = PropertyBase & {
+  /**
+   * More about one record's value than its cell can say: what a sum is made of, where a figure
+   * comes from. Called with the record; `null` where it has none (from the function itself: a
+   * component that draws nothing leaves an empty sheet). A value that has some stands
+   * over a dotted line. A pointer that rests on it opens them in a sheet under the value, the
+   * keyboard's focus on the record opens those of all its values in sight together, each under
+   * its property's name, and `DatabaseViewDetails` writes them under the value, where a touch
+   * screen finds them as well.
+   *
+   * A few short lines to read, nothing to press: the pointer goes through the sheet. In the plain
+   * weight and the body's colour, the values in tabular figures. It is called for every value
+   * drawn: keep it quick, and use no hooks in it.
+   *
+   * ```tsx
+   * details: ({ id }) => (
+   *   <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-fg-body">
+   *     {partsOf(id).map(({ name, sum }) => (
+   *       <div key={name} className="contents">
+   *         <dt>{name}</dt>
+   *         <dd className="text-right tabular-nums">{sum}</dd>
+   *       </div>
+   *     ))}
+   *   </dl>
+   * )
+   * ```
+   */
+  details?: (item: DatabaseItem) => ReactNode;
+};
+
 /** A property whose values are options: one (`status`, `select`) or several (`multiSelect`). */
 export type DatabaseChoiceProperty = PropertyBase & {
   type: "status" | "select" | "multiSelect";
@@ -132,7 +163,7 @@ export type DatabasePersonProperty = PropertyBase & {
   multiple?: boolean;
 };
 
-export type DatabaseDateProperty = PropertyBase & {
+export type DatabaseDateProperty = PropertyWithDetails & {
   type: "date";
   /**
    * Its values may carry a time of day (`"2026-12-04T09:30"`, the wall clock, no zone): an
@@ -152,11 +183,12 @@ export type DatabaseDateProperty = PropertyBase & {
 };
 
 /** Free text, or an address (`url`), which is shown as a link. */
-export type DatabaseTextProperty = PropertyBase & { type: "text" | "url" };
+export type DatabaseTextProperty =
+  (PropertyWithDetails & { type: "text" }) | (PropertyBase & { type: "url" });
 
 export type DatabaseCheckboxProperty = PropertyBase & { type: "checkbox" };
 
-export type DatabaseNumberProperty = PropertyBase & {
+export type DatabaseNumberProperty = PropertyWithDetails & {
   type: "number";
   /**
    * `plain` (the default), `money` (with `currency`, euros by default), `percent` (0.25 is

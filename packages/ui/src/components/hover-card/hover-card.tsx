@@ -35,14 +35,19 @@ export function HoverCardTrigger({ className, variant, ...props }: HoverCardTrig
 }
 
 export type HoverCardContentProps = PreviewCardPrimitive.Popup.Props &
-  Pick<PreviewCardPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset">;
+  Pick<
+    PreviewCardPrimitive.Positioner.Props,
+    "anchor" | "side" | "align" | "sideOffset" | "alignOffset"
+  >;
 
 /**
  * The card: a sheet that grows out of the link and hangs from the start of it, like everything
- * that is set left. A title, a line or two, perhaps a picture; nothing to press.
+ * that is set left. A title, a line or two, perhaps a picture; nothing to press. With the class
+ * `pointer-events-none` the pointer goes through all of it, to what lies below.
  */
 export function HoverCardContent({
   className,
+  anchor,
   side = "bottom",
   align = "start",
   sideOffset = 8,
@@ -55,11 +60,14 @@ export function HoverCardContent({
     <PreviewCardPrimitive.Portal>
       <PreviewCardPrimitive.Positioner
         data-slot="hover-card-positioner"
+        anchor={anchor}
         side={side}
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
-        className="z-50 max-w-(--available-width)"
+        // A card that lets the pointer through (`pointer-events-none`) takes its box along.
+        // Once what it is about is scrolled away it points at nothing.
+        className="z-50 max-w-(--available-width) has-[>.pointer-events-none]:pointer-events-none data-anchor-hidden:invisible"
       >
         <PreviewCardPrimitive.Popup
           data-slot="hover-card-content"
