@@ -557,6 +557,56 @@ export const WheelOverTallPane: Story = {
 };
 
 /**
+ * In a box of the page's that scrolls by itself, as a test: the bar is not over that box, so the
+ * card stands 24px under the box's top, and it is no taller than the box has room.
+ */
+export const StickyOwnScroller: Story = {
+  parameters: stickyParameters,
+  render: () => (
+    <AppShell>
+      <AppShellPage>
+        <AppShellBar />
+        <AppShellMain>
+          <div
+            data-testid="box"
+            className="h-[500px] overflow-y-auto rounded-xl border border-line p-6"
+          >
+            <DetailPaneLayout open>
+              <DescriptionList className="min-h-[1100px]">
+                <DescriptionTerm>Ort</DescriptionTerm>
+                <DescriptionDetails>Augsburg</DescriptionDetails>
+              </DescriptionList>
+              <StickyDetailPane label="Verlauf" padded>
+                {Array.from({ length: 24 }, (_, index) => (
+                  <p key={index} className="py-1.5 text-fg-body">
+                    {24 - index}. November: Rechnung geöffnet.
+                  </p>
+                ))}
+              </StickyDetailPane>
+            </DetailPaneLayout>
+          </div>
+        </AppShellMain>
+      </AppShellPage>
+    </AppShell>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const box = canvas.getByTestId("box");
+    const card = canvasElement.querySelector<HTMLElement>(
+      '[data-slot="detail-pane"] [data-slot="card"]',
+    )!;
+    for (const scrolled of [0, 320, 560]) {
+      box.scrollTop = scrolled;
+      await waitFor(async () => {
+        const from = box.getBoundingClientRect().top + box.clientTop;
+        const { top, bottom } = card.getBoundingClientRect();
+        await expect(Math.round(top - from)).toBe(24);
+        await expect(Math.round(from + box.clientHeight - bottom)).toBe(24);
+      });
+    }
+  },
+};
+
+/**
  * As a test: a chart far down in the pane brings a table for assistive tech, which is placed out
  * of the flow. It scrolls with the pane and leaves the page as tall as it was.
  */
