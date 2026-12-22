@@ -1856,7 +1856,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   from the start: only opacity, colour and the wash's `scale` change, no word moves, and under
   reduced motion it stands at once. The card carries the states a written text has (being
   written, none yet, out of date, failed), and `WrittenProvenance` under it says who wrote it,
-  when and from what: it belongs under every text a model wrote.
+  when and from what: it belongs under every text a model wrote. Its title takes the `level` of its
+  place in the outline, as `LabeledPart`'s does (Claude, 2026-12-22).
 
 - **Message** is one message of a conversation with an assistant. The answer is read, so it is
   prose on the page: no bubble, no avatar, about 42rem wide. The person's own words are set off
