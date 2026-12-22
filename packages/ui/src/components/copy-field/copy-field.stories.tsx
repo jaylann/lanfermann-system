@@ -144,5 +144,11 @@ export const WidensNothing: Story = {
       await expect(seen).toHaveTextContent(/^https.*….*seite=2$/);
       await expect(box.scrollWidth).toBe(box.clientWidth);
     }
+    // Written the other way than the page, and up to its edge.
+    const page = document.documentElement;
+    box.style.width = "";
+    box.dir = "rtl";
+    box.className = "absolute inset-x-0";
+    await expect(page.scrollWidth).toBe(page.clientWidth);
   },
 };

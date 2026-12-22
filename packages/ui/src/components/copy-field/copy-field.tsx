@@ -98,7 +98,9 @@ export function CopyField({
           <CopyMarks copied={state === "copied"} size={sizes[size].symbol} />
         </span>
       </button>
-      <span role="status" className="sr-only">
+      {/* Without the margin of `sr-only`: where the page is written the other way, it reaches a
+          pixel past the page's end. */}
+      <span role="status" className="sr-only m-0">
         {state === "copied"
           ? (copiedMessage ?? messages.copy.copiedMessage)
           : state === "failed"

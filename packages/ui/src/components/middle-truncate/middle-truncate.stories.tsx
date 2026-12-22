@@ -114,7 +114,19 @@ export const OnNarrowPage: Story = {
 
 /** What a cut is measured with widens neither the page nor a box that scrolls (#533). */
 export const WidensNothing: Story = {
-  render: () => <NarrowPage />,
+  render: () => (
+    <>
+      <NarrowPage />
+      {/* Far along in a scroller that is not positioned: what is `absolute` in a name escapes it
+          and hangs off the page. */}
+      <div data-testid="far" className="overflow-x-auto text-control" tabIndex={0}>
+        <div className="flex w-[200vw]">
+          <div className="w-[170vw] shrink-0" />
+          <MiddleTruncate text={LINK} />
+        </div>
+      </div>
+    </>
+  ),
   play: async ({ canvasElement, step }) => {
     const names = [...canvasElement.querySelectorAll('[data-slot="middle-truncate"]')];
     const page = document.documentElement;

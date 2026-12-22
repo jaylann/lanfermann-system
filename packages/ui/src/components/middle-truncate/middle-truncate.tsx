@@ -150,9 +150,10 @@ export function MiddleTruncate({ text, keep = 3, className, ref, ...props }: Mid
       >
         {text}
       </span>
-      {/* Read out whole: the cut text would be heard with its ellipsis. Without the margin of
-          `sr-only`, which from right to left reaches a pixel past the end of the page. */}
-      <span className="sr-only m-0">{text}</span>
+      {/* Read out whole: the cut text would be heard with its ellipsis. In the grid as well, and
+          not `absolute` as `sr-only` has it, for the same reason; the margins take its one pixel
+          out of the name's size. */}
+      <span className="sr-only static col-start-1 row-start-1 m-0 -me-px -mb-px">{text}</span>
     </span>
   );
 }
