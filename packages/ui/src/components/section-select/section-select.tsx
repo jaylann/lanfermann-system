@@ -32,7 +32,8 @@ export interface SectionOption<V extends string> {
    * trigger), so draw it to fill that square (`size-full`); several stand side by side as an
    * array. The pictures of a list keep a column as wide as the most any section carries, so
    * every label starts in one line, beside symbols too. Decoration: the label names the
-   * section. With both given, the mark is drawn.
+   * section. With both given, the mark is drawn. Where logos and symbols should stand on one
+   * plate, make every mark an `IconTile size="xs"` and give the `SectionSelect` `marks="tile"`.
    */
   mark?: ReactNode;
   /**
@@ -122,6 +123,14 @@ export interface SectionSelectProps<V extends string> {
    */
   sections: readonly SectionEntry<V>[];
   /**
+   * What the sections' `mark`s are, as `Select` takes it. `bare` (the default): a picture at the
+   * symbol's size. `tile`: an `IconTile size="xs"` each, 22px, for a list where logos and
+   * symbols stand on one plate. Each then gets a square of 22px, 4px apart, in the list and in
+   * the trigger, and neither grows; a section with an `icon` instead keeps it at its own size in
+   * the middle of such a square.
+   */
+  marks?: "bare" | "tile";
+  /**
    * What it chooses among („Ansicht“, „Bereich“), for assistive tech. It names the list, and goes
    * unseen before the section in the trigger's name („Bereich: Kommentare 3“), so the name still
    * holds every word the trigger shows, the badge's too. A section in a group adds the group's
@@ -176,6 +185,7 @@ export function SectionSelect<V extends string>({
   value,
   onValueChange,
   sections,
+  marks = "bare",
   label,
   corner = "start",
   disabled = false,
@@ -249,6 +259,7 @@ export function SectionSelect<V extends string>({
           icon={current?.icon}
           column={0}
           size={14}
+          tile={marks === "tile"}
           slot="section-select-trigger-pictures"
         />
         <span className="truncate">{current?.label}</span>
@@ -282,6 +293,7 @@ export function SectionSelect<V extends string>({
                   icon={section.icon}
                   column={column}
                   size={16}
+                  tile={marks === "tile"}
                   slot="section-select-item-pictures"
                   className={listItemIcon}
                 />

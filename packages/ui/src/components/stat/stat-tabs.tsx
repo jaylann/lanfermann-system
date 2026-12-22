@@ -3,7 +3,9 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
-import { mergeClassName } from "@/lib/cn";
+import { FirstLine } from "@/components/first-line/first-line";
+import { drawn } from "@/internal/drawn";
+import { cn, mergeClassName } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
 import { fitStatTabs } from "./stat-tabs-fit";
@@ -126,6 +128,11 @@ export type StatTabProps = Omit<TabsPrimitive.Tab.Props, "children"> & {
   /** What the figure is: a noun („Besuche“, „Durchschnittliche Position“). */
   label: ReactNode;
   /**
+   * Before the label's words, as `StatLabel` takes it: the mark of where the figure comes from,
+   * about 14px, or an `IconTile size="xs"`. The ring before it stays what says which is chosen.
+   */
+  labelMark?: ReactNode;
+  /**
    * How the figure moved, under it: a `StatChange` with `render={<span />}` (a paragraph may
    * not stand in a tab), or a muted line of what it is compared with.
    */
@@ -138,7 +145,8 @@ export type StatTabProps = Omit<TabsPrimitive.Tab.Props, "children"> & {
  * One figure of a `StatTabsList`. Its mark hangs before the label, and the figure and its change
  * stand under the label on the label's own edge, so the figures of a row read as one line.
  */
-export function StatTab({ label, change, className, children, ...props }: StatTabProps) {
+export function StatTab({ label, labelMark, change, className, children, ...props }: StatTabProps) {
+  const marked = drawn(labelMark);
   return (
     <TabsPrimitive.Tab
       data-slot="stat-tab"
@@ -155,9 +163,20 @@ export function StatTab({ label, change, className, children, ...props }: StatTa
       <span data-slot="stat-tab-mark" aria-hidden className="mark group-data-active:mark-on" />
       <span
         data-slot="stat-tab-label"
-        className="truncate text-sm text-fg-muted transition-colors spring-snap group-hover:text-fg group-data-active:text-fg group-data-disabled:text-on-disabled"
+        className={cn(
+          "text-sm text-fg-muted transition-colors spring-snap group-hover:text-fg group-data-active:text-fg group-data-disabled:text-on-disabled",
+          // With a mark only the words are cut short, as in a `StatLabel`.
+          marked ? "flex min-w-0 items-start gap-1.5 whitespace-nowrap" : "truncate",
+        )}
       >
-        {label}
+        {marked ? (
+          <>
+            <FirstLine data-slot="stat-tab-label-mark">{labelMark}</FirstLine>
+            <span className="min-w-0 truncate">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </span>
       <span
         data-slot="stat-tab-value"

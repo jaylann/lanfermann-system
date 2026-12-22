@@ -99,7 +99,9 @@ const compactWrap =
 export type StatLabelProps = ComponentProps<"p"> & {
   /**
    * Before the words: the mark of where the figure comes from (a service's symbol, a series'
-   * colour), about 14px. It is decoration to assistive tech unless it carries a name of its own.
+   * colour), about 14px, or an `IconTile size="xs"`, 22px. A tile stands out of the line a little
+   * above and below and leaves the figure where it is. It is decoration to assistive tech
+   * unless it carries a name of its own.
    */
   mark?: ReactNode;
 };
@@ -114,9 +116,10 @@ export function StatLabel({ mark, className, children, ...props }: StatLabelProp
     <p
       data-slot="stat-label"
       className={cn(
-        "truncate text-sm text-fg-muted",
+        "text-sm text-fg-muted",
+        // With a mark only the words are cut short: a tile's edge and shadow reach past the line.
+        marked ? "flex min-w-0 items-start gap-1.5 whitespace-nowrap" : "truncate",
         compactWrap,
-        marked && "flex items-start gap-1.5",
         className,
       )}
       {...props}

@@ -107,9 +107,10 @@ describe("Select pictures that are tiles", () => {
     expect(both.minWidth).toBe("48");
     expect(both.part.match(/width:22px;height:22px/g)).toHaveLength(2);
     expect(both.part).toContain("gap:4px");
-    // One tile still keeps the column of two, and a small trigger the same squares.
-    expect(tiles(ENGINES, "google").minWidth).toBe("48");
-    expect(tiles(ENGINES, "bing", "sm").minWidth).toBe("48");
+    // One tile keeps no column for two in the trigger, whatever its size; and a small trigger
+    // the same squares.
+    expect(tiles(ENGINES, "google").minWidth).toBe("22");
+    expect(tiles(ENGINES, "bing", "sm").minWidth).toBe("22");
   });
 
   it("gives the row's padding up, so a 22px tile leaves the row its height", () => {
