@@ -18,9 +18,10 @@ export type StickyRailProps = ComponentProps<"div"> & {
  * A side column beside a list longer than the window: the folders of a gallery or of a list of
  * links. It sticks as a `StickyDetailPane` does, under the app's bar while the page scrolls
  * (`--app-shell-top`) and on the pane's line (`--detail-pane-top`, 1.5rem), and it is never
- * taller than the window: what it holds beyond that scrolls inside it, fades at the edge where
- * more waits, and does not carry its scrolling on into the page. What it holds takes the focus
- * itself (links, keys); the column is no stop of its own.
+ * taller than the window: what it holds beyond that scrolls inside it and fades at the edge where
+ * more waits. It is a part of the page: over a rail that fits, and from the end of a longer one
+ * on, the wheel and a swipe move the page. What it holds takes the focus itself (links, keys);
+ * the column is no stop of its own.
  *
  * Put it before the list in a row (`flex`), with no gap: the rail brings its gutter. It is
  * 13.5rem wide with a 1.5rem gutter after it; `--sticky-rail-width` and `--sticky-rail-gap`
@@ -87,10 +88,7 @@ export function StickyRail({
       >
         {/* The 4px of padding, taken back by the margin, keep the focus outlines of the rows
             at its edges inside the scrolling box, which clips. */}
-        <ScrollFade
-          data-slot="sticky-rail-scroll"
-          className="-m-1 min-h-0 [scrollbar-width:thin] overscroll-contain"
-        >
+        <ScrollFade data-slot="sticky-rail-scroll" className="-m-1 min-h-0 [scrollbar-width:thin]">
           {/* Cut where the scrolling box cuts: the touch target of the last key, which reaches
               further out than the padding, then gives a rail that fits nothing to scroll to. */}
           <div

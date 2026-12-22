@@ -11,7 +11,8 @@ import { cn } from "@/lib/cn";
  *
  * The side columns stay in view while the text scrolls, below a sticky bar of the height in
  * `--docs-top` (3.5rem: the `SiteHeader`'s bar, 8px off the top and 48px tall). A side column
- * longer than the window scrolls inside itself, and fades at the end that has more. The pages
+ * longer than the window scrolls inside itself, and fades at the end that has more; from its end
+ * on, and over a column that fits, the wheel moves the text. The pages
  * column shows from `lg`, the sections column from `xl`; below that, the pages go into the
  * site's menu and the sections fold above the text.
  */
@@ -32,7 +33,7 @@ export function DocsLayout({ className, ...props }: ComponentProps<"div">) {
 // `scroll-py-10`: a link that takes the keyboard focus is scrolled clear of the fade
 // (scroll-fade.css), and so is the section the `TableOfContents` brings into view.
 const sticky =
-  "sticky top-(--docs-top) max-h-[calc(100dvh-var(--docs-top))] scroll-py-10 self-start overflow-y-auto overscroll-contain [scrollbar-width:thin]";
+  "sticky top-(--docs-top) max-h-[calc(100dvh-var(--docs-top))] scroll-py-10 self-start overflow-y-auto [scrollbar-width:thin]";
 
 /** The pages of the set: a `SideNav`. Hidden below `lg`. */
 export function DocsLayoutNav({ className, ...props }: ComponentProps<"div">) {

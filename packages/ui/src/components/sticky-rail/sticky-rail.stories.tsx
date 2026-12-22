@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/table/table";
+import { passesTheWheelOn } from "@/internal/story-wheel";
 
 import { StickyRail } from "./sticky-rail";
 
@@ -349,6 +350,25 @@ export const TouchFits: Story = {
     await expect(scroller.scrollHeight).toBe(scroller.clientHeight);
     await expect(scroller).not.toHaveAttribute("data-overflow");
   },
+};
+
+const overTheRail: Story["play"] = async ({ canvasElement }) => {
+  const find = (slot: string) => canvasElement.querySelector(`[data-slot="${slot}"]`)!;
+  await passesTheWheelOn(find("sticky-rail"), find("sticky-rail-scroll"));
+};
+
+/** As a test: over a rail that fits, the wheel moves the page as it does over the list. */
+export const WheelOverRail: Story = {
+  name: "Wheel over rail",
+  render: () => <Documents />,
+  play: overTheRail,
+};
+
+/** As a test: a rail longer than the window scrolls first, and from its end on the page does. */
+export const WheelOverTallRail: Story = {
+  name: "Wheel over tall rail",
+  render: () => <Documents customers />,
+  play: overTheRail,
 };
 
 /**
