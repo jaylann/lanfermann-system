@@ -760,6 +760,10 @@ export {
   ProgressTrack,
   ProgressValue,
 } from "./components/progress/progress";
+export type {
+  PromptInputChoice,
+  PromptInputOption,
+} from "./components/prompt-input/prompt-context";
 export {
   PromptInput,
   PromptInputActions,
@@ -773,6 +777,21 @@ export {
   PromptInputTextarea,
   type PromptInputTextareaProps,
 } from "./components/prompt-input/prompt-input";
+export {
+  PromptInputChosen,
+  type PromptInputChosenProps,
+  PromptInputMenu,
+  type PromptInputMenuProps,
+} from "./components/prompt-input/prompt-input-options";
+export {
+  PromptInputNote,
+  type PromptInputNoteProps,
+  PromptInputSettings,
+  type PromptInputSettingsProps,
+  type PromptInputTile,
+  PromptInputTiles,
+  type PromptInputTilesProps,
+} from "./components/prompt-input/prompt-input-settings";
 export { Prose } from "./components/prose/prose";
 export { Quote, type QuoteProps } from "./components/quote/quote";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/radio/radio";
