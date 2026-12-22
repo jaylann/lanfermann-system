@@ -56,3 +56,16 @@ export function exportRuns(): TrackerItem[] {
     };
   });
 }
+
+/** When the night of `nightHours` begins: midnight in Berlin, on the day its clocks go back. */
+const NIGHT = Date.parse("2026-10-24T22:00:00Z");
+
+/** The 25 hours of 25 October 2026 in Berlin, the check of a till every hour, as moments. */
+export function nightHours(): TrackerItem[] {
+  return Array.from({ length: 25 }, (_, index) => ({
+    date: NIGHT + index * 3_600_000,
+    status: index === 3 ? "danger" : index === 4 ? "warning" : "success",
+    detail:
+      index === 3 ? "52 Minuten nicht erreichbar" : index === 4 ? "Langsam geantwortet" : undefined,
+  }));
+}

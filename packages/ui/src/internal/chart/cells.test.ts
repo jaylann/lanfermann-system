@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { calendar, dayKey, daysBetween, mondayOf, startOfDay, weekday } from "./cells";
 
 const day = (year: number, month: number, date: number, hours = 0) =>
-  new Date(year, month - 1, date, hours).getTime();
+  Date.UTC(year, month - 1, date, hours);
 
 describe("days and weeks", () => {
   it("starts a week on Monday", () => {

@@ -768,8 +768,16 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   path's `d` does not transition in Safari); bars are fills pushed by `translate`; rows that
   change rank glide (FLIP). A chart draws itself in once where it first shows.
 - **The time is the calendar's.** Marks stand on whole hours, the 1st, 5th, 10th … of a month,
-  quarters and years in local time, so summer time and short months do not shift them; where
-  a mark turns into the next unit it names it (midnight its day, January its year).
+  quarters and years, so summer time and short months do not shift them; where a mark turns into
+  the next unit it names it (midnight its day, January its year).
+  Points a day or more apart are days of the calendar: they stand by their date, each as wide as
+  the next, never by the moment they begin at, so a server in UTC and a browser in Berlin draw
+  the same line over a change of the clock (a moment stands at its date and time of day in the
+  chart's zone). Points closer than that are moments and stand as far
+  apart as they are: the day the clocks go back has 25 hours, two of them named 02:00. A moment is
+  counted on its day and written in the chart's `timeZone` (`TimeSeriesChart`, `Heatmap`,
+  `Tracker`), as Numbers and time says (`chartClock` in `internal/chart/time.ts`; Claude,
+  2026-12-22).
 - **Markers say what happened when, and stay out of the data's way.** A `TimeSeriesChart`
   marks a moment (a release, a press article) with a hairline under the lines and a small flag
   in a strip above the plot, and a span (a campaign, an outage) with a quiet wash. A marker
@@ -923,13 +931,16 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
   2026“, „Nov 30, 2026“ in English, „30. Nov. 2026, 14:05“ with `withTime`. A date without a
   time (`"2026-11-30"`) is a day of the calendar and stays that day in every time zone; a
   moment is written in the reader's zone unless `timeZone` names one, which a page rendered on
-  a server does.
+  a server does. A time written without a zone (`"2026-11-30T14:05"`) is a time in that zone.
 - **The server has no clock.** A page rendered ahead of time cannot read the time, and does
   not know the reader's day or zone. What depends on today (`RelativeTime`, the presets of a
   range, the ring of a `Calendar`) is worked out in the browser, unless the page passes the
   moment (`now`, `today`, the `from` of `useNow`). Without it, a `RelativeTime` on the server
   writes the moment itself („21. Nov. 2026, 14:05“) in Berlin time, the browser's first render
   says the same, and the words follow once it has started; `useNow` gives `undefined` there.
+  A chart's moments do the same without a `timeZone`: Berlin's on the server and in the first
+  render, then the reader's (`internal/use-zone.ts`). A page whose figures are counted in one
+  zone names it, so its days are the same for every reader (Claude, 2026-12-22).
 
 ## Icons
 

@@ -15,6 +15,7 @@ import {
   clickRateDays,
   costDays,
   firstRevenueMonths,
+  ordersOnTheLongDay,
   ratingWeeks,
   requestHours,
   type RevenueDay,
@@ -343,6 +344,25 @@ export const Hours: Story = {
         series={[{ key: "fehler", label: "Fehler" }]}
       />
     </div>
+  ),
+};
+
+/**
+ * The day the clocks go back, in the zone its orders are counted in (`timeZone`), whoever reads
+ * it: 25 hours, each as wide as the next, so the night before the mark at six is seven wide.
+ */
+export const LongDay: Story = {
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Bestellungen pro Stunde am 25. Oktober"
+      data={ordersOnTheLongDay()}
+      x="stunde"
+      series={[{ key: "bestellungen", label: "Bestellungen" }]}
+      integer
+      timeZone="Europe/Berlin"
+      markers={[{ at: "2026-10-25T03:00", label: "Uhren umgestellt" }]}
+    />
   ),
 };
 

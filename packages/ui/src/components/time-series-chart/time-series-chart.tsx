@@ -56,15 +56,17 @@ import { Readout, type ReadoutNote, type ReadoutRow } from "@/internal/chart/rea
 import { extent, linesFor, nearest, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import {
-  inferInterval,
+  type ChartClock,
+  chartClock,
+  crossesYear,
   pointLabel,
   tickLabel,
   type TimeInterval,
   timeTicks,
   type TimeValue,
-  toTime,
 } from "@/internal/chart/time";
 import { useLive } from "@/internal/presence";
+import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -193,6 +195,12 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    */
   step?: number;
   locale?: string;
+  /**
+   * The time zone its moments are written in and its days counted in (`"Europe/Berlin"`), on the
+   * axis, in the readout and in the table: the reader's unless given, and on a server, which does
+   * not know it, Berlin's. An ISO date (`2026-11-20`) is that day everywhere.
+   */
+  timeZone?: string;
   /** What one point stands for. Read from the data when left out. */
   interval?: TimeInterval;
   /** The height of the plot in px; the axes come on top. */
@@ -277,10 +285,10 @@ const pointerFade =
 const splitAt = (
   run: TimeSeriesChartIncomplete,
   times: readonly number[],
-  interval: TimeInterval,
+  clock: ChartClock,
   xs: readonly number[],
 ): number | null => {
-  const counting = times.length >= 2 ? firstIncomplete(run, times, interval) : null;
+  const counting = times.length >= 2 ? firstIncomplete(run, times, clock) : null;
   return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
 };
 
@@ -345,6 +353,7 @@ export function TimeSeriesChart<Row>({
   // Not `step`: that is the width of one point's stretch, for the band below.
   step: lineStep,
   locale,
+  timeZone,
   interval: intervalProp,
   height = 240,
   zero = true,
@@ -386,16 +395,25 @@ export function TimeSeriesChart<Row>({
   const masked = useMasked(maskedProp);
   const unit = maskUnit(locale ?? tag, format);
 
+  const zone = useZone(timeZone);
+  const clock = useMemo(
+    () =>
+      chartClock(
+        data.map((row) => row[x] as TimeValue),
+        { interval: intervalProp, zone },
+      ),
+    [data, x, intervalProp, zone],
+  );
+  const { interval } = clock;
   const rows = useMemo(
     () =>
       data
-        .map((row) => ({ row, time: toTime(row[x] as TimeValue) }))
+        .map((row) => ({ row, time: clock.read(row[x] as TimeValue) }))
         .filter((entry) => Number.isFinite(entry.time))
         .sort((a, b) => a.time - b.time),
-    [data, x],
+    [data, x, clock],
   );
   const times = useMemo(() => rows.map((entry) => entry.time), [rows]);
-  const interval = intervalProp ?? inferInterval(times);
   const start = times[0] ?? 0;
   const end = times.at(-1) ?? 0;
   const xs = useMemo(
@@ -477,7 +495,7 @@ export function TimeSeriesChart<Row>({
   const isLone = (entry: TimeSeriesChartSeries<Row>, index: number) =>
     lone.some((dot) => dot.entry === entry && dot.index === index);
 
-  const ticks = useMemo(() => timeTicks(start, end, { interval }), [start, end, interval]);
+  const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
 
   // Each marker keeps its place in the caller's list as its key, and the caller's own object.
   const places = useMemo(
@@ -485,12 +503,18 @@ export function TimeSeriesChart<Row>({
       placeMarkers(
         (markers ?? []).map((marker, key) => ({ ...marker, key, own: marker })),
         times,
-        interval,
+        clock,
       ),
-    [markers, times, interval],
+    [markers, times, clock],
   );
   const flagged = places.flags.length > 0;
-  const withYear = rows.length > 0 && new Date(start).getFullYear() !== new Date(end).getFullYear();
+  const withYear = rows.length > 0 && crossesYear(start, end, clock.zone);
+  const momentAt = (index: number, year = withYear) =>
+    pointLabel(times[index]!, interval, {
+      locale: locale ?? tag,
+      withYear: year,
+      zone: clock.zone,
+    });
 
   // --- the point under the pointer ------------------------------------------------------------
 
@@ -531,7 +555,7 @@ export function TimeSeriesChart<Row>({
       .map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`)
       .join(", ");
     const marked = places.at(index).map((marker) => marker.label);
-    return `${pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })}: ${values}${
+    return `${momentAt(index)}: ${values}${
       marked.length > 0 ? `. ${words.markers}: ${marked.join(", ")}` : ""
     }`;
   };
@@ -661,8 +685,8 @@ export function TimeSeriesChart<Row>({
 
   // The chart's dashed run, which a series without its own `incomplete` takes.
   const chartSplit = useMemo(
-    () => splitAt(incomplete, times, interval, xs),
-    [incomplete, times, interval, xs],
+    () => splitAt(incomplete, times, clock, xs),
+    [incomplete, times, clock, xs],
   );
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
@@ -775,7 +799,7 @@ export function TimeSeriesChart<Row>({
                 const split =
                   entry.incomplete === undefined
                     ? chartSplit
-                    : splitAt(entry.incomplete, times, interval, xs);
+                    : splitAt(entry.incomplete, times, clock, xs);
                 // By its place, not its key, which may hold a space or a bracket.
                 const run = `${id}-${order}`;
                 // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
@@ -1062,10 +1086,7 @@ export function TimeSeriesChart<Row>({
               {readout && (
                 <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
                   <Readout
-                    title={pointLabel(times[active.index]!, interval, {
-                      locale: locale ?? tag,
-                      withYear,
-                    })}
+                    title={momentAt(active.index)}
                     rows={readoutRows(active.index)}
                     notes={readoutNotes(active.index)}
                     className={cn(
@@ -1092,7 +1113,7 @@ export function TimeSeriesChart<Row>({
                   className="absolute top-0 right-0 whitespace-nowrap tabular-nums"
                   style={labelAlong(at)}
                 >
-                  {tickLabel(tick, locale ?? tag)}
+                  {tickLabel(tick, locale ?? tag, clock.zone)}
                 </span>
               </div>
             );
@@ -1120,9 +1141,7 @@ export function TimeSeriesChart<Row>({
             <tbody>
               {rows.map(({ row, time }, index) => (
                 <tr key={time}>
-                  <th scope="row">
-                    {pointLabel(time, interval, { locale: locale ?? tag, withYear: true })}
-                  </th>
+                  <th scope="row">{momentAt(index, true)}</th>
                   {series.map((entry) => {
                     const number = value(row, entry.key);
                     return (

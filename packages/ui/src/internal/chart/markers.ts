@@ -4,8 +4,8 @@
  *
  * A marker belongs to the point whose stretch holds it: on a chart of days, everything that
  * happened on the 14th is the 14th's, whatever the hour; on a chart of months, the whole month's.
- * The chart's interval decides the stretch, on the calendar in local time, as its axis and its
- * labels do: a stretch starts where the unit that holds the point starts (the 1st of its month,
+ * The chart's interval decides the stretch, on the calendar of the chart's clock (`ChartClock`),
+ * as its axis and its labels do: a stretch starts where the unit that holds the point starts (the 1st of its month,
  * its midnight), and lasts as many units as the points usually stand apart (three months for
  * quarters, six hours for points six hours apart). A moment in a stretch no point stands for (a
  * day missing from the data) belongs to the nearest point. Before the first point's stretch or
@@ -14,10 +14,19 @@
  * Pure and server-safe.
  */
 
+import { momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
+
 import type { MarkInk } from "./forced-colors";
 import { nearest } from "./scale";
 import { type SeriesColor, type SeriesPaint, seriesPaint } from "./series-color";
-import { stepOn, type TimeInterval, type TimeValue, toTime } from "./time";
+import {
+  type ChartClock,
+  floorTo,
+  stepOn,
+  type TimeInterval,
+  type TimeValue,
+  unitStart,
+} from "./time";
 
 /** A moment or a span marked on a time chart: a release, a press article, a campaign. */
 export type ChartMarker = {
@@ -59,29 +68,23 @@ export type MarkerPlaces<M> = {
   at: (index: number) => readonly M[];
 };
 
-/** Where the unit of `interval` that holds `time` starts: its hour, its day, its month's 1st. */
-export function unitStart(time: number, interval: TimeInterval): number {
-  const date = new Date(time);
-  if (interval === "hour") date.setMinutes(0, 0, 0);
-  else date.setHours(0, 0, 0, 0);
-  if (interval === "month" || interval === "year") date.setDate(1);
-  if (interval === "year") date.setMonth(0);
-  // A day that starts at 01:00, as one whose summer time begins at midnight: still its start.
-  return date.getTime();
-}
-
 /**
  * The first moment after the stretch a point at `time` stands for: `count` units of `interval`
  * on from the start of the one that holds it. From the start, so a month never runs over into
  * the next (31 January and one month is not 3 March).
+ *
+ * An hour is an hour, also the one that comes twice as the clocks go back. Several of them reach
+ * to that hour on the clock where it is later: points at 0, 6, 12 and 18 o'clock are seven hours
+ * apart that night.
  */
-export function stretchEnd(time: number, interval: TimeInterval, count = 1): number {
-  const date = new Date(unitStart(time, interval));
-  for (let step = 0; step < count; step++) {
-    stepOn(date, interval);
-    if (interval !== "hour") date.setHours(0, 0, 0, 0);
-  }
-  return date.getTime();
+export function stretchEnd(time: number, interval: TimeInterval, count = 1, zone?: string): number {
+  const wall = new Date(wallTimeOf(time, zone));
+  floorTo(wall, interval);
+  for (let step = 0; step < count; step++) stepOn(wall, interval);
+  const end = momentOfWallTime(wall.getTime(), zone);
+  if (interval !== "hour") return end;
+  const hours = unitStart(time, interval, zone) + count * UNIT.hour;
+  return count === 1 ? hours : Math.max(hours, end);
 }
 
 /** About how long each unit is, to count the units between two points. */
@@ -94,7 +97,7 @@ const UNIT: Record<TimeInterval, number> = {
 };
 
 /** How many units of `interval` the points usually stand apart (the middle gap), at least one. */
-export function unitsApart(times: readonly number[], interval: TimeInterval): number {
+function unitsApart(times: readonly number[], interval: TimeInterval): number {
   if (times.length < 2) return 1;
   const gaps = times
     .slice(1)
@@ -103,26 +106,40 @@ export function unitsApart(times: readonly number[], interval: TimeInterval): nu
   return Math.max(1, Math.round(gaps[gaps.length >> 1]! / UNIT[interval]));
 }
 
+/** Says where the stretch of each of the points at `times` ends, by its index (`stretchEnd`). */
+export function stretchEnds(
+  times: readonly number[],
+  { interval, zone }: ChartClock,
+): (index: number) => number {
+  const count = unitsApart(times, interval);
+  return (index) => {
+    const end = stretchEnd(times[index]!, interval, count, zone);
+    // Points six hours apart by the moment, not by the clock, change hours as the clocks go back:
+    // the next one begins before its hour on the clock comes round.
+    const next = interval === "hour" && count > 1 ? times[index + 1] : undefined;
+    return next === undefined ? end : Math.min(end, unitStart(next, interval, zone));
+  };
+}
+
 const NONE: readonly never[] = [];
 
 /**
  * Where the markers stand among the points at `times` (sorted, oldest first), each of which
- * stands for one `interval`.
+ * stands for one unit of the chart's `clock`, which reads the markers as it read the points.
  */
 export function placeMarkers<M extends ChartMarker>(
   markers: readonly M[],
   times: readonly number[],
-  interval: TimeInterval,
+  clock: ChartClock,
 ): MarkerPlaces<M> {
-  const first = times[0];
-  const last = times.at(-1);
-  if (first === undefined || last === undefined || markers.length === 0) {
+  const { read } = clock;
+  if (times.length === 0 || markers.length === 0) {
     return { flags: [], spans: [], at: () => NONE };
   }
-  const count = unitsApart(times, interval);
-  const starts = times.map((time) => unitStart(time, interval));
+  const starts = times.map((time) => unitStart(time, clock.interval, clock.zone));
   const begin = starts[0]!;
-  const end = stretchEnd(last, interval, count);
+  const endOf = stretchEnds(times, clock);
+  const end = endOf(times.length - 1);
 
   /** The point a moment inside the range belongs to. */
   const pointOf = (time: number) => {
@@ -130,16 +147,16 @@ export function placeMarkers<M extends ChartMarker>(
     // The point whose stretch holds it, which may lie further than the next one (a day's
     // point holds its evening); else, in a stretch no point stands for, the nearest one.
     const before = starts[near]! <= time ? near : near - 1;
-    return before >= 0 && time < stretchEnd(times[before]!, interval, count) ? before : near;
+    return before >= 0 && time < endOf(before) ? before : near;
   };
 
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();
   const byPoint: M[][] = times.map(() => []);
   for (const marker of markers) {
-    const at = toTime(marker.at);
+    const at = read(marker.at);
     if (!Number.isFinite(at)) continue;
-    const until = marker.until === undefined ? Number.NaN : toTime(marker.until);
+    const until = marker.until === undefined ? Number.NaN : read(marker.until);
     let from: number;
     let to: number;
     if (Number.isFinite(until)) {

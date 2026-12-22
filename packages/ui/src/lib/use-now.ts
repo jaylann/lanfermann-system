@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 import { clockOf } from "@/internal/clock";
-import { type TimeValue, toTime } from "@/lib/format";
+import { SERVER_ZONE } from "@/internal/use-zone";
+import { momentIn } from "@/internal/wall-time";
+import type { TimeValue } from "@/lib/format";
 
 /**
  * The time, in milliseconds since the epoch, read again every `every` ms while the component is
@@ -18,8 +20,8 @@ import { type TimeValue, toTime } from "@/lib/format";
  *
  * `from` is the server's moment, the one the request was answered at. The server's page and the
  * browser's first render both show it, so they agree; from then on the reader's clock counts.
- * Give it with its time (`new Date()`, an ISO string with a time, milliseconds): a day alone is
- * midnight in each side's own zone. Without `from` the time is `undefined` there, because a
+ * Give it with its time (`new Date()`, an ISO string with a time, milliseconds); a string that
+ * names no zone is read in Berlin's on both sides, as `RelativeTime` does. Without `from` the time is `undefined` there, because a
  * page rendered ahead of time has no present to read, and the browser fills it in once it has
  * started. A `from` that changes later (a page fetched again) is not read: the clock already
  * counts the present.
@@ -42,6 +44,6 @@ export function useNow(every: number, from: TimeValue): number;
 export function useNow(every: number, from?: TimeValue): number | undefined;
 export function useNow(every: number, from?: TimeValue): number | undefined {
   const clock = clockOf(every);
-  const server = from === undefined ? undefined : toTime(from);
+  const server = from === undefined ? undefined : momentIn(from, SERVER_ZONE);
   return useSyncExternalStore<number | undefined>(clock.subscribe, clock.read, () => server);
 }

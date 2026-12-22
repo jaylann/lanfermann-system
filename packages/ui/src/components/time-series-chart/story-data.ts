@@ -161,6 +161,21 @@ export function requestHours(seed = 5): RequestHour[] {
   });
 }
 
+/**
+ * Orders per hour over 25 October 2026 in Berlin, the day the clocks go back: 25 hours, as
+ * moments, from midnight on.
+ */
+export function ordersOnTheLongDay(): { stunde: number; bestellungen: number }[] {
+  const random = seeded(29);
+  const midnight = Date.parse("2026-10-24T22:00:00Z");
+  return Array.from({ length: 25 }, (_, index) => ({
+    stunde: midnight + index * 3_600_000,
+    bestellungen: Math.round(
+      4 + 22 * Math.max(0, Math.sin(((index - 7) / 18) * Math.PI)) + random() * 5,
+    ),
+  }));
+}
+
 export type FirstRevenueMonth = { monat: string; umsatz: number | null };
 
 /**

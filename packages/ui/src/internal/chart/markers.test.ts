@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { type ChartMarker, flagLook, placeMarkers, stretchEnd } from "./markers";
+import { type ChartClock, type TimeInterval, toTime } from "./time";
+
+/** The clock of a chart read where the test runs. */
+const local = (interval: TimeInterval): ChartClock => ({ interval, zone: undefined, read: toTime });
 
 const day = (year: number, month: number, date: number, hours = 0, minutes = 0) =>
   new Date(year, month - 1, date, hours, minutes).getTime();
@@ -45,7 +49,7 @@ describe("grouping markers by the chart's interval", () => {
         mark("2026-11-15", { label: "Preis gesenkt" }),
       ],
       tenDays,
-      "day",
+      local("day"),
     );
     expect(flagsOf(places)).toEqual([
       [4, ["Version 2.3", "Pressebericht"]],
@@ -57,7 +61,7 @@ describe("grouping markers by the chart's interval", () => {
     const byMonth = placeMarkers(
       [mark("2026-10-03"), mark("2026-10-31"), mark("2026-11-01")],
       months,
-      "month",
+      local("month"),
     );
     expect(flagsOf(byMonth)).toEqual([
       [1, ["2026-10-03", "2026-10-31"]],
@@ -67,7 +71,7 @@ describe("grouping markers by the chart's interval", () => {
     const byWeek = placeMarkers(
       [mark("2026-11-09"), mark("2026-11-15"), mark("2026-11-16")],
       weeks,
-      "week",
+      local("week"),
     );
     expect(flagsOf(byWeek)).toEqual([
       [1, ["2026-11-09", "2026-11-15"]],
@@ -83,7 +87,7 @@ describe("grouping markers by the chart's interval", () => {
         mark("2026-11-18", { label: "a" }),
       ],
       tenDays,
-      "day",
+      local("day"),
     );
     expect(flagsOf(places)).toEqual([
       [1, ["c"]],
@@ -94,7 +98,7 @@ describe("grouping markers by the chart's interval", () => {
   it("gives a day no point stands for to the nearest point", () => {
     // The 13th and 14th are missing: the 13th is nearer the 12th, the 14th nearer the 15th.
     const gappy = tenDays.filter((_, index) => index !== 3 && index !== 4);
-    const places = placeMarkers([mark("2026-11-13"), mark("2026-11-14")], gappy, "day");
+    const places = placeMarkers([mark("2026-11-13"), mark("2026-11-14")], gappy, local("day"));
     expect(flagsOf(places)).toEqual([
       [2, ["2026-11-13"]],
       [3, ["2026-11-14"]],
@@ -113,7 +117,7 @@ describe("points further apart than one unit", () => {
         mark("2027-01-01", { label: "Danach" }),
       ],
       quarters,
-      "month",
+      local("month"),
     );
     expect(flagsOf(places)).toEqual([
       [0, ["März"]],
@@ -130,7 +134,7 @@ describe("points further apart than one unit", () => {
         mark(day(2026, 11, 18, 23), { label: "spät" }),
       ],
       sixHourly,
-      "hour",
+      local("hour"),
     );
     expect(flagsOf(places)).toEqual([
       [0, ["früh"]],
@@ -151,7 +155,7 @@ describe("points that are not at the start of their unit", () => {
         mark("2026-03-02", { label: "März" }),
       ],
       evenings,
-      "month",
+      local("month"),
     );
     expect(flagsOf(places)).toEqual([
       [0, ["Kursstart"]],
@@ -172,7 +176,7 @@ describe("markers outside the data's range", () => {
         mark("no date at all", { label: "unreadable" }),
       ],
       tenDays,
-      "day",
+      local("day"),
     );
     expect(flagsOf(places)).toEqual([
       [0, ["first"]],
@@ -181,7 +185,7 @@ describe("markers outside the data's range", () => {
   });
 
   it("are none on a chart without points", () => {
-    const places = placeMarkers([mark("2026-11-14")], [], "day");
+    const places = placeMarkers([mark("2026-11-14")], [], local("day"));
     expect(places.flags).toEqual([]);
     expect(places.at(0)).toEqual([]);
   });
@@ -190,7 +194,7 @@ describe("markers outside the data's range", () => {
 describe("spans", () => {
   it("cover their points, both ends included, and flag where they start", () => {
     const campaign = mark("2026-11-12", { until: "2026-11-15", label: "Herbstkampagne" });
-    const places = placeMarkers([campaign], tenDays, "day");
+    const places = placeMarkers([campaign], tenDays, local("day"));
     expect(places.spans).toEqual([{ from: 2, to: 5, marker: campaign }]);
     expect(flagsOf(places)).toEqual([[2, ["Herbstkampagne"]]]);
     expect(places.at(1)).toEqual([]);
@@ -203,7 +207,7 @@ describe("spans", () => {
     const early = mark("2026-11-01", { until: "2026-11-11", label: "early" });
     const late = mark("2026-11-18", { until: "2026-12-31", label: "late" });
     const before = mark("2026-10-01", { until: "2026-11-09", label: "before" });
-    const places = placeMarkers([early, late, before], tenDays, "day");
+    const places = placeMarkers([early, late, before], tenDays, local("day"));
     expect(places.spans).toEqual([
       { from: 0, to: 1, marker: early },
       { from: 8, to: 9, marker: late },
@@ -212,7 +216,7 @@ describe("spans", () => {
 
   it("read the same with their ends the wrong way round", () => {
     const backwards = mark("2026-11-15", { until: "2026-11-12" });
-    expect(placeMarkers([backwards], tenDays, "day").spans).toEqual([
+    expect(placeMarkers([backwards], tenDays, local("day")).spans).toEqual([
       { from: 2, to: 5, marker: backwards },
     ]);
   });
@@ -221,7 +225,7 @@ describe("spans", () => {
     const release = mark("2026-11-12", { label: "Version 2.3" });
     const campaign = mark("2026-11-12", { until: "2026-11-14", label: "Kampagne" });
     const press = mark("2026-11-13", { label: "Pressebericht" });
-    const places = placeMarkers([release, campaign, press], tenDays, "day");
+    const places = placeMarkers([release, campaign, press], tenDays, local("day"));
     expect(flagsOf(places)).toEqual([
       [2, ["Version 2.3", "Kampagne"]],
       [3, ["Pressebericht"]],
@@ -230,7 +234,7 @@ describe("spans", () => {
   });
 
   it("are a moment where their end cannot be read", () => {
-    const places = placeMarkers([mark("2026-11-12", { until: "bald" })], tenDays, "day");
+    const places = placeMarkers([mark("2026-11-12", { until: "bald" })], tenDays, local("day"));
     expect(places.spans).toEqual([]);
     expect(flagsOf(places)).toEqual([[2, ["2026-11-12"]]]);
   });

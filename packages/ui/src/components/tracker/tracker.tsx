@@ -15,8 +15,15 @@ import {
 import { Icon } from "@/components/icon/icon";
 import { forcedStripCell } from "@/internal/chart/forced-colors";
 import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
-import { inferInterval, pointLabel, type TimeValue, toTime } from "@/internal/chart/time";
+import {
+  chartClock,
+  crossesYear,
+  pointLabel,
+  type TimeInterval,
+  type TimeValue,
+} from "@/internal/chart/time";
 import { statusIcons, statusIconTone } from "@/internal/status-icon";
+import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { dateFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
@@ -52,6 +59,12 @@ export type TrackerProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   drawIn?: boolean;
   locale?: string;
+  /**
+   * The time zone its moments are written in and its days counted in (`"Europe/Berlin"`), in the
+   * ends under the strip, the readout and the list: the reader's unless given, and on a server,
+   * which does not know it, Berlin's. An ISO date (`2026-11-20`) is that day everywhere.
+   */
+  timeZone?: string;
 };
 
 /*
@@ -96,6 +109,7 @@ export function Tracker({
   keyboardHint,
   drawIn = true,
   locale,
+  timeZone,
   className,
   ...props
 }: TrackerProps) {
@@ -105,19 +119,20 @@ export function Tracker({
   const [said, setSaid] = useState("");
   const finger = useRef<number | null>(null);
 
-  const times = useMemo(
-    () => data.map((item) => (item.date === undefined ? Number.NaN : toTime(item.date))),
-    [data],
-  );
+  const zone = useZone(timeZone);
+  const { clock, times } = useMemo(() => {
+    const dates = data.map((item) => item.date ?? Number.NaN);
+    const clock = chartClock(dates, { zone });
+    return { clock, times: dates.map(clock.read) };
+  }, [data, zone]);
   const dated = times.filter(Number.isFinite);
-  const interval = dated.length === data.length ? inferInterval(times) : null;
-  const withYear =
-    dated.length > 0 && new Date(dated[0]!).getFullYear() !== new Date(dated.at(-1)!).getFullYear();
+  const interval = dated.length === data.length ? clock.interval : null;
+  const withYear = dated.length > 0 && crossesYear(dated[0]!, dated.at(-1)!, clock.zone);
   const nameOf = (index: number) => {
     const item = data[index]!;
     if (item.label) return item.label;
     return interval && Number.isFinite(times[index]!)
-      ? pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear })
+      ? pointLabel(times[index]!, interval, { locale: locale ?? tag, withYear, zone: clock.zone })
       : String(index + 1);
   };
   const sentence = (index: number) => {
@@ -200,9 +215,10 @@ export function Tracker({
   };
 
   const at = active ? (active.index + 0.5) / count : 0;
-  const first = dated.length > 0 && interval ? edgeLabel(dated[0]!, interval, locale ?? tag) : null;
-  const last =
-    dated.length > 0 && interval ? edgeLabel(dated.at(-1)!, interval, locale ?? tag) : null;
+  const edge = (time: number | undefined) =>
+    time !== undefined && interval ? edgeLabel(time, interval, locale ?? tag, clock.zone) : null;
+  const first = edge(dated[0]);
+  const last = edge(dated.at(-1));
 
   return (
     <figure
@@ -234,7 +250,7 @@ export function Tracker({
       >
         {data.map((item, index) => (
           <span
-            key={item.key ?? (Number.isFinite(times[index]!) ? times[index] : index)}
+            key={item.key ?? (Number.isFinite(times[index]!) ? dateKey(item.date) : index)}
             aria-hidden
             data-status={item.status}
             data-current={active?.shown && active.index === index ? "" : undefined}
@@ -309,15 +325,26 @@ export function Tracker({
   );
 }
 
+/**
+ * A cell's date as it was given: its place in time changes with the zone, and a cell that changed
+ * its key with it would draw itself in again once the page has started.
+ */
+const dateKey = (date: TimeValue | undefined) => (date instanceof Date ? date.getTime() : date);
+
 /** The ends of the strip: „22. Aug.“ and „20. Nov.“, or hours for a strip of hours. */
-function edgeLabel(time: number, interval: string, locale: string) {
+function edgeLabel(
+  time: number,
+  interval: TimeInterval,
+  locale: string,
+  timeZone: string | undefined,
+) {
   const options: Intl.DateTimeFormatOptions =
     interval === "hour"
       ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
       : interval === "month" || interval === "year"
         ? { month: "short", year: "numeric" }
         : { day: "numeric", month: "short" };
-  return dateFormatter(locale, options).format(time);
+  return dateFormatter(locale, { ...options, timeZone }).format(time);
 }
 
 type View = {

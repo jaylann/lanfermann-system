@@ -34,6 +34,12 @@ describe("useNow on a server", () => {
     );
   });
 
+  it("reads a moment that names no zone in Berlin's, wherever the server stands", () => {
+    expect(renderToString(<Now from="2026-12-03T09:30" />)).toBe(
+      "<output>2026-12-03T08:30:00.000Z</output>",
+    );
+  });
+
   it("has no time without the server's moment, rather than one the browser would not share", () => {
     expect(renderToString(<Now />)).toBe("<output>unbekannt</output>");
   });
