@@ -357,6 +357,7 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRatingProperty,
   type DatabaseRecordAbility,
   type DatabaseRowAction,
   type DatabaseSort,

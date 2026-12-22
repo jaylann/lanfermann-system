@@ -1,6 +1,6 @@
 import { textRoom } from "./column-room";
 import { columnSteps, FIRST_STEP } from "./column-steps";
-import { minColumnWidth } from "./model";
+import { CELL_PADDING, minColumnWidth } from "./model";
 import type { DatabaseProperty } from "./types";
 
 /**
@@ -82,6 +82,7 @@ function yields(property: DatabaseProperty): boolean {
     case "number":
     case "checkbox":
     case "person":
+    case "rating":
       return false;
     case "status":
     case "select":
@@ -139,6 +140,8 @@ export type ColumnFit = {
 export type ViewFit = {
   /** The track of the title's column. */
   title: string;
+  /** What the title gives way to at the latest, a length: where a table's first column is stars. */
+  titleMost?: string;
   columns: readonly ColumnFit[];
 };
 
@@ -223,8 +226,6 @@ function inTable({ property, room, sorted }: FitColumn): number {
   const value = room + CELL_PADDING + (property.type === "checkbox" ? 8 : 0);
   return Math.max(value, Math.ceil(textRoom(property.label)) + 48 + (sorted ? 20 : 0));
 }
-/** A table's cell around its value, in px: 8 at each end, and the column's rule. */
-const CELL_PADDING = 17;
 
 /** What a type keeps in a table, in px: all it asks for, or, where it may be cut, `most` rem. */
 function typeLeast(column: FitColumn, most: number): number {
@@ -283,6 +284,30 @@ function sidewaysVars(column: FitColumn, width: string): Record<string, string> 
 }
 
 /**
+ * A table's title column beside a first one of stars. They are never cut and never left out while
+ * they come first: where a phone has no room for many of them (ten) beside the title's 45%, the
+ * title gives way, as a list's does to a figure. To the stars, not to the name of their column.
+ */
+function titleBeside(first: FitColumn | undefined): Pick<ViewFit, "title" | "titleMost"> {
+  if (first?.property.type !== "rating") return { title: tableTitleTrack };
+  const titleMost = `100% - ${rem(starsLeast(first) + TABLE_END)}`;
+  const least = `${TABLE_TITLE.least}rem,${share(TABLE_TITLE)}`;
+  return { title: `minmax(min(${least},${titleMost}),22rem)`, titleMost };
+}
+
+const starsLeast = ({ least }: FitColumn) => least ?? minColumnWidth("rating");
+
+/**
+ * The most the name of a first column of stars asks for: what the title's 45% leaves, but no less
+ * than the stars, nor than the width a reader has set. A longer name is cut.
+ */
+function nameBeside(column: FitColumn, index: number, width: string): Record<string, string> {
+  if (index > 0 || column.property.type !== "rating") return {};
+  const left = `${100 - TABLE_TITLE.share * 100}cqi - ${rem(TABLE_END)}`;
+  return { "--row-name-most": `max(${rem(starsLeast(column))},${left},var(${width},0px))` };
+}
+
+/**
  * The columns of a table. Sideways (`scrolls`) all stay. Else (`narrow="hide"`) they leave from
  * the last one on, where the options and texts before them would get less than their least: 6rem
  * (7.5 for several options), and from 72rem on 8 (`--row-cell-narrow`, `--row-cell-wide`).
@@ -334,16 +359,17 @@ export function tableFit(
   const shared = firstSum > TABLE_WIDE * REM && `(100cqi - ${rem(rest)}) / ${cut.length}`;
 
   return {
-    title: tableTitleTrack,
+    ...titleBeside(columns[0]),
     columns: columns.map((column, index): ColumnFit => {
       const { property } = column;
       const own = property.minWidth;
       const width = widthOf(index);
       const step = steps[index];
       if (!yields(property)) {
-        if (own === undefined) return { step, vars: {} };
+        const name = nameBeside(column, index, width);
+        if (own === undefined) return { step, vars: name };
         const least = beside(leastOf(0, own, width), index);
-        return { step, vars: { "--row-cell-narrow": least, "--row-cell-wide": least } };
+        return { step, vars: { ...name, "--row-cell-narrow": least, "--row-cell-wide": least } };
       }
       const leastAt = (at: keyof typeof HIDE_LEAST) =>
         leastOf(typeLeast(column, hideMost(column, at)), own, width);

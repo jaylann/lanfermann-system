@@ -366,6 +366,8 @@ const german = {
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
+    /** A number of stars: in a rating's filter, as a group's name and as a key of its editor. */
+    stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
     /** Said before the title of a record that has not been seen yet. */
@@ -1144,6 +1146,7 @@ export const en: Messages = {
     titlePlaceholder: "Enter a title",
     untitled: "Untitled",
     noValue: "Not set",
+    stars: (count) => (count === 1 ? "1 star" : `${count} stars`),
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
     unread: "Unread",

@@ -57,8 +57,15 @@ import { type Place, placeProps, useLive, usePresence } from "@/internal/presenc
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { firstToCreate, may, mayCreate } from "./abilities";
-import { type ColumnFit, type FitColumn, listFit, tableFit, tableTrack } from "./column-fit";
+import { may, mayCreate, newSection } from "./abilities";
+import {
+  type ColumnFit,
+  type FitColumn,
+  listFit,
+  tableFit,
+  tableTrack,
+  type ViewFit,
+} from "./column-fit";
 import { useHeldFit } from "./column-hold";
 import { columnRooms } from "./column-room";
 import {
@@ -67,6 +74,7 @@ import {
   columnTrack,
   columnTrackVar,
   columnWidthVar,
+  titleMostVar,
 } from "./database-view-column-resize";
 import {
   movesBetweenGroups,
@@ -226,10 +234,15 @@ function tableStyle(
   widths: DatabaseViewConfig["widths"],
   {
     title,
+    titleMost,
     chips,
     scrolls,
     pins,
-  }: { title: string; chips: OptionChipLook; scrolls: boolean; pins: boolean },
+  }: Pick<ViewFit, "title" | "titleMost"> & {
+    chips: OptionChipLook;
+    scrolls: boolean;
+    pins: boolean;
+  },
 ): CSSProperties {
   const columns: { id: string; type: DatabaseColumnType; least: number; automatic: string }[] = [
     { id: "title", type: "title", least: minColumnWidth("title"), automatic: title },
@@ -241,6 +254,7 @@ function tableStyle(
     })),
   ];
   const set: Record<string, string> = {};
+  if (titleMost !== undefined) set[titleMostVar] = titleMost;
   columns.forEach(({ id, type, least }, index) => {
     const kept = widths?.[id];
     if (kept === undefined) return;
@@ -523,7 +537,7 @@ function RecordRows({
         ? words.movedHere(title, place.index + 1, others.length + moving.length)
         : words.moved(
             title,
-            sectionName(to, words.noValue),
+            sectionName(to, words),
             place.index + 1,
             others.length + moving.length,
           ),
@@ -533,7 +547,7 @@ function RecordRows({
   if (loading) return <ListSkeleton label={words.loading} table={table} className={className} />;
 
   if (empty && items.length === 0) {
-    const first = firstToCreate(can, sections);
+    const start = newSection(can, sections, groupProperty, view.hiddenGroups);
     return (
       <Empty className={className}>
         <EmptyMedia>
@@ -541,9 +555,9 @@ function RecordRows({
         </EmptyMedia>
         <EmptyTitle>{words.emptyTitle}</EmptyTitle>
         <EmptyText>{words.emptyText}</EmptyText>
-        {first && (
+        {start !== undefined && (
           <EmptyActions>
-            <Button onClick={() => startNew({ section: first.key, index: 0 })}>
+            <Button onClick={() => startNew({ section: start, index: 0 })}>
               <Icon icon={Add01Icon} size={16} />
               {newLabel}
             </Button>
@@ -597,7 +611,7 @@ function RecordRows({
       )}
       style={
         table
-          ? tableStyle(shown, widths, { title: fit.title, chips, scrolls, pins })
+          ? tableStyle(shown, widths, { ...fit, chips, scrolls, pins })
           : {
               // Not `repeat(0, auto)`, which is no template at all: ⋯ then fell to a line of its own.
               gridTemplateColumns: `${fit.title} ${"auto ".repeat(shown.length)}auto`,
@@ -726,7 +740,7 @@ function ListGroup({
   const { draft, startNew, newLabel, can } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const name = sectionName(section, words.noValue);
+  const name = sectionName(section, words);
   const ids = section.items.map((item) => item.id);
   const drafting = draft?.section === section.key ? draft : null;
   const more = section.items.length - limit;
@@ -1457,7 +1471,7 @@ function HeaderCell({
       className={cn(
         "relative grid min-w-0 grid-cols-[minmax(0,1fr)]",
         tableRule,
-        scrolls && nameMost,
+        scrolls ? nameMost : "max-w-(--row-name-most,none) group-data-fitting/view:max-w-none!",
         className,
       )}
       // A property's column with a width is held to it by its header: to the width itself in a

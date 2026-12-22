@@ -18,7 +18,7 @@ import { useLocale } from "@/locale/locale";
 import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
 import { useItemActions } from "./item-menu";
 import { holdsSeveral, valuesOf } from "./model";
-import { OptionChip } from "./option-chip";
+import { groupChoices } from "./parts";
 
 export type DatabaseViewSelectionBarProps = {
   /** More actions on what is chosen (`ActionBarButton`s), between the view's own and „Löschen“. */
@@ -51,11 +51,14 @@ export function DatabaseViewSelectionBar({
   const ids = [...selected];
   const actions = useItemActions(ids[0] ?? "");
   const person = properties.find((property) => property.type === "person" && !property.readOnly);
-  const movable =
+  // People are left out: „Zuweisen“ beside it hands the chosen records to one.
+  const groups =
     groupProperty &&
+    groupProperty.type !== "person" &&
     movesBetweenGroups(groupProperty) &&
-    !holdsSeveral(groupProperty) &&
-    "options" in groupProperty;
+    !holdsSeveral(groupProperty)
+      ? groupChoices(groupProperty, look.chips)
+      : [];
   return (
     <ActionBar
       open={ids.length > 0}
@@ -64,14 +67,14 @@ export function DatabaseViewSelectionBar({
       position={position}
       ground={ground}
     >
-      {movable && (
+      {groups.length > 0 && (
         <Menu>
           <MenuTrigger render={<ActionBarButton icon={MoveToIcon} label={words.moveTo} />} />
           <MenuContent side="top">
             <MenuRadioGroup value="" onValueChange={(value: string) => actions.moveTo(value)}>
-              {groupProperty.options.map((option) => (
-                <MenuRadioItem key={option.id} value={option.id} closeOnClick>
-                  <OptionChip option={option} look={look.chips} />
+              {groups.map(({ id, label }) => (
+                <MenuRadioItem key={id} value={id} closeOnClick>
+                  {label}
                 </MenuRadioItem>
               ))}
             </MenuRadioGroup>

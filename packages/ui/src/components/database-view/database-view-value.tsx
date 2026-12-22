@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { AvatarGroup } from "@/components/avatar-group/avatar-group";
+import { Rating } from "@/components/rating/rating";
 import { Skeleton } from "@/components/skeleton/skeleton";
 import { StatChange } from "@/components/stat/stat";
 import { TickGlyph } from "@/internal/glyphs";
@@ -262,9 +263,10 @@ function Person({ person, size = "sm" }: { person: DatabasePerson; size?: "sm" }
 
 /**
  * One value of a record as it is read: an option as its chip, people as faces with their names,
- * a date written out, a number in its format, an address by its host, a ticked box. Empty, it
- * draws nothing, or the word it is given for a value nobody knows (`unknown`). For an app's own
- * page about a record; a `DatabaseView` draws its rows, cards and details with it.
+ * a date written out, a number in its format, a rating as its stars, an address by its host, a
+ * ticked box. Empty, it draws nothing, or the word it is given for a value nobody knows
+ * (`unknown`). For an app's own page about a record; a `DatabaseView` draws its rows, cards and
+ * details with it.
  */
 export function DatabaseViewValue({
   property,
@@ -448,6 +450,9 @@ export function DatabaseViewValue({
         ),
       );
     }
+    case "rating":
+      if (typeof value !== "number") return null;
+      return shell(<Rating value={value} max={property.max} />);
     case "checkbox":
       return shell(
         <>

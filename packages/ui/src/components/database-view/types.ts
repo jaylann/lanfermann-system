@@ -299,6 +299,26 @@ export type DatabaseNumberChange = {
   context?: string;
 };
 
+/**
+ * Stars somebody gave: a review's, or an average of many. The value is a number, `null` where
+ * there is no rating, which draws nothing. It is shown as a `Rating`, without a chip or a dot, in
+ * a column as wide as its stars, and sorted by the number.
+ *
+ * It is filtered and grouped by its whole stars, most first: 4.6 fills four and has only begun
+ * the fifth, so it stands under four, the row of stars that looks like its own. In a filter, a
+ * group and `hiddenGroups` they are written as text, `"4"`; a record dropped into another group
+ * takes its number, `4`. Under one star is a group of its own, there only while it holds records.
+ * „Neu“ outside the groups starts a record without a rating, in a group one with that group's.
+ *
+ * At a row's size 4,7 and 4,95 are drawn alike, so averages need a number property beside it.
+ */
+export type DatabaseRatingProperty = PropertyBase &
+  PropertyWithUnknown & {
+    type: "rating";
+    /** How many stars there are; 5 unless given. */
+    max?: number;
+  };
+
 /** One column of the records: what kind of value it holds decides how it is shown and edited. */
 export type DatabaseProperty =
   | DatabaseChoiceProperty
@@ -306,15 +326,16 @@ export type DatabaseProperty =
   | DatabaseDateProperty
   | DatabaseTextProperty
   | DatabaseCheckboxProperty
-  | DatabaseNumberProperty;
+  | DatabaseNumberProperty
+  | DatabaseRatingProperty;
 
 export type DatabasePropertyType = DatabaseProperty["type"];
 
 /**
  * A value of a record. By its property's type: an option's id (`status`, `select`), several
  * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`; with
- * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number, a boolean
- * (`checkbox`). `null` (or a missing key) is empty.
+ * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number (`number`,
+ * `rating`), a boolean (`checkbox`). `null` (or a missing key) is empty.
  */
 export type DatabaseValue = string | readonly string[] | number | boolean | null;
 
@@ -508,7 +529,7 @@ export type DatabaseSort = {
 
 /**
  * Records whose property holds any of these values: option or person ids, `true` or `false` for
- * a checkbox, and `null` for the empty ones.
+ * a checkbox, a rating's whole stars as text (`"4"`), and `null` for the empty ones.
  */
 export type DatabaseFilter = {
   property: string;
@@ -524,8 +545,8 @@ export type DatabaseViewConfig = {
   /** A symbol before the name in the switch; each type brings one. */
   icon?: ReactNode;
   /**
-   * The property its groups (a board's columns) are made of: a status, select, multi-select or
-   * person. A board needs one; a list or a table without it is one run of rows.
+   * The property its groups (a board's columns) are made of: a status, select, multi-select,
+   * person or rating. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
   /**
@@ -571,7 +592,10 @@ export function databaseViewOf(
   return views.find((view) => view.id === asked)?.id ?? views[0]?.id ?? fallback;
 }
 
-/** A group of a grouped view: a property and one of its values, `null` for the empty ones. */
+/**
+ * A group of a grouped view: a property and one of its values, `null` for the empty ones. A
+ * rating's is its whole stars as text, `"4"`.
+ */
 export type DatabaseGroup = { property: string; value: string | null };
 
 /**

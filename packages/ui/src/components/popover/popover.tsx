@@ -14,7 +14,9 @@ import { mergeClassName } from "@/lib/cn";
  */
 export const Popover = PopoverPrimitive.Root;
 
-export function PopoverTrigger(props: PopoverPrimitive.Trigger.Props) {
+export type PopoverTriggerProps = PopoverPrimitive.Trigger.Props;
+
+export function PopoverTrigger(props: PopoverTriggerProps) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 

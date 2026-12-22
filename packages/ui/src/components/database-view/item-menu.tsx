@@ -24,8 +24,8 @@ import { useLocale } from "@/locale/locale";
 
 import { may, takenBy } from "./abilities";
 import { movesBetweenGroups, useDatabaseView } from "./database-view-context";
-import { holdsSeveral, NO_VALUE, placeAt, valuesOf } from "./model";
-import { OptionChip } from "./option-chip";
+import { heldKeys, holdsSeveral, NO_VALUE, placeAt, valuesOf } from "./model";
+import { groupChoices } from "./parts";
 import { actionTargets, RowActionEntries } from "./row-actions";
 
 /**
@@ -119,17 +119,11 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
   const actions = useItemActions(id);
   const single = actions.targets.length === 1;
   const item = items.find((entry) => entry.id === id);
-  const groupChoices = !movesBetweenGroups(groupProperty)
-    ? []
-    : groupProperty && "options" in groupProperty
-      ? groupProperty.options.map((option) => ({
-          id: option.id,
-          label: <OptionChip option={option} look={look.chips} />,
-        }))
-      : groupProperty?.type === "person"
-        ? groupProperty.people.map((person) => ({ id: person.id, label: person.name }))
-        : [];
-  const held = item && groupProperty ? valuesOf(item.values[groupProperty.id]) : [];
+  const choices =
+    groupProperty && movesBetweenGroups(groupProperty)
+      ? groupChoices(groupProperty, look.chips)
+      : [];
+  const held = item && groupProperty ? heldKeys(groupProperty, item.values[groupProperty.id]) : [];
   const pageActions = item ? rowActions(item) : [];
   const pageEntries = itemMenu?.(actions.targets);
   const fromPage = pageActions.length > 0 || holdsEntries(pageEntries);
@@ -141,11 +135,7 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
     count === actions.targets.length ? all : part(count, actions.targets.length);
   const href = single ? item?.href : undefined;
   const ownAbove =
-    (open !== null && single) ||
-    href !== undefined ||
-    renames ||
-    groupChoices.length > 0 ||
-    duplicates;
+    (open !== null && single) || href !== undefined || renames || choices.length > 0 || duplicates;
   return (
     <>
       <RowActionEntries actions={pageActions} targets={actions.targets} />
@@ -176,14 +166,14 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
           {words.rename}
         </MenuItem>
       )}
-      {groupProperty && groupChoices.length > 0 && (
+      {groupProperty && choices.length > 0 && (
         <MenuSub>
           <MenuSubTrigger icon={MoveToIcon}>
             {holdsSeveral(groupProperty) ? groupProperty.label : words.moveTo}
           </MenuSubTrigger>
           <MenuSubContent>
             {holdsSeveral(groupProperty) ? (
-              groupChoices.map((choice) => (
+              choices.map((choice) => (
                 <MenuCheckboxItem
                   key={choice.id}
                   checked={single && held.includes(choice.id)}
@@ -211,7 +201,7 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
                 value={single ? (held[0] ?? NO_VALUE) : ""}
                 onValueChange={(value: string) => actions.moveTo(value === NO_VALUE ? null : value)}
               >
-                {groupChoices.map((choice) => (
+                {choices.map((choice) => (
                   <MenuRadioItem key={choice.id} value={choice.id} closeOnClick>
                     {choice.label}
                   </MenuRadioItem>
