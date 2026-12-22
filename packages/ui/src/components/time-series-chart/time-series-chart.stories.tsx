@@ -1460,6 +1460,18 @@ export const MarkerClickHandled: Story = {
       await expect(pane()).toHaveTextContent("Preise angepasst");
     });
 
+    await step("So is Enter with a modifier", async () => {
+      plot.focus();
+      // The 29th of October, the first room's marker.
+      await userEvent.keyboard("{Home}{ArrowRight>7/}");
+      for (const key of ["Control", "Meta", "Shift", "Alt"]) {
+        left.length = 0;
+        await userEvent.keyboard(`{${key}>}{Enter}{/${key}}`);
+        await expect(left).toEqual(["#kursraum"]);
+      }
+      await expect(pane()).toHaveTextContent("Preise angepasst");
+    });
+
     await step("So is the middle button", async () => {
       left.length = 0;
       const told = new MouseEvent("click", { bubbles: true, cancelable: true, button: 1 });

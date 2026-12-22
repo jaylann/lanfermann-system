@@ -243,8 +243,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * Told which linked marker a click on its flag chose, or Enter on the point it is the only linked
    * one of, or a click on its link in the table: for an app that opens it in place. The marker is
    * the caller's own object. The flag stays a link to its `href`, which the browser follows unless
-   * the handler calls `event.preventDefault()`; a click that asks for a new tab or window (with
-   * Ctrl, Cmd, Shift or Alt, or the middle button) is the browser's and is not told.
+   * the handler calls `event.preventDefault()`; a click or an Enter that asks for a new tab or
+   * window (with Ctrl, Cmd, Shift or Alt, or the middle button) is the browser's and is not told.
    */
   onMarkerClick?: (marker: TimeSeriesChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
@@ -659,9 +659,22 @@ export function TimeSeriesChart<Row>({
       const linked = places.at(from).filter((marker) => marker.href);
       if (linked.length === 1) {
         event.preventDefault();
+        // A click with the keys that are held, so Ctrl and Enter open a new tab as on any link.
+        const { ctrlKey, metaKey, shiftKey, altKey } = event;
         table.current
           ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
-          ?.click();
+          ?.dispatchEvent(
+            new window.MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              view: window,
+              ctrlKey,
+              metaKey,
+              shiftKey,
+              altKey,
+            }),
+          );
       } else if (onPointClick) {
         // A point without a link, or with several (whose flag is no link), is chosen.
         event.preventDefault();
