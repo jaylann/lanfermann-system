@@ -6,6 +6,9 @@
  * can be drawn in by a transform. The mark and the wash share one axis: the middle of the
  * letters (`--wc-axis` above the baseline), not the middle of the line.
  *
+ * One of more than 24 characters (`data-run`) is no box: it runs on over the lines with the
+ * sentence, and each line has its piece of the wash.
+ *
  * Its colour is three values, set by `data-color` on the callout itself so that they resolve
  * on the ground it stands on:
  *   --wc-ink    the words (a series colour never colours text: there they keep the text's)
@@ -14,7 +17,7 @@
  *
  * Writing in: the text is rendered whole. `data-writing="hold"` (set before the first paint)
  * holds every unit at nothing; `run` lets each go after its own delay (`--at`, in ms). Only
- * opacity, colour and transforms change: no word moves.
+ * opacity, colour, transforms and the size of a running wash's picture change: no word moves.
  */
 @layer components {
   [data-slot="written-callout"] {
@@ -29,7 +32,11 @@
     position: relative;
     isolation: isolate;
     display: inline-block;
-    white-space: nowrap;
+    /* Wider than its column (a narrow phone, large type) it wraps inside its box, so nothing
+       ever scrolls sideways because of one. */
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
     vertical-align: baseline;
     font: inherit;
     line-height: inherit;
@@ -125,7 +132,7 @@
     vertical-align: calc(var(--wc-axis) - var(--wc-mark) / 2);
     color: var(--wc-hue);
   }
-  [data-slot="written-callout-mark"]:last-child {
+  :where([data-slot="written-callout"]) > [data-slot="written-callout-mark"]:last-child {
     margin-inline-end: 0;
   }
   [data-slot="written-callout-mark"] > svg {
@@ -163,21 +170,86 @@
     object-fit: cover;
   }
 
+  /* The comma or full stop behind a callout never begins the next line. */
+  [data-slot="written-callout-tied"] {
+    white-space: nowrap;
+  }
+  [data-slot="written-callout-tied"] > [data-slot="written-callout"]:not(:only-child) {
+    /* Room for what is tied to it. */
+    max-width: calc(100% - 0.75em);
+  }
+
+  /*
+   * A callout that runs on. The face is an inline box, so it breaks where the text does; the
+   * letters are 1.2em tall (the font's ascent and descent) and its padding makes up the wash's
+   * height. The hairline is a border and not an inset shadow: only a border stays open, in
+   * every browser, where the callout goes on. The box inside takes the pointer over the whole
+   * height of a line and gives every piece room at both ends. There is no larger target for a
+   * finger: it would lie over the lines above and below, and those may be other callouts.
+   */
+  [data-slot="written-callout"][data-run] {
+    display: inline;
+    isolation: auto;
+    margin-inline: -1px;
+    border: 1px solid transparent;
+    border-radius: calc(0.34em + 1px);
+    /* The engines put an inline box's face up to half a pixel apart. A quarter down keeps it
+       level with a whole callout's wash on the same line in all of them. */
+    padding-block: calc((1lh - 1.46em) / 2 - 0.25px) calc((1lh - 1.46em) / 2 + 0.25px);
+    padding-inline: 0;
+    background: linear-gradient(var(--wc-wash), var(--wc-wash)) 0 0 / 100% 100% no-repeat
+      padding-box;
+  }
+  [data-slot="written-callout-run"] {
+    padding: calc((1lh - 1.2em) / 2) 0.36em;
+    /* A whole pixel above, or the letters stand lower than those of the sentence. */
+    padding-block: round(calc((1lh - 1.2em) / 2), 1px)
+      calc(1lh - 1.2em - round(calc((1lh - 1.2em) / 2), 1px));
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* A line keeps no room for the end of the piece that breaks there: the paragraph does. */
+  [data-slot="written-text"] > p:has([data-run]) {
+    padding-inline-end: 0.36em;
+  }
+  [data-slot="written-callout-word"][data-long] {
+    hyphens: auto;
+    /* Where the browser knows no syllables it breaks anywhere, and widens no column. */
+    overflow-wrap: anywhere;
+  }
+  [data-slot="written-callout-run"] [data-slot="written-callout-mark"] {
+    margin-inline-start: -0.08em;
+  }
+  [data-slot="written-callout-run"] [data-slot="written-callout-mark"][data-mark="image"] {
+    margin-inline-start: -0.16em;
+  }
+
   /* A callout that opens its detail or leads somewhere says so under the pointer. */
-  :is(button, a)[data-slot="written-callout"] {
+  :is(button, a, [role="button"])[data-slot="written-callout"] {
     cursor: pointer;
   }
-  :is(button, a)[data-slot="written-callout"]:focus-visible {
+  :is(button, a, [role="button"])[data-slot="written-callout"]:focus-visible {
     outline: 2px solid var(--lf-accent);
     outline-offset: 2px;
   }
-  :is(button, a)[data-slot="written-callout"] > [data-slot="written-callout-ground"] {
+  :is(button, a, [role="button"])[data-slot="written-callout"]
+    > [data-slot="written-callout-ground"] {
     box-shadow: inset 0 0 0 1px transparent;
     transition: box-shadow var(--transition-duration-spring-snap) var(--ease-spring-snap);
   }
-  :is(button, a)[data-slot="written-callout"]:is(:hover, [data-popup-open])
+  :is(button, a, [role="button"])[data-slot="written-callout"]:is(:hover, [data-popup-open])
     > [data-slot="written-callout-ground"] {
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--wc-hue) 45%, transparent);
+  }
+  /* The same of one that runs on: its border lies outside the wash. */
+  :is(a, [role="button"])[data-slot="written-callout"][data-run] {
+    transition: border-color var(--transition-duration-spring-snap) var(--ease-spring-snap);
+  }
+  :is(a, [role="button"])[data-slot="written-callout"][data-run]:focus-visible {
+    outline-offset: 1px;
+  }
+  :is(a, [role="button"])[data-slot="written-callout"][data-run]:is(:hover, [data-popup-open]) {
+    border-color: color-mix(in oklab, var(--wc-hue) 45%, transparent);
   }
 
   /*
@@ -213,6 +285,16 @@
       calc(var(--at, 0) * 1ms + 140ms);
   }
 
+  /* One that runs on is marked line after line, once its last word is there. An inline box takes
+     no transform, so it is the picture of the wash that grows. */
+  [data-slot="written-text"][data-writing="hold"] [data-slot="written-callout"][data-run] {
+    background-size: 0 100%;
+  }
+  [data-slot="written-text"][data-writing="run"] [data-slot="written-callout"][data-run] {
+    transition: background-size var(--transition-duration-spring-glide) var(--ease-spring-glide)
+      calc(var(--at, 0) * 1ms + 140ms);
+  }
+
   /* Less motion: the text stands at once, whatever a script has set. */
   @media (prefers-reduced-motion: reduce) {
     [data-slot="written-text"][data-writing] [data-unit],
@@ -224,13 +306,25 @@
     [data-slot="written-text"][data-writing] [data-unit="word"] {
       color: inherit;
     }
+    [data-slot="written-text"][data-writing] [data-slot="written-callout"][data-run] {
+      background-size: 100% 100%;
+      transition: none;
+    }
   }
 
-  /* Forced colours drop the wash: a callout keeps an edge. */
+  /* Forced colours drop the wash: a callout keeps an edge. It lies over the plate the browser
+     lays behind the letters, which would cover it. */
   @media (forced-colors: active) {
     [data-slot="written-callout-ground"] {
+      z-index: 0;
+      background: none;
       outline: 1px solid CanvasText;
       outline-offset: -1px;
+    }
+    [data-slot="written-callout"][data-run] {
+      margin-inline: 0;
+      border-color: CanvasText;
+      background: none;
     }
   }
 }

@@ -60,6 +60,60 @@ describe("a written text", () => {
   });
 });
 
+describe("a callout's two forms", () => {
+  // Rendered on a server: the form follows from the text alone, so no script changes it later.
+  const html = (callout: Exclude<WrittenPart, string>, after = "") =>
+    renderToStaticMarkup(<WrittenText paragraphs={[["Gut: ", callout, after]]} />);
+  const whole = "Karussells mit 5 Bildern"; // 24 characters
+  const long = "Karussells mit 12 Bildern"; // 25
+
+  it("is a box and a real button up to 24 characters", () => {
+    const button = html({ text: whole, onClick: () => {} });
+    expect(button).toMatch(/<button type="button"[^>]*data-slot="written-callout"/);
+    expect(button).toContain('data-slot="written-callout-ground"');
+    expect(button).not.toContain("data-run");
+  });
+
+  it("runs on from 25, where a button is a span with the role and a place in the tab order", () => {
+    for (const does of [{ onClick: () => {} }, { detail: "Üblich: 12" }]) {
+      const button = html({ text: long, ...does });
+      expect(button).not.toContain("<button");
+      const [face = ""] = /<span[^>]*data-slot="written-callout"[^>]*>/.exec(button) ?? [];
+      expect(face).toContain('role="button"');
+      expect(face).toContain('tabindex="0"');
+      expect(face).toContain('data-run=""');
+      // A finger's target would lie over the callouts of the lines above and below.
+      expect(face).not.toContain("touch-target");
+    }
+  });
+
+  it("stays a link or plain text where it is one", () => {
+    expect(html({ text: long, href: "/beitrag" })).toMatch(/<a href="\/beitrag"[^>]*data-run=""/);
+    expect(html({ text: long })).not.toContain("role=");
+  });
+
+  it("reads the same in both, with the mark held to the first letter of a long one", () => {
+    const callout = { mark: { icon: Clock01Icon }, label: "Gut" };
+    expect(text(html({ text: whole, ...callout }, "."))).toBe(`Gut: Gut: ${whole}.`);
+    const run = html({ text: long, ...callout }, ".");
+    expect(text(run)).toBe(`Gut: Gut: ${long}.`);
+    expect(run).toMatch(/whitespace-nowrap">.*written-callout-mark.*<\/span>K<\/span>arussells/);
+  });
+
+  it("holds the punctuation behind a callout to it, whichever form it has", () => {
+    for (const words of [whole, long]) {
+      const [, tied = ""] = html({ text: words }, ", vor allem").split("written-callout-tied");
+      expect(text(`<${tied}`)).toBe(`${words}, vor allem`);
+      expect(tied).toMatch(/data-unit="word"[^>]*>,<\/span><\/span><span data-unit="word"/);
+    }
+    // Nothing is tied to it here, and its box is there: the comma of a text that is still arriving
+    // must not draw the callout anew.
+    expect(html({ text: whole }, " vor allem")).toMatch(
+      /written-callout-tied(?:(?!data-unit="word").)*<\/span><\/span><span data-unit="word"/,
+    );
+  });
+});
+
 describe("the card around it", () => {
   it("heads with the level of its place in the outline, 3 unless given, and looks the same", () => {
     const heads = ([undefined, 2, 3, 4] as const).map((level) => {

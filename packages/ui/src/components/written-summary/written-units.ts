@@ -2,30 +2,51 @@
  * How a written text is cut into the units that appear one after another, and when each does:
  * the pure part of `written-summary.tsx`, without React or a browser, so it can be tested.
  *
- * A unit is a word with the white space before it, or a whole callout. The space stays with
- * its word, so a line breaks exactly where it would without the cut.
+ * A unit is a word with the white space before it, or a callout. The space stays with its
+ * word, so a line breaks exactly where it would without the cut.
  */
 
-/** One thing that appears at once. `part` is the index of the part it came from. */
+/**
+ * One piece of the text. A callout's `part` is the index of the part it came from; it has
+ * `words` when it runs on over the lines, and they appear one after another. A word that is
+ * `tied` is the punctuation right behind a callout, which stays on its line.
+ */
 export type WrittenUnit =
-  { kind: "word"; key: string; text: string } | { kind: "callout"; key: string; part: number };
+  | { kind: "word"; key: string; text: string; tied?: true }
+  | { kind: "callout"; key: string; part: number; words?: string[] };
 
-/** The parts of one paragraph as far as the cut needs them: running text, or something else. */
-export type UnitSource = string | object;
+/** The parts of one paragraph as far as the cut needs them: running text, or a callout. */
+export type UnitSource = string | { text?: string };
+
+/**
+ * A callout of up to this many characters is one box and stays whole on its line; a longer one
+ * runs on with the sentence. By length and not by measuring, so the server's markup is final.
+ * Up to here a callout with a mark fits the card on a phone 360px wide (measured, #453).
+ */
+export const WHOLE_CHARACTERS = 24;
+
+const wordsOf = (text: string): string[] => text.match(/\s*\S+|\s+$/g) ?? [];
+
+/** Punctuation that belongs to what stands before it: it never begins a line. */
+const CLOSING = /^[.,;:!?…)\]"'“”‘’«»]+/;
 
 /** A paragraph's parts as units, in reading order. Empty strings give none. */
 export function unitsOf(parts: readonly UnitSource[], paragraph: number): WrittenUnit[] {
   const units: WrittenUnit[] = [];
   parts.forEach((part, at) => {
     if (typeof part !== "string") {
-      units.push({ kind: "callout", key: `${paragraph}-${at}`, part: at });
+      const text = part.text?.trim() ?? "";
+      const words = text.length > WHOLE_CHARACTERS ? wordsOf(text) : undefined;
+      units.push({ kind: "callout", key: `${paragraph}-${at}`, part: at, words });
       return;
     }
-    let n = 0;
-    for (const match of part.matchAll(/\s*\S+|\s+$/g)) {
-      units.push({ kind: "word", key: `${paragraph}-${at}-${n}`, text: match[0] });
-      n += 1;
+    const tied = units.at(-1)?.kind === "callout" ? CLOSING.exec(part)?.[0] : undefined;
+    if (tied !== undefined) {
+      units.push({ kind: "word", key: `${paragraph}-${at}-tied`, text: tied, tied: true });
     }
+    wordsOf(part.slice(tied?.length ?? 0)).forEach((text, n) => {
+      units.push({ kind: "word", key: `${paragraph}-${at}-${n}`, text });
+    });
   });
   return units;
 }
@@ -40,15 +61,18 @@ export const WORD_STEP = 32;
 export const PRESSED_SPAN = 2400;
 
 /**
- * When each unit of a whole text begins to appear, in ms from the start: `WORD_STEP` apart
- * for a short text, closer for a long one, so the last word begins within `PRESSED_SPAN`.
+ * When each thing in a whole text begins to appear, in ms from the start: `WORD_STEP` apart
+ * for a short text, closer for a long one, so the last word begins within `PRESSED_SPAN`. One
+ * number for each unit, and for a callout that runs on one for each of its words: the last of
+ * them is the callout's own, where its wash is drawn.
  */
 export function unitDelays(units: readonly WrittenUnit[]): number[] {
   const starts: number[] = [];
   let steps = 0;
   for (const unit of units) {
-    starts.push(steps);
-    steps += unit.kind === "callout" ? CALLOUT_STEPS : 1;
+    const words = unit.kind === "callout" ? (unit.words ?? [""]) : [unit.text];
+    for (const _ of words) starts.push(steps++);
+    if (unit.kind === "callout") steps += CALLOUT_STEPS - 1;
   }
   const last = starts.at(-1) ?? 0;
   const step = last > 0 ? Math.min(WORD_STEP, PRESSED_SPAN / last) : WORD_STEP;

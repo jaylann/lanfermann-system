@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { PRESSED_SPAN, unitDelays, unitsOf, WORD_STEP, type WrittenUnit } from "./written-units";
+import {
+  CALLOUT_STEPS,
+  PRESSED_SPAN,
+  unitDelays,
+  unitsOf,
+  WHOLE_CHARACTERS,
+  WORD_STEP,
+  type WrittenUnit,
+} from "./written-units";
 
 describe("unitsOf", () => {
   it("keeps the space before a word with it, so the text reads the same", () => {
@@ -18,6 +26,37 @@ describe("unitsOf", () => {
     const keys = unitsOf(["eins zwei ", {}, " drei"], 1).map((unit) => unit.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it("ties the punctuation right behind a callout to it, and nothing else", () => {
+    const tied = (after: string) =>
+      unitsOf([{ text: "Dienstag" }, after], 0).flatMap((unit) =>
+        unit.kind === "word" && unit.tied ? [unit.text] : [],
+      );
+    expect(tied(", vor allem")).toEqual([","]);
+    expect(tied(".")).toEqual(["."]);
+    expect(tied("“, sagt sie")).toEqual(["“,"]);
+    expect(tied("). Danach")).toEqual([")."]);
+    expect(tied("’s Beitrag")).toEqual(["’"]);
+    for (const mark of ["”", "’", "»", '"']) expect(tied(`${mark} und`)).toEqual([mark]);
+    expect(tied(" am besten.")).toEqual([]);
+    expect(tied("s Beitrag, dann")).toEqual([]);
+    // Only behind a callout: a paragraph that begins with one has nothing to hold it to.
+    expect(unitsOf(["… und so weiter"], 0)[0]).not.toHaveProperty("tied");
+  });
+
+  it("cuts a callout into words from 25 characters on, and keeps its text", () => {
+    const words = (text: string) => {
+      const [unit] = unitsOf([{ text }], 0);
+      return unit?.kind === "callout" ? unit.words : undefined;
+    };
+    const whole = "Karussells mit 5 Bildern";
+    expect(whole).toHaveLength(WHOLE_CHARACTERS);
+    expect(words(whole)).toBeUndefined();
+    expect(words("")).toBeUndefined();
+    const long = "Karussells mit 12 Bildern";
+    expect(words(long)).toEqual(["Karussells", " mit", " 12", " Bildern"]);
+    expect(words(long)?.join("")).toBe(long);
+  });
 });
 
 describe("unitDelays", () => {
@@ -31,6 +70,12 @@ describe("unitDelays", () => {
   it("lets the words after a callout wait for its landing", () => {
     const units: WrittenUnit[] = [...words(1), { kind: "callout", key: "c", part: 0 }, ...words(1)];
     expect(unitDelays(units)).toEqual([0, WORD_STEP, 4 * WORD_STEP]);
+  });
+
+  it("gives every word of a callout that runs on its own time, the wash the last one's", () => {
+    const long: WrittenUnit = { kind: "callout", key: "c", part: 0, words: ["a", " b", " c"] };
+    const steps = [0, 1, 2, 3, 3 + CALLOUT_STEPS];
+    expect(unitDelays([...words(1), long, ...words(1)])).toEqual(steps.map((n) => n * WORD_STEP));
   });
 
   it("presses a long text into the span", () => {
