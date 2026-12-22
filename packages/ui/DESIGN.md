@@ -2118,6 +2118,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   the pane's line and scrolls inside itself in the same way, and brings its own gutter. With
   `shown` it opens and shuts as a pane does, its width on `settle` and `leave` pushing the list,
   what it holds fading; shut, it is inert.
+  A column that stands beside the page's own content is a part of the page and passes the wheel
+  and a swipe on to it: from the end of what it scrolls itself, and at once where it fits
+  (`StickyRail`, `StickyDetailPane`, both side columns of a `DocsLayout`). Contained
+  (`overscroll-contain`), even one that fits stopped the page under the pointer, and the last rows
+  of a longer one stayed below the window while the page stood at its top. What is not a part of
+  the page keeps its scrolling to itself: whatever lies over it (a dialog, a drawer, a menu, the
+  list of a select, the menu of a `SiteHeader`), and the `Sidebar`, the app's own full-height
+  column, which always ends inside the window. A `Conversation` does too: it is read from its
+  foot, and reaching its start must not carry the page off (Claude, 2026-12-22).
 - **ReflowGrid** is a grid of tiles a person adds and takes away (pinned figures). A tile that
   joins waits a moment for its room, then rises and fades in; one that leaves sinks and fades
   on `leave` while the others still stand, and when the page takes it out (`onLeft`) they

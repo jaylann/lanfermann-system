@@ -38,6 +38,7 @@ import {
 import { Text } from "@/components/text/text";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Timeline, TimelineItem } from "@/components/timeline/timeline";
+import { passesTheWheelOn } from "@/internal/story-wheel";
 
 import { DetailPane, DetailPaneLayout, StickyDetailPane } from "./detail-pane";
 import type { DetailPaneResize } from "./pane-resize";
@@ -532,6 +533,27 @@ export const StickyStays: Story = {
       window.scrollTo({ top: 0 });
     });
   },
+};
+
+const overThePane: Story["play"] = async ({ canvasElement }) => {
+  const find = (slot: string) => canvasElement.querySelector(`[data-slot="${slot}"]`)!;
+  await passesTheWheelOn(find("detail-pane-scroll"), find("detail-pane-scroll"));
+};
+
+/** As a test: over a pane that fits, the wheel moves the page as it does over the list. */
+export const WheelOverPane: Story = {
+  name: "Wheel over pane",
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-115" />,
+  play: overThePane,
+};
+
+/** As a test: a pane longer than the window scrolls first, and from its end on the page does. */
+export const WheelOverTallPane: Story = {
+  name: "Wheel over tall pane",
+  parameters: { layout: "fullscreen" },
+  render: () => <Invoices initial="RE-2026-115" history />,
+  play: overThePane,
 };
 
 /**
