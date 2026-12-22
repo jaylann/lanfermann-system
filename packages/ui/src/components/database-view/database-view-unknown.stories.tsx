@@ -573,6 +573,13 @@ export const TypedOnACard: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const card = within(recordIn(canvasElement, "schnitt"));
     const words = () => linesIn(canvasElement, "schnitt").map((line) => line.textContent);
+    await step("every name has the room it needs", async () => {
+      const names = canvasElement.querySelectorAll("button[data-property][aria-describedby] span");
+      await expect(names.length).toBeGreaterThan(8);
+      await expect(
+        [...names].filter((name) => name.scrollWidth > name.clientWidth).map((n) => n.textContent),
+      ).toEqual([]);
+    });
     await step("a name is a key, described by the word and its reason", async () => {
       await expect(card.getByRole("button", { name: "Anfragequote" })).toHaveAccessibleDescription(
         /^zu wenige ?, Unter 10 Klicks im Zeitraum$/,

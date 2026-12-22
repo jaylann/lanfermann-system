@@ -328,8 +328,9 @@ export function PropertyEditor({
     valueKey[place],
     line,
     spread && "w-full",
-    // Names stand side by side, closer than a finger's target: their card is a `touch-row`.
-    wordId !== undefined && "touch-target",
+    // Names stand side by side, closer than a finger's target: their card is a `touch-row`. Each
+    // is as wide as its place, plus the wash that reaches past it.
+    wordId !== undefined && "touch-target max-w-[calc(100%+0.5rem)]",
     className,
   );
   const keyProps: ValueKeyProps = {

@@ -174,7 +174,8 @@ type PropertyWithUnknown = {
    *
    * Every layout and the details show the word, and the search finds a record by it. Everything
    * else takes the value as the empty one it is: it sorts last in both directions and passes a
-   * filter on `null`. A value that can be changed is changed by a press on the word.
+   * filter on `null`. A value that can be changed is changed by a press on the word, on a card by
+   * one on the property's name, since a card says a word once for all the values it is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
