@@ -1841,10 +1841,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   the three heat charts the unit beside the glyphs is in the plural, as the singular would say that
   the amount is one. The cells of a `HeatGrid` write no value, and a row with a `detail` loses it
   and is called by its `label`, as its `name` says that figure too; a cell not counted yet still
-  says so. A caller's own `summary` cannot be hidden by the part. A `Sparkline` writes no number, so
-  it has nothing to mask; its `label` is the caller's to word. It decides what is drawn, not what is
-  sent: a value a Server Component hands over is still in the page's payload, and what must not
-  leave the server is not rendered there. From #432, for the hub's privacy mode.
+  says so.
+  A caller's own `summary` cannot be hidden by the part. A `Sparkline` writes no
+  number, so it has nothing to mask; its `label` is the caller's to word. It decides what is
+  drawn, not what is sent: a value a Server Component hands over is still in the page's
+  payload, and what must not leave the server is not rendered there. From #432, for the hub's
+  privacy mode.
 - **Stat** is a figure: what it is (small, muted), the figure (24px, tabular digits, never
   broken over two lines) and how it changed. Several stand in a **StatGroup**: one row with
   hairlines only between the figures (the grid clips the ones before the first of each line),
