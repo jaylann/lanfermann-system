@@ -193,7 +193,7 @@ export function useValueDetails(board: boolean) {
         const from = seenAt.current;
         const at = { x: event.clientX, y: event.clientY };
         seenAt.current = at;
-        if (!keysLead.current || !from || (from.x === at.x && from.y === at.y)) return;
+        if (!keysLead.current || (from?.x === at.x && from.y === at.y)) return;
         const value = valueOf(event);
         if (!value) return;
         keysLead.current = false;

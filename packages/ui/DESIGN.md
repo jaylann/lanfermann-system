@@ -2486,12 +2486,13 @@ Every component belongs to one of the four matters, and takes its treatment from
   since only the page knows why. It stands in muted italics, as the words in an empty field, and
   while the pointer or the focus is on its record it has the dotted line of a value that can say
   more. The same sheet opens from it, with the reason alone, or the whole word over the reason
-  where the column has cut it. The keyboard's sheet says each reason once, under the names of all
+  where it is cut. The keyboard's sheet says each reason once, under the names of all
   its values. A finger opens the record: the details write the reason under the word, once for
   unknown values that follow each other and again after one that is known.
   On a card the unknown ones stand below the figures, a line for each word and reason, after their
-  names: „Klickrate, Anfragequote: zu wenige“. The word never stands apart from the last name. The
-  line is one value with one sheet. Where the values can be changed each name is the key for its
+  names: „Klickrate, Anfragequote: zu wenige“. A short word never stands apart from the last name. A
+  long one goes below the names, which keep their room, and is cut only where the card is narrower
+  than it is. The line is one value with one sheet. Where the values can be changed each name is the key for its
   own, the word is none; what is filled in takes a line of its own, and the focus goes along.
   Everywhere else the value counts as the empty one it is: last in
   both directions of a sort, among the empty ones in a filter and a group. The search finds a record

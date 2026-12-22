@@ -926,5 +926,19 @@ export const StillMouse: Story = {
       await sheetSays(FEW);
       await expect(parts()).toEqual([[null, FEW]]);
     });
+    await step("one that comes in from outside moves, wherever it was before", async () => {
+      recordIn(canvasElement, "boden").focus();
+      await userEvent.keyboard("{ArrowDown}");
+      await sheetSays(NO_ANSWER);
+      under.dispatchEvent(
+        new PointerEvent("pointerout", {
+          bubbles: true,
+          pointerType: "mouse",
+          relatedTarget: document.body,
+        }),
+      );
+      mouseAt(under, 204, 201);
+      await sheetSays(FEW);
+    });
   },
 };
