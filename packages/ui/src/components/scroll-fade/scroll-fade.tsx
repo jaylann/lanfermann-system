@@ -38,6 +38,10 @@ export type ScrollFadeProps = ComponentProps<"div"> & {
  * that holds nothing focusable must be reachable itself: give it `tabIndex={0}`, a `role` and a
  * name, as a `Table` does, or `focusable` where something around it carries the name.
  *
+ * What it holds stays inside it: an absolutely positioned part is placed against the box and
+ * scrolls with it, unless a part in between is positioned itself. `className="static"` takes
+ * that back, for a part that stands against something around the box.
+ *
  * It scrolls along its `axis` only and clips the other way, so what spills a few pixels to the
  * side of a list (a halo, a row the bar has made narrower) never brings a second bar. Like any
  * scrolling box it clips at its padding, whatever `overflow-clip-margin` says: a focus outline
@@ -72,6 +76,8 @@ export function ScrollFade({
       data-fade-edges={edges === "both" ? undefined : edges}
       data-scroll-bar="quiet"
       className={cn(
+        // So a chart's hidden table, far down, does not make the page longer.
+        "relative",
         axis === "x" ? "overflow-x-auto overflow-y-clip" : "overflow-x-clip overflow-y-auto",
         className,
       )}

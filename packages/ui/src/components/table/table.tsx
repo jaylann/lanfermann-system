@@ -135,9 +135,7 @@ function TableBox({
           ? undefined
           : { role: "group", "aria-label": label, "aria-labelledby": labelledBy, tabIndex: 0 })}
         className={cn(
-          // `relative`: what is positioned inside (a visually hidden column name, a touch target)
-          // then belongs to this box and scrolls with it, instead of widening the page.
-          "relative w-full overflow-x-auto focus-visible:outline-hidden",
+          "w-full overflow-x-auto focus-visible:outline-hidden",
           // What takes the keyboard focus inside is scrolled clear of the fade.
           "scroll-px-10",
         )}

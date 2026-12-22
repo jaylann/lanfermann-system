@@ -1344,9 +1344,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   is already on a part around it. It scrolls along its axis only and clips the other, so what
   spills a few pixels to the side (a halo, a row the bar has made narrower) brings no second
   bar; a focus outline at its sides needs padding inside, since a scrolling box clips at its
-  padding whatever `overflow-clip-margin` says. Its bar is quiet: thin, the thumb drawn only
-  while the pointer is over the box, the keyboard is in it, or it scrolls (`data-scrolling`,
-  which `useScrollEdges` keeps until 600ms after the last scroll).
+  padding whatever `overflow-clip-margin` says. What is placed inside it out of the flow (a
+  chart's hidden table) stands against the box, scrolls with it and makes no page longer, as in a
+  conversation; `static` in its class takes that back. The body of a dialog or a drawer is the
+  exception and stays unpositioned: a dock in it stands at the sheet's foot, outside what scrolls,
+  and the clipped layer around the sheet keeps the page from growing (Claude, 2026-12-22). Its bar
+  is quiet: thin, the thumb drawn only while the pointer is over the box, the keyboard is in it,
+  or it scrolls (`data-scrolling`, which `useScrollEdges` keeps until 600ms after the last
+  scroll).
 - **Shimmer** is a line of text that names work in progress. The text is muted and the light
   that passes through it is the ground's text colour, so it is a sign of life and not a glare;
   between two passes the line rests. Under reduced motion it breathes like the spinner.

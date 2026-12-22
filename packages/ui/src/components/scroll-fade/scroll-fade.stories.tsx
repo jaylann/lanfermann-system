@@ -347,3 +347,22 @@ export const RingAtTheEdge: Story = {
     });
   },
 };
+
+/**
+ * As a test: words only assistive tech hears are placed out of the flow. Those far down in the
+ * box, past the window's foot, scroll with it and leave the page as tall as it was.
+ */
+export const Holds: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <ScrollFade className="max-h-64">
+      <div className="h-[200vh]">
+        <Link href="#rechnungen">Alle Rechnungen</Link>
+      </div>
+      <span className="sr-only">9 Rechnungen</span>
+    </ScrollFade>
+  ),
+  play: async () => {
+    await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+  },
+};
