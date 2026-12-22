@@ -62,6 +62,7 @@ import {
   ordersByHand,
   placeKey,
   useDatabaseView,
+  useRecordWords,
 } from "./database-view-context";
 import { ItemMenuEntries } from "./item-menu";
 import {
@@ -373,8 +374,7 @@ function RecordRows({
     updateView,
     can,
   } = state;
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const grouped = sections.some((section) => section.group !== null);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
@@ -872,8 +872,7 @@ type ListRowProps = {
 function ListRow({ place, shown, selection, left, onMoveKey, table, scrolls }: ListRowProps) {
   const { editing, setEditing, commit, open, can, rowActions, look } =
     useDatabaseView("DatabaseViewList");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const { item } = place.item;
   const key = place.key;
   const own = selection.itemProps(key);
@@ -1124,8 +1123,7 @@ type TableHeaderProps = {
  */
 function TableHeader({ shown, defaultOpen, scrolls }: TableHeaderProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewTable");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const row = useRef<HTMLDivElement>(null);
 
   // A hidden column takes its key with it: the focus goes to the key that now stands in its

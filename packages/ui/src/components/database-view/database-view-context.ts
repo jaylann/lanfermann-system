@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
+import type { Messages } from "@/locale/messages";
 
 import type { DatabaseSection } from "./model";
 import type { OptionChipLook } from "./option-chip";
@@ -211,6 +212,11 @@ export type DatabaseViewState = {
   startNew: (start: DatabaseDraft) => void;
   /** The words of every „Neu“: the page's `newLabel`, else the locale's „Neu“. */
   newLabel: string;
+  /**
+   * The locale's words of a view, with the page's own for a record's title (`titleLabel`,
+   * `untitledLabel`) in place of „Titel“ and „Ohne Titel“. Read through `useRecordWords`.
+   */
+  recordWords: DatabaseRecordWords;
   /** Says something once to assistive tech. */
   announce: (text: string) => void;
   look: DatabaseViewLook;
@@ -261,6 +267,17 @@ export function useDatabaseView(part: string): DatabaseViewState {
   const state = useContext(DatabaseViewContext);
   if (!state) throw new Error(`<${part}> must be used inside a <DatabaseView>.`);
   return state;
+}
+
+/** The words of a view, as every part that names a record's title or stands in for one says them. */
+export type DatabaseRecordWords = Messages["databaseView"];
+
+/**
+ * The words of the view around a part (`recordWords`). The one reader of `title`,
+ * `titlePlaceholder` and `untitled`: never take those from the locale's messages.
+ */
+export function useRecordWords(): DatabaseRecordWords {
+  return useDatabaseView("useRecordWords").recordWords;
 }
 
 /** The separator of a place's key: its section and its record, where a record stands in several. */

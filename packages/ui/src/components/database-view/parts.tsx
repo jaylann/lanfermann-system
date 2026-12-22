@@ -11,7 +11,12 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
 import { mayCreate } from "./abilities";
-import { type DatabaseDraft, itemOfPlace, useDatabaseView } from "./database-view-context";
+import {
+  type DatabaseDraft,
+  itemOfPlace,
+  useDatabaseView,
+  useRecordWords,
+} from "./database-view-context";
 import type { DatabaseSection } from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseGroup, DatabaseItem } from "./types";
@@ -178,7 +183,7 @@ export function cardTitleWeight(item: { unread?: boolean }, marksUnread: boolean
  * title as written. Spread `nameProps` on the row or card.
  */
 export function useRecordName(item: { title: string; unread?: boolean }, renaming: boolean) {
-  const { messages } = useLocale();
+  const words = useRecordWords();
   const titleId = useId();
   const unreadId = useId();
   const unread = item.unread === true;
@@ -188,7 +193,7 @@ export function useRecordName(item: { title: string; unread?: boolean }, renamin
     unreadId,
     nameProps: {
       "data-unread": unread ? "" : undefined,
-      "aria-label": renaming ? item.title || messages.databaseView.untitled : undefined,
+      "aria-label": renaming ? item.title || words.untitled : undefined,
       "aria-labelledby": renaming ? undefined : unread ? `${unreadId} ${titleId}` : titleId,
     },
   };
@@ -260,8 +265,7 @@ export function DraftField({
 }: DraftFieldProps) {
   const { create } = useDatabaseView("DraftField");
   const goOn = useNextDraft(group);
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   // Whether the field closes by Enter (the next one opens) and whether it made a record.
   const byEnter = useRef(false);
   const made = useRef(false);

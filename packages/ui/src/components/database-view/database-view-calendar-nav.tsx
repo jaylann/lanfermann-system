@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
-import { useDatabaseView } from "./database-view-context";
+import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import type { DatabaseCalendarSpan, DatabaseProperty } from "./types";
@@ -115,8 +115,7 @@ export function DatabaseViewCalendarNav({ spans = true, className }: DatabaseVie
 function Undated({ property }: { property: DatabaseProperty }) {
   const { undated } = useCalendarEntries(property.id);
   const { loading } = useDatabaseView("DatabaseViewCalendarNav");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   if (loading || undated.length === 0) return null;
   return (
     <Popover>

@@ -44,7 +44,7 @@ import { clockTime, fullDay } from "./calendar/calendar-words";
 import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
 import { useCalendarDrag } from "./calendar/use-calendar-drag";
 import { cardAcross } from "./database-view-board";
-import { CALENDAR_SECTION, useDatabaseView } from "./database-view-context";
+import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "./database-view-context";
 import { optionById, shownProperties, valuesOf } from "./model";
 import { optionHue } from "./option-chip";
 import { titleLangOf, useViewSelection } from "./parts";
@@ -139,8 +139,8 @@ function Calendar({
     visible,
     items,
   } = state;
-  const { tag, messages } = useLocale();
-  const words = messages.databaseView;
+  const { tag } = useLocale();
+  const words = useRecordWords();
   const { property, span, date } = calendar;
   const { byDay } = useCalendarEntries(property.id);
   const live = useLive();
@@ -473,7 +473,7 @@ function EntryClone({
   property: string;
 }) {
   const { mark } = useCalendarScope();
-  const { messages } = useLocale();
+  const words = useRecordWords();
   const option = mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
   return (
     <div
@@ -489,7 +489,7 @@ function EntryClone({
         item={item}
         time={momentOf(item.values[property])?.time ?? null}
         room={room}
-        title={<span lang={titleLangOf(item)}>{item.title || messages.databaseView.untitled}</span>}
+        title={<span lang={titleLangOf(item)}>{item.title || words.untitled}</span>}
       />
     </div>
   );

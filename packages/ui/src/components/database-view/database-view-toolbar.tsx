@@ -59,6 +59,7 @@ import {
   DEFAULT_DOCK_KEYS,
   searchKeyOf,
   useDatabaseView,
+  useRecordWords,
   useSearchDock,
 } from "./database-view-context";
 import {
@@ -155,8 +156,7 @@ function AppliedChips() {
   const attach = host?.attach;
   // Here a kept search can be said: a dock that asks for the chip leaves out its pill.
   useLayoutEffect(() => attach?.("chips"), [attach]);
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   // A search kept while its dock is closed is said here, once, where the dock asks for the chip
   // (`keptSearch`); by default its own pill says it.
   const kept =
@@ -506,8 +506,7 @@ const MANUAL = "__manual__";
 /** „Sortieren“: the records' own order (which dragging changes), or by a property, either way. */
 export function DatabaseViewSort({ className, defaultOpen }: DatabaseViewSortProps) {
   const { view, properties, updateView } = useDatabaseView("DatabaseViewSort");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const sort = view.sort ?? null;
   return (
     <Menu defaultOpen={defaultOpen} {...nonModal}>

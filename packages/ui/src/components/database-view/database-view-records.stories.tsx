@@ -6,6 +6,8 @@ import { Button } from "@/components/button/button";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewDetails } from "./database-view-details";
+import { DatabaseViewSearchDock } from "./database-view-search-dock";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import { DatabaseViewSwitch } from "./database-view-switch";
 import {
@@ -13,6 +15,7 @@ import {
   DatabaseViewNew,
   DatabaseViewOptions,
   DatabaseViewSearch,
+  DatabaseViewSearchKey,
   DatabaseViewSort,
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
@@ -234,6 +237,157 @@ export const NewUpToALimitOnADay: Story = {
     await userEvent.type(await canvas.findByRole("textbox"), "Post vom Montag{Enter}");
     await waitFor(() => expect(runChanges).toHaveBeenCalledOnce());
     await waitFor(() => expect(canvas.queryByRole("textbox")).toBeNull());
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// The title by the page's own word (#469): a table of channels names its first column „Kanal“.
+
+const CHANNEL_PROPERTIES: DatabaseProperty[] = [
+  {
+    id: "art",
+    label: "Art",
+    type: "select",
+    options: [
+      { id: "video", label: "Video", color: "purple" },
+      { id: "bild", label: "Bilder", color: "pink" },
+      { id: "brief", label: "Rundbrief", color: "blue" },
+    ],
+  },
+  { id: "folgen", label: "Folgen", type: "number" },
+  { id: "beitrag", label: "Letzter Beitrag", type: "date" },
+];
+
+const channel = (
+  id: string,
+  title: string,
+  art: string,
+  folgen: number,
+  beitrag: string | null,
+): DatabaseItem => ({ id, title, values: { art, folgen, beitrag } });
+
+const CHANNELS: DatabaseItem[] = [
+  channel("k1", "Werkstattfilme", "video", 1840, "2026-12-18"),
+  channel("k2", "Möbel der Woche", "bild", 960, "2026-12-20"),
+  channel("k3", "", "video", 12, null),
+  channel("k4", "Post aus der Schreinerei", "brief", 415, "2026-12-01"),
+];
+
+const CHANNEL_VIEWS: DatabaseViewConfig[] = [
+  {
+    id: "tabelle",
+    label: "Tabelle",
+    type: "table",
+    sort: { property: "title", direction: "asc" },
+  },
+  { id: "tafel", label: "Tafel", type: "board", groupBy: "art" },
+];
+
+function Channels() {
+  const [items, setItems] = useState(CHANNELS);
+  const [opened, setOpened] = useState<string | null>(null);
+  return (
+    <DatabaseView
+      aria-label="Kanäle"
+      titleLabel="Kanal"
+      untitledLabel="Ohne Namen"
+      newLabel="Neuer Kanal"
+      properties={CHANNEL_PROPERTIES}
+      items={items}
+      onItemsChange={setItems}
+      views={CHANNEL_VIEWS}
+      onOpen={setOpened}
+    >
+      <DatabaseViewToolbar>
+        <DatabaseViewSwitch />
+        <DatabaseViewToolbarSpacer />
+        <DatabaseViewSort />
+        <DatabaseViewSearchKey />
+        <DatabaseViewNew />
+      </DatabaseViewToolbar>
+      <DatabaseViewContent />
+      {opened !== null && <DatabaseViewDetails id={opened} />}
+      <DatabaseViewSearchDock />
+    </DatabaseView>
+  );
+}
+
+/** „Kanal“ heads the title's column and names it in the sort; one without a name says so. */
+export const TitleNamed: Story = {
+  render: () => <Channels />,
+};
+
+/** As a test: every place that names the title or stands in for one says the page's words. */
+export const TitleNamedKeys: Story = {
+  render: () => <Channels />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const page = within(document.body);
+    // Every word on the page, those for assistive tech as well.
+    const said = () =>
+      [
+        document.body.innerText,
+        ...[...document.body.querySelectorAll("[aria-label], [placeholder]")].map(
+          (part) => `${part.getAttribute("aria-label")} ${part.getAttribute("placeholder")}`,
+        ),
+      ].join("\n");
+    const never = () => expect(said()).not.toMatch(/Titel/);
+
+    await step("the column, its edge, the applied sort and an empty one", async () => {
+      await expect(canvas.getByRole("columnheader", { name: "Kanal" })).toBeVisible();
+      await expect(
+        canvas.getByRole("separator", { name: "Breite der Spalte „Kanal“" }),
+      ).toBeInTheDocument();
+      await expect(
+        within(canvas.getByLabelText("Suche, Filter und Sortierung")).getByText("Kanal"),
+      ).toBeVisible();
+      await expect(canvas.getByRole("row", { name: "Ohne Namen" })).toBeVisible();
+      await never();
+    });
+
+    await step("the sort's menu", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: /^Sortieren/ }));
+      const menu = await page.findByRole("menu");
+      await expect(within(menu).getByRole("menuitemradio", { name: "Kanal" })).toBeChecked();
+      await never();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.queryByRole("menu")).toBeNull());
+    });
+
+    await step("the field that renames one, and the one of a new one", async () => {
+      canvas.getByRole("row", { name: "Werkstattfilme" }).focus();
+      await userEvent.keyboard("{F2}");
+      await expect(await canvas.findByRole("textbox", { name: "Kanal" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(canvas.getAllByRole("button", { name: "Neuer Kanal" })[0]!);
+      await expect(await canvas.findByPlaceholderText("Kanal")).toBeVisible();
+      await never();
+      await userEvent.keyboard("{Escape}");
+    });
+
+    await step("the details of one without a name", async () => {
+      canvas.getByRole("row", { name: "Ohne Namen" }).focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() =>
+        expect(
+          canvasElement.querySelector('[aria-label="Eigenschaften von „Ohne Namen“"]'),
+        ).not.toBeNull(),
+      );
+      await never();
+    });
+
+    await step("a match in the search dock, and a card", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Einträge durchsuchen" }));
+      await userEvent.keyboard("video");
+      await waitFor(() =>
+        expect(page.getAllByRole("option").map((one) => one.textContent)).toEqual(
+          expect.arrayContaining([expect.stringContaining("Ohne Namen")]),
+        ),
+      );
+      await userEvent.keyboard("{Escape}{Escape}");
+      await userEvent.click(canvas.getByRole("button", { name: "Tafel" }));
+      await expect(await canvas.findByRole("row", { name: "Ohne Namen" })).toBeVisible();
+      await never();
+    });
   },
 };
 
