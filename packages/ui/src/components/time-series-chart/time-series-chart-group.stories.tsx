@@ -57,7 +57,7 @@ const position = [{ key: "position", label: "Position" }] as const;
 const clicks = [{ key: "klicks", label: "Klicks" }] as const;
 const speed = [{ key: "ladezeit", label: "Ladezeit" }] as const;
 
-const searchCharts = (
+const searchChartsWith = (axis: { zero: false } | { reversed: true }) => (
   <>
     <TimeSeriesChart
       label="Impressionen in der Suche"
@@ -72,7 +72,7 @@ const searchCharts = (
       x="tag"
       series={position}
       format={tenth}
-      zero={false}
+      {...axis}
     />
     <TimeSeriesChart
       label="Klicks aus der Suche"
@@ -83,6 +83,7 @@ const searchCharts = (
     />
   </>
 );
+const searchCharts = searchChartsWith({ zero: false });
 
 const speedChart = (
   <TimeSeriesChart
@@ -130,6 +131,19 @@ export const Default: Story = {
   },
   render: () => <Website>{november}</Website>,
 };
+
+const ranked = (
+  <TimeSeriesChartGroup label="Website im November" markers={events}>
+    {searchChartsWith({ reversed: true })}
+    {speedChart}
+  </TimeSeriesChartGroup>
+);
+
+/**
+ * The position in the search is a rank, so its axis runs downwards from 1 (`reversed`): it rises
+ * with the impressions and the clicks it brings. The load time is an amount and stays as it is.
+ */
+export const Rank: Story = { render: () => <Website>{ranked}</Website> };
 
 /** Where the column does not fit beside the plots, names and values stand over them. */
 export const OnAPhone: Story = {
@@ -278,6 +292,38 @@ const valuesOn = (number: number) => {
     figures.whole(day(number).klicks),
     speed === undefined ? "Keine Daten" : figures.seconds(speed),
   ];
+};
+
+/** Read, a rank is what it is: only its line and its dot stand on the turned axis. */
+export const RankRead: Story = {
+  name: "Rank, read",
+  render: () => <Website>{ranked}</Website>,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    /** How far down its plot the rank's dot stands. */
+    const down = () => {
+      const plot = plotsOf(canvasElement)[1]!.getBoundingClientRect();
+      const dot = dotsOf(canvasElement)[1]!.getBoundingClientRect();
+      return (dot.top + dot.height / 2 - plot.top) / plot.height;
+    };
+    await step("The dot stands from 1 on top to 20 at the foot", async () => {
+      for (const number of [2, 28]) {
+        pointAt(canvasElement, number - 1);
+        await waitFor(() => expect(dayOf(canvasElement)).toMatch(` ${number}. Nov.`));
+        await expect(saidOf(canvasElement)).toEqual(valuesOn(number));
+        await waitFor(() => expect(down()).toBeCloseTo((day(number).position - 1) / 19, 1));
+      }
+      pointAway(canvasElement);
+    });
+    await step("Keys and table say it as it is", async () => {
+      await userEvent.tab();
+      await userEvent.keyboard("{End}");
+      const rank = valuesOn(30)[1]!;
+      await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent(
+        `Durchschnittliche Position ${rank}`,
+      );
+      await expect(canvas.getAllByRole("row").at(-1)).toHaveTextContent(rank);
+    });
+  },
 };
 
 const heard = fn<(told: unknown, event?: { preventDefault: () => void }) => void>();

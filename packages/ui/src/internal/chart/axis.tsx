@@ -16,28 +16,38 @@ export type AxisTick = { key: number; value: number; at: number; leaving: boolea
 type Kept = { ticks: readonly number[]; domain: [number, number]; leaving: AxisTick[] };
 
 /**
+ * A line's key: its place in the order, counted on another side of zero where the axis runs
+ * downwards, so the lines of an axis that is turned over are not taken for the ones before.
+ */
+const keyOf = (index: number, [start, end]: [number, number]) => (start > end ? -1 - index : index);
+
+/**
  * The lines of a value axis, each kept by its place in the order rather than by its value: when
  * the range changes, the second line stays the second line, glides to its new height and its
  * number rolls to the new one (Justin, 2026-11-21). A line the new range has no place for fades
- * where it stood; one it adds fades in where it belongs.
+ * where it stood; one it adds fades in where it belongs. So do all of them where the axis is
+ * turned over, as they would cross on their way.
  */
 export function useAxisTicks(ticks: readonly number[], domain: [number, number]): AxisTick[] {
   const [kept, setKept] = useState<Kept>({ ticks, domain, leaving: [] });
   // Compared while rendering, as React asks for state that follows a prop.
   if (!same(kept.ticks, ticks) || !same(kept.domain, domain)) {
-    const gone = kept.ticks.slice(ticks.length).map((value, index) => ({
-      key: ticks.length + index,
-      value,
-      at: share(value, kept.domain),
-      leaving: true,
-    }));
+    const standing = new Set(ticks.map((_, index) => keyOf(index, domain)));
+    const gone = kept.ticks
+      .map((value, index) => ({
+        key: keyOf(index, kept.domain),
+        value,
+        at: share(value, kept.domain),
+        leaving: true,
+      }))
+      .filter((tick) => !standing.has(tick.key));
     setKept({
       ticks,
       domain,
       // Still on their way out, unless the new range has a place for them again.
       leaving: [
         ...kept.leaving.filter(
-          (tick) => tick.key >= ticks.length && !gone.some((line) => line.key === tick.key),
+          (tick) => !standing.has(tick.key) && !gone.some((line) => line.key === tick.key),
         ),
         ...gone,
       ],
@@ -52,7 +62,12 @@ export function useAxisTicks(ticks: readonly number[], domain: [number, number])
   }, [kept.leaving]);
 
   return [
-    ...ticks.map((value, key) => ({ key, value, at: share(value, domain), leaving: false })),
+    ...ticks.map((value, index) => ({
+      key: keyOf(index, domain),
+      value,
+      at: share(value, domain),
+      leaving: false,
+    })),
     ...kept.leaving,
   ];
 }
