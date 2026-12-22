@@ -49,6 +49,7 @@
 @import "./styles/segmented.css";
 @import "./styles/board.css";
 @import "./styles/row-keys.css";
+@import "./styles/database-columns.generated.css";
 @import "./styles/table-head.css";
 @import "./styles/database-switch.css";
 @import "./styles/button-group.css";

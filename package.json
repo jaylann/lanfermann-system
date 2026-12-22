@@ -21,6 +21,7 @@
     "shots": "bun run --cwd packages/ui shots",
     "motion": "bun run --cwd packages/ui motion",
     "gen:motion": "bun run --filter @lanfermann/ui gen:motion",
+    "gen:database-columns": "bun run --filter @lanfermann/ui gen:database-columns",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

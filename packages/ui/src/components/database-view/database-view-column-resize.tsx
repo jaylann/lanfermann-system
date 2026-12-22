@@ -30,18 +30,42 @@ const DRAG_SLOP = 4;
 export const columnTrackVar = (index: number): string => `--database-view-column-${index}`;
 export const columnWidthVar = (index: number): string => `--database-view-column-width-${index}`;
 
+/** Below this width a table is narrow: Tailwind's `2xl`, 42rem. */
+const NARROW = "42rem";
+
 /**
- * The track of a column set to a width. The title's takes that width where there is room and
- * narrows to its least (45% of a narrow table) where there is not. A property's is as wide as
- * its content asks for up to the width, and its header asks for exactly that (`ColumnSpan`): so
- * the column is as wide as set, narrows before the table would grow wider than its box, and
- * takes no room at all once a narrow table hides its cells.
+ * The track of a column set to a width.
+ *
+ * In a table that scrolls sideways (`scrolls`) it is that width, which the column's header asks
+ * for as its least: there is no room to run out of. A last column set narrower than its rows'
+ * quick keys keeps their room. The title's keeps to 45% of a narrow table, or a width set on a
+ * desktop would fill a phone, and, where it is pinned (`pins`), of any: the other columns are
+ * read in what it leaves.
+ *
+ * In a table that takes columns away, a set width is the most a column takes. The title's takes
+ * that width where there is room and narrows to its least where there is not, no further than an
+ * automatic one does. A property's is as wide as its content asks for up to the width, and its
+ * header asks for exactly that (`ColumnSpan`): so the column is as wide as set, narrows before
+ * the table would grow wider than its box, and takes no room at all once a narrow table hides
+ * its cells.
  */
-export function columnTrack(type: DatabaseColumnType, px: number): string {
-  return type === "title"
-    ? `minmax(min(${minColumnWidth(type)}px,45%),${px}px)`
-    : `fit-content(${px}px)`;
+export function columnTrack(
+  type: DatabaseColumnType,
+  px: number,
+  { scrolls, pins }: { scrolls: boolean; pins: boolean },
+): string {
+  if (type !== "title") return scrolls ? `minmax(auto,${px}px)` : `fit-content(${px}px)`;
+  if (pins) return `min(${px}px,45%)`;
+  // From 42rem on the second length is longer than any width a column can have.
+  if (scrolls) return `min(${px}px,max(45%,(100% - ${NARROW}) * 999))`;
+  return `minmax(min(${px}px,15rem,45%),${px}px)`;
 }
+
+/** How a table is drawn, as it says itself: the track of a column someone pulls follows it. */
+const drawnAs = (table: HTMLElement) => ({
+  scrolls: table.dataset.narrow !== undefined,
+  pins: table.dataset.pin !== undefined,
+});
 
 /**
  * What makes a property's column as wide as it is set, inside its header cell: a box of no
@@ -117,7 +141,10 @@ function fittingWidth(
   const least = cell.style.minWidth;
   write(table, index, ["max-content", "0px"]);
   cell.style.minWidth = "0px";
+  // Its cells ask for all they hold, not only for the most an automatic column takes.
+  table.toggleAttribute("data-fitting", true);
   const width = drawnWidth(cell, table);
+  table.toggleAttribute("data-fitting", false);
   cell.style.minWidth = least;
   write(table, index, was);
   return clampWidth(type, Math.ceil(width));
@@ -227,7 +254,7 @@ export function ColumnResize({ id, index, label, type }: ColumnResizeProps) {
     if (width === held.width && held.table.style.getPropertyValue(columnWidthVar(index))) return;
     held.width = width;
     // Where the hand has it, at once: a transition retargeted on every move stalls (motion.md).
-    write(held.table, index, [columnTrack(type, width), `${width}px`]);
+    write(held.table, index, [columnTrack(type, width, drawnAs(held.table)), `${width}px`]);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
