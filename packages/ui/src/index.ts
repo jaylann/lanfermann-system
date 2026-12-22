@@ -65,7 +65,12 @@ export {
   type BarChartSeries,
   type BarChartWords,
 } from "./components/bar-chart/bar-chart";
-export { BarList, type BarListItem, type BarListProps } from "./components/bar-list/bar-list";
+export {
+  BarList,
+  type BarListItem,
+  type BarListProps,
+  type BarListTone,
+} from "./components/bar-list/bar-list";
 export {
   BreadcrumbEllipsis,
   type BreadcrumbEllipsisProps,

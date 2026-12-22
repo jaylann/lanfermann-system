@@ -39,6 +39,16 @@ export type BarListItem = {
   render?: useRender.RenderProp;
 };
 
+export type BarListTone = "neutral" | "accent" | "success" | "danger";
+
+/** A tone as the wash behind a name, as a bar and as the rows' symbols. */
+const tones: Record<BarListTone, { wash: string; bar: string; icon: string }> = {
+  neutral: { wash: "bg-fg/8", bar: "bg-fg", icon: "text-fg-muted" },
+  accent: { wash: "bg-accent/16", bar: "bg-accent", icon: "text-fg-muted" },
+  success: { wash: "bg-success/16", bar: "bg-success", icon: "text-success" },
+  danger: { wash: "bg-danger/16", bar: "bg-danger", icon: "text-danger" },
+};
+
 export type BarListProps = Omit<ComponentProps<"ul">, "children"> & {
   data: readonly BarListItem[];
   /**
@@ -55,9 +65,12 @@ export type BarListProps = Omit<ComponentProps<"ul">, "children"> & {
   share?: boolean;
   /**
    * `neutral` measures in the text colour, as a `Meter` does; `accent` is Indigo, for the one
-   * list a view is about.
+   * list a view is about. `success` and `danger` are for a list whose rows all rose or all fell:
+   * the bars and the rows' symbols take the tone, and a row weighs by how far it moved, so a
+   * fall is given as it is (`-104`) and still has its bar. A colour says nothing by itself: the
+   * symbols (an arrow up, an arrow down) and the signs (`signDisplay`) say it too.
    */
-  tone?: "neutral" | "accent";
+  tone?: BarListTone;
   /**
    * How a bar is drawn; all three stay (Justin, 2026-11-20).
    * - `wash` (the default): a quiet wash behind the name, as tall as its row. For the lists of
@@ -115,10 +128,14 @@ export function BarList({
 
   // What a row weighs on the scale: nothing where it is below zero or no number (`NaN`), so one
   // such row does not take the bars of all the others with it.
-  const amount = (item: BarListItem) => (Number.isFinite(item.value) ? Math.max(0, item.value) : 0);
+  // In a rise's or a fall's tone it weighs by its size, on either side of zero.
+  const byMove = tone === "success" || tone === "danger";
+  const sized = (value: number) => (byMove ? Math.abs(value) : value);
+  const amount = (item: BarListItem) =>
+    Number.isFinite(item.value) ? Math.max(0, sized(item.value)) : 0;
   const total = data.reduce((sum, item) => sum + amount(item), 0);
   // A row without a number goes last.
-  const order = (item: BarListItem) => (Number.isNaN(item.value) ? -Infinity : item.value);
+  const order = (item: BarListItem) => (Number.isNaN(item.value) ? -Infinity : sized(item.value));
   const ranked = sort ? [...data].sort((a, b) => order(b) - order(a) || 0) : [...data];
   const rows = limit === undefined ? ranked : ranked.slice(0, limit);
   const largest = Math.max(0, ...rows.map(amount));
@@ -176,13 +193,7 @@ export function BarList({
               // A wash is as tall as its row: a full round end would be a half circle. Its
               // end takes the radius its start has, so the bar is one even shape.
               bar === "wash" && "rounded-sm",
-              bar === "wash"
-                ? tone === "accent"
-                  ? "bg-accent/16"
-                  : "bg-fg/8"
-                : tone === "accent"
-                  ? "bg-accent"
-                  : "bg-fg",
+              bar === "wash" ? tones[tone].wash : tones[tone].bar,
               // In forced colours a fill is the system's highlight (`troughFill`); the wash,
               // which the name stands on, is only its edge there.
               bar === "wash" && forcedWash,
@@ -197,7 +208,7 @@ export function BarList({
         const name = (
           <span className="flex min-w-0 items-center gap-2">
             {item.icon ? (
-              <Icon icon={item.icon} className="shrink-0 text-fg-muted" />
+              <Icon icon={item.icon} className={cn("shrink-0", tones[tone].icon)} />
             ) : item.mark ? (
               <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
                 {item.mark}
