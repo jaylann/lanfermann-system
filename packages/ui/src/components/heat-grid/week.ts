@@ -78,8 +78,12 @@ export type WeekByHourOptions = {
   labelEvery?: number;
 };
 
-/** A Monday, to name the weekdays from: 16 November 2026. */
-const MONDAY = { year: 2026, month: 10, date: 16 };
+/**
+ * An hour of the week from Monday, 16 November 2026, to take its name from. Counted and written
+ * in UTC: a formatter is kept, and one in the reader's zone would name the hours of the zone it
+ * was made in once that changes under an open page.
+ */
+const hourOfWeek = (weekday: number, hour = 0) => new Date(Date.UTC(2026, 10, 16 + weekday, hour));
 
 /**
  * The rows and columns of a week by hour for a `HeatGrid`: seven rows from the locale's first
@@ -94,14 +98,14 @@ export function weekByHour(
   { locale = "de-DE", firstDay, labelEvery = 3 }: WeekByHourOptions = {},
 ): { rows: HeatGridRow[]; columns: HeatGridColumn[] } {
   const first = firstDay ?? firstDayOfWeek(locale);
-  const short = dateFormatter(locale, { weekday: "short" });
-  const long = dateFormatter(locale, { weekday: "long" });
-  const hourName = dateFormatter(locale, { hour: "numeric" });
+  const short = dateFormatter(locale, { weekday: "short", timeZone: "UTC" });
+  const long = dateFormatter(locale, { weekday: "long", timeZone: "UTC" });
+  const hourName = dateFormatter(locale, { hour: "numeric", timeZone: "UTC" });
 
   const rows = Array.from({ length: 7 }, (_, place): HeatGridRow => {
     // 0 for Monday to 6 for Sunday, counted from the first day.
     const weekday = (first - 1 + place) % 7;
-    const day = new Date(MONDAY.year, MONDAY.month, MONDAY.date + weekday);
+    const day = hourOfWeek(weekday);
     return {
       key: `day-${weekday}`,
       label: short.format(day).replace(/\.$/, ""),
@@ -112,7 +116,7 @@ export function weekByHour(
 
   const every = Math.max(1, Math.round(labelEvery));
   const columns = Array.from({ length: 24 }, (_, hour): HeatGridColumn => {
-    const time = new Date(MONDAY.year, MONDAY.month, MONDAY.date, hour);
+    const time = hourOfWeek(0, hour);
     // The hour and its half of the day where the locale has one („3 PM“), without a word after
     // it („14“, not „14 Uhr“), so the names stay short.
     const short = hourName
