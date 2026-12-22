@@ -1181,7 +1181,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   action runs, its key shows the spinner at its own width, the way back is off but keeps its
   place and its focus, and Escape is refused; why the action failed stands between the text and
   the keys, as an `Alert`, until it is tried again. It came from the hub, where four pages asked
-  the same question (Claude, 2026-12-03; the wait kept by Justin, 2026-12-15).
+  the same question (Claude, 2026-12-03; the wait kept by Justin, 2026-12-15). Where the key
+  that asked goes with its row, the page says where the focus goes (`finalFocus`, on a
+  `ChoiceDialog` as well): to the row that took its place (Claude, 2026-12-22, #483).
 - **Toasts** stack bottom right, newest in front. One enters from below, leaves by fading where it
   is, and one that was swiped away keeps going. Its key and its cross stand in the middle of its
   height; the tone's icon stays with the title. Its key answers it: pressed, the toast leaves

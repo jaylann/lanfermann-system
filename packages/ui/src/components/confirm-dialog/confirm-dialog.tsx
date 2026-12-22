@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 import {
   AlertDialog,
@@ -41,6 +41,13 @@ export type ConfirmDialogProps = {
    */
   onCancel: () => void;
   /**
+   * Where the focus goes once the dialog has closed: a ref, or a function asked at that moment,
+   * as `DialogContent` takes it. Back to what opened it by default. Name it when that key goes
+   * with the action, as the key of a deleted row does, or the focus falls to the page: return
+   * the next row's key, and `true` (what opened it) where nothing was deleted.
+   */
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
+  /**
    * What stands between the description and the keys: why the action failed, as an `Alert`
    * (`tone="danger"`, `role="alert"`, so it is heard as it appears). Leave it out otherwise.
    */
@@ -67,6 +74,7 @@ export function ConfirmDialog({
   pending = false,
   onAction,
   onCancel,
+  finalFocus,
   children,
 }: ConfirmDialogProps) {
   const { messages } = useLocale();
@@ -85,7 +93,7 @@ export function ConfirmDialog({
         onCancel();
       }}
     >
-      <AlertDialogContent initialFocus={harmless}>
+      <AlertDialogContent initialFocus={harmless} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

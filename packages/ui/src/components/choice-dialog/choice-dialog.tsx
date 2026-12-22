@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 
 import {
   AlertDialog,
@@ -35,6 +35,13 @@ export type ChoiceDialogProps = {
    * dialog does not close itself; set `open` to false here.
    */
   onAnswer: (answer: ChoiceDialogAnswer) => void;
+  /**
+   * Where the focus goes once the dialog has closed: a ref, or a function asked at that moment,
+   * as `DialogContent` takes it. Back to what opened it by default. Name it when that key goes
+   * with the answer, as the key of a deleted row does, or the focus falls to the page: return
+   * the next row's key, and `true` (what opened it) where nothing was deleted.
+   */
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
 };
 
 /**
@@ -56,6 +63,7 @@ export function ChoiceDialog({
   secondary,
   cancel,
   onAnswer,
+  finalFocus,
 }: ChoiceDialogProps) {
   const { messages } = useLocale();
   // It opens on the answer that changes nothing, as an `AlertDialog` does, though that one stands
@@ -68,7 +76,7 @@ export function ChoiceDialog({
         if (!next) onAnswer(null);
       }}
     >
-      <AlertDialogContent initialFocus={harmless}>
+      <AlertDialogContent initialFocus={harmless} finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
