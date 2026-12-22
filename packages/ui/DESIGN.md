@@ -2414,7 +2414,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   `StickyDetailPane padded`, which gives it the card's inner spacing, and on a phone in the
   pane's sheet from the bottom, not over the list: #263). F2 renames in place, a
   value's chip opens what changes it (a field nobody typed in saves nothing, whatever arrived
-  meanwhile; where the value goes and its key with it, the focus stays on its record: #549),
+  meanwhile; where the value goes and its key with it, the focus stays on its record, unless one has
+  gone on to something else: #549),
   „Neu“ writes a record where it will stand and Enter starts
   the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
   shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a

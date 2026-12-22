@@ -720,6 +720,10 @@ const SIX_VIEWS: DatabaseViewConfig[] = [
   },
 ];
 
+/** The day the six views are looked at, so that their calendar draws the same every day. */
+const TODAY = "2026-12-14";
+const NOW = "2026-12-14T10:40";
+
 /** The same reports with the view shown, the views kept by the page or not. */
 function ManyViews({
   view,
@@ -739,6 +743,8 @@ function ManyViews({
       views={views}
       onViewsChange={kept ? setViews : undefined}
       defaultView={view}
+      today={TODAY}
+      now={NOW}
       can={{ create: false, rename: false, delete: false }}
     >
       <DatabaseViewToolbar>

@@ -735,10 +735,10 @@ const settled = () =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
 /** A board under a field of the page's own, with room below to press on nothing and to scroll. */
-const OnAPage = ({ properties }: { properties: DatabaseProperty[] }) => (
+const OnAPage = (props: DemoProps) => (
   <div>
     <input aria-label="Notiz" className="mb-4 rounded-sm border border-line px-2" />
-    <Demo properties={properties} view="tafel" />
+    <Demo view="tafel" {...props} />
     <div data-testid="nothing" className="h-[200vh]" />
   </div>
 );
@@ -852,6 +852,97 @@ export const FocusLeftAloneWithoutWords: Story = {
       await waitFor(() => expect(card.getByRole("button", { name: "Klicks: 11" })).toBeVisible());
       await settled();
       await expect(own).toHaveFocus();
+    });
+  },
+};
+
+/** A card with something of each kind that a change moves or takes away: words, stars, figures. */
+const LEFT_PROPERTIES: DatabaseProperty[] = [
+  ...EDITED.filter(({ id }) => id !== "klicks"),
+  ...EDITED_WITHOUT.filter(({ id }) => id === "klicks"),
+  { id: "gärtner", label: "Gärtner", type: "text" },
+  {
+    id: "note",
+    label: "Note",
+    type: "rating",
+    unknown: () => ({ word: "k. A.", reason: "Noch von niemandem gelesen" }),
+  },
+];
+const LEFT_VIEWS: DatabaseViewConfig[] = [
+  {
+    id: "tafel",
+    label: "Tafel",
+    type: "board",
+    groupBy: "bereich",
+    shown: ["klicks", "klickrate", "anfragequote", "gärtner", "note"],
+  },
+];
+const LEFT_ITEMS = PAGE_ITEMS.map((item) => ({
+  ...item,
+  values: { ...item.values, gärtner: "Jule Brandt" },
+}));
+
+/**
+ * A value changed on a card and left by a real press into a field of the page, as a test: the field
+ * keeps the focus and gets what is typed, also where the change takes the value's key away. Between
+ * leaving one field and reaching the next a browser gives the focus to the page and draws what was
+ * saved, which a press made by a script does not show. Tab goes on from the value's key: where that
+ * has gone, the focus is the record's.
+ */
+export const LeftByHand: Story = {
+  render: () => <OnAPage properties={LEFT_PROPERTIES} items={LEFT_ITEMS} views={LEFT_VIEWS} />,
+  play: async ({ canvas, canvasElement, step }) => {
+    // Storybook's own page has no hand: see `OpenKeyLine`.
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { userEvent: hand } = await import("vitest/browser");
+    const page = within(canvasElement.ownerDocument.body);
+    const note = canvas.getByRole<HTMLInputElement>("textbox", { name: "Notiz" });
+    const keyOn = (id: string, name: RegExp) =>
+      within(recordIn(canvasElement, id)).queryByRole("button", { name });
+    /** Opens a value and changes it, without leaving it. */
+    const change = async (id: string, label: string, keys: string) => {
+      await hand.click(keyOn(id, new RegExp(`^${label}`))!);
+      const popup = await page.findByRole("dialog");
+      await waitFor(() => expect(popup.contains(document.activeElement)).toBe(true));
+      await hand.keyboard(keys);
+    };
+    const closed = () => waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
+    const clear = "{Control>}a{/Control}{Backspace}";
+    const cases = [
+      { what: "unknown stars given", label: "Note", keys: "{ArrowRight}", then: /^Note: 1 von/ },
+      { what: "an unknown number", label: "Anfragequote", keys: "0,08 %", then: /quote: 0,08\s%/ },
+      { what: "a text emptied", label: "Gärtner", keys: clear, then: null },
+      { what: "a number emptied", label: "Klicks", keys: clear, then: null },
+    ];
+    for (const { what, label, keys, then } of cases) {
+      await step(`${what}, then a press into a field and on typing`, async () => {
+        await change("schnitt", label, keys);
+        await hand.click(note);
+        await hand.keyboard("ab");
+        await closed();
+        await waitFor(() =>
+          then
+            ? expect(keyOn("schnitt", then)).toBeVisible()
+            : expect(keyOn("schnitt", new RegExp(`^${label}: `))).toBeNull(),
+        );
+        await settled();
+        await expect(note).toHaveFocus();
+        await expect(note).toHaveValue("ab");
+        await hand.clear(note);
+      });
+    }
+    await step("left by Tab, an emptied value leaves the focus on its card", async () => {
+      await change("boden", "Gärtner", clear);
+      await hand.keyboard("{Tab}");
+      await closed();
+      await settled();
+      await expect(recordIn(canvasElement, "boden")).toHaveFocus();
+    });
+    await step("and one that was unknown on its new key", async () => {
+      await change("boden", "Note", "{ArrowRight}");
+      await hand.keyboard("{Tab}");
+      await closed();
+      await waitFor(() => expect(keyOn("boden", /^Note: 1 von/)).toHaveFocus());
     });
   },
 };

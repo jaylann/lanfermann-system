@@ -1,5 +1,9 @@
+import type { KeyboardEvent } from "react";
+
 import { itemOfPlace } from "./database-view-context";
 
+/** Base UI's stops for Tab around a popup. They go with it, so nobody has gone on to one. */
+const isGuard = (element: Element) => element.hasAttribute("data-base-ui-focus-guard");
 const RECORD = "[data-selection-item]:not([data-leaving])";
 
 /** The record a card or a row stands for. */
@@ -13,13 +17,23 @@ const recordOf = (place: HTMLElement) => itemOfPlace(place.dataset.selectionItem
  * Base UI returns the focus to its trigger. Where that is no longer on the page it takes the last
  * trigger that is, which is a value of another record: Enter and what is typed would change that.
  *
- * One for each value: `key` is the trigger's ref, `popup` goes on the popup.
+ * One for each value: `key` is the trigger's ref, `popup` goes on the popup, which also takes no key
+ * any more once it is closing.
  */
 export function focusHome() {
   let key: HTMLElement | null = null;
   let place: HTMLElement | null = null;
   let view: HTMLElement | null = null;
   let popup: HTMLElement | null = null;
+  /** What the focus has left the popup for, and may not have reached yet. */
+  let next: Element | null = null;
+
+  const onLeave = ({ relatedTarget }: FocusEvent) => {
+    next = relatedTarget instanceof Element && !isGuard(relatedTarget) ? relatedTarget : null;
+  };
+  const onReturn = () => {
+    next = null;
+  };
 
   const toRecord = () => {
     if (!key || !place) return;
@@ -28,6 +42,9 @@ export function focusHome() {
     // Someone has taken it meanwhile: the board follows a card it moves.
     const active = document.activeElement;
     if (active !== document.body && active !== key) return;
+    // Someone is about to: a press into another field closes the popup while the focus is on its way
+    // there, and until it arrives the page has it.
+    if (next?.isConnected && !next.closest("[data-leaving]")) return;
     const record = recordOf(place);
     const places = [...(view?.querySelectorAll<HTMLElement>(RECORD) ?? [])].filter(
       (each) => recordOf(each) === record,
@@ -48,16 +65,30 @@ export function focusHome() {
     },
     popup: {
       ref: (element: HTMLElement | null) => {
-        if (element) popup = element;
+        if (!element || element === popup) return;
+        popup = element;
+        next = null;
+        // Captured, to know before Base UI does, which closes the popup on the same event.
+        element.addEventListener("focusout", onLeave, true);
+        element.addEventListener("focusin", onReturn);
       },
       finalFocus: () => {
         const active = document.activeElement;
+        const tabbed = active !== null && isGuard(active);
         // The reader has gone on to something else.
-        if (active && active !== document.body && !popup?.contains(active)) return false;
+        if (active && active !== document.body && !tabbed && !popup?.contains(active)) return false;
         // What the change draws anew is on the page only after this commit, and a card on its way out
         // of a column says so then. Twice, to come after Base UI's own return to the key.
         queueMicrotask(() => queueMicrotask(toRecord));
-        return !place || key?.isConnected === true;
+        // Tab does not go back to the key: it goes on from it, or to the record once the key has gone.
+        return !tabbed && (!place || key?.isConnected === true);
+      },
+      // While it fades the focus is still in it: Enter right after Escape would save what Escape has
+      // given up. Only Tab goes on.
+      onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key === "Tab" || !event.currentTarget.hasAttribute("data-closed")) return;
+        event.preventDefault();
+        event.stopPropagation();
       },
     },
   };

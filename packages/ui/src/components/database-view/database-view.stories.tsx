@@ -2579,3 +2579,45 @@ export const ClearedOnACard: Story = {
     });
   },
 };
+
+/**
+ * Escape gives a change up for good, as a test: what holds the value still fades then and has the
+ * focus, and a key pressed meanwhile changes nothing.
+ */
+export const EscapeIsTheLastWord: Story = {
+  render: () => (
+    <Demo views={CLEARED_VIEW} properties={[...PROPERTIES, RATED]} items={RATED_ITEMS} />
+  ),
+  play: async ({ canvasElement, step, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const keyOf = (label: string) =>
+      within(canvasElement.querySelector<HTMLElement>('[data-board-place="a7"]')!).queryByRole(
+        "button",
+        { name: new RegExp(`^${label}: `) },
+      );
+    const popup = () => page.queryByRole("dialog") ?? page.queryByRole("menu");
+    const cases = [
+      { label: "Kunde", change: "{Control>}a{/Control}{Backspace}", then: "{Enter}" },
+      { label: "Betrag", change: "{Control>}a{/Control}5", then: "{Enter}" },
+      { label: "Bewertung", change: "{ArrowLeft}", then: "{Enter}" },
+      { label: "Bewertung", change: "{ArrowLeft}", then: "1" },
+      { label: "Termin", change: "{ArrowRight}", then: "{Enter}" },
+      { label: "Art", change: "{ArrowDown}", then: "{Enter}" },
+    ];
+    for (const { label, change, then } of cases) {
+      await step(`${label}: changed, Escape, and ${then} at once`, async () => {
+        const said = keyOf(label)!.textContent;
+        keyOf(label)!.focus();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(popup()?.contains(document.activeElement)).toBe(true));
+        await userEvent.keyboard(change);
+        await userEvent.keyboard("{Escape}");
+        await expect(popup()?.contains(document.activeElement)).toBe(true);
+        await userEvent.keyboard(then);
+        await waitFor(() => expect(popup()).toBeNull());
+        await waitFor(() => expect(keyOf(label)).toHaveFocus());
+        await expect(keyOf(label)!.textContent).toBe(said);
+      });
+    }
+  },
+};
