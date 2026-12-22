@@ -83,7 +83,7 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   label: string;
   /**
    * What the line above says while no country is read: „Vier von fünf kommen aus dem Inland.“ It is
-   * one line, with room for about 45 letters on a phone; what is longer is cut there, and only
+   * one line, with room for about 40 letters on a phone; what is longer is cut there, and only
    * assistive tech hears all of it. Left out, the country with the most („Am meisten: Deutschland ·
    * 412 Besucher“), and nothing where no amount is above zero.
    */
