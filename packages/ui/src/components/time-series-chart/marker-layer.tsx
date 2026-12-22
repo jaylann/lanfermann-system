@@ -116,7 +116,7 @@ export function MarkerLayer({
   const item = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   return (
     <div aria-hidden data-slot="time-series-chart-markers" className={cn(lane, className)}>
-      {(only === "flags" ? [] : places.spans).map(({ from, to, marker }) => {
+      {(only === "flags" ? [] : places.spans).map(({ from, to, marker, cut }) => {
         const left = before(from);
         const right = after(to);
         return (
@@ -125,9 +125,12 @@ export function MarkerLayer({
               data-slot="time-series-chart-span"
               data-quiet={marker.quiet || undefined}
               className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan)}
+              data-flagless={marker.until !== undefined && marker.flag === false ? "" : undefined}
+              data-cut={cut}
               style={
                 {
                   width: `${(right - left) * 100}%`,
+                  "--marker-ink": markerPaint(marker.tone).fill,
                   "--marker-wash": `color-mix(in oklab, ${markerPaint(marker.tone).fill} ${marker.quiet ? 4 : 7}%, transparent)`,
                 } as CSSProperties
               }

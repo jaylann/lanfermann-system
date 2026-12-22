@@ -36,7 +36,7 @@ import {
   type ReadoutPlot,
   readoutPlot,
 } from "@/internal/chart/lane";
-import { markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
+import { hasFlag, markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
 import { Readout, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -125,6 +125,7 @@ const SheetWords = memo(
           label: marker.label,
           color: markerPaint(marker.tone).fill,
           forced: markerInk(marker),
+          ground: !hasFlag(marker),
         }))}
         className="absolute top-0 right-0 chart-follow"
         style={aboveAlong(x, place)}
@@ -297,7 +298,8 @@ export function TimeSeriesChartGroup({
     [times, start, end],
   );
   const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
-  const flagged = (markers ?? []).length > 0;
+  const withMarkers = (markers ?? []).length > 0;
+  const flagged = (markers ?? []).some(hasFlag);
   const places = useMemo(
     () =>
       placeMarkers(
@@ -601,7 +603,7 @@ export function TimeSeriesChartGroup({
           ref={table}
           label={label}
           time={words.time}
-          markersHead={flagged ? words.markers : undefined}
+          markersHead={withMarkers ? words.markers : undefined}
           moments={dated}
           charts={charts}
           places={places}

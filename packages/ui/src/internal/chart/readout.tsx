@@ -56,7 +56,7 @@ function forcedMark(row: ReadoutRow): string | undefined {
 
 /**
  * Something noted where the reader is (a release, a campaign that runs), under the values: a
- * small disc in its colour and its words.
+ * small disc in its colour, or a piece of its `ground`, and its words.
  */
 export type ReadoutNote = {
   key: string;
@@ -68,6 +68,11 @@ export type ReadoutNote = {
    * that turns the system's grey, on every ground.
    */
   forced: MarkInk;
+  /**
+   * It is a ground without a flag, so no disc stands for it anywhere: a small piece of that ground,
+   * with an edge, keys it instead.
+   */
+  ground?: boolean;
 };
 
 /** What a readout says of one place: when or what it is, its values, the caller's lines, its marks. */
@@ -162,19 +167,30 @@ function Body({
         >
           {notes.map((note) => (
             <li key={note.key} className="flex max-w-60 items-start gap-2">
-              <span
-                aria-hidden
-                className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  note.forced === "quiet" ? "border" : undefined,
-                  forcedFlag[note.forced],
-                )}
-                style={
-                  note.forced === "quiet"
-                    ? { borderColor: note.color }
-                    : { backgroundColor: note.color }
-                }
-              />
+              {note.ground ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-1.5 size-2 shrink-0 rounded-[2px] bg-current/25 inset-ring inset-ring-current/60",
+                    forcedEmpty,
+                  )}
+                  style={{ color: note.color }}
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-1.5 size-2 shrink-0 rounded-full",
+                    note.forced === "quiet" ? "border" : undefined,
+                    forcedFlag[note.forced],
+                  )}
+                  style={
+                    note.forced === "quiet"
+                      ? { borderColor: note.color }
+                      : { backgroundColor: note.color }
+                  }
+                />
+              )}
               <span>{note.label}</span>
             </li>
           ))}
