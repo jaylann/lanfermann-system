@@ -196,7 +196,8 @@ const packed = (className: string) => (
 
 /**
  * All a step can carry: what one is worth, its change and its rate's, remarks, a rate that is not
- * known. What the downloads count beyond the two doors wells up between them.
+ * known. The downloads count more than the two doors do: the river widens to
+ * them, and the words say how many came through neither.
  */
 export const Remarks: Story = {
   name: "Remarks and rates",

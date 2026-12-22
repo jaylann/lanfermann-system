@@ -17,8 +17,8 @@ export type RiverFlow = {
   joins?: boolean;
 };
 
-/** Which flow a stretch belongs to: a door by its place, what they join, or what no door names. */
-export type RiverStream = number | "joined" | "rest";
+/** Which flow a stretch belongs to: a door by its place, or what they join. */
+export type RiverStream = number | "joined";
 
 /** One section of a stream between two lines. */
 export type RiverStretch = {
@@ -58,8 +58,6 @@ const THREAD = 0.018;
 const DEEP = { first: 0.16, door: 0.42, joined: 0.6 } as const;
 /** How far before the next line a stream ends that leads elsewhere (px): there, and before a name. */
 const SHORT = { beside: 12, below: 44 } as const;
-/** From which share of the joined step a part that no door names has a stream of its own. */
-const REST = 0.03;
 
 /**
  * How many of a flow's first steps are out of proportion to what follows: impressions before
@@ -236,23 +234,19 @@ export function riverLines(
 
   // --- where the doors join -----------------------------------------------------------------------
 
-  const whole = joinedCounts[0] ?? 0;
-  const unnamed = anyJoins && whole > 0 ? (whole - sum(parts)) / whole : 0;
-  const rest = unnamed >= REST ? whole - sum(parts) : 0;
-  /** What arrives at the joined flow's first line, from side to side. */
-  const arriving: { stream: RiverStream; value: number }[] = anyJoins
-    ? doors.map((_, side) => ({ stream: side, value: parts[side]! }))
-    : [];
-  // What no door names wells up between two doors, or before the first of several.
-  if (rest > 0) arriving.splice(beside ? 1 : 0, 0, { stream: "rest", value: rest });
-  const arrivals = new Map<RiverStream, Band>();
+  /**
+   * Where each door arrives at the joined flow's first line. Together they fill it, also where it
+   * counts more than they do: the river widens there, as it does to any larger count, and the words
+   * beside it say what came through no door.
+   */
+  const arrivals: Band[] = [];
+  const arriving = sum(parts);
   if (anyJoins) {
     const [start, end] = joinedBand(0);
-    const all = sum(arriving.map((each) => each.value));
     let reached = start;
-    for (const { stream, value } of arriving) {
-      const next = all > 0 ? reached + ((end - start) * value) / all : reached;
-      arrivals.set(stream, [reached, next]);
+    for (const part of parts) {
+      const next = arriving > 0 ? reached + ((end - start) * part) / arriving : reached;
+      arrivals.push([reached, next]);
       reached = next;
     }
   }
@@ -281,7 +275,7 @@ export function riverLines(
       if (!here || !from) return;
       const then = isLast ? null : at[row + 1]![side];
       const arrives = isLast && joins[side];
-      const to = then ? bands[row + 1]![side]! : arrives ? arrivals.get(side)! : from;
+      const to = then ? bands[row + 1]![side]! : arrives ? arrivals[side]! : from;
       const goesOn = then?.step === here.step;
       stretches.push({
         stream: side,
@@ -300,27 +294,6 @@ export function riverLines(
             : null,
       });
     });
-    if (isLast && rest > 0) {
-      const [first, second] = bands[row]!.filter((band) => band !== null);
-      // Out of the ground between two streams, or a little before the first: at its bank it would
-      // look like a part of it that splits off.
-      const spring =
-        beside && first && second
-          ? (first[1] + second[0]) / 2
-          : Math.max(0, (first?.[0] ?? 0) - GAP);
-      stretches.push({
-        stream: "rest",
-        step: 0,
-        from: [spring, spring],
-        to: arrivals.get("rest")!,
-        starts: false,
-        foot: "tongue",
-        short: 0,
-        open: false,
-        deep: DEEP.door,
-        below: { stream: "joined", step: 0, deep: joinedDeep(0) },
-      });
-    }
     return {
       doors: at[row]!.map((here) => (here?.stands ? here.step : null)),
       joined: null,
@@ -337,7 +310,7 @@ export function riverLines(
       step,
       from,
       to,
-      starts: step === 0 && !anyJoins && !empty(from),
+      starts: step === 0 && arriving === 0 && !empty(from),
       foot: isLast ? "end" : empty(to) ? "on" : "tongue",
       short: 0,
       open: step < joinedOpen,

@@ -32,7 +32,7 @@ export type FunnelRiverProps = Omit<FunnelDoorsProps, "doors" | "data" | "layout
   doors?: readonly FunnelDoor[];
   /**
    * The flow the doors join, or the only one. Its first step counts all of them; what it counts
-   * beyond them wells up between them, and `words.rest` names it.
+   * beyond them widens the river, and `words.rest` names it.
    */
   data: readonly FunnelStep[];
   /** `accent` (the default) is Indigo; `neutral` is the text colour, for a flow among others. */
@@ -103,7 +103,7 @@ function Water({ line, lit }: { line: RiverLine; lit: string | null }) {
       <span
         key={stream}
         data-slot="funnel-river-section"
-        data-step={stream === "rest" ? undefined : id}
+        data-step={id}
         data-quiet={quiet || undefined}
         data-lit={lit === id || undefined}
         style={

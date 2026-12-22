@@ -161,27 +161,24 @@ describe("where the doors join", () => {
     expect(left!.below).toMatchObject({ stream: "joined", step: 0 });
   });
 
-  it("what no door names wells up between them, out of nothing", () => {
-    const lines = riverLines([web, store], flow({ all: 4_000, purchases: 400 }), true);
-    const rest = all(lines).find((each) => each.stream === "rest")!;
-    expect(wide(rest)).toBe(0);
-    expect((rest.to[1] - rest.to[0]) / widthOf(lines, "joined", 0)).toBeCloseTo(900 / 4_000);
-    expect(unnamedPart([web, store], flow({ all: 4_000 }))).toBe(900);
+  it("their streams fill it together where it counts more than they do, and the rest is a number", () => {
+    const more = flow({ all: 4_000, purchases: 400 });
+    const lines = riverLines([web, store], more, true);
+    const [left, right] = lines[1]!.stretches;
+    const river = lines[2]!.stretches[0]!;
+    expect(lines[1]!.stretches).toHaveLength(2);
+    expect(left!.to[0]).toBeCloseTo(river.from[0]);
+    expect(left!.to[1]).toBeCloseTo(right!.to[0]);
+    expect(right!.to[1]).toBeCloseTo(river.from[1]);
+    // Each keeps its part of what the doors bring.
+    expect((left!.to[1] - left!.to[0]) / wide(river)).toBeCloseTo(700 / 3_100);
+    expect(unnamedPart([web, store], more)).toBe(900);
   });
 
-  it("what no door names wells up apart from the first of several doors, not out of it", () => {
-    const three = [web, store, flow({ page: 900, downloads: 200 })];
-    const lines = riverLines(three, flow({ all: 5_000, purchases: 400 }), false);
-    const last = lines.findLast((line) => line.joined === null)!;
-    const start = (stream: RiverStretch["stream"]) =>
-      last.stretches.find((each) => each.stream === stream)!.from[0];
-    expect(start("rest")).toBeLessThan(start(0));
-  });
-
-  it("a handful no door names has no stream of its own, but is counted", () => {
-    const lines = riverLines([web, store], flow({ all: 3_150 }), true);
-    expect(all(lines).some((each) => each.stream === "rest")).toBe(false);
-    expect(unnamedPart([web, store], flow({ all: 3_150 }))).toBe(50);
+  it("the joined flow begins by itself where the doors bring it nothing", () => {
+    const none = () => flow({ page: 50, downloads: 0 });
+    const lines = riverLines([none(), none()], flow({ all: 30, purchases: 4 }), true);
+    expect(lines[2]!.stretches[0]!.starts).toBe(true);
   });
 
   it("a door that leads elsewhere ends with its last step, before the next line", () => {

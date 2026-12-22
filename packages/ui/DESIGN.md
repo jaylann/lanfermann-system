@@ -979,9 +979,12 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **Pointing at a step lights all of it**, however many rows it runs through, from the figures or
     from the water; the others step back in solid colour, never see-through. The keyboard's focus on
     a step's link does the same.
-  - **What came through no door wells up between the two**, from 3 % of the joined step on; under
-    that it is only named (`words.rest`). It pours in once from the top in about a second, quick at
-    first and then calmer. In forced colours the river is its outline.
+  - **What came through no door has no stream.** The doors' streams fill the joined river together,
+    which widens to its count as to any larger one, and the words say the rest (`words.rest`,
+    „171 Sonstige“). Drawn as a stream of its own between the two, it was a thorn ("that odd center
+    thingy"; Justin, 2026-12-22).
+  - It pours in once from the top in about a second, quick at first and then calmer. In forced
+    colours the river is its outline.
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
