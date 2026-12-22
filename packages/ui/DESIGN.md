@@ -1650,8 +1650,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   two by two on a phone. On an app's page the row stands in one `Card`, the figures sharing it;
   on the ground the 2px rule opens it. `cards` puts each figure on a card of its own. The change (`StatChange`) is an arrow, the amount in the colour of its
   tone and what it is compared with; whether up is good is the caller's `tone`, and assistive
-  tech hears „Gestiegen“ or „Gesunken“ first. A `Meter` after the figure is usage against a
-  limit.
+  tech hears „Gestiegen“ or „Gesunken“ first. In a row aligned by its text (`items-baseline`)
+  the amount stands on the text's line, not the arrow's foot (Claude, 2026-12-22). A `Meter`
+  after the figure is usage against a limit.
   In a control, where a paragraph may not stand, the change is rendered as a span
   (`render`). A figure on its way is `StatValue loading`: a `Skeleton` line in the figure's own
   line, so the row keeps its height when the numbers come, and „Wird geladen“ for assistive

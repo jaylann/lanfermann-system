@@ -280,10 +280,8 @@ export function FunnelSteps({
                   <span
                     data-slot="funnel-step-change"
                     className={cn(
-                      // The arrows stand in one column. The change sits on the text's baseline,
-                      // not on its arrow's foot: the arrow is centred and leaves the baseline
-                      // to the amount.
-                      "col-start-3 row-start-1 ms-4 flex text-sm whitespace-nowrap *:items-baseline [&>*>svg]:self-center",
+                      // The arrows stand in one column.
+                      "col-start-3 row-start-1 ms-4 flex text-sm whitespace-nowrap",
                       fold.cell,
                     )}
                   >

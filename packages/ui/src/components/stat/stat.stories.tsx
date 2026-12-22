@@ -1,6 +1,7 @@
 import { Location01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 import { Card } from "@/components/card/card";
@@ -173,6 +174,67 @@ export const Changing: Story = {
         </div>
       </div>
     );
+  },
+};
+
+/** Rows aligned by their text: a plain amount, one with its context, and one that rolls. */
+function TextRows() {
+  return (
+    <div className="flex w-80 flex-col gap-3 text-fg">
+      <div data-row className="flex items-baseline justify-between gap-4 text-sm">
+        <span data-text>Anfragen</span>
+        <StatChange trend="up" tone="positive">
+          +12 %
+        </StatChange>
+      </div>
+      <div data-row className="flex items-baseline justify-between gap-4">
+        <span data-text className="text-2xl font-semibold">
+          23
+        </span>
+        <StatChange trend="down" tone="negative" context="zur Vorwoche">
+          −4
+        </StatChange>
+      </div>
+      <div data-row className="flex items-baseline justify-between gap-4">
+        <span data-text>Umsatz im November</span>
+        <StatChange trend="flat">
+          <RollingNumber value={0} format={{ style: "percent", signDisplay: "always" }} />
+        </StatChange>
+      </div>
+    </div>
+  );
+}
+
+/** In a row aligned by its text (`items-baseline`) the change stands on the text's line. */
+export const BesideText: Story = {
+  render: () => <TextRows />,
+};
+
+/** Where the text of `element` stands: the foot of an empty inline box put before it. */
+function baselineOf(element: Element): number {
+  const probe = document.createElement("span");
+  probe.style.display = "inline-block";
+  element.prepend(probe);
+  const { bottom } = probe.getBoundingClientRect();
+  probe.remove();
+  return bottom;
+}
+
+/** The amount shares the baseline of the text beside it, with no class of the caller's. */
+export const Baseline: Story = {
+  render: () => <TextRows />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const rows = [...canvasElement.querySelectorAll("[data-row]")];
+    await expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const text = row.querySelector("[data-text]")!;
+      const amount = row.querySelector('[data-slot="stat-change-amount"]')!;
+      await expect(Math.abs(baselineOf(text) - baselineOf(amount))).toBeLessThan(0.1);
+      // What the arrow's box stands on takes no room.
+      const arrow = row.querySelector('[data-slot="stat-change-arrow"]')!;
+      await expect(arrow.getBoundingClientRect().width).toBe(14);
+    }
   },
 };
 
