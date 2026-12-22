@@ -848,7 +848,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   once, where they stay. The column keeps room for the longest figure and the widest date of the
   range, so no plot changes its width as the days pass (Claude, 2026-12-22).
 - `BarList` ranks things by an amount along one baseline, one colour for every bar (their
-  length says how much). Its rows are links where they lead somewhere.
+  length says how much). Its rows are links where they lead somewhere. A list of what rose or of
+  what fell takes the success or the danger tone on its bars and arrows, and weighs its rows by how
+  far they moved (Justin, 2026-12-22, for the hub's „What moved“).
 - `BarChart` puts amounts by category in columns from one baseline, side by side or stacked as
   parts of a whole (a 2px gap of the ground between two parts, never an outline); a column is
   a fill pushed by `translate` and rises in on first show. The category under the pointer is a

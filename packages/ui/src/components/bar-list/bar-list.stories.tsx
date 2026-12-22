@@ -1,4 +1,6 @@
 import {
+  ArrowDownRight01Icon,
+  ArrowUpRight01Icon,
   Cursor01Icon,
   Link01Icon,
   Mail01Icon,
@@ -120,6 +122,40 @@ export const Variants: Story = {
           share={variant === "trough"}
         />
       ))}
+    </div>
+  ),
+};
+
+const rose: BarListItem[] = [
+  { name: "terrasse planen", value: 64 },
+  { name: "schreiner in der nähe", value: 33 },
+  { name: "holztisch nach maß", value: 24 },
+].map((item) => ({ ...item, icon: ArrowUpRight01Icon }));
+
+const fell: BarListItem[] = [
+  { name: "schreinerei mustermann", value: -104 },
+  { name: "küche aufarbeiten", value: -35 },
+  { name: "treppe schleifen", value: -19 },
+].map((item) => ({ ...item, icon: ArrowDownRight01Icon }));
+
+/** What rose and what fell, each list in its tone; the arrows and the signs say it without colour. */
+export const RisesAndFalls: Story = {
+  name: "Rises and falls",
+  parameters: { visual: { viewport: { width: 760, height: 260 } } },
+  render: () => (
+    <div className="grid w-[44rem] max-w-full grid-cols-1 gap-8 sm:grid-cols-2">
+      <BarList
+        aria-label="Mehr Klicks als davor"
+        tone="success"
+        data={rose}
+        format={{ signDisplay: "exceptZero" }}
+      />
+      <BarList
+        aria-label="Weniger Klicks als davor"
+        tone="danger"
+        data={fell}
+        format={{ signDisplay: "exceptZero" }}
+      />
     </div>
   ),
 };
