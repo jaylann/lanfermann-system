@@ -217,7 +217,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * one point share a flag with their
    * count. One outside the data's range is not drawn. The readout, the table and the keyboard's
    * announcement name the markers of each point, and Enter follows the link of a point's only
-   * linked marker.
+   * linked marker (`onMarkerClick` opens it in place).
    */
   markers?: readonly TimeSeriesChartMarker[];
   /**
@@ -239,6 +239,14 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * only link. A click on a marker's link is that link's, not the point's.
    */
   onPointClick?: (active: TimeSeriesChartActive<Row>) => void;
+  /**
+   * Told which linked marker a click on its flag chose, or Enter on the point it is the only linked
+   * one of, or a click on its link in the table: for an app that opens it in place. The marker is
+   * the caller's own object. The flag stays a link to its `href`, which the browser follows unless
+   * the handler calls `event.preventDefault()`; a click or an Enter that asks for a new tab or
+   * window (with Ctrl, Cmd, Shift or Alt, or the middle button) is the browser's and is not told.
+   */
+  onMarkerClick?: (marker: TimeSeriesChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
   /**
@@ -364,6 +372,7 @@ export function TimeSeriesChart<Row>({
   readout = true,
   onActiveChange,
   onPointClick,
+  onMarkerClick,
   pending = false,
   masked: maskedProp,
   empty,
@@ -605,6 +614,13 @@ export function TimeSeriesChart<Row>({
     if (event.target instanceof Element && event.target.closest("a")) return;
     onPointClick(pointAt(indexAt(event)));
   };
+  const followMarker = (marker: KeyedMarker) =>
+    onMarkerClick &&
+    ((event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      onMarkerClick(marker.own, event);
+    });
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
       if (event.type === "pointerleave") hide();
@@ -643,9 +659,22 @@ export function TimeSeriesChart<Row>({
       const linked = places.at(from).filter((marker) => marker.href);
       if (linked.length === 1) {
         event.preventDefault();
+        // A click with the keys that are held, so Ctrl and Enter open a new tab as on any link.
+        const { ctrlKey, metaKey, shiftKey, altKey } = event;
         table.current
           ?.querySelector<HTMLAnchorElement>(`a[data-marker="${linked[0]!.key}"]`)
-          ?.click();
+          ?.dispatchEvent(
+            new window.MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              view: window,
+              ctrlKey,
+              metaKey,
+              shiftKey,
+              altKey,
+            }),
+          );
       } else if (onPointClick) {
         // A point without a link, or with several (whose flag is no link), is chosen.
         event.preventDefault();
@@ -766,6 +795,7 @@ export function TimeSeriesChart<Row>({
             <MarkerLayer
               places={places}
               xs={xs}
+              follow={followMarker}
               className={cn("transition-opacity spring-settle", pending && "opacity-45")}
             />
           )}
@@ -1159,7 +1189,12 @@ export function TimeSeriesChart<Row>({
                           {marker.href ? (
                             // Out of the tab order, as the table is unseen: the keyboard reaches
                             // it with Enter on the plot, a screen reader in the table.
-                            <a href={marker.href} data-marker={marker.key} tabIndex={-1}>
+                            <a
+                              href={marker.href}
+                              data-marker={marker.key}
+                              tabIndex={-1}
+                              onClick={followMarker(marker)}
+                            >
                               {marker.label}
                             </a>
                           ) : (
@@ -1201,10 +1236,13 @@ type KeyedMarker = TimeSeriesChartMarker & { key: number; own: TimeSeriesChartMa
 function MarkerLayer({
   places,
   xs,
+  follow,
   className,
 }: {
   places: MarkerPlaces<KeyedMarker>;
   xs: readonly number[];
+  /** What a click on a marker's link does besides following it. */
+  follow: (marker: KeyedMarker) => ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   className?: string;
 }) {
   const last = xs.length - 1;
@@ -1238,9 +1276,9 @@ function MarkerLayer({
         const line = flagLook(moments);
         const look = flagLook(markers);
         const paint = markerPaint(look.tone);
-        const link = markers.length === 1 ? markers[0]!.href : undefined;
+        const linked = markers.length === 1 && markers[0]!.href ? markers[0]! : undefined;
         const ink = markerInk(look);
-        const Flag = link ? "a" : "span";
+        const Flag = linked ? "a" : "span";
         const flag = cn(
           // A ring of the ground parts two flags on neighbouring points, as it parts a dot from
           // a line.
@@ -1254,7 +1292,7 @@ function MarkerLayer({
             : undefined,
           forcedFlag[ink],
           forcedDotRing,
-          link && "touch-target",
+          linked && "touch-target",
         );
         return (
           <div key={index} className={cn(lane, item)} style={laneAt(x)}>
@@ -1271,8 +1309,9 @@ function MarkerLayer({
               />
             )}
             <Flag
-              href={link}
-              tabIndex={link ? -1 : undefined}
+              href={linked?.href}
+              tabIndex={linked ? -1 : undefined}
+              onClick={linked && follow(linked)}
               data-slot="time-series-chart-flag"
               className={flag}
               style={{
