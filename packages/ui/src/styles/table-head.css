@@ -14,6 +14,14 @@
  *
  * Not motion: the header keeps its place on the screen, so it stays under reduced motion.
  */
+/* Where a table's headers stick, from the window's top (`database-view-list.tsx`). Registered as
+   a length, so the script reads it in px whatever it was written in; `auto` lets them go. */
+@property --database-view-top {
+  syntax: "<length> | auto";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer components {
   @supports (animation-timeline: scroll()) {
     [data-slot="database-view-header"][data-head="timeline"] {
