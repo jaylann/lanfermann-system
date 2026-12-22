@@ -294,16 +294,35 @@ export type DatabaseCalendarConfig = {
 export type DatabaseRecordAbility = boolean | ((item: DatabaseItem) => boolean);
 
 /**
+ * An ability over the groups of a view: `true` or `false` for all of them, or a test that answers
+ * per group, by its property and its value (`null` for the group of the empty ones), for records
+ * that begin in one state only: a run is started under „Wartet“, never under „Fehlgeschlagen“.
+ * It is asked with `null` where a record is started in no group: in a view that is not grouped,
+ * and on a day of a calendar. A view may be grouped by any property people choose, so let the
+ * test say what holds for the others too:
+ * `(group) => group?.property !== "status" || group.value === "wartet"`. Keep it quick and pure;
+ * one written inline redraws the view with every render of the page, as a
+ * `DatabaseRecordAbility` does.
+ */
+export type DatabaseGroupAbility = boolean | ((group: DatabaseGroup | null) => boolean);
+
+/**
  * What people may do with the records beside changing their values, each allowed unless set to
  * `false`: for records that come from elsewhere (bug reports an app sends, orders a shop takes),
  * whose titles are someone else's words and which are made and erased elsewhere. `rename`,
  * `duplicate` and `delete` may also be a test per record (`DatabaseRecordAbility`): a record it
  * refuses is not offered the action, and of several chosen records only those it takes are acted
- * on.
+ * on. `create` may be a test per group (`DatabaseGroupAbility`).
  */
 export type DatabaseViewAbilities = {
-  /** „Neu“ in the toolbar, at a group's foot and in the empty view. */
-  create?: boolean;
+  /**
+   * „Neu“ in the toolbar, at a group's head and foot, in the empty view and on a calendar's
+   * days. As a test per group it stands only in the groups the test takes; the toolbar's and the
+   * empty view's start in the first of those, and are left out while there is none.
+   * Where the test takes only the records without a value, a board shows their column though it
+   * is empty.
+   */
+  create?: DatabaseGroupAbility;
   /** F2, „Umbenennen“ in a record's menu, and a press on the title in the details. */
   rename?: DatabaseRecordAbility;
   /** „Duplizieren“ in a record's menu. */

@@ -22,7 +22,7 @@ import { ItemMenuEntries } from "../item-menu";
 import { optionById, valuesOf } from "../model";
 import { optionHue, StatusMark } from "../option-chip";
 import { OptionSymbol } from "../option-symbol";
-import { titleLangOf, UnreadWord, useRecordName } from "../parts";
+import { titleLangOf, UnreadWord, useNextDraft, useRecordName } from "../parts";
 import { DateSheet } from "../property-editor";
 import type { DatabaseItem, DatabaseOption } from "../types";
 import { type DatabaseCalendarRoom, useCalendarScope } from "./calendar-scope";
@@ -310,7 +310,8 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
  * a title makes it.
  */
 export function CalendarDraft({ at, className }: { at: string; className?: string }) {
-  const { create, setDraft, draft, visible } = useDatabaseView(PART);
+  const { create, draft, visible } = useDatabaseView(PART);
+  const goOn = useNextDraft(null);
   const { calendar } = useCalendarScope();
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -343,7 +344,7 @@ export function CalendarDraft({ at, className }: { at: string; className?: strin
           const next = byEnter.current && made.current;
           byEnter.current = false;
           made.current = false;
-          setDraft(next ? { section: CALENDAR_SECTION, index: index + 1, at } : null);
+          goOn(next ? { section: CALENDAR_SECTION, index: index + 1, at } : null);
         }}
         onRename={(title) => {
           const ids = visible.map((item) => item.id);

@@ -217,7 +217,8 @@ export type DatabaseViewState = {
   loading: boolean;
   /**
    * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`
-   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`).
+   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`);
+   * `create` may be one per group: read it through `mayCreate`.
    */
   can: Required<DatabaseViewAbilities>;
   /** Some record says whether it is read: rows and cards keep the unread dot's place. */
