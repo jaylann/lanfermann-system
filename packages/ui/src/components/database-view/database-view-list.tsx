@@ -93,7 +93,7 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon, titleIcon } from "./property-icon";
 import { quickActions, RowActionKeys } from "./row-actions";
-import { useOwnScroller, useStuckHeaders } from "./stuck-header";
+import { useHeadersOwnScroller, useStuckHeaders } from "./stuck-header";
 import type {
   DatabaseItem,
   DatabaseNumberChange,
@@ -414,7 +414,7 @@ function RecordRows({
   const drawn = !loading && !empty;
   useScrollEdges(scrolls ? box : none, "x", drawn);
   useStuckHeaders(box, scrolls && narrow === "scroll-stuck", drawn);
-  useOwnScroller(box, table, drawn);
+  useHeadersOwnScroller(box, table, drawn);
   const { places, left } = usePresence(entries, entryKey, box);
   useLeaveWhenFaded(places, left);
   const live = useLive();

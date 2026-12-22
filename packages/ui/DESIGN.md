@@ -2703,7 +2703,8 @@ it, and that wins (`auto`: the header does not stick). Under an `AppShellBar` a 
 value of its own counts everywhere, also in a box that scrolls by itself, where it would push the
 header down over the first row. In a box of the page's that scrolls by itself, a pane, a panel of a
 fixed height or the table itself, a table's header sticks to the top of that box, since the bar is
-not over it. A table that scrolls sideways (`narrow`) is such a box too: with `scroll` its header
+not over it. A `StickyRail` and a `StickyDetailPane` keep to such a box too, on the line they keep
+to under the bar, and are no taller than the box (Claude, 2026-12-22, #485). A table that scrolls sideways (`narrow`) is such a box too: with `scroll` its header
 stands over its own rows and leaves with the page, with `scroll-stuck` it is moved to stand under
 the bar as any other.
 

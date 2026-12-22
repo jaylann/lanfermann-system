@@ -2,6 +2,8 @@
 
 import { type RefObject, useEffect, useLayoutEffect } from "react";
 
+import { boxAround, clearOfBar, watchBoxes } from "@/internal/own-scroller";
+
 import { scrollParentY } from "./board/auto-scroll";
 
 const OFFSET = "--database-view-head-y";
@@ -113,7 +115,7 @@ export function useStuckHeaders(
     sized.observe(box);
     sized.observe(document.body);
     // The table starts or stops scrolling sideways (`useScrollEdges` says so on the box), or
-    // stands in a box of its own (`useOwnScroller`), which changes where its headers stick.
+    // stands in a box of its own (`useHeadersOwnScroller`), which changes where its headers stick.
     const told = new MutationObserver(schedule);
     told.observe(box, {
       attributes: true,
@@ -133,20 +135,11 @@ export function useStuckHeaders(
 /**
  * Whether a table's headers keep to a box inside its app shell's page, the table's own included.
  * Those a script moves (`useStuckHeaders`) go with whatever scrolls up and down; all others stick
- * to the nearest box that clips, also one that only hides what leaves it.
+ * to the nearest box that clips (`boxAround`).
  */
 function inOwnScroller(table: HTMLElement): boolean {
-  const page = table.closest('[data-slot="app-shell-page"]');
-  if (!page) return false;
-  if (movedByScript(table)) {
-    const scroller = scrollParentY(table);
-    return scroller !== page && page.contains(scroller);
-  }
-  for (let box: HTMLElement | null = table; box && box !== page; box = box.parentElement) {
-    const { overflowY } = getComputedStyle(box);
-    if (overflowY !== "visible" && overflowY !== "clip") return true;
-  }
-  return false;
+  const box = movedByScript(table) ? scrollParentY(table) : boxAround(table);
+  return box !== null && clearOfBar(box);
 }
 
 /**
@@ -157,7 +150,7 @@ function inOwnScroller(table: HTMLElement): boolean {
  * Asked when the table is mounted (`mounted` changes with it), when it or a box around it changes
  * its size, and when the table starts or stops scrolling sideways; never on a scroll.
  */
-export function useOwnScroller(
+export function useHeadersOwnScroller(
   ref: RefObject<HTMLElement | null>,
   enabled: boolean,
   mounted?: unknown,
@@ -167,16 +160,12 @@ export function useOwnScroller(
     if (!enabled || !table) return;
     const update = () => table.toggleAttribute("data-own-scroller", inOwnScroller(table));
     update();
-    const page = table.closest('[data-slot="app-shell-page"]');
-    if (!page) return;
-    const sized = new ResizeObserver(update);
-    for (let box: HTMLElement | null = table; box && box !== page; box = box.parentElement) {
-      sized.observe(box);
-    }
+    if (!table.closest('[data-slot="app-shell-page"]')) return;
+    const unwatch = watchBoxes(table, update);
     const told = new MutationObserver(update);
     told.observe(table, { attributes: true, attributeFilter: ["data-overflow"] });
     return () => {
-      sized.disconnect();
+      unwatch();
       told.disconnect();
       table.removeAttribute("data-own-scroller");
     };

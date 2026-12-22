@@ -1,7 +1,7 @@
 import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 
 import {
   AppShell,
@@ -406,6 +406,134 @@ export const Folding: Story = {
       await waitFor(() => expect(gap()).toBe(240), { timeout: 2000 });
       link.focus();
       await expect(link).toHaveFocus();
+    });
+  },
+};
+
+/**
+ * A page whose list scrolls in a box of its own, 500px high: the bar is not over that box, so the
+ * rail stands 24px under the box's top and ends 24px above its foot. `most` gives the box that
+ * height only as its greatest: a short list then leaves it as tall as the rail needs.
+ */
+function InBox({ rows, most = false }: { rows: number; most?: boolean }) {
+  return (
+    <AppShell>
+      <AppShellPage>
+        <AppShellBar>
+          <Breadcrumbs>
+            <BreadcrumbItem>
+              <BreadcrumbPage>Dokumente</BreadcrumbPage>
+            </BreadcrumbItem>
+          </Breadcrumbs>
+        </AppShellBar>
+        <AppShellMain>
+          <div
+            data-testid="box"
+            className={
+              most
+                ? "flex max-h-[500px] overflow-y-auto rounded-xl border border-line px-6"
+                : "flex h-[500px] overflow-y-auto rounded-xl border border-line p-6"
+            }
+          >
+            <StickyRail>
+              <Folders customers />
+            </StickyRail>
+            <ul aria-label="Dokumente" className="min-w-0 flex-1 self-start">
+              {DOCUMENTS.slice(0, rows).map((entry) => (
+                <li key={entry.id} className="border-b border-hairline py-2.5 text-fg">
+                  {entry.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </AppShellMain>
+      </AppShellPage>
+    </AppShell>
+  );
+}
+
+/** The rail and the box it stands in, from the box's top edge down. */
+function standing(canvasElement: HTMLElement) {
+  const box = canvasElement.querySelector<HTMLElement>('[data-testid="box"]')!;
+  const rail = box.querySelector<HTMLElement>('[data-slot="sticky-rail"]')!;
+  const from = box.getBoundingClientRect().top + box.clientTop;
+  const { top, bottom } = rail.getBoundingClientRect();
+  return { box, top: Math.round(top - from), foot: Math.round(from + box.clientHeight - bottom) };
+}
+
+/**
+ * In a box of the page's that scrolls by itself: the rail keeps to the box, 24px off its top and
+ * no taller than it has room, wherever the box is scrolled to.
+ */
+export const OwnScroller: Story = {
+  render: () => <InBox rows={30} />,
+  play: async ({ canvasElement, step }) => {
+    const { box } = standing(canvasElement);
+    for (const scrolled of [0, 320, box.scrollHeight - box.clientHeight]) {
+      await step(`scrolled by ${scrolled}px`, async () => {
+        box.scrollTop = scrolled;
+        await waitFor(async () => {
+          const { top, foot } = standing(canvasElement);
+          await expect({ top, foot }).toEqual({ top: 24, foot: 24 });
+        });
+      });
+    }
+
+    await step("the box grows and shrinks, and the rail with it", async () => {
+      for (const height of [420, 540]) {
+        box.style.height = `${height}px`;
+        await waitFor(async () => {
+          const { top, foot } = standing(canvasElement);
+          await expect({ top, foot }).toEqual({ top: 24, foot: 24 });
+        });
+      }
+    });
+
+    await step("the box's padding changes at the same height", async () => {
+      box.style.padding = "12px";
+      box.scrollTop = 320;
+      await waitFor(async () => {
+        const { top, foot } = standing(canvasElement);
+        await expect({ top, foot }).toEqual({ top: 24, foot: 24 });
+      });
+    });
+
+    await step("a box that only hides has no height of its own to keep to", async () => {
+      box.style.overflow = "hidden";
+      box.style.height = "300px";
+      const rail = box.querySelector<HTMLElement>('[data-slot="sticky-rail"]')!;
+      await new Promise((done) => setTimeout(done, 100));
+      await expect(rail.offsetHeight).toBeGreaterThan(300);
+    });
+  },
+};
+
+/**
+ * As a test: a box that is only as tall as what it holds, up to 500px. The rail takes the room
+ * the box can have, and does not shrink with the box that shrinks with it.
+ */
+export const OwnScrollerFits: Story = {
+  render: () => <InBox rows={3} most />,
+  play: async ({ canvasElement, step }) => {
+    const rail = canvasElement.querySelector<HTMLElement>('[data-slot="sticky-rail"]')!;
+    // 500px less the 2px of the box's border and 24px at either end.
+    await waitFor(() => expect(rail.offsetHeight).toBe(450));
+    await new Promise((done) => setTimeout(done, 200));
+    await expect(rail.offsetHeight).toBe(450);
+
+    await step("hidden while the box is measured, it comes back as tall", async () => {
+      const errors = fn();
+      window.addEventListener("error", errors);
+      for (const list of ["", "120px"]) {
+        rail.style.display = "none";
+        rail.nextElementSibling?.setAttribute("style", `height: ${list}`);
+        window.dispatchEvent(new Event("resize"));
+        await new Promise((done) => setTimeout(done, 100));
+        rail.style.display = "";
+        await waitFor(() => expect(rail.offsetHeight).toBe(450));
+      }
+      window.removeEventListener("error", errors);
+      await expect(errors).not.toHaveBeenCalled();
     });
   },
 };
