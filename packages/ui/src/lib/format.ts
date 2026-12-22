@@ -60,9 +60,58 @@ export function numberFormatter(
   return format;
 }
 
+/** The spaces a version of ICU may put into a date or a time where another puts a plain one. */
+const ICU_SPACES = /[\u2009\u202f]/g;
+
+/**
+ * An `Intl.DateTimeFormat` that writes the same characters whichever ICU stands behind it.
+ *
+ * Which space goes around the dash of a range or before „AM“ is up to the version of ICU: Node
+ * writes `Dec 21 – 27` with thin spaces (U+2009), Chromium with plain ones, and both a narrow
+ * no-break one (U+202F) before „AM“ unless they patch it out. The server's text then is not the
+ * browser's and React draws the tree again (#531). Here they are all plain, as Chromium writes
+ * them.
+ *
+ * Only for dates and times: in a number a narrow or no-break space is typography („38 %“,
+ * „1 234“ in French), the versions agree on it, and `numberFormatter` leaves it.
+ */
+class SteadyDateFormat extends Intl.DateTimeFormat {
+  constructor(locale: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+    super(locale, options);
+    // `Intl`'s own `format` can be handed on without its object (`dates.map(date.format)`).
+    this.format = this.format.bind(this);
+  }
+
+  override format(date?: Date | number): string {
+    return super.format(date).replace(ICU_SPACES, " ");
+  }
+
+  override formatToParts(date?: Date | number): Intl.DateTimeFormatPart[] {
+    return super.formatToParts(date).map(withPlainSpaces);
+  }
+
+  override formatRange(...ends: Parameters<Intl.DateTimeFormat["formatRange"]>): string {
+    return super.formatRange(...ends).replace(ICU_SPACES, " ");
+  }
+
+  override formatRangeToParts(
+    ...ends: Parameters<Intl.DateTimeFormat["formatRangeToParts"]>
+  ): Intl.DateTimeRangeFormatPart[] {
+    return super.formatRangeToParts(...ends).map(withPlainSpaces);
+  }
+}
+
+function withPlainSpaces<Part extends { value: string }>(part: Part): Part {
+  return { ...part, value: part.value.replace(ICU_SPACES, " ") };
+}
+
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** The cached `Intl.DateTimeFormat` the moments of the system are written with. */
+/**
+ * The cached `Intl.DateTimeFormat` every moment of the system is written with, a range too: its
+ * spaces are the same on the server and in the browser (`SteadyDateFormat`), so nothing else in
+ * the library makes one of its own (a test checks it).
+ */
 export function dateFormatter(
   locale: Intl.LocalesArgument = DEFAULT_LOCALE,
   options?: Intl.DateTimeFormatOptions,
@@ -70,7 +119,7 @@ export function dateFormatter(
   const key = keyOf(locale, options);
   let format = dateFormats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale, options);
+    format = new SteadyDateFormat(locale, options);
     dateFormats.set(key, format);
   }
   return format;

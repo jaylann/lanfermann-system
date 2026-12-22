@@ -1,3 +1,5 @@
+import { dateFormatter } from "@/lib/format";
+
 import type { HeatGridColumn, HeatGridRow } from "./heat-grid";
 
 /**
@@ -92,9 +94,9 @@ export function weekByHour(
   { locale = "de-DE", firstDay, labelEvery = 3 }: WeekByHourOptions = {},
 ): { rows: HeatGridRow[]; columns: HeatGridColumn[] } {
   const first = firstDay ?? firstDayOfWeek(locale);
-  const short = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  const long = new Intl.DateTimeFormat(locale, { weekday: "long" });
-  const hourName = new Intl.DateTimeFormat(locale, { hour: "numeric" });
+  const short = dateFormatter(locale, { weekday: "short" });
+  const long = dateFormatter(locale, { weekday: "long" });
+  const hourName = dateFormatter(locale, { hour: "numeric" });
 
   const rows = Array.from({ length: 7 }, (_, place): HeatGridRow => {
     // 0 for Monday to 6 for Sunday, counted from the first day.

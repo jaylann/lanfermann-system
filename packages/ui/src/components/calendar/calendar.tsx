@@ -18,6 +18,7 @@ import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import { parseIsoDate, toIsoDate } from "@/internal/iso-date";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
+import { dateFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 import { getMessages, type Locale, localeTags } from "@/locale/messages";
 
@@ -242,13 +243,13 @@ const NO_DAY = new Date(1900, 0, 1);
  */
 function wordsOfDays(locale: Locale) {
   const words = getMessages(locale).calendar;
-  const written = new Intl.DateTimeFormat(localeTags[locale], {
+  const written = dateFormatter(localeTags[locale], {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  const month = new Intl.DateTimeFormat(localeTags[locale], { month: "long", year: "numeric" });
+  const month = dateFormatter(localeTags[locale], { month: "long", year: "numeric" });
   const name = (date: Date, today: boolean) =>
     today ? `${words.today}, ${written.format(date)}` : written.format(date);
   return {
