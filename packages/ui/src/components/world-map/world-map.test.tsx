@@ -97,12 +97,12 @@ describe("a world map given a country twice", () => {
   it("says the sum, and drops the words that were about one part of it", () => {
     const html = draw(
       [
-        { code: "DE", value: 4, text: "unter 10 Besucher", detail: "1 %", name: "Bund" },
+        { code: "DE", value: 4, text: "unter 10 Besucher", detail: "1 %", name: "Inland" },
         { code: "de", value: 900, detail: "80 %" },
       ],
       { unit: visitors },
     );
-    expect(table(html)).toEqual([["Bund", "904 Besucher"]]);
+    expect(table(html)).toEqual([["Inland", "904 Besucher"]]);
     expect(html).not.toMatch(/unter 10|1 %|80 %/);
   });
 });
