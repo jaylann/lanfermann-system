@@ -571,6 +571,7 @@ export {
   type FunnelDoorsProps,
   type FunnelDoorsWords,
 } from "./components/funnel/funnel-doors";
+export { FunnelRiver, type FunnelRiverProps } from "./components/funnel/funnel-river";
 export {
   Ground,
   type GroundMode,

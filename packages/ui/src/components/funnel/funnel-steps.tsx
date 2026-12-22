@@ -85,7 +85,7 @@ export type FunnelWords = {
 };
 
 /** The look of each tone a mark can take. Words and the icon say it; the colour only adds. */
-const markTones = {
+export const markTones = {
   warning: { icon: Alert02Icon, text: "text-warning", before: "bg-warning/30" },
   danger: { icon: AlertCircleIcon, text: "text-danger", before: "bg-danger/25" },
 } as const;
