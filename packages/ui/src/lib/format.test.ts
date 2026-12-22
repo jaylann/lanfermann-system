@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { de, en } from "@/locale/messages";
 
 import {
+  dateFormatter,
   formatClock,
   formatDate,
   formatDuration,
@@ -272,5 +276,84 @@ describe("formatDuration", () => {
     expect(formatDuration(0)).toBe(`0${nb}s`);
     expect(formatDuration(-5)).toBe(`0${nb}s`);
     expect(formatDuration(Number.NaN)).toBe(`0${nb}s`);
+  });
+});
+
+describe("the spaces of a date, whichever ICU writes it", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const range = [new Date(Date.UTC(2026, 11, 21)), new Date(Date.UTC(2026, 11, 27))] as const;
+  const versions = { plain: " ", thin: "\u2009", "narrow no-break": "\u202f" };
+
+  it.each(Object.entries(versions))("are plain where ICU writes %s ones", async (_name, space) => {
+    /** What another ICU would write, in each of the four ways to ask it. */
+    class OtherFormat extends Intl.DateTimeFormat {
+      override format() {
+        return `9:30${space}AM`;
+      }
+      override formatToParts(): Intl.DateTimeFormatPart[] {
+        return [{ type: "literal", value: space }];
+      }
+      override formatRange() {
+        return `Dec 21${space}–${space}27`;
+      }
+      override formatRangeToParts(): Intl.DateTimeRangeFormatPart[] {
+        return [{ type: "literal", value: `${space}–${space}`, source: "shared" }];
+      }
+    }
+    vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: OtherFormat } }));
+    vi.resetModules();
+    const { dateFormatter: formatter } = await import("./format");
+    const written = formatter("en-US");
+    expect(written.format(range[0])).toBe("9:30 AM");
+    expect(written.formatToParts(range[0])).toEqual([{ type: "literal", value: " " }]);
+    expect(written.formatRange(...range)).toBe("Dec 21 – 27");
+    expect(written.formatRangeToParts(...range)).toEqual([
+      { type: "literal", value: " – ", source: "shared" },
+    ]);
+  });
+
+  it("are plain in what this runtime writes, in German and in English", () => {
+    const options = { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } as const;
+    const across = [new Date(Date.UTC(2026, 11, 28)), new Date(Date.UTC(2027, 0, 3))] as const;
+    const german = dateFormatter("de-DE", options);
+    expect(german.formatRange(...range)).toBe("21.–27. Dez. 2026");
+    expect(german.formatRange(...across)).toBe("28. Dez. 2026 – 3. Jan. 2027");
+    const english = dateFormatter("en-US", options);
+    expect(english.formatRange(...range)).toBe("Dec 21 – 27, 2026");
+    expect(english.formatRange(...across)).toBe("Dec 28, 2026 – Jan 3, 2027");
+    expect(formatDate("2026-11-30T14:05", { locale: "en-US", withTime: true })).toBe(
+      "Nov 30, 2026, 02:05 PM",
+    );
+  });
+
+  it("leave a number's own spaces alone", () => {
+    expect(formatPercent(0.38)).toBe("38\u00a0%");
+    expect(formatNumber(1234567, { locale: "fr-FR" })).toBe("1\u202f234\u202f567");
+  });
+
+  it("can be written without the formatter, as `Intl` allows", () => {
+    const months = dateFormatter("de-DE", { month: "long", timeZone: "UTC" });
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- that it is bound is the point
+    expect(range.map(months.format)).toEqual(["Dezember", "Dezember"]);
+  });
+
+  it("come from this one place: nothing else in the library makes a format for dates", () => {
+    const src = fileURLToPath(new URL("..", import.meta.url));
+    const own = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.(test|stories)\.tsx?$|story-/.test(file))
+      .filter((file) =>
+        /Intl\.DateTimeFormat\(|\.toLocale(?:Date|Time)String\(/.test(
+          readFileSync(`${src}/${file}`, "utf8"),
+        ),
+      );
+    expect(own.sort()).toEqual([
+      // Reads the numbers of a time zone, and writes nothing.
+      "internal/wall-time.ts",
+      // „14:05“ in a window that is never drawn on a server.
+      "slides/player/views/presenter.tsx",
+    ]);
   });
 });

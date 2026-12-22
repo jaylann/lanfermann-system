@@ -101,3 +101,24 @@ describe("a week by hour", () => {
     expect(rows[1]?.values.every((value) => value === null)).toBe(true);
   });
 });
+
+describe("a week by hour while the reader's zone changes under an open page", () => {
+  const machine = process.env.TZ;
+  afterEach(() => {
+    if (machine === undefined) delete process.env.TZ;
+    else process.env.TZ = machine;
+  });
+
+  it.each(["de-DE", "en-US"])("keeps the names of its days and hours in %s", (locale) => {
+    const written = ["America/New_York", "Asia/Tokyo", "America/New_York"].map((zone) => {
+      process.env.TZ = zone;
+      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+      return weekByHour(placed, { locale, firstDay: 1, labelEvery: 1 });
+    });
+    const [first] = written;
+    expect(first?.rows[0]?.name).toBe(locale === "de-DE" ? "Montag" : "Monday");
+    expect(first?.columns[9]?.name).toBe(locale === "de-DE" ? "9 Uhr" : "9 AM");
+    expect(first?.columns[0]?.label).toBe(locale === "de-DE" ? "0" : "12 AM");
+    for (const each of written) expect(each).toEqual(first);
+  });
+});

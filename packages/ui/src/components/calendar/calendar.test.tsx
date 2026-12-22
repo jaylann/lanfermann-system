@@ -235,3 +235,29 @@ describe("the part of a range in a month", () => {
     expect(part("2026-10-01", "2026-10-01", "2026-09-01")).toBeUndefined();
   });
 });
+
+describe("a calendar while the reader's zone changes under an open page", () => {
+  const machine = process.env.TZ;
+  afterEach(() => {
+    if (machine === undefined) delete process.env.TZ;
+    else process.env.TZ = machine;
+  });
+
+  it("keeps the names of its days and of its month", async () => {
+    process.env.TZ = "America/New_York";
+    // The names are made as the module is read.
+    vi.resetModules();
+    const { Calendar: Opened } = await import("./calendar");
+    for (const zone of ["America/New_York", "Asia/Tokyo"]) {
+      process.env.TZ = zone;
+      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+      const chosen = renderToString(<Opened defaultValue="2026-11-18" />);
+      expect(chosen).toContain("Mittwoch, 18. November 2026, ausgewählt");
+      const shown = renderToString(
+        <Opened readOnly mode="range" value={{ from: "2026-11-18", to: "2026-11-18" }} />,
+      );
+      expect(shown).toContain("Mittwoch, 18. November 2026, im Zeitraum");
+      expect(shown).toContain("November 2026, Vorschau");
+    }
+  });
+});

@@ -1027,6 +1027,10 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
   time (`"2026-11-30"`) is a day of the calendar and stays that day in every time zone; a
   moment is written in the reader's zone unless `timeZone` names one, which a page rendered on
   a server does. A time written without a zone (`"2026-11-30T14:05"`) is a time in that zone.
+- **The spaces of a date are plain**, around the dash of a range and before „AM“, whichever ICU
+  wrote them: Node and the browsers bring different versions of it, and a heading that differs in
+  one space is drawn twice (#531). `dateFormatter` makes them alike, so every part takes its dates
+  from there. A number keeps its own spaces („38 %“): they are typography, and the versions agree.
 - **The server has no clock.** A page rendered ahead of time cannot read the time, and does
   not know the reader's day or zone. What depends on today (`RelativeTime`, the presets of a
   range, the ring of a `Calendar`) is worked out in the browser, unless the page passes the
