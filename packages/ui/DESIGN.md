@@ -2434,6 +2434,19 @@ Every component belongs to one of the four matters, and takes its treatment from
   dock) keeps its place: the week or day it shows, the one a scroll of its own is bound for, or,
   while the reader scrolls, the reader's. Only a scroll by hand, a key or a press is told as
   another day (Claude, 2026-12-22, #477).
+  Which records may move on a calendar is `can.move`, `true`, `false` or a test per record as
+  `delete` is, and where to is `calendarAllows`, which is handed the record. One answer holds for
+  a carry, for Alt and the arrows and for „Verschieben auf …“: a record that may not move offers
+  none of them (its long press opens the menu), and a day or a time that is refused is no landing
+  and cannot be chosen in the sheet, which draws such days as disabled and has the time field name
+  its limit („Wähle eine Uhrzeit ab 10:40.“). A day picked whose kept time is refused there waits
+  in the sheet, unsaved and with „Fertig“ disabled, until it has one, and so does a time typed
+  that is refused: Enter does not close on it. The time a record has is never lost on the way,
+  the next day picked still has it. A date whose every value has a time says so
+  (`timeRequired`): what has a time keeps one, so the sheet has no „Ganztägig“ and no
+  „Entfernen“, wherever it opens, and a week's strip of days alone takes nothing that has one. A
+  record on a day alone is not asked for a time, and moves from day to day (Claude, 2026-12-22,
+  #478).
   A page names the title by its own word where „Titel“ says too little (`titleLabel`: „Kanal“,
   „Website“), and what stands where there is none (`untitledLabel`: „Ohne Namen“): in the
   header, the sort, the edge's name, the field that renames it, the details, the dock and all

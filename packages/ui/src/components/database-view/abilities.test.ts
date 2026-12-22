@@ -43,6 +43,15 @@ describe("may", () => {
   });
 });
 
+describe("may move", () => {
+  it("is every record's unless the page says, or asks per record", () => {
+    expect(may(resolveAbilities(undefined, false), "move", system)).toBe(true);
+    const can = resolveAbilities({ move: notSystem }, false);
+    expect(may(can, "move", own)).toBe(true);
+    expect(may(can, "move", system)).toBe(false);
+  });
+});
+
 describe("mayCreate", () => {
   it("answers a plain ability for every group and for none", () => {
     expect(mayCreate(allAbilities, null)).toBe(true);

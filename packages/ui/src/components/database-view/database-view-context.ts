@@ -222,8 +222,8 @@ export type DatabaseViewState = {
   look: DatabaseViewLook;
   loading: boolean;
   /**
-   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`
-   * and `delete` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`);
+   * What people may do beside changing values, every ability spelled out. `rename`, `duplicate`,
+   * `delete` and `move` may be a test per record: read them through `may` and `takenBy` (`abilities.ts`);
    * `create` may be one per group: read it through `mayCreate`.
    */
   can: Required<DatabaseViewAbilities>;
@@ -243,6 +243,7 @@ export const allAbilities: Required<DatabaseViewAbilities> = {
   rename: true,
   duplicate: true,
   delete: true,
+  move: true,
   reorder: true,
   views: true,
 };

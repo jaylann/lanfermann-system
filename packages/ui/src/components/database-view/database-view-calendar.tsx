@@ -16,9 +16,10 @@ import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { mayCreate } from "./abilities";
+import { may, mayCreate } from "./abilities";
 import { entryCut, EntryFace } from "./calendar/calendar-entry";
 import { CalendarMonth, monthKeys, monthRows } from "./calendar/calendar-month";
+import { hasTimeAsked, holdsTime } from "./calendar/calendar-rules";
 import {
   type CalendarLanding,
   type CalendarScope,
@@ -69,9 +70,17 @@ export type DatabaseViewCalendarProps = {
   /**
    * Whether a record may be made at, or moved to, a day (`"2026-12-21"`) or a moment
    * (`"2026-12-21T09:30"`): `false` for the past, where nothing is planned behind today. Every
-   * day and moment unless given.
+   * day and moment unless given. Where one is moved it is handed that record, whether it is
+   * carried, moved with the keys or given a date from „Verschieben auf …“, whose sheet offers
+   * only the days and times that are allowed; for a new one there is none. Whether a record may
+   * move at all is `can.move` on the `DatabaseView`.
+   *
+   * Keep it quick and pure: the sheet asks it for each day it draws, and for a day that refuses
+   * the record's time up to about 100 times, a quarter hour apart, to find the times it does
+   * take. A stretch of less than 15 minutes between two quarter hours is not found: such a day
+   * is drawn as one that cannot be chosen.
    */
-  allows?: (at: string) => boolean;
+  allows?: (at: string, item?: DatabaseItem) => boolean;
 };
 
 const everywhere = () => true;
@@ -123,7 +132,7 @@ function Calendar({
   calendar: NonNullable<ReturnType<typeof useCalendar>>;
   className?: string;
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
-  allows: (at: string) => boolean;
+  allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
 }) {
   const state = useDatabaseView(PART);
   const {
@@ -200,6 +209,16 @@ function Calendar({
   );
 
   const creates = mayCreate(can, null) && !property.readOnly;
+  const moves = useCallback(
+    (item: DatabaseItem) => calendar.moves && may(can, "move", item),
+    [calendar.moves, can],
+  );
+  const movesTo = useCallback(
+    (item: DatabaseItem, at: string) =>
+      moves(item) && hasTimeAsked(property, at, item.values[property.id]) && allows(at, item),
+    [moves, property, allows],
+  );
+  const takes = useCallback((at: string) => allows(at), [allows]);
   const startDraft = useCallback(
     (at: string) => startNew({ section: CALENDAR_SECTION, index: 0, at }),
     [startNew],
@@ -233,7 +252,7 @@ function Calendar({
       const day = addDays(entry.day, byDays);
       const time = at === null ? null : timeOfMinutes(at);
       const next = valueOf(day, time);
-      if (!calendar.moves || (byDays === 0 && byMinutes === 0) || stays || !allows(next)) {
+      if ((byDays === 0 && byMinutes === 0) || stays || !movesTo(entry.item, next)) {
         announce(words.atEdge);
         return;
       }
@@ -263,10 +282,12 @@ function Calendar({
           : words.calendar.movedToAt(title, name, clockTime(time, tag)),
       );
     },
-    [allows, announce, calendar, commit, date, property.id, sight, tag, words],
+    [movesTo, announce, calendar, commit, date, property.id, sight, tag, words],
   );
 
   const [dating, setDating] = useState<string | null>(null);
+  // A sheet that closes because its record may no longer move does not come back once it may.
+  if (dating !== null && !items.some((one) => one.id === dating && moves(one))) setDating(null);
   // How far the hours are scrolled, kept across spans: a day opened from a week stands at the
   // hour the week stood at.
   const hoursScrollRef = useRef<number | null>(null);
@@ -274,26 +295,34 @@ function Calendar({
   // The value a carried entry takes where it lands: a quarter hour's time in a column of hours
   // (the day alone where the property holds no times), the day alone in the strip above them,
   // and in a month the day with the time it had.
-  const clocked = property.type === "date" && property.time === true;
+  const clocked = holdsTime(property);
   const valueAt = (item: DatabaseItem, target: CalendarLanding): string => {
     if (target.row !== null) return valueOf(target.day, clocked ? timeOfRow(target.row) : null);
     return target.strip ? target.day : onDay(item.values[property.id], target.day);
   };
   const drag = useCalendarDrag({
     root,
-    enabled: calendar.moves,
+    lifts: (id) => {
+      const item = items.find((one) => one.id === id);
+      return item !== undefined && moves(item);
+    },
     tilt: look.tilt,
     landing: look.landing,
     looks: { "data-chips": look.chips },
     takes: (id, target) => {
       const item = items.find((one) => one.id === id);
-      return item !== undefined && allows(valueAt(item, target));
+      return item !== undefined && movesTo(item, valueAt(item, target));
     },
     onDrop: (id, target) => {
       const item = items.find((one) => one.id === id);
       if (!item) return false;
       const next = valueAt(item, target);
       if (next === item.values[property.id]) return false;
+      // The rules may have changed since the entry came over this day.
+      if (!movesTo(item, next)) {
+        announce(words.cancelled(item.title || words.untitled));
+        return false;
+      }
       commit({ type: "update", ids: [id], patch: { values: { [property.id]: next } } });
       const moment = momentOf(next);
       const title = item.title || words.untitled;
@@ -320,7 +349,10 @@ function Calendar({
       selection,
       mark,
       renderEntry,
-      takes: allows,
+      takes,
+      moves,
+      movesTo,
+      limited: allows !== everywhere,
       creates,
       startDraft,
       moveByKey,
@@ -338,6 +370,9 @@ function Calendar({
       selection,
       mark,
       renderEntry,
+      takes,
+      moves,
+      movesTo,
       allows,
       creates,
       startDraft,
@@ -407,7 +442,7 @@ function Calendar({
         data-narrow={narrow ? "" : undefined}
         data-choosing={selected.size > 0 ? "" : undefined}
         aria-label={label}
-        aria-description={calendar.moves ? words.moveHint : undefined}
+        aria-description={calendar.moves && can.move !== false ? words.moveHint : undefined}
         {...selection.containerProps}
         onKeyDown={onKeyDown}
         className={cn(

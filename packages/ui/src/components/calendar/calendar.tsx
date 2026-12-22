@@ -62,6 +62,11 @@ export type CalendarProps = CalendarCommon &
         /** The day chosen at first (uncontrolled). */
         defaultValue?: string;
         onValueChange?: (value: string) => void;
+        /**
+         * Whether a day can be chosen, where `min` and `max` do not say it (weekdays only, days
+         * that are taken). Every day unless given. It is asked for each day drawn.
+         */
+        allows?: (day: string) => boolean;
       }
     | {
         /** A first and a last day. */
@@ -280,6 +285,7 @@ const MONDAY = 1 as const;
 function useCalendarProps(
   { min, max, className, readOnly = false, months = 1 }: CalendarCommon,
   chosen?: Date,
+  allows?: (day: string) => boolean,
 ) {
   const { locale } = useLocale();
   const outside = months === 1;
@@ -288,6 +294,7 @@ function useCalendarProps(
   const disabled: Matcher[] = [
     ...(first ? [{ before: first }] : []),
     ...(last ? [{ after: last }] : []),
+    ...(allows ? [(date: Date) => !allows(toIsoDate(date))] : []),
   ];
   // From the context, not the prop: it also holds the day the browser reports.
   const now = parseIsoDate(useContext(Today));
@@ -424,11 +431,12 @@ function SingleCalendar({
   value,
   defaultValue,
   onValueChange,
+  allows,
   ...common
 }: Extract<CalendarProps, { mode?: "single" }>) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const selected = parseIsoDate(value ?? inner);
-  const { start, drawn, props } = useCalendarProps(common, selected);
+  const { start, drawn, props } = useCalendarProps(common, selected, allows);
   return (
     <Chosen value={selected && { from: selected, to: selected }}>
       <Drawn value={drawn}>
