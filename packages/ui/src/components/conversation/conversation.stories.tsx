@@ -412,6 +412,69 @@ export const KeepsToFoot: Story = {
   },
 };
 
+/** One finished answer, with nothing below its row of keys, that grows by 400px at a press. */
+function GrowingOnTouch() {
+  const [grown, setGrown] = useState(false);
+  return (
+    <div data-pointer="coarse" className="flex flex-col gap-4">
+      <Button size="sm" className="self-start" onClick={() => setGrown(true)}>
+        Antwort wächst
+      </Button>
+      <Frame>
+        <Conversation className="flex-1">
+          <ConversationContent className="px-1">
+            <Message from="assistant">
+              <MessageContent>
+                <p>{PARAGRAPH}</p>
+              </MessageContent>
+              <Actions />
+            </Message>
+            {grown && <div className="h-[400px] shrink-0" />}
+          </ConversationContent>
+          <ConversationLatest />
+        </Conversation>
+      </Frame>
+    </div>
+  );
+}
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: where the answer just
+ * fits, only the targets of its last row of keys reach past the end. The conversation is at its
+ * foot then, without the key, and follows the answer as it grows.
+ */
+export const TouchFollows: Story = {
+  render: () => <GrowingOnTouch />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const region = canvas.getByRole("region", { name: "Unterhaltung" });
+    const content = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-content"]')!;
+    const latest = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-latest"]')!;
+
+    await step("just as high as its answer, it is at its foot and fades nothing", async () => {
+      region.style.flex = "none";
+      region.style.height = `${content.offsetHeight}px`;
+      await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(region.clientHeight + 1));
+      // Longer than the sizes have to rest before the box is measured without its targets.
+      await new Promise((done) => setTimeout(done, 300));
+      await expect(region).not.toHaveAttribute("data-overflow");
+      await expect(latest).not.toHaveAttribute("data-shown");
+    });
+
+    await step("the answer grows, and the view follows it to the foot", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Antwort wächst" }));
+      await waitFor(() => expect(region.scrollHeight).toBeGreaterThan(region.clientHeight + 300));
+      await waitFor(
+        () =>
+          expect(region.scrollTop + region.clientHeight).toBeGreaterThanOrEqual(
+            region.scrollHeight - 1,
+          ),
+        { timeout: 3000 },
+      );
+      await expect(latest).not.toHaveAttribute("data-shown");
+    });
+  },
+};
+
 /** Two answers with the same words, each finished at a press. */
 function TwiceTheSame() {
   const [finished, setFinished] = useState(0);

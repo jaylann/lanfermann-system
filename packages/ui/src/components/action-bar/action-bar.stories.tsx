@@ -253,6 +253,15 @@ export const TouchKeys: Story = {
       return expect(keyAt(box.left + box.width / 2, box.top + box.height / 2)).toBe(send);
     });
 
+    await step(
+      "The last key's target reaches past the row, which fits and fades nothing",
+      async () => {
+        const row = remove.closest<HTMLElement>('[data-slot="action-bar-actions"]')!;
+        await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth + 1);
+        await waitFor(() => expect(row).not.toHaveAttribute("data-overflow"));
+      },
+    );
+
     await step("A press anywhere on a key's face is that key's", async () => {
       const misses: string[] = [];
       for (const key of keys) {
