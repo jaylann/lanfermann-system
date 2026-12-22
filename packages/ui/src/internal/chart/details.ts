@@ -120,10 +120,23 @@ export function sayDetails(lines: readonly ReadoutDetail[]): string {
     .join(", ");
 }
 
+/**
+ * What the keys say of a point, part by part. One that ends in an abbreviation („2,9 Sek.“) has its
+ * full stop already.
+ */
+export function sayParts(parts: readonly (string | undefined)[]): string {
+  return parts
+    .filter((part) => part)
+    .reduce<string>(
+      (said, part) => (said ? `${said}${said.endsWith(".") ? "" : "."} ${part}` : part!),
+      "",
+    );
+}
+
 /** How many of the longest texts size a column: letters differ in width, so one is not enough. */
 const LONGEST = 12;
 
-const longest = (texts: readonly (string | undefined)[]): string[] =>
+export const longest = (texts: readonly (string | undefined)[]): string[] =>
   [...new Set(texts.filter((text) => text !== undefined))]
     .sort((a, b) => b.length - a.length)
     .slice(0, LONGEST);
@@ -138,7 +151,7 @@ export const standsAcross = (line: ReadoutDetail): boolean =>
  * which are as wide for each.
  */
 export function widestOf(places: readonly ReadoutContent[]): ReadoutWidest {
-  const rows = places.flatMap((place) => place.rows);
+  const rows = places.flatMap((place) => place.rows ?? []);
   const details = places.flatMap((place) => place.details ?? []);
   const notes = places.flatMap((place) => place.notes ?? []);
   const units = [...rows, ...details].flatMap((line) => line.masked ?? []);

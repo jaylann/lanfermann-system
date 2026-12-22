@@ -23,8 +23,11 @@ export type ReadoutRow = {
    * for a row that is no series (a sum, a remainder): its mark only keeps the column.
    */
   color: string;
-  /** A short line for a line, a swatch for what is filled, an empty square for nothing. */
-  mark: "line" | "swatch" | "empty";
+  /**
+   * A short line for a line, a swatch for what is filled, an empty square for nothing. `none` where
+   * the names alone tell the rows apart (a chart each): then no row has a mark, nor room for one.
+   */
+  mark: "line" | "swatch" | "empty" | "none";
   value: string;
   /**
    * `value` is words in the place of a figure (a moment known without a value): written after
@@ -69,8 +72,9 @@ export type ReadoutNote = {
 
 /** What a readout says of one place: when or what it is, its values, the caller's lines, its marks. */
 export type ReadoutContent = {
-  title: string;
-  rows: readonly ReadoutRow[];
+  title?: string;
+  /** Left out where the values stand elsewhere: it then needs no room for any. */
+  rows?: readonly ReadoutRow[];
   details?: readonly ReadoutDetail[];
   notes?: readonly ReadoutNote[];
 };
@@ -88,9 +92,15 @@ function Body({
 }: ReadoutContent & { widest?: ReadoutWidest }) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
   const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
+  const keyed = rows?.some((row) => row.mark !== "none") ?? false;
+  const alone = !rows && details.length === 0 && notes.length === 0;
   return (
     <div className="px-2.5 pt-1.5 pb-2">
-      <p className={cn("mb-1 text-xs text-fg-muted", words)}>{title}</p>
+      {title !== undefined && (
+        <p className={cn(alone ? "text-fg" : "text-xs text-fg-muted", rows && "mb-1", words)}>
+          {title}
+        </p>
+      )}
       <ul
         className={cn(
           "grid items-center gap-x-2 gap-y-0.5",
@@ -98,23 +108,27 @@ function Body({
             ? // Long words in the place of a figure wrap, and leave the names their room. What the
               // title or a mark needs beyond the columns is left at their end, not between them.
               "grid-cols-[auto_fit-content(min(8rem,35cqw))_var(--readout-names,minmax(0,1fr))] justify-start"
-            : "grid-cols-[auto_auto_1fr]",
+            : keyed
+              ? "grid-cols-[auto_auto_1fr]"
+              : "grid-cols-[auto_1fr]",
         )}
       >
-        {rows.map((row) => (
-          <li key={row.key} className="col-span-3 grid grid-cols-subgrid items-center">
-            <span
-              aria-hidden
-              className={cn(
-                row.mark === "line"
-                  ? "h-0.5 w-3 rounded-full"
-                  : row.mark === "empty"
-                    ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
-                    : "size-2.5 rounded-[3px]",
-                forcedMark(row),
-              )}
-              style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
-            />
+        {rows?.map((row) => (
+          <li key={row.key} className="col-span-full grid grid-cols-subgrid items-center">
+            {row.mark !== "none" && (
+              <span
+                aria-hidden
+                className={cn(
+                  row.mark === "line"
+                    ? "h-0.5 w-3 rounded-full"
+                    : row.mark === "empty"
+                      ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
+                      : "size-2.5 rounded-[3px]",
+                  forcedMark(row),
+                )}
+                style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
+              />
+            )}
             {row.quiet ? (
               // Words about the series, not a figure of it: the name leads, as in a sentence,
               // and the two take the row together, so the words do not widen the figures' column.
@@ -141,7 +155,10 @@ function Body({
       {notes.length > 0 && (
         <ul
           data-slot="chart-readout-notes"
-          className="mt-1.5 flex flex-col gap-0.5 border-t border-hairline pt-1.5"
+          className={cn(
+            "flex flex-col gap-0.5",
+            (title !== undefined || rows) && "mt-1.5 border-t border-hairline pt-1.5",
+          )}
         >
           {notes.map((note) => (
             <li key={note.key} className="flex max-w-60 items-start gap-2">
@@ -165,6 +182,27 @@ function Body({
       )}
     </div>
   );
+}
+
+/**
+ * How large a readout that says only what is marked is without its title: read from its lines, so
+ * that it stays the same with one.
+ */
+export function untitledSize(readout: Element): { width: number; height: number } | undefined {
+  const lines = [
+    ...readout.querySelectorAll<HTMLElement>('[data-slot="chart-readout-notes"] > li'),
+  ];
+  const last = lines.at(-1);
+  if (!last) return undefined;
+  const widths = lines.map((line) => {
+    const words = line.lastElementChild as HTMLElement;
+    return words.offsetLeft + words.offsetWidth - line.offsetLeft;
+  });
+  // The insets are those of `Body`.
+  return {
+    width: Math.max(...widths) + 20,
+    height: last.offsetTop + last.offsetHeight - lines[0]!.offsetTop + 14,
+  };
 }
 
 /**
@@ -221,7 +259,7 @@ export function Readout({
   // Compared while rendering, as React asks for state that follows a prop.
   if (swap !== undefined && swap !== shown.swap) {
     // What was read before the chart was masked is not shown once more on its way out.
-    const hidden = rows.some((row) => row.masked) && !shown.rows.some((row) => row.masked);
+    const hidden = rows?.some((row) => row.masked) && !shown.rows?.some((row) => row.masked);
     setLeaving(hidden ? null : { ...shown, way });
     setShown({ swap, title, rows, details, notes, step: shown.step + 1, way });
   }
@@ -235,6 +273,7 @@ export function Readout({
 
   // The sheet takes the size of what it holds, and eases to a new size once it has stood.
   const room = widest && JSON.stringify(widest);
+  const titled = title !== undefined;
   const sheet = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -248,7 +287,11 @@ export function Readout({
       onFit?.(content.offsetWidth);
     };
     fit();
-    const frame = requestAnimationFrame(() => (outer.dataset.sized = ""));
+    const frame = requestAnimationFrame(() => {
+      // Read once more, so that it eases from this size and not from one that was never painted.
+      void outer.offsetWidth;
+      outer.dataset.sized = "";
+    });
     const watch = new ResizeObserver((entries) => {
       if (room && entries.some((entry) => entry.target !== content)) fitNames(content);
       fit();
@@ -259,7 +302,8 @@ export function Readout({
       cancelAnimationFrame(frame);
       watch.disconnect();
     };
-  }, [onFit, plot, room]);
+    // A title that joins before the first paint is there at once, not eased in.
+  }, [onFit, plot, room, titled]);
 
   return (
     <div className={className} style={style}>
@@ -272,7 +316,8 @@ export function Readout({
         <div
           ref={inner}
           className={cn(
-            "relative w-max min-w-36",
+            "relative w-max",
+            rows && "min-w-36",
             widest && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
           )}
         >

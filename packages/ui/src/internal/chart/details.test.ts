@@ -5,6 +5,7 @@ import {
   foldDetails,
   MOST_DETAILS,
   sayDetails,
+  sayParts,
   widestOf,
   writeDetails,
 } from "./details";
@@ -86,6 +87,18 @@ describe("sayDetails", () => {
     );
     expect(sayDetails(lines)).toBe("Nicht zugestellt 3, Versand pausiert");
     expect(sayDetails([])).toBe("");
+  });
+});
+
+describe("sayParts", () => {
+  it("sets the parts apart by one full stop, also after an abbreviation", () => {
+    expect(sayParts(["Do., 3. Dez.: Ladezeit 2,9 Sek.", "Ereignisse: Umzug"])).toBe(
+      "Do., 3. Dez.: Ladezeit 2,9 Sek. Ereignisse: Umzug",
+    );
+    expect(sayParts(["Do., 3. Dez.: Klicks 34", "", undefined, "Ereignisse: Umzug"])).toBe(
+      "Do., 3. Dez.: Klicks 34. Ereignisse: Umzug",
+    );
+    expect(sayParts(["Do., 3. Dez.: Klicks 34"])).toBe("Do., 3. Dez.: Klicks 34");
   });
 });
 
