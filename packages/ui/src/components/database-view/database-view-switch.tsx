@@ -741,6 +741,8 @@ function useShownForm(box: RefObject<HTMLElement | null>): Form | null {
       // Put away with the page around it (a tab's kept panel), it has no width to be judged by: it
       // stays as it is until it is shown.
       if (element.checkVisibility?.() === false) return;
+      // Drawn for paper, the rules that tell what fits are off: the form that stands is printed.
+      if (window.matchMedia("print").matches) return;
       setForm(told() ?? measured());
     };
     const observer = new ResizeObserver(check);
