@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { LocaleProvider } from "@/locale/locale";
+
 import { flowRows, joinCuts, rateOptions } from "./flow";
 import { Funnel, type FunnelStep } from "./funnel";
-import { FunnelDoors } from "./funnel-doors";
+import { FunnelDoors, type FunnelDoorsWords } from "./funnel-doors";
 
 const fills = (html: string) => [...html.matchAll(/--fill:([^;"]+)/g)].map((match) => match[1]);
 
@@ -119,11 +121,11 @@ const site: FunnelStep[] = [
 ];
 
 describe("a step without a rate into it", () => {
-  it("opens a stretch: no faint bar, no rate, a full bar the next steps are measured on", () => {
+  it("opens a stretch: no bar and no rate, the base the next steps are measured on", () => {
     expect(flowRows(site, "previous")).toEqual([
       { fraction: 1, before: null, kept: null, opens: true },
       { fraction: 0.05, before: 1, kept: 0.05, opens: false },
-      { fraction: 1, before: null, kept: null, opens: true },
+      { fraction: null, before: null, kept: null, opens: true },
       { fraction: 0.2, before: 1, kept: 0.2, opens: false },
     ]);
   });
@@ -133,10 +135,11 @@ describe("a step without a rate into it", () => {
     expect(rows.map((row) => row.kept)).toEqual([null, 0.05, null, 0.2, 0.05]);
   });
 
-  it("draws no bar of the step before, and says why it has no rate", () => {
+  it("draws no bar, which would read as the size of its count, and says why it has no rate", () => {
     const html = renderToStaticMarkup(<Funnel aria-label="Website" locale="de-DE" data={site} />);
-    // Impressionen; Klicks over them; Besuche alone; Klicks zum Store over Besuche.
-    expect(fills(html)).toEqual(["1", "1", "0.05", "1", "1", "0.2"]);
+    // Impressionen; Klicks over them; none for Besuche; Klicks zum Store over Besuche.
+    expect(fills(html)).toEqual(["1", "1", "0.05", "1", "0.2"]);
+    expect(html.match(/funnel-step-bar/g)).toHaveLength(3);
     const text = readable(html);
     expect(text).toContain("Besuche3.000–kein Anteil vom Schritt davor");
     expect(text).toContain("Klicks zum Store60020 % vom Schritt davor");
@@ -148,6 +151,297 @@ describe("a step without a rate into it", () => {
     );
     expect(readable(html)).toContain("auch von anderswo");
     expect(html).not.toContain("kein Anteil");
+  });
+});
+
+describe("a step whose rate is not the one count against the other", () => {
+  const letters: FunnelStep[] = [
+    { name: "Versendet", value: 2_000 },
+    { name: "Geöffnet", value: 1_000 },
+    { name: "Angeklickt", value: 50, rate: null },
+    { name: "Gebucht", value: 40, rate: 0.25 },
+    { name: "Bezahlt", value: 20 },
+  ];
+
+  it("has no bar where its rate is not known, and one as long as a rate handed in", () => {
+    expect(flowRows(letters, "previous")).toEqual([
+      { fraction: 1, before: null, kept: null, opens: true },
+      { fraction: 0.5, before: 1, kept: 0.5, opens: false },
+      { fraction: null, before: null, kept: null, opens: true },
+      { fraction: 0.25, before: 1, kept: 0.25, opens: false },
+      // Half of the step before, so its bar ends at half of that one's.
+      { fraction: 0.125, before: 0.25, kept: 0.5, opens: false },
+    ]);
+  });
+
+  it("goes on from the bar before inside a stretch, so the gap is the rate written", () => {
+    const [, , given] = flowRows(
+      [{ value: 1_000 }, { value: 500 }, { value: 400, rate: 0.1 }],
+      "previous",
+    );
+    expect(given).toEqual({ fraction: 0.05, before: 0.5, kept: 0.1, opens: false });
+  });
+
+  it("is a share of the first step where rates are", () => {
+    const rows = flowRows(
+      [{ value: 1_000 }, { value: 500 }, { value: 400, rate: 0.1 }, { value: 50 }],
+      "first",
+    );
+    expect(rows.map((row) => row.kept)).toEqual([null, 0.5, 0.1, 0.05]);
+    expect(rows.map((row) => row.fraction)).toEqual([1, 0.5, 0.1, 0.05]);
+  });
+
+  it("fills its track and no more over one, and is empty at nought", () => {
+    const rows = flowRows(
+      [{ value: 10 }, { value: 15, rate: 1.5 }, { value: 3, rate: 0 }, { value: 2 }],
+      "previous",
+    );
+    expect(rows.map((row) => row.fraction)).toEqual([1, 1, 0, 2 / 3]);
+    expect(rows.map((row) => row.kept)).toEqual([null, 1.5, 0, 2 / 3]);
+  });
+
+  it("starts the scale anew where the step before has no length, so no share lacks its bar", () => {
+    // Nought on eleven days, forty in the month: half of the forty is a bar by half.
+    const afterRate = flowRows(
+      [{ value: 1_000 }, { value: 40, rate: 0 }, { value: 20 }, { value: 5 }],
+      "previous",
+    );
+    expect(afterRate.slice(1)).toEqual([
+      { fraction: 0, before: 1, kept: 0, opens: false },
+      { fraction: 0.5, before: 1, kept: 0.5, opens: false },
+      { fraction: 0.125, before: 0.5, kept: 0.25, opens: false },
+    ]);
+    // None counted, and a share all the same, handed in.
+    const afterCount = flowRows(
+      [{ value: 1_000 }, { value: 0 }, { value: 5, rate: 0.5 }, { value: 1 }],
+      "previous",
+    );
+    expect(afterCount.map((row) => row.fraction)).toEqual([1, 0, 0.5, 0.1]);
+    expect(afterCount[2]).toEqual({ fraction: 0.5, before: 1, kept: 0.5, opens: false });
+    // A flow that opens at nought, as soon as a step has a share.
+    const fromNought = flowRows([{ value: 0 }, { value: 5 }, { value: 3 }], "previous");
+    expect(fromNought.map((row) => row.fraction)).toEqual([0, 0, 0.6]);
+    expect(fromNought.map((row) => row.kept)).toEqual([null, null, 0.6]);
+    // Of the first step every bar is its rate, also after nought.
+    const first = flowRows([{ value: 1_000 }, { value: 40, rate: 0 }, { value: 20 }], "first");
+    expect(first.map((row) => row.fraction)).toEqual([1, 0, 0.02]);
+  });
+
+  it("takes a rate that is no number for one that is not known", () => {
+    const [, step] = flowRows([{ value: 10 }, { value: 5, rate: Number.NaN }], "previous");
+    expect(step).toEqual({ fraction: null, before: null, kept: null, opens: true });
+  });
+
+  it("has none in the first step, whatever it is given", () => {
+    expect(flowRows([{ value: 10, rate: 0.5 }], "previous")).toEqual([
+      { fraction: 1, before: null, kept: null, opens: true },
+    ]);
+    const html = renderToStaticMarkup(
+      <Funnel aria-label="Rundbrief" data={[{ name: "Versendet", value: 10, rate: null }]} />,
+    );
+    expect(html).toContain("funnel-step-bar");
+    expect(readable(html)).not.toContain("Anteil");
+  });
+
+  it("says a rate that is not known in its own words, not those of a new count", () => {
+    const html = renderToStaticMarkup(
+      <Funnel aria-label="Rundbrief" locale="de-DE" data={letters} />,
+    );
+    expect(readable(html)).toContain("Angeklickt50–Anteil nicht bekannt");
+    expect(readable(html)).toContain("Gebucht4025 % vom Schritt davor");
+    expect(readable(html)).not.toContain("kein Anteil vom Schritt davor");
+    const english = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <Funnel aria-label="Newsletter" data={letters} />
+      </LocaleProvider>,
+    );
+    expect(readable(english)).toContain("share not known");
+  });
+
+  it("takes the funnel's own words for each of the two dashes", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Rundbrief"
+        data={[
+          { name: "Versendet", value: 10 },
+          { name: "Angeklickt", value: 4, rate: null },
+          { name: "Besuche", value: 8, rate: false },
+        ]}
+        words={{ unknownRate: "ohne Messung", noRate: "auch von anderswo" }}
+      />,
+    );
+    expect(readable(html)).toContain("Angeklickt4–ohne Messung");
+    expect(readable(html)).toContain("Besuche8–auch von anderswo");
+  });
+});
+
+describe("the remark under a step", () => {
+  const remark = "Gezählt an elf von 28 Tagen";
+
+  it("stands under the bar, after the mark, on a line of its own", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Angebote"
+        data={[
+          { name: "Erstellt", value: 10 },
+          { name: "Gesendet", value: 8, remark },
+        ]}
+        mark={{ step: "Gesendet" }}
+      />,
+    );
+    const [, words = ""] = html.split('data-slot="funnel-step-words"');
+    expect(words).toMatch(/^ class="[^"]*flex-col/);
+    expect(html.indexOf("funnel-step-bar")).toBeLessThan(html.indexOf("funnel-step-words"));
+    expect(readable(words)).toMatch(new RegExp(`Schwächster Schritt${remark}$`));
+  });
+
+  it("stands in the bar's place where the step has none", () => {
+    const row = (rate?: null) =>
+      renderToStaticMarkup(
+        <Funnel
+          aria-label="Angebote"
+          data={[
+            { name: "Erstellt", value: 10 },
+            { name: "Gesendet", value: 8, rate, remark },
+          ]}
+        />,
+      ).split('data-slot="funnel-step"')[2] ?? "";
+    expect(row()).toContain("funnel-step-bar");
+    expect(row(null)).not.toContain("funnel-step-bar");
+    expect(readable(row(null))).toContain(remark);
+  });
+
+  it("leaves nothing behind where there is nothing to say", () => {
+    const html = renderToStaticMarkup(
+      <Funnel aria-label="Angebote" data={[{ name: "Erstellt", value: 10, remark: false }]} />,
+    );
+    expect(html).not.toContain("funnel-step-words");
+  });
+});
+
+describe("the change of a rate", () => {
+  const data: FunnelStep[] = [
+    { name: "Aufrufe", value: 100, detail: "je 0,06 €", change: <span>−2 %</span> },
+    {
+      name: "Downloads",
+      value: 40,
+      detail: "je 0,41 €",
+      change: <span>−18 %</span>,
+      rateChange: <span>−4 Pkt.</span>,
+    },
+  ];
+
+  it("is read after the rate, and the count's change after the count", () => {
+    const html = renderToStaticMarkup(<Funnel aria-label="Store" locale="de-DE" data={data} />);
+    expect(readable(html)).toContain("Downloads40−18 %40 % vom Schritt davor−4 Pkt.je 0,41 €");
+    expect(html).toContain("grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]");
+  });
+
+  it("changes nothing for a funnel without one", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Store"
+        locale="de-DE"
+        data={data.map(({ rateChange: _, ...step }) => step)}
+      />,
+    );
+    expect(readable(html)).toContain("Downloads4040 % vom Schritt davorje 0,41 €−18 %");
+    expect(html).toContain("grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]");
+  });
+
+  it("moves the changes in every flow of a figure, also in the doors without one", () => {
+    const html = renderToStaticMarkup(
+      <FunnelDoors
+        aria-label="Trichter"
+        layout="columns"
+        doors={[
+          { name: "Website", data: [{ name: "Besuche", value: 100, change: <span>+3 %</span> }] },
+          { name: "App Store", data },
+        ]}
+        data={[{ name: "Downloads", value: 140 }]}
+      />,
+    );
+    const lists = html.match(/<ol[^>]*data-slot="funnel"[^>]*>/g) ?? [];
+    expect(lists).toHaveLength(3);
+    for (const list of lists) {
+      expect(list).toContain("grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]");
+    }
+  });
+});
+
+describe("what stands beside a step's figures", () => {
+  const rates = "grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]";
+
+  it("has a rate's change only where there is a rate", () => {
+    const said = (steps: FunnelStep[]) =>
+      renderToStaticMarkup(<Funnel aria-label="Store" locale="de-DE" data={steps} />);
+    const points = <span>+1 Pkt.</span>;
+    // The first step, one that is no share, one nobody knows, one after nought.
+    const none = said([
+      { name: "Aufrufe", value: 100, rateChange: points },
+      { name: "Besuche", value: 80, rate: false, rateChange: points },
+      { name: "Klicks", value: 0, rate: null, rateChange: points },
+      { name: "Downloads", value: 4, rateChange: points },
+    ]);
+    expect(none).not.toContain("Pkt.");
+    // Nor does it change where the others stand.
+    expect(none).not.toContain(rates);
+    const one = said([
+      { name: "Aufrufe", value: 100, rateChange: points },
+      { name: "Downloads", value: 40, rateChange: points },
+    ]);
+    expect(one.match(/Pkt\./g)).toHaveLength(1);
+    expect(one).toContain(rates);
+  });
+
+  it("leaves no room for a detail or a change that is not there", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Store"
+        data={[
+          { name: "Aufrufe", value: 100, detail: null, change: false },
+          { name: "Downloads", value: 40, detail: "", change: undefined },
+        ]}
+      />,
+    );
+    expect(html).not.toContain("funnel-step-detail");
+    expect(html).not.toContain("funnel-step-change");
+    expect(html).toContain("grid-cols-[minmax(0,1fr)_auto_auto]");
+  });
+});
+
+describe("the name of a step", () => {
+  it("keeps room for a finger where it is a link and no bar parts it from the next", () => {
+    const rows = renderToStaticMarkup(
+      <Funnel
+        aria-label="Website"
+        data={[
+          { name: "Klicks", value: 10, href: "#klicks" },
+          { name: "Besuche", value: 14, rate: false, href: "#besuche" },
+          { name: "Anrufe", value: 9, rate: false },
+        ]}
+      />,
+    ).split('data-slot="funnel-step"');
+    const row = (at: number) => rows[at]?.split(">")[0] ?? "";
+    expect(row(1)).not.toContain("min-h-");
+    expect(row(2)).toContain("pointer-coarse:min-h-7.5");
+    expect(row(3)).not.toContain("min-h-");
+  });
+
+  it("wraps where it is long, as plain text and as a link", () => {
+    const html = renderToStaticMarkup(
+      <Funnel
+        aria-label="Website"
+        data={[
+          { name: "Aufrufe der Preisseite", value: 10 },
+          { name: "Klicks auf die Preisseite", value: 4, href: "#preise" },
+        ]}
+      />,
+    );
+    const [, plain = "", link = ""] = html.split('data-slot="funnel-step-name"');
+    expect(plain.split(">")[0]).not.toContain("truncate");
+    expect(plain.split(">")[0]).toContain("wrap-break-word");
+    expect(link).toMatch(/<a [^>]*whitespace-normal/);
   });
 });
 
@@ -301,6 +595,82 @@ describe("the doors of a funnel", () => {
       expect(readable(html)).toContain("Käufe1006,3 %");
     },
   );
+
+  it("name the part none of them brought, where it has a name and there is any", () => {
+    const origin = (total: number, rest?: string) => {
+      const html = renderToStaticMarkup(
+        <FunnelDoors
+          aria-label="NeatPass"
+          locale="de-DE"
+          doors={doors}
+          data={[{ name: "Downloads", value: total }]}
+          words={{ rest }}
+        />,
+      );
+      return readable(html.split('data-slot="funnel-step-origin"')[1] ?? "");
+    };
+    expect(origin(2_000, "Sonstige")).toContain(
+      "davon 400 Website, · 1.200 App Store, · 400 Sonstige",
+    );
+    expect(origin(2_000)).toMatch(/1\.200 App Store$/);
+    expect(origin(1_600, "Sonstige")).not.toContain("Sonstige");
+  });
+
+  it("leave out one that does not join: no part of the split, and said after its name", () => {
+    const page = (words?: FunnelDoorsWords, locale?: "en") => (
+      <LocaleProvider locale={locale ?? "de"}>
+        <FunnelDoors
+          aria-label="NeatPass"
+          doors={[
+            ...doors,
+            { name: "Newsletter", joins: false, data: [{ name: "Klicks", value: 90 }] },
+          ]}
+          data={joined}
+          words={words}
+        />
+      </LocaleProvider>
+    );
+    const html = renderToStaticMarkup(page());
+    expect(readable(html)).toContain("davon 400 Website, · 1.200 App StoreKäufe");
+    expect(readable(html)).toContain("Eingang: Newsletter (nicht in Gemeinsam gezählt)");
+    expect(html.match(/nicht in/g)).toHaveLength(1);
+    expect(readable(renderToStaticMarkup(page({ joined: "Aufnahme" })))).toContain(
+      "nicht in Aufnahme gezählt",
+    );
+    expect(readable(renderToStaticMarkup(page({ notJoined: "führt nur zum Blog" })))).toContain(
+      "Newsletter (führt nur zum Blog)",
+    );
+    expect(readable(renderToStaticMarkup(page(undefined, "en")))).toContain(
+      "Newsletter (not counted in Combined)",
+    );
+  });
+
+  it("have headings for names at the level they are given, and none without", () => {
+    const names = (level?: 2 | 3 | 4) =>
+      renderToStaticMarkup(
+        <FunnelDoors aria-label="NeatPass" doors={doors} data={joined} level={level} />,
+      ).match(/<(\w+) id="[^"]+" data-slot="funnel-doors-name"/g);
+    expect(names()?.every((name) => name.startsWith("<p "))).toBe(true);
+    expect(names(3)).toHaveLength(3);
+    expect(names(3)?.every((name) => name.startsWith("<h3 "))).toBe(true);
+  });
+
+  it("keep the names of two doors 24px in where it is narrow, and make room for a third", () => {
+    const gutter = (count: number) =>
+      renderToStaticMarkup(
+        <FunnelDoors
+          aria-label="NeatPass"
+          doors={Array.from({ length: count }, (_, at) => ({
+            name: `Eingang ${at}`,
+            data: [{ name: "Downloads", value: 10 }],
+          }))}
+          data={joined}
+        />,
+      ).match(/--gutter-narrow:([^;"]+)/)?.[1];
+    expect(gutter(1)).toBe("1.5rem");
+    expect(gutter(2)).toBe("1.5rem");
+    expect(gutter(3)).toBe("26px");
+  });
 
   it("mark a step in the door it names, and none of the same key elsewhere", () => {
     const html = renderToStaticMarkup(
