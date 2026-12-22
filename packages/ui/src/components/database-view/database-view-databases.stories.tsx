@@ -851,3 +851,36 @@ export const Printed: Story = {
     await expect(next.top).toBeGreaterThanOrEqual(groups?.bottom ?? Infinity);
   },
 };
+
+/**
+ * A browser that draws the page for paper while its scripts run (a print preview, a browser's
+ * print emulation): the form that stands is kept, since the rules for paper tell of no room.
+ */
+export const PrintedAwake: Story = {
+  ...inWindow(1440),
+  render: () => (
+    <div data-testid="box" style={{ width: 800 }}>
+      <Agents />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const box = canvas.getByTestId("box");
+    await waitFor(() => expect(formsIn(box)).toEqual(["menu"]));
+    const rules = [...document.styleSheets].flatMap((sheet) => printRules(sheet.cssRules));
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => matchMedia(query === "print" ? "all" : query);
+    for (const rule of rules) rule.media.mediaText = "all";
+    box.style.width = "790px";
+    // Two frames: the box's new width is heard after the first, and its answer drawn by the second.
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    await frame();
+    const forms = formsIn(box);
+    for (const rule of rules) rule.media.mediaText = "print";
+    window.matchMedia = matchMedia;
+    await expect(forms).toEqual(["menu"]);
+    // Off the paper it follows the room again.
+    box.style.width = "1440px";
+    await waitFor(() => expect(formsIn(box)).toEqual(["groups"]));
+  },
+};
