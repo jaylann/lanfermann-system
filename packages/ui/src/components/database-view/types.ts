@@ -132,6 +132,15 @@ export type DatabaseDateProperty = PropertyBase & {
    * view's week and day put the record at its hour. A value without a time stays a day.
    */
   time?: boolean;
+  /**
+   * Every value has its time (a post goes out at a minute, never on a day alone). Read only with
+   * `time`. What has a time then keeps one: the date sheet offers no „Ganztägig“ and no
+   * „Entfernen“ and holds a day picked until its time is there, and a calendar carries nothing
+   * with a time into the strip of days alone, nor makes a record there. A time is asked for only
+   * where the record has one now: a new record on a month's day starts with the day alone (give
+   * it its time in `onCreate`), and one on a day alone still moves from day to day.
+   */
+  timeRequired?: boolean;
 };
 
 /** Free text, or an address (`url`), which is shown as a link. */
@@ -334,7 +343,7 @@ export type DatabaseGroupAbility = boolean | ((group: DatabaseGroup | null) => b
  * What people may do with the records beside changing their values, each allowed unless set to
  * `false`: for records that come from elsewhere (bug reports an app sends, orders a shop takes),
  * whose titles are someone else's words and which are made and erased elsewhere. `rename`,
- * `duplicate` and `delete` may also be a test per record (`DatabaseRecordAbility`): a record it
+ * `duplicate`, `delete` and `move` may also be a test per record (`DatabaseRecordAbility`): a record it
  * refuses is not offered the action, and of several chosen records only those it takes are acted
  * on. `create` may be a test per group (`DatabaseGroupAbility`).
  */
@@ -353,6 +362,14 @@ export type DatabaseViewAbilities = {
   duplicate?: DatabaseRecordAbility;
   /** „Löschen“ in a record's menu and in the bar of what is chosen. */
   delete?: DatabaseRecordAbility;
+  /**
+   * Moving a record to another day or time of a calendar: by carrying it, with Alt and the
+   * arrows, from „Verschieben auf …“ in its menu. A record a test refuses (a post that is out)
+   * offers none of the three. Where a record that may move can go is `calendarAllows`. A date
+   * the page writes itself is `readOnly` on its property. Read by a calendar alone: on a board a
+   * card still goes to another column, unless the property is `readOnly`.
+   */
+  move?: DatabaseRecordAbility;
   /**
    * Moving a record to another place in its own group, by hand or with Alt and the arrows. Off,
    * a record moves only into another group, and the records keep the page's order or the view's

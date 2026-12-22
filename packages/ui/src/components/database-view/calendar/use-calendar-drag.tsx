@@ -72,8 +72,8 @@ type Carry = { id: string; width: number; height: number; x: number; y: number; 
 export type UseCalendarDragOptions = {
   /** The calendar's box: presses on its entries lift them. */
   root: RefObject<HTMLElement | null>;
-  /** Whether entries may be carried at all. */
-  enabled: boolean;
+  /** Whether an entry may be carried at all. */
+  lifts: (id: string) => boolean;
   /** A carried entry leans with its speed. */
   tilt: boolean;
   /** How it seats into its place: with a little bounce, or without. */
@@ -106,7 +106,7 @@ const sameTarget = (a: CalendarLanding | null, b: CalendarLanding | null) =>
  */
 export function useCalendarDrag({
   root,
-  enabled,
+  lifts,
   tilt,
   landing,
   looks,
@@ -121,9 +121,9 @@ export function useCalendarDrag({
   const [target, setTarget] = useState<CalendarLanding | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
-  const latest = useRef({ enabled, tilt, landing, takes, onDrop, onCancel });
+  const latest = useRef({ lifts, tilt, landing, takes, onDrop, onCancel });
   useLayoutEffect(() => {
-    latest.current = { enabled, tilt, landing, takes, onDrop, onCancel };
+    latest.current = { lifts, tilt, landing, takes, onDrop, onCancel };
   });
 
   useEffect(() => {
@@ -429,7 +429,7 @@ export function useCalendarDrag({
     }
 
     const onDown = (event: PointerEvent) => {
-      if (!event.isPrimary || !latest.current.enabled) return;
+      if (!event.isPrimary) return;
       // A new press finishes a landing at once.
       if (session.current?.phase === "landing") finish();
       if (session.current) return;
@@ -438,12 +438,14 @@ export function useCalendarDrag({
       if (!(from instanceof Element) || from.closest(NO_DRAG)) return;
       const card = from.closest<HTMLElement>(ENTRY);
       if (!card || !box.contains(card)) return;
+      const id = card.dataset.calendarEntry ?? "";
+      if (!latest.current.lifts(id)) return;
       const now = performance.now();
       const s: Session = {
         phase: "pressed",
         pointerId: event.pointerId,
         type: event.pointerType,
-        id: card.dataset.calendarEntry ?? "",
+        id,
         card,
         startX: event.clientX,
         startY: event.clientY,
@@ -549,10 +551,15 @@ export function useCalendarDrag({
      * not run a long press of its own.
      */
     takesTouch: (event: ReactTouchEvent): boolean => {
-      if (!latest.current.enabled || event.touches.length !== 1) return false;
+      if (event.touches.length !== 1) return false;
       const from = event.target;
       if (!(from instanceof Element) || from.closest(NO_DRAG)) return false;
-      return from.closest(ENTRY) === event.currentTarget;
+      const card = from.closest<HTMLElement>(ENTRY);
+      return (
+        card !== null &&
+        card === event.currentTarget &&
+        latest.current.lifts(card.dataset.calendarEntry ?? "")
+      );
     },
   };
 }

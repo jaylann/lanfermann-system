@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fireEvent, waitFor } from "storybook/test";
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 
 import {
   Dialog,
@@ -13,7 +13,7 @@ import { DockStack } from "@/components/dock-stack/dock-stack";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewCalendarNav } from "./database-view-calendar-nav";
-import { DatabaseViewContent } from "./database-view-content";
+import { DatabaseViewContent, type DatabaseViewContentProps } from "./database-view-content";
 import type { DatabaseViewLook } from "./database-view-context";
 import { DatabaseViewDetails } from "./database-view-details";
 import { DatabaseViewSearchDock } from "./database-view-search-dock";
@@ -33,6 +33,7 @@ import type {
   DatabaseCalendarSpan,
   DatabaseItem,
   DatabaseProperty,
+  DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
 
@@ -176,6 +177,9 @@ type DemoProps = {
   opens?: boolean;
   /** Hears each day the calendar says it shows now. */
   onDate?: (day: string) => void;
+  /** Which records may move, and where to. */
+  can?: DatabaseViewAbilities;
+  calendarAllows?: DatabaseViewContentProps["calendarAllows"];
 };
 
 /** The appointments kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -191,6 +195,8 @@ function Demo({
   shown = ["art", "wer"],
   opens = false,
   onDate,
+  can,
+  calendarAllows,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [views, setViews] = useState(() => viewsOf(span, shown));
@@ -210,6 +216,7 @@ function Demo({
       now={NOW}
       loading={loading}
       look={look}
+      can={can}
       onOpen={opens ? setOpened : undefined}
       openOn={opens ? "click" : undefined}
     >
@@ -224,7 +231,7 @@ function Demo({
         <DatabaseViewSearchKey />
         <DatabaseViewNew />
       </DatabaseViewToolbar>
-      <DatabaseViewContent calendarClassName={calendarClassName} />
+      <DatabaseViewContent calendarClassName={calendarClassName} calendarAllows={calendarAllows} />
       <DockStack>
         <DatabaseViewSearchDock />
         <DatabaseViewSelectionBar />
@@ -599,5 +606,341 @@ export const ResizedWhileScrolling: Story = {
     await expect(after > before).toBe(true);
     await expect(at.seen()).toEqual(at.live());
     await expect(at.told()).not.toBe("");
+  },
+};
+
+/** The appointments as a page keeps them that plans ahead: each has its time, none in the past. */
+const TIMED: DatabaseProperty[] = PROPERTIES.map((property) =>
+  property === WHEN ? { ...WHEN, timeRequired: true } : property,
+);
+/** What is accepted stays where it was; the rest may move. */
+const OPEN_ONLY: DatabaseViewAbilities = { move: (item) => item.values.art !== "abnahme" };
+/** From now on: a day alone counts from today. */
+const fromNow = (at: string) => (at.includes("T") ? at >= NOW : at >= TODAY);
+
+const press = (target: Element, type: string, x: number, y: number) =>
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX: x,
+      clientY: y,
+    }),
+  );
+
+const middleOf = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return [box.left + box.width / 2, box.top + box.height / 2] as const;
+};
+
+/**
+ * Carries an entry onto a target and lets go, after `meanwhile` where something happens on the
+ * way; says whether it was lifted and found a landing.
+ */
+async function carryTo(entry: Element, target: Element, meanwhile?: () => void) {
+  const [x, y] = middleOf(entry);
+  const [toX, toY] = middleOf(target);
+  press(entry, "pointerdown", x, y);
+  press(entry, "pointermove", x + 8, y);
+  const lifted = document.querySelector('[data-slot="database-view-carry"]') !== null;
+  press(entry, "pointermove", toX, toY);
+  await pause(50);
+  const landing = document.querySelector("[data-landing][data-calendar-day]") !== null;
+  if (meanwhile) {
+    meanwhile();
+    await pause(50);
+  }
+  press(entry, "pointerup", toX, toY);
+  await waitFor(() =>
+    expect(document.querySelector('[data-slot="database-view-carry"]')).toBeNull(),
+  );
+  return { lifted, landing };
+}
+
+const menuRow = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((row) =>
+    row.textContent.includes(name),
+  );
+
+/** Opens an entry's menu and, from it, the sheet that moves it. */
+async function openMenu(card: Element) {
+  const [clientX, clientY] = middleOf(card);
+  await fireEvent.contextMenu(card, { clientX, clientY });
+  await waitFor(() => expect(menuRow("Umbenennen")).toBeDefined());
+}
+
+/**
+ * Which records may move (`can.move`) and where to (`calendarAllows`): what is accepted stays
+ * where it is, nothing goes behind now, and every appointment has its time (`timeRequired`).
+ * Carrying, Alt with the arrows and „Verschieben auf …“ hold to the same answer.
+ */
+export const MoveRules: Story = {
+  render: () => <Demo properties={TIMED} can={OPEN_ONLY} calendarAllows={fromNow} />,
+  play: async ({ canvasElement, step }) => {
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-entry="${id}"]`)!;
+    const day = (iso: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-day="${iso}"]`)!;
+    const dayOf = (id: string) =>
+      card(id).closest("[data-calendar-day]")?.getAttribute("data-calendar-day");
+    await waitFor(() => expect(card("t22")).not.toBeNull());
+
+    await step(
+      "Ein Eintrag, der nicht verschoben werden darf, bietet nichts davon an",
+      async () => {
+        card("t22").focus();
+        await fireEvent.keyDown(card("t22"), { key: "ArrowRight", altKey: true });
+        await expect(dayOf("t22")).toBe("2026-12-18");
+        await expect(await carryTo(card("t22"), day("2026-12-23"))).toEqual({
+          lifted: false,
+          landing: false,
+        });
+        await expect(dayOf("t22")).toBe("2026-12-18");
+        await openMenu(card("t22"));
+        await expect(menuRow("Verschieben auf")).toBeUndefined();
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(menuRow("Umbenennen")).toBeUndefined());
+      },
+    );
+
+    await step("Ein Tag, den die Seite nicht nimmt, wird kein Ziel", async () => {
+      await expect(await carryTo(card("t21"), day("2026-12-15"))).toEqual({
+        lifted: true,
+        landing: false,
+      });
+      await expect(dayOf("t21")).toBe("2026-12-18");
+      await fireEvent.keyDown(card("t21"), { key: "ArrowUp", altKey: true });
+      await expect(dayOf("t21")).toBe("2026-12-18");
+      await expect(await carryTo(card("t21"), day("2026-12-23"))).toEqual({
+        lifted: true,
+        landing: true,
+      });
+      await expect(dayOf("t21")).toBe("2026-12-23");
+    });
+
+    await step("„Verschieben auf …“ bietet nur an, was geht, und nennt die Grenze", async () => {
+      await openMenu(card("t21"));
+      await userEvent.click(menuRow("Verschieben auf")!);
+      const sheet = await screen.findByRole("dialog", { name: "Verschieben auf …" });
+      const key = (name: string | RegExp) => within(sheet).queryByRole("button", { name });
+      await expect(key("Ganztägig")).toBeNull();
+      await expect(key("Entfernen")).toBeNull();
+      await expect(key(/16\. Dezember 2026/)).toBeDisabled();
+      await expect(key(/17\. Dezember 2026/)).toBeEnabled();
+
+      // Today still has times to give, but not the 07:00 it had: it waits for one.
+      await userEvent.click(key(/17\. Dezember 2026/)!);
+      await expect(dayOf("t21")).toBe("2026-12-23");
+      await expect(key("Fertig")).toHaveAttribute("aria-disabled", "true");
+      const time = within(sheet).getByRole("combobox", { name: "Uhrzeit" });
+      await userEvent.type(time, "9:00");
+      await userEvent.tab();
+      await waitFor(() => expect(sheet).toHaveTextContent("Wähle eine Uhrzeit ab 10:40."));
+      await expect(dayOf("t21")).toBe("2026-12-23");
+      await userEvent.clear(time);
+      await userEvent.type(time, "16:15{Enter}");
+      // That day is full: the seventh stands under „+n weitere“.
+      await waitFor(() =>
+        expect(day("2026-12-17")).toHaveAccessibleName("Donnerstag, 17. Dezember 2026, 7 Einträge"),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+  },
+};
+
+/** Opens „Verschieben auf …“ of the appointment t12, which is on 15 December at 08:00. */
+async function moveSheet(canvasElement: HTMLElement) {
+  const card = () => canvasElement.querySelector<HTMLElement>(entry)!;
+  await waitFor(() => expect(card()).not.toBeNull());
+  await openMenu(card());
+  await userEvent.click(menuRow("Verschieben auf")!);
+  await screen.findByRole("dialog", { name: "Verschieben auf …" });
+  // Looked up anew each time: moved to another day, the appointment is drawn there, sheet and all.
+  const sheet = () => within(screen.getByRole("dialog", { name: "Verschieben auf …" }));
+  const key = (name: string | RegExp) => sheet().getByRole("button", { name });
+  return {
+    time: () => sheet().getByRole("combobox", { name: "Uhrzeit" }),
+    key,
+    close: async () => {
+      await userEvent.click(key("Fertig"));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    },
+    /** The day the appointment stands on, and what it says there. */
+    stands: async (iso: string, time: string) => {
+      await waitFor(() =>
+        expect(card().closest("[data-calendar-day]")).toHaveAttribute("data-calendar-day", iso),
+      );
+      await expect(card()).toHaveTextContent(time);
+    },
+  };
+}
+
+/** A time emptied in the sheet is not taken away: the next day picked still has it. */
+export const MoveKeepsTime: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement }) => {
+    const { time, key, close, stands } = await moveSheet(canvasElement);
+    for (const text of ["25:99", ""]) {
+      await userEvent.clear(time());
+      if (text) await userEvent.type(time(), text);
+      await userEvent.tab();
+      await expect(key("Fertig")).not.toHaveAttribute("aria-disabled", "true");
+    }
+    await userEvent.click(key(/23\. Dezember 2026/));
+    await stands("2026-12-23", "08:00");
+    await expect(time()).toHaveValue("08:00");
+    await close();
+  },
+};
+
+/** Nothing over noon: a time between the day's first and last that is refused all the same. */
+const notAtNoon = (at: string) => !/T12:/.test(at);
+
+/**
+ * Where only some times are allowed, one that is not holds the sheet open, with the text as it
+ * was typed, and the time the appointment has is kept for the next day picked.
+ */
+export const MoveRefusedTime: Story = {
+  render: () => <Demo calendarAllows={notAtNoon} />,
+  play: async ({ canvasElement, step }) => {
+    const { time, key, stands } = await moveSheet(canvasElement);
+
+    await step("Eine geleerte Uhrzeit wartet, am nächsten Tag steht sie wieder", async () => {
+      await userEvent.clear(time());
+      await userEvent.tab();
+      await expect(key("Fertig")).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(key(/23\. Dezember 2026/));
+      await stands("2026-12-23", "08:00");
+      await expect(time()).toHaveValue("08:00");
+    });
+
+    await step("Der Grund unter der Uhrzeit rückt „Ganztägig“ nicht nach unten", async () => {
+      const top = (element: Element) => element.getBoundingClientRect().top;
+      const field = () => time().closest('[data-slot="time-field"]')!;
+      const before = top(key("Ganztägig")) - top(field());
+      await expect(Math.abs(before)).toBeLessThan(0.5);
+      await userEvent.clear(time());
+      await userEvent.type(time(), "25:99");
+      await userEvent.tab();
+      await screen.findByText(/^Gib eine Uhrzeit ein/);
+      await expect(Math.abs(top(key("Ganztägig")) - top(field()) - before)).toBeLessThan(0.5);
+    });
+
+    await step("Die Eingabetaste schließt bei einer Uhrzeit nicht, die nicht geht", async () => {
+      await userEvent.clear(time());
+      await userEvent.type(time(), "12:30{Enter}");
+      await pause(100);
+      await expect(screen.queryByRole("dialog")).not.toBeNull();
+      await expect(time()).toHaveValue("12:30");
+      await expect(key("Fertig")).toHaveAttribute("aria-disabled", "true");
+      await stands("2026-12-23", "08:00");
+      await userEvent.clear(time());
+      await userEvent.type(time(), "13:15{Enter}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await stands("2026-12-23", "13:15");
+    });
+  },
+};
+
+/** `timeRequired` asks for a time where there is one: a record on a day alone still moves by days. */
+export const MoveDayAlone: Story = {
+  render: () => <Demo properties={TIMED} />,
+  play: async ({ canvasElement }) => {
+    const card = () => canvasElement.querySelector<HTMLElement>('[data-calendar-entry="t24"]')!;
+    const day = (iso: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-day="${iso}"]`)!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    card().focus();
+    await fireEvent.keyDown(card(), { key: "ArrowRight", altKey: true });
+    await waitFor(() => expect(day("2026-12-23")).toContainElement(card()));
+    await expect(await carryTo(card(), day("2026-12-21"))).toEqual({ lifted: true, landing: true });
+    await waitFor(() => expect(day("2026-12-21")).toContainElement(card()));
+    await openMenu(card());
+    await userEvent.click(menuRow("Verschieben auf")!);
+    const sheet = await screen.findByRole("dialog", { name: "Verschieben auf …" });
+    await userEvent.click(within(sheet).getByRole("button", { name: /23\. Dezember 2026/ }));
+    await waitFor(() => expect(day("2026-12-23")).toContainElement(card()));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  },
+};
+
+/** A page whose rules change while the calendar is in use: a post that has just gone out. */
+function ChangingRules() {
+  const [rule, setRule] = useState<"open" | "shut" | "fixed">("open");
+  return (
+    <>
+      <button type="button" onClick={() => setRule("open")}>
+        Alles offen
+      </button>
+      <button type="button" onClick={() => setRule("shut")}>
+        Kein Tag mehr frei
+      </button>
+      <button type="button" onClick={() => setRule("fixed")}>
+        Nichts mehr verschieben
+      </button>
+      <Demo can={{ move: rule !== "fixed" }} calendarAllows={() => rule !== "shut"} />
+    </>
+  );
+}
+
+/** The rules are asked again as an appointment is let go, and a sheet they closed stays closed. */
+export const MoveRulesChange: Story = {
+  render: () => <ChangingRules />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const card = () => canvasElement.querySelector<HTMLElement>(entry)!;
+    const day = (iso: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-day="${iso}"]`)!;
+    const rule = (name: string) => canvas.getByRole("button", { name }).click();
+    await waitFor(() => expect(card()).not.toBeNull());
+
+    for (const name of ["Kein Tag mehr frei", "Nichts mehr verschieben"]) {
+      await step(`„${name}“, während er getragen wird: er geht zurück`, async () => {
+        await expect(await carryTo(card(), day("2026-12-23"), () => rule(name))).toEqual({
+          lifted: true,
+          landing: true,
+        });
+        await expect(day("2026-12-15")).toContainElement(card());
+        await expect(
+          canvasElement.querySelector('[data-slot="database-view-announcer"]'),
+        ).toHaveTextContent("Nicht verschoben.");
+        rule("Alles offen");
+      });
+    }
+
+    await step("Ein Blatt, das sich so geschlossen hat, geht nicht von selbst auf", async () => {
+      const sheet = () => screen.queryByRole("dialog", { name: "Verschieben auf …" });
+      await openMenu(card());
+      await userEvent.click(menuRow("Verschieben auf")!);
+      await waitFor(() => expect(sheet()).not.toBeNull());
+      rule("Nichts mehr verschieben");
+      await waitFor(() => expect(sheet()).toBeNull());
+      rule("Alles offen");
+      await pause(300);
+      await expect(sheet()).toBeNull();
+    });
+  },
+};
+
+/** In a week nothing with a time of its own goes into the strip of days alone, nor is made there. */
+export const MoveRulesWeek: Story = {
+  render: () => <Demo span="week" properties={TIMED} can={OPEN_ONLY} calendarAllows={fromNow} />,
+  play: async ({ canvasElement }) => {
+    const card = () => canvasElement.querySelector<HTMLElement>('[data-calendar-entry="t21"]')!;
+    const strip = () =>
+      canvasElement.querySelector<HTMLElement>(
+        '[data-calendar-strip][data-calendar-day="2026-12-19"]',
+      )!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    await expect(await carryTo(card(), strip())).toEqual({ lifted: true, landing: false });
+    await expect(card()).toHaveAttribute("data-room", "week");
+    await fireEvent.click(strip());
+    await pause(50);
+    await expect(document.querySelector('[data-slot="database-view-draft"]')).toBeNull();
   },
 };

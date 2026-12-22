@@ -20,6 +20,7 @@ import { useLocale } from "@/locale/locale";
 import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
 import { CalendarDraft, CalendarEntryItem } from "./calendar-entry";
 import { Line, MoreOfDay } from "./calendar-month";
+import { holdsTime, needsTime } from "./calendar-rules";
 import { type CalendarScope, CalendarScopeContext, useCalendarScope } from "./calendar-scope";
 import {
   CARD_SLOTS,
@@ -436,11 +437,11 @@ function WeekStrip() {
 
 /** A day's entries that have no time, in the strip over the hours. */
 function AllDay({ day, entries }: { day: string; entries: readonly CalendarEntry[] }) {
-  const { creates, takes, startDraft, landing } = useCalendarScope();
+  const { calendar, creates, takes, startDraft, landing } = useCalendarScope();
   const { draft } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
-  const adds = creates && takes(day);
+  const adds = creates && takes(day) && !needsTime(calendar.property);
   const drafting = draft?.section === CALENDAR_SECTION && draft.at === day;
   return (
     <div
@@ -518,7 +519,7 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
   const words = messages.databaseView.calendar;
   const laid = useMemo(() => layoutOf(entries, room), [entries, room]);
   // A property without times takes a new record on the day alone.
-  const clocked = calendar.property.type === "date" && calendar.property.time === true;
+  const clocked = holdsTime(calendar.property);
   const at = (row: number) => valueOf(day, clocked ? timeOfRow(row) : null);
 
   const [ghost, setGhost] = useState<number | null>(null);

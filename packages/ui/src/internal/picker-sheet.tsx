@@ -5,7 +5,7 @@ import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { Fragment, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
-import { Field, FieldLabel } from "@/components/field/field";
+import { Field, FieldError, FieldLabel } from "@/components/field/field";
 import { Icon } from "@/components/icon/icon";
 import { InputGroupButton } from "@/components/input-group/input-group";
 import { PopoverClose, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
@@ -293,13 +293,22 @@ export function PickerSheet({
 export function PickerTime({
   label,
   hourCycle,
+  explains = false,
   ...props
-}: Pick<TimeFieldProps, "value" | "onValueChange" | "hourCycle" | "onKeyDown"> & {
+}: Pick<
+  TimeFieldProps,
+  "value" | "onValueChange" | "hourCycle" | "onKeyDown" | "min" | "max" | "disabled"
+> & {
   /** Names the time: "Uhrzeit", "Von", "bis". */
   label: string;
+  /**
+   * Says under the time why the text cannot be used, where no field around the sheet does. The
+   * line takes the sheet's width and never widens it.
+   */
+  explains?: boolean;
 }) {
-  return (
-    <Field className="flex-row items-center gap-2">
+  const row = (
+    <>
       <FieldLabel className="font-normal text-fg-body">{label}</FieldLabel>
       <TimeField
         size="sm"
@@ -307,6 +316,13 @@ export function PickerTime({
         className={hourCycle === 12 ? "w-[6.75rem]" : "w-[5.5rem]"}
         {...props}
       />
+    </>
+  );
+  if (!explains) return <Field className="flex-row items-center gap-2">{row}</Field>;
+  return (
+    <Field className="min-w-0 flex-1">
+      <div className="flex items-center gap-2">{row}</div>
+      <FieldError className="w-0 min-w-full" />
     </Field>
   );
 }

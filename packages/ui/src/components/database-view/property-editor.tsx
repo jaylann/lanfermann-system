@@ -1,7 +1,7 @@
 "use client";
 
 import { Add01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
@@ -24,6 +24,7 @@ import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/calendar-rules";
 import { addDays, momentOf, valueOf } from "./calendar/calendar-time";
 import { useDatabaseView } from "./database-view-context";
 import {
@@ -337,7 +338,8 @@ export function PropertyEditor({
         keyClass={keyClass}
         face={face}
         value={value}
-        time={property.time === true}
+        time={holdsTime(property)}
+        timeRequired={needsTime(property)}
         save={save}
       />
     );
@@ -376,6 +378,13 @@ export type DateSheetProps = {
   value: DatabaseValue | undefined;
   /** The property's values may carry a time: a time field stands under the calendar. */
   time: boolean;
+  /** A time that is there is not given up for a day alone, and the value not taken away. */
+  timeRequired?: boolean;
+  /**
+   * Whether a day or a moment may be chosen; every one unless given. What may not is not
+   * offered, and a time typed outside those the day allows says which they are.
+   */
+  takes?: TakesDate;
   save: (next: DatabaseValue) => void;
   /** Closes what holds the sheet. */
   onDone: () => void;
@@ -387,61 +396,149 @@ export type DateSheetProps = {
  * time field stands under the calendar and the sheet stays open until „Fertig“: a day picked
  * keeps the time the value had, a time typed is added to its day, and „Ganztägig“ takes the
  * time away again.
+ *
+ * Where a time is required or `takes` allows only some, a day that still lacks one it can be
+ * saved with is held in the sheet, unsaved, until the time is there. The time the value has is
+ * kept meanwhile, for the next day picked.
  */
-export function DateSheet({ value, time, save, onDone }: DateSheetProps) {
+export function DateSheet({
+  value,
+  time,
+  timeRequired = false,
+  takes,
+  save,
+  onDone,
+}: DateSheetProps) {
   const { messages } = useLocale();
   const words = messages.databaseView;
   const today = useToday();
   const moment = momentOf(value);
-  const day = moment?.day ?? "";
-  const clock = moment?.time ?? null;
-  const pick = (next: string | null) => {
-    save(next === null ? null : valueOf(next, time ? clock : null));
-    if (!time || next === null) onDone();
+  const kept = moment?.time ?? null;
+  // A day that has no time yet it can be saved with, and the one typed that is refused. The ref
+  // answers within one event: Enter reads the text first, then asks whether the sheet may close.
+  const [held, setHeld] = useState<{ day: string; time: string | null } | null>(null);
+  const holding = useRef(false);
+  const day = held?.day ?? moment?.day ?? "";
+  const clock = held ? held.time : kept;
+
+  const asked = timeRequired && kept !== null;
+  const strict = time && (asked || takes !== undefined);
+  const accepts = (at: string) => !(asked && momentOf(at)?.time === null) && (takes?.(at) ?? true);
+  const times = (of: string) => (takes ? timesTaken(of, takes) : {});
+  const at = (next: string) => valueOf(next, time ? (clock ?? kept) : null);
+  const offers = (next: string) => accepts(at(next)) || (strict && times(next) !== null);
+  const hold = (next: string, typed: string | null = null) => {
+    holding.current = true;
+    setHeld({ day: next, time: typed });
   };
+  const release = () => {
+    holding.current = false;
+    setHeld(null);
+  };
+
+  const pick = (next: string) => {
+    if (!accepts(at(next))) {
+      if (strict) hold(next);
+      return;
+    }
+    release();
+    save(at(next));
+    if (!time) onDone();
+  };
+  const pickTime = (next: string) => {
+    // Text that is no time is not taken: the field goes back to the time it had, or, where only
+    // some times are, says why.
+    if (next === "") {
+      if (strict) hold(day);
+    } else if (accepts(valueOf(day, next))) {
+      release();
+      save(valueOf(day, next));
+    } else {
+      hold(day, next);
+    }
+  };
+
+  const quick = today
+    ? (
+        [
+          [words.today, today],
+          [words.tomorrow, addDays(today, 1)],
+          [words.nextWeek, addDays(today, 7)],
+        ] as const
+      ).filter(([, one]) => offers(one))
+    : [];
+  const limits = time && day !== "" ? times(day) : null;
+  const clears = day !== "" && !timeRequired;
   return (
     <>
-      {today && (
+      {quick.length > 0 && (
         <div className="flex flex-wrap gap-1 px-1 pt-1">
-          {[
-            [words.today, today],
-            [words.tomorrow, addDays(today, 1)],
-            [words.nextWeek, addDays(today, 7)],
-          ].map(([label, quick]) => (
-            <Button key={label} variant="quiet" size="sm" onClick={() => pick(quick!)}>
+          {quick.map(([label, one]) => (
+            <Button key={label} variant="quiet" size="sm" onClick={() => pick(one)}>
               {label}
             </Button>
           ))}
         </div>
       )}
-      <Calendar value={day} onValueChange={(next) => pick(next || null)} />
+      <Calendar
+        value={day}
+        onValueChange={(next) => {
+          if (next) pick(next);
+        }}
+        allows={takes && offers}
+      />
       {time && day !== "" && (
-        <div className={cn(pickerRow, "px-1")}>
+        <div className={cn(pickerRow, "items-start px-1")}>
           <PickerTime
             label={words.calendar.time}
             value={clock ?? ""}
-            onValueChange={(next) => {
-              // Text that is no time is not taken: the field goes back to the time it had.
-              if (next !== "") save(valueOf(day, next));
-            }}
+            onValueChange={pickTime}
             onKeyDown={(event) => {
-              if (event.key === "Enter") onDone();
+              if (event.key === "Enter" && !holding.current) onDone();
             }}
+            min={limits?.min}
+            max={limits?.max}
+            disabled={limits === null}
+            explains={strict}
           />
-          {clock !== null && (
-            <Button variant="quiet" size="sm" onClick={() => save(day)}>
+          {(clock !== null || held !== null) && accepts(day) && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                release();
+                save(day);
+              }}
+            >
               {words.calendar.allDay}
             </Button>
           )}
         </div>
       )}
-      {day !== "" && (
+      {(clears || (time && day !== "")) && (
         <div className="flex justify-between gap-2 border-t border-hairline px-1 pt-2">
-          <Button variant="quiet" size="sm" onClick={() => pick(null)}>
-            {words.clear}
-          </Button>
+          {clears && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                save(null);
+                onDone();
+              }}
+            >
+              {words.clear}
+            </Button>
+          )}
           {time && (
-            <Button variant="primary" size="sm" onClick={onDone}>
+            <Button
+              variant="primary"
+              size="sm"
+              className="ms-auto"
+              disabled={held !== null}
+              // Tab stops here, so leaving the time does not leave (and close) the sheet.
+              focusableWhenDisabled
+              onClick={onDone}
+            >
               {words.calendar.done}
             </Button>
           )}
@@ -456,12 +553,14 @@ function DateEditor({
   face,
   value,
   time,
+  timeRequired,
   save,
 }: {
   keyClass: string;
   face: ReactNode;
   value: DatabaseValue | undefined;
   time: boolean;
+  timeRequired: boolean;
   save: (next: DatabaseValue) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -471,7 +570,13 @@ function DateEditor({
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
-        <DateSheet value={value} time={time} save={save} onDone={() => setOpen(false)} />
+        <DateSheet
+          value={value}
+          time={time}
+          timeRequired={timeRequired}
+          save={save}
+          onDone={() => setOpen(false)}
+        />
       </PopoverContent>
     </Popover>
   );

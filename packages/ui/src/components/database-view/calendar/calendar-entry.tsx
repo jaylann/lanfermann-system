@@ -25,6 +25,7 @@ import { OptionSymbol } from "../option-symbol";
 import { titleLangOf, UnreadWord, useNextDraft, useRecordName } from "../parts";
 import { DateSheet } from "../property-editor";
 import type { DatabaseItem, DatabaseOption } from "../types";
+import { holdsTime, needsTime } from "./calendar-rules";
 import { type DatabaseCalendarRoom, useCalendarScope } from "./calendar-scope";
 import type { CalendarEntry } from "./calendar-time";
 import { clockTime } from "./calendar-words";
@@ -174,6 +175,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
   const anchor = useRef<HTMLElement | null>(null);
   const dating = scope.dating === item.id;
+  const moves = scope.moves(item);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -223,7 +225,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
 
   const entries = (
     <ItemMenuEntries id={item.id} onRename={rename}>
-      {calendar.moves ? (
+      {moves ? (
         <MenuItem icon={Calendar03Icon} onClick={() => scope.setDating(item.id)}>
           {words.calendar.moveOn}
         </MenuItem>
@@ -278,7 +280,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
         </ContextMenuTrigger>
         <ContextMenuContent>{entries}</ContextMenuContent>
       </ContextMenu>
-      {calendar.moves && (
+      {moves && (
         <Popover
           open={dating}
           onOpenChange={(open) => {
@@ -293,7 +295,9 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           >
             <DateSheet
               value={item.values[calendar.property.id]}
-              time={calendar.property.type === "date" && calendar.property.time === true}
+              time={holdsTime(calendar.property)}
+              timeRequired={needsTime(calendar.property)}
+              takes={scope.limited ? (at) => scope.movesTo(item, at) : undefined}
               save={(next) =>
                 commit({
                   type: "update",

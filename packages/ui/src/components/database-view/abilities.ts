@@ -13,7 +13,7 @@ import type {
 } from "./types";
 
 /** The abilities that may answer per record (`DatabaseRecordAbility`). */
-export type DatabaseRecordAbilityName = "rename" | "duplicate" | "delete";
+export type DatabaseRecordAbilityName = "rename" | "duplicate" | "delete" | "move";
 
 /** Every ability spelled out: the page's, and the default where it gave none. */
 export type DatabaseAbilities = Required<DatabaseViewAbilities>;
@@ -110,6 +110,7 @@ export function resolveAbilities(
     rename: can?.rename ?? allAbilities.rename,
     duplicate: can?.duplicate ?? allAbilities.duplicate,
     delete: can?.delete ?? allAbilities.delete,
+    move: can?.move ?? allAbilities.move,
     reorder: can?.reorder ?? allAbilities.reorder,
     views: can?.views ?? keepsViews,
   };
@@ -127,10 +128,13 @@ export function useAbilities(
   can: DatabaseViewAbilities | undefined,
   keepsViews: boolean,
 ): DatabaseAbilities {
-  const { create, rename, duplicate, delete: remove, reorder, views } = can ?? {};
+  const { create, rename, duplicate, delete: remove, move, reorder, views } = can ?? {};
   return useMemo(
     () =>
-      resolveAbilities({ create, rename, duplicate, delete: remove, reorder, views }, keepsViews),
-    [create, rename, duplicate, remove, reorder, views, keepsViews],
+      resolveAbilities(
+        { create, rename, duplicate, delete: remove, move, reorder, views },
+        keepsViews,
+      ),
+    [create, rename, duplicate, remove, move, reorder, views, keepsViews],
   );
 }
