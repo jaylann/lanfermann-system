@@ -357,6 +357,73 @@ const TABLE: DatabaseViewConfig = {
   shown: ["status", "schwere", "geraet", "gemeldet"],
 };
 
+/**
+ * As a test: two properties the page does not hand in right now („sprache“, „region“) keep their
+ * places in the view through every change to what it shows, and so do a filter and a width by one.
+ */
+export const AbsentColumns: Story = {
+  render: () => (
+    <Demo
+      views={[
+        {
+          id: "tabelle",
+          label: "Tabelle",
+          type: "table",
+          shown: ["sprache", "status", "region", "art", "gemeldet"],
+          filters: [{ property: "region", values: ["sued"] }],
+          widths: { region: 180 },
+        },
+      ]}
+    />
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const kept = () => viewsChanged.mock.lastCall?.[0] as DatabaseViewConfig[];
+    const openOptions = async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Ansicht" }));
+      return body().findByRole("menu");
+    };
+    const toggle = async (name: string) => {
+      const menu = await openOptions();
+      await userEvent.click(within(menu).getByRole("menuitemcheckbox", { name }));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(body().queryByRole("menu")).toBeNull());
+    };
+
+    await step("hidden from the column's own menu", async () => {
+      await userEvent.click(
+        within(canvas.getByRole("columnheader", { name: "Status" })).getByRole("button"),
+      );
+      const menu = await body().findByRole("menu");
+      await userEvent.click(within(menu).getByRole("menuitem", { name: "Eigenschaft ausblenden" }));
+      await expect(kept()[0]?.shown).toEqual(["sprache", "region", "art", "gemeldet"]);
+      await waitFor(() => expect(body().queryByRole("menu")).toBeNull());
+    });
+
+    await step("hidden and shown from the view's options", async () => {
+      await toggle("Art");
+      await expect(kept()[0]?.shown).toEqual(["sprache", "region", "gemeldet"]);
+      await toggle("Schwere");
+      await toggle("Gerät");
+      await expect(kept()[0]?.shown).toEqual([
+        "schwere",
+        "geraet",
+        "sprache",
+        "region",
+        "gemeldet",
+      ]);
+    });
+
+    await step("in a copy of the view, with its filter and its width", async () => {
+      const menu = await openOptions();
+      await userEvent.click(within(menu).getByRole("menuitem", { name: "Duplizieren" }));
+      const copy = kept()[1];
+      await expect(copy?.shown).toEqual(kept()[0]?.shown);
+      await expect(copy?.filters).toEqual([{ property: "region", values: ["sued"] }]);
+      await expect(copy?.widths).toEqual({ region: 180 });
+    });
+  },
+};
+
 const mouse = { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, isPrimary: true };
 
 /**

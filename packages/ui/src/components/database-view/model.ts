@@ -4,6 +4,7 @@
  * on its own (`model.test.ts`).
  */
 import type {
+  DatabaseCalendarConfig,
   DatabaseCalendarSpan,
   DatabaseChange,
   DatabaseFilter,
@@ -95,17 +96,40 @@ export function shownProperties(
 }
 
 /**
- * The `shown` of a view once one property is hidden from it (a table's header menu): what it
- * shows now, in its order, without that one. Ids of properties that no longer exist drop out.
+ * The ids a view shows, in order, with those that name no property right now: a property the page
+ * leaves out for a while (its source did not answer) keeps its place until it is back.
  */
+function shownIds(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+): readonly string[] {
+  return view.shown ?? shownProperties(properties, view).map((property) => property.id);
+}
+
+/** The `shown` of a view once one property is hidden from it: the rest keep their places. */
 export function hideProperty(
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
   id: string,
 ): string[] {
-  return shownProperties(properties, view)
-    .map((property) => property.id)
-    .filter((other) => other !== id);
+  return shownIds(properties, view).filter((other) => other !== id);
+}
+
+/**
+ * The `shown` of a view once one property is shown in it: after the nearest shown one that comes
+ * before it among the page's properties, or first. The rest keep their places.
+ */
+export function showProperty(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
+  id: string,
+): string[] {
+  const shown = shownIds(properties, view);
+  if (shown.includes(id)) return [...shown];
+  const at = properties.findIndex((property) => property.id === id);
+  const before = properties.slice(0, Math.max(0, at)).findLast((other) => shown.includes(other.id));
+  const place = before ? shown.indexOf(before.id) + 1 : 0;
+  return [...shown.slice(0, place), id, ...shown.slice(place)];
 }
 
 /** Whether a calendar can stand on a property: its values are dates. */
@@ -128,6 +152,23 @@ export function calendarOf(
 }
 
 /**
+ * What a calendar view is made of, with another `span` where one is given. A date property it
+ * names that the page leaves out right now stays named, though the calendar stands on another
+ * until it is back.
+ */
+export function calendarWithSpan(
+  properties: readonly DatabaseProperty[],
+  view: Pick<DatabaseViewConfig, "calendar">,
+  span?: DatabaseCalendarSpan,
+): DatabaseCalendarConfig | null {
+  const made = calendarOf(properties, view);
+  if (!made) return null;
+  const named = view.calendar?.date;
+  const absent = named !== undefined && !propertyById(properties, named);
+  return { date: absent ? named : made.property.id, span: span ?? made.span };
+}
+
+/**
  * What changes in a view laid out anew (the layout in „Ansicht“): its type, and for a board that
  * is not grouped by anything a board can show, the first property it can be grouped by. A new
  * grouping shows every group again; on a board the cards' properties leave out the grouping (the
@@ -143,11 +184,9 @@ export function layoutPatch(
   Pick<DatabaseViewConfig, "type" | "groupBy" | "hiddenGroups" | "shown" | "calendar">
 > | null {
   if (type === "calendar") {
-    const made = calendarOf(properties, view);
-    if (!made) return null;
-    return made.property.id === view.calendar?.date
-      ? { type }
-      : { type, calendar: { date: made.property.id, span: made.span } };
+    const calendar = calendarWithSpan(properties, view);
+    if (!calendar) return null;
+    return calendar.date === view.calendar?.date ? { type } : { type, calendar };
   }
   if (type !== "board") return { type };
   const kept = view.groupBy;

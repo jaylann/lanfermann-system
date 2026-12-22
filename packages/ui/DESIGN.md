@@ -2246,6 +2246,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   as high as the header (not down the rows), one stop for Tab per column, the steps of 16px and
   64px, the least per type and the most, and the edge's words: „Breite der Spalte „…““,
   „Automatisch“, „… Pixel“ (“Width of column “…””, “Automatic”, “… pixels”).
+  A property the page leaves out for a while (its source did not answer) keeps its place in the
+  view: hiding, showing, a copy and a new view carry its id along, as they do its width, its
+  filter and a calendar's date property. A property shown again goes after the one it follows
+  among the page's properties, and the rest keep the view's own order (Claude, 2026-12-22, #465).
   „Darstellung“ in „Ansicht“ lays the shown view out anew as a list, a board or a table; a board
   without a grouping takes the first property it can be grouped by, shows every group, and its
   cards leave that property out. A URL's key reads the address without a link inside it; in the
