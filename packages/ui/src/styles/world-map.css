@@ -70,6 +70,12 @@
     mask-composite: intersect;
   }
 
+  /* The hairline inside the country the line above names, of which the inner half shows: 1px, and
+     thinner in a country under 10px, which would be all line. */
+  [data-slot="world-map-reading"] [data-part="hairline"] {
+    stroke-width: min(2px, var(--side) * var(--map-unit) / 5);
+  }
+
   /*
    * A mark, `--wide` with its gap, and none at all in two cases, each a step from everything to
    * nothing: where the country's own shape shows (`--side`, the side of a square of its size, from
@@ -87,9 +93,13 @@
     &[data-part="face"] {
       stroke-width: calc(var(--wide) / 1.3);
     }
-    /* The ring around the one being read, whose mark shows whatever lies around it. */
+    /* The ring around the one being read, whose mark shows whatever lies around it; and the
+       hairline around the one that is only named, which keeps to its room as every mark does. */
     &[data-part="ring"] {
       stroke-width: max(0px, min(var(--map-mark) + 3px, var(--shape-lost)));
+    }
+    &[data-part="ring"][data-named] {
+      stroke-width: max(0px, min(var(--wide) + 2px, var(--wide) * 999));
     }
   }
 }

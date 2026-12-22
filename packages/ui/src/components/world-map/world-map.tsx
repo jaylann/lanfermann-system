@@ -119,6 +119,28 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
  */
 const nameLink = cn(linkVariants({ variant: "row" }), "pointer-coarse:decoration-current");
 
+/** As many letters as the glyphs of a hidden amount take. */
+const GLYPHS = "000000";
+
+/**
+ * A part of the line above that shows only where the line has room for it whole, told from how
+ * many `letters` the line then has: about the width of so many, a little more to be sure. So it is
+ * right in the server's page and nothing is measured. (A name can differ by a word between the
+ * server and the browser, and its length with it: the server's stays.)
+ */
+function WhereRoom({ letters, children }: { letters: number; children: ReactNode }) {
+  const width = (letters * 0.46 + 5).toFixed(1);
+  return (
+    <span
+      suppressHydrationWarning
+      className="overflow-hidden whitespace-pre"
+      style={{ maxWidth: `calc((100cqw - ${width}em) * 999)` }}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** A mark of a small country that a pointer can be on. */
 const MARK = '[data-slot="world-map-mark"][data-code]';
 /** The frame of the whole world, so that the zoom goes from one to the other. */
@@ -392,22 +414,18 @@ export function WorldMap({
 
   /**
    * What the line above says, in its parts. Where it is too short for all of them the unit goes
-   * first (the figure's title mostly says it too), then the name is cut, never the amount. How
-   * much room they need is told from their letters, so nothing is measured.
+   * first (the figure's title mostly says it too), then the second fact, and only then is the name
+   * cut, never the amount.
    */
   const line = (code: string) => {
     const first = active === null && ranked.length > 1 ? `${words.most}: ` : "";
     const found = rows.get(code);
-    const said = !masked && found?.row.text !== undefined;
-    const unitSaid = masked ? unit?.other : written.unit(found?.value ?? 0);
-    const amount = masked ? (
-      <MaskedValue unit={maskUnit(language, axisFormat(format))} />
-    ) : (
-      (found?.row.text ?? written.value(found?.value ?? 0))
-    );
+    const text = masked ? undefined : found?.row.text;
+    const value = text ?? written.value(found?.value ?? 0);
+    const counts = masked ? unit?.other : text === undefined && written.unit(found?.value ?? 0);
     const detail = detailOf(code);
-    const letters =
-      first.length + nameOf(code).length + amountSaid(code).length + (detail?.length ?? 0);
+    const least =
+      `${first}${nameOf(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
     return (
       <>
         <span
@@ -420,18 +438,11 @@ export function WorldMap({
           {linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
-          <span>· {amount}</span>
-          {unitSaid && !said && (
-            <span
-              suppressHydrationWarning
-              className="overflow-hidden whitespace-pre"
-              style={{ maxWidth: `calc((100cqw - ${(letters * 0.46 + 4.2).toFixed(1)}em) * 999)` }}
-            >
-              {" "}
-              {unitSaid}
-            </span>
-          )}
-          {detail !== undefined && <span className="whitespace-pre"> · {detail}</span>}
+          <span>
+            · {masked ? <MaskedValue unit={maskUnit(language, axisFormat(format))} /> : value}
+          </span>
+          {counts && <WhereRoom letters={least + counts.length}> {counts}</WhereRoom>}
+          {detail !== undefined && <WhereRoom letters={least}> · {detail}</WhereRoom>}
         </span>
       </>
     );
@@ -589,7 +600,8 @@ export function WorldMap({
               <Button
                 variant="quiet"
                 size="sm"
-                className="-my-1 -mr-(--control-pad-sm) max-w-full"
+                // At the line's end also where it has to wrap (a figure under 260px).
+                className="-my-1 -mr-(--control-pad-sm) ml-auto max-w-full"
                 onClick={() => setWhole(!whole)}
               >
                 <Icon icon={whole ? ZoomInAreaIcon : Globe02Icon} size={14} />

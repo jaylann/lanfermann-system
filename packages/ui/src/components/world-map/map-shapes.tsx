@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, type ReactNode } from "react";
+import { type CSSProperties, memo, type ReactNode, useId } from "react";
 
 import { type HeatStep, heatStepColor, type HeatTone } from "@/components/heatmap/heat-scale";
 import { renderAs } from "@/internal/render-as";
@@ -30,10 +30,8 @@ for (const place of PLACES.values()) {
 const comesIn = (x: number): CSSProperties =>
   ({ "--chart-cell-at": Math.round((x / WIDTH) * 100) / 100 }) as CSSProperties;
 
-/** The line around what is being read: the system's highlight in forced colours. */
-const READING = "stroke-fg forced-colors:stroke-[Highlight]";
-/** The same around the country the line above names while nothing is read, which is quieter. */
-const NAMED = "stroke-fg-muted forced-colors:stroke-[Highlight]";
+/** The line around what is read or named: the system's highlight in forced colours. */
+const LINE = "stroke-fg forced-colors:stroke-[Highlight]";
 
 /**
  * A mark: its colour in a gap of the ground, which parts it from what it lies on. Each is the
@@ -52,15 +50,22 @@ function Mark({
   counted: Counted;
   /** How wide it may be for a neighbour's sake, in units. */
   room: number | null;
-  /** The class of a ring around it. */
-  ring?: string;
+  /** A ring around it: heavy while it is read, a hairline while it is only named. */
+  ring?: "read" | "named";
 }) {
   const [x, y] = at;
   const disc = { d: `M${x} ${y}h.01`, "data-slot": "world-map-mark" };
   const pointed = { ...disc, "data-code": code, "data-step": counted.step };
   return (
     <g style={{ "--side": side.toFixed(2), "--room": room ?? undefined } as CSSProperties}>
-      {ring && <path {...disc} data-part="ring" className={cn("pointer-events-none", ring)} />}
+      {ring && (
+        <path
+          {...disc}
+          data-part="ring"
+          data-named={ring === "named" || undefined}
+          className={cn("pointer-events-none", LINE)}
+        />
+      )}
       <path {...pointed} className="stroke-(--map-edge)" />
       <path {...pointed} data-part="face" stroke={color} />
     </g>
@@ -173,23 +178,48 @@ type Read = {
 };
 
 /**
- * The line around a country, outside its shape, as the ring around a cell of a `HeatGrid` is: the
- * shape is drawn once more over its own line, so a small one keeps its colour. It stands under the
- * marks, which lie on the country too.
+ * The line around a country. While it is read, the line stands outside its shape in a gap of the
+ * ground, as the ring around a cell of a `HeatGrid` does: the shape is drawn once more over its own
+ * line, so a small one keeps its colour. While it is only named, that is all the time, a hairline
+ * runs inside its border instead and only a wider gap stands outside: on a small map 2px more
+ * would hide the neighbours. The gap is needed where the strongest step is the text colour itself
+ * (Indigo, `tone="neutral"`), since the line cannot be seen there. Both stand under the marks,
+ * which lie on the country too.
  */
-export function ReadOutline({ place: { d }, color, named }: Read) {
+export function ReadOutline({ place: { d, side }, color, named }: Read) {
+  const inside = useId();
   if (d === undefined) return null;
   return (
     <g
       data-slot="world-map-reading"
       data-named={named || undefined}
+      style={{ "--side": side.toFixed(2) } as CSSProperties}
       fill="none"
       strokeLinejoin="round"
       className="pointer-events-none"
     >
-      <path d={d} strokeWidth={named ? 4 : 5} className={named ? NAMED : READING} />
-      <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
-      <path d={d} fill={color} />
+      {named ? (
+        <>
+          <clipPath id={inside}>
+            <path d={d} />
+          </clipPath>
+          <path d={d} strokeWidth={1.5} className="stroke-(--map-edge)" />
+          {/* Half of the line is outside the shape and cut off (its width: `world-map.css`). */}
+          <path
+            d={d}
+            fill={color}
+            data-part="hairline"
+            clipPath={`url(#${inside})`}
+            className={LINE}
+          />
+        </>
+      ) : (
+        <>
+          <path d={d} strokeWidth={5} className={LINE} />
+          <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
+          <path d={d} fill={color} />
+        </>
+      )}
     </g>
   );
 }
@@ -214,7 +244,7 @@ export function ReadMark({
           counted={counted}
           room={named ? counted.room : null}
           color={color}
-          ring={named ? NAMED : READING}
+          ring={named ? "named" : "read"}
         />
       </Linked>
     </g>
