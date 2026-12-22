@@ -3,6 +3,15 @@ import { type ReactNode, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { Button } from "@/components/button/button";
+import { DateRangeField } from "@/components/date-range-field/date-range-field";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/dialog/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 import { Form } from "@/components/form/form";
 import { LocaleProvider } from "@/locale/locale";
@@ -832,5 +841,87 @@ export const KeyboardOwnWords: Story = {
       await userEvent.click(within(sheet).getByRole("button", { name: "Übernehmen" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
+  },
+};
+
+/**
+ * As a test: a field in a dialog. Escape closes the calendar alone, however it was opened, and
+ * the focus is back in the field; a second Escape closes the dialog.
+ */
+export const KeyboardInDialog: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger render={<Button>Frist setzen</Button>} />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Frist setzen</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel>Gültig bis</FieldLabel>
+            <DateField today="2026-11-14" defaultValue="2026-11-30" />
+          </Field>
+          <Field>
+            <FieldLabel>Zeitraum</FieldLabel>
+            <DateRangeField
+              today="2026-11-14"
+              defaultValue={{ from: "2026-11-02", to: "2026-11-06" }}
+            />
+          </Field>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    for (const label of ["Gültig bis", "Zeitraum"]) {
+      const open = async () => {
+        await userEvent.click(canvas.getByRole("button", { name: "Frist setzen" }));
+        const dialog = await screen.findByRole("dialog", { name: "Frist setzen" });
+        const input = within(dialog).getByLabelText(label);
+        const field = input.closest<HTMLElement>(
+          '[data-slot="input-group"], [data-slot$="-field"]',
+        );
+        return { dialog, input, button: within(field!).getByRole("button") };
+      };
+      const sheet = () =>
+        document.querySelector<HTMLElement>('[data-slot="popover-content"][data-open]');
+      const ways = [
+        [
+          "a press into the text",
+          ({ input }: Awaited<ReturnType<typeof open>>) => userEvent.click(input),
+        ],
+        [
+          "ArrowDown",
+          async ({ input }: Awaited<ReturnType<typeof open>>) => {
+            input.focus();
+            await userEvent.keyboard("{ArrowDown}");
+          },
+        ],
+        [
+          "the calendar button",
+          ({ button }: Awaited<ReturnType<typeof open>>) => userEvent.click(button),
+        ],
+      ] as const;
+      for (const [name, show] of ways) {
+        await step(`${label}, opened by ${name}`, async () => {
+          const parts = await open();
+          await show(parts);
+          await waitFor(() => expect(sheet()).toBeVisible());
+          if (name !== "a press into the text") {
+            await waitFor(() =>
+              expect(sheet()).toContainElement(document.activeElement as HTMLElement),
+            );
+          }
+          await userEvent.keyboard("{Escape}");
+          await waitFor(() => expect(sheet()).toBeNull());
+          await expect(parts.dialog).toHaveAttribute("data-open");
+          await waitFor(() =>
+            expect(name === "the calendar button" ? parts.button : parts.input).toHaveFocus(),
+          );
+          await userEvent.keyboard("{Escape}");
+          await waitFor(() => expect(parts.dialog).not.toBeInTheDocument());
+        });
+      }
+    }
   },
 };

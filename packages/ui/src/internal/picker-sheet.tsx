@@ -96,6 +96,7 @@ const within = (node: EventTarget | null, part: HTMLElement | null) =>
  *   with the focus on that day, as before.
  * - A press into the text while it is open, or the focus coming back to the text, does not
  *   close it. Tab, Enter (the text is read, as always), Escape and a press anywhere else do.
+ *   Escape closes the sheet alone, not a dialog the field stands in: that is the next one's.
  *   Opened from the text, it gives the focus back to the text when it closes from inside.
  * - The calendar button, pressed while the sheet stands open over the text, goes into the
  *   calendar instead of closing it.
@@ -182,6 +183,12 @@ export function usePickerSheet({
         }
       } else if (open && (event.key === "Tab" || event.key === "Enter")) {
         // Typing has ended: the text is read (`TypedInput`) and the sheet makes room.
+        shut();
+      } else if (open && event.key === "Escape" && !event.nativeEvent.isComposing) {
+        // The focus is not in the sheet, so the key does not pass through it. It goes no further
+        // either, or it would close a dialog the field stands in as well.
+        event.preventDefault();
+        event.stopPropagation();
         shut();
       }
       own.onKeyDown?.(event);
