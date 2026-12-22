@@ -32,6 +32,10 @@ const german = {
     stop: "Anhalten",
     attachments: "Anhänge",
     attach: "Datei anhängen",
+    /** The + key, and the row of what was added through it. */
+    add: "Hinzufügen",
+    chosen: "Hinzugefügt",
+    remove: (name: string) => `${name} entfernen`,
   },
   siteHeader: {
     close: "Menü schließen",
@@ -875,6 +879,9 @@ export const en: Messages = {
     stop: "Stop",
     attachments: "Attachments",
     attach: "Attach file",
+    add: "Add",
+    chosen: "Added",
+    remove: (name) => `Remove ${name}`,
   },
   siteHeader: {
     close: "Close menu",

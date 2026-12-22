@@ -21,7 +21,7 @@ export function PopoverTrigger(props: PopoverPrimitive.Trigger.Props) {
 export type PopoverContentProps = PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "anchor"
+    "side" | "align" | "sideOffset" | "alignOffset" | "anchor" | "collisionPadding"
   >;
 
 export function PopoverContent({
@@ -31,6 +31,7 @@ export function PopoverContent({
   sideOffset = 8,
   alignOffset,
   anchor,
+  collisionPadding,
   ...props
 }: PopoverContentProps) {
   const ground = useGround();
@@ -48,6 +49,8 @@ export function PopoverContent({
           alignOffset={alignOffset}
           // Where the sheet should hang from something other than its trigger: a whole field.
           anchor={anchor}
+          // How far it stays off the window's edges.
+          collisionPadding={collisionPadding}
           className="z-50 max-w-(--available-width)"
         >
           <PopoverPrimitive.Popup

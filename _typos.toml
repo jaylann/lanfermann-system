@@ -58,6 +58,8 @@ klick = "klick"
 legt = "legt"
 # A channel's property in the number stories of a `DatabaseView` („Plattform“).
 plattform = "plattform"
+# An option of a prompt („Stil“).
+stil = "stil"
 # The command palette's copy.
 suche = "suche"
 # The search dock's name for its row of chips („Aktive Filter“).
