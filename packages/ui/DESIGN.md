@@ -2411,7 +2411,13 @@ Every component belongs to one of the four matters, and takes its treatment from
   across all of them; the arrows run on across the databases. Where that row would push the
   toolbar's other parts onto a row of their own (a 1290px window, a phone), one key stands in:
   „Läufe / Alle“, which opens every view grouped under its database (`databases="groups"` or
-  `"menu"` fixes one form). In a card's corner the label says the database before the view
+  `"menu"` fixes one form). Which form fits, the stylesheet decides (`database-switch.css`) and
+  not a script, so a page from a server is painted as it will stand: the switch takes the free
+  room the spacer after it would push into, and an unseen copy of the groups' boxes in it leaves
+  room or none. That needs the one spacer right after the switch (or nothing else in the
+  toolbar) and a toolbar that is given its width; parts that follow it directly begin where the
+  form ends, and only a script can place those. Awake, the form that is mounted always shows,
+  also on paper (Claude, 2026-12-22, #456). In a card's corner the label says the database before the view
   (`SectionSelect`'s `groupInTrigger`). A view made or duplicated stays in its database; what
   is chosen, renamed or written is left behind when the database changes, the search is kept
   per database, and the page hears the database with the view, the views, the records and an

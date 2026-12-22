@@ -315,7 +315,7 @@ const NO_VIEW: DatabaseViewConfig = { id: "", label: "", type: "list" };
  *
  *   <DatabaseView aria-label="Aufträge" properties={…} items={…} onItemsChange={…} views={…}>
  *     <DatabaseViewToolbar>
- *       <DatabaseViewSwitch />
+ *       <DatabaseViewSwitch /> <DatabaseViewToolbarSpacer />
  *       <DatabaseViewFilter /> <DatabaseViewSort /> <DatabaseViewOptions />
  *       <DatabaseViewSearch /> <DatabaseViewNew />
  *     </DatabaseViewToolbar>

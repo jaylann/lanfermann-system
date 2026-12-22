@@ -1,0 +1,114 @@
+/*
+ * Which form the switch of a `DatabaseView` with several databases takes: the groups of segments,
+ * or the one key („Läufe / Alle“). It hangs on words (the views' names, the language, a count in
+ * the toolbar), so no width can be written down for it, and a script that measured it would move
+ * the page as it wakes. The layout tells instead, before the first paint:
+ *
+ *   [data-fitted]      the switch. It takes the toolbar's free room (the spacer after it leaves it
+ *                      to it), so its width is all the groups may have, whichever form stands.
+ *                      Without that room it is as wide as the key (`menu-room`).
+ *   measure            as wide as the switch, and a container only so that `100cqw` says it.
+ *   room, groups-room  side by side in it: what is left, and an unseen copy of the groups' boxes.
+ *                      What is left is the container: under a pixel of it, and the groups have
+ *                      no room.
+ *   groups, key        the two forms, both in the room and in the server's markup, the one that
+ *                      does not fit `display: none`: out of the layout, the Tab order and what is
+ *                      read out.
+ *
+ * It hides a form only until the page is awake (`data-form`). From then on the script reads the
+ * answer and mounts one form, and what is mounted shows: hidden here as well, a switch that was
+ * narrowed unseen, or printed, would show neither.
+ *
+ * Nothing inside a container can change its size, so this holds only where the parts after the
+ * switch stand in one place under either form: with the spacer right after it and none before it
+ * (which would take half the room), or in a toolbar of its own. Elsewhere the groups stand until
+ * the script has measured (`useShownForm`).
+ *
+ * The groups may reach over the gap before the spacer, which has no width: one gap is enough
+ * between them and what follows it.
+ */
+@property --database-switch-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer components {
+  [data-slot="database-view-switch-menu-room"],
+  [data-slot="database-view-switch-groups-room"] {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  [data-slot="database-view-switch-groups-room"] {
+    width: 0;
+  }
+  [data-slot="database-view-switch-key"] {
+    display: none;
+  }
+  [data-form="menu"] [data-slot="database-view-switch-key"] {
+    display: block;
+  }
+
+  [data-fitted]:has(+ [data-slot="database-view-toolbar-spacer"]):not(
+      [data-slot="database-view-toolbar-spacer"] ~ *
+    ),
+  [data-slot="database-view-toolbar-row"] > [data-fitted]:only-child {
+    flex: 1 1 auto;
+
+    [data-slot="database-view-switch-measure"] {
+      display: flex;
+      container-type: inline-size;
+    }
+    [data-slot="database-view-switch-room"] {
+      flex: 1 1 0;
+      container: database-switch / inline-size;
+      --database-switch-width: 100cqw;
+      --database-switch-form: groups;
+    }
+    [data-slot="database-view-switch-groups"] {
+      width: max-content;
+    }
+    [data-slot="database-view-switch-key"] {
+      width: var(--database-switch-width);
+    }
+    [data-slot="database-view-switch-groups-room"] {
+      width: auto;
+      margin-inline-start: calc(-1px - var(--database-switch-reach, 0px));
+    }
+
+    /* On paper no script says what fits its width: the form that stands takes the room it needs,
+       and the toolbar wraps around it. */
+    @media print {
+      &[data-form] [data-slot="database-view-switch-measure"] {
+        display: block;
+        container-type: normal;
+      }
+      &[data-form] [data-slot="database-view-switch-room"] {
+        container-type: normal;
+      }
+      &[data-form] [data-slot="database-view-switch-key"] {
+        width: auto;
+      }
+      &[data-form] [data-slot="database-view-switch-groups-room"] {
+        width: 0;
+        margin: 0;
+      }
+    }
+  }
+  [data-fitted]:has(+ [data-slot="database-view-toolbar-spacer"]) {
+    --database-switch-reach: var(--database-view-toolbar-gap, 0px);
+  }
+
+  @container database-switch (width < 1px) {
+    [data-slot="database-view-switch-room"] > * {
+      --database-switch-form: menu;
+    }
+    [data-fitted]:not([data-form]) [data-slot="database-view-switch-groups"] {
+      display: none;
+    }
+    [data-fitted]:not([data-form]) [data-slot="database-view-switch-key"] {
+      display: block;
+    }
+  }
+}
