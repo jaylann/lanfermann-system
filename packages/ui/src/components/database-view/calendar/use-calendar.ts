@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { useLocale } from "@/locale/locale";
 
 import { useDatabaseView } from "../database-view-context";
-import { calendarOf } from "../model";
+import { calendarOf, calendarWithSpan } from "../model";
 import type { DatabaseCalendarSpan, DatabaseProperty } from "../types";
 import {
   addDays,
@@ -89,8 +89,10 @@ export function useCalendar(part: string): CalendarView | null {
     if (!made) return null;
     const { property, span } = made;
     const { date, first, weeks, today, setDate, setWeeks } = calendar;
-    const setSpan = (next: DatabaseCalendarSpan) =>
-      updateView({ calendar: { date: property.id, span: next } });
+    const setSpan = (next: DatabaseCalendarSpan) => {
+      const kept = calendarWithSpan(properties, view, next);
+      if (kept) updateView({ calendar: kept });
+    };
     // A scrolled month is named after the month that fills most of its rows, not after `date`,
     // which is any day in sight.
     const month =

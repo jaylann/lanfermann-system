@@ -50,6 +50,7 @@ import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
 import { inSight } from "./calendar/calendar-time";
+import { useCalendar } from "./calendar/use-calendar";
 import { calendarSpans } from "./database-view-calendar-nav";
 import {
   CALENDAR_SECTION,
@@ -69,21 +70,19 @@ import {
   calendarOf,
   canDateBy,
   canGroupBy,
+  hideProperty,
   layoutPatch,
   NO_VALUE,
   optionById,
   personById,
   propertyById,
+  shownProperties,
+  showProperty,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import { nonModal } from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
-import type {
-  DatabaseCalendarSpan,
-  DatabaseFilter,
-  DatabaseProperty,
-  DatabaseViewType,
-} from "./types";
+import type { DatabaseFilter, DatabaseProperty, DatabaseViewType } from "./types";
 
 /** The quiet key of the toolbar: a symbol and a word, a count beside it where something is set. */
 const toolKey =
@@ -578,11 +577,11 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const act = (action: ViewAction) => {
     keepFocus.current = actions.run(view.id, action, () => setRenaming(true)) === false;
   };
-  const shown = view.shown ?? properties.filter((p) => p.id !== view.groupBy).map((p) => p.id);
+  const shown = new Set(shownProperties(properties, view).map((property) => property.id));
   const groupable = properties.filter(canGroupBy);
   const group = propertyById(properties, view.groupBy);
   // A calendar is made of a span and a date property, not of groups.
-  const calendar = view.type === "calendar" ? calendarOf(properties, view) : null;
+  const calendar = useCalendar("DatabaseViewOptions");
   const nameOf = (key: string) => {
     if (!group) return key;
     if (key === NO_VALUE) return words.noValue;
@@ -638,12 +637,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
             <>
               <MenuGroup>
                 <MenuGroupLabel>{words.calendar.span}</MenuGroupLabel>
-                <MenuRadioGroup
-                  value={calendar.span}
-                  onValueChange={(value: DatabaseCalendarSpan) =>
-                    updateView({ calendar: { date: calendar.property.id, span: value } })
-                  }
-                >
+                <MenuRadioGroup value={calendar.span} onValueChange={calendar.setSpan}>
                   {calendarSpans.map((value) => (
                     <MenuRadioItem key={value} value={value}>
                       {words.calendar.spans[value]}
@@ -705,14 +699,10 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
               <MenuCheckboxItem
                 key={property.id}
                 icon={propertyIcon(property)}
-                checked={shown.includes(property.id)}
+                checked={shown.has(property.id)}
                 onCheckedChange={(checked) =>
                   updateView({
-                    shown: checked
-                      ? properties
-                          .map((p) => p.id)
-                          .filter((id) => id === property.id || shown.includes(id))
-                      : shown.filter((id) => id !== property.id),
+                    shown: (checked ? showProperty : hideProperty)(properties, view, property.id),
                   })
                 }
               >

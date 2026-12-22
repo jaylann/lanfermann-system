@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyChange,
+  calendarWithSpan,
   clampWidth,
   COLUMN_STEP,
   COLUMN_STEP_LARGE,
@@ -21,6 +22,7 @@ import {
   removeView,
   sectionsOf,
   shownProperties,
+  showProperty,
   sortItems,
   stepTarget,
   valuesForNew,
@@ -188,9 +190,48 @@ describe("what a view shows", () => {
       "bezahlt",
       "notiz",
     ]);
-    expect(hideProperty(properties, { shown: ["fällig", "nichts", "wer"] }, "fällig")).toEqual([
+  });
+
+  it("keeps the place of a property the page does not hand in right now", () => {
+    const view = { shown: ["weg", "fällig", "fern", "wer", "fort"] };
+    expect(hideProperty(properties, view, "fällig")).toEqual(["weg", "fern", "wer", "fort"]);
+    expect(showProperty(properties, view, "betrag")).toEqual([
+      "weg",
+      "fällig",
+      "betrag",
+      "fern",
       "wer",
+      "fort",
     ]);
+    // Hidden and shown again, and nothing the page knows left.
+    expect(showProperty(properties, { shown: ["weg", "fern"] }, "wer")).toEqual([
+      "wer",
+      "weg",
+      "fern",
+    ]);
+  });
+
+  it("shows a property after the one it follows among the properties, keeping the view's order", () => {
+    expect(showProperty(properties, { groupBy: "status" }, "status")).toEqual([
+      "status",
+      "wer",
+      "fällig",
+      "betrag",
+      "bezahlt",
+      "notiz",
+    ]);
+    expect(showProperty(properties, { shown: ["status", "fällig", "notiz"] }, "betrag")).toEqual([
+      "status",
+      "fällig",
+      "betrag",
+      "notiz",
+    ]);
+    expect(showProperty(properties, { shown: ["notiz", "wer"] }, "fällig")).toEqual([
+      "notiz",
+      "wer",
+      "fällig",
+    ]);
+    expect(showProperty(properties, { shown: ["wer"] }, "wer")).toEqual(["wer"]);
   });
 
   it("leaves what a view shows as it is when the hidden one is not shown", () => {
@@ -235,6 +276,17 @@ describe("layouts", () => {
     expect(
       layoutPatch(properties, { groupBy: null, shown: ["status", "wer", "fällig"] }, "board"),
     ).toEqual({ type: "board", groupBy: "status", hiddenGroups: [], shown: ["wer", "fällig"] });
+  });
+
+  it("keeps a calendar's date property that is absent right now", () => {
+    const away = { calendar: { date: "weg", span: "week" as const } };
+    expect(layoutPatch(properties, away, "calendar")).toEqual({ type: "calendar" });
+    expect(calendarWithSpan(properties, away, "day")).toEqual({ date: "weg", span: "day" });
+    // One that is there but holds no dates gives way.
+    const wrong = { calendar: { date: "wer" } };
+    expect(calendarWithSpan(properties, wrong, "day")).toEqual({ date: "fällig", span: "day" });
+    expect(calendarWithSpan(properties, {}, "week")).toEqual({ date: "fällig", span: "week" });
+    expect(calendarWithSpan([sum], {}, "week")).toBeNull();
   });
 
   it("makes no board where nothing can make its columns", () => {

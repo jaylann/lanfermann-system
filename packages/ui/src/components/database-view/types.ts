@@ -360,7 +360,12 @@ export type DatabaseViewConfig = {
    * person. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
-  /** The properties a row or a card shows, in order. All but `groupBy` when not given. */
+  /**
+   * The properties a row or a card shows, in order. All but `groupBy` when not given. An id that
+   * names none of the page's properties draws nothing and keeps its place through every change,
+   * so a property that is left out for a while (its source did not answer) comes back where it
+   * stood.
+   */
   shown?: readonly string[];
   /** `null` or missing: the records' own order, which dragging changes. */
   sort?: DatabaseSort | null;
