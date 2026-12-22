@@ -279,11 +279,14 @@ export function StatChange({
   const parts = (
     <>
       {/* The first item gives the row its baseline, and an arrow alone would give its own foot:
-          an empty character centred with it gives that of the amount. The box stays as high as
-          the arrow, so the character makes no line taller. */}
+          a space centred with it, kept and without a width, gives that of the amount. The box
+          stays as high as the arrow, so the space makes no line taller. No zero-width character:
+          written as an escape its class is lost in the build (class-sources.test.ts), and as
+          itself it would be copied or read along. */}
       <span
+        aria-hidden
         data-slot="stat-change-arrow"
-        className="flex h-3.5 shrink-0 items-center before:content-['\200b']"
+        className="flex h-3.5 shrink-0 items-center before:w-0 before:whitespace-pre before:content-['_']"
       >
         <Icon
           icon={ArrowUpRight01Icon}

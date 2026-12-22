@@ -62,7 +62,7 @@
   },
   "scripts": {
     "dev": "tsdown --watch",
-    "build": "tsdown && node scripts/slides/build-player.ts",
+    "build": "tsdown && node scripts/classes/check-dist.ts && node scripts/slides/build-player.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:stories": "vitest run --project storybook",
