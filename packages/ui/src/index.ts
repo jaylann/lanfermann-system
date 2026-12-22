@@ -1168,6 +1168,7 @@ export {
   WrittenText,
   type WrittenTextProps,
 } from "./components/written-summary/written-summary";
+export { type ChartDetail } from "./internal/chart/details";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
 export { readClipboard, writeClipboard } from "./internal/clipboard";

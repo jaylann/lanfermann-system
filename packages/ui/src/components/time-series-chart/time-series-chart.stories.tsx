@@ -4,6 +4,15 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
+import {
+  type MailDay,
+  mailDays,
+  mailDetails,
+  onTopUnder,
+  pointAtDay,
+  pointAway,
+  readoutFrames,
+} from "@/components/bar-chart/story-data";
 import { Card, CardBar, CardContent } from "@/components/card/card";
 import { DetailPane, DetailPaneLayout } from "@/components/detail-pane/detail-pane";
 import { Heading } from "@/components/heading/heading";
@@ -32,6 +41,7 @@ import {
   TimeSeriesChart,
   type TimeSeriesChartActive,
   type TimeSeriesChartMarker,
+  type TimeSeriesChartProps,
 } from "./time-series-chart";
 
 const meta = {
@@ -1599,5 +1609,169 @@ export const PointClick: Story = {
       await waitFor(() => expect(followed).toEqual(["#neue-website", "#neue-website"]));
       await expect(chosen).toHaveTextContent("Gewählt: Do., 22. Okt.");
     });
+  },
+};
+
+const mailMarkers = [
+  { at: "2026-12-09", label: "Newsletter zum Advent" },
+  { at: "2026-12-14", until: "2026-12-16", label: "Versandkostenfrei", tone: 2 },
+] as const;
+
+const MailLine = (props: Partial<TimeSeriesChartProps<MailDay>>) => (
+  <TimeSeriesChart
+    label="Gesendete Nachrichten pro Tag"
+    data={mailDays}
+    x="tag"
+    series={[{ key: "gesendet", label: "Gesendet" }]}
+    details={mailDetails}
+    markers={mailMarkers}
+    {...props}
+  />
+);
+
+/** Lines of the caller's own under a day's value (`details`), then the day's markers. */
+export const Details: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 900, height: 460 },
+      motion: [{ name: "read", hover: '[data-slot="time-series-chart-plot"]' }],
+    },
+  },
+  render: () => <MailLine className="w-[52rem] max-w-full" />,
+};
+
+/** The keys say a day's values, its lines and its markers, in the order the readout has them. */
+export const DetailsKeyboard: Story = {
+  name: "Details, keyboard",
+  render: () => <MailLine className="w-[52rem] max-w-full" />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ }).focus();
+    await userEvent.keyboard("{End}");
+    await waitFor(() =>
+      expect(said()).toHaveTextContent(
+        /^Mi\., 16\. Dez\.: Gesendet 1\.128\. newsletter@muehlbach\.example 648, .*Vom Tageslimit aufgehalten 204\. Ereignisse: Versandkostenfrei$/,
+      ),
+    );
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    await waitFor(() => expect(said()).toHaveTextContent(/^So\., 13\. Dez\.: Gesendet 0$/));
+    const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent);
+    await expect(heads).toEqual(["Zeitpunkt", "Gesendet", "Weitere Angaben", "Ereignisse"]);
+    const row = canvasElement.querySelectorAll("tbody tr")[7]!;
+    await expect(row.querySelectorAll("td")[1]).toHaveTextContent(/Nicht zugestellt 23/);
+    await expect(row.querySelectorAll("td")[2]).toHaveTextContent(/^Newsletter zum Advent$/);
+  },
+};
+
+/**
+ * On a narrow plot the readout stands above the strip of the markers' flags, in its place from the
+ * first frame, and keeps one width from day to day, also where a marker is read.
+ */
+export const DetailsNarrow: Story = {
+  name: "Details, narrow",
+  decorators: [
+    (Story) => (
+      <div className="w-[22rem] pt-80">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => <MailLine />,
+  play: async ({ canvas, canvasElement }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const flags = [...canvasElement.querySelectorAll('[data-slot="time-series-chart-flag"]')];
+    const strip = Math.min(...flags.map((flag) => flag.getBoundingClientRect().top));
+    pointAtDay(plot, 7, { type: "pointerdown", by: "touch" });
+    // The dates under the plot are drawn after it: a readout that reaches them lies over them.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-readout"]')!.closest("[data-shown]"),
+      ).toHaveStyle({ zIndex: "10" }),
+    );
+    const first = await readoutFrames(canvasElement, 20);
+    await expect(new Set(first.map((frame) => JSON.stringify(frame))).size).toBe(1);
+    await expect(first[0]!.bottom).toBeLessThanOrEqual(Math.floor(strip));
+    const widths = new Set(first.map(({ width }) => width));
+    for (let day = 0; day < mailDays.length; day++) {
+      pointAtDay(plot, day, { by: "touch" });
+      for (const { width } of await readoutFrames(canvasElement, 3)) widths.add(width);
+    }
+    await expect([...widths]).toHaveLength(1);
+    pointAtDay(plot, 0, { type: "pointerup", by: "touch" });
+  },
+};
+
+/**
+ * As a test: a masked chart's readout keeps its width over a day that has no figure at all, and
+ * short names stand by their figures however wide a marker's words make it.
+ */
+export const DetailsWidth: Story = {
+  name: "Details, one width",
+  render: () => (
+    <div className="flex w-[52rem] max-w-full flex-col gap-8">
+      <TimeSeriesChart
+        label="Ausgeblendet"
+        masked
+        data={mailDays.map((day, index) => ({
+          tag: day.tag,
+          gesendet: index === 4 ? null : day.gesendet,
+        }))}
+        x="tag"
+        series={[{ key: "gesendet", label: "Gesendet" }]}
+        details={(day) =>
+          day.gesendet === null ? [{ label: "Versand pausiert", tone: "warning" }] : undefined
+        }
+      />
+      <MailLine label="Kurze Namen" details={() => [{ label: "Fehler", value: 3 }]} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    await step("Masked, with a day that has a line and no figure", async () => {
+      const plot = canvas.getByRole("group", { name: /Ausgeblendet/ });
+      const widths = new Set<number>();
+      for (const day of [3, 4, 5]) {
+        pointAtDay(plot, day);
+        for (const { width } of await readoutFrames(canvasElement, 5)) widths.add(width);
+      }
+      await expect([...widths]).toHaveLength(1);
+      pointAway(plot);
+    });
+
+    await step("The figures stay 8px from their mark", async () => {
+      const plot = canvas.getByRole("group", { name: /Kurze Namen/ });
+      pointAtDay(plot, 7);
+      await readoutFrames(plot, 5);
+      const [mark, figure] = plot.querySelectorAll('[data-slot="chart-readout"] li > span');
+      await expect(
+        Math.round(figure!.getBoundingClientRect().left - mark!.getBoundingClientRect().right),
+      ).toBe(8);
+    });
+  },
+};
+
+/**
+ * As a test: a chart with markers and nothing else goes under a sticky bar as before, also while
+ * and after the mouse is on it.
+ */
+export const MarkersUnderABar: Story = {
+  name: "Markers, under a sticky bar",
+  render: () => (
+    <div data-testid="box" className="h-96 w-[42rem] overflow-y-auto" tabIndex={-1}>
+      <div data-testid="bar" className="sticky top-0 z-10 h-12 bg-ground">
+        Versand
+      </div>
+      <MailLine details={undefined} />
+      <div className="h-[60rem]" />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const [box, bar] = [canvas.getByTestId("box"), canvas.getByTestId("bar")];
+    pointAtDay(plot, 14);
+    await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).not.toBeNull());
+    await expect(await onTopUnder(box, plot, bar)).toBe(bar);
+    pointAway(plot);
+    await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+    await expect(await onTopUnder(box, plot, bar)).toBe(bar);
   },
 };

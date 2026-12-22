@@ -41,4 +41,61 @@ export function centredAlong(x: number): CSSProperties {
   return { translate: `min(50%, ${round((1 - x) * 100)}cqw) 0` };
 }
 
+/**
+ * The plot a readout with a caller's own lines stands in (`details`), as it was when the pointer
+ * or the keys last reached it, in px of the page: how wide it is, what lies before it (the axis'
+ * column), and how much there is over it to stand in, up to the window's top or to that of a box
+ * that cuts off what leaves it.
+ */
+export type ReadoutPlot = { width: number; before: number; room: number };
+
+/** Read from the plot itself, whose offset parent is the box that also holds the axis. */
+export function readoutPlot(plot: HTMLElement): ReadoutPlot {
+  const box = plot.getBoundingClientRect();
+  const width = plot.offsetWidth;
+  // A box is given in px of the window, which differ from the page's own under `zoom`.
+  const zoom = width > 0 ? box.width / width : 1;
+  return { width, before: plot.offsetLeft, room: Math.round((box.top - cutAt(plot)) / zoom) };
+}
+
+/** Where what stands over `element` is cut off, in px of the window: a box that scrolls, or 0. */
+function cutAt(element: HTMLElement): number {
+  let top = 0;
+  for (let up = element.parentElement; up && up !== document.body; up = up.parentElement) {
+    if (getComputedStyle(up).overflowY === "visible") continue;
+    top = Math.max(top, up.getBoundingClientRect().top + up.clientTop);
+  }
+  return top;
+}
+
+/**
+ * Whether a readout `width` px wide stands above its plot, as a `Tracker`'s does over its strip,
+ * and not beside its mark: where half the plot does not hold it (a phone, a card in three
+ * columns), it would lie over the marks and under the finger on them. `beside` is the least share
+ * of the plot any of its marks leaves it: half, but less where a mark is as wide as a band.
+ */
+export function standsAbove(plot: ReadoutPlot, width: number, beside = 0.5): boolean {
+  return plot.width * beside < width + 12;
+}
+
+/** What parts a readout from what it stands over, and from the window's edge, in px. */
+const GAP = 8;
+
+/**
+ * The place of a readout above its plot, at the top right corner of its lane at `x`: centred on
+ * its mark, kept between the chart's two edges (the axis' column is part of it), 8px over the plot
+ * or over a `strip` of that many px it keeps for its flags, and no higher than 8px under where it
+ * would be cut off: a taller one slides down over the plot rather than out of sight. In percent of
+ * itself, so it holds while the sheet eases to a new size. The plot is a size container
+ * (`@container`), whose width `cqw` is.
+ */
+export function aboveAlong(x: number, { before, room }: ReadoutPlot, strip = 0): CSSProperties {
+  const left = `calc(100% - ${round(x * 100)}cqw - ${before}px)`;
+  return {
+    // Room for its width as well (`Readout`): the axis' column is free above the plot.
+    "--readout-before": `${before}px`,
+    translate: `clamp(${left}, 50%, ${round((1 - x) * 100)}cqw) max(calc(-100% - ${strip + GAP}px), ${GAP - room}px)`,
+  } as CSSProperties;
+}
+
 const round = (value: number) => Math.round(value * 1000) / 1000;

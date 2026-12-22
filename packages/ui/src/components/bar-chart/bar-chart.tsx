@@ -16,6 +16,7 @@ import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { AXIS_GLYPHS, AxisLabels, AxisLines, useAxisTicks } from "@/internal/chart/axis";
 import { axisGrid, axisSizer, useAxisColumn } from "@/internal/chart/axis-column";
+import { type ChartDetail, foldDetails, sayDetails, widestOf } from "@/internal/chart/details";
 import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
 import {
   axisFormat,
@@ -23,12 +24,13 @@ import {
   type ChartNumberFormat,
   writesWhole,
 } from "@/internal/chart/format";
-import { lane, laneAt } from "@/internal/chart/lane";
+import { aboveAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
-import { Readout, type ReadoutRow } from "@/internal/chart/readout";
+import { Readout, type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
 import { bands, extent, linesFor, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
 import { stackReading } from "@/internal/chart/stack";
+import { useDetails, useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { useLive } from "@/internal/presence";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -98,6 +100,17 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    * side (`grouped`) every series is named, and the table behind the chart keeps every value.
    */
   readout?: boolean;
+  /**
+   * Lines of your own under a category's values: facts no column draws, such as who a day's
+   * messages came from, or how many of them failed (`tone`). The readout lists them after
+   * the series and the sum; the keyboard's announcement and the table behind the
+   * chart name every one. Put the most important first: the readout shows about eight and
+   * counts the rest in one line („3 weitere“), though never one with a `tone`. It keeps one
+   * width along the whole chart, also over a category without any. Where half the plot does not
+   * hold it (a phone, a small card), it stands above the plot and covers what is there while it
+   * shows: a heading, a figure. A category without any gives an empty list, or nothing.
+   */
+  details?: (row: Row) => readonly ChartDetail[] | undefined;
   onActiveChange?: (active: BarChartActive<Row> | null) => void;
   /** Whether the bars rise out of their baseline where the chart first shows. */
   drawIn?: boolean;
@@ -107,7 +120,8 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    * Whether the numbers are hidden: glyphs stand in their place and assistive tech hears
    * „Ausgeblendet“, while the columns keep their heights. So the shape still says how the categories
    * compare, and nothing says how large they are. Left out, it follows the nearest
-   * `MaskProvider`.
+   * `MaskProvider`. The labels of `details` are your words: leave a figure out of them while the
+   * chart is masked.
    */
   masked?: boolean;
   /** What stands in the plot without any data. */
@@ -115,14 +129,21 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
-   * sum of a stack in the readout (`total`) and the head of the table's first column
-   * (`category`). Each one left out is the provider's.
+   * sum of a stack in the readout (`total`) and the heads of the table's first column
+   * (`category`) and of its last, for your own lines (`details`). Each one left out is the
+   * provider's.
    */
   words?: Partial<BarChartWords>;
 };
 
 /** The words a `BarChart` says on its own (`words`). */
-export type BarChartWords = { chart: string; hint: string; total: string; category: string };
+export type BarChartWords = {
+  chart: string;
+  hint: string;
+  total: string;
+  category: string;
+  details: string;
+};
 
 const value = (row: unknown, key: string): number => {
   const raw = (row as Record<string, unknown>)[key];
@@ -153,6 +174,7 @@ export function BarChart<Row>({
   locale,
   height = 240,
   readout = true,
+  details,
   onActiveChange,
   drawIn = true,
   pending = false,
@@ -169,6 +191,7 @@ export function BarChart<Row>({
     hint: messages.charts.hintValues,
     total: messages.charts.total,
     category: messages.charts.category,
+    details: messages.charts.details,
     ...wordsProp,
   };
   const live = useLive();
@@ -181,6 +204,7 @@ export function BarChart<Row>({
   const unit = maskUnit(locale ?? tag, axisFormat(format));
   /** A figure as it is said and written: not at all while the chart is masked. */
   const written = (number: number) => (masked ? messages.masked.hidden : numbers.value(number));
+  const lines = useDetails(data, details, { locale: locale ?? tag, format, masked });
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [active, setActive] = useState<{
     index: number;
@@ -189,7 +213,7 @@ export function BarChart<Row>({
     /** The way the reader went to it, for the readout's swap. */
     way: 1 | -1;
   } | null>(null);
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useSaid(masked);
   const finger = useRef<number | null>(null);
 
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
@@ -266,8 +290,28 @@ export function BarChart<Row>({
     return rows;
   };
 
+  // What the readout says of a category; with lines of the caller's it keeps room for them all.
+  const contentOf = (index: number): ReadoutContent => ({
+    title: nameOf(data[index]!),
+    rows: rowsOf(index),
+    details: lines && foldDetails(lines[index]!, messages.charts.others),
+  });
+  const reached = current !== null;
+  const widest = useMemo(
+    () => (lines && reached ? widestOf(data.map((_, index) => contentOf(index))) : undefined),
+    // Every text it reads; `lines` changes with the rows, the format, the language and `masked`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reached, lines, series, hidden, layout, x, categoryLabel, messages, words.total],
+  );
+  // The band in the middle of an odd number leaves the least room, the bands after it.
+  const { plot, reach, fit, above } = useReadoutPlace(
+    details !== undefined,
+    Math.floor(data.length / 2) / data.length,
+  );
+
   const show = (index: number, keyboard = false) => {
     if (activeIndex !== index) onActiveChange?.({ index, row: data[index]! });
+    reach();
     setActive((old) => ({
       index,
       shown: true,
@@ -275,11 +319,9 @@ export function BarChart<Row>({
       way: old?.shown && index < old.index ? -1 : 1,
     }));
     if (keyboard) {
-      setSaid(
-        `${nameOf(data[index]!)}: ${rowsOf(index)
-          .map((row) => `${row.label} ${row.value}`)
-          .join(", ")}`,
-      );
+      const values = rowsOf(index).map((row) => `${row.label} ${row.value}`);
+      const own = sayDetails(lines?.[index] ?? []);
+      setSaid(`${nameOf(data[index]!)}: ${values.join(", ")}${own ? `. ${own}` : ""}`);
     }
   };
   const hide = () => {
@@ -437,6 +479,7 @@ export function BarChart<Row>({
         )}
 
         <div
+          ref={plot}
           data-slot="bar-chart-plot"
           data-live={live || undefined}
           role="group"
@@ -453,6 +496,12 @@ export function BarChart<Row>({
           onBlur={hide}
           className={cn(
             "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
+            // The readout is kept inside the plot's width by its own (`aboveAlong`).
+            details && "@container",
+            // Browsers in which a size container stacks its content for itself would draw the
+            // names of the categories over a readout taller than the plot. Only while it shows,
+            // or the chart stays over a page's sticky bar.
+            details && current?.shown && "z-10",
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
@@ -568,26 +617,37 @@ export function BarChart<Row>({
                 "z-10 opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0",
               )}
             >
-              {/* Beside the band: after it in the left half, before it in the right. */}
+              {/* Beside the band: after it in the left half, before it in the right. With lines of the
+                  caller's it may be too wide for that, and stands above the plot. */}
               <div
+                // Of its own in either place: where the first width shows that it stands above,
+                // it is there at once instead of travelling from beside its bar.
+                key={above ? "above" : "beside"}
                 className={cn(lane, "chart-follow")}
                 style={laneAt(
-                  (current.index + 0.5) / data.length > 0.5
-                    ? current.index / data.length
-                    : (current.index + 1) / data.length,
+                  above
+                    ? (current.index + 0.5) / data.length
+                    : (current.index + 0.5) / data.length > 0.5
+                      ? current.index / data.length
+                      : (current.index + 1) / data.length,
                 )}
               >
                 <Readout
-                  title={nameOf(data[current.index]!)}
-                  rows={rowsOf(current.index)}
+                  {...contentOf(current.index)}
+                  widest={widest}
+                  plot={plot}
+                  onFit={fit}
                   swap={current.index}
                   way={current.way}
                   className={cn(
                     "absolute top-0 right-0",
-                    (current.index + 0.5) / data.length > 0.5
-                      ? "-translate-x-2"
-                      : "translate-x-[calc(100%+0.5rem)]",
+                    above
+                      ? "chart-follow"
+                      : (current.index + 0.5) / data.length > 0.5
+                        ? "-translate-x-2"
+                        : "translate-x-[calc(100%+0.5rem)]",
                   )}
+                  style={above ? aboveAlong((current.index + 0.5) / data.length, above) : undefined}
                 />
               </div>
             </div>
@@ -631,6 +691,7 @@ export function BarChart<Row>({
                     {entry.label}
                   </th>
                 ))}
+                {details && <th scope="col">{words.details}</th>}
               </tr>
             </thead>
             <tbody>
@@ -640,6 +701,7 @@ export function BarChart<Row>({
                   {series.map((entry) => (
                     <td key={entry.key}>{written(value(row, entry.key))}</td>
                   ))}
+                  {lines && <td>{sayDetails(lines[index]!)}</td>}
                 </tr>
               ))}
             </tbody>

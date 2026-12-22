@@ -5,8 +5,10 @@ import { expect, waitFor } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { RollingNumber } from "@/components/rolling-number/rolling-number";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Sparkline } from "@/components/sparkline/sparkline";
+import { Stat, StatLabel, StatValue } from "@/components/stat/stat";
 import {
   costServices,
   revenueMonths,
@@ -15,7 +17,16 @@ import {
 import { seriesPaint } from "@/internal/chart/series-color";
 import { toTime } from "@/internal/chart/time";
 
-import { BarChart } from "./bar-chart";
+import { BarChart, type BarChartProps } from "./bar-chart";
+import {
+  type MailDay,
+  mailDays,
+  mailDetails,
+  onTopUnder,
+  pointAtDay,
+  pointAway,
+  readoutFrames,
+} from "./story-data";
 
 const meta = {
   title: "Components/BarChart",
@@ -644,5 +655,404 @@ export const HiddenThenAlone: Story = {
         "Jun: Erstellt 18",
       ),
     );
+  },
+};
+
+const dayName = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short" });
+const plotOf = '[data-slot="bar-chart-plot"]';
+
+const MailChart = (props: Partial<BarChartProps<MailDay>>) => (
+  <BarChart
+    label="Gesendete Nachrichten pro Tag"
+    data={mailDays}
+    x="tag"
+    categoryLabel={(row) => dayName.format(toTime(row.tag))}
+    series={[{ key: "gesendet", label: "Gesendet" }]}
+    details={mailDetails}
+    {...props}
+  />
+);
+
+/**
+ * Lines of the caller's own under a day's sum (`details`): the mailboxes it came from, and what
+ * went wrong. A Sunday without any keeps the readout's width.
+ */
+export const Details: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 900, height: 420 },
+      motion: [{ name: "read", hover: plotOf }],
+    },
+  },
+  render: () => <MailChart className="w-[52rem] max-w-full" />,
+};
+
+// The same days in two parts: the newsletter and everything written one by one.
+const mailKinds = mailDays.map((day) => {
+  const newsletter = day.postfach.find(([address]) => address.startsWith("newsletter"))?.[1] ?? 0;
+  return { ...day, newsletter, einzeln: day.gesendet - newsletter };
+});
+
+/** Under the parts of a stack and their sum. */
+export const DetailsUnderAStack: Story = {
+  name: "Details, under a stack",
+  parameters: Details.parameters,
+  render: () => (
+    <BarChart
+      className="w-[52rem] max-w-full"
+      label="Gesendete Nachrichten pro Tag nach Art"
+      layout="stacked"
+      data={mailKinds}
+      x="tag"
+      categoryLabel={(row) => dayName.format(toTime(row.tag))}
+      series={[
+        { key: "einzeln", label: "Einzeln" },
+        { key: "newsletter", label: "Newsletter" },
+      ]}
+      details={mailDetails}
+    />
+  ),
+};
+
+function MailCard() {
+  const [active, setActive] = useState<MailDay | null>(null);
+  const total = mailDays.reduce((sum, day) => sum + day.gesendet, 0);
+  return (
+    <Card className="w-[36rem] max-w-full">
+      <CardBar>
+        <Heading level={2} size="label">
+          Gesendete Nachrichten
+        </Heading>
+      </CardBar>
+      <div className="flex flex-col gap-5 px-5 pt-4 pb-5">
+        <Stat>
+          <StatLabel>
+            {active ? dayName.format(toTime(active.tag)) : "Gesendet in 15 Tagen"}
+          </StatLabel>
+          <StatValue>
+            <RollingNumber value={active?.gesendet ?? total} />
+          </StatValue>
+        </Stat>
+        <MailChart onActiveChange={(next) => setActive(next?.row ?? null)} />
+      </div>
+    </Card>
+  );
+}
+
+/**
+ * In a card whose plot does not hold the readout beside a bar, it stands above the plot: the bars
+ * and the finger on them stay free, and the figure that follows the pointer is covered, which the
+ * readout's first line says as well.
+ */
+export const DetailsUnderAFigure: Story = {
+  name: "Details, under a figure",
+  parameters: {
+    visual: {
+      viewport: { width: 640, height: 560 },
+      motion: [{ name: "read", hover: plotOf }],
+    },
+  },
+  render: () => <MailCard />,
+};
+
+/**
+ * Every kind of line: a number, a value in words of the caller's, a line without a value, one that
+ * says what is wrong without a number, and more than eight, of which the last are counted.
+ */
+export const DetailsOfEveryKind: Story = {
+  name: "Details, every kind",
+  parameters: Details.parameters,
+  render: () => (
+    <MailChart
+      className="w-[52rem] max-w-full"
+      details={(day) => [
+        ...mailDetails(day).filter((line) => !line.tone),
+        { label: "Porto gespart", value: "12,40 €" },
+        { label: "Nachts gesendet", value: 18 },
+        { label: "Kein weiterer Newsletter geplant" },
+        { label: "Versand ab 14 Uhr pausiert", tone: "warning" },
+      ]}
+    />
+  ),
+};
+
+/** Masked, the lines' figures are hidden with the chart's own, the ones given as text too. */
+export const DetailsMasked: Story = {
+  name: "Details, masked",
+  parameters: Details.parameters,
+  render: () => <MailChart className="w-[52rem] max-w-full" masked />,
+};
+
+const linesIn = (root: ParentNode) =>
+  [...root.querySelectorAll('[data-slot="chart-readout-detail"]')].map((line) => line.textContent);
+
+/** The keys say every line after the values, and the table behind the chart holds them. */
+export const DetailsKeyboard: Story = {
+  name: "Details, keyboard",
+  render: () => <MailChart className="w-[52rem] max-w-full" />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ }).focus();
+
+    await step("A day is said with its lines", async () => {
+      await userEvent.keyboard("{Home}");
+      await waitFor(() =>
+        expect(said()).toHaveTextContent(
+          /^2\. Dez\.: Gesendet 844\. newsletter@muehlbach\.example 640, bestellungen@muehlbach\.example 163, filiale-nord@muehlbach\.example 41, Nicht zugestellt 9$/,
+        ),
+      );
+      await waitFor(() =>
+        expect(linesIn(canvasElement)).toEqual([
+          "640newsletter@muehlbach.example",
+          "163bestellungen@muehlbach.example",
+          "41filiale-nord@muehlbach.example",
+          "9Nicht zugestellt",
+        ]),
+      );
+    });
+
+    await step("A day without any is its value alone", async () => {
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^6\. Dez\.: Gesendet 0$/));
+      await waitFor(() => expect(linesIn(canvasElement)).toEqual([]));
+    });
+
+    await step("The table has a column for them", async () => {
+      await expect(
+        canvas.getByRole("columnheader", { name: "Weitere Angaben" }),
+      ).toBeInTheDocument();
+      const cells = canvasElement.querySelectorAll("tbody td:last-child");
+      await expect(cells).toHaveLength(mailDays.length);
+      await expect(cells[7]).toHaveTextContent(
+        /^newsletter@muehlbach\.example 655, .*Nicht zugestellt 23, Vom Tageslimit aufgehalten 118$/,
+      );
+      await expect(cells[4]).toBeEmptyDOMElement();
+    });
+  },
+};
+
+/** Under a mouse, the readout keeps one width from day to day, whatever a day has to say. */
+export const DetailsPointer: Story = {
+  name: "Details, pointer",
+  render: () => <MailChart className="w-[52rem] max-w-full" />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]')!;
+
+    await step("The fullest day lists the mailboxes, then what went wrong", async () => {
+      pointAtDay(plot, 7);
+      await waitFor(() => expect(linesIn(canvasElement)).toHaveLength(8));
+      await expect(linesIn(canvasElement).at(-1)).toBe("118Vom Tageslimit aufgehalten");
+    });
+
+    await step("Every other day has the same width, a Sunday too", async () => {
+      const widths = new Set((await readoutFrames(canvasElement, 5)).map(({ width }) => width));
+      for (let day = 0; day < mailDays.length; day++) {
+        pointAtDay(plot, day);
+        for (const { width } of await readoutFrames(canvasElement, 3)) widths.add(width);
+      }
+      await expect([...widths]).toHaveLength(1);
+      // An address too long for the readout wraps, and leaves no empty room at its right.
+      await expect([...widths][0]).toBeLessThan(310);
+    });
+
+    await step("It goes with the mouse", async () => {
+      pointAway(plot);
+      await waitFor(() => expect(readout().closest("[data-shown]")).toBeNull());
+    });
+  },
+};
+
+/**
+ * As a test: of an odd number of bars the middle one leaves the least room beside it. With few of
+ * them the readout stands above the plot, inside the chart, and nothing scrolls sideways.
+ */
+export const DetailsFewBars: Story = {
+  name: "Details, few bars",
+  render: () => (
+    <div className="w-[46rem]">
+      <MailChart data={mailDays.slice(6, 9)} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const chart = canvasElement.querySelector('[data-slot="bar-chart"]')!.getBoundingClientRect();
+    plot.focus();
+    await userEvent.keyboard("{Home}{ArrowRight}");
+    await waitFor(() => expect(linesIn(canvasElement)).toHaveLength(8));
+    for (const { left, width } of await readoutFrames(canvasElement, 5)) {
+      await expect(left).toBeGreaterThanOrEqual(Math.floor(chart.left));
+      await expect(left + width).toBeLessThanOrEqual(Math.ceil(chart.right));
+    }
+  },
+};
+
+/**
+ * On a phone the readout stands above the plot, inside the chart's edges, and does so from the
+ * first frame of the first touch: it fades in where it stays. It goes when the finger lifts.
+ */
+export const DetailsTouch: Story = {
+  name: "Details, touch",
+  decorators: [
+    (Story) => (
+      // Room for the readout over the chart, as a page's head gives it.
+      <div className="w-[22rem] pt-80">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () => <MailChart />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const chart = plot.parentElement!.getBoundingClientRect();
+    const top = plot.getBoundingClientRect().top;
+
+    await step("The first touch shows it in its place at once", async () => {
+      pointAtDay(plot, 14, { type: "pointerdown", by: "touch" });
+      const frames = await readoutFrames(canvasElement, 20);
+      await expect(frames).toHaveLength(20);
+      await expect(new Set(frames.map((frame) => JSON.stringify(frame))).size).toBe(1);
+      await expect(frames[0]!.bottom).toBe(Math.round(top - 8));
+    });
+
+    await step("It stays inside the chart under a finger that moves to the other end", async () => {
+      pointAtDay(plot, 0, { by: "touch" });
+      await waitFor(() => expect(linesIn(canvasElement)).toHaveLength(4));
+      const frames = await readoutFrames(canvasElement, 30);
+      for (const { left, width } of frames) {
+        await expect(left).toBeGreaterThanOrEqual(Math.floor(chart.left));
+        await expect(left + width).toBeLessThanOrEqual(Math.ceil(chart.right));
+      }
+    });
+
+    await step("It goes when the finger lifts", async () => {
+      pointAtDay(plot, 0, { type: "pointerup", by: "touch" });
+      const readout = canvasElement.querySelector('[data-slot="chart-readout"]')!;
+      await waitFor(() => expect(readout.closest("[data-shown]")).toBeNull());
+    });
+  },
+};
+
+/**
+ * As a test: in a box that scrolls, the readout above the plot stays inside the box, and once the
+ * mouse has left, the chart goes under the box's sticky bar as it did before.
+ */
+export const DetailsScrolled: Story = {
+  name: "Details, in a scrolling box",
+  render: () => (
+    <div className="pt-24">
+      <div data-testid="box" className="h-96 w-[24rem] overflow-y-auto" tabIndex={-1}>
+        <div data-testid="bar" className="sticky top-0 z-10 h-12 bg-ground">
+          Versand
+        </div>
+        <MailChart />
+        <div className="h-[60rem]" />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const box = canvas.getByTestId("box");
+
+    await step("The fullest day is read whole", async () => {
+      pointAtDay(plot, 7);
+      const [frame] = await readoutFrames(canvasElement, 5);
+      const readout = canvasElement.querySelector('[data-slot="chart-readout"]')!;
+      const top = frame!.bottom - readout.getBoundingClientRect().height;
+      await expect(top).toBeGreaterThanOrEqual(box.getBoundingClientRect().top + 7);
+    });
+
+    await step("The bar stays on top after a hover", async () => {
+      pointAway(plot);
+      await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+      const bar = canvas.getByTestId("bar");
+      await expect(await onTopUnder(box, plot, bar)).toBe(bar);
+    });
+  },
+};
+
+/** As a test: a chart that becomes narrow while the keys read it places its readout anew. */
+export const DetailsNarrowed: Story = {
+  name: "Details, narrowed",
+  render: () => (
+    <div data-testid="column" className="w-[52rem] pt-80">
+      <MailChart />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
+    const chart = canvasElement.querySelector('[data-slot="bar-chart"]')!;
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]')!;
+    plot.focus();
+    await userEvent.keyboard("{Home}{ArrowRight}");
+    await waitFor(() => expect(readout().getBoundingClientRect().width).toBeGreaterThan(200));
+    await expect(readout().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      Math.floor(plot.getBoundingClientRect().top),
+    );
+    for (const width of ["22rem", "16rem"]) {
+      canvas.getByTestId("column").style.width = width;
+      await waitFor(() => {
+        const [edge, sheet] = [chart.getBoundingClientRect(), readout().getBoundingClientRect()];
+        void expect(Math.round(sheet.bottom)).toBe(
+          Math.round(plot.getBoundingClientRect().top - 8),
+        );
+        void expect(sheet.left).toBeGreaterThanOrEqual(Math.floor(edge.left));
+        void expect(sheet.right).toBeLessThanOrEqual(Math.ceil(edge.right));
+      });
+    }
+  },
+};
+
+/** As a test: words in the place of a figure wrap, and the names beside them stay readable. */
+export const DetailsLongValue: Story = {
+  name: "Details, long value",
+  render: () => (
+    <div className="w-[22rem] pt-80">
+      <MailChart
+        details={() => [
+          { label: "Zuletzt gesendet", value: "am 14. Dezember um 16:45 Uhr von Hand frei" },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    pointAtDay(canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ }), 7);
+    await readoutFrames(canvasElement, 5);
+    const [value, name] = canvasElement
+      .querySelector('[data-slot="chart-readout-detail"]')!
+      .querySelectorAll("span");
+    const line = parseFloat(getComputedStyle(name!).lineHeight);
+    await expect(value!.getBoundingClientRect().width).toBeLessThanOrEqual(128);
+    await expect(value!.getBoundingClientRect().height).toBeGreaterThan(line * 2);
+    await expect(Math.round(name!.getBoundingClientRect().height)).toBe(Math.round(line));
+  },
+};
+
+function MaskedLater() {
+  const [masked, setMasked] = useState(false);
+  return (
+    <div className="flex w-[52rem] max-w-full flex-col items-start gap-4">
+      <Button onClick={() => setMasked(true)}>Zahlen ausblenden</Button>
+      <MailChart className="w-full" masked={masked} />
+    </div>
+  );
+}
+
+/** As a test: a chart masked while it is read keeps no figure, neither said nor on its way out. */
+export const DetailsMaskedLater: Story = {
+  name: "Details, masked while read",
+  render: () => <MaskedLater />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ }).focus();
+    await userEvent.keyboard("{Home}");
+    await waitFor(() => expect(said).toHaveTextContent(/Gesendet 844/));
+    // Without the focus a mouse would bring, so the readout stays.
+    canvas.getByRole("button", { name: "Zahlen ausblenden" }).click();
+    await waitFor(() => expect(said).toBeEmptyDOMElement());
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(readout()).not.toHaveTextContent(/844|640/);
+    await waitFor(() => expect(said).toHaveTextContent(/Gesendet Ausgeblendet/));
   },
 };
