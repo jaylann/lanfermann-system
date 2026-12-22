@@ -187,18 +187,20 @@ function UnknownValues({
  *
  * Only for a key, or the field it has opened, that goes from the page with the focus on it: React
  * reports no blur then. Every blur that is heard means that the reader has gone elsewhere, and
- * nothing brings them back.
+ * nothing brings them back. It has to be heard on its way down: what a field saves as it is left
+ * can be drawn before the same event comes up again, while the focus is still between the two.
  */
 function useKeyKept() {
   const ref = useRef<HTMLDivElement>(null);
-  /** The property whose key, or the field that key has opened, holds the focus. */
-  const held = useRef<string | null>(null);
+  /** What holds the focus, a key or the field it has opened, and the property it belongs to. */
+  const held = useRef<{ element: Element; property: string } | null>(null);
   useEffect(() => {
-    // An element that goes with the focus on it leaves the focus on the page.
-    if (held.current === null || document.activeElement !== document.body) return;
-    const key = `[data-property="${CSS.escape(held.current)}"]`;
+    if (!held.current || held.current.element.isConnected) return;
+    const key = `[data-property="${CSS.escape(held.current.property)}"]`;
     // Once: a value that was taken away has no key, and one it gets later is nobody's to focus.
     held.current = null;
+    // An element that goes with the focus on it leaves the focus on the page.
+    if (document.activeElement !== document.body) return;
     ref.current?.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
   });
   return {
@@ -209,9 +211,10 @@ function useKeyKept() {
       const key = box?.contains(target)
         ? target
         : box?.querySelector('[data-property][aria-expanded="true"]');
-      held.current = key instanceof HTMLElement ? (key.dataset.property ?? null) : null;
+      const property = key instanceof HTMLElement ? key.dataset.property : undefined;
+      held.current = property === undefined ? null : { element: target, property };
     },
-    onBlur: () => {
+    onBlurCapture: () => {
       held.current = null;
     },
   };

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { expect, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
@@ -742,6 +743,16 @@ const OnAPage = ({ properties }: { properties: DatabaseProperty[] }) => (
   </div>
 );
 
+/**
+ * Draws the record with its new values while the focus is on its way out of a field, when the page
+ * has it for a moment. A browser does so after a real press, since it lets what was saved be drawn
+ * between two listeners of one event; a press made by a script leaves no such gap.
+ */
+const drawnAsTheFocusGoes = (field: HTMLElement, values: DatabaseItem["values"]) =>
+  field.addEventListener("focusout", () => flushSync(() => changeElsewhere("schnitt", values)), {
+    once: true,
+  });
+
 /** Who has left a card is not brought back to it when its record changes. */
 const leftAlone: Story["play"] = async ({ canvas, canvasElement, step, userEvent }) => {
   const page = within(canvasElement.ownerDocument.body);
@@ -781,12 +792,42 @@ const leftAlone: Story["play"] = async ({ canvas, canvasElement, step, userEvent
     canvas.getByRole("textbox", { name: "Notiz" }).blur();
     await stays(10);
   });
+  await step("a value typed, and on to a field elsewhere, which keeps the focus", async () => {
+    const note = canvas.getByRole("textbox", { name: "Notiz" });
+    await userEvent.click(clicks());
+    const field = await page.findByRole("textbox", { name: "Klicks" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "12");
+    drawnAsTheFocusGoes(field, { klicks: 12 });
+    await userEvent.click(note);
+    await waitFor(() => expect(clicks()).toHaveAccessibleName("Klicks: 12"));
+    await waitFor(() => expect(page.queryByRole("textbox", { name: "Klicks" })).toBeNull());
+    await settled();
+    await expect(note).toHaveFocus();
+  });
 };
 
 /** The focus is the reader's, as a test: a record that changes does not take it to its card. */
 export const FocusLeftAlone: Story = {
   render: () => <OnAPage properties={EDITED} />,
-  play: leftAlone,
+  play: async (context) => {
+    await leftAlone(context);
+    const { canvas, canvasElement, step, userEvent } = context;
+    const card = within(recordIn(canvasElement, "schnitt"));
+    await step("the same for a value that was unknown: its key stands elsewhere now", async () => {
+      const note = canvas.getByRole("textbox", { name: "Notiz" });
+      await userEvent.click(card.getByRole("button", { name: "Klickrate" }));
+      const field = await within(document.body).findByRole("textbox", { name: "Klickrate" });
+      await userEvent.type(field, "0,05");
+      drawnAsTheFocusGoes(field, { klickrate: 0.05 });
+      await userEvent.click(note);
+      await waitFor(() =>
+        expect(card.getByRole("button", { name: /^Klickrate: 5\s%/ })).toBeVisible(),
+      );
+      await settled();
+      await expect(note).toHaveFocus();
+    });
+  },
 };
 
 /** The same on a board that has a word for nothing, where a value taken away leaves no key. */
