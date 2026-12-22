@@ -14,6 +14,7 @@ import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
 import type { DatabaseItem, DatabaseProperty } from "./types";
+import { detailsOf } from "./value-details";
 
 /** A property's change context, where its record shows a change and the hint says it not already. */
 function contextOf(property: DatabaseProperty | undefined, item: DatabaseItem): string | undefined {
@@ -115,6 +116,9 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
       >
         {drawn.map((property, index) => {
           const context = contextAt(drawn, item, index);
+          const details = showsValue(property, item.values[property.id])
+            ? detailsOf(property, item)
+            : null;
           return (
             <div key={property.id} className="contents">
               <dt className="flex min-h-(--control-md) items-center gap-2 text-sm text-fg-muted">
@@ -134,6 +138,14 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
               {context !== undefined && (
                 <dd data-slot="database-view-change-context" className={noteUnder}>
                   {context}
+                </dd>
+              )}
+              {details !== null && (
+                <dd
+                  data-slot="database-view-value-details"
+                  className="col-span-2 min-w-0 ps-6 pb-2 text-sm wrap-break-word"
+                >
+                  {details}
                 </dd>
               )}
             </div>
