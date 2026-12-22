@@ -47,7 +47,7 @@ async function parts(change: string): Promise<Record<string, ReactElement>> {
       incomplete={{ from: values.at(-3)! }}
       markers={[
         { at: values[16]!, label: "Version 2.3" },
-        { at: values[20]!, until: values[26]!, label: "Aktion" },
+        { at: values[20]!, until: values[26]!, label: "Rabatt" },
       ]}
     />
   );
