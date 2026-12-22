@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/alert/alert";
@@ -219,6 +219,92 @@ export const Keyboard: Story = {
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await expect(canvas.getByRole("status")).toHaveTextContent(words.gone);
       await waitFor(() => expect(trigger).toHaveFocus());
+    });
+  },
+};
+
+/**
+ * A trash with a key in every row: the row goes with the deletion, and its key with it, so the
+ * list says where the focus goes. To the row that took its place, or to the list once it is
+ * empty; and back to the key itself where nothing was deleted.
+ */
+function Trash() {
+  const [files, setFiles] = useState(["Angebot Kranz.pdf", "Logo alt.svg", "Notizen.txt"]);
+  const [asked, setAsked] = useState<string>();
+  // Kept while the dialog fades, so its text does not change under the reader.
+  const [last, setLast] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  const place = useRef(0);
+  return (
+    <div className="mx-auto min-h-[480px] max-w-md p-8">
+      <ul ref={list} tabIndex={-1} aria-label="Papierkorb" className="flex flex-col">
+        {files.map((file, index) => (
+          <li
+            key={file}
+            className="flex items-center justify-between gap-4 border-b border-hairline py-2 text-control text-fg"
+          >
+            {file}
+            <Button
+              size="sm"
+              aria-label={`${file} löschen`}
+              onClick={() => {
+                place.current = index;
+                setLast(file);
+                setAsked(file);
+              }}
+            >
+              Löschen
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog
+        open={asked !== undefined}
+        title={words.title}
+        description={`„${last}“ lässt sich danach nicht wiederherstellen.`}
+        action={words.action}
+        onAction={() => {
+          setFiles((all) => all.filter((file) => file !== asked));
+          setAsked(undefined);
+        }}
+        onCancel={() => setAsked(undefined)}
+        finalFocus={() => {
+          if (files.includes(last)) return true;
+          const keys = list.current?.querySelectorAll<HTMLElement>("button") ?? [];
+          return keys[Math.min(place.current, keys.length - 1)] ?? list.current;
+        }}
+      />
+    </div>
+  );
+}
+
+/** Where the focus goes when the row that asked goes with the deletion, as a test. */
+export const RowGoes: Story = {
+  render: () => <Trash />,
+  play: async ({ canvas, userEvent, step }) => {
+    const key = (file: string) => canvas.getByRole("button", { name: `${file} löschen` });
+    const answer = async (file: string, name: string) => {
+      await userEvent.click(key(file));
+      const dialog = await screen.findByRole("alertdialog", { name: words.title });
+      await userEvent.click(within(dialog).getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    };
+
+    await step("cancelled, the row is still there and has the focus again", async () => {
+      await answer("Angebot Kranz.pdf", "Abbrechen");
+      await waitFor(() => expect(key("Angebot Kranz.pdf")).toHaveFocus());
+    });
+
+    await step("deleted, the row that took its place has it", async () => {
+      await answer("Angebot Kranz.pdf", words.action);
+      await waitFor(() => expect(key("Logo alt.svg")).toHaveFocus());
+    });
+
+    await step("the last row gone, the row above has it, and then the empty list", async () => {
+      await answer("Notizen.txt", words.action);
+      await waitFor(() => expect(key("Logo alt.svg")).toHaveFocus());
+      await answer("Logo alt.svg", words.action);
+      await waitFor(() => expect(canvas.getByRole("list", { name: "Papierkorb" })).toHaveFocus());
     });
   },
 };
