@@ -481,15 +481,20 @@ const groupTitleStrip = cn(
 const groupList = "flex flex-col gap-0.5";
 
 /**
- * The chevron of a group that folds: quiet until its name is pointed at, then it comes in on
- * `settle` and goes on `leave`, as the names do on the rail. Keyboard focus on the name brings it
- * out as well. A finger has no pointer to bring it out, so on touch it always stands. Over the
- * name only, not the whole group: chosen by Justin (DESIGN.md, "Folding groups").
+ * The chevron of a group that folds. While the group is open it is quiet until its name is
+ * pointed at, then it comes in on `settle` and goes on `leave`, as the names do on the rail.
+ * Keyboard focus on the name brings it out as well. A finger has no pointer to bring it out, so
+ * on touch it always stands. Over the name only, not the whole group: chosen by Justin
+ * (DESIGN.md, "Folding groups").
+ *
+ * While the group is folded it stands: nothing else says that there is something under the name
+ * (#556).
  */
 const groupChevron = [
   "ml-auto flex opacity-0 transition-opacity spring-leave",
   "group-hover:opacity-100 group-hover:spring-settle",
   "group-focus-visible:opacity-100 group-focus-visible:spring-settle",
+  "group-not-data-panel-open:opacity-100 group-not-data-panel-open:spring-settle",
   "in-data-[pointer=coarse]:opacity-100 pointer-coarse:opacity-100",
 ].join(" ");
 
@@ -498,7 +503,7 @@ export type SidebarGroupProps = Omit<ComponentProps<"li">, "title"> & {
   title?: ReactNode;
   /**
    * The group can be folded under its name. A chevron comes out at the end of the name under
-   * the pointer (on touch it always stands), and a press on the name folds the entries away or
+   * the pointer (while the group is folded, and on touch, it always stands), and a press on the name folds the entries away or
    * brings them back. To keep it folded from one visit to the next, the app keeps the state
    * (`open`, `onOpenChange`), best in a cookie the server reads, so the page arrives folded and
    * nothing folds after it has loaded.
