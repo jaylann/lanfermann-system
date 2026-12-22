@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/table/table";
 import { TableOfContents, type TocItem } from "@/components/table-of-contents/table-of-contents";
+import { passesTheWheelOn } from "@/internal/story-wheel";
 
 /**
  * A page of documentation built from the library's parts alone: the site's bar, the pages of
@@ -298,4 +299,30 @@ export const ShortWindow: Story = {
 export const Phone: Story = {
   render: () => <Page />,
   parameters: { visual: { viewport: { width: 390, height: 1700 } } },
+};
+
+/**
+ * As a test: over the pages and over the page's sections the wheel moves the text, once the
+ * column has nothing more of its own to show.
+ */
+export const WheelOverColumns: Story = {
+  name: "Wheel over columns",
+  render: () => <Page />,
+  play: async ({ canvasElement, step }) => {
+    if (!("__vitest_browser__" in globalThis)) return;
+    const { page } = await import("vitest/browser");
+    const { innerWidth: width, innerHeight: height } = window;
+    // Wide enough for both columns.
+    await page.viewport(1280, 700);
+    try {
+      for (const slot of ["docs-layout-nav", "docs-layout-aside"]) {
+        await step(slot, async () => {
+          const column = canvasElement.querySelector(`[data-slot="${slot}"]`)!;
+          await passesTheWheelOn(column, column);
+        });
+      }
+    } finally {
+      await page.viewport(width, height);
+    }
+  },
 };

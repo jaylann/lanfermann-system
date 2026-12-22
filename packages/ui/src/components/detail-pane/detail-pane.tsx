@@ -332,7 +332,8 @@ export type StickyDetailPaneProps = Omit<DetailPaneProps, "aria-label"> & {
  * The pane of a `DetailPaneLayout` beside a list that is longer than the window: its content
  * stands on one `Card`, which stays in view under the app's bar while the page scrolls. It is
  * never taller than the window; content that is scrolls inside the card and fades at the edge
- * where more waits, and its scrolling does not carry on into the page.
+ * where more waits. It is a part of the page: over a pane that fits, and from the end of a longer
+ * one on, the wheel and a swipe move the page.
  *
  * Under an `AppShellBar` it finds the bar's height by itself (`--app-shell-top`). The room
  * between the bar and the card is `--detail-pane-top` (1.5rem, the page's own gutter, so a pane
@@ -409,7 +410,7 @@ function StickyCard({
           ref={scroller}
           data-slot="detail-pane-scroll"
           focusable
-          className="min-h-0 scroll-py-10 [scrollbar-width:thin] overscroll-contain rounded-[inherit] focus-visible:outline-hidden"
+          className="min-h-0 scroll-py-10 [scrollbar-width:thin] rounded-[inherit] focus-visible:outline-hidden"
         >
           {padded ? (
             <div data-slot="detail-pane-body" className="px-6 py-5">
