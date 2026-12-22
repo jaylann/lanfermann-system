@@ -2601,11 +2601,13 @@ export const EscapeIsTheLastWord: Story = {
       { label: "Betrag", change: "{Control>}a{/Control}5", then: "{Enter}" },
       { label: "Bewertung", change: "{ArrowLeft}", then: "{Enter}" },
       { label: "Bewertung", change: "{ArrowLeft}", then: "1" },
+      // Space is taken as it is let go.
+      { label: "Bewertung", change: "{ArrowLeft}", then: " " },
       { label: "Termin", change: "{ArrowRight}", then: "{Enter}" },
       { label: "Art", change: "{ArrowDown}", then: "{Enter}" },
     ];
     for (const { label, change, then } of cases) {
-      await step(`${label}: changed, Escape, and ${then} at once`, async () => {
+      await step(`${label}: changed, Escape, and „${then}“ at once`, async () => {
         const said = keyOf(label)!.textContent;
         keyOf(label)!.focus();
         await userEvent.keyboard("{Enter}");

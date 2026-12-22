@@ -6,6 +6,16 @@ import { itemOfPlace } from "./database-view-context";
 const isGuard = (element: Element) => element.hasAttribute("data-base-ui-focus-guard");
 const RECORD = "[data-selection-item]:not([data-leaving])";
 
+/**
+ * While a popup fades the focus is still in it: Enter right after Escape would save what Escape has
+ * given up. Only Tab goes on.
+ */
+const takesNoKey = (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key === "Tab" || !event.currentTarget.hasAttribute("data-closed")) return;
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 /** The record a card or a row stands for. */
 const recordOf = (place: HTMLElement) => itemOfPlace(place.dataset.selectionItem ?? "");
 
@@ -83,13 +93,9 @@ export function focusHome() {
         // Tab does not go back to the key: it goes on from it, or to the record once the key has gone.
         return !tabbed && (!place || key?.isConnected === true);
       },
-      // While it fades the focus is still in it: Enter right after Escape would save what Escape has
-      // given up. Only Tab goes on.
-      onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
-        if (event.key === "Tab" || !event.currentTarget.hasAttribute("data-closed")) return;
-        event.preventDefault();
-        event.stopPropagation();
-      },
+      onKeyDownCapture: takesNoKey,
+      // A star takes Space as it is let go.
+      onKeyUpCapture: takesNoKey,
     },
   };
 }
