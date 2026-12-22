@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayInSight, rowsThatFit } from "./use-calendar-run";
+import { dayInSight, placeAfter, rowsThatFit } from "./use-calendar-run";
 
 describe("rowsThatFit", () => {
   it("shows as many rows as fit at their least height, six at most", () => {
@@ -26,5 +26,20 @@ describe("dayInSight", () => {
     expect(dayInSight("2026-12-14", 5)).toBe("2026-12-14");
     // 21 December to 24 January: January's first.
     expect(dayInSight("2026-12-21", 5)).toBe("2027-01-01");
+  });
+});
+
+describe("placeAfter", () => {
+  const before = { step: 160, beyond: 10 };
+
+  it("stays on the first step in sight, whatever its size", () => {
+    expect(placeAfter(1600, before, { step: 147.5, beyond: 10 })).toBe(1475);
+    // Half a pixel off, as a browser rounds a place: no part of a step.
+    expect(placeAfter(1600.5, before, { step: 100, beyond: 3 })).toBe(300);
+  });
+
+  it("keeps the way a scroll has gone, in steps", () => {
+    expect(placeAfter(1840, before, { step: 100, beyond: 10 })).toBe(1150);
+    expect(placeAfter(1440, before, { step: 200, beyond: 10 })).toBe(1800);
   });
 });

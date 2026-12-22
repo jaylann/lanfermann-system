@@ -161,20 +161,23 @@ export function CalendarMonth({
     // A row is the box's height divided by the rows it has in sight (`rowsThatFit`), so they
     // fill it exactly; the box tells the calendar how many those are.
     size: (node) => node.clientHeight / rowsThatFit(node.clientHeight, narrow),
-    measure: (node) => {
+    measure: (node, moving) => {
       const height = node.clientHeight;
       if (height <= 0) return;
       const count = rowsThatFit(height, narrow);
       node.style.setProperty("--month-row", `${height / count}px`);
-      if (count !== weeks) calendar.setWeeks(count);
+      if (!moving && count !== weeks) calendar.setWeeks(count);
     },
     // The title follows once the weeks rest: drawing them anew on the way sets the box's place
     // by script, which breaks the browser's own glide to a row (seen as a stop between two
     // rows and a jump).
     // The day shown stays while it is in sight; else it is one of the month now named.
     tell: (top) => {
+      // A box resized under the scroll may hold another number of rows by now.
+      const count = box.current ? rowsThatFit(box.current.clientHeight, narrow) : weeks;
       const into = daysBetween(top, date);
-      const day = into >= 0 && into < weeks * 7 ? date : dayInSight(top, weeks);
+      const day = into >= 0 && into < count * 7 ? date : dayInSight(top, count);
+      if (count !== weeks) calendar.setWeeks(count);
       calendar.show(day, undefined, top);
     },
   });

@@ -174,6 +174,8 @@ type DemoProps = {
   shown?: string[];
   /** A click opens the appointment in a dialog of the page's; choosing is left to Cmd and Shift. */
   opens?: boolean;
+  /** Hears each day the calendar says it shows now. */
+  onDate?: (day: string) => void;
 };
 
 /** The appointments kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -188,6 +190,7 @@ function Demo({
   properties = PROPERTIES,
   shown = ["art", "wer"],
   opens = false,
+  onDate,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [views, setViews] = useState(() => viewsOf(span, shown));
@@ -202,6 +205,7 @@ function Demo({
       views={views}
       onViewsChange={setViews}
       defaultCalendarDate={date}
+      onCalendarDateChange={onDate}
       today={TODAY}
       now={NOW}
       loading={loading}
@@ -410,4 +414,190 @@ export const MarkSymbolsWeek: Story = {
 /** „Ansicht“ of a calendar: its span and the date property it stands on. */
 export const OptionsOpen: Story = {
   render: () => <Demo menu="options" />,
+};
+
+/** A calendar in a box whose height the test sets, as a foot that streams in under it does. */
+function Resized({ span }: { span: DatabaseCalendarSpan }) {
+  const [opened, setOpened] = useState(0);
+  const [told, setTold] = useState<string[]>([]);
+  return (
+    <div data-testid="box" data-told={told.join(" ")} style={{ width: 960 }}>
+      <button
+        type="button"
+        onClick={() => {
+          setTold([]);
+          setOpened((count) => count + 1);
+        }}
+      >
+        Neu öffnen
+      </button>
+      {opened > 0 && (
+        <Demo
+          key={opened}
+          span={span}
+          date={RESIZED_DAY}
+          calendarClassName="h-(--box) max-h-none"
+          onDate={(day) => setTold((days) => [...days, day])}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The last days of the month: a box of a few rows scrolls down to them as it opens. */
+const RESIZED_DAY = "2026-12-29";
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What a resized calendar shows and has said, and how to resize it and to open it anew. */
+function resizedBox(canvasElement: HTMLElement, span: DatabaseCalendarSpan) {
+  const box = canvasElement.querySelector<HTMLElement>('[data-testid="box"]')!;
+  const month = span === "month";
+  const scroller = () =>
+    box.querySelector<HTMLElement>(
+      `[data-slot="database-view-calendar-${month ? "weeks" : "hours"}"]`,
+    )!;
+  /** The days that stand whole in the box, as they are drawn. */
+  const seen = () => {
+    const around = scroller().getBoundingClientRect();
+    return [
+      ...scroller().querySelectorAll<HTMLElement>(
+        month ? "[data-calendar-day]" : "[data-calendar-column]",
+      ),
+    ]
+      .filter((day) => {
+        const rect = day.getBoundingClientRect();
+        return month
+          ? rect.top > around.top - 2 && rect.bottom < around.bottom + 2
+          : rect.left > around.left + 50 && rect.right < around.right + 2;
+      })
+      .map((day) => day.dataset.calendarDay ?? day.dataset.calendarColumn ?? "");
+  };
+  /** The days the calendar has in sight by its own account: those that are not inert. */
+  const live = () =>
+    [
+      ...scroller().querySelectorAll<HTMLElement>(
+        month ? "[data-calendar-day]" : "[data-calendar-column]",
+      ),
+    ]
+      .filter((day) => !day.closest("[inert]"))
+      .map((day) => day.dataset.calendarDay ?? day.dataset.calendarColumn ?? "");
+  return {
+    scroller,
+    seen,
+    live,
+    told: () => box.dataset.told ?? "",
+    size: (height: number) => box.style.setProperty("--box", `${height}px`),
+    width: (width: number) => box.style.setProperty("width", `${width}px`),
+    open: async () => {
+      box.querySelector("button")!.click();
+      await waitFor(() => expect(scroller()).not.toBeNull());
+    },
+  };
+}
+
+/** A box `from` px high (and 960px wide) that is given another height or width `after` some ms. */
+type Resize = { from: number; to?: number; width?: number; after: number };
+
+/** Opens it at one size, gives it another after a while, and looks at it once it rests. */
+async function resizeWhileOpening(
+  canvasElement: HTMLElement,
+  span: DatabaseCalendarSpan,
+  cases: readonly Resize[],
+) {
+  const at = resizedBox(canvasElement, span);
+  const failures: string[] = [];
+  for (const { from, to = from, width = 960, after } of cases) {
+    at.size(from);
+    at.width(960);
+    await at.open();
+    await pause(after);
+    at.size(to);
+    at.width(width);
+    await pause(700);
+    const seen = at.seen();
+    const ok =
+      at.told() === "" &&
+      seen.includes(RESIZED_DAY) &&
+      JSON.stringify(seen) === JSON.stringify(at.live());
+    if (!ok) {
+      failures.push(
+        `${from} to ${to}, ${width} wide, after ${after}: told "${at.told()}", sees ${seen[0]} to ${seen.at(-1)}, counts ${at.live()[0]} to ${at.live().at(-1)}`,
+      );
+    }
+  }
+  await expect(failures).toEqual([]);
+}
+
+/** A box that changes its height while a month opens, or later, leaves the day shown where it is. */
+export const ResizedMonth: Story = {
+  render: () => <Resized span="month" />,
+  play: ({ canvasElement }) =>
+    resizeWhileOpening(canvasElement, "month", [
+      { from: 520, to: 470, after: 30 },
+      { from: 526, to: 481, after: 150 },
+      { from: 520, to: 470, after: 350 },
+      { from: 520, to: 640, after: 150 },
+      { from: 660, to: 500, after: 350 },
+      { from: 520, width: 800, after: 150 },
+      { from: 526, to: 481, after: 900 },
+    ]),
+};
+
+/**
+ * Two heights at which a row is as high and only the number of rows differs: five weeks of 160px
+ * in a box of 800, six in one of 960.
+ */
+export const ResizedMonthRows: Story = {
+  render: () => <Resized span="month" />,
+  play: async ({ canvasElement }) => {
+    const at = resizedBox(canvasElement, "month");
+    at.size(800);
+    await at.open();
+    await pause(900);
+    const five = 1600 - at.scroller().clientHeight;
+    await resizeWhileOpening(canvasElement, "month", [
+      { from: five, to: five + 160, after: 900 },
+      { from: five + 160, to: five, after: 900 },
+      { from: five, to: five + 160, after: 150 },
+    ]);
+  },
+};
+
+export const ResizedWeek: Story = {
+  render: () => <Resized span="week" />,
+  play: ({ canvasElement }) =>
+    resizeWhileOpening(canvasElement, "week", [
+      { from: 520, to: 470, after: 30 },
+      { from: 520, to: 640, after: 150 },
+      { from: 520, to: 470, after: 350 },
+      { from: 520, width: 800, after: 150 },
+      { from: 520, width: 500, after: 150 },
+      { from: 520, to: 640, width: 800, after: 900 },
+    ]),
+};
+
+/** While the reader scrolls, another height leaves the scroll theirs: it does not go back. */
+export const ResizedWhileScrolling: Story = {
+  render: () => <Resized span="month" />,
+  play: async ({ canvasElement }) => {
+    const at = resizedBox(canvasElement, "month");
+    at.size(520);
+    await at.open();
+    await pause(900);
+    const [before = ""] = at.live();
+    const box = at.scroller();
+    const from = box.scrollTop;
+    await fireEvent.wheel(box);
+    box.scrollBy({ top: box.clientHeight, behavior: "smooth" });
+    await waitFor(() => expect(box.scrollTop - from).toBeGreaterThan(box.clientHeight / 2), {
+      interval: 10,
+    });
+    at.size(470);
+    await pause(700);
+    const [after = ""] = at.live();
+    await expect(after > before).toBe(true);
+    await expect(at.seen()).toEqual(at.live());
+    await expect(at.told()).not.toBe("");
+  },
 };
