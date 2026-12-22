@@ -35,6 +35,7 @@ import {
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
+import { type FocusHome, focusHome } from "./focus-home";
 import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
@@ -94,6 +95,7 @@ const valueKeyLook = [
 
 /** What the key of a value carries, whatever it opens. */
 type ValueKeyProps = {
+  ref: (element: HTMLElement | null) => void;
   className: string;
   /** The property's id: where a card looks for the key of a value that has moved on it. */
   "data-property": string;
@@ -157,6 +159,7 @@ export function PropertyEditor({
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const [home] = useState(focusHome);
   const value = item.values[property.id];
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
@@ -303,6 +306,7 @@ export function PropertyEditor({
     className,
   );
   const keyProps: ValueKeyProps = {
+    ref: home.key,
     className: keyClass,
     "data-property": property.id,
     "data-value-details": says,
@@ -337,7 +341,7 @@ export function PropertyEditor({
         >
           {face}
         </MenuTrigger>
-        <MenuContent className="max-h-80 overflow-y-auto">
+        <MenuContent {...home.popup} className="max-h-80 overflow-y-auto">
           {several ? (
             choices.map((choice) => (
               <MenuCheckboxItem
@@ -374,6 +378,7 @@ export function PropertyEditor({
     return (
       <DateEditor
         keyProps={keyProps}
+        popup={home.popup}
         face={face}
         value={value}
         time={holdsTime(property)}
@@ -387,6 +392,7 @@ export function PropertyEditor({
     return (
       <RatingEditor
         keyProps={keyProps}
+        popup={home.popup}
         face={face}
         label={property.label}
         max={starsOf(property)}
@@ -397,7 +403,14 @@ export function PropertyEditor({
   }
 
   const editor = (
-    <TextEditor property={property} keyProps={keyProps} face={face} value={value} save={save} />
+    <TextEditor
+      property={property}
+      keyProps={keyProps}
+      popup={home.popup}
+      face={face}
+      value={value}
+      save={save}
+    />
   );
   // In the details an address can be followed by a key of its own beside the one that changes
   // it. A row and a card keep only the address: a second key there crowds the value.
@@ -620,6 +633,7 @@ export function DateSheet({
 
 function DateEditor({
   keyProps,
+  popup,
   face,
   value,
   time,
@@ -627,6 +641,7 @@ function DateEditor({
   save,
 }: {
   keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   time: boolean;
@@ -639,7 +654,7 @@ function DateEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-2 p-2">
+      <PopoverContent {...popup} align="start" className="w-auto gap-2 p-2">
         <DateSheet
           value={value}
           time={time}
@@ -655,12 +670,14 @@ function DateEditor({
 function TextEditor({
   property,
   keyProps,
+  popup,
   face,
   value,
   save,
 }: {
   property: Extract<DatabaseProperty, { type: "text" | "url" | "number" }>;
   keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   save: (next: DatabaseValue) => void;
@@ -715,7 +732,7 @@ function TextEditor({
       <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2">
+      <PopoverContent {...popup} align="start" className="w-64 p-2">
         <Input
           size="sm"
           aria-label={property.label}

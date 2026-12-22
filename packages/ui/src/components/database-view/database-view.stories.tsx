@@ -2484,3 +2484,98 @@ export const TitleLanguageTable: Story = {
     });
   },
 };
+
+const CLEARED_VIEW: DatabaseViewConfig[] = [
+  {
+    id: "board",
+    label: "Nach Status",
+    type: "board",
+    groupBy: "status",
+    shown: ["status", "kunde", "termin", "art", "betrag", "bewertung"],
+  },
+];
+
+const RATED: DatabaseProperty = { id: "bewertung", label: "Bewertung", type: "rating" };
+const RATED_ITEMS = ITEMS.map((item) => ({ ...item, values: { ...item.values, bewertung: 4 } }));
+
+/**
+ * A value taken away on one card after one was looked at on another, as a test: its key goes with
+ * it, and the focus stays on its own card. It never goes to the card used before.
+ */
+export const ClearedOnACard: Story = {
+  render: () => (
+    <Demo views={CLEARED_VIEW} properties={[...PROPERTIES, RATED]} items={RATED_ITEMS} />
+  ),
+  play: async ({ canvasElement, step, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const cardOf = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-board-place="${id}"]`)!;
+    const keyOn = (id: string, label: string) =>
+      within(cardOf(id)).queryByRole("button", { name: new RegExp(`^${label}: `) });
+    const popup = () => page.queryByRole("dialog") ?? page.queryByRole("menu");
+    const closed = () => waitFor(() => expect(popup()).toBeNull());
+    /** Opens a value on a card and leaves it as it is. */
+    const lookAt = async (id: string, label: string) => {
+      await userEvent.click(keyOn(id, label)!);
+      await waitFor(() => expect(popup()).not.toBeNull());
+      await userEvent.keyboard("{Escape}");
+      await closed();
+      await waitFor(() => expect(keyOn(id, label)).toHaveFocus());
+    };
+    const cases = [
+      {
+        label: "Termin",
+        clear: () => userEvent.click(page.getByRole("button", { name: "Entfernen" })),
+      },
+      {
+        label: "Art",
+        clear: () => userEvent.click(page.getByRole("menuitemradio", { name: "Ohne Angabe" })),
+      },
+      { label: "Bewertung", clear: () => userEvent.keyboard("{Backspace}") },
+      {
+        label: "Betrag",
+        clear: async () => {
+          await userEvent.clear(page.getByRole("textbox", { name: "Betrag" }));
+          await userEvent.keyboard("{Enter}");
+        },
+      },
+      {
+        label: "Kunde",
+        clear: async () => {
+          await userEvent.clear(page.getByRole("textbox", { name: "Kunde" }));
+          await userEvent.keyboard("{Enter}");
+        },
+      },
+    ];
+    for (const { label, clear } of cases) {
+      await step(`${label}: looked at on one card, taken away on another`, async () => {
+        await lookAt("a1", label);
+        keyOn("a7", label)!.focus();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(popup()).not.toBeNull());
+        await clear();
+        await waitFor(() => expect(keyOn("a7", label)).toBeNull());
+        await closed();
+        await waitFor(() => expect(cardOf("a7")).toHaveFocus());
+        await new Promise((done) => setTimeout(done, 300));
+        await expect(cardOf("a7")).toHaveFocus();
+      });
+    }
+    await step("a value that takes its card to another column: the focus goes along", async () => {
+      await lookAt("a1", "Status");
+      keyOn("a7", "Status")!.focus();
+      await userEvent.keyboard("{Enter}");
+      await userEvent.click(await page.findByRole("menuitemradio", { name: "Abnahme" }));
+      const moved = () =>
+        within(
+          canvasElement.querySelector<HTMLElement>(
+            '[data-board-column="abnahme"] [data-board-place="a7"]',
+          )!,
+        ).getByRole("button", { name: "Status: Abnahme" });
+      await closed();
+      await waitFor(() => expect(moved()).toHaveFocus());
+      await new Promise((done) => setTimeout(done, 300));
+      await expect(moved()).toHaveFocus();
+    });
+  },
+};

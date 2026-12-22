@@ -561,7 +561,8 @@ export type DatabaseViewSwitchProps = {
  * board its grouping), starting from the filters, the sort and the properties of the view shown,
  * and each view has a menu: a right click on it or a long press, the ⋯ that takes its symbol's
  * place under the pointer, a tap on the view shown on a touch screen, or F2 to rename it. Name
- * views by what they show („Offene Berichte“, „Nach Gerät“).
+ * views by what they show („Offene Berichte“, „Nach Gerät“). More of them than there is room for
+ * scroll sideways inside the switch, the view shown in sight.
  *
  * In a `DatabaseView` of several databases it chooses both: every database's views under its
  * name, and a view of another database shows that database. „+“ makes a view in the database on

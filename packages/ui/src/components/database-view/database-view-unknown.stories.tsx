@@ -830,7 +830,10 @@ export const FocusLeftAlone: Story = {
   },
 };
 
-/** The same on a board that has a word for nothing, where a value taken away leaves no key. */
+/**
+ * The same on a board that has a word for nothing, where a value taken away leaves no key: its card
+ * has the focus then, and keeps it.
+ */
 export const FocusLeftAloneWithoutWords: Story = {
   render: () => <OnAPage properties={EDITED_WITHOUT} />,
   play: async (context) => {
@@ -843,11 +846,12 @@ export const FocusLeftAloneWithoutWords: Story = {
       await userEvent.clear(field);
       await userEvent.keyboard("{Enter}");
       await waitFor(() => expect(card.queryByRole("button", { name: /^Klicks: / })).toBeNull());
-      await waitFor(() => expect(document.body).toHaveFocus());
+      const own = recordIn(canvasElement, "schnitt");
+      await waitFor(() => expect(own).toHaveFocus());
       changeElsewhere("schnitt", { klicks: 11 });
       await waitFor(() => expect(card.getByRole("button", { name: "Klicks: 11" })).toBeVisible());
       await settled();
-      await expect(document.body).toHaveFocus();
+      await expect(own).toHaveFocus();
     });
   },
 };
