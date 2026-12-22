@@ -193,13 +193,53 @@ describe("the part of the world a narrow map frames", () => {
     expect(framed({ DE: -3 })).toBeNull();
   });
 
+  it("shows every part of a country that lies near its largest, clear of what fades", () => {
+    // What fades at a cut side, as a share of the map's width, where that is most: 16px of 240px.
+    const fade = 0.067;
+    const parts = ["JP", "ID", "PH", "NZ", "MY", "PG", "SB", "GB", "DK", "IT", "CL", "FR", "RU"];
+    for (const code of parts) {
+      const frame = framed({ [code]: 1 });
+      if (!frame) throw new Error(`no frame for ${code}`);
+      const [left, top, right, bottom] = frame;
+      const room = (right - left) * fade;
+      // A side that ends where the world does fades nothing.
+      const clear: Box = [
+        left > 0 ? left + room : left,
+        top > 0 ? top + room : top,
+        right < WIDTH ? right - room : right,
+        bottom < HEIGHT ? bottom - room : bottom,
+      ];
+      expect(holds(clear, place(code).whole), code).toBe(true);
+    }
+  });
+
   it("does not let one refund move it", () => {
     expect(framed({ DE: 700, AU: -500 })).toEqual(framed({ DE: 700 }));
   });
 
   it("fills the map's box with the frame", () => {
-    expect(transformOf([500, 100, 750, 210.5])).toBe("scale(4) translate(-500px, -100px)");
-    expect(transformOf([0, 0, WIDTH, HEIGHT])).toMatch(/^scale\(1\) translate\(-?0px, -?0px\)$/);
+    expect(transformOf([500, 100, 750, 210.5])).toBe("translate(-2000px, -400px) scale(4)");
+    expect(transformOf([0, 0, WIDTH, HEIGHT])).toMatch(/^translate\(-?0px, -?0px\) scale\(1\)$/);
+  });
+
+  it("moves a country straight from its place in the frame to its place in the world", () => {
+    const frame = framed({ DE: 700, AT: 100 });
+    if (!frame) throw new Error("no frame");
+    // As a transition runs: each number of the two transforms by the same share.
+    const numbers = (box: Box) => [...transformOf(box).matchAll(/-?[\d.]+/g)].map(Number);
+    const [from, to] = [numbers(frame), numbers([0, 0, WIDTH, HEIGHT])];
+    const [x, y] = place("DE").at;
+    const at = (share: number) => {
+      const [moveX = 0, moveY = 0, zoom = 1] = from.map((v, i) => v + ((to[i] ?? 0) - v) * share);
+      return [x * zoom + moveX, y * zoom + moveY] as const;
+    };
+    const [[startX, startY], [endX, endY]] = [at(0), at(1)];
+    for (const share of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+      const [nowX, nowY] = at(share);
+      expect(nowX).toBeCloseTo(startX + (endX - startX) * share, 3);
+      expect(nowY).toBeCloseTo(startY + (endY - startY) * share, 3);
+      expect(inside(nowX, nowY)).toBe(true);
+    }
   });
 });
 

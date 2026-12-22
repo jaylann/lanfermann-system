@@ -4,6 +4,8 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
+import { LocaleProvider } from "@/locale/locale";
+
 import { InCard, Visitors } from "./story-card";
 import { revenue, visitorsWithPages, visitorsWithShare } from "./story-data";
 import { WorldMap } from "./world-map";
@@ -151,13 +153,21 @@ export const Pointer: Story = {
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const line = () => lineOf(canvasElement);
     const outline = () => canvasElement.querySelector('[data-slot="world-map-reading"]');
+    /** Whether that line is drawn over the marks of the countries around. */
+    const onTop = () => {
+      const marks = part(canvasElement, "marks");
+      const after = marks.compareDocumentPosition(outline() ?? marks);
+      return (after & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    };
     await settled(canvasElement);
 
     await step("the named country has the quiet line, the read one the strong line", async () => {
       await expect(outline()).toHaveAttribute("data-named");
+      await expect(onTop()).toBe(false);
       await pointAt(pointOn(canvasElement, "AT"));
       await waitFor(() => expect(line()).toHaveTextContent("Österreich· 236 Besucher · 10,7 %"));
       await expect(outline()).not.toHaveAttribute("data-named");
+      await expect(onTop()).toBe(true);
     });
 
     await step("the small ones between larger ones are read as well", async () => {
@@ -348,35 +358,149 @@ export const NarrowLine: Story = {
         if (name.scrollWidth > name.clientWidth) await expect(rest).not.toContain(true);
         if (rest.length === 2 && rest[0]) await expect(rest[1]).toBe(true);
         for (const key of head.querySelectorAll("button")) {
-          // Its face stands in the head's edge; the room around its words reaches past it.
-          const words = document.createRange();
-          words.selectNodeContents(key);
-          await expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(right);
+          // What it shows ends at the edge; the room around that reaches past it.
+          const shows =
+            key.getBoundingClientRect().right - parseFloat(getComputedStyle(key).paddingRight);
+          await expect(shows).toBeLessThanOrEqual(right);
         }
       }
     }
   },
 };
 
-/** The skeleton is as tall as the map it stands for, so nothing moves when that arrives. */
-export const SkeletonKeepsTheRoom: Story = {
-  name: "Skeleton keeps the room",
-  parameters: { visual: { viewport: { width: 930, height: 2600 } } },
+/** From the narrowest phone to a wide card, on both sides of every width where the head breaks. */
+const WIDTHS = [240, 264, 278, 280, 310, 360, 440, 514, 600, 671, 673, 816, 900];
+
+/**
+ * The skeleton, the map and a map without amounts are equally tall at every width, so nothing below
+ * moves when the figures arrive, and nothing when they are gone.
+ */
+export const KeepsItsRoom: Story = {
+  name: "Keeps its room",
+  parameters: { visual: { viewport: { width: 960, height: 900 } } },
   render: () => (
     <div className="flex flex-col gap-6">
-      {[310, 514, 692, 816].map((width) => (
+      {WIDTHS.map((width) => (
         <div key={width} style={{ width }} data-width={width}>
           <WorldMapSkeleton />
           <Visitors data={visitorsWithShare} label={`Besucher nach Land bei ${width} px`} />
+          <Visitors data={[]} label={`Noch keine Besucher bei ${width} px`} />
         </div>
       ))}
     </div>
   ),
   play: async ({ canvasElement }) => {
-    for (const box of canvasElement.querySelectorAll("[data-width]")) {
-      const [skeleton, map] = [...box.children].map((each) => each.getBoundingClientRect().height);
-      await expect(Math.abs((skeleton ?? 0) - (map ?? 0))).toBeLessThanOrEqual(1);
+    await document.fonts.ready;
+    for (const box of canvasElement.querySelectorAll<HTMLElement>("[data-width]")) {
+      const [skeleton = 0, map = 0, empty = 0] = [...box.children].map(
+        (each) => each.getBoundingClientRect().height,
+      );
+      await expect(Math.abs(skeleton - map), `${box.dataset.width}px`).toBeLessThanOrEqual(0.5);
+      await expect(Math.abs(empty - map), `${box.dataset.width}px`).toBeLessThanOrEqual(0.5);
     }
+  },
+};
+
+/** The key is as wide as the longer of its two words, so a press moves nothing but the map. */
+export const KeyKeepsItsPlace: Story = {
+  name: "Key keeps its place",
+  parameters: { locale: "own", visual: { viewport: { width: 960, height: 900 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {(["de", "en"] as const).map((locale) => (
+        <LocaleProvider key={locale} locale={locale}>
+          {[240, 280, 310, 514, 700].map((width) => (
+            <div key={width} style={{ width }} data-width={`${locale} ${width}`} lang={locale}>
+              <Visitors data={visitorsWithShare} label={`${locale}, ${width} px`} />
+            </div>
+          ))}
+        </LocaleProvider>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    for (const box of canvasElement.querySelectorAll<HTMLElement>("[data-width]")) {
+      const key = part(box, "head").querySelector("button");
+      if (!key) throw new Error("The map has no key.");
+      const legend = box.querySelector('[data-slot="heat-legend"]');
+      /** Where each stands in the figure, whose page may scroll under a press. */
+      const places = () => {
+        const { left, top } = box.getBoundingClientRect();
+        return [key, key.querySelector("svg"), legend, part(box, "map")].map((each) => {
+          const at = each?.getBoundingClientRect() ?? new DOMRect();
+          return [at.left - left, at.top - top, at.width, at.height].map(Math.round);
+        });
+      };
+      const before = places();
+      const name = key.textContent;
+      await userEvent.click(key);
+      await expect(key.textContent).toBe(name);
+      await expect(places(), box.dataset.width).toEqual(before);
+    }
+  },
+};
+
+/**
+ * From the frame to the world and back the map makes one movement: at every moment the country the
+ * line names is on the straight way between its two places, and in sight. Turned round, too.
+ */
+export const OneMovement: Story = {
+  name: "One movement",
+  render: () => (
+    <InCard>
+      <Visitors data={visitorsWithShare} />
+    </InCard>
+  ),
+  play: async ({ canvas, canvasElement, step }) => {
+    // With less motion asked for there is no way between the two.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const key = () => canvas.getByRole("button", { name: /Ganze Welt|Vergrößern/ });
+    const germany = canvasElement.querySelector('path[data-code="DE"]');
+    if (!germany) throw new Error("The map has no DE.");
+    const middle = () => {
+      const box = germany.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    };
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await settled(canvasElement);
+    const inFrame = middle();
+    await fireEvent.click(key());
+    await settled(canvasElement);
+    const inWorld = middle();
+    const long = Math.hypot(inWorld.x - inFrame.x, inWorld.y - inFrame.y);
+    const view = part(canvasElement, "view").getBoundingClientRect();
+
+    /** Where the country is at each frame until the map stands still, `turned` after some. */
+    const way = async (turned?: number) => {
+      const seen: { x: number; y: number }[] = [];
+      await fireEvent.click(key());
+      for (let count = 0; count < 200; count++) {
+        await frame();
+        seen.push(middle());
+        if (count === turned) await fireEvent.click(key());
+        if (
+          count > (turned ?? 0) + 5 &&
+          !part(canvasElement, "map").getAnimations({ subtree: true }).length
+        )
+          break;
+      }
+      return seen;
+    };
+    const straight = async (seen: { x: number; y: number }[]) => {
+      await expect(seen.length).toBeGreaterThan(5);
+      for (const { x, y } of seen) {
+        const aside =
+          Math.abs(
+            (inWorld.x - inFrame.x) * (inFrame.y - y) - (inFrame.x - x) * (inWorld.y - inFrame.y),
+          ) / long;
+        await expect(aside).toBeLessThan(1.5);
+        await expect(x > view.left && x < view.right && y > view.top && y < view.bottom).toBe(true);
+      }
+    };
+    await step("in", async () => straight(await way()));
+    await step("out", async () => straight(await way()));
+    await step("in, and turned round on the way", async () => straight(await way(6)));
   },
 };
 

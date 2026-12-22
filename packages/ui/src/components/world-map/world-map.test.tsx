@@ -113,6 +113,13 @@ describe("a world map without a place for something", () => {
     ]);
   });
 
+  it("says that no country is known where every amount is from nowhere, whatever `empty` says", () => {
+    const html = draw([{ code: "", value: 9 }], { empty: "Noch war niemand da." });
+    expect(html).toContain("Zu diesen Werten ist kein Land bekannt.");
+    expect(html).not.toContain("Noch war niemand da.");
+    expect(table(html)).toEqual([["Unbekannte Region", "9"]]);
+  });
+
   it("has no tab stop, no key and no country's name while nothing has an amount", () => {
     for (const data of [[], [{ code: "DE", value: 0 }], [{ code: "FR", value: null }]]) {
       const html = draw(data, { empty: "In diesem Zeitraum war niemand da." });

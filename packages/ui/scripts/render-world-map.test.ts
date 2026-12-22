@@ -77,6 +77,29 @@ describe("the committed outlines", () => {
     for (const code of ["CY", "SO", "UA", "EH"]) expect(ringsOf(code), code).toBe(1);
   });
 
+  it("know which parts of a country belong in one picture, and which lie far away", () => {
+    const holds = (code: string, place: Position) => {
+      const [, , box, , whole = box] = outlines.find(([found]) => found === code) ?? [];
+      if (!whole) throw new Error(`No outline of ${code}.`);
+      const [x, y] = pointOnMap(place);
+      return x >= whole[0] && y >= whole[1] && x <= whole[2] && y <= whole[3];
+    };
+    expect(holds("JP", [143.2, 43.4]), "Hokkaidō").toBe(true);
+    expect(holds("JP", [130.7, 32.5]), "Kyūshū").toBe(true);
+    expect(holds("ID", [110.4, -7.4]), "Java").toBe(true);
+    expect(holds("ID", [138.5, -4.5]), "Papua").toBe(true);
+    expect(holds("PH", [125.3, 7.5]), "Mindanao").toBe(true);
+    expect(holds("NZ", [174, -36]), "the north of New Zealand").toBe(true);
+    expect(holds("MY", [102, 4]), "the Malay Peninsula").toBe(true);
+    expect(holds("FR", [9.1, 42.2]), "Corsica").toBe(true);
+
+    expect(holds("US", [-100, 40]), "Kansas").toBe(true);
+    expect(holds("US", [-150, 65]), "Alaska").toBe(false);
+    expect(holds("US", [-155.5, 19.6]), "Hawaii").toBe(false);
+    expect(holds("FR", [-53, 4]), "French Guiana").toBe(false);
+    expect(holds("RU", [-175, 66]), "the end of Russia past the map's edge").toBe(false);
+  });
+
   it("leave out what lies below the cut, and mark it at the lower edge", () => {
     expect(outlines.map(([code]) => code)).not.toContain("AQ");
     const [, , y = 0] = points.find(([code]) => code === "AQ") ?? [];
@@ -179,6 +202,20 @@ describe("drawing a world", () => {
     expect(bottom).toBe(Math.ceil(south));
     expect(right - left).toBeLessThan(40);
     expect(bottom - top).toBeLessThan(40);
+  });
+
+  it("takes the box of all parts near the largest, by way of one another, and of no other", () => {
+    const part = (west: number) => [square(west, 0, 6)];
+    const { outlines: drawn } = drawWorld(
+      // 5° apart are 14 units: the third part is near the second alone, the fourth near none.
+      world(feature("ID", "IDN", [[square(60, 0, 9)], part(74), part(85), part(120)])),
+      nowhere,
+    );
+    const indonesia = drawn.find(({ code }) => code === "ID");
+    const east = (lon: number) => Math.ceil(pointOnMap([lon, 0])[0]);
+    expect(indonesia?.box[2]).toBe(east(69));
+    expect(indonesia?.whole[0]).toBe(indonesia?.box[0]);
+    expect(indonesia?.whole[2]).toBe(east(91));
   });
 
   it("refuses a source it does not understand, and says why", () => {

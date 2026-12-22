@@ -145,7 +145,7 @@ const german = {
     notYet: "Noch offen",
     /**
      * A world map: what assistive tech calls it, its keys (where a country leads somewhere, too),
-     * the heads of its table, what it has no place for, and its two views on a phone.
+     * the heads of its table, what it has no place for, and its two views.
      */
     map: "Weltkarte",
     mostCountry: "Am meisten",
@@ -155,6 +155,7 @@ const german = {
     country: "Land",
     amount: "Wert",
     offMap: "Nicht auf der Karte",
+    nowhere: "Zu diesen Werten ist kein Land bekannt.",
     wholeMap: "Ganze Welt",
     framedMap: "Vergrößern",
   },
@@ -990,6 +991,7 @@ export const en: Messages = {
     country: "Country",
     amount: "Value",
     offMap: "Not on the map",
+    nowhere: "No country is known for these values.",
     wholeMap: "Whole world",
     framedMap: "Zoom in",
   },

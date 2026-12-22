@@ -5,7 +5,7 @@ import { renderAs } from "@/internal/render-as";
 import { cn } from "@/lib/cn";
 
 import type { WorldMapCountry } from "./types";
-import { type Place, PLACES, WIDTH } from "./world";
+import { HEIGHT, type Place, PLACES, WIDTH } from "./world";
 
 /** A country with an amount, as the map draws it. */
 export type Counted = {
@@ -32,6 +32,15 @@ const comesIn = (x: number): CSSProperties =>
 
 /** The line around what is read or named: the system's highlight in forced colours. */
 const LINE = "stroke-fg forced-colors:stroke-[Highlight]";
+/**
+ * The hairline inside the country that is only named, which always stands in the strongest step.
+ * That step is the text colour itself on Indigo and for `neutral`, so the line takes a colour that
+ * reads on it, which `tokens.test.ts` checks on every ground.
+ */
+const HAIRLINE: Record<HeatTone, string> = {
+  accent: "stroke-(--lf-on-heat-2) forced-colors:stroke-[Highlight]",
+  neutral: "stroke-(--lf-on-heat-neutral-4) forced-colors:stroke-[Highlight]",
+};
 
 /**
  * A mark: its colour in a gap of the ground, which parts it from what it lies on. Each is the
@@ -173,22 +182,25 @@ export const MapMarks = memo(function MapMarks({
 type Read = {
   place: Place;
   color: string;
+  tone: HeatTone;
   /** Whether it is only named by the line above and not being read: its line is quieter then. */
   named: boolean;
 };
 
+/** Everything around the map as well, so that what is cut off a country's inside is no more. */
+const AROUND = `M-99-99H${WIDTH + 99}V${HEIGHT + 99}H-99z`;
+
 /**
  * The line around a country. While it is read, the line stands outside its shape in a gap of the
- * ground, as the ring around a cell of a `HeatGrid` does: the shape is drawn once more over its own
- * line, so a small one keeps its colour. While it is only named, that is all the time, a hairline
- * runs inside its border instead and only a wider gap stands outside: on a small map 2px more
- * would hide the neighbours. The gap is needed where the strongest step is the text colour itself
- * (Indigo, `tone="neutral"`), since the line cannot be seen there. Both stand under the marks,
- * which lie on the country too.
+ * ground, as the ring around a cell of a `HeatGrid` does, and over the marks of its neighbours, so
+ * it is whole. While it is only named, that is all the time, a hairline runs inside its border
+ * instead, under the marks, and only a wider gap stands outside: on a small map 2px more would
+ * hide the neighbours.
  */
-export function ReadOutline({ place: { d, side }, color, named }: Read) {
-  const inside = useId();
+export function ReadOutline({ place: { d, side }, color, tone, named }: Read) {
+  const cut = useId();
   if (d === undefined) return null;
+  const clipPath = `url(#${cut})`;
   return (
     <g
       data-slot="world-map-reading"
@@ -198,27 +210,27 @@ export function ReadOutline({ place: { d, side }, color, named }: Read) {
       strokeLinejoin="round"
       className="pointer-events-none"
     >
+      <clipPath id={cut}>
+        {named ? <path d={d} /> : <path d={`${AROUND}${d}`} clipRule="evenodd" />}
+      </clipPath>
       {named ? (
         <>
-          <clipPath id={inside}>
-            <path d={d} />
-          </clipPath>
           <path d={d} strokeWidth={1.5} className="stroke-(--map-edge)" />
           {/* Half of the line is outside the shape and cut off (its width: `world-map.css`). */}
           <path
             d={d}
             fill={color}
             data-part="hairline"
-            clipPath={`url(#${inside})`}
-            className={LINE}
+            clipPath={clipPath}
+            className={HAIRLINE[tone]}
           />
         </>
       ) : (
-        <>
+        // Half of both is inside the shape and cut off, so a mark that lies there still shows.
+        <g clipPath={clipPath}>
           <path d={d} strokeWidth={5} className={LINE} />
           <path d={d} strokeWidth={2} className="stroke-(--map-edge)" />
-          <path d={d} fill={color} />
-        </>
+        </g>
       )}
     </g>
   );
@@ -234,7 +246,7 @@ export function ReadMark({
   named,
   counted,
   pressable,
-}: Read & { counted: Counted; pressable: boolean }) {
+}: Omit<Read, "tone"> & { counted: Counted; pressable: boolean }) {
   if (!place.small) return null;
   return (
     <g className={cn(pressable && "cursor-pointer")}>

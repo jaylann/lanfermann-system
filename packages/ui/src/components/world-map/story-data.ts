@@ -106,6 +106,19 @@ export const partlyUnknown: readonly WorldMapCountry[] = [
   { code: "EU", value: 5, name: "EU, Land unbekannt" },
 ];
 
+/** All of it from nowhere the map knows. */
+export const onlyUnknown: readonly WorldMapCountry[] = partlyUnknown.slice(-2);
+
+/** Most of them from a country of several islands. */
+export const visitorsFromIslands = withShare([
+  { code: "JP", value: 2140 },
+  { code: "KR", value: 186 },
+  { code: "TW", value: 121 },
+  { code: "US", value: 88 },
+  { code: "DE", value: 42 },
+  { code: "SG", value: 17 },
+]);
+
 /** Each country with a page of its own. */
 export const visitorsWithPages: readonly WorldMapCountry[] = visitorsWithShare.map((country) => ({
   ...country,

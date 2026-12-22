@@ -7,11 +7,13 @@ import { LocaleProvider } from "@/locale/locale";
 import { euro, InCard, Visitors } from "./story-card";
 import {
   everyCountry,
+  onlyUnknown,
   partlyUnknown,
   revenue,
   smallCountries,
   visitors,
   visitorsFarApart,
+  visitorsFromIslands,
   visitorsWithPages,
   visitorsWithShare,
 } from "./story-data";
@@ -79,7 +81,7 @@ export const Phone: Story = {
   ),
 };
 
-/** On the narrowest phone the key stands on a line of its own, and nothing leaves the card. */
+/** On the narrowest phone the key is its icon alone, and nothing leaves the card. */
 export const Narrowest: Story = {
   parameters: { visual: { viewport: { width: 320, height: 640 } } },
   render: () => (
@@ -123,6 +125,16 @@ export const Islands: Story = {
   ),
 };
 
+/** A country of several islands is whole: every part near its largest stands clear of the fade. */
+export const InParts: Story = {
+  name: "In parts",
+  render: () => (
+    <InCard>
+      <Visitors data={visitorsFromIslands} />
+    </InCard>
+  ),
+};
+
 /** An amount for every country there is. */
 export const EveryCountry: Story = {
   name: "Every country",
@@ -150,6 +162,17 @@ export const NotOnTheMap: Story = {
   render: () => (
     <InCard>
       <Visitors data={partlyUnknown} />
+    </InCard>
+  ),
+};
+
+/** Amounts, but none from a country that is known: the line says so. */
+export const NowhereKnown: Story = {
+  name: "Nowhere known",
+  parameters: { visual: { viewport: { width: 930, height: 590 } } },
+  render: () => (
+    <InCard>
+      <Visitors data={onlyUnknown} />
     </InCard>
   ),
 };

@@ -20,8 +20,10 @@ export type Place = {
   code: string;
   /** Its outline; without one it is too small for this scale and is a mark where it lies. */
   d?: string;
-  /** The box of its largest part (France without Guiana); a point's has no size. */
+  /** The box of its largest part (France without Corsica); a point's has no size. */
   box: Box;
+  /** The box of that part with every part near it: Japan with Hokkaidō, the USA without Alaska. */
+  whole: Box;
   /** The middle of that box. */
   at: readonly [x: number, y: number];
   /**
@@ -45,14 +47,15 @@ const sizeOf = ([left, top, right, bottom]: Box): number => Math.max(right - lef
  */
 export const PLACES: ReadonlyMap<string, Place> = new Map(
   [
-    ...outlines.map(([code, d, box, area]): Place => {
+    ...outlines.map(([code, d, box, area, whole = box]): Place => {
       const [left, top, right, bottom] = box;
       const at = [(left + right) / 2, (top + bottom) / 2] as const;
-      return { code, d, box, at, side: Math.sqrt(area), small: area <= SMALL_AREA };
+      return { code, d, box, whole, at, side: Math.sqrt(area), small: area <= SMALL_AREA };
     }),
     ...points.map(([code, x, y]): Place => ({
       code,
       box: [x, y, x, y],
+      whole: [x, y, x, y],
       at: [x, y],
       side: 0,
       small: true,
@@ -138,8 +141,10 @@ const FRAME_SHARE = 0.75;
 const FRAME_LEAST = 140;
 /** The most: a frame wider than this part of the world would hardly enlarge it. */
 const FRAME_MOST = 0.6;
-/** The room around the framed countries on each side, as a share of the frame's width: what fades
- * at a cut side (`world-map.css`) and a little more. */
+/**
+ * The room around the framed countries on each side, as a share of the frame's width: what fades
+ * at a cut side (`world-map.css`) and a little more.
+ */
 const FRAME_ROOM = 0.07;
 /** What stands around a point, so that a frame of one alone has a box to go by. */
 const POINT_ROOM = 6;
@@ -165,10 +170,10 @@ export function frameOf(ranked: readonly string[], valueOf: (code: string) => nu
   let counted = 0;
   for (const { place, value } of bringing) {
     const room = place.d === undefined ? POINT_ROOM : 0;
-    left = Math.min(left, place.box[0] - room);
-    top = Math.min(top, place.box[1] - room);
-    right = Math.max(right, place.box[2] + room);
-    bottom = Math.max(bottom, place.box[3] + room);
+    left = Math.min(left, place.whole[0] - room);
+    top = Math.min(top, place.whole[1] - room);
+    right = Math.max(right, place.whole[2] + room);
+    bottom = Math.max(bottom, place.whole[3] + room);
     counted += value;
     if (counted >= enough) break;
   }
@@ -187,11 +192,17 @@ export function frameOf(ranked: readonly string[], valueOf: (code: string) => nu
 /** How much a frame enlarges the world. */
 export const zoomOf = (frame: Box): number => WIDTH / (frame[2] - frame[0]);
 
-/** The CSS `transform` that fills the map's box with `frame`. */
+/**
+ * The CSS `transform` that fills the map's box with `frame`. The way comes first, already in the
+ * size of the frame: a transition moves both parts by the same share at a time, so every country
+ * goes straight from its place in one frame to its place in the other. With the scale first the way
+ * would be enlarged by a zoom that is itself changing, and Germany would leave the map and return.
+ */
 export function transformOf(frame: Box): string {
   const [left, top] = frame;
+  const zoom = zoomOf(frame);
   const round = (value: number) => Math.round(value * 1000) / 1000;
-  return `scale(${round(zoomOf(frame))}) translate(${round(-left)}px, ${round(-top)}px)`;
+  return `translate(${round(-left * zoom)}px, ${round(-top * zoom)}px) scale(${round(zoom)})`;
 }
 
 // --- the pointer --------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe02Icon, ZoomInAreaIcon } from "@hugeicons/core-free-icons";
+import { Globe02Icon, SearchAddIcon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -56,6 +56,8 @@ export type WorldMapWords = {
   most: string;
   /** Before what the map has no place for: „Nicht auf der Karte“. */
   offMap: string;
+  /** In the readout's place where every amount is from nowhere the map knows. */
+  nowhere: string;
   /** The key that shows the whole world, and the one back to where most of the amount is. */
   wholeMap: string;
   framedMap: string;
@@ -104,7 +106,10 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    * country is the caller's own object. One with an `href` or a `render` is a link instead.
    */
   onCountryPress?: (country: WorldMapCountry) => void;
-  /** What stands in the place of the readout while no country has an amount. */
+  /**
+   * What stands in the place of the readout while there is no amount at all. (Where there are some,
+   * but none from a known country, the map says that: `words.nowhere`.)
+   */
   empty?: ReactNode;
   /**
    * The map's own words, for one map worded without a `LocaleProvider`. Each one left out is the
@@ -208,6 +213,7 @@ export function WorldMap({
     hint: pressable ? messages.charts.hintCountriesOpen : messages.charts.hintCountries,
     most: messages.charts.mostCountry,
     offMap: messages.charts.offMap,
+    nowhere: messages.charts.nowhere,
     wholeMap: messages.charts.wholeMap,
     framedMap: messages.charts.framedMap,
     ...wordsProp,
@@ -449,11 +455,13 @@ export function WorldMap({
     );
   };
 
-  const nothing = empty === undefined ? messages.charts.empty : empty;
+  const none = empty === undefined ? messages.charts.empty : empty;
+  const nothing = elsewhere.length > 0 ? words.nowhere : none;
   const shapes = { counted, tone, drawIn, pressable };
   const reading = outlined && {
     place: outlined,
     color: colorOf(outlined.code),
+    tone,
     named: active === null,
   };
   const readCounted = outlined && counted.get(outlined.code);
@@ -502,8 +510,9 @@ export function WorldMap({
             style={{ transform: framed ? transformOf(frame) : transformOf(WORLD) }}
           >
             <MapCountries {...shapes} />
-            {reading && <ReadOutline {...reading} />}
+            {reading?.named && <ReadOutline {...reading} />}
             <MapMarks {...shapes} order={ranked} />
+            {reading && !reading.named && <ReadOutline {...reading} />}
             {reading && readCounted && (
               <ReadMark {...reading} counted={readCounted} pressable={pressable} />
             )}
@@ -595,18 +604,32 @@ export function WorldMap({
               )}
             </p>
           </div>
-          <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-4">
+          <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3">
             <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
             {frame && (
               <Button
                 variant="quiet"
                 size="sm"
-                // At the line's end also where it has to wrap (a figure under 260px).
+                // At the line's end also where it has to wrap (long words at the scale's ends).
                 className="-my-1 -mr-(--control-pad-sm) ml-auto max-w-full"
                 onClick={() => setWhole(!whole)}
               >
-                <Icon icon={whole ? ZoomInAreaIcon : Globe02Icon} size={14} />
-                {whole ? words.framedMap : words.wholeMap}
+                <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
+                {/* As wide as the longer word, so nothing around it moves when it changes. Beside
+                    the scale there is room for it from a phone of 360px on; below, its icon. */}
+                <span className="sr-only @[17.4rem]:not-sr-only @[17.4rem]:grid">
+                  {[words.wholeMap, words.framedMap].map((word, index) => (
+                    <span
+                      key={index}
+                      className={cn(
+                        "col-start-1 row-start-1 text-start",
+                        index === (whole ? 0 : 1) && "invisible",
+                      )}
+                    >
+                      {word}
+                    </span>
+                  ))}
+                </span>
               </Button>
             )}
           </div>
