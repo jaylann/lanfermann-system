@@ -14,7 +14,11 @@
 import { momentIn, wallTimeOf } from "@/internal/wall-time";
 import { getMessages, type Locale } from "@/locale/messages";
 
-/** A moment: a `Date`, milliseconds, or an ISO string. An ISO date alone is local midnight. */
+/**
+ * A moment: a `Date`, milliseconds, or an ISO string. An ISO date alone is that day's midnight, and
+ * one with a time and no zone that time of day: where the code runs, or in the `timeZone` a
+ * function takes.
+ */
 export type TimeValue = Date | string | number;
 
 /** An ISO date without a time: `2026-11-14`. */
@@ -202,8 +206,9 @@ const TIME_PARTS = { hour: "2-digit", minute: "2-digit" } as const;
  *
  * An ISO date without a time (`"2026-11-30"`) is a day of the calendar, not a moment: it is
  * written as that day in every time zone, so a due date never moves to the 29th in New York.
- * Everything else (a `Date`, milliseconds, an ISO string with a time) is a moment, written as
- * the day it falls on in `timeZone`. `""` for what is no date.
+ * An ISO string with a time and no zone (`"2026-11-30T14:05"`) is that day and time in `timeZone`,
+ * and written as it stands. Everything else (a `Date`, milliseconds, an ISO string with its zone)
+ * is a moment, written as the day it falls on in `timeZone`. `""` for what is no date.
  */
 export function formatDate(
   value: TimeValue,

@@ -67,6 +67,7 @@ describe("a value read in a zone", () => {
   it("begins a day, and tells a time, by the zone's clocks where the moment is asked", () => {
     expect(momentIn("2026-12-17", "Europe/Berlin")).toBe(utc("2026-12-16T23:00"));
     expect(momentIn("2026-07-17T14:05", "Europe/Berlin")).toBe(utc("2026-07-17T12:05"));
+    expect(momentIn("2026-07-17 14:05:30", "Europe/Berlin")).toBe(utc("2026-07-17T12:05:30"));
     expect(momentIn("2026-07-17T14:05+05:00", "Europe/Berlin")).toBe(utc("2026-07-17T09:05"));
   });
 

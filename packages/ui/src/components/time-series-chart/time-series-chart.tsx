@@ -60,6 +60,7 @@ import {
   chartClock,
   crossesYear,
   pointLabel,
+  pointTimes,
   tickLabel,
   type TimeInterval,
   timeTicks,
@@ -396,23 +397,15 @@ export function TimeSeriesChart<Row>({
   const unit = maskUnit(locale ?? tag, format);
 
   const zone = useZone(timeZone);
-  const clock = useMemo(
-    () =>
-      chartClock(
-        data.map((row) => row[x] as TimeValue),
-        { interval: intervalProp, zone },
-      ),
-    [data, x, intervalProp, zone],
-  );
+  const { clock, rows } = useMemo(() => {
+    const values = data.map((row) => row[x] as TimeValue);
+    const clock = chartClock(values, { interval: intervalProp, zone });
+    return {
+      clock,
+      rows: pointTimes(values, clock, zone).map(({ index, time }) => ({ row: data[index]!, time })),
+    };
+  }, [data, x, intervalProp, zone]);
   const { interval } = clock;
-  const rows = useMemo(
-    () =>
-      data
-        .map((row) => ({ row, time: clock.read(row[x] as TimeValue) }))
-        .filter((entry) => Number.isFinite(entry.time))
-        .sort((a, b) => a.time - b.time),
-    [data, x, clock],
-  );
   const times = useMemo(() => rows.map((entry) => entry.time), [rows]);
   const start = times[0] ?? 0;
   const end = times.at(-1) ?? 0;
@@ -877,7 +870,7 @@ export function TimeSeriesChart<Row>({
                             const to = spans[index]?.[0] ?? 2;
                             return (
                               <rect
-                                key={from}
+                                key={index}
                                 x={from * SIZE}
                                 y={-SIZE}
                                 width={(to - from) * SIZE}
@@ -887,9 +880,9 @@ export function TimeSeriesChart<Row>({
                           })}
                         </clipPath>
                         <clipPath id={`${run}-bridged`}>
-                          {spans.map(([from, to]) => (
+                          {spans.map(([from, to], index) => (
                             <rect
-                              key={from}
+                              key={index}
                               x={from * SIZE}
                               y={-SIZE}
                               width={(to - from) * SIZE}
@@ -1004,7 +997,9 @@ export function TimeSeriesChart<Row>({
                   // Across, a disc stands at once where its moment is, as the line's points and
                   // the time labels do; only its height glides, as the line re-forms.
                   <div
-                    key={`${entry.key}:${times[index] ?? index}`}
+                    // By its moment, so it stays the same disc as the data moves on; two points of one
+                    // moment are told apart by their place.
+                    key={`${entry.key}:${times[index]}${times[index] === times[index - 1] ? `:${index}` : ""}`}
                     className={cn(
                       lane,
                       "transition-opacity spring-settle in-data-live:starting:opacity-0",
@@ -1139,8 +1134,8 @@ export function TimeSeriesChart<Row>({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ row, time }, index) => (
-                <tr key={time}>
+              {rows.map(({ row }, index) => (
+                <tr key={index}>
                   <th scope="row">{momentAt(index, true)}</th>
                   {series.map((entry) => {
                     const number = value(row, entry.key);

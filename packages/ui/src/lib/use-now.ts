@@ -21,10 +21,10 @@ import type { TimeValue } from "@/lib/format";
  * `from` is the server's moment, the one the request was answered at. The server's page and the
  * browser's first render both show it, so they agree; from then on the reader's clock counts.
  * Give it with its time (`new Date()`, an ISO string with a time, milliseconds); a string that
- * names no zone is read in Berlin's on both sides, as `RelativeTime` does. Without `from` the time is `undefined` there, because a
- * page rendered ahead of time has no present to read, and the browser fills it in once it has
- * started. A `from` that changes later (a page fetched again) is not read: the clock already
- * counts the present.
+ * names no zone is read in Berlin's on both sides, as `RelativeTime` does. Without `from` the
+ * time is `undefined` there, because a page rendered ahead of time has no present to read, and
+ * the browser fills it in once it has started. A `from` that changes later (a page fetched again)
+ * is not read: the clock already counts the present.
  *
  * A time of day shown from it is written in a fixed zone (`timeZone`) until the page has
  * started, as `RelativeTime` does: the server's zone is not the reader's, and the first render

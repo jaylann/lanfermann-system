@@ -18,15 +18,15 @@ const DAY = 24 * HOUR;
 /** An ISO date (`2026-11-14`), or a month (`2026-11`) or a year (`2026`) written without a day. */
 const ISO_CALENDAR = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
-/** An ISO date with a time and no zone: `2026-11-14T09:30`. */
-const ISO_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+/** An ISO date with a time and no zone: `2026-11-14T09:30`, or with a space, as SQL writes it. */
+const ISO_LOCAL = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
 
 /** The wall time a string says by itself, without a zone; undefined where it names a moment. */
 function writtenWallTime(value: TimeValue): number | undefined {
   if (typeof value !== "string") return undefined;
   const day = ISO_CALENDAR.exec(value);
   if (day) return Date.UTC(Number(day[1]), Number(day[2] ?? 1) - 1, Number(day[3] ?? 1));
-  return ISO_LOCAL.test(value) ? Date.parse(`${value}Z`) : undefined;
+  return ISO_LOCAL.test(value) ? Date.parse(`${value.replace(" ", "T")}Z`) : undefined;
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();

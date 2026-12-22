@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { firstIncomplete } from "./incomplete";
 import { placeMarkers } from "./markers";
-import { chartClock, pointLabel, tickLabel, timeTicks } from "./time";
+import { chartClock, pointLabel, pointTimes, tickLabel, timeTicks } from "./time";
 
 const zone = "Europe/Berlin";
 const HOUR = 3_600_000;
@@ -35,6 +35,47 @@ describe("a chart of days", () => {
     };
     expect(label("Europe/Berlin")).toEqual(["So., 25. Okt.", "Mo., 26. Okt.", "Di., 27. Okt."]);
     expect(label("UTC")).toEqual(["Sa., 24. Okt.", "So., 25. Okt.", "Mo., 26. Okt."]);
+  });
+});
+
+describe("a chart of days with two moments in the hour that comes twice", () => {
+  const place = (night: string[]) => {
+    const values = [
+      "2026-10-23T10:00:00Z",
+      "2026-10-24T10:00:00Z",
+      ...night,
+      "2026-10-26T10:00:00Z",
+    ];
+    const clock = chartClock(values, { zone });
+    expect(clock).toMatchObject({ interval: "day", zone: "UTC" });
+    return pointTimes(values, clock, zone);
+  };
+
+  it("gives each a time of its own where both read 02:30", () => {
+    const points = place(["2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z"]);
+    expect(points.map(({ index }) => index)).toEqual([0, 1, 2, 3, 4]);
+    expect(new Set(points.map(({ time }) => time)).size).toBe(5);
+    expect(points[3]!.time - points[2]!.time).toBe(1);
+  });
+
+  it("keeps their order where the later one reads earlier, in whatever order they are given", () => {
+    const early = "2026-10-25T00:45:00Z";
+    const late = "2026-10-25T01:15:00Z";
+    expect(place([early, late]).map(({ index }) => index)).toEqual([0, 1, 2, 3, 4]);
+    const points = place([late, early]);
+    expect(points.map(({ index }) => index)).toEqual([0, 1, 3, 2, 4]);
+    points
+      .slice(1)
+      .forEach(({ time }, before) => expect(time).toBeGreaterThan(points[before]!.time));
+  });
+
+  it("moves nothing else, and leaves out what is no moment", () => {
+    const days = ["2026-10-26", "bald", "2026-10-24", "2026-10-25"];
+    expect(pointTimes(days, chartClock(days, { zone }), zone)).toEqual([
+      { index: 2, time: utc("2026-10-24T00:00") },
+      { index: 3, time: utc("2026-10-25T00:00") },
+      { index: 0, time: utc("2026-10-26T00:00") },
+    ]);
   });
 });
 

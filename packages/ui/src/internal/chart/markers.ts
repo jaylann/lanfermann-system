@@ -5,11 +5,11 @@
  * A marker belongs to the point whose stretch holds it: on a chart of days, everything that
  * happened on the 14th is the 14th's, whatever the hour; on a chart of months, the whole month's.
  * The chart's interval decides the stretch, on the calendar of the chart's clock (`ChartClock`),
- * as its axis and its labels do: a stretch starts where the unit that holds the point starts (the 1st of its month,
- * its midnight), and lasts as many units as the points usually stand apart (three months for
- * quarters, six hours for points six hours apart). A moment in a stretch no point stands for (a
- * day missing from the data) belongs to the nearest point. Before the first point's stretch or
- * after the last one's, a marker is not drawn; a span is cut to the points it reaches.
+ * as its axis and its labels do: a stretch starts where the unit that holds the point starts (the
+ * 1st of its month, its midnight), and lasts as many units as the points usually stand apart (three
+ * months for quarters, six hours for points six hours apart). A moment in a stretch no point stands
+ * for (a day missing from the data) belongs to the nearest point. Before the first point's stretch
+ * or after the last one's, a marker is not drawn; a span is cut to the points it reaches.
  *
  * Pure and server-safe.
  */

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 
 import { Card, CardBar } from "@/components/card/card";
@@ -364,6 +366,63 @@ export const LongDay: Story = {
       markers={[{ at: "2026-10-25T03:00", label: "Uhren umgestellt" }]}
     />
   ),
+};
+
+const skippedHour = (
+  <TimeSeriesChart
+    className="w-[42rem] max-w-full"
+    label="Bestellungen pro Stunde am 29. März"
+    data={Array.from({ length: 24 }, (_, hour) => ({
+      stunde: `2026-03-29T${String(hour).padStart(2, "0")}:00`,
+      bestellungen: hour,
+    }))}
+    x="stunde"
+    series={[{ key: "bestellungen", label: "Bestellungen" }]}
+  />
+);
+
+/** A chart as a server's page brings it: markup first, which React then takes over. */
+function FromTheServer() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    element.innerHTML = renderToString(skippedHour);
+    let root: Root | undefined;
+    const waking = setTimeout(() => {
+      root = hydrateRoot(element, skippedHour);
+      element.dataset.awake = "";
+    }, 0);
+    return () => {
+      clearTimeout(waking);
+      // Not while React is still rendering the story that goes.
+      queueMicrotask(() => root?.unmount());
+    };
+  }, []);
+  return <div ref={host} />;
+}
+
+/**
+ * As a test: hours written without a zone hold 02:00 on the day Berlin's clocks skip it, which the
+ * page reads as 03:00 until it knows the reader's zone. Every hour has one row before and after.
+ * (A browser in a zone that skips the same hour has nothing to change here.)
+ */
+export const SkippedHour: Story = {
+  name: "Skipped hour, hydrated",
+  render: () => <FromTheServer />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector("[data-awake]")).not.toBeNull());
+    const hour = (iso: string) => pointLabel(toTime(iso), "hour", { withYear: true });
+    // Written in the reader's zone: React has drawn the page again with it.
+    await waitFor(() =>
+      expect(canvasElement.querySelector("tbody th")).toHaveTextContent(hour("2026-03-29T00:00")),
+    );
+    const rows = [...canvasElement.querySelectorAll("tbody tr")];
+    await expect(rows.map((row) => row.querySelector("td")?.textContent)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => String(hour)),
+    );
+    await expect(rows[2]!.querySelector("th")).toHaveTextContent(hour("2026-03-29T02:00"));
+  },
 };
 
 /** Nothing measured yet: one sentence where the lines would be, the chart keeps its size. */

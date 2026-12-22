@@ -22,8 +22,8 @@ export type ChartIncomplete = boolean | { from: TimeValue } | { last: number };
 
 /**
  * The index of the first point still being counted among the points at `times` (sorted, oldest
- * first), each of which stands for one unit of the chart's `clock`; null where none is. A moment before the first
- * point, or a count at least as large as the data, gives 0: every point.
+ * first), each of which stands for one unit of the chart's `clock`; null where none is. A moment
+ * before the first point, or a count at least as large as the data, gives 0: every point.
  */
 export function firstIncomplete(
   incomplete: ChartIncomplete | undefined,

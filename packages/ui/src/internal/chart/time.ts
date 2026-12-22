@@ -61,9 +61,9 @@ export type ChartClock = {
  *
  * Points a day or more apart are days of the calendar. They stand at their wall time, which has no
  * change of the clocks: `"2026-10-25"` stands a day from the 24th and the 26th, on a server in UTC
- * and in a browser in Berlin, and a moment at its date and time of day in the zone. Points closer than that are moments: they
- * stand as far apart as they are, all 25 hours of a day the clocks go back on, and are only
- * written in the zone.
+ * and in a browser in Berlin, and a moment at its date and time of day in the zone. Points closer
+ * than that are moments: they stand as far apart as they are, all 25 hours of a day the clocks go
+ * back on, and are only written in the zone.
  */
 export function chartClock(
   values: readonly TimeValue[],
@@ -82,6 +82,31 @@ export function chartClock(
     return { interval, zone, read: (value) => momentIn(value, zone) };
   }
   return { interval, zone: "UTC", read: (value) => calendarTimeOf(value, zone) };
+}
+
+/**
+ * The points at `values` in the order they happened, each with its place in the list and its time
+ * on `clock`, the one the chart made of them in `zone`; what is no moment is left out.
+ *
+ * On a chart of days a moment stands at its wall time, and the hour that comes twice as the clocks
+ * go back would put two moments in one place, or the later one first. The later one stands just
+ * after the earlier instead, so every moment has a time of its own.
+ */
+export function pointTimes(
+  values: readonly TimeValue[],
+  clock: ChartClock,
+  zone?: string,
+): { index: number; time: number }[] {
+  const points = values
+    .map((value, index) => ({ index, time: clock.read(value), moment: momentIn(value, zone) }))
+    .filter((point) => Number.isFinite(point.time))
+    .sort((a, b) => a.moment - b.moment);
+  let last: { time: number; moment: number } | undefined;
+  return points.map(({ index, time, moment }) => {
+    const earliest = last ? last.time + (moment > last.moment ? 1 : 0) : time;
+    last = { time: Math.max(time, earliest), moment };
+    return { index, time: last.time };
+  });
 }
 
 /** Whether two times lie in different years, so their labels need one. */
