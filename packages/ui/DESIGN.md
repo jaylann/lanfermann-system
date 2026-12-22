@@ -2301,6 +2301,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   every „Neu“ for what the view makes („Neues Profil“), the group's „+“ as „Neues Profil in
   „Gründlich““ and a day's as „Neues Profil am …“; a calendar's empty hint stays as it is
   (Claude, 2026-12-21, #420; pending Justin).
+  A page names the title by its own word where „Titel“ says too little (`titleLabel`: „Kanal“,
+  „Website“), and what stands where there is none (`untitledLabel`: „Ohne Namen“): in the
+  header, the sort, the edge's name, the field that renames it, the details, the dock and all
+  that is read out. The field of a new record asks by that word alone, so no article or ending
+  has to fit it (Claude, 2026-12-22, #469).
   A view may hold several databases (`databases`: the runs and the profiles of an agents page),
   each with its own properties, records, views, abilities and „Neu“; only the one on screen is
   drawn. The switch chooses both. Segmented, every database's views stand in the one trough, each

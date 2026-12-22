@@ -15,7 +15,7 @@ import { PlusGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
+import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "../database-view-context";
 import { optionById, valuesOf } from "../model";
 import { optionHue } from "../option-chip";
 import { titleLangOf } from "../parts";
@@ -544,8 +544,8 @@ export function MoreOfDay({
 }) {
   const { calendar } = useCalendarScope();
   const { open } = useDatabaseView(PART);
-  const { tag, messages } = useLocale();
-  const words = messages.databaseView;
+  const { tag } = useLocale();
+  const words = useRecordWords();
   const [shown, setShown] = useState(false);
   const name = fullDay(day, tag);
   return (

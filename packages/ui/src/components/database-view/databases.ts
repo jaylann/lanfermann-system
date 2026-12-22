@@ -58,6 +58,10 @@ export type DatabaseViewDatabase = {
   onCreate?: (start: DatabaseNewStart) => void;
   /** The words of its „Neu“: „Neuer Lauf“, „Neues Profil“. */
   newLabel?: string;
+  /** What the title of its records is called: „Kanal“ (`DatabaseView`'s `titleLabel`). */
+  titleLabel?: string;
+  /** What stands where one has no title: „Ohne Namen“. */
+  untitledLabel?: string;
 };
 
 /**
@@ -139,5 +143,7 @@ export function activeDatabase(
     newItemValues: database.newItemValues ?? fallbacks.newItemValues,
     onCreate: database.onCreate ?? fallbacks.onCreate,
     newLabel: database.newLabel ?? fallbacks.newLabel,
+    titleLabel: database.titleLabel ?? fallbacks.titleLabel,
+    untitledLabel: database.untitledLabel ?? fallbacks.untitledLabel,
   };
 }

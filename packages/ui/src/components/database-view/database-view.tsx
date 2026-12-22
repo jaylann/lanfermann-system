@@ -195,6 +195,15 @@ type DatabaseViewCommonProps = Omit<
    * calendar's day are named by it. `DatabaseViewNew`'s own `children` still win in the toolbar.
    */
   newLabel?: string;
+  /**
+   * What the title of a record is called, in a word, sentence case, where the records are named
+   * by something more telling: „Kanal“ for a list of channels, „Website“ for one of sites. It
+   * heads the title's column and names it in the sort, its menu, its edge and the field that
+   * changes a title, and it asks for the title of a new record. „Titel“ unless given.
+   */
+  titleLabel?: string;
+  /** What stands where a record has no title: „Ohne Namen“. „Ohne Titel“ unless given. */
+  untitledLabel?: string;
   /** Makes the id of a new record, and of a new view. A random one unless given. */
   createId?: () => string;
   /**
@@ -351,6 +360,8 @@ export function DatabaseView({
   newItemValues: newItemValuesGiven,
   onCreate: onCreateGiven,
   newLabel: newLabelGiven,
+  titleLabel: titleLabelGiven,
+  untitledLabel: untitledLabelGiven,
   createId,
   look: lookProp,
   can: canGiven,
@@ -389,6 +400,8 @@ export function DatabaseView({
           newItemValues: newItemValuesGiven,
           onCreate: onCreateGiven,
           newLabel: newLabelGiven,
+          titleLabel: titleLabelGiven,
+          untitledLabel: untitledLabelGiven,
         })) || {
         key: "",
         label,
@@ -404,6 +417,8 @@ export function DatabaseView({
         newItemValues: newItemValuesGiven,
         onCreate: onCreateGiven,
         newLabel: newLabelGiven,
+        titleLabel: titleLabelGiven,
+        untitledLabel: untitledLabelGiven,
       },
     [
       databasesGiven,
@@ -421,6 +436,8 @@ export function DatabaseView({
       newItemValuesGiven,
       onCreateGiven,
       newLabelGiven,
+      titleLabelGiven,
+      untitledLabelGiven,
     ],
   );
   const {
@@ -435,6 +452,8 @@ export function DatabaseView({
     newItemValues,
     onCreate,
     newLabel,
+    titleLabel,
+    untitledLabel,
   } = active;
   const defaultItems = active.defaultItems ?? NO_ITEMS;
 
@@ -908,6 +927,17 @@ export function DatabaseView({
     [onOpen, databasesGiven, database],
   );
 
+  // A new record's field asks for the title by the label alone, which needs no article.
+  const recordWords = useMemo(
+    () => ({
+      ...words,
+      title: titleLabel ?? words.title,
+      titlePlaceholder: titleLabel ?? words.titlePlaceholder,
+      untitled: untitledLabel ?? words.untitled,
+    }),
+    [words, titleLabel, untitledLabel],
+  );
+
   const state = useMemo<DatabaseViewState>(
     () => ({
       label: active.label,
@@ -941,6 +971,7 @@ export function DatabaseView({
       setDraft,
       startNew,
       newLabel: newLabel ?? words.new,
+      recordWords,
       announce,
       look,
       loading,
@@ -981,6 +1012,7 @@ export function DatabaseView({
       startNew,
       newLabel,
       words.new,
+      recordWords,
       announce,
       look,
       loading,

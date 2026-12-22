@@ -5,10 +5,9 @@ import { type ComponentProps, useState } from "react";
 import { EditableName } from "@/components/editable-name/editable-name";
 import { Icon } from "@/components/icon/icon";
 import { cn } from "@/lib/cn";
-import { useLocale } from "@/locale/locale";
 
 import { may } from "./abilities";
-import { useDatabaseView } from "./database-view-context";
+import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { showsValue } from "./database-view-value";
 import { changeOf } from "./model";
 import { titleLangOf } from "./parts";
@@ -58,8 +57,7 @@ export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> &
  */
 export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDetailsProps) {
   const { items, properties, commit, can } = useDatabaseView("DatabaseViewDetails");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const [renaming, setRenaming] = useState(false);
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;

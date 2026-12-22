@@ -35,6 +35,7 @@ import {
   ordersByHand,
   placeKey,
   useDatabaseView,
+  useRecordWords,
 } from "./database-view-context";
 import { DatabaseViewValue, showsValue } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
@@ -202,8 +203,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     can,
     marksUnread,
   } = state;
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
@@ -666,8 +666,7 @@ type BoardCardProps = {
 /** A card: its title and values on a bevelled face, its menu, its mark. */
 function BoardCard({ place, shown, selection, left, onMoveKey, takesTouch }: BoardCardProps) {
   const { editing, setEditing, commit, can, marksUnread } = useDatabaseView("DatabaseViewBoard");
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const { item } = place.item;
   const key = place.key;
   const own = selection.itemProps(key);

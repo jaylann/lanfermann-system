@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { may } from "../abilities";
-import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
+import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "../database-view-context";
 import { ItemMenuEntries } from "../item-menu";
 import { optionById, valuesOf } from "../model";
 import { optionHue, StatusMark } from "../option-chip";
@@ -157,8 +157,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const scope = useCalendarScope();
   const { selection, calendar } = scope;
   const { editing, setEditing, commit, can } = useDatabaseView(PART);
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const option = useMarkOption(item);
   const own = selection.itemProps(item.id);
   const chosen = selection.isSelected(item.id);
@@ -313,8 +312,7 @@ export function CalendarDraft({ at, className }: { at: string; className?: strin
   const { create, draft, visible } = useDatabaseView(PART);
   const goOn = useNextDraft(null);
   const { calendar } = useCalendarScope();
-  const { messages } = useLocale();
-  const words = messages.databaseView;
+  const words = useRecordWords();
   const byEnter = useRef(false);
   const made = useRef(false);
   const index = draft?.index ?? 0;
