@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.30.0](https://github.com/jaylann/lanfermann-system/compare/v0.29.0...v0.30.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** ask per group whether a database view takes a new record ([#494](https://github.com/jaylann/lanfermann-system/issues/494)) ([abc17a5](https://github.com/jaylann/lanfermann-system/commit/abc17a5d498f8e25142d8750f81faec7a55b0d6e))
+* **ui:** draw a database option's picture for dark grounds ([#491](https://github.com/jaylann/lanfermann-system/issues/491)) ([e54838b](https://github.com/jaylann/lanfermann-system/commit/e54838bb12a008206ba1470561bd860c26d3494a))
+* **ui:** draw a place in a ranking with 1 on top of a time chart ([#520](https://github.com/jaylann/lanfermann-system/issues/520)) ([d928988](https://github.com/jaylann/lanfermann-system/commit/d928988d7bd2e16950d3b694bc90d7c9fb9707be)), refs [#507](https://github.com/jaylann/lanfermann-system/issues/507)
+* **ui:** give a 22px tile its room in selects and stat labels ([#513](https://github.com/jaylann/lanfermann-system/issues/513)) ([a85d0ea](https://github.com/jaylann/lanfermann-system/commit/a85d0ea3e7f9aa8efbad99bc4cc451dda598b024))
+* **ui:** keep least widths for a database view's columns and names ([#510](https://github.com/jaylann/lanfermann-system/issues/510)) ([2755a6f](https://github.com/jaylann/lanfermann-system/commit/2755a6fab5998483b7dc5e14bce6faeb246a1eec))
+* **ui:** let a database view name its records' title by the page's word ([#495](https://github.com/jaylann/lanfermann-system/issues/495)) ([110f255](https://github.com/jaylann/lanfermann-system/commit/110f255967d454bf10bc317a0b3142593719909d))
+* **ui:** let a long callout run on over the lines with its text ([#518](https://github.com/jaylann/lanfermann-system/issues/518)) ([534357a](https://github.com/jaylann/lanfermann-system/commit/534357a119b42796ee034ada2d4c7e6b0a61832d)), refs [#453](https://github.com/jaylann/lanfermann-system/issues/453)
+* **ui:** let a page put a line and a button under a record's name ([#521](https://github.com/jaylann/lanfermann-system/issues/521)) ([dfef6b2](https://github.com/jaylann/lanfermann-system/commit/dfef6b26f0f3a18b0cab105eb367e298b5f7da44)), refs [#468](https://github.com/jaylann/lanfermann-system/issues/468)
+* **ui:** let a question's dialog say where the focus goes ([#512](https://github.com/jaylann/lanfermann-system/issues/512)) ([eb769eb](https://github.com/jaylann/lanfermann-system/commit/eb769ebdcc7bce3043b4f2102ccbb525b6c2b454))
+* **ui:** let a written summary's title take its outline level ([#489](https://github.com/jaylann/lanfermann-system/issues/489)) ([932e43e](https://github.com/jaylann/lanfermann-system/commit/932e43ef1054a6e4fa1227a32dc57495291b9e9e))
+* **ui:** let every field say its own words, and keep a number as typed ([#499](https://github.com/jaylann/lanfermann-system/issues/499)) ([187c144](https://github.com/jaylann/lanfermann-system/commit/187c144b87edcf1729fca8f11f6d3fb5ec4e28ce))
+* **ui:** let funnel steps carry remarks and rates of their own ([#503](https://github.com/jaylann/lanfermann-system/issues/503)) ([ae9149d](https://github.com/jaylann/lanfermann-system/commit/ae9149d3675d7846d0feb0d9d26751235db8f326)), refs [#471](https://github.com/jaylann/lanfermann-system/issues/471) [#472](https://github.com/jaylann/lanfermann-system/issues/472)
+* **ui:** list a caller's own lines in a chart's readout ([#484](https://github.com/jaylann/lanfermann-system/issues/484)) ([d78c96d](https://github.com/jaylann/lanfermann-system/commit/d78c96d29083d639e46148309ec92ec6e48b6e82)), refs [#450](https://github.com/jaylann/lanfermann-system/issues/450)
+* **ui:** make a calendar's entry a link where its record has an address ([#515](https://github.com/jaylann/lanfermann-system/issues/515)) ([cb56378](https://github.com/jaylann/lanfermann-system/commit/cb563789e3e4a2479e4e76639f6b91e46a2d2450))
+* **ui:** open a chart marker in place instead of loading its link ([#482](https://github.com/jaylann/lanfermann-system/issues/482)) ([f2d06ce](https://github.com/jaylann/lanfermann-system/commit/f2d06ce2256927b7b95b0525f18646f2ba13e513)), refs [#443](https://github.com/jaylann/lanfermann-system/issues/443)
+* **ui:** read several time charts together on one day ([#514](https://github.com/jaylann/lanfermann-system/issues/514)) ([5ffe3c1](https://github.com/jaylann/lanfermann-system/commit/5ffe3c11c171998627565a37b723258ec3919e5c)), refs [#476](https://github.com/jaylann/lanfermann-system/issues/476)
+* **ui:** say per record whether it may move on a calendar, and where to ([#517](https://github.com/jaylann/lanfermann-system/issues/517)) ([3db1d96](https://github.com/jaylann/lanfermann-system/commit/3db1d964922e013e6b6e019a2589e1654d7b655e))
+* **ui:** say what a column counts over its name in a database view ([#519](https://github.com/jaylann/lanfermann-system/issues/519)) ([25dc9ef](https://github.com/jaylann/lanfermann-system/commit/25dc9efbba4abc7f156914b595982eca31ef56d4)), refs [#470](https://github.com/jaylann/lanfermann-system/issues/470)
+* **ui:** show a whole month on a laptop, and states on a phone ([#523](https://github.com/jaylann/lanfermann-system/issues/523)) ([b115a6a](https://github.com/jaylann/lanfermann-system/commit/b115a6a74acdbb77a7594a97dd428b2aa644cc3d)), refs [#480](https://github.com/jaylann/lanfermann-system/issues/480)
+* **ui:** show what a database view's value is made of beside it ([#524](https://github.com/jaylann/lanfermann-system/issues/524)) ([b28d2fc](https://github.com/jaylann/lanfermann-system/commit/b28d2fc9a4720b8adf63615f2a2c72a9fd4d50f3)), refs [#449](https://github.com/jaylann/lanfermann-system/issues/449)
+
+
+### Bug Fixes
+
+* **ui:** close only the calendar on escape in a field in a dialog ([#508](https://github.com/jaylann/lanfermann-system/issues/508)) ([d69023a](https://github.com/jaylann/lanfermann-system/commit/d69023a4be967d16aadd5228c0a387e3b5bf4e15))
+* **ui:** count the chips a database view's column has no room for ([#522](https://github.com/jaylann/lanfermann-system/issues/522)) ([56c4bdc](https://github.com/jaylann/lanfermann-system/commit/56c4bdcb2f838283789f1dc26b16f3a6ec0a7936)), refs [#505](https://github.com/jaylann/lanfermann-system/issues/505)
+* **ui:** fade nothing in a box that fits on a touch screen ([#490](https://github.com/jaylann/lanfermann-system/issues/490)) ([2f91e9a](https://github.com/jaylann/lanfermann-system/commit/2f91e9afd50e84726f9bef5f493d79c50664b801))
+* **ui:** focus a folded group's name on the way back to its level ([#501](https://github.com/jaylann/lanfermann-system/issues/501)) ([54785f1](https://github.com/jaylann/lanfermann-system/commit/54785f1c6fe19644bdf7292d6cf4d58d6a73ddc2))
+* **ui:** hand an EditableName's focus back only after Enter or Escape ([#500](https://github.com/jaylann/lanfermann-system/issues/500)) ([9f4cb4b](https://github.com/jaylann/lanfermann-system/commit/9f4cb4b988800375d3ea0742e497884a7fbaed28))
+* **ui:** keep a calendar on its day when its box changes height ([#516](https://github.com/jaylann/lanfermann-system/issues/516)) ([44c3627](https://github.com/jaylann/lanfermann-system/commit/44c3627941b774f3a72140203a72be2206af2e41))
+* **ui:** keep a rail and a pane to the box they scroll in ([#504](https://github.com/jaylann/lanfermann-system/issues/504)) ([aea79ab](https://github.com/jaylann/lanfermann-system/commit/aea79abb61d8e0721648afde6fd624915759afb8))
+* **ui:** keep a table's sticky header under the bar and over its rows ([#492](https://github.com/jaylann/lanfermann-system/issues/492)) ([5a164cb](https://github.com/jaylann/lanfermann-system/commit/5a164cbfa9568f8efd9674e0e5d494e08f7a95f8))
+* **ui:** keep a toast over an open sheet and clear of its keys ([#511](https://github.com/jaylann/lanfermann-system/issues/511)) ([15e15f1](https://github.com/jaylann/lanfermann-system/commit/15e15f15d39679e29541d86457bbcd4773ac7d37))
+* **ui:** keep a view's absent columns in place when its columns change ([#493](https://github.com/jaylann/lanfermann-system/issues/493)) ([aaf7ade](https://github.com/jaylann/lanfermann-system/commit/aaf7ade97eb099e7bb4e0c57286d5cbade721fbb))
+* **ui:** keep a view's switch in its form while a page is drawn for paper ([#509](https://github.com/jaylann/lanfermann-system/issues/509)) ([158b7e1](https://github.com/jaylann/lanfermann-system/commit/158b7e19f0e6078e9f7611ec250748641165f5e3))
+* **ui:** keep an inline Empty clear of its card's edges ([#488](https://github.com/jaylann/lanfermann-system/issues/488)) ([8bb3b7c](https://github.com/jaylann/lanfermann-system/commit/8bb3b7c4dee14f9019e54d603f42c2f098b8fad7))
+* **ui:** keep hidden content of a scroll box from growing the page ([#487](https://github.com/jaylann/lanfermann-system/issues/487)) ([c041ba1](https://github.com/jaylann/lanfermann-system/commit/c041ba15541dfcf65df38888312c173fc12f85f0))
+* **ui:** let a column beside the page pass its scrolling on ([#496](https://github.com/jaylann/lanfermann-system/issues/496)) ([79a93e5](https://github.com/jaylann/lanfermann-system/commit/79a93e505b89fa3b9edd4fc7d449fa7ad45fc1fb))
+* **ui:** paint a view's switch of several databases in its lasting form ([#502](https://github.com/jaylann/lanfermann-system/issues/502)) ([aeb18aa](https://github.com/jaylann/lanfermann-system/commit/aeb18aaec318258184affedc248211e489c2c9c1)), refs [#456](https://github.com/jaylann/lanfermann-system/issues/456)
+* **ui:** place and write chart days by the calendar, not the runtime ([#481](https://github.com/jaylann/lanfermann-system/issues/481)) ([b4a69d9](https://github.com/jaylann/lanfermann-system/commit/b4a69d9d6e14a844699fef33c9b7d231dc386669))
+* **ui:** stand a stat change on its amount's baseline ([#486](https://github.com/jaylann/lanfermann-system/issues/486)) ([385b863](https://github.com/jaylann/lanfermann-system/commit/385b863d47e877405f3a11c319ee62abbaf16da0))
+
 ## [0.29.0](https://github.com/jaylann/lanfermann-system/compare/v0.28.1...v0.29.0) (2026-12-21)
 
 
