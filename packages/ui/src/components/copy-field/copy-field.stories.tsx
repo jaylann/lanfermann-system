@@ -105,3 +105,50 @@ export const Refused: Story = {
     }
   },
 };
+
+/** A value longer than any page: a feed's address with everything it was filtered by. */
+const FEED = `https://cdn.lanfermann.de/kunden/feed.xml?${"kategorie=einbauschrank&".repeat(12)}seite=2`;
+
+function NarrowPage() {
+  return (
+    <div className="flex flex-col gap-3">
+      <CopyField value={FEED} label="Adresse des Feeds kopieren" />
+      <CopyField size="sm" value={ADDRESS} label="Adresse kopieren" />
+    </div>
+  );
+}
+
+/** On a phone, with nothing around it that clips: the field ends where its place does. */
+export const OnNarrowPage: Story = {
+  render: () => <NarrowPage />,
+  parameters: { layout: "padded", visual: { viewport: { width: 390, height: 150 } } },
+};
+
+/**
+ * A long value leaves nothing to scroll to at the side (#533), in any width: what a cut is
+ * measured with is as wide as the last one tried, so one width alone proves little.
+ */
+export const WidensNothing: Story = {
+  render: () => (
+    <div data-testid="box" className="overflow-auto">
+      <NarrowPage />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const box = canvas.getByTestId("box");
+    const seen = box.querySelector('[data-slot="middle-truncate"]')!.firstElementChild!;
+    for (let width = 280; width <= 400; width += 12) {
+      const before = seen.textContent;
+      box.style.width = `${width}px`;
+      await waitFor(() => expect(seen.textContent).not.toBe(before));
+      await expect(seen).toHaveTextContent(/^https.*….*seite=2$/);
+      await expect(box.scrollWidth).toBe(box.clientWidth);
+    }
+    // Written the other way than the page, and up to its edge.
+    const page = document.documentElement;
+    box.style.width = "";
+    box.dir = "rtl";
+    box.className = "absolute inset-x-0";
+    await expect(page.scrollWidth).toBe(page.clientWidth);
+  },
+};
