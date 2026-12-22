@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  type KeyboardEvent,
   type ReactNode,
   useId,
   useLayoutEffect,
@@ -173,7 +174,8 @@ export type EditableNameProps = Omit<ComponentProps<"span">, "children" | "onCha
  * extension („hero“ of „hero.webp“). The field is seamless: no edge and no halo of its own, only
  * the caret and the selection, so it reads as typing into the tile or the row. Whatever holds it
  * shows that it is being worked on (a chosen tile's ring). Enter takes the new name, Escape keeps
- * the old one, and the focus leaving takes it as Enter does. A name that is refused stays in the
+ * the old one, and the focus leaving takes it as Enter does. While `onRename` is still answering,
+ * Escape leaves the field open, so a refusal is never missed. A name that is refused stays in the
  * field with the reason under it in words, and the name is underlined in danger; nothing shakes.
  * An unchanged or empty name changes nothing.
  *
@@ -228,9 +230,11 @@ export function EditableName({
   // the browser's, and a render that wrote it again would take the caret with it.
   const [opened, setOpened] = useState(value);
   // Read in the browser's own events: a rename under way is not asked for twice (Enter, then the
-  // focus leaving), and a field closed from the keyboard hands the focus back to its key.
+  // focus leaving) nor closed over by Escape, and a field that closes with the focus still its
+  // own hands it back to its key: closed from the keyboard, or as another window came to the
+  // front (a blur too, but the field is still the page's active element).
   const saving = useRef(false);
-  const byKey = useRef(false);
+  const staysHere = useRef(false);
   // Opening starts from the name as it is, without an old reason. State that follows a prop,
   // compared while rendering.
   const [wasEditing, setWasEditing] = useState(editing);
@@ -244,10 +248,10 @@ export function EditableName({
   }
   useLayoutEffect(() => {
     if (!editing) {
-      // Closed with Enter or Escape: the focus goes back to the key that opened it, where the
+      // Closed with the focus in the field: it goes back to the key that opened it, where the
       // value is still empty and that key stands again.
-      if (byKey.current) opener.current?.focus();
-      byKey.current = false;
+      if (staysHere.current) opener.current?.focus();
+      staysHere.current = false;
       return;
     }
     const input = field.current;
@@ -265,10 +269,11 @@ export function EditableName({
     }
     return () => {
       // The field has gone with the focus still in it (Enter, Escape), which leaves the focus
-      // on nothing. Where it left for something else (a click elsewhere), it stays there. A
-      // value that is empty again hands it to its key instead (above).
+      // on nothing. Left for something else (a click elsewhere), it goes there, even where it
+      // has not arrived yet: a page that closes the field within its blur gets here before it
+      // has. A value that is empty again hands it to its key instead (above).
       const previous = before.current;
-      if (document.activeElement !== document.body) return;
+      if (!staysHere.current || document.activeElement !== document.body) return;
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, [editing, select]);
@@ -296,6 +301,17 @@ export function EditableName({
       saving.current = false;
       setBusy(false);
     }
+  };
+
+  const keepOld = (event: KeyboardEvent) => {
+    event.preventDefault();
+    // Escape here closes the field, not the drawer or the selection around it.
+    event.stopPropagation();
+    // The name is on its way and Escape cannot call it back: the field stays for the answer, so
+    // a refusal finds the typed name and says why.
+    if (saving.current) return;
+    staysHere.current = true;
+    onEditingChange(false);
   };
 
   // Where there is no name its place is a key, in the name's type, that begins the change.
@@ -374,18 +390,14 @@ export function EditableName({
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                     event.preventDefault();
-                    byKey.current = true;
+                    staysHere.current = true;
                     void commit();
                   } else if (event.key === "Escape") {
-                    event.preventDefault();
-                    // Escape here closes the field, not the drawer or the selection around it.
-                    event.stopPropagation();
-                    byKey.current = true;
-                    onEditingChange(false);
+                    keepOld(event);
                   }
                 }}
-                onBlur={() => {
-                  byKey.current = false;
+                onBlur={(event) => {
+                  staysHere.current = document.activeElement === event.currentTarget;
                   if (reason === null) void commit();
                 }}
                 className={cn(wrapped, "caret-accent focus:outline-hidden", refusedLine)}
@@ -463,18 +475,14 @@ export function EditableName({
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "Enter") {
             event.preventDefault();
-            byKey.current = true;
+            staysHere.current = true;
             void commit();
           } else if (event.key === "Escape") {
-            event.preventDefault();
-            // Escape here closes the field, not the drawer or the selection around it.
-            event.stopPropagation();
-            byKey.current = true;
-            onEditingChange(false);
+            keepOld(event);
           }
         }}
-        onBlur={() => {
-          byKey.current = false;
+        onBlur={(event) => {
+          staysHere.current = document.activeElement === event.currentTarget;
           if (!busy && reason === null) void commit();
         }}
         className={cn(
