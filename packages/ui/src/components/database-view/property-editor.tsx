@@ -22,7 +22,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/po
 import { pickerRow, PickerTime } from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
-import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/calendar-rules";
@@ -32,21 +31,11 @@ import {
   DatabaseViewValue,
   DatabaseViewValuePending,
   durationUnit,
-  formatDateValue,
   formatValueNumber,
-  hostOf,
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
-import {
-  holdsSeveral,
-  isEmpty,
-  optionById,
-  personById,
-  starsOf,
-  unknownOf,
-  valuesOf,
-} from "./model";
+import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import { RatingEditor } from "./rating-editor";
@@ -57,43 +46,6 @@ import { hintOf } from "./value-details";
 export type PropertyPlace = "row" | "card" | "details";
 
 const NONE = "__none__";
-
-/** A value said in words, for a key's name and for what is announced. */
-export function valueText(
-  property: DatabaseProperty,
-  value: DatabaseValue | undefined,
-  locale: string,
-  words: { yes: string; no: string; noValue: string },
-): string {
-  if (property.type === "checkbox") return value === true ? words.yes : words.no;
-  if (isEmpty(value)) return words.noValue;
-  switch (property.type) {
-    case "status":
-    case "select":
-    case "multiSelect":
-      return valuesOf(value)
-        .map((id) => optionById(property, id)?.label ?? id)
-        .join(", ");
-    case "person":
-      return valuesOf(value)
-        .map((id) => personById(property, id)?.name ?? id)
-        .join(", ");
-    case "date":
-      return formatDateValue(String(value), locale);
-    case "number":
-      return typeof value === "number" ? formatValueNumber(property, value, locale) : String(value);
-    case "rating":
-      return typeof value === "number" ? formatNumber(value, { locale }) : String(value);
-    case "url":
-      return hostOf(String(value));
-    case "text":
-      return String(value);
-    default: {
-      const never: never = property;
-      return never;
-    }
-  }
-}
 
 /**
  * Reads a number typed the way the page's language writes it: „1.234,50“ in German, „1,234.50“
@@ -727,13 +679,19 @@ function TextEditor({
       : typeof value === "string"
         ? value
         : "";
-  const [text, setText] = useState(shown);
+  // What the field opened with: the value may change elsewhere while it is open.
+  const [opened, setOpened] = useState({ text: shown, value });
+  // What was typed: `null` until something is, and then leaving the field saves nothing.
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? opened.text;
   const take = () => {
-    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): left as it stood, it
-    // keeps every digit it had.
-    if (property.type === "number" && text === shown) return;
-    const next =
-      property.type === "number"
+    if (typed === null) return;
+    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): typed back to what it
+    // was, it has every digit again.
+    const back = property.type === "number" && text === opened.text;
+    const next = back
+      ? (opened.value ?? null)
+      : property.type === "number"
         ? duration
           ? durationValue(text, durationUnit(property))
           : readNumber(text, tag, property.format === "percent")
@@ -747,8 +705,10 @@ function TextEditor({
     <Popover
       open={open}
       onOpenChange={(next, details) => {
-        if (next) setText(shown);
-        else if (details.reason !== "escape-key") take();
+        if (next) {
+          setOpened({ text: shown, value });
+          setTyped(null);
+        } else if (details.reason !== "escape-key") take();
         setOpen(next);
       }}
     >
@@ -769,7 +729,7 @@ function TextEditor({
           }
           type={property.type === "url" ? "url" : "text"}
           autoFocus
-          onChange={(event) => setText(event.currentTarget.value)}
+          onChange={(event) => setTyped(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
