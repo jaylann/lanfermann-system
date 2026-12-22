@@ -12,6 +12,7 @@ import { EditableName } from "@/components/editable-name/editable-name";
 import { Icon } from "@/components/icon/icon";
 import { MenuItem } from "@/components/menu/menu";
 import { Popover, PopoverContent } from "@/components/popover/popover";
+import { withKey } from "@/internal/link-click";
 import { listTint } from "@/internal/list-mark";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -158,13 +159,14 @@ export type CalendarEntryItemProps = {
  * One record on its day: chosen as a row is (a click, Cmd, Shift, the arrows), opened with
  * Enter or a double click, renamed in place (F2), moved to another day with Alt and the arrows
  * or by carrying it there, and with a menu of its own. „Verschieben auf …“ in that menu opens
- * its date beside it.
+ * its date beside it. A record with an address (`href`) is a link over its whole face, whose
+ * plain press stays the entry's.
  */
 export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemProps) {
   const { item, time } = entry;
   const scope = useCalendarScope();
   const { selection, calendar } = scope;
-  const { editing, setEditing, commit, can } = useDatabaseView(PART);
+  const { editing, setEditing, commit, can, open } = useDatabaseView(PART);
   const words = useRecordWords();
   const option = useMarkOption(item);
   const own = selection.itemProps(item.id);
@@ -173,7 +175,11 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const renaming = editing === item.id;
   const rename = () => setEditing(item.id);
   const { unread, titleId, unreadId, nameProps } = useRecordName(item, renaming);
+  // The page's own face draws neither the title's element nor „Ungelesen“, which the name points
+  // at: the entry is then named by the words of that face.
+  const named = scope.renderEntry ? { "data-unread": nameProps["data-unread"] } : nameProps;
   const anchor = useRef<HTMLElement | null>(null);
+  const link = useRef<HTMLAnchorElement>(null);
   const dating = scope.dating === item.id;
   const moves = scope.moves(item);
 
@@ -187,6 +193,16 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
       if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.startsWith("Arrow")) {
         event.preventDefault();
         scope.moveByKey(entry, event.key, room);
+        return;
+      }
+      // The focus stands on the entry and not on its link: Enter is handed on where it is the
+      // link's, with the keys held, so Cmd and Enter open a new tab.
+      if (event.key === "Enter" && link.current && !event.altKey && (withKey(event) || !open)) {
+        event.preventDefault();
+        const { ctrlKey, metaKey, shiftKey } = event;
+        link.current.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey, metaKey, shiftKey }),
+        );
         return;
       }
     }
@@ -223,6 +239,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
     </>
   );
 
+  const face = <EntryFace item={item} time={time} room={room} title={title} />;
   const entries = (
     <ItemMenuEntries id={item.id} onRename={rename}>
       {moves ? (
@@ -243,6 +260,14 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
             own.ref(node);
           }}
           onKeyDown={onKeyDown}
+          onContextMenu={(event) => {
+            // With Shift the browser's own menu of the link opens in place of the entry's (the
+            // keys' event is the entry's own, with Shift and F10 as well).
+            // Base UI also stops it from the document, which must not hear it then.
+            if (!event.shiftKey || !link.current?.contains(event.target as Node)) return;
+            event.preventBaseUIHandler();
+            event.stopPropagation();
+          }}
           onTouchStart={(event) => {
             // The carry's long press lifts the entry: Base UI's own long press would open the
             // menu beside it (see the board's card).
@@ -256,7 +281,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           data-room={room}
           data-selected={chosen ? "" : undefined}
           data-carried={scope.carried === item.id ? "" : undefined}
-          {...nameProps}
+          {...named}
           render={<div />}
           className={cn(
             "group/card relative flex min-w-0 cursor-default touch-manipulation items-stretch select-none [-webkit-touch-callout:none]",
@@ -275,7 +300,24 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
           )}
         >
           <div role="gridcell" className="flex min-w-0 flex-1 items-stretch">
-            <EntryFace item={item} time={time} room={room} title={title} />
+            {item.href !== undefined && (!renaming || scope.renderEntry) ? (
+              <a
+                ref={link}
+                href={item.href}
+                data-slot="database-view-calendar-link"
+                // Where the page opens records, a plain press is the entry's (`useSelection`).
+                data-selection-link={open ? "" : undefined}
+                // The entry is carried, not its address; and it holds the grid's one stop.
+                draggable={false}
+                tabIndex={-1}
+                onFocus={() => anchor.current?.focus({ preventScroll: true })}
+                className="flex min-w-0 flex-1 cursor-default items-stretch"
+              >
+                {face}
+              </a>
+            ) : (
+              face
+            )}
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>{entries}</ContextMenuContent>

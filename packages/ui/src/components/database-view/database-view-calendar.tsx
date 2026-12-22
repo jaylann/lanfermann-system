@@ -64,7 +64,9 @@ export type DatabaseViewCalendarProps = {
    * post's chip with its channel. It is told the room it stands in, which decides its cut: one
    * line 24px high in a `month`'s cell, in the `allDay` strip and in a `list`, a card as high as
    * its box in a `week`'s or a `day`'s column. The view draws the entry's box, its highlight,
-   * its focus and its menu around it.
+   * its focus and its menu around it, and names the entry by the words the face holds, so let it
+   * say the title. Where the record has an address (`href`) the face stands in its link: put no
+   * link and no key into it.
    */
   renderEntry?: (item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode;
   /**

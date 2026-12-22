@@ -13,6 +13,7 @@ import {
 import { createPortal, flushSync } from "react-dom";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { swallowClick, swallowClickOf } from "@/internal/swallow-click";
 import { type Motion2, restingMotion2, tiltFor, trackMotion2 } from "@/motion/inertia";
 import { atRest, type Moving, springForce, stepSpring } from "@/motion/spring-step";
 import { springs } from "@/motion/springs";
@@ -32,9 +33,10 @@ const HELD_SLOP = 6;
 const EDGE = 56;
 const EDGE_SPEED = 900;
 
+/** The link an entry's face is (`href`): it is carried with the entry, unlike a link inside it. */
+const FACE = '[data-slot="database-view-calendar-link"]';
 /** What a press may not start a carry from: what types, and what opens on a press. */
-const NO_DRAG =
-  "input, textarea, select, button, [contenteditable], a[href], [data-no-drag], [data-selection-toggle], [data-slot='editable-name']";
+const NO_DRAG = `input, textarea, select, button, [contenteditable], a[href]:not(${FACE}), [data-no-drag], [data-selection-toggle], [data-slot='editable-name']`;
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const ENTRY = "[data-calendar-entry]";
@@ -367,6 +369,7 @@ export function useCalendarDrag({
       detach();
       if (s.phase === "held") {
         // Held and let go without moving: the entry's menu, where the finger is.
+        swallowClick();
         const { card } = s;
         const { clientX, clientY } = event;
         cancelAnimationFrame(s.frame);
@@ -385,17 +388,7 @@ export function useCalendarDrag({
         return;
       }
       if (s.phase === "carrying") {
-        // The click that follows the release is the carry's end, not a press on what lies
-        // under it: it neither chooses nor opens anything.
-        const swallow = (click: MouseEvent) => {
-          click.preventDefault();
-          click.stopPropagation();
-        };
-        window.addEventListener("click", swallow, { capture: true, once: true });
-        window.setTimeout(
-          () => window.removeEventListener("click", swallow, { capture: true }),
-          120,
-        );
+        swallowClick();
         drop(s);
       }
     };
@@ -405,6 +398,7 @@ export function useCalendarDrag({
       if (!s || event.key !== "Escape" || (s.phase !== "carrying" && s.phase !== "held")) return;
       event.preventDefault();
       event.stopPropagation();
+      swallowClickOf(s.pointerId);
       cancel();
     };
     const onHidden = () => {

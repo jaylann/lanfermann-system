@@ -193,6 +193,8 @@ describe("whoseClick", () => {
   const keyIcon = new FakeElement(["svg"], menuKey);
   const field = new FakeElement(["input"], cell);
   const link = new FakeElement(["a[href]"], cell);
+  const faceLink = new FakeElement(["a[href]", "[data-selection-link]"], cell);
+  const inFace = new FakeElement(["span"], faceLink);
   // A menu's row and its padding in a portal: React bubbles their clicks up through the row,
   // which does not hold them.
   const portal = new FakeElement(["div"]);
@@ -219,6 +221,14 @@ describe("whoseClick", () => {
     for (const target of [menuKey, keyIcon, field, link, portalRow, portal]) {
       expect(whoseClick(click(target), true)).toBe("leave");
       expect(whoseClick(click(target), false)).toBe("leave");
+    }
+  });
+
+  it("takes a plain click on the link its face is, and leaves one with a key to the link", () => {
+    expect(whoseClick(click(inFace), true)).toBe("open");
+    expect(whoseClick(click(inFace), false)).toBe("choose");
+    for (const keys of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }]) {
+      expect(whoseClick(click(inFace, keys), true)).toBe("leave");
     }
   });
 

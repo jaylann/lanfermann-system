@@ -11,6 +11,8 @@ import {
   useState,
 } from "react";
 
+import { plainPress } from "@/internal/link-click";
+
 /** `list`: one item under another. `grid`: items in rows and columns, as a `FileGrid` lays them. */
 export type SelectionLayout = "list" | "grid";
 
@@ -133,6 +135,12 @@ const OWN_CONTROLS =
 /** The selection's mark on an item: a press on it adds or takes away that item. */
 const MARK = "[data-selection-toggle]";
 
+/**
+ * An item's whole face as a link (its address, for a new tab): a plain click on it is the item's,
+ * one with a key held or another button is the link's.
+ */
+const FACE_LINK = "[data-selection-link]";
+
 /** What `whoseClick` reads of a click on an item: a React `MouseEvent<HTMLElement>` is one. */
 export type ItemClick = Pick<
   MouseEvent,
@@ -148,17 +156,19 @@ export type ItemClick = Pick<
  * Whose a click on an item is: `leave` when it is not the item's, `open` when it opens the item,
  * `choose` when the selection takes it. A click inside one of the item's own controls (a key, a
  * link, a field, a menu's row) is the control's, and so is one React bubbles up from outside the
- * item: out of a menu or a dialog the item opened, which stands in a portal. A plain click (no
+ * item: out of a menu or a dialog the item opened, which stands in a portal. Where the item's whole
+ * face is a link (`data-selection-link`), a plain click on it is the item's. A plain click (no
  * key held, the main button) not on the item's mark opens it where it `opens`; any other click
  * chooses.
  */
 export function whoseClick(click: ItemClick, opens: boolean): "leave" | "open" | "choose" {
   const { target, currentTarget } = click;
   if (!(target instanceof Element) || !currentTarget.contains(target)) return "leave";
+  const plain = plainPress(click);
   const control = target.closest(OWN_CONTROLS);
-  if (control && control !== currentTarget && currentTarget.contains(control)) return "leave";
-  const plain =
-    !(click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) && click.button === 0;
+  if (control && control !== currentTarget && currentTarget.contains(control)) {
+    if (!plain || control !== target.closest(FACE_LINK)) return "leave";
+  }
   return opens && plain && !target.closest(MARK) ? "open" : "choose";
 }
 
@@ -605,6 +615,8 @@ export function useSelection({
     if (event.defaultPrevented) return;
     const turn = whoseClick(event, opensOnClick(id));
     if (turn === "leave") return;
+    // The item answers in the place of the link its face is.
+    if (event.target instanceof Element && event.target.closest(FACE_LINK)) event.preventDefault();
     if (turn === "open") {
       onOpen?.(id);
       return;

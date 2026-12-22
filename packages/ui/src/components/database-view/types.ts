@@ -239,6 +239,17 @@ export type DatabaseItem = {
   titleLang?: string;
   /** A symbol before the title (a 16px `Icon`, an emoji). */
   icon?: ReactNode;
+  /**
+   * The address of its own page (`/termine/t12`). Its entry in a calendar is then a link, and so
+   * is „Öffnen“ in its menu: a middle click or a click with Cmd, Ctrl or Shift goes to the
+   * browser (a new tab, a new window), and Shift with the right click brings the browser's own
+   * menu. A plain click, a tap and Enter do what they do without it (`onOpen`, `openOn`); where
+   * the page gives no `onOpen` they follow the link. The entry is still carried by the mouse and
+   * by a long press. Several entries are then chosen with the keyboard (Space, Shift and the
+   * arrows), since the clicks that chose them are the link's. Read by a calendar and the menus;
+   * a row's or a card's face is no link.
+   */
+  href?: string;
   /** Its values by property id. */
   values: Readonly<Record<string, DatabaseValue>>;
   /**

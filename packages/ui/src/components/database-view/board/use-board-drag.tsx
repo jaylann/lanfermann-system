@@ -13,6 +13,7 @@ import {
 import { createPortal, flushSync } from "react-dom";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { swallowClick, swallowClickOf } from "@/internal/swallow-click";
 import {
   INERTIA_RELEASE_MS,
   type Motion2,
@@ -714,13 +715,7 @@ export function useBoardDrag({
       const stays =
         slot === null ||
         (slot.column === s.origin.column && slot.index === s.origin.index && s.keys.length === 1);
-      // A click follows the release: it is not a click on the card.
-      const swallow = (event: MouseEvent) => {
-        event.preventDefault();
-        event.stopPropagation();
-      };
-      board.addEventListener("click", swallow, { capture: true });
-      window.setTimeout(() => board.removeEventListener("click", swallow, { capture: true }), 120);
+      swallowClick();
       if (stays) {
         goHome();
         return;
@@ -825,6 +820,7 @@ export function useBoardDrag({
       detach();
       if (s.phase === "held") {
         // Held and let go without moving: the card's menu, where the finger is.
+        swallowClick();
         const card = s.card;
         const { clientX, clientY } = event;
         goHome();
@@ -855,6 +851,7 @@ export function useBoardDrag({
       if (!s || event.key !== "Escape" || (s.phase !== "carrying" && s.phase !== "held")) return;
       event.preventDefault();
       event.stopPropagation();
+      swallowClickOf(s.pointerId);
       cancel();
     };
 
