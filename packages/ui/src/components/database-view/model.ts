@@ -82,6 +82,30 @@ export function unknownOf(
   return property.unknown(item) ?? undefined;
 }
 
+/** Values of one record that are unknown for the same reason, and the word they share. */
+export type UnknownGroup = { unknown: DatabaseUnknown; properties: DatabaseProperty[] };
+
+/**
+ * The unknown ones among a record's values, gathered by their word and their reason: the same word
+ * for another reason is a group of its own. In the order of each group's first property.
+ */
+export function gatherUnknown(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+): UnknownGroup[] {
+  const groups: UnknownGroup[] = [];
+  for (const property of properties) {
+    const unknown = unknownOf(property, item);
+    if (!unknown) continue;
+    const same = groups.find(
+      (group) => group.unknown.word === unknown.word && group.unknown.reason === unknown.reason,
+    );
+    if (same) same.properties.push(property);
+    else groups.push({ unknown, properties: [property] });
+  }
+  return groups;
+}
+
 /** Whether a property holds several values at once. */
 export function holdsSeveral(property: DatabaseProperty): boolean {
   return property.type === "multiSelect" || (property.type === "person" && !!property.multiple);

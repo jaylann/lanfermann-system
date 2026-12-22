@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, type ReactNode, use } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { AvatarGroup } from "@/components/avatar-group/avatar-group";
@@ -32,7 +32,28 @@ import {
 } from "./model";
 import { OptionChip, type OptionChipLook, OptionLine, optionLineBox } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseUnknown, DatabaseValue } from "./types";
-import { UnknownLookContext } from "./unknown-look";
+
+/**
+ * The word in the place of a value nobody knows, in the italics of the words in an empty field.
+ * Every such word has a reason, so a line under each would say nothing new and drown the figures
+ * that carry one: the dotted line comes with the pointer or the focus on the record.
+ */
+export function UnknownWord({ children }: { children: string }) {
+  return (
+    <span
+      data-slot="database-view-unknown"
+      className={cn(
+        "truncate text-sm text-fg-muted italic",
+        "underline decoration-transparent decoration-dotted decoration-1 underline-offset-[3px] transition-[text-decoration-color] spring-snap",
+        "[[data-selection-item]:is(:hover,:focus-within)_&]:decoration-fg-muted",
+        // The system's colours leave no line transparent, so there it is drawn only when it comes.
+        "forced-colors:no-underline forced-colors:[[data-selection-item]:is(:hover,:focus-within)_&]:underline",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "property"> & {
   property: DatabaseProperty;
@@ -256,7 +277,6 @@ export function DatabaseViewValue({
   ...props
 }: DatabaseViewValueProps) {
   const { tag, messages } = useLocale();
-  const { word } = use(UnknownLookContext);
   const shell = (content: ReactNode, extra?: string) => (
     <span
       data-slot="database-view-value"
@@ -272,13 +292,7 @@ export function DatabaseViewValue({
     if (!unknown) return null;
     return shell(
       <>
-        <span
-          data-slot="database-view-unknown"
-          data-look={word}
-          className={cn("truncate text-sm text-fg-muted", word === "near" && "italic")}
-        >
-          {unknown.word}
-        </span>
+        <UnknownWord>{unknown.word}</UnknownWord>
         <span className="sr-only">{`, ${unknown.reason}`}</span>
       </>,
     );

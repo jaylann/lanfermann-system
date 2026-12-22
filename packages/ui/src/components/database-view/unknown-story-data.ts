@@ -76,6 +76,18 @@ export const FIGURES: DatabaseNumberProperty[] = [
 
 export const PAGE_PROPERTIES: DatabaseProperty[] = [AREA, ...FIGURES];
 
+/** The same with a word as long as one gets, for figures that cannot be worked out. */
+export const PAGE_PROPERTIES_LONG: DatabaseProperty[] = [
+  AREA,
+  ...FIGURES.map((property): DatabaseNumberProperty => ({
+    ...property,
+    unknown: (item) => {
+      const said = property.unknown?.(item);
+      return said ? { ...said, word: "nicht auswertbar" } : null;
+    },
+  })),
+];
+
 /** The same without a word for what is missing: every such cell is empty. */
 export const PAGE_PROPERTIES_WITHOUT: DatabaseProperty[] = [
   AREA,
@@ -107,7 +119,7 @@ export const PAGE_ITEMS: DatabaseItem[] = [
     [1284, 0.0342, 4.2, 0.0121, 15, 37_544, 4210, 0.41, 96, 8420, 0.0004, 1180, 212, 0], 0.0318),
   // prettier-ignore
   page("obst", "Obstbäume für kleine Gärten", "sortiment",
-    [212, 0.0008, 11.4, 0.0047, 1, 265_000, 640, 0.58, 142, 1290, 0, 1640, 38, null], 0.0004),
+    [212, 0.0008, 11.4, 0.000004, 1, 265_000, 640, 0.58, 142, 1290, 0, 1640, 38, null], 0.0004),
   // prettier-ignore
   page("hecke", "Heckenpflanzen", "sortiment",
     [96, 0.0004, 18.7, 0, 0, 240_000, 310, 0.63, 88, 0, 0.0012, 2310, 12, null], 0.0009),
@@ -119,7 +131,7 @@ export const PAGE_ITEMS: DatabaseItem[] = [
     [0, 0, 64.8, "wenige", 0, 1870, 3, "wenige", "wenige", null, 0, 990, 0, 0], 0),
   // prettier-ignore
   page("giessen", "Richtig gießen im ersten Jahr", "ratgeber",
-    ["quelle", "quelle", "quelle", 0.0009, 2, "quelle", 1130, 0.37, 251, null, 0.0007, 1210, 19, 64]),
+    ["quelle", "quelle", "quelle", 0.0009, "ohne", "quelle", 1130, 0.37, 251, null, 0.0007, 1210, 19, 64]),
   // prettier-ignore
   page("team", "Unser Team", "betrieb",
     [31, 0.0156, 7.9, "ohne", "ohne", 1987, "ohne", "ohne", "ohne", "ohne", "ohne", 1080, 5, null], 0.0156),
@@ -185,5 +197,5 @@ export const PAGE_VIEWS: DatabaseViewConfig[] = [
     shown: ALL.slice(0, 6),
   },
   { id: "liste", label: "Liste", type: "list", shown: ALL.slice(0, 4) },
-  { id: "tafel", label: "Tafel", type: "board", groupBy: "bereich", shown: ALL.slice(0, 4) },
+  { id: "tafel", label: "Tafel", type: "board", groupBy: "bereich", shown: ALL.slice(0, 6) },
 ];

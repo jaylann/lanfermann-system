@@ -41,17 +41,20 @@ function contextAt(
   return before === own ? undefined : own;
 }
 
-/** Why the value at `index` is not known, unless the last unknown one before it said the same. */
+/**
+ * Why the value at `index` is not known, unless the one right above it says the same: said once for
+ * a run of them, and again after a value that is known.
+ */
 function reasonAt(
   properties: readonly DatabaseProperty[],
   item: DatabaseItem,
   index: number,
 ): string | undefined {
-  const reasons = properties
-    .slice(0, index + 1)
-    .map((property) => unknownOf(property, item)?.reason);
-  const own = reasons.pop();
-  return own === reasons.findLast((reason) => reason !== undefined) ? undefined : own;
+  const [before, own] = [index - 1, index].map((at) => {
+    const property = properties[at];
+    return property && unknownOf(property, item)?.reason;
+  });
+  return own === before ? undefined : own;
 }
 
 /** Words under a value, which start where it does. */

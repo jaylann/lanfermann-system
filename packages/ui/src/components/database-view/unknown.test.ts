@@ -4,6 +4,7 @@ import { columnRooms, textRoom } from "./column-room";
 import { formatValueChange, formatValueNumber } from "./database-view-value";
 import {
   changeOf,
+  gatherUnknown,
   matchesFilters,
   pointDecimals,
   sortItems,
@@ -59,6 +60,45 @@ describe("unknownOf", () => {
     expect(unknownOf(rate, page("a", null))).toBeUndefined();
     expect(unknownOf({ ...rate, unknown: undefined }, few("a"))).toBeUndefined();
     expect(unknownOf({ id: "rate", label: "Rate", type: "text" }, few("a"))).toBeUndefined();
+  });
+});
+
+describe("gatherUnknown", () => {
+  const NONE = { word: "k. A.", reason: "Wird nicht gemessen" };
+  const SILENT = { word: "k. A.", reason: "Die Quelle hat nicht geantwortet" };
+  const said = (id: string, unknown: typeof FEW | null): DatabaseNumberProperty => ({
+    id,
+    label: id,
+    type: "number",
+    unknown: () => unknown,
+  });
+  const record: DatabaseItem = { id: "a", title: "a", values: { known: 0 } };
+  const gathered = (properties: DatabaseNumberProperty[]) =>
+    gatherUnknown(properties, record).map(({ unknown, properties: of }) => [
+      unknown,
+      of.map(({ id }) => id),
+    ]);
+
+  it("puts values with the same word and reason together, in the order they come in", () => {
+    expect(
+      gathered([said("a", NONE), said("b", FEW), said("known", NONE), said("c", NONE)]),
+    ).toEqual([
+      [NONE, ["a", "c"]],
+      [FEW, ["b"]],
+    ]);
+  });
+
+  it("keeps the same word for another reason apart, and another word for the same reason", () => {
+    const other = { ...NONE, word: "fehlt" };
+    expect(gathered([said("a", NONE), said("b", SILENT), said("c", other)])).toEqual([
+      [NONE, ["a"]],
+      [SILENT, ["b"]],
+      [other, ["c"]],
+    ]);
+  });
+
+  it("is empty where nothing is unknown", () => {
+    expect(gathered([said("known", NONE), said("empty", null)])).toEqual([]);
   });
 });
 

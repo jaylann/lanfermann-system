@@ -2,10 +2,11 @@
 
 import { Add01Icon, MoreHorizontalIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
-  use,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -39,16 +40,17 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { DatabaseViewValue, showsValue } from "./database-view-value";
+import { DatabaseViewValue, showsValue, UnknownWord } from "./database-view-value";
 import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
+  gatherUnknown,
   holdsSeveral,
   type KeyStep,
   placeAt,
   shownProperties,
   stepTarget,
-  unknownOf,
+  type UnknownGroup,
 } from "./model";
 import { optionHue } from "./option-chip";
 import {
@@ -67,7 +69,6 @@ import {
 import { PropertyEditor } from "./property-editor";
 import { placesWithNotes, RowNote, useNoteFocus, useRowNotes } from "./row-note";
 import type { DatabaseItem, DatabaseProperty } from "./types";
-import { UnknownLookContext } from "./unknown-look";
 
 /** How many cards a column shows before „N weitere anzeigen“. */
 const PAGE = 50;
@@ -102,47 +103,84 @@ export function cardAcross(
 }
 
 /**
- * The values of a card that nobody knows, gathered by their word: „Klicks, Klickrate: k. A.“. A
- * card names no other value, but these would say nothing without their names.
+ * The values of a card that nobody knows, a line for each word and reason: „Klicks, Klickrate:
+ * k. A.“. A card names no other value, but these would say nothing without their names, and a line
+ * for each would be the first thing read on it. The line is one value to the view's hints
+ * (`useValueDetails`), so its reason opens once. A name whose value can be changed is the key that
+ * changes it.
  */
 function UnknownValues({
   item,
-  properties,
+  groups,
+  interactive,
 }: {
   item: DatabaseItem;
-  properties: readonly DatabaseProperty[];
+  groups: readonly UnknownGroup[];
+  interactive: boolean;
 }) {
-  const { word: look } = use(UnknownLookContext);
-  const byWord = new Map<string, DatabaseProperty[]>();
-  for (const property of properties) {
-    const word = unknownOf(property, item)?.word;
-    if (word !== undefined) byWord.set(word, [...(byWord.get(word) ?? []), property]);
-  }
-  return [...byWord].map(([word, named]) => (
-    <p key={word} className="py-0.5 text-sm text-pretty text-fg-muted">
-      {named.map((property, index) => (
-        <span key={property.id}>
-          {index > 0 && ", "}
-          <span
-            data-slot="database-view-unknown-name"
-            data-value-details={property.id}
-            className={cn(
-              "underline decoration-dotted decoration-1 underline-offset-[3px]",
-              look === "line"
-                ? "decoration-fg-muted"
-                : look === "near"
-                  ? "decoration-transparent transition-[text-decoration-color] spring-snap group-hover/card:decoration-fg-muted group-focus-visible/card:decoration-fg-muted"
-                  : "no-underline",
+  const id = useId();
+  return groups.map(({ unknown, properties }, index) => (
+    <div
+      key={properties[0]?.id}
+      data-slot="database-view-unknown-line"
+      data-value-details=""
+      className="-mx-1 flex min-h-6 max-w-[calc(100%+0.5rem)] min-w-0 flex-wrap items-center gap-x-1 rounded-sm px-1 text-sm text-fg-muted transition-[background-color] spring-snap data-showing:bg-hover"
+    >
+      {properties.map((property, at) => {
+        const last = at === properties.length - 1;
+        return (
+          // Each name stays with what follows it, so neither a comma nor the word, nor a part of
+          // it, stands alone at the start of the next line.
+          <span key={property.id} className="inline-flex max-w-full min-w-0 items-center">
+            {interactive ? (
+              <PropertyEditor
+                item={item}
+                property={property}
+                place="card"
+                wordId={`${id}-${index}`}
+              />
+            ) : (
+              <span className="truncate">{property.label}</span>
             )}
-          >
-            {property.label}
+            <span className="shrink-0">{last ? ":\u00a0" : ", "}</span>
+            {last && (
+              <span id={`${id}-${index}`} className="inline-flex max-w-full shrink-0">
+                <UnknownWord>{unknown.word}</UnknownWord>
+                <span className="sr-only">{`, ${unknown.reason}`}</span>
+              </span>
+            )}
           </span>
-        </span>
-      ))}
-      {": "}
-      <span className={cn(look === "near" && "italic")}>{word}</span>
-    </p>
+        );
+      })}
+    </div>
   ));
+}
+
+/**
+ * Keeps the focus on a value's key while the value moves on its card: one that is filled in leaves
+ * the line of the unknown ones for a line of its own, and its key is another element there. The
+ * props go on the box that holds the keys.
+ */
+function useKeyKept() {
+  const ref = useRef<HTMLDivElement>(null);
+  /** The property whose key, or the field that key has opened, holds the focus. */
+  const held = useRef<string | null>(null);
+  useEffect(() => {
+    // An element that goes with the focus on it leaves the focus on the page.
+    if (held.current === null || document.activeElement !== document.body) return;
+    const key = `[data-property="${CSS.escape(held.current)}"]`;
+    ref.current?.querySelector<HTMLElement>(key)?.focus();
+  });
+  return {
+    ref,
+    onFocus: ({ target }: FocusEvent) => {
+      const id = target instanceof HTMLElement ? target.dataset.property : undefined;
+      if (id !== undefined) held.current = id;
+    },
+    onBlur: ({ relatedTarget }: FocusEvent) => {
+      if (relatedTarget === null) held.current = null;
+    },
+  };
 }
 
 /** A card's face: its title, then each shown value it holds. The clone a hand carries is the same. */
@@ -162,12 +200,9 @@ export function CardBody({
   note?: ReactNode;
 }) {
   const { look } = useDatabaseView("DatabaseViewBoard");
-  const { card } = use(UnknownLookContext);
-  const filled = shown.filter(
-    (property) =>
-      showsValue(property, item.values[property.id]) ||
-      (card === "named" && unknownOf(property, item) !== undefined),
-  );
+  const filled = shown.filter((property) => showsValue(property, item.values[property.id]));
+  const unknown = gatherUnknown(shown, item);
+  const keyKept = useKeyKept();
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 items-start gap-2 pe-6">
@@ -194,26 +229,28 @@ export function CardBody({
         )}
         {title}
       </div>
-      {(filled.length > 0 || card === "gathered") && (
-        <div className="flex min-w-0 flex-col items-start gap-1 empty:hidden">
+      {(filled.length > 0 || unknown.length > 0) && (
+        <div
+          {...keyKept}
+          className={cn(
+            "flex min-w-0 flex-col items-start gap-1",
+            unknown.length > 0 && "touch-row",
+          )}
+        >
           {filled.map((property) =>
             interactive ? (
               <PropertyEditor key={property.id} item={item} property={property} place="card" />
             ) : (
               <span key={property.id} className="flex min-h-6 max-w-full items-center">
-                {unknownOf(property, item) && (
-                  <span className="me-1 text-sm text-fg-muted">{property.label}:</span>
-                )}
                 <DatabaseViewValue
                   property={property}
                   value={item.values[property.id]}
-                  unknown={unknownOf(property, item)}
                   look={look.chips}
                 />
               </span>
             ),
           )}
-          {card === "gathered" && <UnknownValues item={item} properties={shown} />}
+          <UnknownValues item={item} groups={unknown} interactive={interactive} />
         </div>
       )}
       {note}

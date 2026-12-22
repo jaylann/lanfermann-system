@@ -175,7 +175,7 @@ const tableRule = "self-stretch border-e border-hairline";
  */
 const tableCell = cn(
   tableRule,
-  "px-2 has-[[data-look=cell]]:bg-trough/60 [&_[data-slot=database-view-value]]:overflow-hidden [&_[data-slot=database-view-value]:not([data-type=multiSelect])]:flex-nowrap",
+  "px-2 [&_[data-slot=database-view-value]]:overflow-hidden [&_[data-slot=database-view-value]:not([data-type=multiSelect])]:flex-nowrap",
 );
 
 /**

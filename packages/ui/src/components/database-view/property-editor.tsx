@@ -1,7 +1,7 @@
 "use client";
 
 import { Add01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
-import { type ReactNode, use, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
@@ -41,7 +41,6 @@ import { holdsSeveral, isEmpty, optionById, personById, unknownOf, valuesOf } fr
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
-import { UnknownLookContext } from "./unknown-look";
 import { hintOf } from "./value-details";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
@@ -129,13 +128,19 @@ const valueKeyLook = [
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
 ].join(" ");
 
+/** What the key of a value carries, whatever it opens. */
+type ValueKeyProps = {
+  className: string;
+  /** The property's id: where a card looks for the key of a value that has moved on it. */
+  "data-property": string;
+  /** The property's id, where the value has a hint (`useValueDetails`). */
+  "data-value-details"?: string;
+  "aria-describedby"?: string;
+};
+
 /** The dotted line of a value that can say more. */
 const hintLine =
   "[&_.truncate]:underline [&_.truncate]:decoration-fg-muted [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px]";
-/** The same, while the pointer is on the record or the focus in it. */
-const hintLineNear =
-  "[&_.truncate]:underline [&_.truncate]:decoration-transparent [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px] [&_.truncate]:transition-[text-decoration-color] [&_.truncate]:spring-snap group-hover/row:[&_.truncate]:decoration-fg-muted group-focus-within/row:[&_.truncate]:decoration-fg-muted group-focus-visible/row:[&_.truncate]:decoration-fg-muted group-hover/card:[&_.truncate]:decoration-fg-muted group-focus-visible/card:[&_.truncate]:decoration-fg-muted";
-
 /** A face before a person's name in a menu. */
 function Face({ name, src }: { name: string; src?: string }) {
   return (
@@ -156,6 +161,11 @@ export type PropertyEditorProps = {
   spread?: boolean;
   /** Several options stay on one line, as in a table's row, and what has no room is counted. */
   line?: boolean;
+  /**
+   * The property's name alone, for an unknown value whose word stands once for several (a card's
+   * `UnknownValues`): the name is then the key. The id of the element with the word and its reason.
+   */
+  wordId?: string;
   className?: string;
 };
 
@@ -173,6 +183,7 @@ export function PropertyEditor({
   place,
   spread: spreads = false,
   line: oneLine = false,
+  wordId,
   className,
 }: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
@@ -185,18 +196,12 @@ export function PropertyEditor({
   const unknown = unknownOf(property, item);
   // A word stands alone, with no change at its column's end: its place is as wide as it is.
   const spread = spreads && !unknown;
-  const unknownLook = use(UnknownLookContext);
   // Beside the view the details write what a value says more; everywhere else the view's sheet
   // does, which finds the value by its property's id (`useValueDetails`).
-  const hinted = place !== "details" && hintOf(property, item) !== null;
+  const hinted = place !== "details" && wordId === undefined && hintOf(property, item) !== null;
   const says = hinted ? property.id : undefined;
-  const line = !hinted
-    ? undefined
-    : shows || unknownLook.word === "line"
-      ? hintLine
-      : unknownLook.word === "near"
-        ? hintLineNear
-        : undefined;
+  // An unknown value's word brings its line itself (`UnknownWord`).
+  const line = hinted && shows ? hintLine : undefined;
   // What a number's face needs beside the number: its earlier one, and how the view draws it.
   const figure =
     property.type === "number"
@@ -211,15 +216,13 @@ export function PropertyEditor({
         }
       : undefined;
 
-  // For assistive tech, except on a card, where nothing else says what an unknown value is of.
-  const name =
-    place === "card" && unknown && !shows ? (
-      <span className="me-1 overflow-hidden text-ellipsis whitespace-nowrap text-fg-muted">
-        {`${property.label}: `}
-      </span>
-    ) : (
-      <span className="sr-only">{`${property.label}: `}</span>
-    );
+  const name = <span className="sr-only">{`${property.label}: `}</span>;
+
+  const label = (
+    <span data-property={property.id} className="truncate text-fg-muted">
+      {property.label}
+    </span>
+  );
 
   // Still on its way: its placeholder, where an empty value would offer to be filled in.
   if (!shows && item.pending?.includes(property.id)) {
@@ -229,7 +232,7 @@ export function PropertyEditor({
         data-pending=""
         className={cn("inline-flex max-w-full min-w-0 items-center", valueKey[place], className)}
       >
-        <span className="sr-only">{`${property.label}: `}</span>
+        {name}
         <DatabaseViewValuePending label={words.valuePending} />
       </span>
     );
@@ -239,6 +242,7 @@ export function PropertyEditor({
   // or the word for why.
   if (property.readOnly) {
     if (!shows && !unknown) return null;
+    if (wordId !== undefined) return label;
     return (
       <span
         data-slot="database-view-property"
@@ -289,7 +293,9 @@ export function PropertyEditor({
    * seen is what is heard.
    */
   const face: ReactNode =
-    shows || unknown ? (
+    wordId !== undefined ? (
+      label
+    ) : shows || unknown ? (
       <>
         {name}
         <DatabaseViewValue
@@ -317,7 +323,21 @@ export function PropertyEditor({
         />
       </>
     );
-  const keyClass = cn(valueKeyLook, valueKey[place], line, spread && "w-full", className);
+  const keyClass = cn(
+    valueKeyLook,
+    valueKey[place],
+    line,
+    spread && "w-full",
+    // Names stand side by side, closer than a finger's target: their card is a `touch-row`.
+    wordId !== undefined && "touch-target",
+    className,
+  );
+  const keyProps: ValueKeyProps = {
+    className: keyClass,
+    "data-property": property.id,
+    "data-value-details": says,
+    "aria-describedby": wordId,
+  };
 
   if ("options" in property || property.type === "person") {
     const several = holdsSeveral(property);
@@ -341,7 +361,7 @@ export function PropertyEditor({
       <Menu {...nonModal}>
         <MenuTrigger
           data-slot="database-view-property"
-          className={keyClass}
+          {...keyProps}
           // A press on a value opens its options; it does not choose the record.
           onDoubleClick={(event) => event.stopPropagation()}
         >
@@ -383,8 +403,7 @@ export function PropertyEditor({
   if (property.type === "date") {
     return (
       <DateEditor
-        says={says}
-        keyClass={keyClass}
+        keyProps={keyProps}
         face={face}
         value={value}
         time={holdsTime(property)}
@@ -395,14 +414,7 @@ export function PropertyEditor({
   }
 
   const editor = (
-    <TextEditor
-      property={property}
-      says={says}
-      keyClass={keyClass}
-      face={face}
-      value={value}
-      save={save}
-    />
+    <TextEditor property={property} keyProps={keyProps} face={face} value={value} save={save} />
   );
   // In the details an address can be followed by a key of its own beside the one that changes
   // it. A row and a card keep only the address: a second key there crowds the value.
@@ -624,17 +636,14 @@ export function DateSheet({
 }
 
 function DateEditor({
-  says,
-  keyClass,
+  keyProps,
   face,
   value,
   time,
   timeRequired,
   save,
 }: {
-  /** The property's id, where the value has a hint (`useValueDetails`). */
-  says?: string;
-  keyClass: string;
+  keyProps: ValueKeyProps;
   face: ReactNode;
   value: DatabaseValue | undefined;
   time: boolean;
@@ -644,11 +653,7 @@ function DateEditor({
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        data-slot="database-view-property"
-        data-value-details={says}
-        className={keyClass}
-      >
+      <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-2 p-2">
@@ -666,16 +671,13 @@ function DateEditor({
 
 function TextEditor({
   property,
-  says,
-  keyClass,
+  keyProps,
   face,
   value,
   save,
 }: {
   property: Extract<DatabaseProperty, { type: "text" | "url" | "number" }>;
-  /** The property's id, where the value has a hint (`useValueDetails`). */
-  says?: string;
-  keyClass: string;
+  keyProps: ValueKeyProps;
   face: ReactNode;
   value: DatabaseValue | undefined;
   save: (next: DatabaseValue) => void;
@@ -719,11 +721,7 @@ function TextEditor({
         setOpen(next);
       }}
     >
-      <PopoverTrigger
-        data-slot="database-view-property"
-        data-value-details={says}
-        className={keyClass}
-      >
+      <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">

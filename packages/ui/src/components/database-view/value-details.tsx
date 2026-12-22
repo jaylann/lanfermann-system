@@ -23,6 +23,8 @@ import type { DatabaseItem, DatabaseProperty, DatabaseUnknown } from "./types";
 type About = {
   item: string;
   properties: string[];
+  /** It is about several values of the record, so each part is under the names it belongs to. */
+  named: boolean;
   /** The value the sheet stands under, the first of a record's. */
   value: HTMLElement;
   /** The card it stands beside instead, on a board, where it is about several values. */
@@ -91,11 +93,26 @@ function valuesInSight(record: Element): HTMLElement[] {
 }
 
 /**
+ * The properties a value stands for: its own, or on a card all whose unknown values its line
+ * gathers behind their one word (`UnknownValues`).
+ */
+const propertiesOf = (value: HTMLElement): string[] =>
+  value.dataset.valueDetails
+    ? [value.dataset.valueDetails]
+    : [...value.querySelectorAll<HTMLElement>("[data-property]")].map(
+        (name) => name.dataset.property ?? "",
+      );
+
+/** Whether what changes the value, or one of a line's, stands open. */
+const isOpen = (value: HTMLElement) =>
+  value.matches('[aria-expanded="true"]') || value.querySelector('[aria-expanded="true"]') !== null;
+
+/**
  * The hints of a view's values: one sheet for all of them, opened by a pointer that rests on a
  * value and by the keyboard's focus that rests on a record, or on a value that is a key. `props`
  * go on the view's own element and hear for all of it: a table can hold hundreds of such values,
- * so a value only says that it has a hint (`data-value-details`, its property's id) and carries
- * no listener. The rest goes to `ValueDetailsSheet`.
+ * so a value only says that it has a hint (`data-value-details`, its property's id, or nothing
+ * where it is a card's line for several) and carries no listener. The rest goes to `ValueDetailsSheet`.
  */
 export function useValueDetails(board: boolean) {
   const [about, setAbout] = useState<About | null>(null);
@@ -112,11 +129,12 @@ export function useValueDetails(board: boolean) {
   const show = (values: HTMLElement[], keys: boolean, record: HTMLElement | null = null) => {
     const [value] = values;
     // While what changes the value stands open, its hint stays away.
-    if (!value?.isConnected || value.matches('[aria-expanded="true"]')) return close();
+    if (!value?.isConnected || isOpen(value)) return close();
     const word = value.querySelector('[data-slot="database-view-unknown"]');
     setAbout({
       item: itemIdAt(value),
-      properties: values.map((each) => each.dataset.valueDetails ?? ""),
+      properties: values.flatMap(propertiesOf),
+      named: values.length > 1,
       value,
       card: board && values.length > 1 ? record : null,
       cut: word !== null && word.scrollWidth > word.clientWidth,
@@ -223,8 +241,7 @@ function DetailsParts({ parts, about }: { parts: readonly Part[]; about: About }
   return (
     <div ref={box} className="flex flex-col gap-2.5">
       {parts.map(({ names, says, unknown }) => {
-        const over =
-          about.properties.length > 1 ? names.join(", ") : about.cut ? unknown?.word : undefined;
+        const over = about.named ? names.join(", ") : about.cut ? unknown?.word : undefined;
         return (
           <div key={names[0]} className="flex flex-col gap-0.5">
             {over !== undefined && <span className="text-xs text-fg-muted">{over}</span>}
