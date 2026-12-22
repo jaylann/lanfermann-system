@@ -1361,9 +1361,15 @@ const places: readonly (Required<Place> & { page: Page })[] = [
 
 /**
  * A sidebar on two levels: the app's places, and the settings' own list with a way back on
- * top. `inner` opens it on the settings, as a page under them loads.
+ * top. `inner` opens it on the settings, as a page under them loads. With `folds` the places
+ * fold under „Arbeit“, and stay folded over a visit to the settings, as an app keeps them.
  */
-function TwoLevels({ inner = false, ...props }: Partial<SidebarProps> & { inner?: boolean }) {
+function TwoLevels({
+  inner = false,
+  folds = false,
+  ...props
+}: Partial<SidebarProps> & { inner?: boolean; folds?: boolean }) {
+  const [open, setOpen] = useState(true);
   const [at, setAt] = useState<string>(inner ? "Team" : "angebote");
   const [back, setBack] = useState<string>("angebote");
   const inSettings = settings.some((entry) => entry.name === at);
@@ -1399,7 +1405,12 @@ function TwoLevels({ inner = false, ...props }: Partial<SidebarProps> & { inner?
           </>
         ) : (
           <>
-            <SidebarGroup>
+            <SidebarGroup
+              title={folds ? "Arbeit" : undefined}
+              collapsible={folds}
+              open={open}
+              onOpenChange={setOpen}
+            >
               {places.map(({ page, name, icon }) => (
                 <SidebarItem
                   key={page}
@@ -1522,6 +1533,40 @@ export const LevelsKeyboard: Story = {
       await waitFor(() => expect(list()).toHaveAttribute("data-from", "end"));
       await expect(outside).toHaveFocus();
       outside.remove();
+    });
+  },
+};
+
+/**
+ * Levels over a folded group, as a test: the way back with the keyboard goes to the current
+ * entry while its group is open, and to the group's name while the group hides it.
+ */
+export const LevelsFoldedKeyboard: Story = {
+  render: (args) => <TwoLevels {...args} folds />,
+  play: async ({ canvas, userEvent, step }) => {
+    const group = () => canvas.getByRole("button", { name: "Arbeit" });
+    const thereAndBack = async () => {
+      canvas.getByRole("link", { name: "Einstellungen" }).focus();
+      await userEvent.keyboard("{Enter}");
+      const back = await canvas.findByRole("link", { name: "Zurück" });
+      back.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(group()).toBeVisible());
+    };
+
+    await step("Open, the focus goes to the page left before", async () => {
+      await thereAndBack();
+      await expect(canvas.getByRole("link", { name: "Angebote" })).toHaveFocus();
+    });
+
+    await step("Folded, it goes to the group's name, which opens it", async () => {
+      await userEvent.click(group());
+      await waitFor(() => expect(canvas.queryByRole("link", { name: "Angebote" })).toBeNull());
+      await thereAndBack();
+      await expect(group()).toHaveFocus();
+      await expect(group()).toHaveAttribute("aria-expanded", "false");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(canvas.getByRole("link", { name: "Angebote" })).toBeVisible());
     });
   },
 };
