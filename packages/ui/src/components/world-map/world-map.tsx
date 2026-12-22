@@ -25,7 +25,6 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox } from "@/internal/chart/forced-colors";
 import { axisFormat, type ChartNumberFormat } from "@/internal/chart/format";
-import { useSaid } from "@/internal/chart/use-details";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -204,8 +203,6 @@ export function WorldMap({
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  // Emptied when the amounts are hidden, so none stays behind for assistive tech.
-  const [said, setSaid] = useSaid(masked);
   const [whole, setWhole] = useState(false);
   /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
   const [arrived, setArrived] = useState(false);
@@ -237,6 +234,9 @@ export function WorldMap({
     onCountryPress,
   });
   const pressable = ranked.some(told.opens);
+  /** The country the keys are on, while it has an amount, and the one that is read. */
+  const onKeys = keyed !== null && counted.has(keyed) ? keyed : null;
+  const active = pointed ?? onKeys;
 
   const words: WorldMapWords = {
     chart: messages.charts.map,
@@ -365,7 +365,7 @@ export function WorldMap({
     // Alt with an arrow goes back a page and Ctrl with Home to its top: the browser's, not the map's.
     if (event.key !== "Enter" && (event.altKey || event.ctrlKey || event.metaKey)) return;
     const last = ranked.length - 1;
-    const from = keyed === null ? -1 : ranked.indexOf(keyed);
+    const from = onKeys === null ? -1 : ranked.indexOf(onKeys);
     let to: number;
     switch (event.key) {
       // From the country with the most to the one with the least, whichever way they lie.
@@ -384,14 +384,13 @@ export function WorldMap({
         to = last;
         break;
       case "Enter":
-        if (from >= 0 && open(ranked[from] ?? "", event)) event.preventDefault();
+        // The one the line names: the pointer may have gone on from the one the keys are on.
+        if (active !== null && open(active, event)) event.preventDefault();
         return;
       case "Escape":
         if (from < 0) return;
         event.preventDefault();
         setKeyed(null);
-        // Emptied, so a country is said again when the reader comes back to it.
-        setSaid("");
         return;
       default:
         return;
@@ -401,7 +400,6 @@ export function WorldMap({
     if (code === undefined) return;
     setPointed(null);
     setKeyed(code);
-    setSaid(told.sentence(code));
     // The keys go to every country, so the map shows the whole world once one is cut by its frame.
     const place = PLACES.get(code);
     if (frame && place && !standsIn(place, frame)) setWhole(true);
@@ -417,7 +415,6 @@ export function WorldMap({
 
   // --- drawing ------------------------------------------------------------------------------------
 
-  const active = pointed ?? (keyed !== null && counted.has(keyed) ? keyed : null);
   // While none is read, the line above names the one with the most, and the map shows which it is.
   const most = ranked[0];
   const named =
@@ -497,7 +494,6 @@ export function WorldMap({
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         setKeyed(null);
-        setSaid("");
       }}
       className="min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       style={{ "--map-zoom": zoomOf(shown) } as CSSProperties}
@@ -648,8 +644,9 @@ export function WorldMap({
       </div>
 
       <CountryTable ref={table} label={label} unit={unit?.other} codes={codes} words={told} />
+      {/* From the figures as they are now, so other amounts or hidden ones leave no old one here. */}
       <p aria-live="polite" className="sr-only">
-        {said}
+        {onKeys !== null && told.sentence(onKeys)}
       </p>
     </figure>
   );

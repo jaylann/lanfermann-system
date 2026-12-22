@@ -396,6 +396,15 @@ export const Follow: Story = {
       await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
       await expect(followed).toHaveBeenLastCalledWith("#land-at");
     });
+    await step(
+      "and of the one the line names, where the mouse has gone on to another",
+      async () => {
+        await pointAt(pointOn(canvasElement, "FR"));
+        await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent(/^Frankreich/));
+        await userEvent.keyboard("{Enter}");
+        await expect(followed).toHaveBeenLastCalledWith("#land-fr");
+      },
+    );
   },
 };
 

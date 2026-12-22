@@ -221,11 +221,45 @@ export const HiddenWhileRead: Story = {
     await fireEvent.click(canvas.getByRole("button", { name: "Werte ausblenden" }));
     await expect(part(canvasElement, "map")).toHaveFocus();
     await expect(canvasElement).not.toHaveTextContent(/1\.284|58,2/);
-    await expect(saidOf(canvasElement)).toBeEmptyDOMElement();
-    await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
     await waitFor(() =>
       expect(saidOf(canvasElement)).toHaveTextContent("Deutschland: Ausgeblendet"),
     );
+  },
+};
+
+const later = [
+  visitorsWithShare,
+  visitorsWithShare.map((country) => (country.code === "DE" ? { ...country, value: 7 } : country)),
+  visitorsWithShare.filter(({ code }) => code !== "DE"),
+];
+
+/** Other amounts while a country is read by the keys: what is heard is never the old amount. */
+export const NewAmountWhileRead: Story = {
+  name: "New amount while read",
+  render: () => (
+    <Steps word="Neue Zahlen">
+      {(step) => (
+        <InCard>
+          <Visitors data={later[step % later.length] ?? []} />
+        </InCard>
+      )}
+    </Steps>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const next = () => fireEvent.click(canvas.getByRole("button", { name: "Neue Zahlen" }));
+    part(canvasElement, "map").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() =>
+      expect(saidOf(canvasElement)).toHaveTextContent(/^Deutschland: 1\.284 Besucher/),
+    );
+    await next();
+    await waitFor(() =>
+      expect(saidOf(canvasElement)).toHaveTextContent(/^Deutschland: 7 Besucher/),
+    );
+    // It has no amount any more, and the line names the one with the most.
+    await next();
+    await waitFor(() => expect(saidOf(canvasElement)).toBeEmptyDOMElement());
+    await expect(lineOf(canvasElement)).toHaveTextContent(/^Am meisten: Österreich/);
   },
 };
 
