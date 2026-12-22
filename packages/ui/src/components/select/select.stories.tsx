@@ -376,6 +376,8 @@ export const TilesKeepRowHeight: Story = {
     const logo = rows[3]?.querySelector("[data-logo]")?.getBoundingClientRect();
     await expect([logo?.width, logo?.height]).toEqual([12, 12]);
     await userEvent.keyboard("{Escape}");
+    // Gone before the accessibility check looks: a list that is closing has lost its name.
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   },
 };
 
