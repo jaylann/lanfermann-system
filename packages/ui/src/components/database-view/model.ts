@@ -332,7 +332,13 @@ export function matchesQuery(
   return terms.every((term) => words.includes(term));
 }
 
-/** Whether a record passes every filter: its property holds one of the filter's values. */
+/**
+ * Whether a record passes a view's filters (`view.filters`), as the view itself asks before it
+ * draws one: its value of each filter's property is among the filter's `values`, where `null`
+ * stands for none. A property with several values passes with any of them; a filter without
+ * values, or on a property that is gone, lets every record pass. What is searched for is not
+ * asked. For a page that counts beside the view what the filters leave.
+ */
 export function matchesFilters(
   item: DatabaseItem,
   properties: readonly DatabaseProperty[],

@@ -197,7 +197,8 @@ export type OverlayTargetOptions = {
 /**
  * Whether a key press lands in an overlay over the page that holds the focus (`roles`). The
  * innermost such overlay around the target decides, so a menu opened inside the owner's own
- * dialog still counts.
+ * dialog still counts. One that has been closed and is on its way out (`data-closed`) does not
+ * count: it may hold the focus until it is gone.
  */
 export function isOverlayTarget(
   target: EventTarget | null,
@@ -206,7 +207,11 @@ export function isOverlayTarget(
   if (!(target instanceof Element) || roles.length === 0) return false;
   const counted: ReadonlySet<string> = new Set(roles);
   let overlay: Element | null = target;
-  while (overlay !== null && !counted.has(overlay.getAttribute("role") ?? "")) {
+  while (
+    overlay !== null &&
+    (!counted.has(overlay.getAttribute("role") ?? "") ||
+      overlay.getAttribute("data-closed") !== null)
+  ) {
     overlay = overlay.parentElement;
   }
   if (overlay === null) return false;

@@ -1,20 +1,39 @@
 import { describe, expect, it } from "vitest";
 
-import { dayInSight, placeAfter, rowsThatFit } from "./use-calendar-run";
+import { dayInSight, isCloseRow, placeAfter, rowsThatFit } from "./use-calendar-run";
 
 describe("rowsThatFit", () => {
-  it("shows as many rows as fit at their least height, six at most", () => {
-    expect(rowsThatFit(721, false)).toBe(5);
-    expect(rowsThatFit(719, false)).toBe(4);
+  it("shows the five weeks of a month wherever each has room for two lines", () => {
+    // The box in a window of 1440 by 900, and of 1280 by 720.
+    expect(rowsThatFit(689, false)).toBe(5);
+    expect(rowsThatFit(545, false)).toBe(5);
+    expect(rowsThatFit(450, false)).toBe(5);
+    expect(rowsThatFit(449, false)).toBe(4);
+  });
+
+  it("shows a sixth only once all have a roomy height", () => {
+    expect(rowsThatFit(863, false)).toBe(5);
+    expect(rowsThatFit(864, false)).toBe(6);
     expect(rowsThatFit(2000, false)).toBe(6);
+  });
+
+  it("shows as many rows as fit in a narrow box, six at most", () => {
     expect(rowsThatFit(336, true)).toBe(6);
     expect(rowsThatFit(200, true)).toBe(3);
   });
 
   it("shows one row where the box is lower than a row, or not measured", () => {
-    expect(rowsThatFit(100, false)).toBe(1);
+    expect(rowsThatFit(80, false)).toBe(1);
     expect(rowsThatFit(0, false)).toBe(1);
     expect(rowsThatFit(Number.NaN, true)).toBe(1);
+  });
+});
+
+describe("isCloseRow", () => {
+  it("is a row under 144px, but never a phone's", () => {
+    expect(isCloseRow(137.8, false)).toBe(true);
+    expect(isCloseRow(144, false)).toBe(false);
+    expect(isCloseRow(56, true)).toBe(false);
   });
 });
 

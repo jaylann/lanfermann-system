@@ -489,6 +489,20 @@ export function DateSheet({
       ).filter(([, one]) => offers(one))
     : [];
   const limits = time && day !== "" ? times(day) : null;
+  // Why „Fertig“ waits: a time that is refused though the day's first and last allow it, or none.
+  const { min, max } = limits ?? {};
+  const waits =
+    held === null
+      ? undefined
+      : held.time !== null
+        ? words.calendar.timeRefused(held.time)
+        : min && max
+          ? messages.timeField.between(min, max)
+          : min
+            ? messages.timeField.from(min)
+            : max
+              ? messages.timeField.until(max)
+              : words.calendar.timeMissing;
   const clears = day !== "" && !timeRequired;
   return (
     <>
@@ -517,23 +531,28 @@ export function DateSheet({
             onKeyDown={(event) => {
               if (event.key === "Enter" && !holding.current) onDone();
             }}
-            min={limits?.min}
-            max={limits?.max}
+            min={min}
+            max={max}
             disabled={limits === null}
             explains={strict}
-          />
-          {(clock !== null || held !== null) && accepts(day) && (
-            <Button
-              variant="quiet"
-              size="sm"
-              onClick={() => {
-                release();
-                save(day);
-              }}
-            >
-              {words.calendar.allDay}
-            </Button>
-          )}
+            problem={waits}
+            // The example alone: „z. B. 09:30“ is cut in a field this wide, and a wider one
+            // would push the sheet's edge away from its calendar.
+            placeholder="09:30"
+          >
+            {(clock !== null || held !== null) && accepts(day) && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  release();
+                  save(day);
+                }}
+              >
+                {words.calendar.allDay}
+              </Button>
+            )}
+          </PickerTime>
         </div>
       )}
       {(clears || (time && day !== "")) && (

@@ -479,6 +479,9 @@ const german = {
       /** Under the calendar of a date with a time: the field's name, and the key that closes. */
       time: "Uhrzeit",
       done: "Fertig",
+      /** Under that field while „Fertig“ waits: a time the page refuses on this day, and none. */
+      timeRefused: (time: string) => `Wähle eine andere Uhrzeit als ${time}.`,
+      timeMissing: "Gib eine Uhrzeit ein.",
     },
   },
   cta: {
@@ -1209,6 +1212,8 @@ export const en: Messages = {
       emptyHint: "Click a day to create an entry.",
       time: "Time",
       done: "Done",
+      timeRefused: (time) => `Choose a time other than ${time}.`,
+      timeMissing: "Enter a time.",
     },
   },
   cta: {

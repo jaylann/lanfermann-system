@@ -108,6 +108,9 @@ export type DatabaseCalendarState = {
   setDate: (day: string, first?: string) => void;
   /** Says how many rows of weeks a month's box holds. */
   setWeeks: (weeks: number) => void;
+  /** Whether M, W, D and T answer from anywhere on the page, as the calendar says (`setPageKeys`). */
+  pageKeys: boolean;
+  setPageKeys: (on: boolean) => void;
   /** Today as an ISO day; `""` on the server and in the first render unless the page gave it. */
   today: string;
   /** The clock the page gave (`now`), as a moment; the reader's own where it gave none. */

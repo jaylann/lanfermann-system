@@ -30,6 +30,8 @@ export type DatabaseViewContentProps = {
   calendarEntry?: DatabaseViewCalendarProps["renderEntry"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
+  /** Where a calendar's letters M, W, D and T answer (`DatabaseViewCalendar`'s `shortcuts`). */
+  calendarShortcuts?: DatabaseViewCalendarProps["shortcuts"];
 };
 
 type LayoutProps = Omit<DatabaseViewContentProps, "className"> & { type: DatabaseViewType };
@@ -43,6 +45,7 @@ function Layout({
   calendarClassName,
   calendarEntry,
   calendarAllows,
+  calendarShortcuts,
 }: LayoutProps) {
   switch (type) {
     case "board":
@@ -57,6 +60,7 @@ function Layout({
           className={calendarClassName}
           renderEntry={calendarEntry}
           allows={calendarAllows}
+          shortcuts={calendarShortcuts}
         />
       );
     default: {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DatabaseProperty } from "../types";
-import { hasTimeAsked, needsTime, timesTaken } from "./calendar-rules";
+import { hasTimeAsked, needsTime, startOn, timesTaken } from "./calendar-rules";
 
 const DATE: DatabaseProperty = { id: "termin", label: "Termin", type: "date" };
 
@@ -22,6 +22,23 @@ describe("needsTime", () => {
     // Where there is no time yet, none is asked for.
     expect(hasTimeAsked(required, "2026-12-21", "2026-12-18")).toBe(true);
     expect(hasTimeAsked(required, "2026-12-21", null)).toBe(true);
+  });
+});
+
+describe("startOn", () => {
+  const day = "2026-12-17";
+  const required: DatabaseProperty = { ...DATE, time: true, timeRequired: true };
+
+  it("is the day alone where no time is asked for", () => {
+    expect(startOn({ ...DATE, time: true }, day, () => true)).toBe(day);
+    expect(startOn(DATE, day, () => false)).toBeNull();
+  });
+
+  it("is a time from nine on where each value has one, else the last before it", () => {
+    expect(startOn(required, day, () => true)).toBe(`${day}T09:00`);
+    expect(startOn(required, day, (at) => at >= `${day}T10:40`)).toBe(`${day}T10:45`);
+    expect(startOn(required, day, (at) => at < `${day}T08:00`)).toBe(`${day}T07:45`);
+    expect(startOn(required, day, () => false)).toBeNull();
   });
 });
 

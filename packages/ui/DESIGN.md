@@ -2539,6 +2539,41 @@ Every component belongs to one of the four matters, and takes its treatment from
   nothing itself. It is carried as before, never as an address, looks like any other entry (but
   in forced colours, where it takes the system's link colour), and the focus stays on the entry. A finger that holds an entry, or a board's card, and lets go opens
   its menu and nothing else, with an address or without (Claude, 2026-12-22, #479).
+  A month shows its five weeks wherever each has 90px, room for two lines (a window of 600px and
+  more), and a sixth once all have 144px. The rows share the box, and how many there are goes by
+  the box alone, never by the month shown: a month of six weeks (August 2026) has its last day a
+  row further down, and no row changes its height on a turn or under a scroll. A row under 144px
+  gives up 8px of air before it gives up a line, which nobody sees and a full day needs. The rows
+  of a wide month on its way stand as high as the month's (picked overnight 2026-12-22, Justin to
+  confirm, over the same rows with the old air and over six weeks always; #480).
+  On a phone a day shows its entries' own marks, those of the list under the grid, at 12px: a
+  draft's dashed ring and a failure's sign are told apart without their colour. Up to three stand
+  in the day's order. Of more, two and „+n“ (from „+10“ on one): the first whose option is `red`,
+  the hue a reader scans for, and the first whose option is another, so a failure late in a full
+  day is in sight. The picked day has an edge in forced colours (picked overnight 2026-12-22,
+  Justin to confirm, over one mark with a number and over each state once; #480).
+  M, W, D and T answer from anywhere on the page, as F and „/“ raise the search dock, and rest
+  where the dock's do: in a field, a menu, a list, a dialog, a drawer, a sheet, until that is
+  closed. They also rest in a part with letters of its own (a tree, a select's key), in another
+  `DatabaseView`, and, with two calendars on a page, outside of both views, since nothing there
+  says whose letter it is. A page turns them off with `calendarShortcuts={false}`, or keeps them
+  to the calendar with `"focus"` (WCAG 2.1.4). A letter of the page's own comes before the
+  calendar's. The switch and „Heute“ name their letter to assistive tech; no tooltip shows it yet.
+  What had the focus has it again in the new span: the entry, else the day, else the calendar's
+  own box, as on a day alone without entries (picked overnight 2026-12-22, Justin to confirm;
+  #480). On such a day the strip over the hours is a stop for the keyboard, or no key would scroll
+  them (Claude, 2026-12-22, #480).
+  The head of a week's day has the month's „+“ under the pointer (always on a touch screen), and N
+  on its number: the draft opens in the strip of days alone. Where every date has its time
+  (`timeRequired`) it opens at nine, or at the first quarter hour after it that
+  `calendarAllows` takes, else at the last one before it. A column under 92px has no room for the
+  key (Claude, 2026-12-22, #480).
+  While „Fertig“ waits in the date sheet, a line under the time's whole row says for what: the
+  day's limits where it has any, else „Wähle eine andere Uhrzeit als 12:30.“ (“Choose a time other
+  than 12:30.”, a time refused between the first and the last allowed) or „Gib eine Uhrzeit ein.“
+  (“Enter a time.”, none is there). What the field says of a text it cannot read comes first. The
+  empty field's example is „09:30“ alone, which fits it whole: with „z. B.“ it was cut
+  (wording picked overnight 2026-12-22, Justin to confirm; #480).
   A page names the title by its own word where „Titel“ says too little (`titleLabel`: „Kanal“,
   „Website“), and what stands where there is none (`untitledLabel`: „Ohne Namen“): in the
   header, the sort, the edge's name, the field that renames it, the details, the dock and all

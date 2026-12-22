@@ -615,7 +615,11 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
           finalFocus={() => {
             const keep = keepFocus.current;
             keepFocus.current = false;
-            return !keep;
+            // It is asked once the menu has faded out: by then a letter may have taken the focus
+            // on (F, into the search), and there it stays.
+            const now = document.activeElement;
+            const moved = now !== null && now !== document.body && !now.closest("[data-closed]");
+            return !keep && !moved;
           }}
         >
           <MenuSub>

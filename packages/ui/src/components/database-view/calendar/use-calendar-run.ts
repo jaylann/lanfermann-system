@@ -6,8 +6,13 @@ import { flushSync } from "react-dom";
 import { addDays, daysBetween, monthInSight } from "./calendar-time";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-/** The least height of a month's row, in px: `min-h-36`, and `min-h-14` where the box is narrow. */
-const MIN_ROW = { wide: 144, narrow: 56 } as const;
+/**
+ * The least heights of a month's row, in px: one a day has room to breathe in, a close one with
+ * room for two lines, and a `narrow` box's.
+ */
+const MIN_ROW = { wide: 144, close: 90, narrow: 56 } as const;
+/** The weeks of most months: a box shows as many before its rows get more than their least height. */
+const MONTH_ROWS = 5;
 /** A box never shows more rows than a month has weeks. */
 const MAX_ROWS = 6;
 /** A scroll has come to rest when no scroll event came for this long. */
@@ -18,14 +23,22 @@ const SAME_STEP = 0.02;
 const GUIDE_MS = 500;
 
 /**
- * How many rows of weeks a box of `height` px has in sight: as many as fit at their least
- * height, at least one and at most six. Each row is then the box's height divided by them, so
- * the rows fill the box exactly and every row's edge is a place to rest on.
+ * How many rows of weeks a box of `height` px has in sight, at least one and at most six. Five,
+ * the weeks of a month, wherever each still has a close row's height, and a sixth once all have a
+ * roomy one's. Each row is then the box's height divided by them, so the rows fill the box
+ * exactly and every row's edge is a place to rest on. It goes by the box alone and never by the
+ * month shown: a month of six weeks would else change every row's height as it comes by.
  */
 export function rowsThatFit(height: number, narrow: boolean): number {
-  const least = narrow ? MIN_ROW.narrow : MIN_ROW.wide;
   if (!(height > 0)) return 1;
-  return Math.max(1, Math.min(MAX_ROWS, Math.floor(height / least)));
+  const fit = (least: number) => Math.max(1, Math.min(MAX_ROWS, Math.floor(height / least)));
+  if (narrow) return fit(MIN_ROW.narrow);
+  return Math.max(fit(MIN_ROW.wide), Math.min(MONTH_ROWS, fit(MIN_ROW.close)));
+}
+
+/** Whether a month's rows of `px` are close ones, whose cells keep less air. */
+export function isCloseRow(px: number, narrow: boolean): boolean {
+  return !narrow && px < MIN_ROW.wide;
 }
 
 /**

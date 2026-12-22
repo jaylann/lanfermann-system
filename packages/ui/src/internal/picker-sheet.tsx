@@ -1,17 +1,19 @@
 "use client";
 
+import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Calendar03Icon } from "@hugeicons/core-free-icons";
 import { Fragment, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
-import { Field, FieldError, FieldLabel } from "@/components/field/field";
+import { Field, FieldLabel } from "@/components/field/field";
 import { Icon } from "@/components/icon/icon";
 import { InputGroupButton } from "@/components/input-group/input-group";
 import { PopoverClose, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import { TimeField, type TimeFieldProps } from "@/components/time-field/time-field";
 import type { FieldSize } from "@/internal/field";
 import { FieldDisabledContext } from "@/internal/field-context";
+import { FieldErrorLine } from "@/internal/field-error-line";
 import type { TypedInputProps } from "@/internal/typed-input";
 import { useLocale } from "@/locale/locale";
 
@@ -294,18 +296,27 @@ export function PickerTime({
   label,
   hourCycle,
   explains = false,
+  problem,
+  children,
   ...props
 }: Pick<
   TimeFieldProps,
-  "value" | "onValueChange" | "hourCycle" | "onKeyDown" | "min" | "max" | "disabled"
+  "value" | "onValueChange" | "hourCycle" | "onKeyDown" | "min" | "max" | "disabled" | "placeholder"
 > & {
   /** Names the time: "Uhrzeit", "Von", "bis". */
   label: string;
   /**
-   * Says under the time why the text cannot be used, where no field around the sheet does. The
-   * line takes the sheet's width and never widens it.
+   * Says under the whole row why the text cannot be used, where no field around the sheet does.
+   * The line takes the sheet's width and never widens it.
    */
   explains?: boolean;
+  /**
+   * With `explains`: why the sheet waits for another time, where the field finds nothing wrong
+   * with the one it holds. What the field says of its text comes first.
+   */
+  problem?: string;
+  /** What stands at the end of the time's row: the key that takes the time away. */
+  children?: ReactNode;
 }) {
   const row = (
     <>
@@ -318,11 +329,28 @@ export function PickerTime({
       />
     </>
   );
-  if (!explains) return <Field className="flex-row items-center gap-2">{row}</Field>;
+  if (!explains) {
+    return (
+      <>
+        <Field className="flex-row items-center gap-2">{row}</Field>
+        {children}
+      </>
+    );
+  }
   return (
-    <Field className="min-w-0 flex-1">
-      <div className="flex items-center gap-2">{row}</div>
-      <FieldError className="w-0 min-w-full" />
+    <Field invalid={problem === undefined ? undefined : true} className="min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">{row}</div>
+        {children}
+      </div>
+      <FieldPrimitive.Validity>
+        {({ validity }) => (
+          <FieldErrorLine
+            error={validity.customError ? undefined : problem}
+            className="w-0 min-w-full"
+          />
+        )}
+      </FieldPrimitive.Validity>
     </Field>
   );
 }

@@ -20,7 +20,7 @@ import { useLocale } from "@/locale/locale";
 import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
 import { CalendarDraft, CalendarEntryItem } from "./calendar-entry";
 import { Line, MoreOfDay } from "./calendar-month";
-import { holdsTime, needsTime } from "./calendar-rules";
+import { holdsTime, needsTime, startOn } from "./calendar-rules";
 import { type CalendarScope, CalendarScopeContext, useCalendarScope } from "./calendar-scope";
 import {
   CARD_SLOTS,
@@ -256,6 +256,7 @@ export function CalendarTimeGrid({ span, byDay, narrow, away }: CalendarTimeGrid
                   <AllDay
                     day={day}
                     entries={(byDay.get(day) ?? NO_ENTRIES).filter((e) => !timed(e))}
+                    stop={columns === 1 && !byDay.get(day)?.length}
                   />
                 ),
                 true,
@@ -351,17 +352,30 @@ function RunDay({
   );
 }
 
-/** A day's name over its column: the weekday and its number, today's in the ring. */
+/**
+ * A day's name over its column: the weekday and its number, today's on its disc, and as on a
+ * month's day the key that writes a new record on it, or N on the number. It goes into the strip
+ * of days alone, or, where every date has its time, to the first one free to choose (`startOn`).
+ */
 function DayHead({ day }: { day: string }) {
-  const { calendar } = useCalendarScope();
+  const { calendar, creates, takes, startDraft } = useCalendarScope();
+  const { newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
   const isToday = day === calendar.today;
   const name = fullDay(day, tag);
+  // Kept: a day that takes no time is asked for each of its quarter hours, and the head is drawn
+  // anew with every entry chosen or carried.
+  const { property } = calendar;
+  const start = useMemo(
+    () => (creates ? startOn(property, day, takes) : null),
+    [creates, property, day, takes],
+  );
   return (
     <Line
       group={name}
-      className="min-w-0 flex-1 border-s border-hairline"
+      // Its row as wide as the column: the wash and the press reach across the head.
+      className="min-w-0 flex-1 border-s border-hairline *:flex-1"
       cell="group/head relative items-center gap-1 px-2 py-1.5 hover:bg-hover"
     >
       {/* The key's own words are the day's number, which its name holds; the weekday beside it
@@ -371,20 +385,43 @@ function DayHead({ day }: { day: string }) {
       </span>
       <button
         type="button"
+        data-calendar-day-key={day}
         aria-label={words.openDay(name)}
         aria-current={isToday ? "date" : undefined}
         onClick={() => calendar.show(day, "day")}
+        onKeyDown={(event) => {
+          if (event.key.toLowerCase() !== "n" || start === null) return;
+          if (event.altKey || event.metaKey || event.ctrlKey) return;
+          event.preventDefault();
+          event.stopPropagation();
+          startDraft(start);
+        }}
         className={cn(
           "flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-1.5 text-xs tabular-nums",
           "after:absolute after:inset-0",
           "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
           isToday
-            ? "bg-accent font-semibold text-on-accent forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+            ? "bg-accent font-semibold text-on-accent forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]"
             : "text-fg-body",
         )}
       >
         {dayNumber(day)}
       </button>
+      {start !== null && (
+        <button
+          type="button"
+          // For the pointer: N on the day's number does the same.
+          tabIndex={-1}
+          aria-label={words.newOn(name, newLabel)}
+          data-slot="database-view-calendar-add"
+          onClick={() => startDraft(start)}
+          // Over the day's press, which reaches across the head. A column under 5.75rem has no
+          // room for it beside the day.
+          className="touch-target relative z-1 ms-auto -me-1 flex size-6 cursor-pointer items-center justify-center rounded-sm text-fg-muted opacity-0 transition-opacity spring-snap group-hover/head:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent @max-[44rem]:hidden pointer-coarse:opacity-100"
+        >
+          <PlusGlyph />
+        </button>
+      )}
     </Line>
   );
 }
@@ -413,6 +450,7 @@ function WeekStrip() {
               </span>
               <button
                 type="button"
+                data-calendar-day-key={day}
                 aria-label={fullDay(day, tag)}
                 aria-pressed={shown}
                 onClick={() => calendar.show(day)}
@@ -436,7 +474,19 @@ function WeekStrip() {
 }
 
 /** A day's entries that have no time, in the strip over the hours. */
-function AllDay({ day, entries }: { day: string; entries: readonly CalendarEntry[] }) {
+function AllDay({
+  day,
+  entries,
+  stop,
+}: {
+  day: string;
+  entries: readonly CalendarEntry[];
+  /**
+   * A day alone without any entry: nothing else in the box of hours takes the focus, and without
+   * it no key scrolls them. The strip does, which stays in sight and names the day.
+   */
+  stop: boolean;
+}) {
   const { calendar, creates, takes, startDraft, landing } = useCalendarScope();
   const { draft } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
@@ -449,6 +499,7 @@ function AllDay({ day, entries }: { day: string; entries: readonly CalendarEntry
       aria-label={`${fullDay(day, tag)}, ${words.allDay}, ${words.entries(entries.length)}`}
       data-calendar-day={day}
       data-calendar-strip=""
+      tabIndex={stop ? 0 : undefined}
       data-landing={landing?.day === day && landing.row === null ? "" : undefined}
       onClick={(event) => {
         if (event.target === event.currentTarget && adds) startDraft(day);
@@ -456,6 +507,8 @@ function AllDay({ day, entries }: { day: string; entries: readonly CalendarEntry
       className={cn(
         "flex min-h-9 min-w-0 flex-1 flex-col gap-0.5 border-s border-hairline p-1.5",
         "data-landing:bg-tint data-landing:inset-ring-2 data-landing:inset-ring-accent",
+        // Clear of the gutter, which lies over the strip's first pixel.
+        "focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent",
       )}
     >
       {entries.map((entry) => (
