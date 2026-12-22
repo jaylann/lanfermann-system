@@ -17,7 +17,6 @@ import {
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
-import type { DatabaseItem, DatabaseProperty, DatabaseSort, DatabaseViewConfig } from "./types";
 import {
   manyPages,
   PAGE_ITEMS,
@@ -25,7 +24,8 @@ import {
   PAGE_PROPERTIES_LONG,
   PAGE_PROPERTIES_WITHOUT,
   PAGE_VIEWS,
-} from "./unknown-story-data";
+} from "./story-unknown";
+import type { DatabaseItem, DatabaseProperty, DatabaseSort, DatabaseViewConfig } from "./types";
 
 // Numbers nobody knows: the cell says a word for why („zu wenige“, „k. A.“), beside real zeros and
 // cells that are simply empty; and shares far below one percent, written with two decimals.
