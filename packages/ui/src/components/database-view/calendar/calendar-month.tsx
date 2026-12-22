@@ -12,6 +12,7 @@ import {
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import { PlusGlyph } from "@/internal/glyphs";
+import { plainPress } from "@/internal/link-click";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -529,6 +530,10 @@ export function Line({
 const moreKey =
   "flex h-6 min-w-0 flex-1 cursor-pointer items-center rounded-sm px-1.5 text-left text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
 
+/** An entry in the list behind „+n weitere“ that opens: a key, or a link where it has an address. */
+const listedEntry =
+  "flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left text-fg [--entry-quiet:var(--lf-text-muted)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+
 /**
  * „+n weitere“ under a day's entries: the whole day in a popover, so the month stays where it
  * is. A press on one opens it; the day's name at the top opens the day.
@@ -592,14 +597,27 @@ export function MoreOfDay({
             );
             return (
               <li key={item.id} className="flex min-w-0">
-                {open ? (
+                {item.href !== undefined ? (
+                  <a
+                    href={item.href}
+                    onClick={(event) => {
+                      if (!open || !plainPress(event)) return;
+                      event.preventDefault();
+                      setShown(false);
+                      open(item.id);
+                    }}
+                    className={listedEntry}
+                  >
+                    <MarkHue item={item}>{face}</MarkHue>
+                  </a>
+                ) : open ? (
                   <button
                     type="button"
                     onClick={() => {
                       setShown(false);
                       open(item.id);
                     }}
-                    className="flex h-7 min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left text-fg [--entry-quiet:var(--lf-text-muted)] hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className={listedEntry}
                   >
                     <MarkHue item={item}>{face}</MarkHue>
                   </button>

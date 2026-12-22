@@ -180,6 +180,7 @@ type DemoProps = {
   /** Which records may move, and where to. */
   can?: DatabaseViewAbilities;
   calendarAllows?: DatabaseViewContentProps["calendarAllows"];
+  calendarEntry?: DatabaseViewContentProps["calendarEntry"];
 };
 
 /** The appointments kept by the page, as an app keeps them: it sets what the view hands it. */
@@ -197,6 +198,7 @@ function Demo({
   onDate,
   can,
   calendarAllows,
+  calendarEntry,
 }: DemoProps) {
   const [items, setItems] = useState(initial);
   const [views, setViews] = useState(() => viewsOf(span, shown));
@@ -231,7 +233,11 @@ function Demo({
         <DatabaseViewSearchKey />
         <DatabaseViewNew />
       </DatabaseViewToolbar>
-      <DatabaseViewContent calendarClassName={calendarClassName} calendarAllows={calendarAllows} />
+      <DatabaseViewContent
+        calendarClassName={calendarClassName}
+        calendarAllows={calendarAllows}
+        calendarEntry={calendarEntry}
+      />
       <DockStack>
         <DatabaseViewSearchDock />
         <DatabaseViewSelectionBar />
@@ -942,5 +948,179 @@ export const MoveRulesWeek: Story = {
     await fireEvent.click(strip());
     await pause(50);
     await expect(document.querySelector('[data-slot="database-view-draft"]')).toBeNull();
+  },
+};
+
+/** Each appointment with the address of its own page. */
+const LINKED: DatabaseItem[] = CROWDED.map((item) => ({ ...item, href: `#termin-${item.id}` }));
+
+/** Clicks and says whether the browser would follow the link; the test's page stays where it is. */
+async function followed(target: Element, init: MouseEventInit = {}) {
+  let follows = false;
+  const listen = (event: MouseEvent) => {
+    follows = !event.defaultPrevented;
+    event.preventDefault();
+  };
+  window.addEventListener("click", listen, { once: true });
+  await fireEvent.click(target, init);
+  window.removeEventListener("click", listen);
+  return follows;
+}
+
+/**
+ * Appointments with an address (`href`) are links: a click with a key held goes to the browser,
+ * for a new tab, a plain one opens the page's dialog as ever, and they are still carried.
+ */
+export const Links: Story = {
+  render: () => <Demo opens items={LINKED} />,
+  play: async ({ canvasElement, step }) => {
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-entry="${id}"]`)!;
+    const link = (id: string) => within(card(id)).getByRole("link");
+    const day = (iso: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-day="${iso}"]`)!;
+    const dialog = () => document.querySelector('[role="dialog"]');
+    const close = async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(dialog()).toBeNull());
+    };
+    await waitFor(() => expect(card("t12")).not.toBeNull());
+
+    await step("Mit Cmd, Strg oder Umschalt gehört der Klick dem Browser", async () => {
+      await expect(link("t12")).toHaveAttribute("href", "#termin-t12");
+      for (const key of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+        await expect(await followed(link("t12"), key)).toBe(true);
+      }
+      await expect(dialog()).toBeNull();
+      await expect(card("t12")).not.toHaveAttribute("data-selected");
+    });
+
+    await step("Ein Klick allein und die Eingabetaste öffnen den Dialog", async () => {
+      await expect(await followed(link("t12"))).toBe(false);
+      await waitFor(() => expect(dialog()).toHaveTextContent("Theke vormontieren"));
+      await close();
+      link("t12").focus();
+      await expect(card("t12")).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(dialog()).toHaveTextContent("Theke vormontieren"));
+      await close();
+    });
+
+    await step("Mit der Maus wird er weiter verschoben", async () => {
+      await expect(await carryTo(link("t12"), day("2026-12-23"))).toEqual({
+        lifted: true,
+        landing: true,
+      });
+      await waitFor(() => expect(day("2026-12-23")).toContainElement(card("t12")));
+      await expect(dialog()).toBeNull();
+    });
+
+    await step(
+      "„Öffnen“ im Menü ist derselbe Link, mit Umschalt kommt das des Browsers",
+      async () => {
+        await openMenu(link("t13"));
+        const row = menuRow("Öffnen")!;
+        await expect(row).toHaveAttribute("href", "#termin-t13");
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(menuRow("Umbenennen")).toBeUndefined());
+        // Not prevented: the browser goes on to its own menu.
+        await expect(await fireEvent.contextMenu(link("t13"), { shiftKey: true })).toBe(true);
+        await expect(menuRow("Umbenennen")).toBeUndefined();
+        // The keys' event is the entry's, not its link's, whatever is held with them.
+        await fireEvent.contextMenu(card("t13"), { shiftKey: true });
+        await waitFor(() => expect(menuRow("Umbenennen")).toBeDefined());
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(menuRow("Umbenennen")).toBeUndefined());
+      },
+    );
+
+    await step("Hinter „+n weitere“ sind es auch Links", async () => {
+      const today = day("2026-12-17");
+      await userEvent.click(
+        today.querySelector<HTMLElement>('[data-slot="database-view-calendar-more"]')!,
+      );
+      const more = await screen.findByRole("link", { name: /Lack nachbestellen/ });
+      await expect(await followed(more, { metaKey: true })).toBe(true);
+      await expect(await followed(more)).toBe(false);
+      await waitFor(() =>
+        expect(screen.queryAllByRole("heading", { name: "Lack nachbestellen" })).not.toEqual([]),
+      );
+    });
+  },
+};
+
+/** A carry given up with Escape is no click on the link either, when the mouse is let go. */
+export const LinksGivenUp: Story = {
+  render: () => <Demo items={LINKED} />,
+  play: async ({ canvasElement }) => {
+    const card = () => canvasElement.querySelector<HTMLElement>(entry)!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    const face = within(card()).getByRole("link");
+    const [x, y] = middleOf(face);
+    const carried = () => document.querySelector('[data-slot="database-view-carry"]');
+    press(face, "pointerdown", x, y);
+    press(face, "pointermove", x + 8, y);
+    await expect(carried()).not.toBeNull();
+    await fireEvent.keyDown(face, { key: "Escape" });
+    await waitFor(() => expect(carried()).toBeNull());
+    // Held on for longer than a click takes to follow its release.
+    await pause(200);
+    press(face, "pointerup", x + 8, y);
+    await expect(await followed(face)).toBe(false);
+    // The next press is a click again.
+    press(face, "pointerdown", x, y);
+    press(face, "pointerup", x, y);
+    await expect(await followed(face)).toBe(true);
+  },
+};
+
+/** A finger that holds an appointment and lets go opens its menu, and only that. */
+export const LinksHeld: Story = {
+  render: () => <Demo opens items={LINKED} />,
+  play: async ({ canvasElement }) => {
+    const card = () => canvasElement.querySelector<HTMLElement>('[data-calendar-entry="t12"]')!;
+    await waitFor(() => expect(card()).not.toBeNull());
+    const face = within(card()).getByRole("link");
+    const [clientX, clientY] = middleOf(face);
+    const touch = { pointerId: 2, pointerType: "touch", isPrimary: true, clientX, clientY };
+    await fireEvent.pointerDown(face, touch);
+    await pause(400);
+    await fireEvent.pointerUp(face, touch);
+    // What a browser sends after a touch that did not wander.
+    await expect(await followed(face)).toBe(false);
+    await waitFor(() => expect(menuRow("Umbenennen")).toBeDefined());
+    await expect(document.querySelector('[role="dialog"]')).toBeNull();
+  },
+};
+
+/**
+ * The page's own face of an entry names it by its words: the entry points at no title the face
+ * does not draw. Without `onOpen` a plain click follows the link.
+ */
+export const LinksOwnFace: Story = {
+  render: () => (
+    <Demo
+      items={LINKED}
+      calendarEntry={(item, { time }) => (
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-sm">
+          <span className="truncate font-medium">{item.title}</span>
+          <span className="ms-auto text-xs text-fg-muted tabular-nums">{time}</span>
+        </span>
+      )}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const cards = () => [...canvasElement.querySelectorAll("[data-calendar-entry]")];
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
+    const missing = [...canvasElement.querySelectorAll("[aria-labelledby]")].filter((element) =>
+      element
+        .getAttribute("aria-labelledby")!
+        .split(" ")
+        .some((id) => document.getElementById(id) === null),
+    );
+    await expect(missing).toEqual([]);
+    const card = canvasElement.querySelector('[data-calendar-entry="t12"]')!;
+    await expect(card).toHaveAccessibleName(/^Theke vormontieren/);
+    await expect(await followed(within(card as HTMLElement).getByRole("link"))).toBe(true);
   },
 };

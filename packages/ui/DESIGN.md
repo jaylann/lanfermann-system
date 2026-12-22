@@ -2447,6 +2447,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   „Entfernen“, wherever it opens, and a week's strip of days alone takes nothing that has one. A
   record on a day alone is not asked for a time, and moves from day to day (Claude, 2026-12-22,
   #478).
+  A record with an address of its own (`href`) is a link in a calendar, over its whole face, in
+  every span, in the list behind „+n weitere“ and under a phone's month, and so is „Öffnen“ in its
+  menu. What a link gives is the browser's: a middle click, a click with Cmd, Ctrl or Shift (and
+  Enter with them), Shift and the right click for the browser's own menu; the right click alone
+  stays the entry's menu, the only way with a mouse to what it holds. A plain click, a tap and
+  Enter do what they do without the address (`onOpen`), or follow the link where the page opens
+  nothing itself. It is carried as before, never as an address, looks like any other entry (but
+  in forced colours, where it takes the system's link colour), and the focus stays on the entry. A finger that holds an entry, or a board's card, and lets go opens
+  its menu and nothing else, with an address or without (Claude, 2026-12-22, #479).
   A page names the title by its own word where „Titel“ says too little (`titleLabel`: „Kanal“,
   „Website“), and what stands where there is none (`untitledLabel`: „Ohne Namen“): in the
   header, the sort, the edge's name, the field that renames it, the details, the dock and all

@@ -177,7 +177,9 @@ type DatabaseViewCommonProps = Omit<
    * opens it (`onOpen`: a dialog, its page, whatever the page does there), and choosing is left
    * to a click with Cmd, Ctrl or Shift held and to the record's mark. For records that are
    * looked at far more often than they are chosen: the entries of a calendar. A touch screen
-   * opens on a tap either way; without `onOpen` a click always chooses.
+   * opens on a tap either way; without `onOpen` a click always chooses. An entry of a calendar
+   * whose record has an address (`href`) is a link: there a click with one of those keys is the
+   * browser's, and without `onOpen` a plain one follows it.
    */
   openOn?: "doubleClick" | "click";
   /** The records are on their way: the views show their shapes. */
