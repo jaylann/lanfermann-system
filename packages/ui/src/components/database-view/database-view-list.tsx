@@ -42,6 +42,12 @@ import {
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import type { Selection } from "@/components/selection/use-selection";
 import { Skeleton, SkeletonGroup } from "@/components/skeleton/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/tooltip/tooltip";
 import { Glide, GlideFrame, glidePlace, onFaded, useLeaveWhenFaded } from "@/internal/glide";
 import { ArrowUpGlyph, ChevronDownGlyph } from "@/internal/glyphs";
 import { listTint } from "@/internal/list-mark";
@@ -77,6 +83,7 @@ import {
   type KeyStep,
   minColumnWidth,
   placeAt,
+  propertyNotes,
   shownProperties,
   stepTarget,
 } from "./model";
@@ -1179,37 +1186,42 @@ function TableHeader({ columns, defaultOpen, scrolls }: TableHeaderProps) {
         scrolls && "group-data-overflow/view:top-0",
       )}
     >
-      <HeaderCell
-        id="title"
-        index={0}
-        type="title"
-        label={words.title}
-        icon={titleIcon}
-        defaultOpen={defaultOpen === "title"}
-        className={scrolls ? pinned : undefined}
-        scrolls={scrolls}
-      />
-      {columns.map(({ property, step, vars }, index) => (
+      {/* Once one column has said what it counts, its neighbours say it at once. */}
+      <TooltipProvider>
         <HeaderCell
-          key={property.id}
-          id={property.id}
-          // The title's column is the first.
-          index={index + 1}
-          type={property.type}
-          label={property.label}
-          icon={propertyIcon(property)}
-          defaultOpen={defaultOpen === property.id}
-          change={property.type === "number" ? property.change : undefined}
-          onHide={() => {
-            // The title's key is the first; this column's is the one after its place.
-            refocus.current = index + 1;
-            updateView({ shown: hideProperty(properties, view, property.id) });
-          }}
-          step={step}
-          vars={vars}
+          id="title"
+          index={0}
+          type="title"
+          label={words.title}
+          icon={titleIcon}
+          defaultOpen={defaultOpen === "title"}
+          className={scrolls ? pinned : undefined}
           scrolls={scrolls}
         />
-      ))}
+        {columns.map(({ property, step, vars }, index) => (
+          <HeaderCell
+            key={property.id}
+            id={property.id}
+            // The title's column is the first.
+            index={index + 1}
+            type={property.type}
+            label={property.label}
+            icon={propertyIcon(property)}
+            defaultOpen={defaultOpen === property.id}
+            hint={property.hint}
+            notes={propertyNotes(property)}
+            change={property.type === "number" ? property.change : undefined}
+            onHide={() => {
+              // The title's key is the first; this column's is the one after its place.
+              refocus.current = index + 1;
+              updateView({ shown: hideProperty(properties, view, property.id) });
+            }}
+            step={step}
+            vars={vars}
+            scrolls={scrolls}
+          />
+        ))}
+      </TooltipProvider>
       {/* Over the rows' menu keys, in the last column as theirs: named for a screen reader,
           which counts the columns. */}
       <div role="columnheader" className="col-[-2/-1]">
@@ -1231,6 +1243,10 @@ type HeaderCellProps = {
   defaultOpen: boolean;
   /** Hides the column. None for the title, which every row has. */
   onHide?: () => void;
+  /** What the property's values count or mean, at the top of its menu. */
+  hint?: string;
+  /** What is said over the column's name: the hint, and what its change is held against. */
+  notes?: readonly string[];
   /** A number's change, where its column shows one: the menu then sorts by it as well. */
   change?: DatabaseNumberChange;
   /** Where the column leaves; none for the title and in a table that scrolls sideways. */
@@ -1257,12 +1273,15 @@ function HeaderCell({
   icon,
   defaultOpen,
   onHide,
+  hint,
+  notes = [],
   change,
   step,
   vars,
   scrolls,
   className,
 }: HeaderCellProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const { view, updateView } = useDatabaseView("DatabaseViewTable");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -1275,6 +1294,47 @@ function HeaderCell({
   const direction = view.sort?.property === id ? view.sort.direction : null;
   const sorted: HeaderSort | null =
     direction === null ? null : view.sort?.by === "change" ? `change-${direction}` : direction;
+  const key = (
+    <MenuTrigger
+      render={
+        <button
+          type="button"
+          data-slot="database-view-header-key"
+          // Heard once, with the name: the menu's copy is for the eye.
+          aria-description={notes.length > 0 ? notes.join(", ") : undefined}
+          // The menu's alone: an open tooltip marks the key as well, and would hold the columns
+          // as someone at work does (`useHeldFit`).
+          data-popup-open={open ? "" : undefined}
+          className={cn(
+            "col-start-1 row-start-1 flex min-w-0 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
+            // On the cells' padding: the name starts where the values do.
+            title ? "gap-2.5 px-2" : "gap-1.5 px-3",
+            "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
+            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+          )}
+        />
+      }
+    >
+      {/* The title's column names it past the unread mark's place, over the rows' titles. */}
+      {title && <UnreadMark unread={false} />}
+      {title ? (
+        <span className="flex size-(--check-size) shrink-0 items-center justify-center">
+          <Icon icon={icon} size={16} />
+        </span>
+      ) : (
+        <Icon icon={icon} size={16} />
+      )}
+      <span className="min-w-0 truncate">{label}</span>
+      {direction !== null && (
+        <ArrowUpGlyph
+          className={cn(
+            "shrink-0 text-fg transition-[rotate] spring-seat",
+            direction === "desc" && "rotate-180",
+          )}
+        />
+      )}
+    </MenuTrigger>
+  );
   return (
     <div
       role="columnheader"
@@ -1295,42 +1355,30 @@ function HeaderCell({
       // The title's least is its track's own (45% of a narrow table).
       style={{ ...vars, ...(title ? undefined : { minWidth: least }) }}
     >
-      <Menu {...nonModal} defaultOpen={defaultOpen}>
-        <MenuTrigger
-          render={
-            <button
-              type="button"
-              data-slot="database-view-header-key"
-              className={cn(
-                "col-start-1 row-start-1 flex min-w-0 cursor-default items-center text-sm whitespace-nowrap text-fg-muted select-none",
-                // On the cells' padding: the name starts where the values do.
-                title ? "gap-2.5 px-2" : "gap-1.5 px-3",
-                "hover:bg-hover hover:text-fg data-popup-open:bg-hover data-popup-open:text-fg",
-                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
-              )}
-            />
-          }
-        >
-          {/* The title's column names it past the unread mark's place, over the rows' titles. */}
-          {title && <UnreadMark unread={false} />}
-          {title ? (
-            <span className="flex size-(--check-size) shrink-0 items-center justify-center">
-              <Icon icon={icon} size={16} />
-            </span>
-          ) : (
-            <Icon icon={icon} size={16} />
-          )}
-          <span className="min-w-0 truncate">{label}</span>
-          {direction !== null && (
-            <ArrowUpGlyph
-              className={cn(
-                "shrink-0 text-fg transition-[rotate] spring-seat",
-                direction === "desc" && "rotate-180",
-              )}
-            />
-          )}
-        </MenuTrigger>
+      <Menu {...nonModal} open={open} onOpenChange={setOpen}>
+        {notes.length > 0 ? (
+          <Tooltip disabled={open}>
+            <TooltipTrigger render={key} />
+            {/* Its words start over the column's symbol. */}
+            <TooltipContent align="start" alignOffset={4} className="wrap-break-word">
+              {notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          key
+        )}
         <MenuContent align="start">
+          {hint && (
+            <p
+              aria-hidden
+              data-slot="database-view-hint"
+              className="max-w-56 px-2 pt-1 pb-1.5 text-sm wrap-break-word text-fg-muted"
+            >
+              {hint}
+            </p>
+          )}
           {/* A choice here is done at once, as an action is: the menu closes on it. */}
           {/* Typed by the direction: unsorted (`null`) is still a controlled value, with no row
               chosen; `undefined` would let the group keep a choice of its own. */}
@@ -1356,10 +1404,11 @@ function HeaderCell({
               <>
                 <MenuSeparator />
                 {/* What the change is held against, said once here and not in every cell. */}
-                {change.context && (
+                {change.context && change.context !== hint && (
                   <p
+                    aria-hidden
                     data-slot="database-view-change-context"
-                    className="max-w-56 px-2 pt-1 pb-1.5 text-sm text-fg-muted"
+                    className="max-w-56 px-2 pt-1 pb-1.5 text-sm wrap-break-word text-fg-muted"
                   >
                     {change.context}
                   </p>

@@ -330,7 +330,8 @@ export function DatabaseViewValue({
         // its place is too narrow for both, the change is left out whole, never cut.
         cn(
           "flex-wrap gap-x-2.5 text-sm",
-          layout !== "wrap" && "max-h-[1lh] overflow-hidden",
+          // Two lines keep the room above and below that one has in a field's height.
+          layout === "wrap" ? "py-1.5" : "max-h-[1lh] overflow-hidden",
           layout === "spread" && "w-full justify-between",
         ),
       );

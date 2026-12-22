@@ -18,6 +18,7 @@ import {
   NO_VALUE,
   patchView,
   placeAt,
+  propertyNotes,
   reflects,
   removeView,
   sectionsOf,
@@ -724,5 +725,20 @@ describe("column widths", () => {
   it("steps by less than the narrowest column is wide", () => {
     expect(COLUMN_STEP).toBeLessThan(COLUMN_STEP_LARGE);
     expect(COLUMN_STEP_LARGE).toBeLessThanOrEqual(minColumnWidth("checkbox"));
+  });
+});
+
+describe("propertyNotes", () => {
+  it("says the hint before what the change is held against, and nothing where there is neither", () => {
+    const change = { from: "betragDavor", context: "Gegenüber dem Vormonat" };
+    expect(propertyNotes({ ...sum, hint: "Letzte 30 Tage", change })).toEqual([
+      "Letzte 30 Tage",
+      "Gegenüber dem Vormonat",
+    ]);
+    expect(propertyNotes({ ...sum, change })).toEqual(["Gegenüber dem Vormonat"]);
+    expect(propertyNotes({ ...sum, hint: change.context, change })).toEqual([change.context]);
+    expect(propertyNotes({ ...status, hint: "Von der Werkstatt" })).toEqual(["Von der Werkstatt"]);
+    expect(propertyNotes({ ...sum, hint: "" })).toEqual([]);
+    expect(propertyNotes(status)).toEqual([]);
   });
 });

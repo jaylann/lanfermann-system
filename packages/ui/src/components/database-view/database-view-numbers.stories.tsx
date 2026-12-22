@@ -160,6 +160,83 @@ export const ChannelsDetails: Story = {
   render: () => <Demo {...channels} details="k2" />,
 };
 
+/** The channels, each figure of them over the last 30 days. */
+const hinted = {
+  ...channels,
+  properties: CHANNEL_PROPERTIES.map((property) =>
+    property.type === "number" ? { ...property, hint: "Letzte 30 Tage" } : property,
+  ),
+};
+const HEADER_KEY = '[data-slot="database-view-header-key"]';
+const VIEWS_KEY = `${HEADER_KEY}[aria-description]`;
+const tips = () => [
+  ...document.querySelectorAll<HTMLElement>('[data-slot="tooltip-content"]:not([data-closed])'),
+];
+
+/**
+ * What a figure counts (`hint`) stands over its column's name under a resting pointer and with
+ * the keyboard's focus, and under it what its change is held against; the menu says both again.
+ */
+export const ColumnHints: Story = {
+  parameters: { visual: { target: VIEWS_KEY } },
+  render: () => <Demo {...hinted} />,
+};
+
+/** The menu of a column with a hint: what it counts first, what it is held against at the change. */
+export const ColumnHintsMenu: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo {...hinted} headerMenu="aufrufe" />,
+};
+
+/** The details write a hint once, under the first of the figures that share it. */
+export const ColumnHintsDetails: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 560 } } },
+  render: () => <Demo {...hinted} details="k2" />,
+};
+
+/** The hint comes with the pointer and with the focus, and never stands over the open menu. */
+export const ColumnHintsOpen: Story = {
+  render: () => <Demo {...hinted} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const key = canvas.getByRole("button", { name: "Aufrufe" });
+    await step("it is named by the column alone and described by the hint", async () => {
+      await expect(key).toHaveAccessibleName("Aufrufe");
+      await expect(key).toHaveAccessibleDescription("Letzte 30 Tage, Gegenüber den 30 Tagen davor");
+      await expect(canvas.getByRole("button", { name: "Plattform" })).not.toHaveAttribute(
+        "aria-description",
+      );
+    });
+    await step("a resting pointer shows it, and it goes with the pointer", async () => {
+      await userEvent.hover(key);
+      await waitFor(() => expect(tips()).toHaveLength(1), { timeout: 3000 });
+      await expect(tips()[0]).toHaveTextContent("Letzte 30 TageGegenüber den 30 Tagen davor");
+      await userEvent.unhover(key);
+      await waitFor(() => expect(tips()).toHaveLength(0));
+    });
+    await step("the keyboard's focus shows it at once", async () => {
+      canvas.getByRole("separator", { name: /Plattform/ }).focus();
+      await userEvent.tab();
+      await expect(key).toHaveFocus();
+      await waitFor(() => expect(tips()).toHaveLength(1));
+    });
+    await step("the open menu stands alone, and says it to the eye only", async () => {
+      await userEvent.keyboard("{Enter}");
+      const menu = await page.findByRole("menu");
+      await waitFor(() => expect(tips()).toHaveLength(0));
+      await userEvent.hover(key);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await expect(tips()).toHaveLength(0);
+      const said = menu.querySelector('[data-slot="database-view-hint"]');
+      await expect(said).toHaveTextContent("Letzte 30 Tage");
+      await expect(said).toHaveAttribute("aria-hidden", "true");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.queryByRole("menu")).toBeNull());
+    });
+  },
+};
+
 const PHONE_VIEWS: DatabaseViewConfig[] = [
   { id: "tabelle", label: "Kanäle", type: "table", shown: ["aufrufe", "likes", "rate"] },
   { id: "liste", label: "Liste", type: "list", shown: ["aufrufe", "likes"] },
@@ -182,7 +259,7 @@ export const ChannelsPhoneList: Story = {
  * the time to the largest paint runs the other way: up to 2,5 seconds is good. The band is a
  * dot before the number, which keeps the text colour. Beside it: a length of time in
  * milliseconds („1,5 s“) and one in seconds („12 min 34 s“), and a page that was not measured.
- * Each project brings its own picture; Rowan's does not load, so its drawn symbol stands in.
+ * Each project brings its own picture; Fjord's does not load, so its drawn symbol stands in.
  */
 export const Scores: Story = {
   render: () => <Demo {...pages} />,
@@ -266,9 +343,9 @@ export const SortedByChange: Story = {
   play: async ({ canvasElement }) => {
     const rows = within(canvasElement).getAllByRole("row").slice(1);
     const titles = rows.map((row) => within(row).getAllByRole("gridcell")[0]?.textContent ?? "");
-    await expect(titles[0]).toContain("@neatpass");
-    await expect(titles[1]).toContain("@neatpass.app");
-    await expect(titles[2]).toContain("Justin Lanfermann");
-    await expect(titles[3]).toContain("@rowan");
+    await expect(titles[0]).toContain("@merkheft");
+    await expect(titles[1]).toContain("@merkheft.app");
+    await expect(titles[2]).toContain("Marlene Bergmoser");
+    await expect(titles[3]).toContain("@fjord");
   },
 };

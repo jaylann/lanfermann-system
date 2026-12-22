@@ -663,3 +663,27 @@ export const ChangedElsewhereStays: Story = {
     await leavesAfter(canvasElement, cell);
   },
 };
+
+/**
+ * A hint over a column's name is nobody's hand in the table, as a test: a figure that gets wider
+ * while it stands there takes the last column away at once. The open menu does hold them.
+ */
+export const HintHoldsNoColumn: Story = {
+  render: () => <Demo {...channels} view={{ ...channelView(9), type: "table" }} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const cell = await atItsLast(canvasElement, 8);
+    const key = canvas.getByRole("button", { name: "Aufrufe" });
+    const hint = () => document.querySelector('[data-slot="tooltip-content"]:not([data-closed])');
+    await userEvent.hover(key);
+    await waitFor(() => expect(hint()).toHaveTextContent("Gegenüber den 30 Tagen davor"), {
+      timeout: 3000,
+    });
+    changeElsewhere("kanal-1", { aufrufe: 123_456_789_012 });
+    await waitFor(() => expect(canvasElement).toHaveTextContent("123.456.789.012"));
+    await waitFor(() => expect(isDrawn(cell)).toBe(false));
+    await waitFor(() => expect(hint()).toBeVisible());
+    await expect(key).not.toHaveAttribute("data-popup-open");
+    await userEvent.click(key);
+    await expect(key).toHaveAttribute("data-popup-open");
+  },
+};
