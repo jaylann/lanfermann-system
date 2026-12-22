@@ -9,8 +9,10 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
 ## Layout
 
 - `packages/ui` — the library, published to npm as `@lanfermann/ui`. Source in `src/`, built by
-  tsdown (`unbundle`, ESM + d.ts) to `dist/`. Public API is four entries and nothing else:
-  `src/index.ts` (the library), `src/slides/index.ts` (`@lanfermann/ui/slides`),
+  tsdown (`unbundle`, ESM + d.ts) to `dist/`. Public API is five entries and nothing else:
+  `src/index.ts` (the library), `src/components/world-map/index.ts` (`@lanfermann/ui/world-map`,
+  apart for its outlines, which the main entry must not reach; written by `bun run gen:world-map`),
+  `src/slides/index.ts` (`@lanfermann/ui/slides`),
   `src/slides/catalog/index.ts` (`…/slides/catalog`, generated) and
   `src/slides/player/index.ts` (`…/slides/player`).
   - `src/styles.css` + `src/styles/*.css` — tokens: grounds, status, type, radius, depth, motion.

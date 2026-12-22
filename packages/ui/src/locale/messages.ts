@@ -143,6 +143,21 @@ const german = {
     /** A heat grid: before the cell with the most, and a cell that cannot be counted yet. */
     most: "Am meisten",
     notYet: "Noch offen",
+    /**
+     * A world map: what assistive tech calls it, its keys (where a country leads somewhere, too),
+     * the heads of its table, what it has no place for, and its two views.
+     */
+    map: "Weltkarte",
+    mostCountry: "Am meisten",
+    hintCountries: "Mit den Pfeiltasten durch die Länder gehen.",
+    hintCountriesOpen:
+      "Mit den Pfeiltasten durch die Länder gehen, mit der Eingabetaste eines öffnen.",
+    country: "Land",
+    amount: "Wert",
+    offMap: "Nicht auf der Karte",
+    nowhere: "Zu diesen Werten ist kein Land bekannt.",
+    wholeMap: "Ganze Welt",
+    framedMap: "Vergrößern",
   },
   sources: {
     title: "Quellen",
@@ -969,6 +984,16 @@ export const en: Messages = {
     released: "Released",
     most: "Peak",
     notYet: "Not yet",
+    map: "World map",
+    mostCountry: "Most",
+    hintCountries: "Use the arrow keys to move through the countries.",
+    hintCountriesOpen: "Use the arrow keys to move through the countries, Enter to open one.",
+    country: "Country",
+    amount: "Value",
+    offMap: "Not on the map",
+    nowhere: "No country is known for these values.",
+    wholeMap: "Whole world",
+    framedMap: "Zoom in",
   },
   sources: {
     title: "Sources",

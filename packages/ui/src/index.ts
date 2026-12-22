@@ -1193,6 +1193,10 @@ export {
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
 export {
+  WorldMapSkeleton,
+  type WorldMapSkeletonProps,
+} from "./components/world-map/world-map-skeleton";
+export {
   type WrittenCallout,
   type WrittenColor,
   type WrittenMark,

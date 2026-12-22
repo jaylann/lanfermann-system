@@ -41,6 +41,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./world-map": {
+      "types": "./dist/components/world-map/index.d.ts",
+      "default": "./dist/components/world-map/index.js"
+    },
     "./slides": {
       "types": "./dist/slides/index.d.ts",
       "default": "./dist/slides/index.js"
@@ -74,6 +78,7 @@
     "gen:motion": "node scripts/generate-motion-css.ts",
     "gen:database-columns": "node scripts/generate-database-columns-css.ts",
     "gen:slides-catalog": "node scripts/generate-slides-catalog.ts",
+    "gen:world-map": "node scripts/generate-world-map.ts",
     "brand:check": "node scripts/brand/check-copy.ts",
     "brand:grade": "node scripts/brand/grade-skill.ts",
     "shots": "node scripts/visual/capture.ts",

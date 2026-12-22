@@ -5,12 +5,14 @@ export default defineConfig([
   // directives survive and consumers only pull in the components they import. dependencies +
   // peerDependencies stay external by default.
   //
-  // Four entries: the library; the slide parts (`@lanfermann/ui/slides`), which an app that shows
-  // no deck never loads; their catalog as plain data (`@lanfermann/ui/slides/catalog`); and the
-  // player that presents a deck (`@lanfermann/ui/slides/player`).
+  // Five entries: the library; the world map with its outlines (`@lanfermann/ui/world-map`), which
+  // an app that shows none never loads; the slide parts (`@lanfermann/ui/slides`), likewise; their
+  // catalog as plain data (`@lanfermann/ui/slides/catalog`); and the player that presents a deck
+  // (`@lanfermann/ui/slides/player`).
   {
     entry: [
       "src/index.ts",
+      "src/components/world-map/index.ts",
       "src/slides/index.ts",
       "src/slides/catalog/index.ts",
       "src/slides/player/index.ts",
