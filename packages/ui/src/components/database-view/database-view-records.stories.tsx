@@ -385,7 +385,8 @@ export const TitleNamedKeys: Story = {
       );
       await userEvent.keyboard("{Escape}{Escape}");
       await userEvent.click(canvas.getByRole("button", { name: "Tafel" }));
-      await expect(await canvas.findByRole("row", { name: "Ohne Namen" })).toBeVisible();
+      // The cards fade in.
+      await waitFor(() => expect(canvas.getByRole("row", { name: "Ohne Namen" })).toBeVisible());
       await never();
     });
   },
