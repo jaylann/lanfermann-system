@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { createRef } from "react";
+import { createRef, StrictMode, useLayoutEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { expect, waitFor } from "storybook/test";
 
 import { MiddleTruncate } from "./middle-truncate";
@@ -147,6 +148,66 @@ export const WidensNothing: Story = {
         await still();
       } finally {
         page.removeAttribute("dir");
+      }
+    });
+  },
+};
+
+/** Paths as a list of pages has them, long and short ones. */
+const PATHS = Array.from(
+  { length: 60 },
+  (_, i) => `https://muster.example/${"herbst-".repeat((i % 5) * 2)}seite-${i}.html`,
+);
+
+/** Fills in its paths, and takes the first away in the same commit, before anything is painted. */
+let fill = () => {};
+
+function PathList() {
+  const [paths, setPaths] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    fill = () => setPaths(PATHS);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the point is a second commit
+    if (paths.length === PATHS.length) setPaths(PATHS.slice(1));
+  }, [paths]);
+  return (
+    <ul className="flex w-72 flex-col text-control text-fg">
+      {paths.map((path) => (
+        <li key={path}>
+          <MiddleTruncate text={path} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Many that come together are measured together: all are cut when the commit that brought them is
+ * done, so before it is painted, also where the first of them goes again in that commit and where
+ * `StrictMode` runs every effect twice (#548).
+ */
+export const ManyAtOnce: Story = {
+  render: () => (
+    <StrictMode>
+      <PathList />
+    </StrictMode>
+  ),
+  play: async ({ canvasElement, step }) => {
+    flushSync(() => fill());
+    // Read at once: no frame has been painted since.
+    const names = [...canvasElement.querySelectorAll('[data-slot="middle-truncate"]')];
+    const shown = names.map((name) => name.firstElementChild!.textContent);
+    await step("each is there, and cut where it is too long", async () => {
+      await expect(names).toHaveLength(PATHS.length - 1);
+      for (const [i, cut] of shown.entries()) {
+        const path = PATHS[i + 1]!;
+        if (path.length > 60) await expect(cut).toMatch(/^https.*…\S{3}\.html$/);
+        if (path.length < 36) await expect(cut).toBe(path);
+      }
+    });
+    await step("each fills its room without running over", async () => {
+      for (const name of names) {
+        const text = name.firstElementChild!;
+        await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
       }
     });
   },
