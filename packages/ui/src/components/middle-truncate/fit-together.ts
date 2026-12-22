@@ -14,7 +14,7 @@ export type FittedText = {
    * it is measured by its width.
    */
   probe: HTMLElement;
-  /** Takes the cut. */
+  /** Takes a cut that is new. Called while others are measured, so it only sets a state. */
   show: (cut: string) => void;
   /** Renders the component again, and calls `fitWaiting` in that commit's layout effects. */
   wake: () => void;
@@ -24,8 +24,14 @@ export type FittedText = {
 export type Member = FittedText & {
   style: CSSStyleDeclaration;
   widths: KeptWidths;
-  holdsText: boolean;
+  /** The cut it shows. */
+  cut?: string;
 };
+
+function show(member: Member, cut: string): void {
+  if (cut !== member.cut) member.show(cut);
+  member.cut = cut;
+}
 
 /** The computed properties a drawn width depends on, besides the text. */
 const drawingProperties = [
@@ -58,17 +64,18 @@ function drawingOf(style: CSSStyleDeclaration): string {
 }
 
 /**
- * Writes into the text that is there. `textContent` puts a new node in its place, and a changed
+ * Writes a text into a probe, if it is not there yet. Looked up each time, not remembered: a
+ * browser that translates the page changes the probe as well.
+ *
+ * Written into the text that is there. `textContent` puts a new node in its place, and a changed
  * list of children has the browser match the styles of the whole page again (the `:has()` rules of
  * a stylesheet ask for that): 95ms on a long page, against 1ms for a changed text.
  */
-function write(member: Member, text: string): void {
-  const { probe } = member;
+function write(probe: HTMLElement, text: string): void {
+  if (probe.textContent === text) return;
   const node = probe.firstChild;
-  // Anything else was put there by someone else: a browser that translates the page.
   if (node?.nodeName === "#text" && !node.nextSibling) node.nodeValue = text;
   else probe.textContent = text;
-  member.holdsText = text === member.text;
 }
 
 /**
@@ -83,9 +90,8 @@ function write(member: Member, text: string): void {
  */
 export function fitTogether(members: Iterable<Member>): void {
   const all = [...members];
-  for (const member of all) if (!member.holdsText) write(member, member.text);
+  for (const { probe, text } of all) write(probe, text);
 
-  const cuts = new Map<Member, string>();
   /** The searches still going on, each with the text whose width it waits for. */
   let open: { member: Member; search: ReturnType<typeof fitName>; asks: string }[] = [];
   /**
@@ -99,7 +105,7 @@ export function fitTogether(members: Iterable<Member>): void {
       if (kept === undefined) return { member, search, asks: step.value };
       step = search.next(kept);
     }
-    cuts.set(member, step.value);
+    show(member, step.value);
     return undefined;
   };
 
@@ -108,27 +114,27 @@ export function fitTogether(members: Iterable<Member>): void {
     // Not drawn (under `display: none`): nothing can be measured, and a width of 0 must not be
     // kept. The observer reports again once the room has a size.
     if (room.getClientRects().length === 0) {
-      cuts.set(member, text);
+      show(member, text);
       continue;
     }
     const width = room.clientWidth;
-    widths.drawnWith(drawingOf(style));
     // The room is the whole text's width where it fits, so the whole text is checked against it as
     // it is; a cut keeps a pixel to spare, since a width is read rounded. The whole text is
     // measured afresh: with no pixel to spare, a width rounded at another place on the page could
     // keep a name cut that fits. The cuts' widths are kept.
     const whole = probe.offsetWidth;
     if (whole <= width) {
-      cuts.set(member, text);
+      show(member, text);
       continue;
     }
+    widths.drawnWith(drawingOf(style));
     widths.set(text, whole);
     const search = run(member, fitName(text, width - 1, keep));
     if (search) open.push(search);
   }
 
   while (open.length > 0) {
-    for (const { member, asks } of open) write(member, asks);
+    for (const { member, asks } of open) write(member.probe, asks);
     const going: typeof open = [];
     for (const { member, search, asks } of open) {
       const width = member.probe.offsetWidth;
@@ -139,8 +145,7 @@ export function fitTogether(members: Iterable<Member>): void {
     open = going;
   }
 
-  for (const member of all) if (!member.holdsText) write(member, member.text);
-  for (const [member, cut] of cuts) member.show(cut);
+  for (const { probe, text } of all) write(probe, text);
 }
 
 /** Every text on the page, by its room. */
@@ -184,9 +189,9 @@ export function fitWaiting(): void {
   fitTogether(take(waiting));
 }
 
-/** Wakes one of those that wait. */
+/** Wakes one of those that wait: the last, since a list that goes is taken away from its start. */
 function callOne(): void {
-  caller = waiting.values().next().value;
+  caller = [...waiting].at(-1);
   caller?.wake();
 }
 
@@ -205,7 +210,6 @@ export function keepFitted(fitted: FittedText): () => void {
     ...fitted,
     style: getComputedStyle(fitted.probe),
     widths: new KeptWidths(),
-    holdsText: fitted.probe.textContent === fitted.text,
   };
   // The web font changes every width while the computed font stays as it was, so its arrival
   // drops the kept widths: the font still on its way when the text is first drawn (`ready`), and

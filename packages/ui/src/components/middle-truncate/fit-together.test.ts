@@ -84,7 +84,6 @@ const memberOf = ({ fitted }: FakeName): Member => ({
   ...fitted,
   style: fitted.probe.style,
   widths: new KeptWidths(),
-  holdsText: true,
 });
 
 /** A cut worked out one text and one width at a time. */
@@ -140,7 +139,17 @@ describe("fitTogether", () => {
     page.writes = 0;
     fitTogether([member]);
     expect(page.writes).toBe(0);
-    expect(name.fits).toBe(2);
+    expect(name.fits).toBe(1);
+  });
+
+  it("measures its own text in a probe whose words someone changed", () => {
+    const name = fakeName(NAMES[0]!, 20);
+    const member = memberOf(name);
+    fitTogether([member]);
+    // As a browser that translates the page does.
+    name.fitted.probe.firstChild!.nodeValue = "Offer.pdf";
+    fitTogether([member]);
+    expect(name.shown).toBe(cutAlone(NAMES[0]!, 20));
   });
 
   it("measures anew in another font", () => {
@@ -224,7 +233,7 @@ describe("keepFitted", () => {
     const ends = names.map(keep);
     ends[0]!();
     ends[1]!();
-    expect(names.map((name) => name.woken)).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(names.map((name) => name.woken)).toEqual([1, 0, 0, 0, 0, 1]);
     fitWaiting();
     expect(names.map((name) => name.fits)).toEqual([0, 0, 1, 1, 1, 1]);
   });

@@ -8,30 +8,16 @@
  * What it keeps is bounded by the strings one cut of one text can be (about `keep + 1` times its
  * letters); make one per text.
  */
-export class KeptWidths {
-  private readonly widths = new Map<string, number>();
+export class KeptWidths extends Map<string, number> {
   private drawn: string | undefined;
-
-  /** The drawn width of `text`, if it was measured since the drawing last changed. */
-  get(text: string): number | undefined {
-    return this.widths.get(text);
-  }
-
-  set(text: string, width: number): void {
-    this.widths.set(text, width);
-  }
 
   /**
    * Names how the text is drawn now (its computed font, as one string). Called before the widths
-   * of a fit are asked for: a name other than the last drops every kept one.
+   * of a fit are asked for: a name other than the last drops every kept one. A change the name does
+   * not show (a web font that arrives) needs a `clear`.
    */
   drawnWith(drawing: string): void {
-    if (drawing !== this.drawn) this.widths.clear();
+    if (drawing !== this.drawn) this.clear();
     this.drawn = drawing;
-  }
-
-  /** Drops every kept width, for a change the name does not show (a web font that arrives). */
-  clear(): void {
-    this.widths.clear();
   }
 }
