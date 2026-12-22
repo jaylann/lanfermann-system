@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { expect, fn, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
@@ -400,6 +401,181 @@ export const Waiting: Story = {
     await expect(asked).toHaveBeenCalledWith("titel.webp");
   },
 };
+
+/** A name in a drawer that closes its field within the blur itself, before the focus is anywhere. */
+function ClosedInBlur({
+  multiline = false,
+  onRename,
+}: {
+  multiline?: boolean;
+  /** Answers in place of the drawer, which takes every name at once. */
+  onRename?: () => Promise<string | undefined>;
+}) {
+  const [name, setName] = useState("Preisliste");
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="flex w-64 flex-col items-start gap-3">
+      <Button onClick={() => setEditing(true)}>Umbenennen</Button>
+      <div className="flex w-full text-control font-medium text-fg">
+        <EditableName
+          value={name}
+          editing={editing}
+          multiline={multiline}
+          onEditingChange={(next) => flushSync(() => setEditing(next))}
+          onRename={(next) => {
+            if (onRename) return onRename();
+            setName(next);
+            return undefined;
+          }}
+        />
+      </div>
+      <input aria-label="Notiz" className="w-full rounded-md bg-surface px-2 depth-field" />
+    </div>
+  );
+}
+
+const closedInBlur = (multiline: boolean): Story => ({
+  render: () => <ClosedInBlur multiline={multiline} />,
+  play: async ({ canvas, userEvent, step }) => {
+    const opener = canvas.getByRole("button", { name: "Umbenennen" });
+    const note = canvas.getByRole("textbox", { name: "Notiz" });
+    const opened = () => canvas.queryByRole("textbox", { name: "Name" });
+    const open = async () => {
+      await userEvent.click(opener);
+      await waitFor(() => expect(opened()).toHaveFocus());
+    };
+
+    await step(
+      "Left for another field, that field has the focus and nothing takes it",
+      async () => {
+        await open();
+        let backAtOpener = 0;
+        opener.addEventListener("focus", () => (backAtOpener += 1));
+        await userEvent.click(note);
+        await expect(opened()).toBeNull();
+        await expect(note).toHaveFocus();
+        await expect(backAtOpener).toBe(0);
+      },
+    );
+
+    for (const key of ["Enter", "Escape"]) {
+      await step(`${key} hands the focus back to what began the change`, async () => {
+        await open();
+        await userEvent.keyboard(`{${key}}`);
+        await waitFor(() => expect(opened()).toBeNull());
+        await expect(opener).toHaveFocus();
+      });
+    }
+  },
+});
+
+/** As a test: the focus goes back only after Enter or Escape, never when the field is left. */
+export const LeftForAnotherField: Story = closedInBlur(false);
+
+/** The same for a title that wraps. */
+export const WrappedLeftForAnotherField: Story = closedInBlur(true);
+
+/** A name whose answer the test gives itself, when it wants to. */
+function Pending({ multiline = false }: { multiline?: boolean }) {
+  const [editing, setEditing] = useState(true);
+  return (
+    <div className="flex w-64 text-control font-medium text-fg">
+      <EditableName
+        value="Preisliste"
+        editing={editing}
+        multiline={multiline}
+        select="all"
+        onEditingChange={setEditing}
+        onRename={() => new Promise((answer) => answers.push(answer))}
+      />
+    </div>
+  );
+}
+
+const answers: ((refused: string | undefined) => void)[] = [];
+const REFUSED = "Diesen Namen gibt es hier schon.";
+
+const escapeWhilePending = (multiline: boolean): Story => ({
+  render: () => <Pending multiline={multiline} />,
+  beforeEach: () => {
+    answers.length = 0;
+  },
+  play: async ({ canvas, userEvent, step }) => {
+    const field = canvas.getByRole("textbox", { name: "Name" });
+    const said = () => (field instanceof HTMLInputElement ? field.value : field.textContent);
+    await waitFor(() => expect(field).toHaveFocus());
+
+    await step("Escape while the name is being saved leaves the field open", async () => {
+      typeText("Angebote");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(field).toHaveAttribute("aria-busy", "true"));
+      await userEvent.keyboard("{Escape}");
+      await expect(field).toBeInTheDocument();
+      await expect(said()).toBe("Angebote");
+    });
+
+    await step("A refusal then stands under the typed name", async () => {
+      answers.shift()?.(REFUSED);
+      await waitFor(() => expect(canvas.getByRole("alert")).toHaveTextContent(REFUSED));
+      await expect(field).toHaveAccessibleDescription(REFUSED);
+      await expect(said()).toBe("Angebote");
+      await expect(field).toHaveFocus();
+    });
+
+    await step("With the answer there, Escape closes it again", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(field).not.toBeInTheDocument());
+    });
+  },
+});
+
+const windowLeft = (multiline: boolean): Story => ({
+  render: () => (
+    <ClosedInBlur
+      multiline={multiline}
+      onRename={() => new Promise((answer) => answers.push(answer))}
+    />
+  ),
+  beforeEach: () => {
+    answers.length = 0;
+  },
+  play: async ({ canvas, userEvent, step }) => {
+    const opener = canvas.getByRole("button", { name: "Umbenennen" });
+    const opened = () => canvas.queryByRole("textbox", { name: "Name" });
+
+    for (const [how, keys] of [
+      ["after Enter", "{Enter}"],
+      ["while typing", "{ArrowRight}"],
+    ] as const) {
+      await step(`The window is left ${how}, and the focus is back at the key`, async () => {
+        await userEvent.click(opener);
+        await waitFor(() => expect(opened()).toHaveFocus());
+        typeText("Angebote");
+        await userEvent.keyboard(keys);
+        // Another app in front: the field is told it lost the focus and is still the page's
+        // active element.
+        opened()?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+        await waitFor(() => expect(opened()).toHaveAttribute("aria-busy", "true"));
+        await expect(answers).toHaveLength(1);
+        answers.shift()?.(undefined);
+        await waitFor(() => expect(opened()).toBeNull());
+        await expect(opener).toHaveFocus();
+      });
+    }
+  },
+});
+
+/** As a test: another app coming to the front is not the field being left for something else. */
+export const WindowLeft: Story = windowLeft(false);
+
+/** The same for a title that wraps. */
+export const WrappedWindowLeft: Story = windowLeft(true);
+
+/** As a test: Escape does not close the field over a name that is still being saved. */
+export const EscapeWhileSaving: Story = escapeWhilePending(false);
+
+/** The same for a title that wraps. */
+export const WrappedEscapeWhileSaving: Story = escapeWhilePending(true);
 
 /**
  * Types into the field that has the focus as a keyboard would: through the browser's own

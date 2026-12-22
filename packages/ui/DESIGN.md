@@ -2058,7 +2058,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   own type, with no edge or halo of its own (what holds it shows it is worked on: a chosen
   tile's ring), only the base name selected (a title all of it, `select`). Enter takes it,
   Escape keeps the old one, the focus leaving takes it too, and a refused name stays with its
-  reason under it and a danger underline; nothing shakes. A value that may be missing
+  reason under it and a danger underline; nothing shakes. While a name is being saved Escape does
+  not close the field, so its refusal is seen. Enter and Escape hand the focus back to what began
+  the change, and so does a field that closes while another window is in front; left for
+  something else on the page, it never takes the focus from there (Claude, 2026-12-22). A value that may be missing
   (`allowEmpty`, a link's title) can be cleared, and its `placeholder` then stands in its place,
   muted, as the key that begins the change. A title that wraps (`multiline`) is the text itself
   made editable, so no word moves as changing begins; a line break cannot get into it, and runs
