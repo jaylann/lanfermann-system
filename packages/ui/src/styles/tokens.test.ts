@@ -457,6 +457,22 @@ describe("ground tokens", () => {
     });
   });
 
+  // The ground of what chance allows (`bg-chance`): the text colour thinned over the surface it
+  // lies on. A value that chance explains stands on it as a muted mark, the usual as a muted line,
+  // and one it does not explain begins at its edge in a status tone.
+  describe.each([...byScope.keys()])("the ground of chance on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    it.each(["ground", "surface", "sheet", "well"])("on the %s", (below) => {
+      const surface = resolve(tokens, `--lf-${below}`)!;
+      const share = Number.parseFloat(tokens.get("--lf-chance")!) / 100;
+      const face = mixOklab(resolve(tokens, "--lf-text")!, surface, share);
+      for (const mark of ["text", "text-muted", "success", "danger"])
+        expect(contrast(resolve(tokens, `--lf-${mark}`)!, face), mark).toBeGreaterThanOrEqual(MARK);
+      // Its edge says where chance ends: soft, and still found (the hairlines are about as strong).
+      expect(contrast(face, surface)).toBeGreaterThan(1.14);
+    });
+  });
+
   // The hairline inside the country a `WorldMap`'s line names lies on the strongest step
   // (`HAIRLINE` in `map-shapes.tsx`): a line, so 3:1.
   describe.each(["accent", "neutral"] as const)("the named country's line on %s", (tone) => {

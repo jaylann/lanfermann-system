@@ -1025,7 +1025,11 @@ export {
   Sources,
   type SourcesProps,
 } from "./components/sources/sources";
-export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline";
+export {
+  Sparkline,
+  type SparklineProps,
+  type SparklineStretch,
+} from "./components/sparkline/sparkline";
 export { Spinner, type SpinnerProps } from "./components/spinner/spinner";
 export {
   Stat,
@@ -1229,6 +1233,7 @@ export {
 export { type ChartDetail } from "./internal/chart/details";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
+export { type UsualBetter, type UsualColors } from "./internal/chart/usual";
 export { readClipboard, writeClipboard } from "./internal/clipboard";
 export { type FieldLayout } from "./internal/field-layout";
 export { type Band, bandOf, type BandTone, lighthouseBands } from "./lib/bands";

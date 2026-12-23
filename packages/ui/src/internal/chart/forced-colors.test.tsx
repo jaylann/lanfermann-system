@@ -191,6 +191,7 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
   "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
   "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
+  "forced-colors:[fill-opacity:0.2]": ["fill-opacity: 0.2"],
   "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
   "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
@@ -429,6 +430,20 @@ const sources: [name: string, draw: ReactNode][] = [
     />,
   ],
   ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
+  [
+    "a Sparkline against its usual",
+    <Sparkline
+      key="usual"
+      data={[6, 6, 12, 9, null, 9, null, 7]}
+      usual={6}
+      stretch={[
+        { from: 2, to: 3 },
+        { from: 5, to: 5 },
+      ]}
+      incomplete
+      end
+    />,
+  ],
   [
     "a Dumbbell",
     <Dumbbell

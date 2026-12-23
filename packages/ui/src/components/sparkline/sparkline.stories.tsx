@@ -17,7 +17,8 @@ import {
   visitDays,
 } from "@/components/time-series-chart/story-data";
 
-import { Sparkline } from "./sparkline";
+import { Sparkline, type SparklineProps } from "./sparkline";
+import { bloodPressure, cutOut, entries, hardest, room, turned } from "./story-data";
 
 const meta = {
   title: "Components/Sparkline",
@@ -166,6 +167,110 @@ export const Tones: Story = {
           <Sparkline data={revenue} tone={tone} variant="area" />
         </div>
       ))}
+    </div>
+  ),
+};
+
+type Course = Pick<SparklineProps, "usual" | "stretch"> & { values: SparklineProps["data"] };
+
+/** A curve as a row has it, under what it shows. */
+function Shape({
+  name,
+  course: { values, ...course },
+  ...props
+}: Omit<SparklineProps, "data"> & { name: string; course: Course }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-fg-muted">{name}</p>
+      <Sparkline data={values} height={37} className="w-26" {...course} {...props} />
+    </div>
+  );
+}
+
+const of = (key: string): Course => {
+  const { values, usual, stretch } = [...entries, ...hardest].find((entry) => entry.key === key)!;
+  return { values, usual, stretch };
+};
+
+/**
+ * What shape a rise or a fall had. The usual is a straight grey line, and only what stood out
+ * leaves it. The days that lead into it and out of it are grey: chance explains them.
+ */
+export const AgainstTheUsual: Story = {
+  name: "Against the usual",
+  parameters: { visual: { viewport: { width: 720, height: 340 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
+      <Shape name="Kam und ging" course={of("turmuhr")} />
+      <Shape name="Ein Tag" course={of("nacht")} />
+      <Shape name="Hielt an" course={of("glas")} />
+      <Shape name="Zwei Spitzen" course={of("august")} />
+      <Shape name="Ein kleiner Rückgang" course={of("november")} />
+      <Shape name="Bis auf null" course={of("sperrung")} />
+      <Shape name="Aus einem Anstieg" course={cutOut} />
+      <Shape name="Erst mehr, dann weniger" course={turned} />
+      <Shape name="Wird noch gezählt" course={of("ferien")} incomplete={{ last: 2 }} />
+      <Shape name="Zwei Tage fehlen" course={of("pfingsten")} />
+      <Shape name="Ein Tag allein" course={of("alone")} />
+      <Shape name="Kein Vergleich" course={of("neu")} incomplete />
+    </div>
+  ),
+};
+
+/**
+ * `reach` says how far from its usual a day has to be to fill the height. Without it that is as
+ * much as the usual itself, which is flat for a figure that never doubles. The same `reach` for
+ * two curves puts them on one scale.
+ */
+export const Reach: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 320 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
+      <Shape name="Blutdruck, üblich 130" course={bloodPressure} />
+      <Shape name="20 darüber füllen die Höhe" course={bloodPressure} reach={20} />
+      <Shape name="Raum in °C, üblich 21" course={room} />
+      <Shape name="5 darunter füllen die Höhe" course={room} reach={5} />
+      <Shape name="Fernsehbeitrag, höchstens 580 mehr" course={of("turmuhr")} reach={600} />
+      <Shape name="Lange Nacht, 155 mehr" course={of("nacht")} reach={600} />
+    </div>
+  ),
+};
+
+/** Which side is good news, in both sets of colours. Where neither is, the line is ink. */
+export const Better: Story = {
+  name: "Good and bad news",
+  parameters: { visual: { viewport: { width: 720, height: 320 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-3 gap-x-8 gap-y-6">
+      <Shape name="Mehr ist gut" course={turned} />
+      <Shape name="Weniger ist gut" course={turned} better="less" />
+      <Shape name="Weder noch" course={turned} better="neither" />
+      <Shape name="In Indigo" course={turned} colors="accent" />
+      <Shape name="Weniger ist gut" course={turned} colors="accent" better="less" />
+      <Shape name="Weder noch" course={turned} colors="accent" better="neither" end />
+    </div>
+  ),
+};
+
+/** As wide as a panel: the line leaves its level and comes back without a kink. */
+export const Wide: Story = {
+  parameters: { visual: { viewport: { width: 1100, height: 460 } } },
+  render: () => (
+    <div className="flex w-[64rem] max-w-full flex-col gap-8">
+      <Sparkline
+        data={cutOut.values}
+        usual={cutOut.usual}
+        stretch={cutOut.stretch}
+        height={160}
+        label="Besuche an 21 Tagen, sechs davon weit über den üblichen 41"
+      />
+      <Sparkline
+        data={turned.values}
+        usual={turned.usual}
+        stretch={turned.stretch}
+        height={160}
+        label="Besuche an 21 Tagen, erst drei Tage über und dann vier unter den üblichen 60"
+      />
     </div>
   ),
 };
