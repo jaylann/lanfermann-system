@@ -98,7 +98,8 @@ export type DatabaseViewCalendarProps = {
    * It is decoration to assistive tech, which hears how many entries a day has and reads their
    * words in the day's list: put no word in it that stands nowhere else. A day with more entries
    * than marks fit shows two and „+n“, chosen by the entries' options as ever, after those that
-   * `keeps` names. It is called with every draw: keep it quick, and use no hooks in it.
+   * `keeps` and `markWarns` name. It is called with every draw: keep it quick, and use no hooks
+   * in it.
    */
   renderMark?: (item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode;
   /**
@@ -113,6 +114,21 @@ export type DatabaseViewCalendarProps = {
    * day stay. It is called with every draw for each entry of the days drawn: keep it quick.
    */
   keeps?: (item: DatabaseItem) => boolean;
+  /**
+   * For a phone's month only: whether a record's mark warns (`renderMark`), as that of a slot
+   * that nobody confirmed. The month keeps it in sight on a full day, in its place by its time.
+   * Such a day shows two marks and „+n“, picked by the entries' options, which do not tell this
+   * record from the others of its option.
+   *
+   * One that warns stands beside one that `keeps` names, or else beside a red one; a second one
+   * that warns is counted. Where „+n“ has two digits a single mark is left: the kept one's, else
+   * that of one that warns, and a red one is counted.
+   *
+   * The view draws no warning of its own: that is `renderMark`'s. The day's list and what
+   * assistive tech hears stay as they are, so let the record's words say what is wrong as well.
+   * It is called with every draw: keep it quick.
+   */
+  markWarns?: (item: DatabaseItem) => boolean;
   /**
    * Whether a record may be made at, or moved to, a day (`"2026-12-21"`) or a moment
    * (`"2026-12-21T09:30"`): `false` for the past, where nothing is planned behind today. Every
@@ -162,6 +178,7 @@ export type DatabaseViewCalendarProps = {
 
 const everywhere = () => true;
 const nothingKept = () => false;
+const nothingWarns = () => false;
 
 /**
  * The height of a calendar the page gives none: its hours, and a month's weeks, scroll in a box
@@ -192,6 +209,7 @@ export function DatabaseViewCalendar({
   renderEntry,
   renderMark,
   keeps = nothingKept,
+  markWarns = nothingWarns,
   allows = everywhere,
   menu,
   shortcuts = "page",
@@ -231,6 +249,7 @@ export function DatabaseViewCalendar({
       renderEntry={renderEntry}
       renderMark={renderMark}
       keeps={keeps}
+      markWarns={markWarns}
       allows={allows}
       menu={menu}
       shortcuts={shortcuts}
@@ -244,6 +263,7 @@ function Calendar({
   renderEntry,
   renderMark,
   keeps,
+  markWarns,
   allows,
   menu,
   shortcuts,
@@ -253,6 +273,7 @@ function Calendar({
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
   renderMark: DatabaseViewCalendarProps["renderMark"];
   keeps: NonNullable<DatabaseViewCalendarProps["keeps"]>;
+  markWarns: NonNullable<DatabaseViewCalendarProps["markWarns"]>;
   allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
   menu: DatabaseViewCalendarProps["menu"];
   shortcuts: DatabaseCalendarShortcuts;
@@ -309,6 +330,7 @@ function Calendar({
     [span, date, narrow, first],
   );
   const keepsEntry = useCallback((entry: CalendarEntry) => keeps(entry.item), [keeps]);
+  const warnsEntry = useCallback((entry: CalendarEntry) => markWarns(entry.item), [markWarns]);
   const keys = useMemo(
     () =>
       sight === null
@@ -486,6 +508,7 @@ function Calendar({
       renderEntry,
       renderMark,
       keeps: keepsEntry,
+      markWarns: warnsEntry,
       takes,
       moves,
       movesTo,
@@ -510,6 +533,7 @@ function Calendar({
       renderEntry,
       renderMark,
       keepsEntry,
+      warnsEntry,
       takes,
       moves,
       movesTo,
