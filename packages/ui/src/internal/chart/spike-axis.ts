@@ -24,8 +24,8 @@ const BEND = 0.72;
 const FAR = 4;
 /** The most of the values that may be spikes: more of them are what the line is about. */
 const FEW = 0.08;
-/** How far over the rest a value may stand before the axis gives way for it. */
-const NEAR = 1.4;
+/** How many times the rest a value may be before the axis gives way: up to twice it is worth the room. */
+const NEAR = 2;
 
 /** Where `value` stands on an axis, from 0 at its foot to 1 at its head. */
 export function placeOn({ domain, bend }: Pick<SpikeAxis, "domain" | "bend">, value: number) {

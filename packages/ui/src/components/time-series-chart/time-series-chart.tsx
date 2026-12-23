@@ -520,6 +520,7 @@ export function TimeSeriesChart<Row>({
   // standing on this chart's own range first and jumping.
   const placed = !group || group.time !== undefined;
   const lanes = group?.stretches;
+  const inLanes = lanes !== undefined;
   const height =
     heightProp ?? (group ? Math.round(group.height * (lanes && total ? TOTAL : 1)) : 240);
   const colors = colorsProp ?? group?.colors;
@@ -586,7 +587,7 @@ export function TimeSeriesChart<Row>({
   const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
     entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
   // The one series that is held against what is usual for it.
-  const against = lanes && main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
+  const against = inLanes && main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
   const heldAt = (row: unknown): HeldPoint => pointOf(row, against);
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
@@ -628,7 +629,20 @@ export function TimeSeriesChart<Row>({
     return grouped && axis.ticks.length > linesFor(height) ? axisOf(2) : axis;
     // `shown` is derived from `series` and `hidden`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, series, hidden, target, zero, reversed, area, height, integer, lineStep, grouped]);
+  }, [
+    held,
+    series,
+    hidden,
+    target,
+    zero,
+    reversed,
+    area,
+    height,
+    integer,
+    lineStep,
+    grouped,
+    inLanes,
+  ]);
   // Without any value a chart of a group keeps its place and its baseline, but has no scale.
   const scaled = !group || hasValues;
   // What a chart without any row says; in a group the column does, and the first chart for all of
@@ -695,7 +709,7 @@ export function TimeSeriesChart<Row>({
     };
     // `drawn`, `against` and `up` are derived from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shapes, rowsOf, rows, xs, own, clock, incomplete, curve, axis]);
+  }, [shapes, rowsOf, rows, xs, own, clock, incomplete, curve, axis, inLanes]);
   useMorph(svg, heldLine?.moving ?? shapes, passing);
   const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
 
@@ -737,7 +751,7 @@ export function TimeSeriesChart<Row>({
   const heldPoints = useMemo(
     () => (against ? rows.map(({ row }) => heldAt(row)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, series],
+    [rows, series, inLanes],
   );
   /** A series' colour at a moment: of one held against its usual, that of the piece it is on there. */
   const colorAt = (entry: TimeSeriesChartSeries<Row>, index: number) => {
@@ -1027,7 +1041,6 @@ export function TimeSeriesChart<Row>({
     masked: masked ? unit : undefined,
   };
   const laneWords = messages.charts;
-  const inLanes = lanes !== undefined;
   const sumIn = (entry: { key: string } | undefined) =>
     entry ? sumOf(held.map(({ row }) => value(row, entry.key))) : null;
   const reading = useMemo((): GroupReading => {

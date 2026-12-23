@@ -219,3 +219,38 @@ export const happened: readonly TimeSeriesChartStretch[] = [
     label: "Newsletter jetzt jede Woche statt jeden Monat",
   },
 ];
+
+/** What came back, by where it was bought: more of it is bad news. */
+export const returns: readonly OrderWay[] = [
+  {
+    ...{ name: "Onlineshop", seed: 19, noise: 0.1, launch: [] },
+    usual: [
+      [0, 64],
+      [24, 82],
+      [46, 88],
+    ] as const,
+    bumps: [
+      [13, [18, 39, 46, 22]],
+      [31, [-16, -31, -34, -20]],
+    ] as const,
+  },
+  {
+    ...{ name: "Partnerläden", seed: 43, noise: 0.16, launch: [] },
+    usual: [
+      [0, 21],
+      [46, 26],
+    ] as const,
+    bumps: [[13, [7, 15, 11]]] as const,
+  },
+].map((plan) => wayOf(plan));
+
+export const cameBack: readonly TimeSeriesChartStretch[] = [
+  {
+    ...{ from: "2026-02-03", to: "2026-02-28", icon: File02Icon, href: "#masse" },
+    label: "Falsche Maße in der Tabelle für Ritzel",
+  },
+  {
+    ...{ from: "2026-06-08", to: "2026-07-04", icon: RefreshIcon },
+    label: "Zeichnung mit Maßen bei jedem Ritzel",
+  },
+];

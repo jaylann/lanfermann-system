@@ -1,13 +1,30 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { expect, fn, waitFor, within } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { MaskProvider } from "@/components/masked/mask-context";
 
-import { allOf, happened, manyWays, type OrderWay, quietWays, ways } from "./story-lanes";
+import {
+  allOf,
+  cameBack,
+  happened,
+  manyWays,
+  type OrderWay,
+  quietWays,
+  returns,
+  ways,
+} from "./story-lanes";
 import { TimeSeriesChart } from "./time-series-chart";
-import { TimeSeriesChartGroup, type TimeSeriesChartGroupProps } from "./time-series-chart-group";
+import {
+  TimeSeriesChartGroup,
+  type TimeSeriesChartGroupProps,
+  type TimeSeriesChartStretch,
+} from "./time-series-chart-group";
 
 const GROUP = '[data-slot="time-series-chart-group-plot"]';
 const CHIP = '[data-slot="time-series-chart-stretch"]';
@@ -31,15 +48,17 @@ const orders = [
 /** Lanes of orders, one a way, with all of them together over them where there are several. */
 function Lanes({
   of = ways,
+  counting = false,
   ...props
-}: Partial<TimeSeriesChartGroupProps> & { of?: readonly OrderWay[] }) {
+}: Partial<TimeSeriesChartGroupProps> & { of?: readonly OrderWay[]; counting?: boolean }) {
+  const each = { x: "woche", series: orders, incomplete: counting } as const;
   return (
     <TimeSeriesChartGroup label="Bestellungen nach Weg" stretches={happened} {...props}>
       {of.length > 1 && (
-        <TimeSeriesChart total label="Alle Wege" data={allOf(of).weeks} x="woche" series={orders} />
+        <TimeSeriesChart total label="Alle Wege" data={allOf(of).weeks} {...each} />
       )}
       {of.map(({ name, weeks }) => (
-        <TimeSeriesChart key={name} label={name} data={weeks} x="woche" series={orders} />
+        <TimeSeriesChart key={name} label={name} data={weeks} {...each} />
       ))}
     </TimeSeriesChartGroup>
   );
@@ -163,6 +182,33 @@ export const QuietYear: Story = {
   ),
 };
 
+/** More of it is bad news: the two colours change places, and the signs stay. */
+export const FewerIsBetter: Story = {
+  name: "Fewer is better",
+  parameters: { visual: { viewport: { width: 1240, height: 560 } } },
+  render: () => (
+    <Orders title="Rücksendungen">
+      <Lanes of={returns} label="Rücksendungen" stretches={cameBack} better="less" />
+    </Orders>
+  ),
+};
+
+const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-09-13" }];
+
+/** The last week is not over: its line is dotted, also inside a stretch that goes on. */
+export const StillCounting: Story = {
+  name: "Still counting",
+  render: () => (
+    <Orders>
+      <Lanes
+        of={ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(0, 45) }))}
+        stretches={untilToday}
+        counting
+      />
+    </Orders>
+  ),
+};
+
 /** The figures are hidden: which way rose and which fell stays, how much does not. */
 export const Hidden: Story = {
   name: "Masked",
@@ -184,4 +230,329 @@ export const WithoutData: Story = {
       <Lanes of={ways.slice(0, 2).map(({ name }) => ({ name, weeks: [] }))} />
     </Orders>
   ),
+};
+
+// ------------------------------------------------------------------------------------ in use
+
+const slot = (root: ParentNode, name: string) => [
+  ...root.querySelectorAll<HTMLElement>(`[data-slot="${name}"]`),
+];
+/** The day or the days at the head of the column, and what it says of each lane. */
+const headOf = (root: ParentNode) =>
+  slot(root, "time-series-chart-group-day")[0]!.firstElementChild!.textContent;
+const saidOf = (root: ParentNode) =>
+  slot(root, "time-series-chart-head").map(
+    // A figure and its unit do not part: what is between them is another space than one typed here.
+    (head) => head.children[1]!.firstElementChild!.textContent.replace(/\s/g, " "),
+  );
+const chipsOf = (root: ParentNode) =>
+  slot(root, "time-series-chart-stretch").filter((chip) => chip.checkVisibility());
+const rowsOf = (root: ParentNode) => [
+  ...root.querySelectorAll<HTMLElement>('[data-slot="time-series-chart-stretches"] > li'),
+];
+/** The stretches lit in the lanes, by the lane. */
+const outlined = (root: ParentNode) =>
+  slot(root, "time-series-chart-plot").map((plot) =>
+    slot(plot, "time-series-chart-outline").findIndex((outline) => outline.dataset.lit),
+  );
+
+/** The hand on a week of a lane: a mouse or a finger. */
+function pointAt(
+  root: ParentNode,
+  week: number,
+  {
+    lane = 0,
+    type = "pointermove",
+    by = "mouse",
+  }: Partial<Record<"type" | "by", string>> & {
+    lane?: number;
+  } = {},
+) {
+  const plot = slot(root, "time-series-chart-plot")[lane]!;
+  const box = plot.getBoundingClientRect();
+  const at = {
+    ...{ bubbles: true, isPrimary: true, pointerType: by, pointerId: by === "mouse" ? 1 : 7 },
+    clientX: box.left + ((week + 0.5) / 47) * box.width,
+    clientY: box.top + box.height / 2,
+  };
+  plot.dispatchEvent(type === "click" ? new MouseEvent("click", at) : new PointerEvent(type, at));
+}
+const over = (element: Element) =>
+  element.dispatchEvent(
+    new PointerEvent("pointermove", { bubbles: true, pointerId: 1, pointerType: "mouse" }),
+  );
+const away = (root: ParentNode) =>
+  root
+    .querySelector(GROUP)!
+    .dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" }));
+
+const REST = ["49.936", "26.84354 %", "13.03226 %", "6.87814 %", "3.1836 %"];
+const MARCH = ["+825", "wie sonst", "+488", "+118", "+219"];
+
+const chose = fn<(stretch: number | null) => void>();
+
+/** A chip and its row are one thing: either reads its stretch in every lane, and a press keeps it. */
+export const Pointer: Story = {
+  render: () => (
+    <Orders>
+      <Lanes onStretchChange={chose} />
+    </Orders>
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    chose.mockClear();
+
+    await step("At rest: the sums, and the part each way has of all", async () => {
+      await expect(headOf(canvasElement)).toBe("");
+      await expect(saidOf(canvasElement)).toEqual(REST);
+      await expect(outlined(canvasElement)).toEqual([-1, -1, -1, -1, -1]);
+    });
+
+    await step("Over a chip: its days, how much, and one outline in every lane", async () => {
+      over(chipsOf(canvasElement)[2]!);
+      await waitFor(() => expect(headOf(canvasElement)).toBe("4. bis 19. März"));
+      await expect(saidOf(canvasElement)).toEqual(MARCH);
+      await expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]);
+    });
+
+    await step("Over a row: the same, and its chip is lit", async () => {
+      over(rowsOf(canvasElement)[4]!);
+      await waitFor(() => expect(headOf(canvasElement)).toBe("11. Mai bis 12. Juni"));
+      await expect(saidOf(canvasElement)).toEqual([
+        ...["−648", "−716", "wie sonst", "wie sonst", "+68"],
+      ]);
+      const lit = chipsOf(canvasElement).findIndex((chip) => chip.dataset.lit);
+      await expect(lit).toBe(4);
+      away(canvasElement);
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
+    });
+
+    await step("Over a lane: the week, what was usual, and its stretch is lit", async () => {
+      pointAt(canvasElement, 18, { lane: 2 });
+      await waitFor(() => expect(headOf(canvasElement)).toMatch(/9\. März/));
+      const [, , partners] = saidOf(canvasElement);
+      await expect(partners).toMatch(/^\d+üblich \d+$/);
+      await expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]);
+      // Over a week nothing stood out in, none is.
+      pointAt(canvasElement, 21, { lane: 2 });
+      await waitFor(() => expect(outlined(canvasElement)).toEqual([-1, -1, -1, -1, -1]));
+      away(canvasElement);
+    });
+
+    await step("A press keeps it, another one lets it go", async () => {
+      await userEvent.click(chipsOf(canvasElement)[2]!);
+      await expect(chose).toHaveBeenLastCalledWith(2);
+      away(canvasElement);
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(MARCH));
+      await expect(within(rowsOf(canvasElement)[2]!).getByRole("button")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      // One that is only looked at does not take its place.
+      over(chipsOf(canvasElement)[0]!);
+      await waitFor(() => expect(headOf(canvasElement)).toBe("15. Dez. bis 3. Jan."));
+      away(canvasElement);
+      await waitFor(() => expect(headOf(canvasElement)).toBe("4. bis 19. März"));
+      await userEvent.click(chipsOf(canvasElement)[2]!);
+      await expect(chose).toHaveBeenLastCalledWith(null);
+    });
+
+    await step(
+      "On a lane, a press keeps the stretch of that week, and no other week's",
+      async () => {
+        pointAt(canvasElement, 35, { lane: 1, type: "click" });
+        await expect(chose).toHaveBeenLastCalledWith(5);
+        pointAt(canvasElement, 21, { lane: 1, type: "click" });
+        await expect(chose).toHaveBeenCalledTimes(3);
+        pointAt(canvasElement, 35, { lane: 1, type: "click" });
+        await expect(chose).toHaveBeenLastCalledWith(null);
+      },
+    );
+  },
+};
+
+const opened =
+  fn<(stretch: TimeSeriesChartStretch, event: { preventDefault: () => void }) => void>();
+
+/** The lanes are one stop, then every key and link of the list. */
+export const Keyboard: Story = {
+  render: () => (
+    <Orders>
+      <Lanes onStretchChange={chose} onStretchClick={opened} />
+    </Orders>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    chose.mockClear();
+    opened.mockReset();
+    opened.mockImplementation((_stretch, event) => event.preventDefault());
+    const said = () => canvasElement.querySelector('[aria-live="polite"]')!.textContent;
+
+    await step("The arrows walk the weeks and say what happened in one", async () => {
+      await userEvent.tab();
+      await expect(canvasElement.querySelector(GROUP)).toHaveFocus();
+      await userEvent.keyboard("{Home}{ArrowRight>18/}");
+      await waitFor(() => expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]));
+      await expect(said()).toMatch(
+        /^9\. März 2026: .*Partnerläden \d+ \(üblich \d+\).* 4\. bis 19\. März: Bericht im Heft eines Radwandervereins$/,
+      );
+      // A way that did as ever is said without what is usual.
+      await expect(said()).toMatch(/Suche \d+,/);
+      await userEvent.keyboard("{ArrowRight>5/}");
+      await expect(said()).toMatch(/8\. Apr\. bis 2\. Mai: Nichts vermerkt$/);
+    });
+
+    await step("Enter keeps its stretch, Escape leaves the week, then the stretch", async () => {
+      await userEvent.keyboard("{Enter}");
+      await expect(chose).toHaveBeenLastCalledWith(3);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(headOf(canvasElement)).toBe("8. Apr. bis 2. Mai"));
+      await userEvent.keyboard("{Escape}");
+      await expect(chose).toHaveBeenLastCalledWith(null);
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
+    });
+
+    await step("A row's key reads it under the focus and keeps it when pressed", async () => {
+      await userEvent.tab();
+      const key = canvas.getByRole("button", { name: "15. Dez. bis 3. Jan." });
+      await expect(key).toHaveFocus();
+      await waitFor(() => expect(headOf(canvasElement)).toBe("15. Dez. bis 3. Jan."));
+      await userEvent.keyboard("{Enter}");
+      await expect(key).toHaveAttribute("aria-pressed", "true");
+      await userEvent.keyboard("{Escape}");
+      await expect(key).toHaveAttribute("aria-pressed", "false");
+    });
+
+    await step("A link is told with the caller's own stretch", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      const link = canvas.getByRole("link", { name: happened[1]!.label });
+      await expect(link).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await expect(opened).toHaveBeenCalledTimes(1);
+      await expect(opened.mock.lastCall![0]).toBe(happened[1]);
+    });
+
+    await step("One table holds every week, with what is usual where it is known", async () => {
+      const cells = canvasElement.querySelectorAll("tbody tr:nth-child(19) td");
+      await expect(cells).toHaveLength(5);
+      await expect(cells[2]).toHaveTextContent(/^\d+ \(üblich \d+\)$/);
+      const start = canvasElement.querySelectorAll("tbody tr:first-child td");
+      await expect(start[0]).toHaveTextContent(/^8\.880$/);
+    });
+  },
+};
+
+/** A finger reads a week and lets go of it; what it taps in the list or on a chip stays. */
+export const Touch: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1560 } } },
+  render: () => (
+    <div className="w-[358px]">
+      <Orders>
+        <Lanes />
+      </Orders>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent, step }) => {
+    await step("On a lane", async () => {
+      pointAt(canvasElement, 18, { lane: 2, type: "pointerdown", by: "touch" });
+      await waitFor(() => expect(headOf(canvasElement)).toMatch(/9\. März/));
+      pointAt(canvasElement, 24, { lane: 2, by: "touch" });
+      await waitFor(() => expect(headOf(canvasElement)).toMatch(/20\. Apr\./));
+      pointAt(canvasElement, 24, { lane: 2, type: "pointerup", by: "touch" });
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
+    });
+    await step("In the list, which stands under the first lane", async () => {
+      const [first, second] = slot(canvasElement, "time-series-chart");
+      const list = slot(canvasElement, "time-series-chart-stretches")[0]!.getBoundingClientRect();
+      await expect(list.top).toBeGreaterThan(first!.getBoundingClientRect().bottom);
+      await expect(list.bottom).toBeLessThan(second!.getBoundingClientRect().top);
+      const key = within(rowsOf(canvasElement)[2]!).getByRole("button");
+      await userEvent.pointer({ keys: "[TouchA]", target: key });
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(MARCH));
+    });
+    await step("No name, figure or title is cut, and nothing runs over the card", async () => {
+      const card = canvasElement.querySelector('[data-slot="card"]')!;
+      await expect(card.scrollWidth).toBe(card.clientWidth);
+    });
+  },
+};
+
+/** „und 2 weitere“ opens the two it speaks of, and nothing else is pressed by it. */
+export const Others: Story = {
+  render: () => (
+    <Orders>
+      <Lanes of={manyWays} onStretchChange={chose} />
+    </Orders>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    chose.mockClear();
+    const [more] = canvas.getAllByRole("button", { name: "und 2 weitere" });
+    await userEvent.click(more!);
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole("dialog");
+    await expect(within(sheet).getAllByRole("listitem")).toHaveLength(2);
+    await expect(chose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    await expect(more).toHaveFocus();
+  },
+};
+
+/** The first half of the year, then the whole: the pressed stretch stays, wherever it stands now. */
+export const MoreWeeks: Story = {
+  name: "More weeks",
+  render: function MoreWeeks() {
+    const [weeks, setWeeks] = useState(30);
+    return (
+      <div className="grid justify-items-start gap-3">
+        <Button size="sm" onClick={() => setWeeks(weeks === 30 ? 47 : 30)}>
+          Zeitraum
+        </Button>
+        <div className="w-full">
+          <Orders>
+            <Lanes
+              of={ways.map((way) => ({ ...way, weeks: way.weeks.slice(0, weeks) }))}
+              defaultStretch={2}
+            />
+          </Orders>
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(rowsOf(canvasElement)).toHaveLength(5);
+    await expect(saidOf(canvasElement)).toEqual(MARCH);
+    await userEvent.click(canvas.getByRole("button", { name: "Zeitraum" }));
+    await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(7));
+    await expect(saidOf(canvasElement)).toEqual(MARCH);
+    await expect(headOf(canvasElement)).toBe("4. bis 19. März");
+  },
+};
+
+/** From a server the lanes stand where they stay: only the lines and the figures come to them. */
+export const FromTheServer: Story = {
+  name: "From the server",
+  render: () => <div data-host />,
+  play: async ({ canvasElement }) => {
+    const host = canvasElement.querySelector<HTMLElement>("[data-host]")!;
+    const page = (
+      <Orders>
+        <Lanes />
+      </Orders>
+    );
+    host.innerHTML = renderToString(page);
+    const boxes = () =>
+      [...slot(host, "time-series-chart-plot"), ...rowsOf(host), ...slot(host, "card")].map(
+        (element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          return [left, top, width, height].map(Math.round);
+        },
+      );
+    const before = boxes();
+    await expect(before).toHaveLength(13);
+    const failed = fn();
+    const root: Root = hydrateRoot(host, page, { onRecoverableError: failed });
+    await waitFor(() => expect(saidOf(host)).toEqual(REST));
+    await expect(boxes()).toEqual(before);
+    await expect(failed).not.toHaveBeenCalled();
+    root.unmount();
+  },
 };
