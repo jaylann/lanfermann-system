@@ -1400,10 +1400,16 @@ Every component belongs to one of the four matters, and takes its treatment from
   with the chosen-row disc, taken with one press, and the field names the range it is („Letzte
   28 Tage“) and reads the name back when it is typed. `onPresetPick` hands the page the id of
   every preset taken (`presetId`: its `id`, else `last-28`), pressed or typed by name, before
-  `onValueChange` and also when the range stays the same. A range that runs through today opens
-  the calendar on today's month. Under a `LocaleProvider` with `en` the two date fields are
-  typed and written the American way, month first ("11/30/2026", "11/30", "11/14 to 11/30"),
-  and `lastDays` is named "Last 28 days"; the clock stays the field's own. With
+  `onValueChange` and also when the range stays the same. The field tells a preset by its days,
+  unless the page says which one it is: `preset="all"` is named and marked whatever its days are
+  (a page that narrows „Alles“, two presets with the same days), `preset={null}` is days of one's
+  own, written as days also where they are a preset's, and an id no preset has counts as none
+  given. `onPresetChange` tells of another preset taken, and of `null` once the range is typed,
+  picked in the calendar, stepped or emptied, also when the days stay the same. With
+  `calendar="preview"` the chosen preset is shown with the days the field holds. A range that
+  runs through today opens the calendar on today's month. Under a `LocaleProvider` with `en` the
+  two date fields are typed and written the American way, month first ("11/30/2026", "11/30",
+  "11/14 to 11/30"), and `lastDays` is named "Last 28 days"; the clock stays the field's own. With
   `granularity="month"` a `DateRangeField` picks whole months (costs, a monthly report): a year
   of twelve months, four to a row, with the calendar's cells and selection; one press takes a
   month and a second the range up to another (`singleMonth`: one month per press). The value

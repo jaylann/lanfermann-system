@@ -50,12 +50,12 @@ import {
   usePickerSheet,
 } from "@/internal/picker-sheet";
 import { useToday } from "@/internal/today";
-import { TypedInput, type TypedInputProps, useTypedValue } from "@/internal/typed-input";
+import { TypedInput, type TypedInputProps, useReport, useTypedValue } from "@/internal/typed-input";
 import { worded, type Wording } from "@/internal/wording";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { type DateRangePreset, presetId, presetOf } from "./presets";
+import { chosenPreset, type DateRangePreset, presetById, presetId } from "./presets";
 import { stepDays, type StepDirection, stepMonths } from "./steps";
 
 /**
@@ -194,11 +194,32 @@ export type DateRangeFieldProps = Omit<
      * Ranges to take with one press, worked out from today: `[lastDays(7), lastDays(28),
      * lastDays(90)]`. They stand in a column at the left of the calendar (above it on a phone),
      * and the one the range is carries the disc. The field then says its name („Letzte 28 Tage“)
-     * and reads the name back when it is typed; with `time` it says the dates. A preset is told
-     * by its days: two presets with the same days on a day (a day and „Letzte 24 Stunden“ made
-     * of the same two days) are the same to the field, which names the first.
+     * and reads the name back when it is typed; with `time` it says the dates. Without `preset`
+     * a preset is told by its days: two presets with the same days on a day (a day and „Letzte
+     * 24 Stunden“ made of the same two days) are the same to the field, which names the first.
      */
     presets?: readonly DateRangePreset[];
+    /**
+     * Which preset `value` stands for, by its `presetId` (controlled, with `onPresetChange`): the
+     * field names and marks that one whatever its days are. For a page that narrows a preset
+     * („Alles“ from the project's first day on), or offers two that cover the same days. `null`
+     * says that these are days of their own: the field writes them, also where they are a
+     * preset's. Without it, or with an id none of the `presets` has, the field compares the days.
+     * An empty range is no preset, and with `time` the field still writes the dates.
+     *
+     * Set it together with `value`: over days that arrive first, the old name stands until the
+     * new id is there. A pick hands over the preset's own days: narrow them again, or narrow
+     * them in its `range`.
+     */
+    preset?: string | null;
+    /**
+     * What is chosen is no longer what `preset` says. Handed the `presetId` of the preset taken,
+     * or `null` where it was left for days of one's own: typed, picked in the calendar, stepped
+     * to, or the field emptied. It is called also where the days stay the same and
+     * `onValueChange` is silent, and before that one where both are. A new time of day set
+     * in the sheet keeps the preset. Without `preset` it tells of every such choice.
+     */
+    onPresetChange?: (id: string | null) => void;
     /**
      * A preset was taken: pressed in the sheet, or its name typed and the text read. Handed
      * its `presetId` (`"last-28"`). It is called for every pick, also of the preset the field
@@ -255,6 +276,10 @@ function settle(from: End, to: End, time: boolean): DateRange {
  * `today` where the page is rendered ahead of time, so the field reads the same before and
  * after it has started.
  *
+ * A page that knows which preset it shows says so by its id, `preset="last-28"`, and hears of
+ * another choice through `onPresetChange` (`null`: days of one's own). The field then goes by
+ * that and not by the days.
+ *
  * With `granularity="month"` it picks whole months, for figures kept per month (costs, a
  * monthly report): the sheet shows a year of months, one press takes a month and a second the
  * range up to another (`singleMonth`: one month per press). With `calendar={false}` it offers
@@ -279,6 +304,8 @@ export function DateRangeField({
   steps = false,
   today,
   presets,
+  preset: presetGiven,
+  onPresetChange,
   onPresetPick,
   presetsLabel,
   labels,
@@ -355,10 +382,17 @@ export function DateRangeField({
   /** A preset's days on a day; with months, the whole months they touch, as the field holds. */
   const widen = months ? wholeMonths : (days: DateRange) => days;
   const daysOf = (preset: DateRangePreset, on: string) => widen(preset.range(on));
-  /** The range as the field writes it: a preset's name, or its two ends (its months). */
-  const showOn = (on: string) => (interval: string) => {
+  /** The preset a range stands for: the page's (`preset`), else the one with its days. */
+  const presetFor = (range: DateRange) =>
+    chosenPreset(presets, presetGiven, range, todayIso, widen);
+  /**
+   * The range as the field writes it: a preset's name, or its two ends (its months). The browser
+   * learns the day after its first render: a range that is a preset by its days is named from
+   * then on, one named by the page at once.
+   */
+  const show = (interval: string) => {
     const range = parseIsoInterval(interval);
-    const preset = named ? presetOf(presets, range, on, widen) : undefined;
+    const preset = named ? presetFor(range) : undefined;
     if (preset) return nameOf(preset);
     return months ? formatMonthRange(range, locale) : formatRange(range, locale, hourCycle);
   };
@@ -372,11 +406,12 @@ export function DateRangeField({
     value: value && toIsoInterval(value),
     defaultValue: toIsoInterval(defaultValue),
     onValueChange: onValueChange && ((interval) => onValueChange(parseIsoInterval(interval))),
-    show: showOn(todayIso),
+    show,
     writtenIn: locale,
     // The presets alone and one month at a time read less than they write (a range given from
-    // outside): what the field shows of the value stays the value.
-    keepsShown: alone || singleMonth,
+    // outside): what the field shows of the value stays the value. So does the name of a preset
+    // the page names, whose own days may be others.
+    keepsShown: alone || singleMonth || (named && presetById(presets, presetGiven) !== undefined),
     read: (text) => {
       // A preset's name, typed, is that preset.
       const preset = presetNamed(text);
@@ -428,20 +463,22 @@ export function DateRangeField({
     );
   };
 
-  // The browser learns the day after its first render. A range that is a preset is named from
-  // then on, unless someone has begun to type over it.
-  const [knownDay, setKnownDay] = useState(todayIso);
-  if (knownDay !== todayIso) {
-    setKnownDay(todayIso);
-    if (typed.text === showOn(knownDay)(typed.value)) typed.setText(showOn(todayIso)(typed.value));
-  }
-
-  const chosen = presetOf(presets, range, todayIso, widen);
+  const chosen = presetFor(range);
+  const reportPreset = useReport<string | null>(presetGiven, onPresetChange);
+  /** A preset was taken. Told before its days: they may stay the same, and it is still a pick. */
+  const reportPick = (preset: DateRangePreset) => {
+    onPresetPick?.(presetId(preset));
+    reportPreset(presetId(preset));
+  };
+  /** Days of one's own, picked or stepped to: whatever they are, they are no preset. */
+  const setOwn = (days: DateRange) => {
+    reportPreset(null);
+    typed.set(toIsoInterval(days));
+  };
   /** A preset is the whole answer: its days, with the times the sheet holds, and the sheet goes. */
   const pick = (preset: DateRangePreset) => {
     const days = daysOf(preset, todayIso);
-    // Before the value: a pick of the preset already shown changes no value and is still told.
-    onPresetPick?.(presetId(preset));
+    reportPick(preset);
     typed.set(
       toIsoInterval(
         settle({ date: days.from, time: clock.from }, { date: days.to, time: clock.to }, withTime),
@@ -456,16 +493,17 @@ export function DateRangeField({
     return (outside(days.from) ?? outside(days.to)) !== undefined;
   };
   /**
-   * Typing has ended. A preset's name typed over what the field showed is a pick, told before
-   * the text is read and the value reported; the shown text committed again (leaving the field,
-   * Enter in it) is not.
+   * Typing has ended. A preset's name typed over what the field showed is a pick, and anything
+   * else typed over it leaves the preset; both are told before the text is read and the value
+   * reported. The shown text committed again (leaving the field, Enter in it) is neither, and
+   * text that could not be read has left the preset once, however often the field is passed.
    */
   const commit = () => {
-    const preset =
-      onPresetPick && typed.text !== showOn(todayIso)(typed.value)
-        ? presetNamed(typed.text)
-        : undefined;
-    if (preset && !unavailable(preset)) onPresetPick?.(presetId(preset));
+    if (typed.text !== typed.written) {
+      const preset = presetNamed(typed.text);
+      if (preset && !unavailable(preset)) reportPick(preset);
+      else if (!typed.refused) reportPreset(null);
+    }
     return typed.commit();
   };
   const list = presets &&
@@ -500,7 +538,7 @@ export function DateRangeField({
         // Its target reaches 12px outward on a touch screen, to 44px; nothing stands there,
         // and the field's target on the inner side keeps its own.
         className={direction < 0 ? "pointer-coarse:after:-start-3" : "pointer-coarse:after:-end-3"}
-        onClick={() => next && typed.set(toIsoInterval(next))}
+        onClick={() => next && setOwn(next)}
       >
         {glyph}
       </Button>
@@ -562,7 +600,7 @@ export function DateRangeField({
               max={max}
               today={today}
               onValueChange={(days, done) => {
-                typed.set(toIsoInterval(days));
+                setOwn(days);
                 // A month waits for a second press, which makes the range and is the answer.
                 if (done) picker.close();
               }}
@@ -575,13 +613,11 @@ export function DateRangeField({
               max={max}
               today={today}
               onValueChange={(days) => {
-                typed.set(
-                  toIsoInterval(
-                    settle(
-                      { date: days.from, time: clock.from },
-                      { date: days.to, time: clock.to },
-                      withTime,
-                    ),
+                setOwn(
+                  settle(
+                    { date: days.from, time: clock.from },
+                    { date: days.to, time: clock.to },
+                    withTime,
                   ),
                 );
                 // Two days are the whole answer; with times there is more to set.
@@ -652,7 +688,8 @@ type PresetListProps = {
 /**
  * The presets beside a calendar that only shows (`calendar="preview"`): the calendar draws the
  * days of the preset under the pointer, else of the one with the keyboard focus, else the
- * field's range. Looking picks nothing; a press on a preset does, as in the list alone. What
+ * field's range, which is also what the chosen preset shows (a page may have narrowed its days).
+ * Looking picks nothing; a press on a preset does, as in the list alone. What
  * is looked at is kept here, inside the sheet, so each opening starts on the field's range.
  */
 function PresetPreview({
@@ -673,14 +710,16 @@ function PresetPreview({
   max?: string;
   today?: string;
 }) {
-  const [looked, setLooked] = useState<{ pointer?: DateRangePreset; focus?: DateRangePreset }>({});
-  const preset = looked.pointer ?? looked.focus;
+  // Kept by the id: a page may write its presets anew on every render.
+  const [looked, setLooked] = useState<{ pointer?: string; focus?: string }>({});
+  const seen = presetById(list.presets, looked.pointer ?? looked.focus);
+  const preset = seen === list.chosen ? undefined : seen;
   return (
     <>
       <PresetList
         {...list}
         alone={false}
-        onLook={(by, next) => setLooked((before) => ({ ...before, [by]: next }))}
+        onLook={(by, next) => setLooked((before) => ({ ...before, [by]: next && presetId(next) }))}
       />
       <Calendar
         mode="range"

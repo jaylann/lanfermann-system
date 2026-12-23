@@ -151,12 +151,15 @@ export type TypedValueOptions = {
    * lies outside the field's limits). Never called with nothing.
    */
   read: (text: string) => string | { problem: string; outside?: boolean };
-  /** Writes a value the way the field shows it. */
+  /**
+   * Writes a value the way the field shows it, `""` as `""`. Called on every render: what it
+   * writes from may change while the value stays, and the text follows.
+   */
   show: (value: string) => string;
   /**
    * Names the way `show` writes, where that can change while the field stands (the language of
-   * a date). When it does, a value the field holds is written anew: left as it was, the text
-   * would be in a format the field no longer reads.
+   * a date). When it does, a value the field holds is written anew, also over text that is
+   * being typed: left as it was, that text would be in a format the field no longer reads.
    */
   writtenIn?: string;
   /**
@@ -166,6 +169,41 @@ export type TypedValueOptions = {
    */
   keepsShown?: boolean;
 };
+
+/**
+ * Reports what someone chose to the page that holds it, and stays silent where it already is the
+ * page's. Two things are kept for that:
+ *
+ * - One event can choose twice (typing ends, then a pick), and the second choice is compared with
+ *   the first, not with what this render started from.
+ * - A page may take a choice later (in a transition, from the address). Until it has, going back
+ *   to what it still shows is a choice as well: unsaid, the one under way would win.
+ */
+export function useReport<Choice>(
+  current: Choice | undefined,
+  report: ((next: Choice) => void) | undefined,
+): (next: Choice) => void {
+  const latest = useRef(current);
+  const underWay = useRef(current);
+  useEffect(() => {
+    latest.current = current;
+  });
+  useEffect(() => {
+    underWay.current = current;
+  }, [current]);
+  return (next) => {
+    if (next === latest.current && next === underWay.current) return;
+    latest.current = next;
+    underWay.current = next;
+    report?.(next);
+  };
+}
+
+/**
+ * Text as typed, until it is read; text that cannot be read stays, with the reason, and is
+ * `refused` until someone types on.
+ */
+type Draft = { text: string; problem?: string; outside?: boolean; refused?: boolean };
 
 /**
  * The state behind a `TypedInput`: the value, the text that stands in the field, and what is
@@ -182,16 +220,20 @@ export function useTypedValue({
 }: TypedValueOptions) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const current = value ?? inner;
-  const [text, setText] = useState(() => show(current));
-  const [problem, setProblem] = useState("");
-  const [outside, setOutside] = useState(false);
+  // What was typed and not yet read as a value, and what is wrong with it. Without one the text
+  // is the value as `show` writes it now, so it follows whatever `show` writes from: the value,
+  // the day, the name a page gives a range. Kept in one piece on purpose: a text and a problem in
+  // states of their own were each set again to what they were when the field was left, and React
+  // replays such an update over a value that arrives in a transition.
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const written = show(current);
+  const text = draft ? draft.text : written;
 
   // A value that came from outside (a controlled field was given another): show it.
   const [shown, setShown] = useState(current);
   if (shown !== current) {
     setShown(current);
-    setText(show(current));
-    setProblem("");
+    setDraft(null);
   }
 
   // The way it is written changed under a value (the page switched its language): write it again.
@@ -199,34 +241,35 @@ export function useTypedValue({
   const [way, setWay] = useState(writtenIn);
   if (way !== writtenIn) {
     setWay(writtenIn);
-    if (current !== "") setText(show(current));
+    if (current !== "") setDraft(null);
   }
 
-  // The value as last reported. One event can change it twice (typing ends, then a pick), and
-  // the second change must be compared with the first, not with what this render started from.
-  const latest = useRef(current);
-  useEffect(() => {
-    latest.current = current;
-  });
-
-  const change = (next: string) => {
-    if (next === latest.current) return;
-    latest.current = next;
+  const change = useReport(current, (next: string) => {
     if (value === undefined) setInner(next);
     setShown(next);
     onValueChange?.(next);
-  };
+  });
 
   return {
     value: current,
     text,
-    setText,
-    problem,
-    outside: problem !== "" && outside,
+    /** The value as the field writes it: the text, unless something was typed over it. */
+    written,
+    /**
+     * Typing goes on. What was wrong with the text stays said until it is read again; text that
+     * is what the field showed anyway is no longer typed.
+     */
+    setText: (next: string) =>
+      setDraft((before) =>
+        next === written && !before?.problem ? null : { ...before, text: next, refused: false },
+      ),
+    problem: draft?.problem ?? "",
+    outside: draft?.outside ?? false,
+    /** The text could not be read, and nobody has typed since: its commit was told already. */
+    refused: draft?.refused ?? false,
     /** A value that was chosen, not typed: from a calendar, an arrow key. */
     set: (next: string) => {
-      setText(show(next));
-      setProblem("");
+      setDraft(null);
       change(next);
     },
     /**
@@ -234,30 +277,25 @@ export function useTypedValue({
      * a colour): it is reported, and the text stays as it was typed until typing ends.
      */
     take: (next: string) => {
-      setProblem("");
+      setDraft((before) => before && { text: before.text });
       change(next);
     },
     /** Typing has ended. Returns why the text cannot be used, or nothing. */
     commit: (): string | undefined => {
-      if (text.trim() === "") {
-        setProblem("");
-        change("");
+      const blank = text.trim() === "";
+      if (!blank && keepsShown && text === written) {
+        setDraft(null);
         return undefined;
       }
-      if (keepsShown && text === show(current)) {
-        setProblem("");
-        return undefined;
-      }
-      const result = read(text);
+      const result = blank ? "" : read(text);
       if (typeof result !== "string") {
-        setProblem(result.problem);
-        setOutside(result.outside ?? false);
+        setDraft({ text, ...result, refused: true });
         change("");
         return result.problem;
       }
-      setText(show(result));
-      setProblem("");
-      change(result);
+      setDraft(null);
+      // Untouched text that is the value chooses nothing, also while another is under way.
+      if (draft !== null || result !== current) change(result);
       return undefined;
     },
   };

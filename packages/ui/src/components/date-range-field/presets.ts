@@ -17,16 +17,16 @@ export type DateRangePreset = {
    */
   days?: number;
   /**
-   * What the page calls it when it is picked (`onPresetPick`): a key that stays when the
-   * label changes language, such as `"last-28"`. Without one, `presetId` gives `last-<days>`
-   * for a preset that counts days, else its `label`.
+   * What the page calls it, when it is picked (`onPresetPick`) and when it is the chosen one
+   * (`preset`): a key that stays when the label changes language, such as `"last-28"`. Without one,
+   * `presetId` gives `last-<days>` for a preset that counts days, else its `label`.
    */
   id?: string;
 };
 
 /**
- * What a `DateRangeField` reports to `onPresetPick` for a preset: its `id`, else `last-<days>`
- * where it counts days (`lastDays`), else its `label`.
+ * What a `DateRangeField` calls a preset in `preset`, `onPresetChange` and `onPresetPick`: its
+ * `id`, else `last-<days>` where it counts days (`lastDays`), else its `label`.
  */
 export function presetId(preset: DateRangePreset): string {
   if (preset.id !== undefined) return preset.id;
@@ -79,4 +79,28 @@ export function presetOf(
     const offered = widen(preset.range(today));
     return offered.from === chosen.from && offered.to === chosen.to;
   });
+}
+
+/** The preset with an id, if there is one: none has `null` or `undefined`. */
+export function presetById(
+  presets: readonly DateRangePreset[] | undefined,
+  id: string | null | undefined,
+): DateRangePreset | undefined {
+  return presets?.find((preset) => presetId(preset) === id);
+}
+
+/**
+ * The preset a range stands for: the one the page names by its id, whatever its days are, and
+ * none where the page says so (`null`). Without an id, or with one no preset has, it is told by
+ * its days (`presetOf`). No range is no preset, whatever the id says.
+ */
+export function chosenPreset(
+  presets: readonly DateRangePreset[] | undefined,
+  id: string | null | undefined,
+  range: DateRange,
+  today: string,
+  widen?: (days: DateRange) => DateRange,
+): DateRangePreset | undefined {
+  if (id === null || range.from === "") return undefined;
+  return presetById(presets, id) ?? presetOf(presets, range, today, widen);
 }
