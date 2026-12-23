@@ -1,23 +1,26 @@
 import { describe, expect, it } from "vitest";
 
+import type { ChartIncomplete } from "@/internal/chart/incomplete";
+
 import {
-  asideOf,
+  countingFrom,
   courseOf,
-  dateLevels,
-  FIGURE,
-  FIGURE_TIERS,
-  figuresOf,
   MANY,
-  OUT,
+  openFrom,
   placesOf,
   type RateStretch,
   runsOf,
   says,
 } from "./rate-reading";
-import { busy, holes, months, shop, tiny, weeks } from "./story-data";
+import { holes, months, shop, weeks } from "./story-data";
 
 const zone = "Europe/Berlin";
 const read = (data: readonly RateStretch[], more = {}) => courseOf(data, { zone, ...more });
+/** With what is still being counted of it, as the chart reads it. */
+const counting = (data: readonly RateStretch[], incomplete: ChartIncomplete) => {
+  const course = read(data);
+  return countingFrom(course, openFrom(course, incomplete));
+};
 
 describe("a course read from its counts", () => {
   it("holds every stretch against the share of all of them", () => {
@@ -54,7 +57,7 @@ describe("a course read from its counts", () => {
   });
 
   it("keeps nought, not known, too few and still being counted apart", () => {
-    const { stretches } = read(holes, { incomplete: true });
+    const { stretches } = counting(holes, true);
     expect(stretches[1]).toMatchObject({ share: null, room: null, verdict: "unknown" });
     expect(stretches[4]).toMatchObject({ part: 2, whole: 9, room: null, verdict: "few" });
     expect(stretches[7]).toMatchObject({ share: 0, verdict: "below" });
@@ -85,6 +88,45 @@ describe("a course read from its counts", () => {
     ];
     const { usual, domain: around } = read(few);
     expect((around[0] + around[1]) / 2).toBeCloseTo(usual!);
+  });
+});
+
+describe("what is still being counted", () => {
+  const open = (data: readonly RateStretch[], incomplete: ChartIncomplete) =>
+    counting(data, incomplete).stretches.flatMap((one) => (one.open ? [one.index] : []));
+  const span = (from: string, to?: string) => ({ from, to, part: 9, whole: 200 });
+
+  it("is the last one, the last few, or none", () => {
+    expect(open(shop, true)).toEqual([11]);
+    expect(open(shop, { last: 2 })).toEqual([10, 11]);
+    expect(open(shop, false)).toEqual([]);
+    expect(open(shop, { from: "2027-06-01" })).toEqual([]);
+  });
+
+  it("begins with the stretch a moment lies in, by where that really ends", () => {
+    const quarter = [span("2026-01-01", "2026-03-31"), span("2026-04-01"), span("2026-05-01")];
+    expect(open([...quarter.slice(0, 2), span("2026-05-01", "2026-05-31")], { from: "2026-05-15" }))
+      // April has no last day of its own: it ends where May begins.
+      .toEqual([2]);
+    const longer = [
+      span("2026-01-01", "2026-01-07"),
+      span("2026-01-08", "2026-01-14"),
+      span("2026-01-15", "2026-02-28"),
+    ];
+    expect(open(longer, { from: "2026-02-20" })).toEqual([2]);
+    expect(
+      open(
+        ["2026-02-12", "2026-03-12"].map((from) => span(from)),
+        { from: "2026-04-05" },
+      ),
+    )
+      // Counted from the 12th on, March runs to the 11th of April.
+      .toEqual([1]);
+  });
+
+  it("begins after a hole with the next one", () => {
+    const course = [span("2026-01-05", "2026-01-11"), span("2026-01-26", "2026-02-01")];
+    expect(open(course, { from: "2026-01-15" })).toEqual([1]);
   });
 });
 
@@ -230,6 +272,20 @@ describe("what happened", () => {
     expect(flags[0]!.markers[0]!.label).toBe("2026-01-19");
   });
 
+  it("belongs to the nearer of two where it lies in a hole between them", () => {
+    const course = read([
+      { from: "2026-01-01", to: "2026-03-31", part: 5, whole: 90 },
+      { from: "2026-04-11", to: "2026-04-17", part: 9, whole: 200 },
+      { from: "2026-04-18", to: "2026-04-24", part: 4, whole: 80 },
+    ]);
+    const { flags } = placesOf([at("2026-04-02"), at("2026-04-09")], course);
+    expect(flags.map(({ index, markers }) => [index, markers[0]!.label])).toEqual([
+      [0, "2026-04-02"],
+      [1, "2026-04-09"],
+    ]);
+    expect(placesOf([at("kein Tag")], course).flags).toEqual([]);
+  });
+
   it("keeps the day it happened, which a stretch of weeks is not", () => {
     const { flags } = placesOf([at("2026-02-03")], read(shop));
     expect(flags[0]!.markers[0]!.at).toBe("2026-02-03");
@@ -240,94 +296,5 @@ describe("what happened", () => {
     expect(spans[0]).toMatchObject({ from: 1, to: 3, startsBefore: false, endsAfter: false });
     const [open] = placesOf([at("2025-12-01", "2027-02-01")], read(shop)).spans;
     expect(open).toMatchObject({ from: 0, to: 11, startsBefore: true, endsAfter: true });
-  });
-});
-
-describe("the figures in the plot", () => {
-  const height = 190;
-  const place = ({ domain: [low, high] }: ReturnType<typeof read>) => {
-    const up = (share: number) => (share - low) / (high - low);
-    return up;
-  };
-
-  it("name the furthest of each run beyond chance, on its own side", () => {
-    const course = read(shop);
-    const figures = figuresOf(course.stretches, place(course), height);
-    expect(figures.map(({ one, side }) => [one.index, side]).toSorted()).toEqual(
-      [
-        [1, "above"],
-        [3, "above"],
-        [5, "below"],
-        [8, "below"],
-      ].toSorted(),
-    );
-  });
-
-  it("never lie on the ground of a neighbour, nor on one another", () => {
-    for (const data of [shop, holes, weeks, months, tiny, busy]) {
-      const course = read(data);
-      const up = place(course);
-      const figures = figuresOf(course.stretches, up, height);
-      /** From where to where one reaches across a plot `width` px wide. */
-      const box = ({ one, free }: (typeof figures)[number], width: number) => {
-        const middle = one.x * width + asideOf(free, width);
-        return [middle - FIGURE / 2, middle + FIGURE / 2] as const;
-      };
-      for (const width of [240, ...FIGURE_TIERS.slice(1), 1200]) {
-        const shown = figures.filter(({ tier }) => FIGURE_TIERS[tier]! <= width);
-        for (const [index, figure] of shown.entries()) {
-          const { one, side } = figure;
-          const [from, to] = box(figure, width);
-          expect(from).toBeGreaterThanOrEqual(-0.01);
-          expect(to).toBeLessThanOrEqual(width + 0.01);
-          // Its mark is over or under it.
-          expect(one.x * width).toBeGreaterThanOrEqual(from - 0.01);
-          expect(one.x * width).toBeLessThanOrEqual(to + 0.01);
-          for (const other of course.stretches) {
-            const at = other.x * width;
-            if (!other.room || at < from + 0.01 || at > to - 0.01) continue;
-            const way = side === "above" ? 1 : -1;
-            const edge = way * up(side === "above" ? other.room.high : other.room.low);
-            expect(edge * height).toBeLessThanOrEqual(way * up(one.share!) * height + OUT + 0.01);
-          }
-          for (const other of shown.slice(index + 1)) {
-            const level = Math.abs(up(one.share!) - up(other.one.share!)) * height;
-            if (other.side !== side || level > 20) continue;
-            const [a, b] = box(other, width);
-            expect(b <= from + 0.01 || a >= to - 0.01).toBe(true);
-          }
-        }
-      }
-    }
-  });
-
-  it("stand aside where the ground comes up on one side of their mark", () => {
-    const course = read(holes, { incomplete: true });
-    const { free, tier } = figuresOf(course.stretches, place(course), height).find(
-      ({ one }) => one.index === 10,
-    )!;
-    expect(FIGURE_TIERS[tier]).toBeLessThanOrEqual(640);
-    expect(asideOf(free, Math.max(240, FIGURE_TIERS[tier]!))).toBeLessThan(0);
-    expect(asideOf(free, 2000)).toBe(0);
-  });
-});
-
-describe("the first days under a rate", () => {
-  const at = (levels: readonly number[], width: number) =>
-    levels.flatMap((level, index) => (level <= width ? [index] : []));
-
-  it("stand at an even step where nothing happened", () => {
-    expect(at(dateLevels(12), 0)).toEqual([0, 4, 8]);
-    expect(at(dateLevels(12), 2)).toEqual([0, 2, 4, 6, 8, 10]);
-    expect(at(dateLevels(12), 3)).toHaveLength(12);
-    expect(dateLevels(4)).toEqual([0, 0, 0, 0]);
-    expect(dateLevels(0)).toEqual([]);
-  });
-
-  it("name the stretches something happened in first, and never stand closer for it", () => {
-    const levels = dateLevels(12, [0, 1, 2, 5, 8, 11]);
-    expect(at(levels, 0)).toEqual([0, 5, 11]);
-    expect(at(levels, 1)).toEqual([0, 5, 8, 11]);
-    expect(at(levels, 2)).toEqual([0, 2, 5, 8, 11]);
   });
 });

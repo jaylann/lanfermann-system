@@ -59,8 +59,9 @@ export function RateAnswer({
     </svg>
   );
   // In colour where all of them stand clearly on one side, as they are drawn.
-  const [side] = new Set(running.map(directionOf)).size === 1 ? running.map(directionOf) : [];
-  const items: { key: keyof RateAnswerWords; glyph?: ReactNode; figure?: ReactNode }[] = [
+  const sides = new Set(running.map(directionOf));
+  const [side] = sides.size === 1 ? sides : [];
+  const items: { key: keyof RateAnswerWords; glyph?: ReactNode; figure: ReactNode }[] = [
     { key: "above", glyph: wave("more"), figure: count("above") },
     { key: "below", glyph: wave("less"), figure: count("below") },
     {
@@ -110,9 +111,7 @@ export function RateAnswer({
               </span>
             )}
             <span>
-              {figure !== undefined && (
-                <span className="font-medium text-fg tabular-nums">{figure} </span>
-              )}
+              <span className="font-medium text-fg tabular-nums">{figure} </span>
               {words[key]}
             </span>
           </li>

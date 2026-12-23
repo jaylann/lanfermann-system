@@ -31,9 +31,7 @@ export function RateRing({
         r={RING / 2 - 0.75}
         strokeWidth={1.5}
         // Eight dashes, a little longer than their gaps.
-        pathLength={dashed ? 80 : undefined}
-        strokeDasharray={dashed ? "5.8 4.2" : undefined}
-        strokeDashoffset={dashed ? 2.9 : undefined}
+        {...(dashed && { pathLength: 80, strokeDasharray: "5.8 4.2", strokeDashoffset: 2.9 })}
       />
     </svg>
   );

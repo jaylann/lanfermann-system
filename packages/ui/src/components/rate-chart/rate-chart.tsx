@@ -20,7 +20,6 @@ import { ChartSheet, type Saying } from "@/components/time-series-chart/chart-sh
 import {
   followOnlyLink,
   listNotes,
-  MarkerCell,
   notesAt,
   notesByDay,
 } from "@/components/time-series-chart/marker-layer";
@@ -30,7 +29,6 @@ import { useKeptMark } from "@/components/time-series-chart/use-kept-mark";
 import type { Confidence } from "@/internal/chart/chance";
 import { sayParts } from "@/internal/chart/details";
 import { forcedPointer } from "@/internal/chart/forced-colors";
-import { chartFormat } from "@/internal/chart/format";
 import { keyMarkers, pointerFade, type Scrub } from "@/internal/chart/group";
 import type { ChartIncomplete } from "@/internal/chart/incomplete";
 import { lane, laneAt } from "@/internal/chart/lane";
@@ -47,49 +45,42 @@ import {
 import { type ChartMarker, spokenOf } from "@/internal/chart/markers";
 import type { ReadoutContent, ReadoutRow } from "@/internal/chart/readout";
 import { nearest, share as shareIn } from "@/internal/chart/scale";
-import {
-  crossesYear,
-  pointLabel,
-  tickLabel,
-  type TimeInterval,
-  timeTicks,
-  unitStart,
-} from "@/internal/chart/time";
+import { crossesYear, type TimeInterval } from "@/internal/chart/time";
 import { useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { useLive } from "@/internal/presence";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
-import { dateFormatter, formatNumber } from "@/lib/format";
+import { formatNumber, neverAsZero, numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { RateAnswer, type RateAnswerWords } from "./rate-answer";
+import { RateDates } from "./rate-dates";
+import { periodOf } from "./rate-days";
+import { INSET } from "./rate-figures";
 import { RateGround, RateMark, RateMarks } from "./rate-marks";
 import {
-  type Course,
+  countingFrom,
   courseOf,
-  dateLevels,
   directionOf,
+  openFrom,
   placesOf,
   type RateStretch,
   type Read,
   says,
 } from "./rate-reading";
 import { rateShape } from "./rate-shape";
+import { RateTable, type RateTableWords } from "./rate-table";
 
 export type { RateStretch };
 
 /** The words a `RateChart` says on its own (`words`). */
-export type RateChartWords = RateAnswerWords & {
-  alone: string;
-  chart: string;
-  hint: string;
-  period: string;
-  share: string;
-  counted: string;
-  compared: string;
-  markers: string;
-};
+export type RateChartWords = RateAnswerWords &
+  RateTableWords & {
+    alone: string;
+    chart: string;
+    hint: string;
+  };
 
 /** A stretch the pointer, a finger or the keys are on (`onActiveChange`), or chose (`onPointClick`). */
 export type RateChartActive = {
@@ -203,12 +194,6 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   words?: Partial<RateChartWords>;
 };
 
-/** Up to this many stretches each are named by their first day; more have a time axis. */
-const NAMED = 14;
-
-/** The room over and under the line, in px: a figure stands past the furthest mark of either side. */
-const INSET = { top: 24, bottom: 28 };
-
 /**
  * Did a rate really change, or is that chance? The share of orders among visits, of cancellations
  * among bookings, of failures among calls, stretch by stretch: a line against its usual share, on
@@ -257,22 +242,28 @@ export function RateChart({
 }: RateChartProps) {
   const { messages, tag: provided } = useLocale();
   const tag = locale ?? provided;
-  const words: RateChartWords = {
-    ...messages.charts.rate,
-    chart: messages.charts.chart,
-    hint: messages.charts.hintValues,
-    markers: messages.charts.markers,
-    ...wordsProp,
-  };
+  const words = useMemo(
+    (): RateChartWords => ({
+      ...messages.charts.rate,
+      chart: messages.charts.chart,
+      hint: messages.charts.hintValues,
+      markers: messages.charts.markers,
+      ...wordsProp,
+    }),
+    [messages, wordsProp],
+  );
   const live = useLive();
   const zone = useZone(timeZone);
   const masked = useMasked(maskedProp);
   const [said, setSaid] = useSaid(masked);
 
-  const course = useMemo(
-    () => courseOf(data, { usual, confidence, incomplete, interval, zone }),
-    [data, usual, confidence, incomplete, interval, zone],
+  const read = useMemo(
+    () => courseOf(data, { usual, confidence, interval, zone }),
+    [data, usual, confidence, interval, zone],
   );
+  // By its number: `incomplete` is often written in place, another object on every render.
+  const open = openFrom(read, incomplete);
+  const course = useMemo(() => countingFrom(read, open), [read, open]);
   const { stretches, clock } = course;
   const digits = course.usual !== null && course.usual < 0.01 ? 2 : 1;
   const format = useMemo(
@@ -286,11 +277,14 @@ export function RateChart({
   );
   const write = useCallback(
     (share: number) =>
-      chartFormat(
-        tag,
-        // None at all is no rounded little: „0 %“.
-        share === 0 && !formatProp ? { ...format, minimumFractionDigits: 0 } : format,
-      ).value(share),
+      neverAsZero(
+        share,
+        numberFormatter(
+          tag,
+          // None at all is no rounded little: „0 %“.
+          share === 0 && !formatProp ? { ...format, minimumFractionDigits: 0 } : format,
+        ),
+      ),
     [tag, format, formatProp],
   );
   const unit = useMemo(() => (masked ? maskUnit(tag, format) : undefined), [masked, tag, format]);
@@ -300,7 +294,13 @@ export function RateChart({
     () => placesOf(keyMarkers(markers, hiddenValue), course),
     [markers, hiddenValue, course],
   );
-  const marked = places.flags.length + places.spans.length > 0;
+  const dated = useMemo(
+    () => [
+      ...places.flags.map(({ index }) => index),
+      ...stretches.flatMap(({ index, open }) => (open ? [index] : [])),
+    ],
+    [places, stretches],
+  );
   const look = places.flags.length > 0 ? (marksLook(markers, marks) ?? "chips") : undefined;
   const strip = useMemo(
     () =>
@@ -311,21 +311,10 @@ export function RateChart({
   );
 
   const known = stretches.some(({ whole }) => whole !== null);
-  const compared = course.usual !== null && known;
   const withYear = stretches.length > 0 && crossesYear(course.start, course.end - 1, clock.zone);
-  const periodOf = ({ start, last }: Read, year = withYear) => {
-    if (last === null)
-      return pointLabel(start, clock.interval, { locale: tag, withYear: year, zone: clock.zone });
-    return dateFormatter(tag, {
-      day: "numeric",
-      month: "short",
-      ...(year && { year: "numeric" }),
-      ...(clock.interval === "hour" && { hour: "2-digit", minute: "2-digit" }),
-      timeZone: clock.zone,
-    }).formatRange(start, last);
-  };
-  const momentAt = (index: number) => periodOf(stretches[index]!);
-  const titleOf = (one: Read) => (one.open ? `${periodOf(one)}, ${words.counting}` : periodOf(one));
+  const momentAt = (index: number) => periodOf(stretches[index]!, clock, { locale: tag, withYear });
+  const titleOf = ({ index, open }: Read) =>
+    open ? `${momentAt(index)}, ${words.counting}` : momentAt(index);
 
   // --- the stretch under the pointer ----------------------------------------------------------
 
@@ -340,14 +329,12 @@ export function RateChart({
   }, [active?.mark, activeIndex, places]);
 
   const count = (value: number) => formatNumber(value, { locale: tag });
-  const countedOf = ({ part, whole }: Read) =>
-    `${count(part!)} ${messages.charts.of} ${count(whole!)} ${of}`;
   const rowsOf = (one: Read): ReadoutRow[] => {
     const row = (key: string, value: string, label: string): ReadoutRow => ({
       key,
       mark: "none",
       color: "transparent",
-      value: masked ? messages.masked.hidden : value,
+      value: hiddenValue ?? value,
       masked: unit,
       label,
     });
@@ -357,7 +344,10 @@ export function RateChart({
         : [row("counted", count(one.part!), `${messages.charts.of} ${count(one.whole)} ${of}`)];
     if (!says(one))
       return [
-        { ...row("none", "", words[one.verdict]), masked: undefined, quiet: true },
+        {
+          ...{ key: "none", mark: "none", color: "transparent" },
+          ...{ value: "", label: words[one.verdict], quiet: true },
+        },
         ...counted,
       ];
     return [
@@ -370,7 +360,7 @@ export function RateChart({
     const { others } = messages.charts;
     if (mark && mark.length > 1)
       return listNotes(
-        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt),
+        notesByDay(strip ? daysOf(strip, mark) : mark, places, momentAt, strip?.dayOf),
         above !== undefined,
         others,
       );
@@ -378,7 +368,7 @@ export function RateChart({
     return {
       title: titleOf(one),
       rows: rowsOf(one),
-      ...listNotes(notesAt(index, places), false, others),
+      ...listNotes(notesAt(index, places, strip?.dayOf), false, others),
     };
   };
   const sentence = (one: Read) => {
@@ -400,7 +390,7 @@ export function RateChart({
   const finger = useRef<number | null>(null);
   const show = (
     index: number,
-    how: { touch?: boolean; keyboard?: boolean; mark?: readonly number[] } = {},
+    how: { touch?: boolean; keyboard?: boolean; mark?: readonly number[] },
   ) => {
     if (activeIndex !== index) onActiveChange?.(activeAt(index));
     reach();
@@ -516,6 +506,7 @@ export function RateChart({
 
   const one = active ? stretches[active.index]! : null;
   const direction = one && directionOf(one);
+  const tone = direction ? usualPaint(direction, better, colors).ink : undefined;
   const x = one?.x ?? 0;
   const from = lit.length > 1 ? xs[lit[0]!]! : x;
   const to = lit.length > 1 ? xs[lit.at(-1)!]! : x;
@@ -531,7 +522,7 @@ export function RateChart({
         };
   const drawn = height - INSET.top - INSET.bottom;
   const shape = useMemo(() => rateShape(course, drawn), [course, drawn]);
-  const up = (share: number) => (INSET.bottom + shareIn(share, course.domain) * drawn) / height;
+  const up = (share: number) => shareIn(share, course.domain);
   const only = stretches.find(({ share }) => share !== null);
 
   return (
@@ -552,7 +543,7 @@ export function RateChart({
         <p className="flex h-(--chart-height) items-center justify-center px-6 text-center text-sm text-fg-muted">
           {empty === undefined ? messages.charts.empty : empty}
         </p>
-      ) : !compared ? (
+      ) : course.usual === null ? (
         <p className="flex flex-col gap-1 text-sm text-fg-muted">
           <span className="text-2xl leading-none font-medium text-fg tabular-nums">
             {masked ? (
@@ -609,7 +600,6 @@ export function RateChart({
                 <RateGround
                   course={course}
                   shape={shape}
-                  inset={INSET}
                   better={better}
                   colors={colors}
                   drawIn={drawIn}
@@ -638,6 +628,7 @@ export function RateChart({
                     places={places}
                     xs={xs}
                     lit={lit}
+                    at={activeIndex}
                     ink="var(--lf-text)"
                     side="under"
                     holds
@@ -649,8 +640,6 @@ export function RateChart({
                 <RateMarks
                   course={course}
                   shape={shape}
-                  height={drawn}
-                  inset={INSET}
                   better={better}
                   colors={colors}
                   write={write}
@@ -665,26 +654,26 @@ export function RateChart({
                     data-shown={active.shown || undefined}
                     className={cn(lane, pointerFade)}
                   >
-                    {(one.open || one.verdict === "few") && (
-                      // Its own ring, a little larger, where a measured one has the dot.
-                      <RateMark
-                        key={one.index}
+                    <div className="absolute inset-x-0" style={INSET}>
+                      {(one.verdict === "few" || (one.open && says(one))) && (
+                        // Its own ring, a little larger, where a measured one has the dot.
+                        <RateMark
+                          key={one.index}
+                          x={x}
+                          at={up(says(one) ? one.share! : course.usual)}
+                          kind={one.verdict === "few" ? "few" : "open"}
+                          tone={tone}
+                          read
+                        />
+                      )}
+                      <PointerDot
                         x={x}
-                        at={up(says(one) ? one.share! : course.usual!)}
-                        kind={one.open ? "open" : "few"}
-                        tone={direction ? usualPaint(direction, better, colors).ink : undefined}
-                        read
+                        // One still being counted keeps its ring: a disc says measured.
+                        up={says(one) && !one.open ? up(one.share!) : null}
+                        color={tone ?? "var(--lf-text)"}
+                        forced="text"
                       />
-                    )}
-                    <PointerDot
-                      x={x}
-                      // One still being counted keeps its ring: a disc says measured.
-                      up={says(one) && !one.open ? up(one.share!) : null}
-                      color={
-                        direction ? usualPaint(direction, better, colors).ink : "var(--lf-text)"
-                      }
-                      forced="text"
-                    />
+                    </div>
                   </div>
                 )}
                 <ChartSheet
@@ -697,17 +686,13 @@ export function RateChart({
                 />
               </div>
               {strip && <MarkStripRoom strip={strip} />}
-              <RateDates
-                course={course}
-                first={[
-                  ...places.flags.map(({ index }) => index),
-                  ...stretches.flatMap(({ index, open }) => (open ? [index] : [])),
-                ]}
-                tag={tag}
-              />
+              <RateDates course={course} first={dated} locale={tag} />
             </div>
             {strip && (
-              <MarkNamesList strip={strip} label={words.markers} onMarkerClick={onMarkerClick} />
+              // It stands in the second column of a chart, whose first is its axis': none here.
+              <div className="grid grid-cols-[0_minmax(0,1fr)]">
+                <MarkNamesList strip={strip} label={words.markers} onMarkerClick={onMarkerClick} />
+              </div>
             )}
           </div>
           <MarkList
@@ -726,122 +711,23 @@ export function RateChart({
             }}
             onMarkerClick={onMarkerClick}
           />
-          {/* Hidden by a box around it: Safari draws a table's caption outside a hidden table. */}
-          <div className="sr-only">
-            <table ref={table}>
-              <caption>{label}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{words.period}</th>
-                  <th scope="col">{words.share}</th>
-                  <th scope="col">{words.compared}</th>
-                  <th scope="col">{words.counted}</th>
-                  {marked && <th scope="col">{words.markers}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {stretches.map((one) => (
-                  <tr key={one.index}>
-                    <th scope="row">
-                      {periodOf(one, true)}
-                      {one.open && `, ${words.counting}`}
-                    </th>
-                    <td>
-                      {one.share === null
-                        ? "–"
-                        : masked
-                          ? messages.masked.hidden
-                          : write(one.share)}
-                    </td>
-                    <td>{words[one.verdict]}</td>
-                    <td>
-                      {one.whole === null ? "–" : masked ? messages.masked.hidden : countedOf(one)}
-                    </td>
-                    {marked && (
-                      <MarkerCell markers={places.at(one.index)} onMarkerClick={onMarkerClick} />
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <RateTable
+            ref={table}
+            course={course}
+            places={places}
+            label={label}
+            of={of}
+            words={words}
+            write={write}
+            hidden={hiddenValue}
+            locale={tag}
+            onMarkerClick={onMarkerClick}
+          />
           <p aria-live="polite" className="sr-only">
             {said}
           </p>
         </>
       )}
     </figure>
-  );
-}
-
-/** When: the first day of each stretch under its mark, or a time axis where there are many. */
-function RateDates({
-  course: { stretches, start, end, clock },
-  first,
-  tag,
-}: {
-  course: Course;
-  /** The stretches whose days are written before any other: something happened there, or still runs. */
-  first: readonly number[];
-  tag: string;
-}) {
-  const { interval, zone } = clock;
-  const yearOf = (time: number) =>
-    dateFormatter(tag, { year: "numeric", timeZone: zone }).format(time);
-  const levels = dateLevels(stretches.length, first);
-  const labels =
-    stretches.length > NAMED
-      ? timeTicks(start, end, { interval, zone }).map((tick) => ({
-          key: tick.time,
-          x: (tick.time - start) / (end - start),
-          level: tick.level,
-          smallest: true,
-          text: tickLabel(tick, tag, zone),
-        }))
-      : stretches.map(({ index, start: time, x }) => {
-          const before = stretches[index - 1];
-          const turn = before !== undefined && yearOf(before.start) !== yearOf(time);
-          // One that begins within its month begins on a day.
-          const whole = interval !== "week" && time === unitStart(time, interval, zone);
-          const unit = whole ? interval : "day";
-          return {
-            key: index,
-            x,
-            // `chart-ticks` has two widths, and the smallest phones are one more.
-            level: Math.max(0, levels[index]! - 1),
-            smallest: levels[index] === 0,
-            text:
-              turn && unit === "day"
-                ? // „5. Jan. 26“: a stretch begins on no New Year's Day, so the day stays.
-                  dateFormatter(tag, {
-                    day: "numeric",
-                    month: "short",
-                    year: "2-digit",
-                    timeZone: zone,
-                  }).format(time)
-                : tickLabel({ time, level: 0, unit, turn }, tag, zone),
-          };
-        });
-  return (
-    <div
-      aria-hidden
-      className="chart-ticks relative mt-3 h-3 text-xs leading-none text-fg-muted tabular-nums"
-    >
-      {labels.map(({ key, x, level, smallest, text }) => (
-        <span
-          key={key}
-          data-level={level}
-          className={cn(
-            "absolute top-0 left-0 whitespace-nowrap",
-            !smallest && "@max-[19rem]:hidden",
-          )}
-          style={{
-            translate: `clamp(0px, calc(${(x * 100).toFixed(3)}cqw - 50%), calc(100cqw - 100%)) 0`,
-          }}
-        >
-          {text}
-        </span>
-      ))}
-    </div>
   );
 }

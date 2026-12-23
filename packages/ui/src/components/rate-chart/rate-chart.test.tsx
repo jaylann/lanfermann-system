@@ -170,6 +170,11 @@ describe("how a rate is drawn", () => {
     expect(answer(draw({ confidence: 0.9 }))[1]).toBe("3 klar niedriger");
   });
 
+  it("never writes a little as none", () => {
+    const html = draw({ data: [{ from: "2026-01-01", part: 1, whole: 4_000 }, ...shop] });
+    expect(rows(html)[1]![1]).toBe("&lt; 0,1 %");
+  });
+
   it("writes a share in the caller's format", () => {
     const html = draw({ format: { style: "percent", maximumFractionDigits: 0 } });
     expect(answer(html).at(-1)).toBe("8 % üblich");

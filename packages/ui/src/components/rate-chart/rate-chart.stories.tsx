@@ -255,12 +255,7 @@ export const Pointer: Story = {
         await expect(within(list).getAllByRole("listitem")).toHaveLength(2);
         await expect(list).toHaveTextContent(/^8\. Juni – 5\. Juli · 5,6 %/);
         await expect(onPointClick).not.toHaveBeenCalled();
-        // Only the share under the light goes: it stands in the list.
-        await waitFor(() =>
-          expect(figures().map((one) => one.matches(".opacity-0"))).toEqual(
-            figures().map((one) => one.textContent.startsWith("5,6")),
-          ),
-        );
+        await expect(figures().every((one) => one.matches(".opacity-0"))).toBe(true);
         await userEvent.click(canvasElement);
         await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(null));
       },

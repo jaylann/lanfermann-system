@@ -1,7 +1,6 @@
 /**
  * What a `RateChart` reads from the counts it is handed: where each stretch stands across the plot,
- * its share, the room chance gives it around the usual, and what follows from the two. And where
- * the figures of the clearest ones find room in the plot.
+ * its share, the room chance gives it around the usual, and what follows from the two.
  *
  * Pure and server-safe.
  */
@@ -11,11 +10,12 @@ import {
   type Counted,
   type Room,
   roomOf,
+  sideOf,
   usualOf,
   type Verdict,
   verdictOf,
 } from "@/internal/chart/chance";
-import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
+import { type ChartIncomplete, lastIncomplete } from "@/internal/chart/incomplete";
 import {
   type ChartMarker,
   type MarkerPlaces,
@@ -23,6 +23,7 @@ import {
   stretchEnd,
   stretchEnds,
 } from "@/internal/chart/markers";
+import { extent, known as isKnown, share as shareIn } from "@/internal/chart/scale";
 import {
   type ChartClock,
   chartClock,
@@ -124,18 +125,13 @@ function evened(stretches: readonly Read[]): Read[] {
     if (near.length === 0) return one;
     const even = (side: keyof Room) =>
       near.reduce((sum, other) => sum + other[side], 0) / near.length;
-    const [low, high] = [even("low"), even("high")];
-    const lies = share < low ? "below" : share > high ? "above" : "within";
-    return lies === verdict ? { ...one, room: { low, high } } : one;
+    const drawn = { low: even("low"), high: even("high") };
+    return sideOf(share, drawn) === verdict ? { ...one, room: drawn } : one;
   });
 }
 
 /** A count as it can be reckoned with: anything that is no number is not known. */
-const counted = (count: number | null | undefined) =>
-  typeof count === "number" && Number.isFinite(count) ? count : null;
-
-/** More than the hour a day is shorter or longer by when the clocks change, in ms. */
-const CHANGE = 2 * 3_600_000;
+const counted = (count: number | null | undefined) => (isKnown(count) ? count : null);
 
 /** Whether a number is a share at all. */
 const isShare = (value: number | undefined): value is number =>
@@ -146,16 +142,9 @@ export function courseOf(
   {
     usual: given,
     confidence,
-    incomplete,
     interval,
     zone,
-  }: {
-    usual?: number;
-    confidence?: Confidence;
-    incomplete?: ChartIncomplete;
-    interval?: TimeInterval;
-    zone?: string;
-  } = {},
+  }: { usual?: number; confidence?: Confidence; interval?: TimeInterval; zone?: string },
 ): Course {
   const values = data.map(({ from }) => from);
   const inferred = chartClock(values, { interval, zone });
@@ -174,22 +163,17 @@ export function courseOf(
   const spans = points.map(({ index }, place) => {
     const start = starts[place]!;
     const { to } = data[index]!;
-    const until = to === undefined ? Number.NaN : clock.read(to);
-    const named = until >= start ? until : null;
+    const lastDay = to === undefined ? Number.NaN : clock.read(to);
+    const says = lastDay >= start;
     // A month counted from the 12th on reaches as far into the next one.
     const into = start - unitStart(start, clock.interval, clock.zone);
-    const over =
-      named !== null
-        ? stretchEnd(named, unit, 1, clock.zone)
-        : into > 0
-          ? unitStart(endOf(place) + into + CHANGE, unit, clock.zone)
-          : endOf(place);
+    const over = says ? stretchEnd(lastDay, unit, 1, clock.zone) : endOf(place) + into;
     // Two that overlap meet where the later one begins.
     const end = Math.min(over, starts[place + 1] ?? over);
-    return { start, last: named ?? (into > 0 ? unitStart(end - 1, unit, clock.zone) : null), end };
+    const last = says ? lastDay : into > 0 ? unitStart(end - 1, unit, clock.zone) : null;
+    return { start, last, end };
   });
   const [start, end] = [spans[0]?.start ?? 0, spans.at(-1)?.end ?? 0];
-  const across = (time: number) => (end > start ? (time - start) / (end - start) : 0);
 
   const known = points.map(({ index }): Counted => {
     const [part, whole] = [counted(data[index]!.part), counted(data[index]!.whole)];
@@ -198,13 +182,12 @@ export function courseOf(
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null).length > 1;
   const usual = isShare(given) ? given : compared ? usualOf(known) : null;
-  const counting = firstIncomplete(incomplete, times, clock) ?? Infinity;
 
   const read = known.map((one, index): Read => {
     const span = spans[index]!;
     const before = spans[index - 1];
     const verdict = usual === null ? "few" : verdictOf(one, usual, confidence);
-    const [left, right] = [across(span.start), across(span.end)];
+    const [left, right] = [shareIn(span.start, [start, end]), shareIn(span.end, [start, end])];
     return {
       ...one,
       index,
@@ -221,7 +204,7 @@ export function courseOf(
           ? null
           : roomOf(usual, one.whole, confidence),
       verdict,
-      open: index >= counting,
+      open: false,
       // Half a stretch without a word is a hole as one that is not known.
       goesOn: before !== undefined && span.start - before.end < (before.end - before.start) / 2,
     };
@@ -230,14 +213,10 @@ export function courseOf(
   const stretches = read.length > MANY ? evened(read) : read;
 
   // The scale holds every value and every room: one that is cut off would end where it doesn't.
-  const heights = [
-    ...(usual === null ? [] : [usual]),
-    ...stretches.flatMap(({ share, verdict, room }) => [
-      ...(share !== null && verdict !== "few" ? [share] : []),
-      ...(room ? [room.low, room.high] : []),
-    ]),
-  ];
-  const [low, high] = [Math.min(...heights), Math.max(...heights)];
+  const [low, high] = extent([
+    usual,
+    ...stretches.flatMap((one) => (says(one) ? [one.share, one.room?.low, one.room?.high] : [])),
+  ]) ?? [0, 0];
   return {
     stretches,
     times,
@@ -251,6 +230,29 @@ export function courseOf(
 }
 
 /**
+ * The first stretch that is still being counted (`incomplete`), Infinity where none is: of a moment
+ * the one it lies in, by where that really ends, or the next one after a hole.
+ */
+export function openFrom({ stretches, clock }: Course, incomplete?: ChartIncomplete): number {
+  if (typeof incomplete !== "object" || "last" in incomplete)
+    return lastIncomplete(incomplete, stretches.length) ?? Infinity;
+  const from = clock.read(incomplete.from);
+  const first = stretches.findIndex(({ end }) => end > from);
+  return first === -1 ? Infinity : first;
+}
+
+/** A course whose stretches from `first` on are still being counted. */
+export const countingFrom = (course: Course, first: number): Course =>
+  first < course.stretches.length
+    ? {
+        ...course,
+        stretches: course.stretches.map((one) =>
+          one.index < first ? one : { ...one, open: true },
+        ),
+      }
+    : course;
+
+/**
  * Which stretch each marker belongs to: the one that holds its day, also where they are not equally
  * long; one in a hole between two belongs to the nearer. One outside of the course is left out.
  */
@@ -258,16 +260,15 @@ export function placesOf<M extends ChartMarker>(
   markers: readonly M[],
   { stretches, times, clock, start, end }: Course,
 ): MarkerPlaces<M> {
-  /** Each moment as the start of the stretch that holds it: `placeMarkers` then counts no units. */
+  /** Each moment as the start of the stretch it belongs to: `placeMarkers` then counts no units. */
   const holder = (time: number) => {
     if (time < start) return -Number.MAX_VALUE;
     if (time >= end) return Number.MAX_VALUE;
-    return (
-      stretches.find((one, index) => {
-        const next = stretches[index + 1];
-        return time >= one.start && time < one.end && !(next && time >= next.start);
-      })?.start ?? time
-    );
+    const next = stretches.findIndex((one) => time < one.end);
+    const [before, one] = [stretches[next - 1], stretches[next]];
+    // A moment that cannot be read belongs nowhere.
+    if (!one) return time;
+    return before && one.start - time > time - before.end ? before.start : one.start;
   };
   return placeMarkers(markers, times, { ...clock, read: (value) => holder(clock.read(value)) });
 }
@@ -288,128 +289,4 @@ export function runsOf(list: readonly Read[]): Read[][] {
     else runs.push([one]);
   }
   return runs;
-}
-
-/** The room a figure takes across, and how far it stands from its mark, in px. */
-export const FIGURE = 44;
-export const OUT = 10;
-/** Two figures no further apart than this in height stand beside one another, in px. */
-const LEVEL = 20;
-
-/** The widths of the plot a figure can wait for, in px; `RateMarks` has a class for each. */
-export const FIGURE_TIERS = [0, 288, 448, 640, 832] as const;
-/** The narrowest plot there is, about: a small phone's. */
-const NARROWEST = 240;
-
-/** A figure written into the plot. */
-export type Figured = {
-  one: Read;
-  side: "above" | "below";
-  /** The width from which on it shows, a place in `FIGURE_TIERS`. */
-  tier: number;
-  /** How far it may reach before and after its mark, as shares of the width. */
-  free: readonly [before: number, after: number];
-};
-
-/** How far a figure stands aside from the middle of its mark in a plot `width` px wide, in px. */
-export const asideOf = ([before, after]: Figured["free"], width: number): number =>
-  Math.min(Math.max(0, FIGURE / 2 - before * width), after * width - FIGURE / 2);
-
-/**
- * The figures written into the plot: of every run beyond chance the one furthest out, where neither
- * the line nor the ground of chance nor another figure is in its way. It stands aside where only one
- * of its sides is free. One that needs a wider plot shows from there on, one that never has room
- * does not: the readout says it.
- *
- * `up` places a share in the plot (0 at its foot, 1 at its head), which is `height` px high.
- */
-export function figuresOf(
-  stretches: readonly Read[],
-  up: (share: number) => number,
-  height: number,
-): Figured[] {
-  const placed: Figured[] = [];
-  for (const side of ["above", "below"] as const) {
-    const way = side === "above" ? 1 : -1;
-    const out = (one: Read) => way * up(one.share!);
-    /** How far out chance reaches at a stretch, on this side. */
-    const edge = ({ room }: Read) =>
-      room ? way * up(side === "above" ? room.high : room.low) : null;
-    /** How far it is from a mark to what is in the way of its figure, on either side of it. */
-    const freeOf = (one: Read): Figured["free"] => {
-      const free: [number, number] = [one.x, 1 - one.x];
-      const keep = (x: number) => {
-        const after = x > one.x ? 1 : 0;
-        free[after] = Math.min(free[after], Math.abs(x - one.x));
-      };
-      for (const other of stretches) {
-        if (other === one || !says(other) || out(other) <= out(one)) continue;
-        // The line climbs past this height only after the stretch before the higher one.
-        const step = other.index < one.index ? 1 : -1;
-        const before = stretches[other.index + step]!;
-        if (before === one) free[step === 1 ? 0 : 1] = 0;
-        else keep(before.x);
-      }
-      // Nor does it lie on the ground, which may reach further out beside it.
-      const past = out(one) + OUT / height;
-      for (const step of [-1, 1]) {
-        for (let next = one.index + step; stretches[next]; next += step) {
-          const [from, to] = [edge(stretches[next - step]!), edge(stretches[next]!)];
-          if (to === null || to <= past) continue;
-          const [a, b] = [stretches[next - step]!.x, stretches[next]!.x];
-          keep(a + (from === null ? 0.5 : (past - from) / (to - from)) * (b - a));
-          break;
-        }
-      }
-      return free;
-    };
-    const own: Figured[] = [];
-    const peaks = runsOf(stretches.filter(({ verdict }) => verdict === side))
-      .map((run) => run.reduce((far, one) => (out(one) > out(far) ? one : far)))
-      .sort((a, b) => out(b) - out(a));
-    for (const one of peaks) {
-      const free = freeOf(one);
-      const has = (from: number, tier: number) => {
-        const width = Math.max(from, NARROWEST);
-        return (
-          (free[0] + free[1]) * width >= FIGURE &&
-          own.every(
-            (other) =>
-              other.tier > tier ||
-              Math.abs(out(other.one) - out(one)) * height > LEVEL ||
-              Math.abs(
-                (other.one.x - one.x) * width + asideOf(other.free, width) - asideOf(free, width),
-              ) >= FIGURE,
-          )
-        );
-      };
-      const tier = FIGURE_TIERS.findLastIndex((width, index) => !has(width, index)) + 1;
-      if (tier < FIGURE_TIERS.length) own.push({ one, side, tier, free });
-    }
-    placed.push(...own);
-  }
-  return placed;
-}
-
-/**
- * Which first days are written under the plot from which width on: 0 at every width, 1 on a phone,
- * 2 on a narrow card, 3 where there is room for all. The stretches of `first` come first, in their
- * order: what happened in one, or the day beside it would be read as its chip's. The rest stand at
- * an even step.
- */
-export function dateLevels(count: number, first: readonly number[] = []): number[] {
-  const all = Array.from({ length: count }, (_, index) => index);
-  // At most seven on a narrow card, four or five of those on a phone and three on the smallest.
-  const medium = Math.ceil(count / 7);
-  const phone = Math.ceil(count / 4 / medium) * medium;
-  const levels = all.map(() => 3);
-  const fill = (level: number, apart: number, step: number) => {
-    for (const index of [...first, ...all.filter((one) => one % step === 0)])
-      if (all.every((other) => levels[other]! > level || Math.abs(other - index) >= apart))
-        levels[index] = Math.min(levels[index]!, level);
-  };
-  fill(0, count > 4 ? Math.ceil(count / 3.4) : 1, phone);
-  fill(1, Math.ceil(count / 4.5), phone);
-  fill(2, medium, medium);
-  return levels;
 }

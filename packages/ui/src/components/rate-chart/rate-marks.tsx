@@ -16,16 +16,8 @@ import {
 import { dotted } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
-import {
-  type Course,
-  directionOf,
-  FIGURE,
-  type FIGURE_TIERS,
-  figuresOf,
-  MANY,
-  OUT,
-  says,
-} from "./rate-reading";
+import { FIGURE, type Figured, INSET, OUT } from "./rate-figures";
+import { type Course, directionOf, MANY, says } from "./rate-reading";
 import { RateRing } from "./rate-ring";
 import type { RateShape } from "./rate-shape";
 
@@ -51,33 +43,33 @@ const [QUIET, CLEAR] = [1.5, 2.25];
 /**
  * The dots of what is still being counted. They are drawn from the plot's end back (`usualShape`),
  * where the last ring stands `tail` before it: counted from there, they lie the same on either side
- * of it, whatever the width of the plot. A quiet row has the middle of a gap at the ring's middle, a
- * heavier one that of a dot, so that each has a gap at the ring's edges (`RING`).
+ * of it, whatever the width of the plot. What lies at the ring's middle, the middle of a `gap` or of
+ * a `dot`, is chosen for a gap at the ring's edges.
  */
-const dots = (width: number, tail: number) => ({
+const dots = (width: number, middle: "gap" | "dot", tail: number) => ({
   strokeLinecap: "round" as const,
   strokeDasharray: dotted(width),
   style: {
-    strokeDashoffset: `calc(${cqw(-tail)} - ${width === QUIET ? 1.25 * width : -width / 4}px)`,
+    // A pattern begins with its dash, which is half as long as the line is wide (`dotted`).
+    strokeDashoffset: `calc(${cqw(-tail)} - ${middle === "gap" ? 1.25 * width : -width / 4}px)`,
   },
 });
 
-/** The class that lets a figure in from each of `FIGURE_TIERS` on. */
+/** The class that lets a figure in from each of `FIGURE_WIDTHS` on. */
 const TIERS = {
   0: "",
   288: "hidden @min-[288px]:block",
   448: "hidden @min-[448px]:block",
   640: "hidden @min-[640px]:block",
   832: "hidden @min-[832px]:block",
-} satisfies Record<(typeof FIGURE_TIERS)[number], string>;
-const tierClasses = Object.values(TIERS);
+} satisfies Record<Figured["from"], string>;
 
 /** A mark at its value: a disc as measured, a ring where it says nothing or nothing final yet. */
 export function RateMark({
   x,
   at,
   tone,
-  kind = "solid",
+  kind,
   small = false,
   read = false,
 }: {
@@ -85,7 +77,7 @@ export function RateMark({
   at: number;
   /** A CSS colour. */
   tone?: string;
-  kind?: "solid" | "open" | "few";
+  kind: "solid" | "open" | "few";
   small?: boolean;
   /** The pointer or the keys are on it: a ring is a little larger then, as a disc is. */
   read?: boolean;
@@ -118,8 +110,6 @@ export function RateMark({
 type Placed = {
   course: Course;
   shape: RateShape;
-  /** The room over and under the drawing, for the figures, in px. */
-  inset: { top: number; bottom: number };
   better: UsualBetter;
   colors: UsualColors;
   /** Whether the course draws itself in where the chart first shows. */
@@ -135,7 +125,6 @@ type Placed = {
 export const RateGround = memo(function RateGround({
   course: { stretches, usual, domain },
   shape: { grounds, clear },
-  inset,
   better,
   colors,
   drawIn,
@@ -143,7 +132,7 @@ export const RateGround = memo(function RateGround({
   if (usual === null) return null;
   return (
     <div aria-hidden className="absolute inset-0">
-      <div className="absolute inset-x-0" style={inset}>
+      <div className="absolute inset-x-0" style={INSET}>
         <svg {...view} className={box}>
           {grounds.map((d, index) => (
             <path
@@ -163,7 +152,7 @@ export const RateGround = memo(function RateGround({
       {/* Among many they are splinters, and the dots tell it. */}
       {stretches.length <= MANY && (
         <div className={cn("absolute inset-0", drawIn && "chart-draw")}>
-          <div className="absolute inset-x-0" style={inset}>
+          <div className="absolute inset-x-0" style={INSET}>
             <svg {...view} className={box}>
               {clear.map(({ area, direction }, index) => (
                 <path
@@ -181,9 +170,7 @@ export const RateGround = memo(function RateGround({
   );
 });
 
-export type RateMarksProps = Placed & {
-  /** How high the drawing is, in px: from the lowest to the highest share. */
-  height: number;
+type RateMarksProps = Placed & {
   /** How a share is written. */
   write: (share: number) => string;
   /** The figures are hidden: glyphs with this unit stand in their place. */
@@ -198,9 +185,7 @@ export type RateMarksProps = Placed & {
  */
 export const RateMarks = memo(function RateMarks({
   course: { stretches, usual, domain },
-  shape: { lines, clear, quiet },
-  height,
-  inset,
+  shape: { lines, clear, quiet, figures },
   better,
   colors,
   write,
@@ -217,7 +202,7 @@ export const RateMarks = memo(function RateMarks({
   return (
     // As high as the plot: the figures over the highest mark are drawn in with it.
     <div aria-hidden className={cn("absolute inset-0", drawIn && "chart-draw")}>
-      <div className="absolute inset-x-0" style={inset}>
+      <div className="absolute inset-x-0" style={INSET}>
         {/* Cut at both ends of the plot: the round dots of what still runs would stand out past it. */}
         <svg {...view} className={cn(box, "[clip-path:inset(-100px_0)]")}>
           {quiet && (
@@ -244,7 +229,7 @@ export const RateMarks = memo(function RateMarks({
                   {/* Safari clips to the box of what is drawn as well, which would cut the dots of a
                       level line in half: unseen, this one is higher than any. */}
                   {quiet && <path d={`M0,${-SIZE}V${2 * SIZE}`} stroke="transparent" />}
-                  <path {...stroke} d={quietOpen} {...dots(QUIET, tail)} />
+                  <path {...stroke} d={quietOpen} {...dots(QUIET, "gap", tail)} />
                 </g>
               </g>
             ))}
@@ -258,7 +243,7 @@ export const RateMarks = memo(function RateMarks({
               strokeWidth={CLEAR}
             >
               <path {...stroke} d={line} />
-              <path {...stroke} d={open} {...dots(CLEAR, tail)} />
+              <path {...stroke} d={open} {...dots(CLEAR, "dot", tail)} />
             </g>
           ))}
         </svg>
@@ -278,13 +263,13 @@ export const RateMarks = memo(function RateMarks({
             />
           );
         })}
-        {figuresOf(stretches, up, height).map(({ one, side, tier, free: [before, after] }) => (
+        {figures.map(({ one, side, from, free: [before, after] }) => (
           <span
             key={one.index}
             data-slot="rate-chart-figure"
             className={cn(
               "absolute left-0 text-xs leading-none font-medium whitespace-nowrap text-fg tabular-nums",
-              tierClasses[tier],
+              TIERS[from],
               // The readout lies over them, and its hairline would run through one.
               "transition-opacity",
               hushed ? "opacity-0 spring-snap" : "spring-leave",

@@ -57,6 +57,10 @@ export function usualOf(counted: readonly Counted[]): number | null {
   return whole > 0 ? part / whole : null;
 }
 
+/** On which side of a room a share lies; one on its edge is in it. */
+export const sideOf = (share: number, { low, high }: Room) =>
+  share > high ? "above" : share < low ? "below" : "within";
+
 /** Whether a stretch differs from the usual by more than chance allows. */
 export function verdictOf(
   { part, whole }: Counted,
@@ -68,7 +72,5 @@ export function verdictOf(
   // Where the usual is none or all of them there is no rarer kind to wait for.
   const rarer = Math.min(usual, 1 - usual);
   if (rarer > 0 && whole * rarer < LEAST_EXPECTED) return "few";
-  const { low, high } = roomOf(usual, whole, confidence);
-  const share = part / whole;
-  return share > high ? "above" : share < low ? "below" : "within";
+  return sideOf(part / whole, roomOf(usual, whole, confidence));
 }
