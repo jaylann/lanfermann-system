@@ -155,6 +155,8 @@
     }
     & [data-slot="timeline-outcome"]:not(:has([data-slot="timeline-result"])) {
       display: inline-block;
+      /* Lower than the line it stands in, which it would else make higher by a share of a pixel. */
+      line-height: 1.25rem;
     }
   }
 }

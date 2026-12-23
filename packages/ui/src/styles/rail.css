@@ -30,17 +30,19 @@
   &::before {
     content: "";
     position: absolute;
-    top: calc(
+    --rail-top: calc(
       var(--rail-inset, 0px) + (var(--rail-line, 1.75rem) + var(--rail-mark, 0.5rem)) / 2 +
         var(--rail-clear, 0.3125rem)
     );
-    bottom: var(
+    --rail-bottom: var(
       --rail-foot,
       calc(
         var(--rail-clear, 0.3125rem) - var(--rail-gap, 0px) - var(--rail-next-inset, 0px) -
           (var(--rail-line, 1.75rem) - var(--rail-next, var(--rail-mark, 0.5rem))) / 2
       )
     );
+    top: var(--rail-top);
+    bottom: var(--rail-bottom);
     left: calc(var(--rail-start, 0px) + (var(--rail-lead, 1rem) - 1px) / 2);
     width: 1px;
     background-color: var(--lf-hairline);
@@ -61,14 +63,23 @@
 
 /*
  * Dots 1.5px wide and 2.25px long every 4.5px, two to a tile so that its edges are whole pixels. A
- * mask, so that they take a colour as the line does, the system's in forced colours too.
+ * mask, so that they take a colour as the line does, the system's in forced colours too. As many as
+ * are whole, in the middle of the room between the two marks.
  */
 @utility rail-item-open {
   &::before {
+    --rail-room: calc(100% - var(--rail-top) - var(--rail-bottom));
+    top: calc(var(--rail-top) + round(down, mod(var(--rail-room), 4.5px) / 2, 1px));
+    height: round(down, var(--rail-room), 4.5px);
     width: 2px;
     margin-left: -0.5px;
     background-color: var(--lf-line);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='9'%3E%3Crect x='.25' y='1' width='1.5' height='2.25' rx='.75'/%3E%3Crect x='.25' y='5.5' width='1.5' height='2.25' rx='.75'/%3E%3C/svg%3E")
       top left / 2px 9px repeat-y;
+  }
+  @media (forced-colors: active) {
+    &::before {
+      background-color: CanvasText;
+    }
   }
 }

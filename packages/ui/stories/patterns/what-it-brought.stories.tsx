@@ -203,7 +203,7 @@ export const TwoYears: Story = {
 
 /** On a phone the day stands over the name, and why there is no figure under it. */
 export const Phone: Story = {
-  parameters: { visual: { viewport: { width: 390, height: 1500 } } },
+  parameters: { visual: { viewport: { width: 390, height: 1660 } } },
   render: Default.render,
 };
 

@@ -181,8 +181,8 @@ function ResultCurve({
         className="min-w-0"
         style={{ width: percent(share) }}
       />
-      {share < 1 && level !== null && (
-        <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
+      <svg aria-hidden className="absolute inset-0 size-full overflow-visible">
+        {share < 1 && level !== null && (
           <line
             x1={percent(share)}
             x2="100%"
@@ -193,19 +193,25 @@ function ResultCurve({
             strokeDasharray={dotted(STROKE)}
             className={cn(usualInk, forcedStroke.quiet)}
           />
-        </svg>
-      )}
-      {day && (
-        <span
-          data-slot="timeline-day-mark"
-          className="absolute size-1.5 -translate-1/2 rounded-full border-[1.5px] border-line bg-(--surface-below)"
-          style={{
-            left: percent(day.x * share),
-            top: day.top,
-            borderColor: day.direction ? usualPaint(day.direction, better, colors).ink : undefined,
-          }}
-        />
-      )}
+        )}
+        {day && (
+          <circle
+            data-slot="timeline-day-mark"
+            cx={percent(day.x * share)}
+            cy={day.top}
+            r={2.5}
+            strokeWidth={STROKE}
+            className={cn(
+              "fill-(--surface-below) forced-colors:fill-[Canvas]",
+              usualInk,
+              forcedStroke.text,
+            )}
+            style={
+              day.direction ? { stroke: usualPaint(day.direction, better, colors).ink } : undefined
+            }
+          />
+        )}
+      </svg>
     </span>
   );
 }
