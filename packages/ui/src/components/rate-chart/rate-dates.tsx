@@ -11,11 +11,14 @@ import type { Course } from "./rate-reading";
 export const RateDates = memo(function RateDates({
   course,
   first,
+  marked,
   locale,
 }: {
   course: Course;
   /** The stretches whose days are written before any other: something happened there, or still runs. */
   first: readonly number[];
+  /** Marks stand over them, each on its own day. */
+  marked: boolean;
   locale: string;
 }) {
   const { stretches, start, end, clock } = course;
@@ -24,6 +27,7 @@ export const RateDates = memo(function RateDates({
       <TimeLabels
         ticks={timeTicks(start, end, clock)}
         {...{ start, end, locale, clock }}
+        centred={marked}
         className="mt-3"
       />
     );

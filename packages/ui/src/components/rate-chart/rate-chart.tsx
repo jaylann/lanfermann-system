@@ -712,7 +712,7 @@ export function RateChart({
                 />
               </div>
               {strip && <MarkStripRoom strip={strip} />}
-              <RateDates course={course} first={dated} locale={tag} />
+              <RateDates course={course} first={dated} marked={strip !== undefined} locale={tag} />
             </div>
             {strip && (
               // It stands in the second column of a chart, whose first is its axis': none here.
