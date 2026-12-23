@@ -202,8 +202,8 @@ const DAY = new Intl.DateTimeFormat("de-DE", {
 const SHORT = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", timeZone: "UTC" });
 const written = (day: string, format = DAY) => format.format(new Date(`${day}T00:00:00Z`));
 
-/** The most a sheet lists. */
-const SHOWN = 5;
+/** The most a sheet lists: beside its day, and over the chart, where a phone has less room. */
+const SHOWN = { beside: 5, above: 3 };
 
 /**
  * What a mark says, beside its day so the line stays in sight: the readout's sheet, on Ink. Where
@@ -238,8 +238,9 @@ function Said({
       ? { bottom: 8 }
       : { top: 8 };
   // The first few, in the days' order; the rest are counted.
+  const most = above ? SHOWN.above : SHOWN.beside;
   const listed = days.flatMap((day) => inOrder(day.items).map((item) => ({ day, item })));
-  const shownItems = listed.slice(0, SHOWN);
+  const shownItems = listed.slice(0, most);
   return (
     <div
       data-theme="ink"
@@ -272,8 +273,8 @@ function Said({
           </div>
         );
       })}
-      {listed.length > SHOWN && (
-        <p className="text-xs text-fg-muted">{listed.length - SHOWN} weitere</p>
+      {listed.length > most && (
+        <p className="text-xs text-fg-muted">{listed.length - most} weitere</p>
       )}
     </div>
   );

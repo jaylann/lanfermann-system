@@ -102,7 +102,8 @@ export function Board({
     kept ?? flag ?? pointer ?? (held ? { index: days.indexOf(held), whole: whole ?? false } : null);
   const now = reach ? rows[reach.index] : undefined;
   const figure = now?.besucher ?? total;
-  const before = now ? <span className="tabular-nums">Davor {now.davor}</span> : null;
+  const before = (times: number) =>
+    now ? <span className="tabular-nums">Davor {Math.round(now.davor * times)}</span> : null;
   return (
     <Card className={className}>
       <CardContent className="@container flex flex-col gap-5">
@@ -113,7 +114,7 @@ export function Board({
                 value="besucher"
                 label="Besucher"
                 change={
-                  before ?? (
+                  before(1) ?? (
                     <StatChange render={<span />} trend="up" tone="positive">
                       +18 %
                     </StatChange>
@@ -126,7 +127,7 @@ export function Board({
                 value="aufrufe"
                 label="Aufrufe"
                 change={
-                  before ?? (
+                  before(2.7) ?? (
                     <StatChange render={<span />} trend="up" tone="positive">
                       +11 %
                     </StatChange>
@@ -139,7 +140,7 @@ export function Board({
                 value="dauer"
                 label="Verweildauer"
                 change={
-                  before ?? (
+                  (now ? <span>&nbsp;</span> : null) ?? (
                     <StatChange render={<span />} trend="down" tone="negative">
                       −4 %
                     </StatChange>
