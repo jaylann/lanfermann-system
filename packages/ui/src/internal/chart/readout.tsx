@@ -1,7 +1,9 @@
 "use client";
 
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import {
   type CSSProperties,
+  Fragment,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -9,18 +11,12 @@ import {
   useState,
 } from "react";
 
+import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
-import {
-  forcedBox,
-  forcedEmpty,
-  forcedFlag,
-  forcedKeyLine,
-  forcedSpan,
-  type MarkInk,
-} from "./forced-colors";
+import { forcedBox, forcedEmpty, forcedKeyLine, forcedSpan, type MarkInk } from "./forced-colors";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
 
 export type ReadoutRow = {
@@ -62,24 +58,28 @@ function forcedMark(row: ReadoutRow): string | undefined {
 }
 
 /**
- * Something noted where the reader is (a release, a campaign that runs), under the values: a
- * small disc in its colour, or a slice of its `ground`, and its words.
+ * Something noted where the reader is (a release, a campaign that runs), under the values: the
+ * symbol of its mark, or a slice of its `ground`, and its words.
  */
 export type ReadoutNote = {
   key: string;
   label: string;
+  /** What kind of thing it is, written after the label, quieter. */
+  kind?: string;
+  icon: IconSvgElement;
   /** Its colour, as a CSS value; it resolves inside the readout, so on Ink. */
   color: string;
+  /** Kept for the record, it explains nothing: its ground is fainter. */
+  quiet?: boolean;
+  /** Its mark leads somewhere. */
+  leads?: boolean;
   /**
-   * What its disc becomes in forced colours (`forcedFlag`). A `quiet` one is hollow, a ring
-   * that turns the system's grey, on every ground.
-   */
-  forced: MarkInk;
-  /**
-   * It is a ground without a flag, so no disc stands for it anywhere: a slice of that ground keys
+   * It is a ground without a mark, so no symbol stands for it anywhere: a slice of that ground keys
    * it, fainter where it is quiet. Not a square, which would read as a box to tick.
    */
   ground?: boolean;
+  /** The place it is of, where a readout says several at once: written once above those of one. */
+  heading?: string;
 };
 
 /** What a readout says of one place: when or what it is, its values, the caller's lines, its marks. */
@@ -89,6 +89,8 @@ export type ReadoutContent = {
   rows?: readonly ReadoutRow[];
   details?: readonly ReadoutDetail[];
   notes?: readonly ReadoutNote[];
+  /** Under the notes, where some are left out: „3 weitere“. */
+  more?: string;
 };
 
 /**
@@ -100,6 +102,7 @@ function Body({
   rows,
   details = [],
   notes = [],
+  more,
   widest,
 }: ReadoutContent & { widest?: ReadoutWidest }) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
@@ -168,40 +171,52 @@ function Body({
         <ul
           data-slot="chart-readout-notes"
           className={cn(
-            "flex flex-col gap-0.5",
-            (title !== undefined || rows) && "mt-1.5 border-t border-hairline pt-1.5",
+            "flex flex-col gap-1",
+            // Parted from values by a line; right under the day they are the day's own words.
+            rows ? "mt-1.5 border-t border-hairline pt-1.5" : title !== undefined && "mt-1",
           )}
         >
-          {notes.map((note) => (
-            <li key={note.key} className="flex max-w-60 items-start gap-2">
-              {note.ground ? (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "mt-[3px] h-3.5 w-2 shrink-0",
-                    note.forced === "quiet" ? "bg-current/20" : "bg-current/35",
-                    forcedSpan(),
-                  )}
-                  style={{ color: note.color }}
-                />
-              ) : (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "mt-1.5 size-2 shrink-0 rounded-full",
-                    note.forced === "quiet" ? "border" : undefined,
-                    forcedFlag[note.forced],
-                  )}
-                  style={
-                    note.forced === "quiet"
-                      ? { borderColor: note.color }
-                      : { backgroundColor: note.color }
-                  }
-                />
+          {notes.map((note, index) => (
+            <Fragment key={note.key}>
+              {note.heading !== undefined && note.heading !== notes[index - 1]?.heading && (
+                <li className={cn("text-xs text-fg-muted", index > 0 && "mt-1")}>{note.heading}</li>
               )}
-              <span>{note.label}</span>
-            </li>
+              <li data-note="" className="flex max-w-64 items-start gap-2">
+                {note.ground ? (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mx-[3px] mt-[3px] h-3.5 w-2 shrink-0",
+                      note.quiet ? "bg-current/20" : "bg-current/35",
+                      forcedSpan(),
+                    )}
+                    style={{ color: note.color }}
+                  />
+                ) : (
+                  <Icon
+                    icon={note.icon}
+                    size={14}
+                    className="mt-[3px]"
+                    style={{ color: note.color }}
+                  />
+                )}
+                <span className="min-w-0 text-pretty">
+                  {note.label}
+                  {note.kind !== undefined && (
+                    <span className="whitespace-nowrap text-fg-muted"> · {note.kind}</span>
+                  )}
+                  {note.leads && (
+                    <Icon
+                      icon={ArrowUpRight01Icon}
+                      size={14}
+                      className="ml-1 inline align-[-2px] text-fg-muted"
+                    />
+                  )}
+                </span>
+              </li>
+            </Fragment>
           ))}
+          {more !== undefined && <li className="text-xs text-fg-muted">{more}</li>}
         </ul>
       )}
     </div>
@@ -214,7 +229,7 @@ function Body({
  */
 export function untitledSize(readout: Element): { width: number; height: number } | undefined {
   const lines = [
-    ...readout.querySelectorAll<HTMLElement>('[data-slot="chart-readout-notes"] > li'),
+    ...readout.querySelectorAll<HTMLElement>('[data-slot="chart-readout-notes"] > [data-note]'),
   ];
   const last = lines.at(-1);
   if (!last) return undefined;
@@ -249,6 +264,7 @@ export function Readout({
   rows,
   details,
   notes,
+  more,
   widest,
   plot,
   onFit,
@@ -276,7 +292,16 @@ export function Readout({
   style?: CSSProperties;
 }) {
   // What stood when the last swap happened: it is what leaves at the next one.
-  const [shown, setShown] = useState({ swap, title, rows, details, notes, step: 0, way });
+  const [shown, setShown] = useState({
+    swap,
+    title,
+    rows,
+    details,
+    notes,
+    more,
+    step: 0,
+    way,
+  });
   const [leaving, setLeaving] = useState<(ReadoutContent & { step: number; way: 1 | -1 }) | null>(
     null,
   );
@@ -285,7 +310,7 @@ export function Readout({
     // What was read before the chart was masked is not shown once more on its way out.
     const hidden = rows?.some((row) => row.masked) && !shown.rows?.some((row) => row.masked);
     setLeaving(hidden ? null : { ...shown, way });
-    setShown({ swap, title, rows, details, notes, step: shown.step + 1, way });
+    setShown({ swap, title, rows, details, notes, more, step: shown.step + 1, way });
   }
 
   // A block that leaves is dropped once its motion is over.
@@ -357,6 +382,7 @@ export function Readout({
                 rows={leaving.rows}
                 details={leaving.details}
                 notes={leaving.notes}
+                more={leaving.more}
                 widest={widest}
               />
             </div>
@@ -371,7 +397,14 @@ export function Readout({
             )}
             style={{ "--way": shown.way } as CSSProperties}
           >
-            <Body title={title} rows={rows} details={details} notes={notes} widest={widest} />
+            <Body
+              title={title}
+              rows={rows}
+              details={details}
+              notes={notes}
+              more={more}
+              widest={widest}
+            />
           </div>
         </div>
       </div>

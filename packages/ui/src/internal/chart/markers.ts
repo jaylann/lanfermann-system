@@ -14,9 +14,9 @@
  * Pure and server-safe.
  */
 
+import type { IconSvgElement } from "@/components/icon/icon";
 import { momentIn, momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
 
-import type { MarkInk } from "./forced-colors";
 import { nearest } from "./scale";
 import { type SeriesColor, type SeriesPaint, seriesPaint } from "./series-color";
 import {
@@ -39,9 +39,19 @@ export type ChartMarker = {
   until?: TimeValue;
   /** What happened, worded for the reader: „Version 2.3 im App Store“. */
   label: string;
-  /** One of the series colours, or `muted`. Without it the marker is in the muted text colour. */
+  /**
+   * What kind of thing it is, in a word: „Release“, „Presse“. The readout writes it after the
+   * label, quieter; the table and the keys say it before („Release: Version 2.3“).
+   */
+  kind?: string;
+  /**
+   * The symbol of its kind, from `@hugeicons/core-free-icons`, on its mark over the plot and in the
+   * readout: give each kind one, and the chart is read without pointing at it. A flag without it.
+   */
+  icon?: IconSvgElement;
+  /** One of the series colours, or `muted`, for its symbol, its lines and its ground. */
   tone?: SeriesColor;
-  /** Drawn fainter: a marker kept for the record that explains nothing (yet). */
+  /** Drawn flat and fainter: a marker kept for the record that explains nothing (yet). */
   quiet?: boolean;
   /**
    * Whether a span has a flag where it begins: every one does unless this is `false`. Then it is
@@ -143,6 +153,10 @@ export function stretchEnds(
 
 const NONE: readonly never[] = [];
 
+/** A marker in words, for the table and what the keys say: „Release: Version 2.3 im App Store“. */
+export const spokenOf = ({ kind, label }: ChartMarker): string =>
+  kind === undefined ? label : `${kind}: ${label}`;
+
 /**
  * Whether a marker has a flag: every one but a span that goes without. One whose end cannot be read
  * is a moment, and has one.
@@ -218,15 +232,6 @@ export function markerPaint(tone: SeriesColor | undefined): SeriesPaint {
   return tone === undefined
     ? { fill: "var(--lf-text-muted)", on: "var(--lf-ground)" }
     : seriesPaint(tone);
-}
-
-/**
- * What a marker's flag or disc becomes in forced colours, and how it is drawn: `quiet` is
- * hollow, the others filled. One of the muted ink is the text colour; a toned one keeps its own.
- */
-export function markerInk({ tone, quiet }: { tone?: SeriesColor; quiet?: boolean }): MarkInk {
-  if (quiet) return "quiet";
-  return tone === undefined ? "text" : "kept";
 }
 
 /**

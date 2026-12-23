@@ -32,9 +32,9 @@ import {
   forcedDotRing,
   forcedEmpty,
   forcedFill,
-  forcedFlag,
   forcedHairline,
   forcedKeyLine,
+  forcedMark,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
@@ -105,7 +105,7 @@ const recipeClasses = [
   ...Object.values(forcedStroke),
   ...Object.values(forcedFill),
   ...Object.values(forcedPointerDot),
-  ...Object.values(forcedFlag),
+  ...Object.values(forcedMark),
   ...Object.values(forcedHairline),
   forcedSpan(),
   forcedRule,
@@ -194,7 +194,24 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
   "forced-colors:border-[GrayText]": ["border-color: GrayText"],
-  "forced-colors:text-[Canvas]!": ["color: Canvas !important"],
+  // A mark over a time chart: its chip's edge, what ties it to its day, the hollow of its disc on
+  // the line, and what is light alone (washes, fades, a glow), which is gone.
+  "forced-colors:data-quiet:outline": [OUTLINE, "[data-quiet]"],
+  "forced-colors:data-quiet:-outline-offset-1": [INSIDE, "[data-quiet]"],
+  "forced-colors:data-quiet:outline-[GrayText]": ["outline-color: GrayText", "[data-quiet]"],
+  "forced-colors:data-lit:outline-2": [
+    "outline-style: var(--tw-outline-style); outline-width: 2px",
+    "[data-lit]",
+  ],
+  "forced-colors:data-lit:-outline-offset-1": [INSIDE, "[data-lit]"],
+  "forced-colors:data-lit:outline-[Highlight]": ["outline-color: Highlight", "[data-lit]"],
+  "forced-colors:bg-[CanvasText]": ["background-color: CanvasText"],
+  "forced-colors:bg-none": ["background-image: none"],
+  "forced-colors:data-quiet:bg-[GrayText]": ["background-color: GrayText", "[data-quiet]"],
+  "forced-colors:bg-[Canvas]": ["background-color: Canvas"],
+  "forced-colors:[mask-image:none]": ["mask-image: none"],
+  "forced-colors:hidden": ["display: none"],
+  "forced-colors:before:hidden": ["content: var(--tw-content); display: none", "::before"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
@@ -712,21 +729,23 @@ describe("the markers of a time series in forced colours", () => {
   );
   const slot = (name: string) => withAttribute(html, `data-slot="time-series-chart-${name}"`);
 
-  it("draws a moment's hairline in the text colour, a quiet one in the grey", () => {
-    const [plain, toned, quiet] = slot("marker");
-    expect(plain && wears(plain, forcedHairline.text)).toBe(true);
-    expect(toned && wears(toned, forcedHairline.text)).toBe(true);
-    expect(quiet && wears(quiet, forcedHairline.quiet)).toBe(true);
+  it("ties a mark to its day in the text colour, a quiet one in the grey", () => {
+    const ties = slot("marker");
+    expect(ties.length).toBeGreaterThan(0);
+    for (const tie of ties) expect(wears(tie, forcedMark.tie)).toBe(true);
+    expect(ties.some((tie) => tie.attributes.includes('data-quiet="true"'))).toBe(true);
   });
 
-  it("inks a flag as text, keeps a toned one's colour, and rings a quiet one in grey", () => {
-    const [group, toned, quiet] = slot("flag");
-    // The first point's flag holds the moment and the span: two of the muted text colour.
-    expect(group && wears(group, forcedFlag.text)).toBe(true);
-    expect(group?.classes).toContain("forced-colors:text-[Canvas]!");
-    expect(toned && wears(toned, forcedFlag.kept)).toBe(true);
-    expect(quiet && wears(quiet, forcedFlag.quiet)).toBe(true);
-    expect(quiet?.style).not.toContain("background-color");
+  it("keeps an edge on every mark, and the highlight on the one that is read", () => {
+    const chips = slot("flag");
+    for (const chip of chips) expect(wears(chip, forcedMark.chip)).toBe(true);
+    // A raised one is edged by its depth recipe, a quiet one, which is flat, by its own.
+    const [quiet, raised] = [true, false].map((is) =>
+      chips.filter((chip) => chip.attributes.includes('data-quiet="true"') === is),
+    );
+    expect(raised?.every((chip) => chip.classes.includes("depth-raised"))).toBe(true);
+    expect(quiet?.length).toBeGreaterThan(0);
+    expect(quiet?.some((chip) => chip.classes.includes("depth-raised"))).toBe(false);
   });
 
   it("edges a span at both ends, as its wash is gone", () => {

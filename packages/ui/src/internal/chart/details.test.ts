@@ -112,7 +112,7 @@ describe("widestOf", () => {
         title: "9. Dez.",
         rows: [{ ...row, value: "1.054" }],
         details: writeDetails(plain(20), euro),
-        notes: [{ key: "0", label: "Newsletter", color: "", forced: "text" }],
+        notes: [{ key: "0", label: "Newsletter", kind: "Post", color: "", icon: [] }],
       },
       {
         title: "10. Dez.",
@@ -126,7 +126,7 @@ describe("widestOf", () => {
     expect(widest.masked).toEqual([{ before: "", after: " €" }]);
     expect(widest.names).toHaveLength(12);
     expect(widest.names).toContain("Ersatzteile");
-    expect(widest.notes).toEqual(["Newsletter"]);
+    expect(widest.notes).toEqual(["Newsletter · Post"]);
     expect(widest.lines).toBe(false);
   });
 

@@ -91,15 +91,16 @@ export const forcedFill: Record<MarkInk, string | undefined> = {
 };
 
 /**
- * A marker's flag on a time chart, and its disc in a readout. One in the muted text colour is
- * the system's text colour, its count the ground: set by hand, as the browser would put a plate
- * of the ground behind the count and hide it. One in a series colour keeps it with an edge, as
- * series do. A quiet one is hollow, a ring that turns the system's grey.
+ * A marker's mark over a time chart. Its chip is a fitting, so it keeps an edge there (`depth-raised`
+ * draws it; a quiet one is flat and gets the grey) and its symbols are the system's text colour; the
+ * one that is read has the highlight as its edge. What ties it to its days is the text colour, as a
+ * fade is gone with every background.
  */
-export const forcedFlag: Record<MarkInk, string> = {
-  text: `forced-colors:forced-color-adjust-none ${forcedBox.text} forced-colors:text-[Canvas]!`,
-  kept: forcedBox.kept,
-  quiet: "forced-colors:border-[GrayText]",
+export const forcedMark = {
+  chip: "forced-colors:data-quiet:outline forced-colors:data-quiet:-outline-offset-1 forced-colors:data-quiet:outline-[GrayText] forced-colors:data-lit:outline-2 forced-colors:data-lit:-outline-offset-1 forced-colors:data-lit:outline-[Highlight]",
+  tie: "forced-colors:bg-[CanvasText] forced-colors:bg-none forced-colors:opacity-100 forced-colors:data-quiet:bg-[GrayText]",
+  bracket:
+    "forced-colors:border-[CanvasText] forced-colors:opacity-100 forced-colors:[mask-image:none]",
 };
 
 /**
