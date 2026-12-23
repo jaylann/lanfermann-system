@@ -17,7 +17,10 @@ import {
   SidebarGroup,
   type SidebarGroupProps,
   SidebarItem,
+  type SidebarItemProps,
   SidebarMenu,
+  type SidebarMenuProps,
+  SidebarSubItem,
 } from "./sidebar";
 
 /** The opening tag of the part with this `data-slot`, or "" without one. */
@@ -190,6 +193,101 @@ describe("a sidebar row's name", () => {
     );
     expect(spokenText(element(html, "sidebar-item", "a"))).toBe("Anna Weber (Direktnachricht)");
     expect(spokenText(element(html, "sidebar-menu"))).toBe("Gärtnerei Weiß (Betrieb)");
+  });
+});
+
+describe("SidebarMenu with subpages", () => {
+  const sub = (
+    <>
+      <SidebarSubItem href="/zeiten/zettel" current>
+        Stundenzettel
+      </SidebarSubItem>
+      <SidebarSubItem href="/zeiten/abwesend">Abwesenheiten</SidebarSubItem>
+    </>
+  );
+  const sidebar = (entry: ReactElement, rail = false) =>
+    renderToStaticMarkup(
+      <Sidebar aria-label="Hauptnavigation" inline collapsed={rail}>
+        <SidebarContent>
+          <SidebarGroup>{entry}</SidebarGroup>
+        </SidebarContent>
+      </Sidebar>,
+    );
+  /** The entry with a menu, and the page that has subpages, in the same place. */
+  const menu = (props: Partial<SidebarMenuProps>, rail = false) =>
+    sidebar(
+      <SidebarMenu items={null} {...props}>
+        Mehr
+      </SidebarMenu>,
+      rail,
+    );
+  const item = (props: Partial<SidebarItemProps>, rail = false) =>
+    sidebar(
+      <SidebarItem href="/zeiten" {...props}>
+        Zeiterfassung
+      </SidebarItem>,
+      rail,
+    );
+  /**
+   * The box of the subpages with all it holds. Its own attributes in one order, less the key a
+   * menu tells its lists apart by.
+   */
+  const box = (html: string) => {
+    const found = /<div ([^>]*data-slot="sidebar-sub"[^>]*)>([\s\S]*?<\/ul>)/.exec(html);
+    const attributes = found?.[1]?.match(/[a-z-]+="[^"]*"/g) ?? [];
+    return {
+      attributes: attributes.filter((name) => !name.startsWith("data-key")).sort(),
+      holds: found?.[2],
+    };
+  };
+  /** The attributes of a tag, without its classes, which name some of them too. */
+  const said = (open: string) => open.replace(/class="[^"]*"/, "");
+
+  it("folds them in the same box as a SidebarItem, open and on the rail", () => {
+    for (const rail of [false, true]) {
+      const under = box(menu({ within: true, sub }, rail));
+      expect(under.holds).toContain("Abwesenheiten");
+      expect(under).toEqual(box(item({ open: true, sub }, rail)));
+    }
+  });
+
+  it("shows them under its current place and while one of them is read, and else keeps them shut", () => {
+    const shown = (props: Partial<SidebarMenuProps>, rail = false) =>
+      /data-open=""/.test(tag(menu({ sub, ...props }, rail), "sidebar-sub"));
+    expect(shown({ current: true })).toBe(true);
+    expect(shown({ within: true })).toBe(true);
+    expect(shown({})).toBe(false);
+    expect(shown({ within: true }, true)).toBe(false);
+    // The menu's own state is not the subpages'.
+    expect(shown({ open: true })).toBe(false);
+    expect(tag(menu({ sub }), "sidebar-sub")).toContain("inert");
+  });
+
+  it("leaves the tint to the subpage, and wears it on the rail, where that cannot be seen", () => {
+    const open = said(tag(menu({ within: true, sub }), "sidebar-menu"));
+    expect(open).toContain('data-within=""');
+    expect(open).not.toContain("data-current");
+    expect(open).not.toContain("aria-current");
+    const rail = said(tag(menu({ within: true, sub }, true), "sidebar-menu"));
+    expect(rail).toContain('data-within=""');
+    expect(rail).toContain('data-current=""');
+    // The subpage is folded away there and says nothing: the entry says that one is inside it.
+    expect(rail).toContain('aria-current="true"');
+  });
+
+  it("is the current entry alone when the place itself is read", () => {
+    const both = said(tag(menu({ current: true, within: true, sub }), "sidebar-menu"));
+    expect(both).toContain('aria-current="true"');
+    expect(both).toContain('data-current=""');
+    expect(both).not.toContain("data-within");
+  });
+
+  it("carries nothing of all this without the props", () => {
+    const html = menu({});
+    expect(html).not.toContain("sidebar-sub");
+    for (const mark of ["data-current", "data-within", "aria-current"]) {
+      expect(said(tag(html, "sidebar-menu"))).not.toContain(mark);
+    }
   });
 });
 

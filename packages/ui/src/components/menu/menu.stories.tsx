@@ -804,3 +804,166 @@ export const RowsKeyboard: Story = {
     });
   },
 };
+
+/** The saved views of a list, as a menu of places: the one that is open is marked. */
+function Views({ open, keys }: { open?: boolean; keys?: boolean }) {
+  const views = [
+    { name: "Offene Angebote", icon: Clock01Icon },
+    { name: "Diese Woche fällig", icon: Calendar03Icon },
+    { name: "Große Aufträge", icon: EuroIcon, current: true },
+  ];
+  return (
+    <Menu defaultOpen={open} modal={open ? false : undefined}>
+      <MenuTrigger
+        render={
+          <Button>
+            Ansichten
+            <ChevronDownGlyph className="text-fg-muted" />
+          </Button>
+        }
+      />
+      <MenuContent className="min-w-60">
+        {views.map(({ name, icon, current }) => {
+          const link = (
+            <MenuLinkItem key={name} href={`#${name}`} icon={icon} current={current}>
+              {name}
+            </MenuLinkItem>
+          );
+          return keys ? (
+            <MenuRow key={name}>
+              {link}
+              <MenuRowKey remove label={`${name} löschen`} />
+            </MenuRow>
+          ) : (
+            link
+          );
+        })}
+        <MenuSeparator />
+        {keys ? (
+          <MenuItem icon={PencilEdit02Icon}>Ansicht speichern</MenuItem>
+        ) : (
+          <MenuItem remove>Ansicht löschen</MenuItem>
+        )}
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** Points at a part of the menu once it stands, for a still picture. */
+function ViewsPointedAt({ at, keys }: { at: string; keys?: boolean }) {
+  useEffect(() => {
+    let frame = requestAnimationFrame(function point() {
+      const part = document.querySelector(at);
+      if (!part) {
+        frame = requestAnimationFrame(point);
+        return;
+      }
+      for (const type of ["pointermove", "mousemove"])
+        part.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 1, clientY: 1 }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [at]);
+  return <Views open keys={keys} />;
+}
+
+const views = { viewport: { width: 380, height: 240 }, clip: "viewport" } as const;
+
+/**
+ * A menu of places marks the one the reader is in (`current`): it stands on the tint, as the
+ * current entry of a `Sidebar` does.
+ */
+export const Places: Story = {
+  parameters: { visual: views },
+  render: () => <Views open />,
+};
+
+/** The marked place under the pointer: its tint deepens, so it still says where one is. */
+export const PlacesHighlighted: Story = {
+  parameters: { visual: views },
+  render: () => <ViewsPointedAt at='[data-slot="menu-item"][data-current]' />,
+};
+
+/** The row beside it under the pointer: the highlight is told from the tint next to it. */
+export const PlacesNeighbour: Story = {
+  parameters: { visual: views },
+  render: () => <ViewsPointedAt at='[data-slot="menu-item"]:has(+ [data-current])' />,
+};
+
+/** In rows with keys the whole row wears the tint, as it wears the highlight. */
+export const PlacesInRows: Story = {
+  parameters: { visual: views },
+  render: () => <Views open keys />,
+};
+
+/** Such a row reached on its key: one deeper tint under its words and its key. */
+export const PlacesInRowsHighlighted: Story = {
+  parameters: { visual: views },
+  render: () => (
+    <ViewsPointedAt
+      keys
+      at='[data-slot="menu-row"]:has([data-current]) [data-slot="menu-row-key"]'
+    />
+  ),
+};
+
+/**
+ * A menu of places, as a test: the one being read says so, alone of all, and keeps a look of its
+ * own while the arrow keys are on it, in a row with keys as well.
+ */
+export const PlacesKeyboard: Story = {
+  render: () => (
+    <div className="flex gap-4">
+      <Views />
+      <Views keys />
+    </div>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const face = (element: Element) => getComputedStyle(element).backgroundColor;
+    const none = "rgba(0, 0, 0, 0)";
+    const [plain, keyed] = canvas.getAllByRole("button", { name: "Ansichten" });
+    if (!plain || !keyed) throw new Error("The two menus are missing");
+    const item = (name: string) => screen.getByRole("menuitem", { name });
+
+    await step("the place one is in says so, and no other does", async () => {
+      plain.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(item("Offene Angebote")).toHaveFocus());
+      await expect(screen.getAllByRole("menuitem", { current: "page" })).toEqual([
+        item("Große Aufträge"),
+      ]);
+      await expect(item("Diese Woche fällig")).not.toHaveAttribute("aria-current");
+    });
+
+    await step("reached, it stands on a deeper tint, told from any other reached row", async () => {
+      const rest = face(item("Große Aufträge"));
+      await expect(rest).not.toBe(none);
+      await userEvent.keyboard("{ArrowDown}");
+      const neighbour = face(item("Diese Woche fällig"));
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(item("Große Aufträge")).toHaveFocus();
+      const reached = face(item("Große Aufträge"));
+      await expect(new Set([none, rest, neighbour, reached]).size).toBe(4);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
+
+    await step("in a row with keys the row wears it, on its words and on its keys", async () => {
+      keyed.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(item("Offene Angebote")).toHaveFocus());
+      const row = item("Große Aufträge").closest('[data-slot="menu-row"]')!;
+      const other = item("Offene Angebote").closest('[data-slot="menu-row"]')!;
+      const [rest, hover] = [face(row), face(other)];
+      await expect(rest).not.toBe(none);
+      await expect(face(item("Große Aufträge"))).toBe(none);
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
+      await expect(item("Große Aufträge")).toHaveFocus();
+      const reached = face(row);
+      await expect(new Set([none, rest, hover, reached]).size).toBe(4);
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(item("Große Aufträge löschen")).toHaveFocus();
+      await expect(face(row)).toBe(reached);
+      await userEvent.keyboard("{Escape}");
+    });
+  },
+};
