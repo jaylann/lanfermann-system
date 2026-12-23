@@ -134,7 +134,7 @@ export function formatValueChange(
   change: Pick<DatabaseValueChange, "amount" | "kind">,
   locale: string,
   points: (amount: string) => string,
-  decimals: PointDecimals = { least: 0, most: 1 },
+  decimals: PointDecimals,
 ): string {
   if (change.kind !== "relative") {
     const amount = formatNumber(change.amount, {

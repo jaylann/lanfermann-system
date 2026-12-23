@@ -28,10 +28,10 @@ import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/cal
 import { addDays, momentOf, valueOf } from "./calendar/calendar-time";
 import { useDatabaseView } from "./database-view-context";
 import { DatabaseViewValue, DatabaseViewValuePending, showsValue } from "./database-view-value";
-import { readDuration } from "./duration";
+import { durationField, readDuration } from "./duration";
 import { type FocusHome, focusHome } from "./focus-home";
 import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
-import { durationUnit, formatDatabaseNumber } from "./number-text";
+import { durationUnit } from "./number-text";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import { RatingEditor } from "./rating-editor";
@@ -685,7 +685,7 @@ function TextEditor({
     property.type === "number"
       ? typeof value === "number"
         ? duration
-          ? formatDatabaseNumber(value, { ...property, locale: tag }).replaceAll("\u00a0", " ")
+          ? durationField(value * durationUnit(property.unit), tag, property.decimals !== undefined)
           : value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
         : ""
       : typeof value === "string"
@@ -705,7 +705,7 @@ function TextEditor({
       ? (opened.value ?? null)
       : property.type === "number"
         ? duration
-          ? durationValue(text, durationUnit(property))
+          ? durationValue(text, durationUnit(property.unit))
           : readNumber(text, tag, property.format === "percent")
         : text.trim() === ""
           ? null

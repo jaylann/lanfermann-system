@@ -419,6 +419,33 @@ export const WrittenBesideSaid: Story = {
   },
 };
 
+/**
+ * As a test: a column's decimals are for reading. The field opens with every digit („0,02 s“
+ * where the cell says „< 0,1 s“), so nothing is lost by changing one.
+ */
+export const DecimalsTyped: Story = {
+  render: () => (
+    <Demo
+      label="Seiten"
+      properties={[LOAD]}
+      items={[{ id: "s0", title: "Impressum", values: { ladezeit: 20 } }]}
+      views={[{ id: "tabelle", label: "Seiten", type: "table" }]}
+    />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("button", { name: /Ladezeit: <\s0,1\ss/ }));
+    const field = await page.findByRole("textbox", { name: "Ladezeit" });
+    await expect(field).toHaveValue("0,02 s");
+    await userEvent.clear(field);
+    await userEvent.type(field, "940 ms{Enter}");
+    await userEvent.click(await canvas.findByRole("button", { name: /Ladezeit: 0,9\ss/ }));
+    await expect(await page.findByRole("textbox", { name: "Ladezeit" })).toHaveValue("0,94 s");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(page.queryByRole("textbox", { name: "Ladezeit" })).toBeNull());
+  },
+};
+
 /** An evening school's courses: a mark out of ten and a share, both with one decimal always. */
 const COURSES = {
   properties: [

@@ -20,7 +20,7 @@ export type DatabaseNumberOptions = Pick<
 };
 
 /** The seconds one of a duration's own unit holds. */
-export function durationUnit({ unit }: Pick<DatabaseNumberProperty, "unit">): number {
+export function durationUnit(unit: DatabaseNumberProperty["unit"]): number {
   return unit === "ms" ? 0.001 : 1;
 }
 
@@ -37,8 +37,9 @@ export function durationUnit({ unit }: Pick<DatabaseNumberProperty, "unit">): nu
  * ```
  *
  * Without `format` it is a plain number, money is in euros unless said otherwise, and a share
- * (0.25 is 25 %) keeps a tenth below ten percent. With `decimals` there are exactly as many. A
- * number that is not 0 never reads as 0: „< 0,1 %“.
+ * (0.25 is 25 %) keeps a tenth below ten percent. With `decimals` there are exactly as many, in a
+ * length of time as long as it is under a minute. A share, an amount or a plain number that is not 0
+ * never reads as 0 („< 0,1 %“), nor does a length of time with `decimals`.
  */
 export function formatDatabaseNumber(
   value: number,
@@ -61,7 +62,7 @@ export function formatDatabaseNumber(
       );
     }
     case "duration":
-      return formatDuration(value * durationUnit({ unit }), { locale, decimals });
+      return formatDuration(value * durationUnit(unit), { locale, decimals });
     default:
       return neverAsZero(value, numberFormatter(locale, exact));
   }
