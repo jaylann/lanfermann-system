@@ -1030,16 +1030,27 @@ const FIVE_STARS = [
   "Bester Kuchen der Stadt",
 ];
 
+/** Types a search into the view under `root` and expects these records, by title. */
+const searchIn =
+  (
+    root: HTMLElement,
+    user: {
+      clear: (field: Element) => Promise<void>;
+      type: (field: Element, text: string) => Promise<void>;
+    },
+  ) =>
+  async (query: string, titles: string[]) => {
+    const field = within(root).getByRole("searchbox");
+    await user.clear(field);
+    await user.type(field, query);
+    await waitFor(() => expect(titlesIn(root)).toEqual(titles));
+  };
+
 /** The search finds a review by its stars as the page says them, and by them only together. */
 export const SearchByStars: Story = {
   render: () => <InALanguage start="de" />,
   play: async ({ canvas, canvasElement, step, userEvent }) => {
-    const finds = async (query: string, titles: string[]) => {
-      const field = canvas.getByRole("searchbox");
-      await userEvent.clear(field);
-      await userEvent.type(field, query);
-      await waitFor(() => expect(titlesIn(canvasElement)).toEqual(titles));
-    };
+    const finds = searchIn(canvasElement, userEvent);
     await step("in German", async () => {
       await finds("5 Sterne", FIVE_STARS);
       await finds("1 Stern", ["Falsche Sorte geliefert"]);
@@ -1063,13 +1074,8 @@ export const SearchByStars: Story = {
 /** The same on an English page. */
 export const SearchByStarsInEnglish: Story = {
   render: () => <InALanguage start="en" />,
-  play: async ({ canvas, canvasElement, step, userEvent }) => {
-    const finds = async (query: string, titles: string[]) => {
-      const field = canvas.getByRole("searchbox");
-      await userEvent.clear(field);
-      await userEvent.type(field, query);
-      await waitFor(() => expect(titlesIn(canvasElement)).toEqual(titles));
-    };
+  play: async ({ canvasElement, step, userEvent }) => {
+    const finds = searchIn(canvasElement, userEvent);
     await step("one star and five", async () => {
       await finds("1 star", ["Falsche Sorte geliefert"]);
       await finds("5 stars", FIVE_STARS);

@@ -444,6 +444,7 @@ export function matchesQuery(
   stars?: StarWords,
 ): boolean {
   const typed = termsOf(query);
+  if (typed.length === 0) return true;
   const terms = stars ? withoutStars(typed, item, properties, stars) : typed;
   if (terms.length === 0) return true;
   const words = wordsOf(item, properties);

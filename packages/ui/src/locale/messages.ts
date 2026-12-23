@@ -525,7 +525,10 @@ const german = {
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
-    /** A number of stars: in a rating's filter, as a group's name and as a key of its editor. */
+    /**
+     * A number of stars: in a rating's filter, as a group's name and as a key of its editor. The
+     * search finds a rating by these words.
+     */
     stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
