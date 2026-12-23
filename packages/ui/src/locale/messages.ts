@@ -724,6 +724,26 @@ const german = {
     reach: (best: string, last?: string) =>
       last === undefined ? `Platz ${best} erreichbar` : `Platz ${best} bis ${last} erreichbar`,
   },
+  ofHundred: {
+    /** What the figure is out of, where each mark is one thing: „5 von 9“. */
+    of: (whole: string) => `von ${whole}`,
+    /** The same where a mark stands for more than one: „35 von je 100“. */
+    ofEvery: (whole: string) => `von je ${whole}`,
+    /** In the figure's place where it is less than one of a hundred. */
+    under: "Unter 1",
+    /** The same in the legend, beside the name of what there is so little of. */
+    lessThanOne: "unter 1",
+    /** The real figures under such a rate. */
+    exact: (value: string, of: string) => `genau ${value} von ${of}`,
+    /** In the figure's place where nobody knows it. */
+    unknown: "Nicht bekannt",
+    /** Under it: what nobody knows, read on with the caller's words. */
+    howMany: (of: string) => `Wie viele von ${of}`,
+    /** The same where that figure is hidden, or not known either. */
+    howManyOfThem: "Wie viele von den",
+    /** Said by itself where the things are too few to conclude anything from. */
+    tooFew: "Zu wenige für eine Aussage",
+  },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
@@ -1458,6 +1478,17 @@ export const en: Messages = {
     placeUnknown: "Place unknown",
     reach: (best, last) =>
       last === undefined ? `Place ${best} within reach` : `Places ${best} to ${last} within reach`,
+  },
+  ofHundred: {
+    of: (whole) => `of ${whole}`,
+    ofEvery: (whole) => `of every ${whole}`,
+    under: "Under 1",
+    lessThanOne: "under 1",
+    exact: (value, of) => `exactly ${value} of ${of}`,
+    unknown: "Not known",
+    howMany: (of) => `How many of ${of}`,
+    howManyOfThem: "How many of the",
+    tooFew: "Too few to tell",
   },
   scoreRing: {
     none: "n/a",

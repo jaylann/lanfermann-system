@@ -735,6 +735,11 @@ export {
   NumberFieldInput,
   type NumberFieldProps,
 } from "./components/number-field/number-field";
+export {
+  OfHundred,
+  type OfHundredPart,
+  type OfHundredProps,
+} from "./components/of-hundred/of-hundred";
 export { OtpField, type OtpFieldProps } from "./components/otp-field/otp-field";
 export {
   PageHeader,

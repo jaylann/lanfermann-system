@@ -15,6 +15,7 @@ import { HeatGrid } from "@/components/heat-grid/heat-grid";
 import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { Heatmap } from "@/components/heatmap/heatmap";
 import { Meter } from "@/components/meter/meter";
+import { OfHundred } from "@/components/of-hundred/of-hundred";
 import { Sankey } from "@/components/sankey/sankey";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Sparkline } from "@/components/sparkline/sparkline";
@@ -490,6 +491,22 @@ const sources: [name: string, draw: ReactNode][] = [
     `a BarList drawn as ${variant}`,
     <BarList key={variant} aria-label="Besuche" variant={variant} data={visits} />,
   ]),
+  [
+    "an OfHundred in two parts, with some undecided",
+    <OfHundred
+      key="of-hundred"
+      value={41}
+      of={90}
+      noun="Gästen"
+      says="kommen"
+      parts={[
+        { name: "allein", value: 12 },
+        { name: "zu zweit", value: 29 },
+      ]}
+      open={{ name: "noch ohne Antwort", value: 17 }}
+      rest="abgesagt"
+    />,
+  ],
   ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
   [
     "a WorldMap, the country it names and one with a mark",
