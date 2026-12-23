@@ -21,7 +21,6 @@ import {
   type SearchDockValue,
 } from "@/components/search-dock/search-dock";
 import type { DockPosition } from "@/internal/dock";
-import { formatNumber } from "@/lib/format";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
@@ -40,6 +39,7 @@ import {
   isEmpty,
   optionById,
   propertyById,
+  starsOf,
   valuesOf,
 } from "./model";
 import { OptionChip } from "./option-chip";
@@ -50,8 +50,7 @@ const MATCHES = 5;
 
 /** What stands beside a match: an option's chip, or the stars somebody gave. */
 export type MatchHint =
-  | { type: "option"; option: DatabaseOption }
-  | { type: "rating"; value: number; max: number | undefined };
+  { type: "option"; option: DatabaseOption } | { type: "rating"; value: number; max: number };
 
 /**
  * What a match in the dock shows as its hint: its value of the property the view is grouped by, or
@@ -69,7 +68,7 @@ export function matchHint(
     if (property?.type === "rating") {
       const value = item.values[property.id];
       if (typeof value === "number" && !isEmpty(value)) {
-        return { type: "rating", value, max: property.max };
+        return { type: "rating", value, max: starsOf(property) };
       }
     } else if (property?.type === "status" || property?.type === "select") {
       const option = optionById(property, valuesOf(item.values[property.id])[0]);
@@ -87,10 +86,8 @@ const ROW_OF_STARS = 5;
  * of more than five, „7 von 10“. How many there are decides and not the room, so one list never
  * mixes the two. Assistive tech hears the whole sentence either way.
  */
-function HintStars({ value, max }: { value: number; max: number | undefined }) {
-  const { tag, messages } = useLocale();
-  const stars = starsGiven(value, max);
-  if (stars.max <= ROW_OF_STARS) {
+function HintStars({ value, max }: { value: number; max: number }) {
+  if (max <= ROW_OF_STARS) {
     return (
       <Rating
         value={value}
@@ -100,12 +97,14 @@ function HintStars({ value, max }: { value: number; max: number | undefined }) {
       />
     );
   }
-  const given = formatNumber(stars.given ?? 0, { locale: tag, maximumFractionDigits: 2 });
+  const { given } = starsGiven(value, max);
   return (
     <span data-slot="database-view-hint-stars" className="text-sm text-fg-body tabular-nums">
-      <span aria-hidden>{messages.rating.figure(given, stars.max)}</span>
+      <span aria-hidden>
+        <RatingLabel figure given={given} max={max} />
+      </span>
       <span className="sr-only">
-        <RatingLabel given={stars.given} max={stars.max} />
+        <RatingLabel given={given} max={max} />
       </span>
     </span>
   );

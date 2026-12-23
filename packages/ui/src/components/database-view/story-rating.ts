@@ -137,12 +137,12 @@ export const BREAD_REVIEWS: DatabaseItem[] = [
   review("roggen", "Roggenbrot zu dunkel", 3, "brot", "offen", "Lotte Kern", "2026-12-12", 2),
 ];
 
+const OF_TEN = [9, 1, 4.6, null, 7, 5];
 /** The same given out of ten, one as an average. */
-export const BREAD_REVIEWS_OF_TEN: DatabaseItem[] = BREAD_REVIEWS.map((item) => {
-  const { sterne } = item.values;
-  const ofTen = item.id === "brot" ? 4.6 : typeof sterne === "number" ? sterne * 2 - 1 : null;
-  return { ...item, values: { ...item.values, sterne: ofTen } };
-});
+export const BREAD_REVIEWS_OF_TEN: DatabaseItem[] = BREAD_REVIEWS.map((item, at) => ({
+  ...item,
+  values: { ...item.values, sterne: OF_TEN[at] ?? null },
+}));
 
 const ALL = REVIEW_PROPERTIES.map(({ id }) => id);
 

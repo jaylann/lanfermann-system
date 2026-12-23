@@ -21,7 +21,7 @@ describe("matchHint", () => {
   /** The hint in a word: an option's name, or the stars of how many there are. */
   const hintOf = (...args: Parameters<typeof matchHint>): string | undefined => {
     const hint = matchHint(...args);
-    return hint?.type === "rating" ? `${hint.value}/${hint.max ?? 5}` : hint?.option.label;
+    return hint?.type === "rating" ? `${hint.value}/${hint.max}` : hint?.option.label;
   };
 
   it("is the option of the property the view is grouped by", () => {

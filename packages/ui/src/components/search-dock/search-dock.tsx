@@ -1103,7 +1103,7 @@ function SuggestionRow({
       data-kind={suggestion.kind}
       className={cn(
         listItem,
-        "group/row relative min-h-(--control-md) scroll-my-1",
+        "group/row min-h-(--control-md) scroll-my-1",
         // The travelling wash stands under the row; until it has taken over, the row wears it.
         travel && "in-data-placed:data-highlighted:bg-transparent",
       )}

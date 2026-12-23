@@ -2,6 +2,7 @@ import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import {
   createRef,
   type Dispatch,
+  type ReactNode,
   type Ref,
   type SetStateAction,
   useImperativeHandle,
@@ -1452,7 +1453,7 @@ export const DockHint: Story = {
 /** The same on a phone: the title gives way to the stars. */
 export const DockHintPhone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 844 } } },
-  render: () => <Demo views={DOCK_VIEW} items={BREAD_REVIEWS} dock="brot" />,
+  render: DockHint.render,
 };
 
 /** Of more than five stars the match says them in figures, so the title keeps its room. */
@@ -1491,7 +1492,7 @@ async function hearMatches(
 
 /** As a test: a match says its stars in one sentence, also where the action covers them. */
 export const DockHintHeard: Story = {
-  render: () => <Demo views={DOCK_VIEW} items={BREAD_REVIEWS} dock="brot" />,
+  render: DockHint.render,
   play: (context) =>
     hearMatches(context, [
       "Bestes Brot seit Jahren 5 von 5 Sternen",
@@ -1506,16 +1507,8 @@ export const DockHintHeard: Story = {
 /** As a test, in English: ten stars are seen as figures and heard as the sentence. */
 export const DockHintOfTenHeard: Story = {
   parameters: { locale: "own" },
-  decorators: [
-    (story) => (
-      <LocaleProvider locale="en">
-        <>{story()}</>
-      </LocaleProvider>
-    ),
-  ],
-  render: () => (
-    <Demo views={DOCK_VIEW} properties={OF_TEN} items={BREAD_REVIEWS_OF_TEN} dock="brot" />
-  ),
+  decorators: [(story: () => ReactNode) => <LocaleProvider locale="en">{story()}</LocaleProvider>],
+  render: DockHintOfTen.render,
   play: async (context) => {
     await hearMatches(context, [
       "Bestes Brot seit Jahren 9 out of 10 stars",
