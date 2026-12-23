@@ -98,3 +98,27 @@
     }
   }
 }
+
+/*
+ * The name of an entry in a list is a line of text, and no target of 44px fits around one that has
+ * other lines above and below it. There the whole entry is the target: `touch-entry` stands on the
+ * link, and the entry, which has to be positioned, sets `--touch-entry: ""` for it. Without an entry
+ * that does, the link is its words and nothing more, so it never covers a page by accident. What else
+ * can be pressed in the entry stands above it (`timeline.css`).
+ *
+ * It is the link's `::before`: after its last word it would be a place for the line to break.
+ */
+@utility touch-entry {
+  @media (pointer: coarse) {
+    &::before {
+      content: var(--touch-entry, none);
+      position: absolute;
+      inset: 0;
+    }
+  }
+  &:where([data-pointer="coarse"] *)::before {
+    content: var(--touch-entry, none);
+    position: absolute;
+    inset: 0;
+  }
+}
