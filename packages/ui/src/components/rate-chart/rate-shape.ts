@@ -13,6 +13,9 @@ import { type Course, directionOf, type Read, runsOf, says } from "./rate-readin
 /** Less of the line than this past what chance allows, in px, is only its dot. */
 const CRUMB = 1;
 
+/** Less of what still runs than this past what chance allows, in px, is no row of dots yet. */
+const TAIL = 10;
+
 type Place = { x: number; y: number };
 
 /**
@@ -56,23 +59,32 @@ export function rateShape({ stretches, domain }: Course, height: number) {
     const first = run.findIndex(({ open }) => open);
     return first === -1 ? undefined : first + 1;
   };
-  const lines = runs.map((run) => usualShape(along(run), [], "smooth", counting(run)));
+  const lines = runs.map((run) => {
+    const { quiet, quietOpen } = usualShape(along(run), [], "smooth", counting(run));
+    const last = run.at(-1)!;
+    return { quiet, quietOpen, tail: last.right - last.x };
+  });
   const clear = runs.flatMap((run) =>
     (["high", "low"] as const).flatMap((side) => {
       const past = (one: Read) => Math.abs(up(one.share!) - up(one.room![side])) * height;
-      const spans = runsOf(
+      const parts = runsOf(
         run.filter(({ verdict }) => verdict === (side === "high" ? "above" : "below")),
-      )
-        .filter((part) => Math.max(...part.map(past)) >= CRUMB)
-        .map((part) => {
-          const [from, to] = [run.indexOf(part[0]!), run.indexOf(part.at(-1)!)];
-          return {
-            from: from === 0 ? 0 : from + 1,
-            to: to === run.length - 1 ? run.length + 1 : to + 1,
-            direction: directionOf(part[0]!)!,
-          };
-        });
-      return usualShape(along(run, side), spans, "smooth", counting(run)).stretches;
+      ).filter((part) => Math.max(...part.map(past)) >= CRUMB);
+      const spans = parts.map((part) => {
+        const [from, to] = [run.indexOf(part[0]!), run.indexOf(part.at(-1)!)];
+        return {
+          from: from === 0 ? 0 : from + 1,
+          to: to === run.length - 1 ? run.length + 1 : to + 1,
+          direction: directionOf(part[0]!)!,
+        };
+      });
+      const last = run.at(-1)!;
+      return usualShape(along(run, side), spans, "smooth", counting(run)).stretches.map((one) => {
+        const end = parts[one.index]!.at(-1)!;
+        // Dots that end under the disc they begin at would only be a stub on it.
+        const stub = !end.open && past(end) < TAIL;
+        return { ...one, open: stub ? "" : one.open, tail: last.right - last.x };
+      });
     }),
   );
   // Of what is still being counted the quiet dots end where coloured ones begin: two rows of dots

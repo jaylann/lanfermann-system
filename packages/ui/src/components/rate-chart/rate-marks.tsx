@@ -48,6 +48,20 @@ const stroke = {
 /** What is clear is heavier too: on Indigo its colour is hardly another one than the quiet line's. */
 const [QUIET, CLEAR] = [1.5, 2.25];
 
+/**
+ * The dots of what is still being counted. They are drawn from the plot's end back (`usualShape`),
+ * where the last ring stands `tail` before it: counted from there, they lie the same on either side
+ * of it, whatever the width of the plot. A quiet row has the middle of a gap at the ring's middle, a
+ * heavier one that of a dot, so that each has a gap at the ring's edges (`RING`).
+ */
+const dots = (width: number, tail: number) => ({
+  strokeLinecap: "round" as const,
+  strokeDasharray: dotted(width),
+  style: {
+    strokeDashoffset: `calc(${cqw(-tail)} - ${width === QUIET ? 1.25 * width : -width / 4}px)`,
+  },
+});
+
 /** The class that lets a figure in from each of `FIGURE_TIERS` on. */
 const TIERS = {
   0: "",
@@ -174,11 +188,8 @@ export type RateMarksProps = Placed & {
   write: (share: number) => string;
   /** The figures are hidden: glyphs with this unit stand in their place. */
   masked: MaskUnit | undefined;
-  /**
-   * The stretches whose figures make room for what is said over them: all while one is read, those of
-   * an open list while it stands there.
-   */
-  hushed: "all" | readonly number[];
+  /** The figures make room for what is said over them: one is read, or its list stands open. */
+  hushed: boolean;
 };
 
 /**
@@ -225,7 +236,7 @@ export const RateMarks = memo(function RateMarks({
             </defs>
           )}
           <g className={cn("stroke-fg-muted", forcedStroke.text)} strokeWidth={QUIET}>
-            {lines.map(({ quiet: line, quietOpen }, index) => (
+            {lines.map(({ quiet: line, quietOpen, tail }, index) => (
               <g key={index}>
                 {/* Whole, under the coloured parts: cut to them it would thin out where it is steep. */}
                 <path {...stroke} d={line} />
@@ -233,17 +244,12 @@ export const RateMarks = memo(function RateMarks({
                   {/* Safari clips to the box of what is drawn as well, which would cut the dots of a
                       level line in half: unseen, this one is higher than any. */}
                   {quiet && <path d={`M0,${-SIZE}V${2 * SIZE}`} stroke="transparent" />}
-                  <path
-                    {...stroke}
-                    d={quietOpen}
-                    strokeLinecap="round"
-                    strokeDasharray={dotted(QUIET)}
-                  />
+                  <path {...stroke} d={quietOpen} {...dots(QUIET, tail)} />
                 </g>
               </g>
             ))}
           </g>
-          {clear.map(({ line, open, direction }, index) => (
+          {clear.map(({ line, open, direction, tail }, index) => (
             <g
               key={index}
               data-slot="rate-chart-clear"
@@ -252,7 +258,7 @@ export const RateMarks = memo(function RateMarks({
               strokeWidth={CLEAR}
             >
               <path {...stroke} d={line} />
-              <path {...stroke} d={open} strokeLinecap="round" strokeDasharray={dotted(CLEAR)} />
+              <path {...stroke} d={open} {...dots(CLEAR, tail)} />
             </g>
           ))}
         </svg>
@@ -281,9 +287,7 @@ export const RateMarks = memo(function RateMarks({
               tierClasses[tier],
               // The readout lies over them, and its hairline would run through one.
               "transition-opacity",
-              hushed === "all" || hushed.includes(one.index)
-                ? "opacity-0 spring-snap"
-                : "spring-leave",
+              hushed ? "opacity-0 spring-snap" : "spring-leave",
             )}
             style={{
               // Centred on its mark, aside where only one side of it is free (`asideOf`), and inside

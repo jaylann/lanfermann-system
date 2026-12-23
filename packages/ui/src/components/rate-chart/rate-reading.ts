@@ -408,7 +408,7 @@ export function dateLevels(count: number, first: readonly number[] = []): number
       if (all.every((other) => levels[other]! > level || Math.abs(other - index) >= apart))
         levels[index] = Math.min(levels[index]!, level);
   };
-  fill(0, Math.ceil(count / 3.4), phone);
+  fill(0, count > 4 ? Math.ceil(count / 3.4) : 1, phone);
   fill(1, Math.ceil(count / 4.5), phone);
   fill(2, medium, medium);
   return levels;

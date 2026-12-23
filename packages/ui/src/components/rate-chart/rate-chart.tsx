@@ -655,7 +655,7 @@ export function RateChart({
                   colors={colors}
                   write={write}
                   masked={unit}
-                  hushed={activeIndex !== null && !list.opened ? "all" : lit}
+                  hushed={activeIndex !== null}
                   drawIn={drawIn}
                 />
                 {active && one && (

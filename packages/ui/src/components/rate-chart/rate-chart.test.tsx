@@ -66,7 +66,9 @@ describe("the answer over a rate", () => {
       "7,8 % üblich",
       "1 läuft noch",
     ]);
-    expect(html).toMatch(/stroke-dasharray="5\.8 4\.2"[^>]*style="stroke:var\(--lf-success\)"/);
+    expect(html).toMatch(
+      /style="stroke:var\(--lf-success\)"><circle[^>]*stroke-dasharray="5\.8 4\.2"/,
+    );
   });
 
   it("is said in the provider's language, or in the caller's words", () => {

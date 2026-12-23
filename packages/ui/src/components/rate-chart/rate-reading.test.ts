@@ -320,7 +320,7 @@ describe("the first days under a rate", () => {
     expect(at(dateLevels(12), 0)).toEqual([0, 4, 8]);
     expect(at(dateLevels(12), 2)).toEqual([0, 2, 4, 6, 8, 10]);
     expect(at(dateLevels(12), 3)).toHaveLength(12);
-    expect(dateLevels(3)).toEqual([0, 0, 0]);
+    expect(dateLevels(4)).toEqual([0, 0, 0, 0]);
     expect(dateLevels(0)).toEqual([]);
   });
 
