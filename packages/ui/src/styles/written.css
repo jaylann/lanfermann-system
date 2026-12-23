@@ -202,6 +202,12 @@
     > [data-slot="written-callout"]:has(~ [data-slot="written-callout-closing"]) {
     padding-inline-end: var(--wc-end);
   }
+  /* A mark the word goes on behind („’s“) is part of what follows, and stands after the wash:
+     the callout keeps room for it. */
+  [data-slot="written-callout-tied"]:has(> [data-unit="word"]:not([data-slot]))
+    > [data-slot="written-callout"] {
+    max-width: calc(100% - 0.75em);
+  }
 
   /*
    * A callout that runs on. The face is an inline box, so it breaks where the text does; the

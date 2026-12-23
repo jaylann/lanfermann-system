@@ -738,6 +738,12 @@ export const ClosingMarksStandClose: Story = {
           </div>
         )),
       )}
+      <div data-testid="joined">
+        <WrittenText
+          writeIn={false}
+          paragraphs={[["Am besten lief ", { text: "Mara Lindqvist" }, "’s Beitrag."]]}
+        />
+      </div>
       <p data-testid="plain" className="text-lg tracking-[-0.006em]">
         16.882,
       </p>
@@ -795,6 +801,17 @@ export const ClosingMarksStandClose: Story = {
       const { mark } = ending(closing);
       const hit = document.elementFromPoint(mark.left + mark.width / 2, mark.top + mark.height / 2);
       await expect(hit?.closest("button")).toBe(closing.previousElementSibling);
+    });
+
+    await step("a mark the word goes on behind is no closing one, and stays in it", async () => {
+      const joined = canvas.getByTestId("joined");
+      await expect(partsOf(joined, '[data-slot="written-callout-closing"]')).toHaveLength(0);
+      const [mark, rest] = partsOf(joined, "[data-unit=word]").filter((unit) =>
+        ["’", "s"].includes(unit.textContent),
+      );
+      const apart =
+        (rest?.getBoundingClientRect().left ?? 0) - (mark?.getBoundingClientRect().right ?? 0);
+      await expect(Math.abs(apart)).toBeLessThan(0.5);
     });
 
     await step("an open detail moves no mark", async () => {

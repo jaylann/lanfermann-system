@@ -45,6 +45,20 @@ describe("unitsOf", () => {
     expect(unitsOf(["… und so weiter"], 0)[0]).not.toHaveProperty("tied");
   });
 
+  it("tells a mark that closes from one the word goes on behind", () => {
+    const tied = (...after: string[]) =>
+      unitsOf([{ text: "Mara" }, ...after], 0).flatMap((unit) =>
+        unit.kind === "word" && unit.tied ? [unit.tied] : [],
+      );
+    for (const after of [", vor allem", ".", "“, sagt sie", ")."]) {
+      expect(tied(after)).toEqual(["closing"]);
+    }
+    expect(tied("’s Beitrag")).toEqual(["joined"]);
+    expect(tied(",5 Prozent")).toEqual(["joined"]);
+    expect(tied(",", "5 Prozent")).toEqual(["joined"]);
+    expect(tied(",", " vor allem")).toEqual(["closing"]);
+  });
+
   it("cuts a callout into words from 25 characters on, and keeps its text", () => {
     const words = (text: string) => {
       const [unit] = unitsOf([{ text }], 0);

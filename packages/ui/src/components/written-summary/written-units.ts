@@ -9,10 +9,12 @@
 /**
  * One piece of the text. A callout's `part` is the index of the part it came from; it has
  * `words` when it runs on over the lines, and they appear one after another. A word that is
- * `tied` is the punctuation right behind a callout, which stays on its line.
+ * `tied` is the punctuation right behind a callout, which stays on its line: `"closing"` where a
+ * space or nothing follows it, `"joined"` where the word goes on (the „’“ of „’s“, the comma of
+ * „,5“).
  */
 export type WrittenUnit =
-  | { kind: "word"; key: string; text: string; tied?: true }
+  | { kind: "word"; key: string; text: string; tied?: "closing" | "joined" }
   | { kind: "callout"; key: string; part: number; words?: string[] };
 
 /** The parts of one paragraph as far as the cut needs them: running text, or a callout. */
@@ -77,7 +79,14 @@ export function unitsOf(parts: readonly UnitSource[], paragraph: number): Writte
     }
     const tied = units.at(-1)?.kind === "callout" ? CLOSING.exec(part)?.[0] : undefined;
     if (tied !== undefined) {
-      units.push({ kind: "word", key: `${paragraph}-${at}-tied`, text: tied, tied: true });
+      const next = part.slice(tied.length) || parts[at + 1];
+      const joined = typeof next === "string" && /^\S/.test(next);
+      units.push({
+        kind: "word",
+        key: `${paragraph}-${at}-tied`,
+        text: tied,
+        tied: joined ? "joined" : "closing",
+      });
     }
     wordsOf(part.slice(tied?.length ?? 0)).forEach((text, n) => {
       units.push({ kind: "word", key: `${paragraph}-${at}-${n}`, text });

@@ -333,7 +333,7 @@ export function WrittenText({
     return (
       <span
         key={unit.key}
-        data-slot={unit.tied ? "written-callout-closing" : undefined}
+        data-slot={unit.tied === "closing" ? "written-callout-closing" : undefined}
         data-unit="word"
         style={style}
       >
@@ -351,8 +351,8 @@ export function WrittenText({
     const part = parts[unit.part];
     if (part === undefined || typeof part === "string") return null;
     const at = (unit.words ?? [""]).map(() => delays[place++] ?? 0);
-    const closing = after?.kind === "word" && after.tied ? after : undefined;
-    const end = closing && washEnd(closing.text);
+    const tied = after?.kind === "word" && after.tied ? after : undefined;
+    const end = tied?.tied === "closing" ? washEnd(tied.text) : undefined;
     // Around every callout: in a text that is still arriving the comma comes after it, and must not
     // draw it anew, or an open detail closes and the focus is lost.
     return (
@@ -362,7 +362,7 @@ export function WrittenText({
         style={end === undefined ? undefined : ({ "--wc-end": `${end}em` } as CSSProperties)}
       >
         <Callout part={part} words={unit.words} at={at} />
-        {closing && word(closing)}
+        {tied && word(tied)}
       </span>
     );
   };
