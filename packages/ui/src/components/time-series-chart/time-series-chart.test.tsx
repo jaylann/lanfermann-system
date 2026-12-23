@@ -1,3 +1,4 @@
+import { Flag02Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -13,11 +14,15 @@ import {
 /** Five days, 16 to 20 November 2026. */
 const days = [16, 17, 18, 19, 20].map((date) => ({ tag: `2026-11-${date}`, umsatz: date * 100 }));
 
-const draw = (markers?: readonly TimeSeriesChartMarker[], words?: { markers: string }) =>
+const draw = (
+  markers?: readonly TimeSeriesChartMarker[],
+  words?: { markers: string },
+  data: readonly (typeof days)[number][] = days,
+) =>
   renderToStaticMarkup(
     <TimeSeriesChart
       label="Umsatz pro Tag"
-      data={days}
+      data={data}
       x="tag"
       series={[{ key: "umsatz", label: "Umsatz" }]}
       markers={markers}
@@ -30,6 +35,18 @@ const count = (html: string, slot: string) => html.split(`data-slot="${slot}"`).
 /** How many lines are dashed. */
 const dashed = (html: string) => html.split('stroke-dasharray="1 5"').length - 1;
 
+/** The marks laid out for one width of the plot, by its place in `MARK_TIERS`. */
+const layoutOf = (html: string, tier: number) =>
+  html
+    .split("data-tiers=")
+    .slice(1)
+    .find((layout) => layout.slice(1, layout.indexOf('"', 1)).split(" ").includes(String(tier))) ??
+  "";
+
+/** The days of each mark in a layout. */
+const marksOf = (layout: string) =>
+  [...layout.matchAll(/data-mark="([^"]*)"/g)].map(([, days]) => days);
+
 /** The hidden table's cells of the markers' column, one per point. */
 const markerCells = (html: string) =>
   [...html.matchAll(/<tr><th scope="row">[^<]*<\/th><td>[^<]*<\/td><td>(.*?)<\/td><\/tr>/g)].map(
@@ -40,7 +57,7 @@ describe("a TimeSeriesChart without markers", () => {
   it("draws no flags, leaves no room for them and has no column for them", () => {
     for (const html of [draw(), draw([])]) {
       expect(count(html, "time-series-chart-markers")).toBe(0);
-      expect(html).not.toContain("pt-5");
+      expect(html).not.toContain("pt-9");
       expect(html).not.toContain(">Ereignisse</th>");
     }
   });
@@ -65,19 +82,46 @@ describe("a TimeSeriesChart with markers", () => {
   ];
   const html = draw(markers);
 
-  it("flags each marked point once, with the count of a group", () => {
-    expect(count(html, "time-series-chart-flag")).toBe(3);
-    const flags = [...html.matchAll(/data-slot="time-series-chart-flag"[^>]*>([^<]*)</g)].map(
-      ([, text]) => text,
-    );
-    expect(flags).toEqual(["2", "", ""]);
+  it("gives each marked point one mark, and those that would touch one together", () => {
+    // Five days are far apart in any plot but the narrowest.
+    const [narrow, wide] = [layoutOf(html, 0), layoutOf(html, 10)];
+    expect(marksOf(wide)).toEqual(["1", "2", "3"]);
+    expect(marksOf(narrow)).toEqual(["1", "2", "3"]);
+    const twoMonths = Array.from({ length: 60 }, (_, index) => ({
+      tag: new Date(Date.UTC(2026, 10, 16 + index)).toISOString().slice(0, 10),
+      umsatz: 1700,
+    }));
+    const close = draw(markers.slice(0, 4), undefined, twoMonths);
+    expect(marksOf(layoutOf(close, 0))).toEqual(["1 2 3"]);
+    expect(marksOf(layoutOf(close, 10))).toEqual(["1 2 3"]);
   });
 
-  it("draws a hairline at each moment and a band over each span", () => {
-    // The 17th and the 19th; the 18th has only the span's flag.
-    expect(count(html, "time-series-chart-marker")).toBe(2);
+  it("shows a mark's symbol, and of several alike how many", () => {
+    // Without symbols of their own the two of the 17th are two flags.
+    expect(layoutOf(html, 10)).toMatch(/>2<\/span><\/span>/);
+  });
+
+  it("ties each marked day to its mark and lays a ground under each span", () => {
+    expect(count(layoutOf(html, 10), "time-series-chart-marker")).toBe(3);
     expect(count(html, "time-series-chart-span")).toBe(1);
     expect(html).toMatch(/data-slot="time-series-chart-span" data-quiet="true"/);
+  });
+
+  it("puts a hollow disc on the one line of a chart at each marked day, on none of several", () => {
+    expect(html.split('data-marked="true"').length - 1).toBe(3);
+    const two = renderToStaticMarkup(
+      <TimeSeriesChart
+        label="Umsatz"
+        data={days.map((day) => ({ ...day, kosten: 1 }))}
+        x="tag"
+        series={[
+          { key: "umsatz", label: "Umsatz" },
+          { key: "kosten", label: "Kosten" },
+        ]}
+        markers={markers}
+      />,
+    );
+    expect(two).not.toContain("data-marked");
   });
 
   it("makes no flag of a group a link, even where one of them has one", () => {
@@ -88,8 +132,8 @@ describe("a TimeSeriesChart with markers", () => {
     );
   });
 
-  it("leaves room above the plot for the flags", () => {
-    expect(html).toContain("pt-5");
+  it("leaves room above the plot for the marks", () => {
+    expect(html).toContain("pt-9");
   });
 
   it("gives the hidden table a column with every point's markers, a span on each of its days", () => {
@@ -115,15 +159,15 @@ describe("a TimeSeriesChart with markers", () => {
     expect(count(alone, "time-series-chart-span")).toBe(1);
     expect(count(alone, "time-series-chart-flag")).toBe(0);
     // Without any flag there is no strip for them.
-    expect(alone).not.toContain("pt-5");
+    expect(alone).not.toContain("pt-9");
     const label = "Zeitraum des Berichts";
     expect(markerCells(alone)).toEqual(["", label, label, label, ""]);
 
     const among = draw([period, { at: "2026-11-17", label: "Version 2.3" }]);
-    // One disc, not a count of two: the flag is the release's.
-    expect(count(among, "time-series-chart-flag")).toBe(1);
-    expect(among).toMatch(/data-slot="time-series-chart-flag"[^>]*><\/span>/);
-    expect(among).toContain("pt-5");
+    // One symbol, not a count of two: the mark is the release's.
+    expect(count(layoutOf(among, 10), "time-series-chart-flag")).toBe(1);
+    expect(layoutOf(among, 10)).not.toMatch(/>\d+<\/span><\/span>/);
+    expect(among).toContain("pt-9");
     // What happened that day comes before the stretch it lies in.
     expect(markerCells(among)[1]).toBe("Version 2.3, Zeitraum des Berichts");
   });
@@ -132,6 +176,13 @@ describe("a TimeSeriesChart with markers", () => {
     expect(draw([{ at: "2026-11-17", label: "Version 2.3", flag: false }])).toBe(
       draw([{ at: "2026-11-17", label: "Version 2.3" }]),
     );
+  });
+
+  it("says a marker's kind before its label in the table", () => {
+    const [, seventeenth] = markerCells(
+      draw([{ at: "2026-11-17", label: "Version 2.3", kind: "Release" }]),
+    );
+    expect(seventeenth).toBe("Release: Version 2.3");
   });
 
   it("names the column in the provider's language, or the caller's word", () => {
@@ -154,7 +205,16 @@ describe("a TimeSeriesChart with markers", () => {
 });
 
 describe("a readout with notes", () => {
-  it("lists them under the values, a quiet one hollow", () => {
+  const note = {
+    key: "0",
+    label: "Version 2.3",
+    icon: Flag02Icon,
+    color: "var(--lf-text-muted)",
+  };
+  const notesOf = (...notes: Parameters<typeof Readout>[0]["notes"] & object) =>
+    renderToStaticMarkup(<Readout notes={notes} />);
+
+  it("lists them under the values, each with its symbol and its kind after it", () => {
     const html = renderToStaticMarkup(
       <Readout
         title="Di., 17. Nov."
@@ -168,31 +228,38 @@ describe("a readout with notes", () => {
           },
         ]}
         notes={[
-          { key: "0", label: "Version 2.3", color: "var(--lf-text-muted)", forced: "text" },
-          {
-            key: "1",
-            label: "Sprung, bisher ohne Erklärung",
-            color: "var(--lf-series-2)",
-            forced: "quiet",
-          },
+          { ...note, kind: "Release" },
+          { ...note, key: "1", label: "Pressebericht", color: "var(--lf-series-2)" },
         ]}
       />,
     );
     const notes = html.slice(html.indexOf('data-slot="chart-readout-notes"'));
-    expect(notes.indexOf("Version 2.3")).toBeLessThan(notes.indexOf("Sprung"));
-    expect(notes).toContain('style="background-color:var(--lf-text-muted)"');
-    expect(notes).toContain('style="border-color:var(--lf-series-2)"');
+    expect(notes.indexOf("Version 2.3")).toBeLessThan(notes.indexOf("Pressebericht"));
+    expect(notes.match(/data-slot="icon"/g)).toHaveLength(2);
+    expect(notes).toContain('style="color:var(--lf-series-2)"');
+    expect(notes).toMatch(/Version 2\.3<span[^>]*> · Release<\/span>/);
   });
 
-  it("keys a ground without a flag by a slice of it, not by a disc", () => {
-    const note = { key: "0", label: "Zeitraum", color: "var(--lf-series-2)" };
-    const keyOf = (ground: boolean) =>
-      renderToStaticMarkup(<Readout notes={[{ ...note, forced: "quiet", ground }]} />).split(
-        "<li",
-      )[1]!;
-    expect(keyOf(true)).not.toContain("rounded-full");
-    expect(keyOf(true)).toContain("bg-current/20");
-    expect(keyOf(false)).toContain("rounded-full");
+  it("keys a ground without a mark by a slice of it, fainter where it is quiet", () => {
+    expect(notesOf({ ...note, ground: true })).toContain("bg-current/35");
+    expect(notesOf({ ...note, ground: true, quiet: true })).toContain("bg-current/20");
+    expect(notesOf({ ...note, ground: true })).not.toContain('data-slot="icon"');
+  });
+
+  it("writes a day once over all that happened on it, and how many it leaves out", () => {
+    const html = renderToStaticMarkup(
+      <Readout
+        notes={[
+          { ...note, heading: "Di., 17. Nov." },
+          { ...note, key: "1", heading: "Di., 17. Nov." },
+          { ...note, key: "2", heading: "Do., 19. Nov." },
+        ]}
+        more="3 weitere"
+      />,
+    );
+    expect(html.match(/Di\., 17\. Nov\./g)).toHaveLength(1);
+    expect(html.match(/Do\., 19\. Nov\./g)).toHaveLength(1);
+    expect(html).toContain("3 weitere");
   });
 
   it("has no notes block without notes", () => {
@@ -401,7 +468,7 @@ describe("a TimeSeriesChart with moments known without a value", () => {
 
   it("stands a marker on the quiet day itself", () => {
     const html = drawRates({ markers: [{ at: "2026-11-18T10:00", label: "Neue Betreffzeile" }] });
-    expect(count(html, "time-series-chart-flag")).toBe(1);
+    expect(marksOf(layoutOf(html, 10))).toEqual(["2"]);
     expect(markerCells(html)).toEqual(["", "", "Neue Betreffzeile", "", "", "", ""]);
   });
 

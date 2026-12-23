@@ -7,7 +7,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
 - State changes and popups are **CSS transitions** with a `spring-*` utility:
   `transition-[translate] spring-glide`. They can be reversed mid-flight; keyframe animations
   cannot. The only keyframes are for what runs by itself: the spinner, the indeterminate
-  progress fill and its breathing under reduced motion (`motion.css`). One more is driven by
+  progress fill and its breathing under reduced motion (`motion.css`). A chart's draw-in runs by
+  itself as well, and with it the marks over a time chart, which drop onto their place as the line is
+  drawn past them (`chart-mark-drop`, `chart.css`). One more is driven by
   the page's scroll and not by time: the header of a table that scrolls sideways
   (`table-head.css`), which keeps its place on the screen and so is no motion.
 - **Animate `translate`, `scale` and `opacity`, not `width`, `height`, insets or padding.** A

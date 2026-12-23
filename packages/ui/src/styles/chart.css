@@ -208,6 +208,139 @@
 }
 
 /*
+ * The marks over a time chart (`MarkerLayer`), laid out for a few widths of the plot, of which one
+ * shows (`MARK_TIERS` in `internal/chart/mark-layout.ts`; a test compares the two). Hidden, not
+ * gone: a layout that comes into use as the plot is resized stands there at once, and its marks do
+ * not arrive a second time.
+ */
+@utility chart-marks {
+  visibility: hidden;
+  @container (width < 240px) {
+    &[data-tiers~="0"] {
+      visibility: visible;
+    }
+  }
+  @container (240px <= width < 280px) {
+    &[data-tiers~="1"] {
+      visibility: visible;
+    }
+  }
+  @container (280px <= width < 330px) {
+    &[data-tiers~="2"] {
+      visibility: visible;
+    }
+  }
+  @container (330px <= width < 390px) {
+    &[data-tiers~="3"] {
+      visibility: visible;
+    }
+  }
+  @container (390px <= width < 460px) {
+    &[data-tiers~="4"] {
+      visibility: visible;
+    }
+  }
+  @container (460px <= width < 560px) {
+    &[data-tiers~="5"] {
+      visibility: visible;
+    }
+  }
+  @container (560px <= width < 680px) {
+    &[data-tiers~="6"] {
+      visibility: visible;
+    }
+  }
+  @container (680px <= width < 820px) {
+    &[data-tiers~="7"] {
+      visibility: visible;
+    }
+  }
+  @container (820px <= width < 1000px) {
+    &[data-tiers~="8"] {
+      visibility: visible;
+    }
+  }
+  @container (1000px <= width < 1200px) {
+    &[data-tiers~="9"] {
+      visibility: visible;
+    }
+  }
+  @container (width >= 1200px) {
+    &[data-tiers~="10"] {
+      visibility: visible;
+    }
+  }
+}
+
+/*
+ * A mark arrives as the line is drawn past its day: `--arrive` is when. It drops onto its place on
+ * `seat`, its line and its bracket fade in. Once, with the draw-in, and off where that is off.
+ */
+@keyframes chart-mark-drop {
+  from {
+    transform: translateY(-10px) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes chart-mark-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility chart-mark-drop {
+  animation: chart-mark-drop var(--transition-duration-spring-seat) var(--ease-spring-seat)
+    var(--arrive) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility chart-mark-fade {
+  animation: chart-mark-fade var(--transition-duration-spring-settle) var(--ease-spring-settle)
+    var(--arrive) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * The light on what is reached (`MarkLight`), from its mark down to the baseline. It has no edge
+ * anywhere: it comes up under the mark, whose own glow it takes over from, is strongest over the
+ * plot's upper part and is gone before the baseline; to the sides it falls off over 18px. The
+ * colour is the line's (`--mark`).
+ */
+@utility chart-light {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--mark) 11%, transparent) 5px,
+    color-mix(in oklab, var(--mark) 18%, transparent) 12px,
+    color-mix(in oklab, var(--mark) 21%, transparent) 24px,
+    color-mix(in oklab, var(--mark) 20%, transparent) 30%,
+    color-mix(in oklab, var(--mark) 10%, transparent) 65%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0 / 0.1) 4px,
+    rgb(0 0 0 / 0.38) 9px,
+    rgb(0 0 0 / 0.8) 14px,
+    black 18px,
+    black calc(100% - 18px),
+    rgb(0 0 0 / 0.8) calc(100% - 14px),
+    rgb(0 0 0 / 0.38) calc(100% - 9px),
+    rgb(0 0 0 / 0.1) calc(100% - 4px),
+    transparent
+  );
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/*
  * Where a chart first shows, it draws itself in once (Justin, 2026-11-20): the lines are
  * uncovered from left to right, the way time runs, and the bars of a list grow out of their
  * baseline one after the other. A keyframe animation that runs once, as the draw-in of a
@@ -272,12 +405,12 @@
  *
  * `--group-gap` parts two plots, with a line across half way that is a step stronger than those of
  * the values. `--group-name` is the room under a name over its plot, `--group-strip` the room over
- * the first plot for the flags. `--group-reach` is how far a chart's rules and crosshair go up from
+ * the first plot for the marks. `--group-reach` is how far a chart's rules and crosshair go up from
  * its plot: through the gap to the row before, but not through a name. That row is as high as the
  * higher of its plot and the head beside it, and `--group-rest` is what the head has over the plot:
  * a chart's rules and crosshair go down that far to meet the next one's. The last chart's end on its
  * baseline. `cqh` is the row's height, as the box around the plot fills it (a size container).
- * `--group-flag` is how far the first one's rules go up to their flags.
+ * `--group-flag` is how far the first one's rules go up to their marks.
  */
 @utility chart-group {
   --group-gap: 28px;
@@ -289,8 +422,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   &[data-flagged] > [data-slot="time-series-chart"] {
     --group-name: 6px;
-    --group-strip: 20px;
-    --group-flag: 10px;
+    --group-strip: 32px;
+    --group-flag: 6px;
   }
   & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
     --group-name: 14px;
@@ -312,7 +445,7 @@
   @container group (width >= 42rem) {
     --group-gap: 40px;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    /* The flags stand beside the day, at the head of the column. */
+    /* The marks stand beside the day, at the head of the column, whose row is as high as they are. */
     &[data-flagged] > [data-slot="time-series-chart"] {
       --group-strip: 0px;
     }

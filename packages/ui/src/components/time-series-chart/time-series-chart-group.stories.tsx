@@ -11,6 +11,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { useChartGroup } from "@/internal/chart/group";
 
 import { searchOverNewYear, websiteDays } from "./story-data";
+import { shownOf } from "./story-markers";
 import {
   TimeSeriesChart,
   type TimeSeriesChartMarker,
@@ -125,7 +126,7 @@ export const Default: Story = {
     visual: {
       motion: [
         { name: "read", hover: GROUP },
-        { name: "sheet", hover: '[data-slot="time-series-chart-flag"]' },
+        { name: "sheet", hover: '[data-slot="time-series-chart-flag"]:visible' },
       ],
     },
   },
@@ -1204,7 +1205,9 @@ export const ChangedPlaces: Story = {
         "Ereignisse",
       ]),
     );
-    const flags = plotsOf(canvasElement).map((plot) => slot(plot, "time-series-chart-flag").length);
+    const flags = plotsOf(canvasElement).map(
+      (plot) => shownOf(plot, "time-series-chart-flag").length,
+    );
     await expect(flags).toEqual([5, 0]);
   },
 };
@@ -1399,7 +1402,7 @@ export const MarksRunThrough: Story = {
         for (const plot of plotsOf(group))
           for (const off of labelsOff(plot)) await expect(off, `${name}: value`).toBeLessThan(0.6);
         await expect(marks.span[0]!.top).toBeCloseTo(first.top, 1);
-        await expect(marks.rule[0]!.top).toBeCloseTo(first.top - 10, 1);
+        await expect(marks.rule[0]!.top).toBeCloseTo(first.top - 6, 1);
         pointAway(group);
       }
     };
@@ -1435,7 +1438,7 @@ export const SpanWithoutAFlag: Story = {
 
     await step("No flag stands over its first day, and every other one does", async () => {
       const [first] = plotsOf(canvasElement);
-      const flags = slot(first!, "time-series-chart-flag").map(middle);
+      const flags = shownOf(first!, "time-series-chart-flag").map(middle);
       await expect(flags).toHaveLength(4);
       const start = slot(first!, "time-series-chart-span")[0]!.getBoundingClientRect().left;
       for (const flag of flags) await expect(Math.abs(flag - start)).toBeGreaterThan(20);
