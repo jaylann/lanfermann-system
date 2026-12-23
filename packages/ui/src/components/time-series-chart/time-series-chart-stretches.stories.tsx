@@ -256,7 +256,9 @@ const saidOf = (root: ParentNode) =>
     (head) => head.children[1]!.firstElementChild!.textContent.replace(/\s/g, " "),
   );
 const chipsOf = (root: ParentNode) =>
-  slot(root, "time-series-chart-stretch").filter((chip) => chip.checkVisibility());
+  slot(root, "time-series-chart-stretch").filter((chip) =>
+    chip.checkVisibility({ visibilityProperty: true }),
+  );
 const rowsOf = (root: ParentNode) => [
   ...root.querySelectorAll<HTMLElement>('[data-slot="time-series-chart-stretches"] > li'),
 ];

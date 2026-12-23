@@ -121,9 +121,10 @@ const alongTheEdge = (x: number) =>
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
 /**
- * The outline of the stretch being read, one for all lanes: the bracket with legs that run on
- * through the room between the plots (`className`). Each stretch has its own, which comes and goes,
- * so moving on to another one is no jump.
+ * The outline of the stretch being read, one for all lanes: the bracket, and legs that run on through
+ * the room between the plots (`className`). Each stretch has its own, which comes and goes, so moving
+ * on to another one is no jump. The bracket is a piece of its own: a box with round corners stands
+ * between two pixels where a plain one is put on one, and the legs would step from lane to lane.
  */
 export function StretchOutline({
   stretches: { placed, lit },
@@ -131,32 +132,35 @@ export function StretchOutline({
   className,
 }: {
   stretches: GroupStretches;
-  /** Over the first plot it has the bracket's head. */
+  /** Over the first plot it has the bracket. */
   first: boolean;
   className: string;
 }): ReactNode {
-  return placed.map(({ index, start, end }) => (
-    <div
-      key={index}
-      aria-hidden
-      data-slot="time-series-chart-outline"
-      data-lit={lit?.index === index || undefined}
-      className={cn(
-        lane,
-        className,
-        first && "-top-1.5",
-        "opacity-0 transition-opacity spring-leave data-lit:opacity-100 data-lit:spring-snap",
-      )}
-    >
-      <div className={lane} style={laneAt(end)}>
-        <span
-          className={cn(
-            "absolute inset-y-0 right-0 border-x border-accent/70 forced-colors:border-[Highlight]",
-            first && "rounded-t-sm border-t border-t-accent",
+  return placed.map(({ index, start, end }) => {
+    const width = `${(end - start) * 100}%`;
+    const edge = "absolute right-0 border-x forced-colors:border-[Highlight]";
+    return (
+      <div
+        key={index}
+        aria-hidden
+        data-slot="time-series-chart-outline"
+        data-lit={lit?.index === index || undefined}
+        className={cn(
+          lane,
+          className,
+          "opacity-0 transition-opacity spring-leave data-lit:opacity-100 data-lit:spring-snap",
+        )}
+      >
+        <div className={lane} style={laneAt(end)}>
+          {first && (
+            <span
+              className={cn(edge, "bottom-full h-1.5 rounded-t-sm border-t border-accent")}
+              style={{ width }}
+            />
           )}
-          style={{ width: `${(end - start) * 100}%` }}
-        />
+          <span className={cn(edge, "inset-y-0 border-accent/70")} style={{ width }} />
+        </div>
       </div>
-    </div>
-  ));
+    );
+  });
 }
