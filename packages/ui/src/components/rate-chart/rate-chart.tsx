@@ -716,7 +716,7 @@ export function RateChart({
             </div>
             {strip && (
               // It stands in the second column of a chart, whose first is its axis': none here.
-              <div className="grid grid-cols-[0_minmax(0,1fr)]">
+              <div className="grid grid-cols-[0_minmax(0,1fr)] [--marks-full:100cqw]">
                 <MarkNamesList strip={strip} label={words.markers} onMarkerClick={onMarkerClick} />
               </div>
             )}
