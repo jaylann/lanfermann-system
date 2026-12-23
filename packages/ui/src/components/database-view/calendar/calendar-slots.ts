@@ -51,71 +51,127 @@ export function firstHourOf(todayInSight: boolean, nowMinutes: number | null): n
   return Math.max(FIRST_HOUR, Math.floor(nowMinutes / 60) - 1);
 }
 
-/** A card or a „+n“ on a day's grid: from which row, how many rows, in which of how many lanes. */
+/**
+ * A card or a „+n“ on a day's grid: from which row, how many rows, in which of how many lanes. A
+ * „+n“ is told by its number among the day's, from 0 on: what it holds and the row it begins at
+ * may change while it is open.
+ */
 export type Laid<T> = { row: number; span: number; lane: number; lanes: number } & (
-  { kind: "item"; item: T } | { kind: "more"; items: readonly T[] }
+  { kind: "item"; item: T } | { kind: "more"; items: readonly T[]; nth: number }
 );
 
-/** A lane's latest occupant while a day is laid out: its entries and the row it ends at. */
-type Cell<T> = { items: T[]; row: number; lane: number; end: number };
+/** An entry with the row its card is drawn from. */
+type Card<T> = { item: T; row: number };
 
-/** Cards that overlap one another, directly or through a third: they share their lanes' count. */
-type Cluster<T> = { cells: Cell<T>[]; lanes: Cell<T>[]; end: number };
+/** What stands in a lane: a card, or a „+n“ that has gathered more, and the row it ends at. */
+type Cell<T> = { cards: Card<T>[]; row: number; lane: number; end: number };
+
+const nothingKept = () => false;
+
+/** Whether a card at `row` stands beside fewer than `lanes` of `cards` wherever it reaches. */
+function fits<T>(cards: readonly Card<T>[], row: number, span: number, lanes: number): boolean {
+  return Array.from({ length: span }, (_, at) => row + at).every(
+    (at) => cards.filter((card) => card.row <= at && at < card.row + span).length < lanes,
+  );
+}
 
 /**
- * Puts `item` at `row` into the first lane free there, or a new one; where all `maxLanes` are
- * taken it joins the last lane's occupant, which then stands for more than one.
+ * Puts cards that overlap one another, directly or through a third, into lanes. `cards` are in
+ * the day's order; `choice` is the order in which they are given a lane of their own, which all
+ * lanes but the last are for. The last holds what they have no room for: a card, or a „+n“ from
+ * the row of its first on, while more come before the ones it holds have ended.
  */
-function place<T>(cluster: Cluster<T>, item: T, row: number, span: number, maxLanes: number) {
-  const free = cluster.lanes.findIndex((cell) => cell.end <= row);
-  const lane = free === -1 ? cluster.lanes.length : free;
-  const last = cluster.lanes[maxLanes - 1];
-  if (lane >= maxLanes && last) {
-    last.items.push(item);
-    last.end = Math.max(last.end, row + span);
-  } else {
-    const cell = { items: [item], row, lane, end: row + span };
-    cluster.lanes[lane] = cell;
-    cluster.cells.push(cell);
+function intoLanes<T>(
+  cards: readonly Card<T>[],
+  choice: readonly Card<T>[],
+  span: number,
+  maxLanes: number,
+): Cell<T>[] {
+  const last = maxLanes - 1;
+  const own: Card<T>[] = [];
+  for (const card of choice) if (fits(own, card.row, span, last)) own.push(card);
+  const cells: Cell<T>[] = [];
+  // Each lane's latest occupant.
+  const lanes: (Cell<T> | undefined)[] = Array.from({ length: maxLanes });
+  for (const card of cards) {
+    const { row } = card;
+    const free = lanes.findIndex((cell) => !cell || cell.end <= row);
+    const lane = own.includes(card) ? free : last;
+    const there = lanes[lane];
+    if (there && there.end > row) {
+      there.cards.push(card);
+      there.end = Math.max(there.end, row + span);
+    } else {
+      const cell = { cards: [card], row, lane, end: row + span };
+      lanes[lane] = cell;
+      cells.push(cell);
+    }
   }
-  cluster.end = Math.max(cluster.end, row + span);
-}
-
-/** A cluster's cells as laid entries, each as wide as the cluster's lanes allow. */
-function laidOf<T>(cluster: Cluster<T>, span: number): Laid<T>[] {
-  const lanes = cluster.lanes.length;
-  return cluster.cells.map(({ items, row, lane }) => {
-    const [only] = items;
-    return items.length === 1 && only !== undefined
-      ? { kind: "item", item: only, row, span, lane, lanes }
-      : { kind: "more", items, row, span, lane, lanes };
-  });
+  return cells;
 }
 
 /**
- * A day's entries as cards on its rows, in order of their rows (so Tab walks them by time). Each
- * card covers `span` rows from its time's quarter hour, or ends at midnight; cards that overlap
+ * Lays out cards that overlap one another. Where a kept one would stand behind „+n“, the kept
+ * ones are given their lanes first: it has one beside the count, and a card that gives way is
+ * counted with the others. A kept one that is drawn anyway changes nothing.
+ */
+function cellsOf<T>(
+  cards: readonly Card<T>[],
+  { span, maxLanes }: { span: number; maxLanes: number },
+  keeps: (item: T) => boolean,
+): Cell<T>[] {
+  const isKept = ({ item }: Card<T>) => keeps(item);
+  const cells = intoLanes(cards, cards, span, maxLanes);
+  if (!cells.some((cell) => cell.cards.length > 1 && cell.cards.some(isKept))) return cells;
+  const others = cards.filter((card) => !isKept(card));
+  return (
+    intoLanes(cards, [...cards.filter(isKept), ...others], span, maxLanes)
+      // A „+n“ can begin at the kept card's row and be found first: it stands to its right.
+      .sort((a, b) => a.row - b.row || a.lane - b.lane)
+  );
+}
+
+/**
+ * A day's entries as cards on its rows, in order of their rows and, at the same one, of their
+ * lanes (so Tab walks them by time, and from left to right). Each card covers `span` rows from its time's quarter hour, or ends at midnight; cards that overlap
  * stand side by side, up to `maxLanes`. Where more overlap, the last lane holds a „+n“ for the
- * rest, as a month's cell says „+n weitere“. Entries at the same row keep the order given.
+ * rest, as a month's cell says „+n weitere“, and never one that `keeps` names, as long as there
+ * is a lane for it beside the count. Entries at the same row keep the order given.
  */
 export function layoutDay<T>(
   items: readonly T[],
   timeOf: (item: T) => string,
   { span, maxLanes }: { span: number; maxLanes: number },
+  keeps: (item: T) => boolean = nothingKept,
 ): Laid<T>[] {
-  const lanesAtMost = Math.max(1, maxLanes);
-  const sorted = items
-    .map((item, order) => ({ item, order, row: drawnRow(rowOfTime(timeOf(item)), span) }))
-    .sort((a, b) => a.row - b.row || a.order - b.order);
-  const laid: Laid<T>[] = [];
-  let cluster: Cluster<T> = { cells: [], lanes: [], end: 0 };
-  for (const { item, row } of sorted) {
-    if (row >= cluster.end) {
-      laid.push(...laidOf(cluster, span));
-      cluster = { cells: [], lanes: [], end: 0 };
-    }
-    place(cluster, item, row, span, lanesAtMost);
+  const room = { span, maxLanes: Math.max(1, maxLanes) };
+  // Stable: equal rows keep the order given.
+  const cards = items
+    .map((item) => ({ item, row: drawnRow(rowOfTime(timeOf(item)), span) }))
+    .sort((a, b) => a.row - b.row);
+  const clusters: Card<T>[][] = [];
+  for (const [at, card] of cards.entries()) {
+    const before = cards[at - 1];
+    if (before && card.row < before.row + span) clusters.at(-1)?.push(card);
+    else clusters.push([card]);
   }
-  laid.push(...laidOf(cluster, span));
-  return laid;
+  let nth = 0;
+  return clusters.flatMap((cluster) => {
+    const cells = cellsOf(cluster, room, keeps);
+    const lanes = Math.max(...cells.map((cell) => cell.lane + 1));
+    return cells.map(({ cards: held, row, lane }): Laid<T> => {
+      const [only] = held;
+      return held.length === 1 && only !== undefined
+        ? { kind: "item", item: only.item, row, span, lane, lanes }
+        : {
+            kind: "more",
+            items: held.map((card) => card.item),
+            nth: nth++,
+            row,
+            span,
+            lane,
+            lanes,
+          };
+    });
+  });
 }

@@ -21,7 +21,7 @@ import { optionById, valuesOf } from "../model";
 import { optionHue } from "../option-chip";
 import { titleLangOf } from "../parts";
 import { CalendarDraft, CalendarEntryItem, EntryFace, EntryMark } from "./calendar-entry";
-import { marksOf } from "./calendar-marks";
+import { fitEntries, marksOf } from "./calendar-marks";
 import { type CalendarScope, CalendarScopeContext, useCalendarScope } from "./calendar-scope";
 import { addDays, type CalendarEntry, daysBetween, isoWeek } from "./calendar-time";
 import { dayNumber, fullDay, longDay, monthName, weekdayName } from "./calendar-words";
@@ -60,33 +60,21 @@ function useRowsThatFit(): { ref: RefObject<HTMLDivElement | null>; rows: number
   return { ref, rows };
 }
 
-/**
- * The entries a cell draws and how many it leaves to „+n weitere“: all where they fit, else one
- * row less, which the line takes. A draft takes a row as well.
- */
-export function fitEntries<T>(
-  entries: readonly T[],
-  rows: number,
-  drafting: boolean,
-): { shown: readonly T[]; more: number } {
-  const room = Math.max(1, rows - (drafting ? 1 : 0));
-  if (entries.length <= room) return { shown: entries, more: 0 };
-  const shown = entries.slice(0, Math.max(0, room - 1));
-  return { shown, more: entries.length - shown.length };
-}
-
 /** The entries the weeks in sight (`monthRows`) draw as rows, by id: what the selection walks. */
 export function monthKeys(
   weeks: readonly (readonly string[])[],
   byDay: ReadonlyMap<string, readonly CalendarEntry[]>,
   rows: number,
   picked: string | null,
+  keeps: CalendarScope["keeps"],
 ): string[] {
   // Narrow: only the picked day's entries are rows, under the grid.
   if (picked !== null) return (byDay.get(picked) ?? []).map((entry) => entry.item.id);
   return weeks.flatMap((week) =>
     week.flatMap((day) =>
-      fitEntries(byDay.get(day) ?? [], rows, false).shown.map((entry) => entry.item.id),
+      fitEntries(byDay.get(day) ?? [], rows, false, ({ item }) => keeps(item)).shown.map(
+        (entry) => entry.item.id,
+      ),
     ),
   );
 }
@@ -383,14 +371,14 @@ function MonthCell({
   hint,
   onWalk,
 }: MonthCellProps) {
-  const { calendar, creates, takes, startDraft, asked } = useCalendarScope();
+  const { calendar, keeps, creates, takes, startDraft, asked } = useCalendarScope();
   const marked = asked?.day === day;
   const { newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
   const name = fullDay(day, tag);
   const adds = creates && takes(day);
-  const { shown, more } = fitEntries(entries, rows, drafting);
+  const { shown, more } = fitEntries(entries, rows, drafting, ({ item }) => keeps(item));
   // A press on the cell's free space, not on what stands in it.
   const onFree = (event: MouseEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -515,10 +503,10 @@ function MonthCell({
  * (`marksOf`). The columns of the smallest screens (under 48px) close the marks up.
  */
 function DayMarks({ entries }: { entries: readonly CalendarEntry[] }) {
-  const { mark } = useCalendarScope();
+  const { mark, keeps } = useCalendarScope();
   const optionOf = ({ item }: CalendarEntry) =>
     mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
-  const { shown, more } = marksOf(entries, optionOf);
+  const { shown, more } = marksOf(entries, optionOf, ({ item }) => keeps(item));
   return (
     <div
       aria-hidden
@@ -609,6 +597,10 @@ export function MoreOfDay({
   const { tag } = useLocale();
   const words = useRecordWords();
   const [shown, setShown] = useState(false);
+  // While it closes it lists what it listed: opening an entry may have the page keep that one in
+  // sight (`keeps`), and another then stands behind the count in its place.
+  const [listed, setListed] = useState(entries);
+  if (shown && listed !== entries) setListed(entries);
   const name = fullDay(day, tag);
   return (
     <Popover open={shown} onOpenChange={setShown}>
@@ -617,7 +609,7 @@ export function MoreOfDay({
         aria-label={words.calendar.moreOn(more, name)}
         className={
           card
-            ? "flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md bg-surface text-xs font-medium text-fg-muted tabular-nums inset-ring inset-ring-hairline hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-popup-open:bg-hover"
+            ? "flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md bg-surface text-xs font-medium text-fg-muted tabular-nums inset-ring inset-ring-hairline hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-popup-open:bg-hover forced-colors:border"
             : moreKey
         }
       >
@@ -636,7 +628,7 @@ export function MoreOfDay({
           {longDay(day, tag)}
         </button>
         <ul className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-          {entries.map(({ item, time }) => {
+          {(shown ? entries : listed).map(({ item, time }) => {
             const face = (
               <EntryFace
                 item={item}

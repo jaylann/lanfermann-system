@@ -1,8 +1,31 @@
 /**
- * Which entries of a day a narrow month shows as marks under its number. Pure
- * (`calendar-marks.test.ts`).
+ * Which of a day's entries a month shows: as lines in a wide cell (`fitEntries`), as marks under
+ * a narrow one's number (`marksOf`). Pure (`calendar-marks.test.ts`).
  */
 import type { DatabaseOption } from "../types";
+
+const nothingKept = () => false;
+
+/**
+ * The entries a cell of `rows` lines draws and how many it leaves to „+n weitere“: all where
+ * they fit, else one line less, which the count takes. A draft takes a line as well. Those that
+ * `keeps` names come first where not all fit, the earliest of them where even they do not, then
+ * the day's first; what is shown keeps the day's order.
+ */
+export function fitEntries<T>(
+  entries: readonly T[],
+  rows: number,
+  drafting: boolean,
+  keeps: (entry: T) => boolean = nothingKept,
+): { shown: readonly T[]; more: number } {
+  const room = Math.max(1, rows - (drafting ? 1 : 0));
+  if (entries.length <= room) return { shown: entries, more: 0 };
+  const kept = entries.filter(keeps);
+  const others = entries.filter((entry) => !kept.includes(entry));
+  const chosen = [...kept, ...others].slice(0, Math.max(0, room - 1));
+  const shown = entries.filter((entry) => chosen.includes(entry));
+  return { shown, more: entries.length - shown.length };
+}
 
 /** The marks a cell has room for, and those that stay where a count follows them. */
 const MOST = 3;
@@ -13,22 +36,28 @@ const WIDE_COUNT = 10;
 /**
  * The entries a day shows and how many it leaves to „+n“: up to three, all of them. Of more, two
  * stay: the first whose option is `red`, the hue a reader scans for, or, without one, the first;
- * and the first whose option is another. All alike they are the first two. They keep the day's
+ * and the first whose option is another. All alike they are the first two. One that `keeps`
+ * names comes before the red one, and a second one before all but the first. They keep the day's
  * order. Where „+n“ would have two digits only the first of the two named stays.
  */
 export function marksOf<T>(
   entries: readonly T[],
   optionOf: (entry: T) => DatabaseOption | undefined,
+  keeps: (entry: T) => boolean = nothingKept,
 ): { shown: readonly T[]; more: number } {
   const [first] = entries;
   if (first === undefined || entries.length <= MOST) return { shown: entries, more: 0 };
-  const lead = entries.find((entry) => optionOf(entry)?.color === "red") ?? first;
+  const isRed = (entry: T) => optionOf(entry)?.color === "red";
+  const lead = entries.find(keeps) ?? entries.find(isRed) ?? first;
   if (entries.length - WITH_COUNT >= WIDE_COUNT) {
     return { shown: [lead], more: entries.length - 1 };
   }
+  const others = entries.filter((entry) => entry !== lead);
   const beside =
-    entries.find((entry) => optionOf(entry)?.id !== optionOf(lead)?.id) ??
-    entries.find((entry) => entry !== lead);
+    others.find(keeps) ??
+    (isRed(lead) ? undefined : others.find(isRed)) ??
+    others.find((entry) => optionOf(entry)?.id !== optionOf(lead)?.id) ??
+    others[0];
   const shown = entries.filter((entry) => entry === lead || entry === beside);
   return { shown, more: entries.length - shown.length };
 }
