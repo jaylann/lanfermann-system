@@ -361,5 +361,15 @@
       border-color: CanvasText;
       background: none;
     }
+    /* A mark on the end of a callout brings no plate of its own: it would cover the edge there.
+       So it names the system's colours itself, also where it is selected. */
+    [data-slot="written-callout-closing"] {
+      forced-color-adjust: none;
+      color: CanvasText;
+      &::selection {
+        background-color: Highlight;
+        color: HighlightText;
+      }
+    }
   }
 }

@@ -741,7 +741,7 @@ export const ClosingMarksStandClose: Story = {
       <div data-testid="joined">
         <WrittenText
           writeIn={false}
-          paragraphs={[["Am besten lief ", { text: "Mara Lindqvist" }, "’s Beitrag."]]}
+          paragraphs={[["Die Aufrufe fielen um ", { text: "16" }, ",5 Prozent."]]}
         />
       </div>
       <p data-testid="plain" className="text-lg tracking-[-0.006em]">
@@ -807,7 +807,7 @@ export const ClosingMarksStandClose: Story = {
       const joined = canvas.getByTestId("joined");
       await expect(partsOf(joined, '[data-slot="written-callout-closing"]')).toHaveLength(0);
       const [mark, rest] = partsOf(joined, "[data-unit=word]").filter((unit) =>
-        ["’", "s"].includes(unit.textContent),
+        [",", "5"].includes(unit.textContent),
       );
       const apart =
         (rest?.getBoundingClientRect().left ?? 0) - (mark?.getBoundingClientRect().right ?? 0);
