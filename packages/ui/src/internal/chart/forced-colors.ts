@@ -15,6 +15,8 @@
  * System colours only. Server-safe.
  */
 
+import { cn } from "@/lib/cn";
+
 /**
  * What a mark turns into:
  * - `text`: the one series of a chart, or a mark whose length or place says it all. It is the
@@ -119,13 +121,11 @@ export const forcedSpan = ({
   startsBefore = false,
   endsAfter = false,
 }: { startsBefore?: boolean; endsAfter?: boolean } = {}) =>
-  [
+  cn(
     "forced-colors:border-dashed forced-colors:border-[GrayText]",
     !startsBefore && "forced-colors:border-l",
     !endsAfter && "forced-colors:border-r",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  );
 
 /** A line of the value axis, a target, the line that joins two marks: the system's grey. */
 export const forcedRule = "forced-colors:bg-[GrayText]";

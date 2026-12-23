@@ -11,10 +11,12 @@ import { centredAlong, lane, laneAt } from "@/internal/chart/lane";
 import {
   type ChartMarker,
   flagLook,
+  hasFlag,
   markerInk,
   markerPaint,
   type MarkerPlaces,
 } from "@/internal/chart/markers";
+import type { ReadoutNote } from "@/internal/chart/readout";
 import { cn } from "@/lib/cn";
 
 /** The room above a plot with markers for their flags, in px (`pt-5` on the plot's grid). */
@@ -33,6 +35,15 @@ const follow = (marker: KeyedMarker, onMarkerClick: OnMarkerClick | undefined) =
       return;
     onMarkerClick(marker.own, event);
   });
+
+/** A marker as a readout lists it. */
+export const noteOf = (marker: KeyedMarker): ReadoutNote => ({
+  key: String(marker.key),
+  label: marker.label,
+  color: markerPaint(marker.tone).fill,
+  forced: markerInk(marker),
+  ground: !hasFlag(marker),
+});
 
 /** The markers of a point in the table, each one's link with it. */
 export function MarkerCell({

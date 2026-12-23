@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type ChartMarker, flagLook, placeMarkers, stretchEnd } from "./markers";
+import { type ChartMarker, flagLook, hasFlag, placeMarkers, stretchEnd } from "./markers";
 import { type ChartClock, type TimeInterval, toTime } from "./time";
 
 /** The clock of a chart read where the test runs. */
@@ -258,6 +258,7 @@ describe("spans", () => {
     const unread = mark("2026-11-18", { until: "bald", flag: false });
     const places = placeMarkers([...spans, ...moments, unread], tenDays, local("day"));
     expect(places.flags.map(({ index }) => index)).toEqual([1, 5, 7, 8]);
+    for (const marker of [...spans, ...moments, unread]) expect(hasFlag(marker)).toBe(true);
   });
 
   it("are a moment where their end cannot be read", () => {

@@ -14,7 +14,7 @@
  * Pure and server-safe.
  */
 
-import { momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
+import { momentIn, momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
 
 import type { MarkInk } from "./forced-colors";
 import { nearest } from "./scale";
@@ -143,8 +143,12 @@ export function stretchEnds(
 
 const NONE: readonly never[] = [];
 
-/** Whether a marker has a flag: every one but a span that goes without. */
-export const hasFlag = ({ until, flag }: ChartMarker) => until === undefined || flag !== false;
+/**
+ * Whether a marker has a flag: every one but a span that goes without. One whose end cannot be read
+ * is a moment, and has one.
+ */
+export const hasFlag = ({ until, flag }: ChartMarker) =>
+  flag !== false || until === undefined || !Number.isFinite(momentIn(until));
 
 /**
  * Where the markers stand among the points at `times` (sorted, oldest first), each of which
@@ -176,8 +180,8 @@ export function placeMarkers<M extends ChartMarker>(
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();
   const byPoint: M[][] = times.map(() => []);
-  const last = markers.filter((marker) => !hasFlag(marker));
-  for (const marker of [...markers.filter(hasFlag), ...last]) {
+  const flagless = markers.filter((marker) => !hasFlag(marker));
+  for (const marker of [...markers.filter(hasFlag), ...flagless]) {
     const at = read(marker.at);
     if (!Number.isFinite(at)) continue;
     const until = marker.until === undefined ? Number.NaN : read(marker.until);
@@ -195,7 +199,7 @@ export function placeMarkers<M extends ChartMarker>(
       from = to = pointOf(at);
     }
     for (let index = from; index <= to; index++) byPoint[index]!.push(marker);
-    if (Number.isFinite(until) && !hasFlag(marker)) continue;
+    if (!hasFlag(marker)) continue;
     const flag = flags.get(from) ?? { markers: [], moments: [] };
     flag.markers.push(marker);
     if (!Number.isFinite(until)) flag.moments.push(marker);

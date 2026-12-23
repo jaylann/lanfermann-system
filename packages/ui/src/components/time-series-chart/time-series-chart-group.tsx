@@ -36,7 +36,7 @@ import {
   type ReadoutPlot,
   readoutPlot,
 } from "@/internal/chart/lane";
-import { hasFlag, markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
+import { hasFlag, placeMarkers } from "@/internal/chart/markers";
 import { Readout, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -55,7 +55,7 @@ import { useLocale } from "@/locale/locale";
 
 import { DateRoom } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
-import { followOnlyLink } from "./marker-layer";
+import { followOnlyLink, noteOf } from "./marker-layer";
 import { TimeLabels } from "./time-labels";
 import type { TimeSeriesChartMarker } from "./time-series-chart";
 
@@ -74,7 +74,8 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   label: string;
   /**
    * What happened when, once for all charts: the flags stand over the first one, the rules and the
-   * grounds of spans run through every one, as low as it may be. The forms and the rules are those of a chart's own `markers`.
+   * grounds of spans run through every one, however low it is. The forms and the rules are those of
+   * a chart's own `markers`.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /** Told which linked marker a click or Enter chose, as a chart's own `onMarkerClick` is. */
@@ -120,13 +121,7 @@ const SheetWords = memo(
     <div className={cn(lane, "chart-follow")} style={laneAt(x)}>
       <Readout
         title={title}
-        notes={markers.map((marker) => ({
-          key: String(marker.key),
-          label: marker.label,
-          color: markerPaint(marker.tone).fill,
-          forced: markerInk(marker),
-          ground: !hasFlag(marker),
-        }))}
+        notes={markers.map(noteOf)}
         className="absolute top-0 right-0 chart-follow"
         style={aboveAlong(x, place)}
       />

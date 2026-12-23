@@ -41,13 +41,7 @@ import { type GroupReading, pointerFade, type Scrub, useChartGroup } from "@/int
 import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
 import { aboveAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
-import {
-  type ChartMarker,
-  hasFlag,
-  markerInk,
-  markerPaint,
-  placeMarkers,
-} from "@/internal/chart/markers";
+import { type ChartMarker, placeMarkers } from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -57,12 +51,7 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
-import {
-  Readout,
-  type ReadoutContent,
-  type ReadoutNote,
-  type ReadoutRow,
-} from "@/internal/chart/readout";
+import { Readout, type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, linesFor, nearest, rankAxis, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
@@ -83,7 +72,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
 import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
-import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer } from "./marker-layer";
+import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer, noteOf } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
 import { TimeLabels } from "./time-labels";
 
@@ -338,6 +327,9 @@ const splitAt = (
   const counting = times.length >= 2 ? firstIncomplete(run, times, clock) : null;
   return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
 };
+
+/** What runs through a group's charts: from the row before to the end of its own (`chart-group`). */
+const through = "-top-(--group-reach) -bottom-(--group-rest)";
 
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown> | undefined)?.[key];
@@ -648,14 +640,6 @@ export function TimeSeriesChart<Row>({
         },
       ];
     });
-  const readoutNotes = (index: number): ReadoutNote[] =>
-    places.at(index).map((marker) => ({
-      key: String(marker.key),
-      label: marker.label,
-      color: markerPaint(marker.tone).fill,
-      forced: markerInk(marker),
-      ground: !hasFlag(marker),
-    }));
   const points = useMemo(() => rows.map(({ row }) => row as Row), [rows]);
   const lines = useDetails(points, group ? undefined : details, {
     locale: locale ?? tag,
@@ -667,7 +651,7 @@ export function TimeSeriesChart<Row>({
     title: momentAt(index),
     rows: readoutRows(index),
     details: lines && foldDetails(lines[index]!, messages.charts.others),
-    notes: readoutNotes(index),
+    notes: places.at(index).map(noteOf),
   });
   const reached = active !== null;
   const widest = useMemo(
@@ -1001,7 +985,7 @@ export function TimeSeriesChart<Row>({
                   xs={xs}
                   onMarkerClick={group.onMarkerClick}
                   only="rules"
-                  className="-top-(--group-reach) -bottom-(--group-rest)"
+                  className={through}
                 />
                 {group.first === id && (
                   <MarkerLayer
@@ -1214,11 +1198,7 @@ export function TimeSeriesChart<Row>({
                 key={`crosshair-${active.entry}`}
                 aria-hidden
                 data-shown={active.shown || undefined}
-                className={cn(
-                  lane,
-                  group && "-top-(--group-reach) -bottom-(--group-rest)",
-                  pointerFade,
-                )}
+                className={cn(lane, group && through, pointerFade)}
               >
                 {crosshair === "band" ? (
                   <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
