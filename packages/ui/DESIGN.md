@@ -3323,7 +3323,8 @@ A touch pointer (`pointer: coarse`) changes nothing you can see. Controls keep t
 control smaller than 44px gets an invisible target of that size (`touch-target`,
 `src/styles/touch.css`). Three things do grow, because a target cannot help them: text in a field
 is 16px, or iOS zooms in on focus, the days of a calendar are 40px, because they stand edge to
-edge, and an entry of one line in a dated `Timeline` is 44px, where many stand one under the other. `data-pointer="coarse"` on an element turns the targets on without a touch device; the
+edge, and an entry of one line in a dated `Timeline` is 44px, where many stand one under the other.
+`data-pointer="coarse"` on an element turns the targets on without a touch device; the
 `Foundations/Touch` board outlines them.
 
 Where small keys stand closer than their targets, a later key's target lies over its neighbour's
