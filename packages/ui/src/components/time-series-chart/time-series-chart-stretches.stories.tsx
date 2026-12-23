@@ -229,7 +229,7 @@ export const Hidden: Story = {
 /** Nothing was counted at all. */
 export const WithoutData: Story = {
   name: "Without data",
-  parameters: { visual: { viewport: { width: 1240, height: 440 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 660 } } },
   render: () => (
     <Orders>
       <Lanes of={ways.slice(0, 2).map(({ name }) => ({ name, weeks: [] }))} />
