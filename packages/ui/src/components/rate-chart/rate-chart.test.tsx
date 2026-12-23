@@ -143,6 +143,7 @@ describe("a rate with little to say", () => {
     const words = "Für diesen Zeitraum gibt es noch keine Werte.";
     expect(plain(draw({ data: [] }))).toBe(words);
     expect(plain(draw({ data: holes.slice(1, 3) }))).toBe(words);
+    expect(plain(draw({ data: [{ from: "2026-01-01", part: 0, whole: 0 }] }))).toBe(words);
     expect(plain(draw({ data: [], empty: "Noch keine Bestellung" }))).toBe("Noch keine Bestellung");
   });
 });
@@ -168,6 +169,26 @@ describe("how a rate is drawn", () => {
   it("needs more to stand out the surer it has to be", () => {
     expect(answer(draw({ confidence: 0.99 }))[0]).toBe("1 klar höher");
     expect(answer(draw({ confidence: 0.9 }))[1]).toBe("3 klar niedriger");
+  });
+
+  it("lays the ground of a span without a flag under its stretches, with or without any chip", () => {
+    const span = { at: "2026-02-20", until: "2026-05-05", label: "Kampagne", flag: false };
+    const ground = (html: string) =>
+      /translate:([\d.-]+)% 0%"><div data-slot="time-series-chart-span"[^>]*style="width:([\d.]+)%/
+        .exec(html)
+        ?.slice(1)
+        .map(Number);
+    const data = [
+      { from: "2026-01-19", to: "2026-02-15", part: 52, whole: 640 },
+      { from: "2026-02-16", to: "2026-05-10", part: 180, whole: 2100 },
+      { from: "2026-05-11", to: "2026-06-07", part: 45, whole: 600 },
+    ];
+    // Four, twelve and four weeks: from a fifth to four fifths of the plot.
+    const [right, width] = ground(draw({ data, markers: [span] }))!;
+    expect([right! + 100, width!].map(Math.round)).toEqual([80, 60]);
+    expect(
+      ground(draw({ data, markers: [span, { at: "2026-06-01", label: "Interview" }] })),
+    ).toEqual([right, width]);
   });
 
   it("never writes a little as none", () => {

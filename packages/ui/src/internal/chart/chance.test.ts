@@ -110,6 +110,17 @@ describe("a verdict", () => {
     expect(verdictOf({ part: null, whole: 900 }, 0.08)).toBe("unknown");
   });
 
+  it("says a jump of a rare kind that chance cannot bring about, however few were expected", () => {
+    expect(verdictOf({ part: 50, whole: 1000 }, 0.001)).toBe("above");
+    expect(verdictOf({ part: 950, whole: 1000 }, 0.999)).toBe("below");
+    expect(verdictOf({ part: 9000, whole: 200_000 }, 0.00001)).toBe("above");
+    // One where a tenth was expected is a single case, and a few more than usual are chance.
+    expect(verdictOf({ part: 1, whole: 100 }, 0.001)).toBe("few");
+    expect(verdictOf({ part: 7, whole: 1000 }, 0.003)).toBe("few");
+    expect(verdictOf({ part: 9, whole: 1000 }, 0.003)).toBe("above");
+    expect(verdictOf({ part: 9, whole: 1000 }, 0.003, 0.99)).toBe("few");
+  });
+
   it("is few at either end: too few that did, too few that did not", () => {
     expect(verdictOf({ part: 2, whole: 1000 }, 0.002)).toBe("few");
     expect(verdictOf({ part: 998, whole: 1000 }, 0.998)).toBe("few");

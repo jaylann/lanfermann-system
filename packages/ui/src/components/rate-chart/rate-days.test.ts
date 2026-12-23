@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateLevels, daysUnder } from "./rate-days";
+import { dateLevels, daysUnder, periodOf } from "./rate-days";
 import { courseOf } from "./rate-reading";
 import { months, shop } from "./story-data";
 
@@ -45,5 +45,45 @@ describe("the first days under a rate", () => {
       "12. Dez.",
       "12. Jan. 27",
     ]);
+  });
+
+  it("name the day where the hours of another one begin", () => {
+    const hours = Array.from({ length: 7 }, (_, index) =>
+      new Date(Date.UTC(2026, 10, 12, 5 + index * 6)).toISOString(),
+    );
+    expect(under(hours)).toEqual([
+      "06:00",
+      "12:00",
+      "18:00",
+      "13. Nov.",
+      "06:00",
+      "12:00",
+      "18:00",
+    ]);
+  });
+});
+
+describe("a stretch as its days", () => {
+  it("is written to where it ends, and by its unit where that says it", () => {
+    const zone = "Europe/Berlin";
+    const written = (data: typeof shop) => {
+      const { stretches, clock } = courseOf(data, { zone });
+      return periodOf(stretches[0]!, clock, { locale: "de-DE", withYear: false });
+    };
+    const counts = { part: 9, whole: 200 };
+    expect(written(shop)).toBe("19. Jan. – 15. Feb.");
+    expect(written(months)).toBe("April 2026");
+    expect(
+      written([
+        { from: "2026-01-01", ...counts },
+        { from: "2026-04-01", ...counts },
+      ]),
+    ).toBe("1. Jan. – 31. März");
+    expect(
+      written([
+        { from: "2026-11-12T08:00", to: "2026-11-12T11:00", ...counts },
+        { from: "2026-11-12T12:00", to: "2026-11-12T15:00", ...counts },
+      ]),
+    ).toMatch(/^12\. Nov\., 08:00\s?–\s?12:00/);
   });
 });

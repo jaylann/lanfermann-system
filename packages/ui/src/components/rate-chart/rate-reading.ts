@@ -57,8 +57,8 @@ export type Read = {
   /** The caller's own object. */
   own: RateStretch;
   /**
-   * Its first moment on the course's clock, and its last day where its unit does not say it: where
-   * the caller names one, or a month is counted from the 12th on.
+   * Its first moment on the course's clock, and its last day (or hour) where it is not one whole
+   * unit of that clock, whose name says it: four weeks, a quarter, a month counted from the 12th on.
    */
   start: number;
   last: number | null;
@@ -133,6 +133,18 @@ function evened(stretches: readonly Read[]): Read[] {
 /** A count as it can be reckoned with: anything that is no number is not known. */
 const counted = (count: number | null | undefined) => (isKnown(count) ? count : null);
 
+/**
+ * As far into the unit that begins at `next` as `start` is into its own: the 12th of the next month,
+ * the 1st of April of the next year, or the last day of a month that is too short for it. Months and
+ * years are read on a clock that knows no zone (`chartClock`).
+ */
+function sameDayOf(next: number, start: number, interval: TimeInterval): number {
+  const [from, unit] = [new Date(start), new Date(next)];
+  const month = interval === "year" ? from.getUTCMonth() : unit.getUTCMonth();
+  const days = new Date(Date.UTC(unit.getUTCFullYear(), month + 1, 0)).getUTCDate();
+  return Date.UTC(unit.getUTCFullYear(), month, Math.min(from.getUTCDate(), days));
+}
+
 /** Whether a number is a share at all. */
 const isShare = (value: number | undefined): value is number =>
   value !== undefined && value >= 0 && value <= 1;
@@ -166,11 +178,16 @@ export function courseOf(
     const lastDay = to === undefined ? Number.NaN : clock.read(to);
     const says = lastDay >= start;
     // A month counted from the 12th on reaches as far into the next one.
-    const into = start - unitStart(start, clock.interval, clock.zone);
-    const over = says ? stretchEnd(lastDay, unit, 1, clock.zone) : endOf(place) + into;
+    const within = start > unitStart(start, clock.interval, clock.zone);
+    const over = says
+      ? stretchEnd(lastDay, unit, 1, clock.zone)
+      : within
+        ? sameDayOf(endOf(place), start, clock.interval)
+        : endOf(place);
     // Two that overlap meet where the later one begins.
     const end = Math.min(over, starts[place + 1] ?? over);
-    const last = says ? lastDay : into > 0 ? unitStart(end - 1, unit, clock.zone) : null;
+    const whole = !within && end === stretchEnd(start, clock.interval, 1, clock.zone);
+    const last = whole ? null : says ? lastDay : unitStart(end - 1, unit, clock.zone);
     return { start, last, end };
   });
   const [start, end] = [spans[0]?.start ?? 0, spans.at(-1)?.end ?? 0];
@@ -180,7 +197,7 @@ export function courseOf(
     return part === null || whole === null ? { part: null, whole: null } : { part, whole };
   });
   // One stretch by itself is its own usual: nothing to hold it against.
-  const compared = known.filter(({ whole }) => whole !== null).length > 1;
+  const compared = known.filter(({ whole }) => whole !== null && whole > 0).length > 1;
   const usual = isShare(given) ? given : compared ? usualOf(known) : null;
 
   const read = known.map((one, index): Read => {
@@ -270,7 +287,10 @@ export function placesOf<M extends ChartMarker>(
     if (!one) return time;
     return before && one.start - time > time - before.end ? before.start : one.start;
   };
-  return placeMarkers(markers, times, { ...clock, read: (value) => holder(clock.read(value)) });
+  // By the day, not the month: two may begin in one.
+  const interval = clock.interval === "hour" ? "hour" : "day";
+  const read = (value: TimeValue) => holder(clock.read(value));
+  return placeMarkers(markers, times, { ...clock, interval, read });
 }
 
 /** Whether a stretch has a share that says something. */

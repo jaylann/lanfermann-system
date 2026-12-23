@@ -1322,7 +1322,7 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     that. No value axis stands beside it, for what is read is inside or outside.
   - **A stretch is as wide as it is long**, and its share runs on level to where the course begins
     and ends. Nought is a share like any other. On too few to say anything (under four expected
-    cases) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;
+    cases, unless far more came than chance can bring about) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;
     still being counted, a dotted line into a dashed ring, and the colour of the last clear one ends
     with what is measured. One stretch alone has nothing to be held against, and says so.
   - What happened stands in the strip under the plot (`marks`), never over it, where its lines would

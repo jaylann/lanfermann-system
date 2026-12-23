@@ -34,6 +34,20 @@ const REACH: Record<Confidence, number> = { 0.9: 1.645, 0.95: 1.96, 0.99: 2.576 
 const LEAST_EXPECTED = 4;
 
 /**
+ * How likely at least `seen` cases are where so few are expected of `whole`: summed up exactly, as
+ * the room below is too narrow by then. `rare` is how often one occurs.
+ */
+function atLeast(seen: number, whole: number, rare: number): number {
+  let [one, fewer] = [(1 - rare) ** whole, 0];
+  // More than fifty where fewer than four are expected: never.
+  for (let cases = 0; cases < Math.min(seen, 50); cases++) {
+    fewer += one;
+    one *= ((whole - cases) / (cases + 1)) * (rare / (1 - rare));
+  }
+  return 1 - fewer;
+}
+
+/**
  * The room around `usual` for a share counted on `whole` cases. On the angle scale (arcsine of the
  * root), where a share swings alike wherever it lies: near 0 the room is lopsided, as it should be,
  * and it never leaves 0 to 1.
@@ -65,12 +79,18 @@ export const sideOf = (share: number, { low, high }: Room) =>
 export function verdictOf(
   { part, whole }: Counted,
   usual: number,
-  confidence?: Confidence,
+  confidence: Confidence = 0.95,
 ): Verdict {
   if (part === null || whole === null) return "unknown";
   if (whole <= 0) return "few";
   // Where the usual is none or all of them there is no rarer kind to wait for.
   const rarer = Math.min(usual, 1 - usual);
-  if (rarer > 0 && whole * rarer < LEAST_EXPECTED) return "few";
-  return sideOf(part / whole, roomOf(usual, whole, confidence));
+  const side = sideOf(part / whole, roomOf(usual, whole, confidence));
+  if (rarer === 0 || whole * rarer >= LEAST_EXPECTED) return side;
+  // Fifty where one was expected are no few: what chance cannot bring about is said all the same.
+  const seen = usual < 0.5 ? part : whole - part;
+  const far = side === (usual < 0.5 ? "above" : "below");
+  return far && seen >= LEAST_EXPECTED && atLeast(seen, whole, rarer) < (1 - confidence) / 2
+    ? side
+    : "few";
 }

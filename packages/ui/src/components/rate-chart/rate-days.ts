@@ -17,9 +17,12 @@ import type { Course, Read } from "./rate-reading";
 /** Up to this many stretches each are named by their first day; more have a time axis. */
 export const NAMED = 14;
 
-/** A stretch as its days: „8. Juni – 5. Juli“, or by its unit where that says it: „Juni“. */
+/**
+ * A stretch as its days: „8. Juni – 5. Juli“, or by its unit where that says it: „Juni“. Hours are
+ * written to where they end: „08:00 – 12:00“.
+ */
 export function periodOf(
-  { start, last }: Pick<Read, "start" | "last">,
+  { start, last, end }: Pick<Read, "start" | "last" | "end">,
   { interval, zone }: ChartClock,
   { locale, withYear }: { locale: string; withYear: boolean },
 ): string {
@@ -30,7 +33,7 @@ export function periodOf(
     ...(withYear && { year: "numeric" }),
     ...(interval === "hour" && { hour: "2-digit", minute: "2-digit" }),
     timeZone: zone,
-  }).formatRange(start, last);
+  }).formatRange(start, interval === "hour" ? end : last);
 }
 
 /**
@@ -71,10 +74,19 @@ export function daysUnder(
   first: readonly number[],
   locale: string,
 ): RateDay[] {
-  const levels = dateLevels(stretches.length, first);
-  return stretches.map(({ index, start, x }) => {
+  const turns = stretches.map(({ index, start }) => {
     const before = stretches[index - 1];
-    const turn = before !== undefined && crossesYear(before.start, start, zone);
+    if (interval !== "hour") return before !== undefined && crossesYear(before.start, start, zone);
+    // Among hours it is the day that turns.
+    const day = unitStart(start, "day", zone);
+    return start === day || (before !== undefined && before.start < day);
+  });
+  const levels = dateLevels(stretches.length, [
+    ...first,
+    ...turns.flatMap((turn, index) => (turn ? [index] : [])),
+  ]);
+  return stretches.map(({ index, start, x }) => {
+    const turn = turns[index]!;
     // One that begins within its month begins on a day.
     const whole = interval !== "week" && start === unitStart(start, interval, zone);
     const unit = whole ? interval : "day";

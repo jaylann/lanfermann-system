@@ -51,6 +51,8 @@ describe("a course read from its counts", () => {
   it("has no usual with one stretch, unless it is named", () => {
     expect(read(shop.slice(0, 1)).usual).toBeNull();
     expect(read([...shop.slice(0, 1), holes[1]!]).usual).toBeNull();
+    const none = { from: "2026-02-16", to: "2026-03-15", part: 0, whole: 0 };
+    expect(read([...shop.slice(0, 1), none]).usual).toBeNull();
     expect(read([]).usual).toBeNull();
     const [one] = read(shop.slice(0, 1), { usual: 0.05 }).stretches;
     expect([one!.left, one!.right, one!.verdict]).toEqual([0, 1, "above"]);
@@ -171,6 +173,35 @@ describe("where stretches stand", () => {
     ]);
   });
 
+  it("ends a year from April on with March, also around a leap day", () => {
+    const { stretches } = read(
+      ["2026-04-01", "2027-04-01", "2028-04-01"].map((from) => ({ from, part: 5, whole: 90 })),
+    );
+    expect(stretches.map(({ end }) => new Date(end).toISOString().slice(0, 10))).toEqual([
+      "2027-04-01",
+      "2028-04-01",
+      "2029-04-01",
+    ]);
+  });
+
+  it("knows its last day wherever it is not one whole unit", () => {
+    const last = (from: readonly string[], more: Partial<RateStretch> = {}) =>
+      read(
+        from.map((day, index) => ({ from: day, part: 5, whole: 90, ...(index === 2 && more) })),
+      ).stretches.map((one) => one.last && new Date(one.last).toISOString().slice(0, 10));
+    expect(last(["2026-04-01", "2026-05-01", "2026-06-01"])).toEqual([null, null, null]);
+    expect(last(["2026-04-01", "2026-05-01", "2026-06-01"], { to: "2026-06-18" })).toEqual([
+      "2026-04-30",
+      "2026-05-31",
+      "2026-06-18",
+    ]);
+    expect(last(["2026-01-01", "2026-04-01", "2026-07-01"])).toEqual([
+      "2026-03-31",
+      "2026-06-30",
+      "2026-09-30",
+    ]);
+  });
+
   it("ends a first month that is no whole one where the next begins", () => {
     const { stretches } = read([
       { from: "2026-05-12", part: 5, whole: 90 },
@@ -268,6 +299,13 @@ describe("what happened", () => {
     const { flags } = placesOf([at("2026-01-18"), at("2026-12-21"), at("2026-01-19")], read(shop));
     expect(flags).toHaveLength(1);
     expect(flags[0]!.markers[0]!.label).toBe("2026-01-19");
+  });
+
+  it("belongs to its own of two that begin in one month", () => {
+    const from = ["2026-05-01", "2026-05-12", "2026-06-01", "2026-07-01", "2026-08-01"];
+    const course = read(from.map((day) => ({ from: day, part: 9, whole: 200 })));
+    const { flags } = placesOf([at("2026-05-03"), at("2026-05-12"), at("2026-06-30")], course);
+    expect(flags.map(({ index }) => index)).toEqual([0, 1, 2]);
   });
 
   it("belongs to the nearer of two where it lies in a hole between them", () => {

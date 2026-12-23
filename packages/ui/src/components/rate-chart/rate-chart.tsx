@@ -20,6 +20,7 @@ import { ChartSheet, type Saying } from "@/components/time-series-chart/chart-sh
 import {
   followOnlyLink,
   listNotes,
+  MarkerLayer,
   notesAt,
   notesByDay,
 } from "@/components/time-series-chart/marker-layer";
@@ -42,7 +43,7 @@ import {
   planStrip,
   walkDays,
 } from "@/internal/chart/mark-strip-plan";
-import { type ChartMarker, spokenOf } from "@/internal/chart/markers";
+import { type ChartMarker, hasFlag, spokenOf } from "@/internal/chart/markers";
 import type { ReadoutContent, ReadoutRow } from "@/internal/chart/readout";
 import { nearest, share as shareIn } from "@/internal/chart/scale";
 import { crossesYear, type TimeInterval } from "@/internal/chart/time";
@@ -301,6 +302,21 @@ export function RateChart({
     ],
     [places, stretches],
   );
+  // What has no flag is its ground alone, as wide as its stretches, which need not be equally long:
+  // four places each, so that half way to the next one is their own edge (`MarkerLayer`).
+  const grounds = useMemo(() => {
+    const spans = places.spans
+      .filter(({ marker }) => !hasFlag(marker))
+      .map((span) => ({ ...span, from: 4 * span.from + 1, to: 4 * span.to + 2 }));
+    return {
+      places: { ...places, flags: [], spans },
+      xs: stretches.flatMap(({ left, right }) => [left, left, right, right]),
+    };
+  }, [places, stretches]);
+  const flagged = useMemo(
+    () => ({ ...places, spans: places.spans.filter(({ marker }) => hasFlag(marker)) }),
+    [places],
+  );
   const look = places.flags.length > 0 ? (marksLook(markers, marks) ?? "chips") : undefined;
   const strip = useMemo(
     () =>
@@ -310,7 +326,7 @@ export function RateChart({
     [look, places, course, xs, clock, tag],
   );
 
-  const known = stretches.some(({ whole }) => whole !== null);
+  const known = stretches.some(({ share }) => share !== null);
   const withYear = stretches.length > 0 && crossesYear(course.start, course.end - 1, clock.zone);
   const momentAt = (index: number) => periodOf(stretches[index]!, clock, { locale: tag, withYear });
   const titleOf = ({ index, open }: Read) =>
@@ -622,10 +638,20 @@ export function RateChart({
                     </div>
                   </div>
                 )}
+                {grounds.places.spans.length > 0 && (
+                  <MarkerLayer
+                    {...grounds}
+                    layouts={[]}
+                    ink="var(--lf-text)"
+                    onMarkerClick={undefined}
+                    only="rules"
+                  />
+                )}
                 {strip && (
                   <StripLayer
                     strip={strip}
-                    places={places}
+                    // Those without a flag stand under it already.
+                    places={flagged}
                     xs={xs}
                     lit={lit}
                     at={activeIndex}
