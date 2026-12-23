@@ -420,10 +420,12 @@ function MonthCell({
             onClick={() => (narrow ? onPick(day) : calendar.show(day, "day"))}
             onKeyDown={(event) => onWalk(event, day)}
             className={cn(
-              "touch-target relative flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-1.5 text-xs tabular-nums",
+              "flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-1.5 text-xs tabular-nums",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-              // On a narrow month the whole cell is the day's press.
-              narrow && "after:absolute after:-inset-x-3 after:-top-2 after:-bottom-8",
+              // On a narrow month the whole cell is the day's press: the key is not positioned,
+              // so its `::after` fills the cell. No `touch-target` beside it, which draws the same
+              // `::after` and would move it into the days before (#571).
+              narrow ? "after:absolute after:inset-0" : "touch-target relative",
               // Today stands on a filled disc (Justin, 2026-12-21: easier to find than a ring).
               isToday
                 ? "bg-accent font-semibold text-on-accent forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[forced-color-adjust:none]"

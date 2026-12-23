@@ -876,6 +876,48 @@ export const MonthPhoneMarks: Story = {
   },
 };
 
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: a phone's day is
+ * pressed anywhere in its cell, up to its edges, and never in another day's.
+ */
+export const MonthPhoneTouch: Story = {
+  render: () => (
+    <div data-pointer="coarse">
+      {[358, 288].map((width) => (
+        <Boxed key={width} width={width} height={800} items={FULL} label={`${width} Pixel`} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll("[data-narrow]")).toHaveLength(2));
+    for (const view of canvasElement.querySelectorAll('[data-slot="database-view"]')) {
+      const weeks = view.querySelector('[data-slot="database-view-calendar-weeks"]')!;
+      weeks.scrollIntoView({ block: "center" });
+      const box = weeks.getBoundingClientRect();
+      const days = [...weeks.querySelectorAll<HTMLElement>("[data-calendar-day]")].filter((day) => {
+        const { top, bottom } = day.getBoundingClientRect();
+        return top >= box.top - 1 && bottom <= box.bottom + 1;
+      });
+      await expect(days).toHaveLength(6 * 7);
+      const astray: string[] = [];
+      for (const day of days) {
+        const { left, top, width, height } = day.getBoundingClientRect();
+        // Inside the line at a day's start, which is the cell's own.
+        for (const across of [0.05, 0.25, 0.5, 0.75, 0.97]) {
+          for (const down of [0.03, 0.25, 0.5, 0.75, 0.97]) {
+            const hit = document.elementFromPoint(left + width * across, top + height * down);
+            const key = hit?.closest<HTMLElement>("[data-calendar-day-key]");
+            const met = key?.dataset.calendarDayKey ?? "no day";
+            if (met !== day.dataset.calendarDay)
+              astray.push(`${day.dataset.calendarDay} at ${across}, ${down}: ${met}`);
+          }
+        }
+      }
+      await expect(astray).toEqual([]);
+    }
+  },
+};
+
 /** The appointments as a page keeps them that plans ahead: each has its time, none in the past. */
 const TIMED: DatabaseProperty[] = PROPERTIES.map((property) =>
   property === WHEN ? { ...WHEN, timeRequired: true } : property,
