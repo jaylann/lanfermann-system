@@ -38,8 +38,9 @@ export function placeOn({ domain, bend }: Pick<SpikeAxis, "domain" | "bend">, va
 
 /** How far over the rest a value still stands under the bend, so that the line passes it steeply. */
 const CLOSE = 1.5;
-/** The room over the highest value, as a share of it. */
+/** The room over the highest value, as a share of it: under the bend, and under the plot's head. */
 const OVER = 1.06;
+const HEAD = 1.12;
 
 /** The highest of `values` that is no spike. */
 function calmTop(values: readonly number[]): number {
@@ -89,12 +90,15 @@ export function spikeAxis(
   const line = roundUnder(most * 0.85);
   const ticks = [0, integer ? Math.max(1, line) : line].filter((tick) => tick <= most);
   return even
-    ? { domain: [0, top * OVER], ticks }
+    ? { domain: [0, top * HEAD], ticks }
     : { domain: [0, top], ticks: [...ticks, top], bend: { value: most, at: BEND } };
 }
 
-/** Where a line passes the height `at` (a share of the plot from its foot), as shares across it. */
-export function cutsOf(points: readonly MaybePoint[], at: number, curve: Curve): number[] {
+/** Where a line is cut, as a share across the plot, and how steeply it rises there, in shares. */
+export type Cut = { x: number; slope: number };
+
+/** Where a line passes the height `at` (a share of the plot from its foot). */
+export function cutsOf(points: readonly MaybePoint[], at: number, curve: Curve): Cut[] {
   return runs(points).flatMap((run) => {
     const slopes = curve === "smooth" ? slopesOf(run) : undefined;
     return run.slice(0, -1).flatMap((a, index) => {
@@ -115,7 +119,9 @@ export function cutsOf(points: readonly MaybePoint[], at: number, curve: Curve):
         if (over(middle) * from > 0) low = middle;
         else high = middle;
       }
-      return [a.x + (b.x - a.x) * low];
+      const near = 0.01;
+      const steep = (over(low + near) - over(low - near)) / (2 * near * (b.x - a.x));
+      return [{ x: a.x + (b.x - a.x) * low, slope: steep }];
     });
   });
 }

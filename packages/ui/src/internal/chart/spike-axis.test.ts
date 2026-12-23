@@ -12,7 +12,7 @@ describe("the axis of a line held against its usual level", () => {
     expect(axis.ticks).toEqual([0, 200]);
     expect(placeOn(axis, 0)).toBe(0);
     expect(placeOn(axis, 300)).toBeLessThanOrEqual(1);
-    expect(placeOn(axis, 300)).toBeGreaterThan(0.9);
+    expect(placeOn(axis, 300)).toBeGreaterThan(0.85);
   });
 
   it("gives way for a start many times the rest, whose tip stands at the head", () => {
@@ -63,16 +63,17 @@ describe("where a line is cut", () => {
 
   it("is where it passes the bend, once down and once up", () => {
     const line = [point(0, 1), point(0.25, 0.2), point(0.5, 0.3), point(0.75, 0.2), point(1, 1)];
-    const [down, up, ...more] = cutsOf(line, 0.6, "linear");
-    expect(down).toBeCloseTo(0.125);
-    expect(up).toBeCloseTo(0.875);
-    expect(more).toEqual([]);
+    expect(cutsOf(line, 0.6, "linear")).toEqual([
+      { x: expect.closeTo(0.125) as number, slope: expect.closeTo(-3.2) as number },
+      { x: expect.closeTo(0.875) as number, slope: expect.closeTo(3.2) as number },
+    ]);
   });
 
   it("lies on the curve that is drawn, between its two points", () => {
     const [at] = cutsOf([point(0, 1), point(0.5, 0.2), point(1, 0.2)], 0.72, "smooth");
-    expect(at).toBeGreaterThan(0);
-    expect(at).toBeLessThan(0.25);
+    expect(at!.x).toBeGreaterThan(0);
+    expect(at!.x).toBeLessThan(0.25);
+    expect(at!.slope).toBeLessThan(0);
   });
 
   it("is nowhere on a line that stays under it, or across a gap", () => {

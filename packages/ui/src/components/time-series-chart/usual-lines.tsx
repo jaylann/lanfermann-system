@@ -139,6 +139,15 @@ export function UsualLines({
   );
 }
 
+/** A line that rises or falls less than this, in heights of the plot per width, looks flat there. */
+const FLAT = 9;
+
+/** How far the strokes of a cut are turned from lying almost flat, so that they cross their line. */
+const turnOf = (slope: number) => {
+  const turn = Math.abs(slope) < FLAT ? "rotate(-26deg)" : undefined;
+  return slope > 0 ? `scaleX(-1) ${turn ?? ""}` : turn;
+};
+
 /**
  * The line is cut where its axis gives way for a spike: two short strokes, and nothing between them.
  * Placed in the plot, as a drawing of its own that no width stretches.
@@ -154,7 +163,7 @@ export function UsualCuts({
 }) {
   const { bend } = axis;
   if (!bend) return null;
-  return cutsOf(points, bend.at, curve).map((x, index) => (
+  return cutsOf(points, bend.at, curve).map(({ x, slope }, index) => (
     <svg
       key={index}
       aria-hidden
@@ -162,7 +171,7 @@ export function UsualCuts({
       width={13}
       height={11}
       className="absolute -translate-x-1/2 translate-y-1/2"
-      style={{ left: `${x * 100}%`, bottom: `${bend.at * 100}%` }}
+      style={{ left: `${x * 100}%`, bottom: `${bend.at * 100}%`, transform: turnOf(slope) }}
     >
       <path
         d="M0.5 5.5L12.5 1.5V5.5L0.5 9.5Z"

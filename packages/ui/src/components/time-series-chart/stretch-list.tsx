@@ -81,6 +81,7 @@ function Parts({
   const rest = parts.slice(named.length);
   return (
     <span className={cn("flex flex-wrap items-baseline gap-x-3", className)}>
+      {counting && <span className="-mr-1.5 text-fg-muted">{messages.charts.soFar}</span>}
       {named.map(({ id, name, beyond }, order) => (
         <span key={id} className={order === 0 ? "font-medium text-fg" : "text-fg-muted"}>
           {!bare && `${name} `}
@@ -104,7 +105,6 @@ function Parts({
           </PopoverContent>
         </Popover>
       )}
-      {counting && <span className="text-fg-muted">{messages.charts.soFar}</span>}
     </span>
   );
 }
@@ -194,7 +194,7 @@ export function StretchList({
             <Parts
               stretch={stretch}
               bare={bare}
-              className="col-start-2 @3xl/stretches:col-start-3 @3xl/stretches:row-start-1"
+              className="col-start-2 @3xl/stretches:col-start-3 @3xl/stretches:row-start-1 @3xl/stretches:pr-4"
             />
             <span className="col-start-2 @3xl/stretches:col-start-4 @3xl/stretches:row-start-1">
               <Words stretch={own} onClick={onStretchClick} />

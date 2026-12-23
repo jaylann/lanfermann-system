@@ -7,6 +7,7 @@ import {
   placeStretches,
   pointFrame,
   unusualRuns,
+  weekText,
   wholeFrame,
 } from "./stretches";
 import { chartClock } from "./time";
@@ -117,6 +118,11 @@ describe("the days of a stretch in words", () => {
     expect(daysText(at(12, 15, 2025), at(1, 3), { ...german, withYear: true })).toBe(
       "15. Dez. 2025 bis 3. Jan. 2026",
     );
+  });
+
+  it("name a week by the day it begins on", () => {
+    const weekFrom = (day: string) => `Woche ab ${day}`;
+    expect(weekText(at(3, 9), "de-DE", "UTC", { weekFrom })).toBe("Woche ab 9. März");
   });
 
   it("say one day by itself", () => {

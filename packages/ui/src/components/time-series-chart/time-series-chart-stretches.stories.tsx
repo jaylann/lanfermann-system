@@ -341,7 +341,7 @@ export const Pointer: Story = {
 
     await step("Over a lane: the week, what was usual, and its stretch is lit", async () => {
       pointAt(canvasElement, 18, { lane: 2 });
-      await waitFor(() => expect(headOf(canvasElement)).toMatch(/9\. März/));
+      await waitFor(() => expect(headOf(canvasElement)).toBe("Woche ab 9. März"));
       await expect(keyOf(canvasElement)).toBeUndefined();
       const [, , partners] = saidOf(canvasElement);
       await expect(partners).toMatch(/^\d+üblich \d+$/);
@@ -406,7 +406,7 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{Home}{ArrowRight>18/}");
       await waitFor(() => expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]));
       await expect(said()).toMatch(
-        /^9\. März 2026: .*Partnerläden \d+ \(üblich \d+\).* 4\. bis 19\. März: Bericht im Heft eines Radwandervereins$/,
+        /^Woche ab 9\. März: .*Partnerläden \d+ \(üblich \d+\).* 4\. bis 19\. März: Bericht im Heft eines Radwandervereins$/,
       );
       // A way that did as ever is said without what is usual.
       await expect(said()).toMatch(/Suche \d+,/);
@@ -466,15 +466,15 @@ export const Touch: Story = {
     </div>
   ),
   play: async ({ canvasElement, userEvent, step }) => {
-    // There is no column: a sheet over the plots names the week, clear of the finger.
-    const sheetOf = (root: ParentNode) =>
-      slot(root, "chart-readout").find((sheet) => sheet.closest("[data-shown]"))?.textContent;
+    // There is no column: the week stands where the key does, under the first lane.
+    const weekOf = (root: ParentNode) =>
+      root.querySelector(".chart-group-key")!.firstElementChild!.textContent;
     await step("On a lane", async () => {
       await expect(keyOf(canvasElement)).toBe("üblich, ab 8. Dez.");
       pointAt(canvasElement, 18, { lane: 2, type: "pointerdown", by: "touch" });
-      await waitFor(() => expect(sheetOf(canvasElement)).toMatch(/9\. März/));
+      await waitFor(() => expect(weekOf(canvasElement)).toBe("Woche ab 9. März"));
       pointAt(canvasElement, 24, { lane: 2, by: "touch" });
-      await waitFor(() => expect(sheetOf(canvasElement)).toMatch(/20\. Apr\./));
+      await waitFor(() => expect(weekOf(canvasElement)).toBe("Woche ab 20. Apr."));
       pointAt(canvasElement, 24, { lane: 2, type: "pointerup", by: "touch" });
       await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
     });

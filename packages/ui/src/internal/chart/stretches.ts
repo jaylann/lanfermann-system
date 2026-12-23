@@ -130,6 +130,18 @@ export function beyondUsual(
   return parts.length === 0 ? null : { sum: parts.reduce((sum, off) => sum + off, 0) };
 }
 
+/** A day in words, „8. Dez.“. */
+export const dayText = (at: number, locale: string, zone?: string): string =>
+  dateFormatter(locale, { day: "numeric", month: "short", timeZone: zone }).format(at);
+
+/** A week in words, by the day it begins on: „Woche ab 9. März“. */
+export const weekText = (
+  at: number,
+  locale: string,
+  zone: string | undefined,
+  { weekFrom }: { weekFrom: (day: string) => string },
+): string => weekFrom(dayText(at, locale, zone));
+
 /**
  * The days of a stretch in words, „4. bis 19. März“, „15. Dez. bis 3. Jan.“: the month once where
  * both share it. Written with the language's own order, and `until` („bis“) for its dash.

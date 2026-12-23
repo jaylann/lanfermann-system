@@ -42,7 +42,13 @@ import { hasFlag, placeMarkers, spokenOf } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
-import { type ChartStretch, daysText, pointFrame, wholeFrame } from "@/internal/chart/stretches";
+import {
+  type ChartStretch,
+  dayText,
+  pointFrame,
+  weekText,
+  wholeFrame,
+} from "@/internal/chart/stretches";
 import {
   chartClock,
   crossesYear,
@@ -396,8 +402,11 @@ export function TimeSeriesChartGroup({
         pointLabel(at, clock.interval, { locale: language, withYear, zone: clock.zone }),
       );
     const dated = written(true);
+    // Beside stretches, which are days, a week that is written as its Monday would read as one day.
+    if (whole && clock.interval === "week")
+      return { dated, moments: times.map((at) => weekText(at, language, clock.zone, words)) };
     return { dated, moments: crossesYear(start, end, clock.zone) ? dated : written(false) };
-  }, [times, clock, language, start, end]);
+  }, [times, clock, language, start, end, whole, words]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -436,6 +445,8 @@ export function TimeSeriesChartGroup({
   );
 
   const head = useRef<HTMLSpanElement>(null);
+  // Narrow, a group with stretches has its head under the first chart.
+  const foot = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [place, setPlace] = useState<ReadoutPlot & { headless: boolean; date: Edges }>();
@@ -446,15 +457,15 @@ export function TimeSeriesChartGroup({
     const read = readoutPlot(plot.current, cut);
     const box = plot.current.getBoundingClientRect();
     const zoom = read.width > 0 ? box.width / read.width : 1;
-    const line = head.current.getBoundingClientRect();
-    const hidden = line.height === 0;
+    const shown = head.current.getClientRects().length > 0 ? head.current : foot.current!;
+    const line = shown.getBoundingClientRect();
     // The room it keeps for its widest date, so that no day differs from the next.
-    const { left, right } = head.current.lastElementChild!.getBoundingClientRect();
+    const { left, right } = shown.lastElementChild!.getBoundingClientRect();
     // The date stands 4px inside its line.
     const top = line.top + 4 * zoom;
     const next = {
       ...read,
-      headless: hidden || top < cut,
+      headless: top < cut,
       date: {
         left: (left - box.left) / zoom,
         right: (right - box.left) / zoom,
@@ -663,14 +674,33 @@ export function TimeSeriesChartGroup({
   // its chip and its row say.
   const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
   const usualFrom = charts.find((chart) => chart.usualFrom !== null)?.usualFrom ?? null;
-  const dayOf = (at: number) =>
-    daysText(at, at, { locale: language, zone: clock.zone, until: words.until });
+  const dayOf = (at: number) => dayText(at, language, clock.zone);
   // The key names the one grey there is: the level under what stood out, else the lines themselves.
   const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
   const usualText =
     usualFrom === null
       ? undefined
       : levelWords(usualFrom > 0 ? dayOf(times[usualFrom]!) : undefined);
+  // The moment being read, or the key at rest, in one place: the head of the column.
+  const headWords = (
+    <>
+      <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
+      {whole && (
+        <>
+          <UsualKey
+            text={usualText}
+            className={cn("col-start-1 row-start-1", day !== undefined && "invisible")}
+          />
+          {/* Room for it before the charts have told since when it is known. */}
+          <UsualKey
+            text={(stretches.length > 0 ? words.usualLevel : words.allAsUsual)(dayOf(LONG_DAY))}
+            className="invisible col-start-1 row-start-1 h-0"
+          />
+        </>
+      )}
+      <DateRoom labels={moments} />
+    </>
+  );
   const first = joined[0]?.id;
   const context = useMemo(
     (): ChartGroup => ({
@@ -757,25 +787,11 @@ export function TimeSeriesChartGroup({
             flagged && "@2xl/group:h-7.5 @2xl/group:items-end @2xl/group:pb-1.5",
             // As high as the chips over the plot, on one line with their words.
             listed.length > 0 && "@2xl/group:h-9.5 @2xl/group:items-start @2xl/group:pt-0.5",
-            // Narrow, it would be an empty line at rest: the sheet names the moment that is read.
+            // Narrow, it would be an empty line at rest: the key's place under the first chart is it.
             whole && "@max-2xl/group:hidden",
           )}
         >
-          <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
-          {whole && (
-            <>
-              <UsualKey
-                text={usualText}
-                className={cn("col-start-1 row-start-1", day !== undefined && "invisible")}
-              />
-              {/* Room for it before the charts have told since when it is known. */}
-              <UsualKey
-                text={words.usualLevel(dayOf(LONG_DAY))}
-                className="invisible col-start-1 row-start-1 h-0"
-              />
-            </>
-          )}
-          <DateRoom labels={moments} />
+          {headWords}
         </span>
 
         <ChartGroupContext value={context}>{children}</ChartGroupContext>
@@ -800,8 +816,12 @@ export function TimeSeriesChartGroup({
           className="chart-group-foot mt-2"
         />
         {whole && (
-          <div className="chart-group-key col-start-2 mt-3 flex h-4 items-center @2xl/group:hidden">
-            <UsualKey text={usualText} />
+          <div
+            ref={foot}
+            aria-hidden
+            className="chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:hidden"
+          >
+            {headWords}
           </div>
         )}
         {listed.length > 0 && (

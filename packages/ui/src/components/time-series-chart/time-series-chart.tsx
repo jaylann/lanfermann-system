@@ -58,7 +58,7 @@ import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/s
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
 import { placeOn, type SpikeAxis, spikeAxis } from "@/internal/chart/spike-axis";
 import { signedFormat } from "@/internal/chart/steps";
-import { type HeldPoint, pointFrame, unusualRuns } from "@/internal/chart/stretches";
+import { type HeldPoint, pointFrame, unusualRuns, weekText } from "@/internal/chart/stretches";
 import {
   type ChartClock,
   chartClock,
@@ -647,7 +647,8 @@ export function TimeSeriesChart<Row>({
   const scaled = !group || hasValues;
   // What a chart without any row says; in a group the column does, and the first chart for all of
   // them where none has one.
-  const untold = !group || (group.first === id && group.time?.times.length === 0);
+  const nothing = group?.time?.times.length === 0;
+  const untold = !group || (group.first === id && nothing);
   const up = (number: number) => placeOn(axis, number);
   const valueTicks = useAxisTicks(axis.ticks, axis.domain, axis.bend);
   // The line at the plot's foot: the lowest value, or the last place of a ranking.
@@ -733,6 +734,11 @@ export function TimeSeriesChart<Row>({
       withYear: year,
       zone: clock.zone,
     });
+  /** The same as the head of a group's column writes it. */
+  const headAt = (index: number) =>
+    inLanes && interval === "week"
+      ? weekText(times[index]!, locale ?? tag, clock.zone, messages.charts)
+      : momentAt(index);
 
   // --- the point under the pointer ------------------------------------------------------------
 
@@ -1136,7 +1142,9 @@ export function TimeSeriesChart<Row>({
         masked: masked && hasValues ? unit : undefined,
         aside: lanes ? row?.usual : undefined,
         ...room[order]!,
+        ...(lanes && nothing && { text: undefined }),
         ...(lanes &&
+          !nothing &&
           day === undefined &&
           laneFigure({
             points: rows.map((each) => pointOf(each.row, entry)),
@@ -1209,7 +1217,7 @@ export function TimeSeriesChart<Row>({
           name={label}
           figures={figuresAt(group.day)}
           lane={inLanes}
-          dates={shared ? undefined : rows.map((_, index) => momentAt(index))}
+          dates={shared ? undefined : rows.map((_, index) => headAt(index))}
         />
       )}
 
@@ -1296,7 +1304,8 @@ export function TimeSeriesChart<Row>({
             )}
           >
             {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
-            {(rows.length > 0 || group) && (
+            {/* Lanes without any value say so once, in the first one, and draw nothing. */}
+            {(rows.length > 0 || (group && !(inLanes && nothing))) && (
               <AxisLines
                 // A line held against its usual has that to be read by, and no other line across it.
                 ticks={scaled && !against ? valueTicks : valueTicks.slice(foot, foot + 1)}

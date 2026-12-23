@@ -120,11 +120,13 @@ const german = {
     usualAt: (value: string) => `üblich ${value}`,
     asUsual: "wie sonst",
     allAsUsual: (from?: string) => (from ? `wie sonst, ab ${from}` : "wie sonst"),
-    /** After the figures of a stretch whose last days are still being counted. */
+    /** Before the figures of a stretch whose last days are still being counted. */
     soFar: "bisher",
     /** The list of the stretches something was unusual in, and one nobody has an explanation for. */
     stretches: "Ungewöhnliche Zeiträume",
     nothingNoted: "Nichts vermerkt",
+    /** The week that is read beside them, by its first day. */
+    weekFrom: (day: string) => `Woche ab ${day}`,
     /** Between the first and the last day of one, and after the charts a row of it names. */
     until: "bis",
     andOthers: (count: number) => `und ${count} weitere`,
@@ -1058,6 +1060,7 @@ export const en: Messages = {
     soFar: "so far",
     stretches: "Unusual periods",
     nothingNoted: "Nothing noted",
+    weekFrom: (day) => `Week of ${day}`,
     until: "to",
     andOthers: (count) => `and ${count} more`,
     category: "Category",
