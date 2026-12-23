@@ -51,9 +51,8 @@ export function Timeline({ variant = "recent", className, ...props }: TimelinePr
         "flex flex-col",
         // The lead is an avatar's width for every entry, so the rail runs straight down a list
         // that mixes marks and avatars.
-        dated
-          ? "timeline-dated"
-          : "[--rail-clear:0.25rem] [--rail-lead:1.5rem] [--rail-line:1.75rem]",
+        "[--rail-clear:0.25rem] [--rail-line:1.75rem]",
+        dated ? "timeline-dated" : "[--rail-lead:1.5rem]",
         className,
       )}
       {...props}
@@ -144,8 +143,9 @@ export function TimelineItem({
   children,
   ...props
 }: TimelineItemProps) {
-  const lead = avatar ? "avatar" : "mark";
   const noted = children !== undefined && children !== null && children !== false;
+  const symbol = icon ?? (noted ? undefined : HelpCircleIcon);
+  const lead = avatar ? "avatar" : symbol || tone === "danger" ? "icon" : "mark";
   const said = noted ? (
     children
   ) : (
@@ -178,7 +178,7 @@ export function TimelineItem({
             <RailMark
               slot="timeline-mark"
               status={tone === "danger" ? "error" : "done"}
-              icon={icon ?? (noted ? undefined : HelpCircleIcon)}
+              icon={symbol}
               // Down a list of many, the symbols of those with a figure stand out with it.
               className={cn(
                 noted &&

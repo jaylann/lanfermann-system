@@ -42,7 +42,9 @@
   :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="avatar"]) {
     --rail-next: 1.5rem;
   }
-  :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="mark"]) {
+  :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(
+    + :is([data-lead="mark"], [data-lead="icon"])
+  ) {
     --rail-next: 0.5rem;
   }
   /* On a touch screen the whole entry opens what its name does, but for what else can be pressed. */
@@ -74,30 +76,27 @@
 /*
  * `variant="dated"`: the day of each entry stands before the rail, in a column that is read down the
  * list, and over the entry where the list is too narrow for one. The markup is that of the other
- * list; only its places change, and they change here. Every mark counts as high as a symbol, so the
- * line keeps one distance to all of them.
+ * list; only its places change, and they change here. A symbol counts as high as it is drawn, so the
+ * line keeps one distance to it, to a disc and to an avatar.
  */
 @utility timeline-dated {
   container: timeline / inline-size;
   width: 100%;
-  --rail-line: 1.75rem;
   --rail-lead: 1rem;
-  --rail-clear: 0.125rem;
   --timeline-gap: 1rem;
   --timeline-run-foot: 0.25rem;
 
   /* Among people it has the other list's measures, for an avatar is as high as a line. */
   &:has([data-lead="avatar"]) {
     --rail-lead: 1.5rem;
-    --rail-clear: 0.25rem;
     --timeline-gap: 0.75rem;
     --timeline-foot: 0.625rem;
   }
-  & [data-lead="mark"] {
-    --rail-mark: 1rem;
+  & [data-lead="icon"] {
+    --rail-mark: 0.75rem;
   }
-  & :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="mark"]) {
-    --rail-next: 1rem;
+  & :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="icon"]) {
+    --rail-next: 0.75rem;
   }
 
   /*
@@ -217,7 +216,7 @@
     top: 0;
     bottom: calc(
       var(--rail-clear) - var(--rail-next-inset, 0px) -
-        (var(--rail-line) - var(--rail-next, 1rem)) / 2
+        (var(--rail-line) - var(--rail-next, 0.75rem)) / 2
     );
     left: calc(var(--rail-start, 0px) + (var(--rail-lead) - 1px) / 2);
     width: 1px;
