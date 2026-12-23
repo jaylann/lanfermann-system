@@ -2905,7 +2905,7 @@ Every component belongs to one of the four matters, and takes its treatment from
   number that is not 0 never reads as 0: it is written as less than its last decimal („< 0,01 %“;
   picked overnight 2026-12-22, Justin to confirm; #534). A length of time with `decimals` is
   written in seconds with as many as long as it is under a minute („2,0 s“ beside „1,2 s“ and
-  „0,9 s“, not „950 ms“), so a column of load times lines up; from a minute on its two units stay
+  „0,9 s“, not „940 ms“), so a column of load times lines up; from a minute on its two units stay
   whole. `formatDatabaseNumber` is the column's own writer, exported, so a text beside a list says
   what the list says (picked overnight 2026-12-24, Justin to confirm; #586).
   A `rating` is a row of stars (`Rating`), without a chip or a dot, in a column as wide as its stars
