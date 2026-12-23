@@ -21,7 +21,7 @@
  * Paths are written into the box of `SIZE` by `SIZE` units. Pure and server-safe.
  */
 import { type Curve, fixed, lonePoints, type MaybePoint, type Point, slopesOf } from "./path";
-import { extent, share } from "./scale";
+import { extent, known, share } from "./scale";
 
 /** Which side of its usual level a line is on. */
 export type Direction = "more" | "less";
@@ -127,7 +127,7 @@ export function usualPaint(
 
 /** Where a value stands in a plot whose `domain` runs from its foot to its head. */
 const down = (value: number | null | undefined, domain: [number, number]) =>
-  value == null || !Number.isFinite(value) ? null : 1 - share(value, domain);
+  known(value) ? 1 - share(value, domain) : null;
 
 /**
  * Values, evenly apart, and what is usual for each, as points of a plot. Without a `domain` the
@@ -156,6 +156,8 @@ type Curved = { x: readonly number[]; at: readonly (Cubic | null)[]; straight: b
 
 const third = 1 / 3;
 
+const isFlat = ([a, b, c, d]: Cubic) => a === b && b === c && c === d;
+
 /** The curve through `points`, the one `linePath` draws, as a cubic from each point to the next. */
 function curved(points: readonly MaybePoint[], xs: readonly number[], curve: Curve): Curved {
   const at: (Cubic | null)[] = Array.from({ length: Math.max(0, points.length - 1) }, () => null);
@@ -174,7 +176,8 @@ function curved(points: readonly MaybePoint[], xs: readonly number[], curve: Cur
           ? [step * slopes[i]!, step * slopes[i + 1]!]
           : [(b.y - a.y) * third, (b.y - a.y) * third];
       at[start + i] = [a.y, a.y + out, b.y - into, b.y];
-      if (run.length === 2) straight[start + i] = true;
+      // Flat as well: most of a level is, and as a straight it takes a third of the markup.
+      if (run.length === 2 || isFlat(at[start + i]!)) straight[start + i] = true;
     }
     start = end;
   }
@@ -270,20 +273,29 @@ function endOf({ x, at }: Curved, { i, t0, t1 }: Part, last = false): string {
   return `${fixed(mix(x[i]!, x[i + 1]!, t))},${fixed(valueAt(at[i]!, t))}`;
 }
 
-/** A piece of a curve as an open path, broken at its gaps; `back` writes it from its end. */
+/**
+ * A piece of a curve as an open path, broken at its gaps; `back` writes it from its end. Flat parts
+ * in a row are one straight.
+ */
 function piece(curve: Curved, from: number, to: number, back = false): string {
   const parts = partsOf(curve.x, from, to).filter(({ i }) => curve.at[i]);
   if (back) parts.reverse();
+  const joins = (one?: Part, other?: Part) => one && other && Math.abs(one.i - other.i) === 1;
   return parts
     .map((part, index) => {
-      const goesOn = Math.abs((parts[index - 1]?.i ?? -9) - part.i) === 1;
-      return (goesOn ? "" : `M${endOf(curve, part, back)}`) + drawn(curve, part, back);
+      const [before, after] = [parts[index - 1], parts[index + 1]];
+      const start = joins(before, part) ? "" : `M${endOf(curve, part, back)}`;
+      const onward = joins(part, after) && isFlat(curve.at[part.i]!) && isFlat(curve.at[after!.i]!);
+      return start + (onward ? "" : drawn(curve, part, back));
     })
     .join("");
 }
 
-/** One closed shape between the line and its level, on one side of it, across from `from` to `to`. */
-type Lobe = { side: Direction; path: string; size: number; from: number; to: number };
+/**
+ * One closed shape between the line and its level, on one side of it, across from `from` to `to`.
+ * Its path is written only where it is drawn.
+ */
+type Lobe = { side: Direction; path: () => string; size: number; from: number; to: number };
 
 /** What lies between the line and its level from `from` to `to`: closed shapes, in order. */
 function between(line: Curved, level: Curved, from: number, to: number): Lobe[] {
@@ -294,7 +306,7 @@ function between(line: Curved, level: Curved, from: number, to: number): Lobe[] 
     if (!open) return;
     const { side, parts, size } = open;
     const [first, last] = [parts[0]!, parts[parts.length - 1]!];
-    const path =
+    const path = () =>
       `M${endOf(line, first)}` +
       parts.map((part) => drawn(line, part)).join("") +
       `L${endOf(level, last, true)}` +
@@ -440,7 +452,7 @@ export function usualShape(
       end,
       line: settled(start, end),
       open: open(start, end),
-      area: own.map(({ path }) => path).join(""),
+      area: own.map(({ path }) => path()).join(""),
     };
   });
 
@@ -474,7 +486,7 @@ export function usualShape(
   return {
     usual: piece(level, first, end) + lonePoints(levels).map(dayWide).join(""),
     base: under.map(({ from, to }) => piece(level, from, to)).join(""),
-    ground: beyond.map(({ path }) => path).join(""),
+    ground: beyond.map(({ path }) => path()).join(""),
     quiet,
     quietOpen,
     stretches: shapes,

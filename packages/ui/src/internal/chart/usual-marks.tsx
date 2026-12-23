@@ -46,7 +46,7 @@ export function UsualMarks({
   const paint = (direction: Direction) => usualPaint(direction, better, colors);
   const quiet = cn(usualInk, forcedStroke.quiet);
   return (
-    <g {...line} strokeWidth={stroke}>
+    <g strokeWidth={stroke}>
       <path d={shape.ground} stroke="none" className={cn("fill-chance", forcedBetween.quiet)} />
       {shape.stretches.map(({ index, direction, area }) => (
         <path

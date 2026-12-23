@@ -18,7 +18,15 @@ import {
 } from "@/components/time-series-chart/story-data";
 
 import { Sparkline, type SparklineProps } from "./sparkline";
-import { bloodPressure, cutOut, entries, hardest, room, turned } from "./story-data";
+import {
+  type AgainstUsual,
+  bloodPressure,
+  cutOut,
+  entries,
+  hardest,
+  room,
+  turned,
+} from "./story-data";
 
 const meta = {
   title: "Components/Sparkline",
@@ -171,25 +179,19 @@ export const Tones: Story = {
   ),
 };
 
-type Course = Pick<SparklineProps, "usual" | "stretch"> & { values: SparklineProps["data"] };
-
 /** A curve as a row has it, under what it shows. */
-function Shape({
-  name,
-  course: { values, ...course },
-  ...props
-}: Omit<SparklineProps, "data"> & { name: string; course: Course }) {
+function Shape({ name, ...props }: SparklineProps & { name: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-fg-muted">{name}</p>
-      <Sparkline data={values} height={37} className="w-26" {...course} {...props} />
+      <Sparkline height={37} className="w-26" {...props} />
     </div>
   );
 }
 
-const of = (key: string): Course => {
-  const { values, usual, stretch } = [...entries, ...hardest].find((entry) => entry.key === key)!;
-  return { values, usual, stretch };
+const of = (key: string): AgainstUsual => {
+  const { data, usual, stretch } = [...entries, ...hardest].find((entry) => entry.key === key)!;
+  return { data, usual, stretch };
 };
 
 /**
@@ -201,18 +203,18 @@ export const AgainstTheUsual: Story = {
   parameters: { visual: { viewport: { width: 720, height: 340 } } },
   render: () => (
     <div className="grid w-[42rem] max-w-full grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-      <Shape name="Kam und ging" course={of("turmuhr")} />
-      <Shape name="Ein Tag" course={of("nacht")} />
-      <Shape name="Hielt an" course={of("glas")} />
-      <Shape name="Zwei Spitzen" course={of("august")} />
-      <Shape name="Ein kleiner Rückgang" course={of("november")} />
-      <Shape name="Bis auf null" course={of("sperrung")} />
-      <Shape name="Aus einem Anstieg" course={cutOut} />
-      <Shape name="Erst mehr, dann weniger" course={turned} />
-      <Shape name="Wird noch gezählt" course={of("ferien")} incomplete={{ last: 2 }} />
-      <Shape name="Zwei Tage fehlen" course={of("pfingsten")} />
-      <Shape name="Ein Tag allein" course={of("alone")} />
-      <Shape name="Kein Vergleich" course={of("neu")} incomplete />
+      <Shape name="Kam und ging" {...of("turmuhr")} />
+      <Shape name="Ein Tag" {...of("nacht")} />
+      <Shape name="Hielt an" {...of("glas")} />
+      <Shape name="Zwei Spitzen" {...of("august")} />
+      <Shape name="Ein kleiner Rückgang" {...of("november")} />
+      <Shape name="Bis auf null" {...of("sperrung")} />
+      <Shape name="Aus einem Anstieg" {...cutOut} />
+      <Shape name="Erst mehr, dann weniger" {...turned} />
+      <Shape name="Wird noch gezählt" {...of("ferien")} incomplete={{ last: 2 }} />
+      <Shape name="Zwei Tage fehlen" {...of("pfingsten")} />
+      <Shape name="Ein Tag allein" {...of("alone")} />
+      <Shape name="Kein Vergleich" {...of("neu")} incomplete />
     </div>
   ),
 };
@@ -226,12 +228,12 @@ export const Reach: Story = {
   parameters: { visual: { viewport: { width: 600, height: 340 } } },
   render: () => (
     <div className="grid w-[34rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
-      <Shape name="Blutdruck, üblich 130" course={bloodPressure} better="less" />
-      <Shape name="20 füllen die Höhe" course={bloodPressure} better="less" reach={20} />
-      <Shape name="Raum in °C, üblich 21" course={room} />
-      <Shape name="5 füllen die Höhe" course={room} reach={5} />
-      <Shape name="Fernsehbeitrag, höchstens 580 mehr" course={of("turmuhr")} reach={600} />
-      <Shape name="Lange Nacht, 155 mehr" course={of("nacht")} reach={600} />
+      <Shape name="Blutdruck, üblich 130" {...bloodPressure} better="less" />
+      <Shape name="20 füllen die Höhe" {...bloodPressure} better="less" reach={20} />
+      <Shape name="Raum in °C, üblich 21" {...room} />
+      <Shape name="5 füllen die Höhe" {...room} reach={5} />
+      <Shape name="Fernsehbeitrag, höchstens 580 mehr" {...of("turmuhr")} reach={600} />
+      <Shape name="Lange Nacht, 155 mehr" {...of("nacht")} reach={600} />
     </div>
   ),
 };
@@ -242,12 +244,12 @@ export const Better: Story = {
   parameters: { visual: { viewport: { width: 720, height: 230 } } },
   render: () => (
     <div className="grid w-[42rem] max-w-full grid-cols-3 gap-x-8 gap-y-6">
-      <Shape name="Mehr ist gut" course={turned} />
-      <Shape name="Weniger ist gut" course={turned} better="less" />
-      <Shape name="Weder noch" course={turned} better="neither" />
-      <Shape name="In Indigo" course={turned} colors="accent" />
-      <Shape name="Indigo, weniger ist gut" course={turned} colors="accent" better="less" />
-      <Shape name="Mit dem letzten Tag" course={of("ferien")} colors="accent" end />
+      <Shape name="Mehr ist gut" {...turned} />
+      <Shape name="Weniger ist gut" {...turned} better="less" />
+      <Shape name="Weder noch" {...turned} better="neither" />
+      <Shape name="In Indigo" {...turned} colors="accent" />
+      <Shape name="Indigo, weniger ist gut" {...turned} colors="accent" better="less" />
+      <Shape name="Mit dem letzten Tag" {...of("ferien")} colors="accent" end />
     </div>
   ),
 };
@@ -258,16 +260,12 @@ export const Wide: Story = {
   render: () => (
     <div className="flex w-[64rem] max-w-full flex-col gap-8">
       <Sparkline
-        data={cutOut.values}
-        usual={cutOut.usual}
-        stretch={cutOut.stretch}
+        {...cutOut}
         height={160}
         label="Besuche an 21 Tagen, sechs davon weit über den üblichen 41"
       />
       <Sparkline
-        data={turned.values}
-        usual={turned.usual}
-        stretch={turned.stretch}
+        {...turned}
         height={160}
         label="Besuche an 21 Tagen, erst drei Tage über und dann vier unter den üblichen 60"
       />

@@ -33,6 +33,7 @@ export function SparklineUsual({
   curve,
   height,
   end,
+  drawIn,
 }: {
   data: readonly (number | null)[];
   usual: readonly (number | null)[];
@@ -45,6 +46,7 @@ export function SparklineUsual({
   curve: Curve;
   height: number;
   end: boolean;
+  drawIn: boolean;
 }) {
   const room = height - stroke;
   const away = usualDepartures(data, usual, stretches, { reach, room, stroke });
@@ -67,7 +69,7 @@ export function SparklineUsual({
     </span>
   );
   return (
-    <>
+    <span className={cn("absolute inset-0", drawIn && "chart-draw")}>
       <svg
         aria-hidden
         viewBox={`0 0 ${SIZE} ${height}`}
@@ -87,7 +89,7 @@ export function SparklineUsual({
         {/* Without the ring a plain line's dot has: it would bite into the area under it. */}
         {last && dot(last.x, last.y!, over?.direction ?? null, "size-1.5")}
       </span>
-    </>
+    </span>
   );
 }
 

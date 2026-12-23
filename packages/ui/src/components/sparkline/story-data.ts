@@ -1,4 +1,4 @@
-import type { SparklineStretch } from "./sparkline";
+import type { SparklineProps, SparklineStretch } from "./sparkline";
 
 /** One time something stood out: a window of days around it, and what the row says. Invented. */
 export type Entry = {
@@ -6,7 +6,7 @@ export type Entry = {
   /** What was going on then; null where nothing is noted. */
   title: string | null;
   days: string;
-  values: (number | null)[];
+  data: (number | null)[];
   usual: (number | null)[];
   /** The days beyond chance. */
   stretch: SparklineStretch;
@@ -40,14 +40,13 @@ function entry(
   const usual = Array.from({ length: DAYS }, (_, day) =>
     Math.round(level * week[(day + seed) % 7]! * (1 + day * 0.002)),
   );
-  const values = usual.map((one, day) => {
+  const data = usual.map((one, day) => {
     const own = event[day - from];
     if (own === null) return null;
-    const tail = after[day - from - event.length];
-    if (own !== undefined) return Math.round(one * own);
-    return Math.round(one * ((tail ?? 1) + random() * 0.3));
+    const tail = after[day - from - event.length] ?? 1;
+    return Math.round(one * (own ?? tail + random() * 0.3));
   });
-  return { usual, values, stretch: { from, to: from + event.length - 1 } };
+  return { usual, data, stretch: { from, to: from + event.length - 1 } };
 }
 
 export const entries: Entry[] = [
@@ -145,10 +144,10 @@ export type Sums = {
   missing: number;
 };
 
-export function sumsOf({ values, usual, stretch }: Entry): Sums {
+export function sumsOf({ data, usual, stretch }: Entry): Sums {
   const sums: Sums = { counted: null, usual: null, missing: 0 };
   for (let day = stretch.from; day <= stretch.to; day++) {
-    const [value, one] = [values[day], usual[day]];
+    const [value, one] = [data[day], usual[day]];
     if (value == null) {
       sums.missing++;
       continue;
@@ -167,7 +166,7 @@ export const hardest: Entry[] = [
     key: "zero",
     title: "Kein einziger Besuch in drei Wochen",
     days: "1. bis 21. Mai",
-    values: flat(0),
+    data: flat(0),
     usual: flat(60),
     stretch: { from: 0, to: 20 },
   },
@@ -175,7 +174,7 @@ export const hardest: Entry[] = [
     key: "unknown",
     title: "Zählung ausgefallen",
     days: "10. bis 30. April",
-    values: flat(null),
+    data: flat(null),
     usual: flat(60),
     stretch: { from: 0, to: 20 },
   },
@@ -183,7 +182,7 @@ export const hardest: Entry[] = [
     key: "alone",
     title: "Ein bekannter Tag zwischen zwei Lücken",
     days: "12. März",
-    values: flat(null).map((_, day) =>
+    data: flat(null).map((_, day) =>
       day === 10 ? 140 : day < 6 || day > 14 ? 58 + (day % 3) * 4 : null,
     ),
     usual: flat(60),
@@ -193,7 +192,7 @@ export const hardest: Entry[] = [
     key: "same",
     title: "Genau wie üblich, trotzdem genannt",
     days: "3. bis 9. März",
-    values: flat(60),
+    data: flat(60),
     usual: flat(60),
     stretch: { from: 5, to: 11 },
   },
@@ -201,7 +200,7 @@ export const hardest: Entry[] = [
     key: "new",
     title: "Vorher gab es nichts: üblich war null",
     days: "8. bis 21. Februar",
-    values: flat(0).map((_, day) => (day > 6 ? 20 + day * 3 : 0)),
+    data: flat(0).map((_, day) => (day > 6 ? 20 + day * 3 : 0)),
     usual: flat(0),
     stretch: { from: 7, to: 20 },
   },
@@ -209,17 +208,18 @@ export const hardest: Entry[] = [
     key: "long",
     title: "Donaudampfschifffahrts\u00ADgesellschafts\u00ADkapitäns\u00ADausstellung",
     days: "2. bis 5. Februar",
-    values: flat(60).map((_, day) => (day > 7 && day < 12 ? 900 : 60 + (day % 4) * 3)),
+    data: flat(60).map((_, day) => (day > 7 && day < 12 ? 900 : 60 + (day % 4) * 3)),
     usual: flat(60),
     stretch: { from: 8, to: 11 },
   },
 ];
 
-type Curve = Pick<Entry, "values"> & { usual: number; stretch: readonly SparklineStretch[] };
+/** What a curve against its usual is told. */
+export type AgainstUsual = Pick<SparklineProps, "data" | "usual" | "stretch">;
 
 /** The days before and after stand out as well, only less: chance explains them. */
-export const cutOut: Curve = {
-  values: [
+export const cutOut: AgainstUsual = {
+  data: [
     41, 38, 40, 37, 44, 60, 96, 128, 150, 152, 161, 158, 149, 131, 120, 98, 60, 48, 41, 43, 40,
   ],
   usual: 41,
@@ -227,8 +227,8 @@ export const cutOut: Curve = {
 };
 
 /** A rise, and people who came early and were missing later. */
-export const turned: Curve = {
-  values: [61, 57, 64, 59, 66, 92, 118, 104, 71, 58, 49, 31, 24, 28, 39, 55, 61, 58, 63, 60, 57],
+export const turned: AgainstUsual = {
+  data: [61, 57, 64, 59, 66, 92, 118, 104, 71, 58, 49, 31, 24, 28, 39, 55, 61, 58, 63, 60, 57],
   usual: 60,
   stretch: [
     { from: 5, to: 7 },
@@ -237,8 +237,8 @@ export const turned: Curve = {
 };
 
 /** A figure that never doubles: systolic, in mmHg. */
-export const bloodPressure: Curve = {
-  values: [
+export const bloodPressure: AgainstUsual = {
+  data: [
     129, 131, 128, 132, 130, 127, 133, 139, 144, 148, 146, 143, 138, 133, 130, 128, 131, 129, 130,
     132, 129,
   ],
@@ -247,8 +247,8 @@ export const bloodPressure: Curve = {
 };
 
 /** Another: a room in °C, whose heating failed for five days. */
-export const room: Curve = {
-  values: [
+export const room: AgainstUsual = {
+  data: [
     21.1, 20.9, 21, 21.2, 20.8, 21, 20.9, 19.2, 17.6, 16.8, 17.1, 18.9, 20.6, 21, 21.1, 20.9, 21,
     20.8, 21.2, 21, 21,
   ],

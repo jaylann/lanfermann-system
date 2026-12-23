@@ -25,7 +25,10 @@ const meta = {
 export default meta;
 type Story = StoryObj;
 
-/** The tone of the figure is that of its curve. The sign says the direction without it. */
+/**
+ * The tone of the figure is that of its curve, written out as an app writes it. The sign says the
+ * direction without it.
+ */
 const toneOf = (extra: number, colors: UsualColors) => {
   if (extra === 0) return "text-fg-muted";
   if (extra < 0) return "text-danger";
@@ -34,7 +37,7 @@ const toneOf = (extra: number, colors: UsualColors) => {
 
 /** How many more or fewer than usual; what was counted where nobody knows what is usual. */
 function figureOf({ counted, usual }: Sums, colors: UsualColors) {
-  if (counted === null) return null;
+  if (counted === null) return { text: "", tone: "", against: "nicht gezählt" };
   if (usual === null) {
     return { text: formatNumber(counted), tone: "text-fg", against: "kein Vergleich" };
   }
@@ -52,14 +55,14 @@ function figureOf({ counted, usual }: Sums, colors: UsualColors) {
  */
 function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
   const sums = sumsOf(entry);
-  const figure = figureOf(sums, colors);
+  const { text, tone, against } = figureOf(sums, colors);
   return (
     <TableRow interactive>
       <TableCell className="w-0">
         {/* 37px and not 36: a row of text is an odd number high with its line, so the middle of an
             odd one is a whole pixel, and the usual level a sharp line. */}
         <Sparkline
-          data={entry.values}
+          data={entry.data}
           usual={entry.usual}
           stretch={entry.stretch}
           incomplete={entry.counting ? { last: entry.counting } : false}
@@ -74,7 +77,7 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
             href="#"
             variant="row"
             className={cn(
-              "self-start leading-6 text-pretty wrap-anywhere",
+              "self-start overflow-visible leading-6 text-pretty wrap-anywhere",
               entry.title === null && "text-fg-muted",
             )}
           >
@@ -82,26 +85,23 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
           </Link>
           <span className="text-sm leading-5 text-pretty text-fg-muted">
             {entry.days}
-            {!figure && ", nicht gezählt"}
-            {figure && sums.missing > 0 && `, ${sums.missing} Tage nicht gezählt`}
+            {text === "" && <span className="sm:hidden">, {against}</span>}
+            {text !== "" && sums.missing > 0 && `, ${sums.missing} Tage nicht gezählt`}
             {entry.counting && ", wird noch gezählt"}
           </span>
           {/* A phone has no room for a third column: the figure ends the row's text there. */}
-          {figure && (
+          {text !== "" && (
             <span className="text-sm leading-5 text-fg-muted sm:hidden">
-              <span className={cn("font-medium", figure.tone)}>{figure.text} Besuche</span>
-              {`, ${figure.against}`}
+              <span className={cn("font-medium", tone)}>{text} Besuche</span>, {against}
             </span>
           )}
         </span>
       </TableCell>
       <TableCell numeric showFrom="sm">
-        {figure && (
-          <span className="flex flex-col items-end">
-            <span className={cn("text-lg leading-6 font-medium", figure.tone)}>{figure.text}</span>
-            <span className="text-sm leading-5 text-fg-muted">{figure.against}</span>
-          </span>
-        )}
+        <span className="flex flex-col items-end">
+          <span className={cn("min-h-6 text-lg leading-6 font-medium", tone)}>{text}</span>
+          <span className="text-sm leading-5 text-fg-muted">{against}</span>
+        </span>
       </TableCell>
     </TableRow>
   );
@@ -131,9 +131,9 @@ function StoodOut({ rows, colors = "status" }: { rows: readonly Entry[]; colors?
           ))}
         </TableBody>
       </Table>
-      <CardFooter className="px-5">
-        Grau heißt wie üblich, volle Höhe das Doppelte, volle Tiefe null. Höhere Kurven sind
-        verkleinert.
+      <CardFooter className="px-5 text-pretty">
+        Die gerade Linie ist das Übliche, volle Höhe das Doppelte, volle Tiefe null. Höhere Kurven
+        sind verkleinert.
       </CardFooter>
     </Card>
   );

@@ -125,7 +125,7 @@ describe("a Sparkline against its usual", () => {
   });
 
   it("is a height at the least and never leaves it", () => {
-    for (const { values: data, usual, stretch } of entries) {
+    for (const { data, usual, stretch } of entries) {
       for (const curve of ["smooth", "linear"] as const) {
         const markup = html({ data, usual, stretch, curve, height: 37 });
         expect(markup).not.toMatch(/NaN|Infinity/);

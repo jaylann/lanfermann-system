@@ -1,14 +1,16 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { forcedBox, forcedFill, forcedStroke, type MarkInk } from "@/internal/chart/forced-colors";
+import { lastIncomplete } from "@/internal/chart/incomplete";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
-import { extent, share } from "@/internal/chart/scale";
+import { extent, known, share } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint } from "@/internal/chart/series-color";
 import {
-  type Direction,
+  type Stretch,
   type UsualBetter,
   type UsualColors,
+  usualPoints,
   usualShape,
 } from "@/internal/chart/usual";
 import { dotted } from "@/internal/chart/usual-marks";
@@ -16,13 +18,11 @@ import { cn } from "@/lib/cn";
 
 import { SparklineUsual } from "./sparkline-usual";
 
-/** Days that stand out: the first and the last of them, as places in `data`, both included. */
-export type SparklineStretch = {
-  from: number;
-  to: number;
-  /** Which side of the usual they are on. Left out, the side they are further off on. */
-  direction?: Direction;
-};
+/**
+ * Days that stand out: the first and the last of them, as places in `data`, both included.
+ * `direction` is the side of the usual they are on; left out, the side they are further off on.
+ */
+export type SparklineStretch = Stretch;
 
 export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> & {
   /** The values, oldest first. `null` is a gap. */
@@ -102,12 +102,6 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
   drawIn?: boolean;
 };
 
-const colors = {
-  neutral: "var(--lf-text)",
-  accent: "var(--lf-series-1)",
-  muted: "var(--lf-text-muted)",
-} as const;
-
 /**
  * A trend in a line's room: how a figure got where it is. It stands after the value in a `Stat`
  * or in a table's cell, without axes or a readout; the figure beside it says the number.
@@ -128,13 +122,13 @@ export function Sparkline({
   data,
   variant = "line",
   tone = "neutral",
-  color: named,
+  color,
   curve = "smooth",
   height = 32,
   usual,
-  stretch,
+  stretch = [],
   better,
-  colors: usualColors,
+  colors,
   reach,
   incomplete = false,
   zero = usual !== undefined,
@@ -145,14 +139,55 @@ export function Sparkline({
   style,
   ...props
 }: SparklineProps) {
-  const usualDays =
-    typeof usual === "object" && usual !== null ? usual : data.map(() => usual ?? null);
-  const isKnown = (one: number | null | undefined) => one != null && Number.isFinite(one);
-  const against = data.some((value, day) => isKnown(value) && isKnown(usualDays[day]));
-  const open = incomplete === true ? 1 : incomplete ? Math.max(0, Math.floor(incomplete.last)) : 0;
+  const usualDays = typeof usual === "number" ? data.map(() => usual) : (usual ?? []);
+  const against = data.some((value, day) => known(value) && known(usualDays[day]));
   /** The first value still being counted. */
-  const counting = data.length - open;
+  const counting = lastIncomplete(incomplete, data.length) ?? data.length;
 
+  return (
+    <span
+      data-slot="sparkline"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn("relative block w-full min-w-12", className)}
+      style={{ height, ...style }}
+      {...props}
+    >
+      {against ? (
+        <SparklineUsual
+          {...{ data, curve, counting, end, drawIn, height, better, colors, reach }}
+          usual={usualDays}
+          stretches={[stretch].flat()}
+        />
+      ) : (
+        <PlainLine {...{ data, curve, counting, end, drawIn, variant, tone, color, zero }} />
+      )}
+    </span>
+  );
+}
+
+const tones = {
+  neutral: "var(--lf-text)",
+  accent: "var(--lf-series-1)",
+  muted: "var(--lf-text-muted)",
+} as const;
+
+/** The line by itself: a trend, held against nothing. */
+function PlainLine({
+  data,
+  curve,
+  counting,
+  end,
+  drawIn,
+  variant,
+  tone,
+  color: named,
+  zero,
+}: Pick<SparklineProps, "data" | "color"> &
+  Required<Pick<SparklineProps, "curve" | "end" | "drawIn" | "variant" | "tone" | "zero">> & {
+    counting: number;
+  }) {
   const range = extent(data);
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -166,16 +201,15 @@ export function Sparkline({
   // A little room above and below, so a 2px line on its extremes is never cut.
   const pad = (high - low) * 0.08;
   const domain: [number, number] = [low - (zero && low === 0 ? 0 : pad), high + pad];
-  const xOf = (index: number) => (data.length > 1 ? index / (data.length - 1) : 0.5);
   const points: MaybePoint[] = data.map((value, index) =>
     value === null || !Number.isFinite(value)
       ? null
-      : { x: xOf(index), y: 1 - share(value, domain) },
+      : { x: data.length > 1 ? index / (data.length - 1) : 0.5, y: 1 - share(value, domain) },
   );
   const lastIndex = points.findLastIndex((point) => point !== null);
   const last = lastIndex === -1 ? null : points[lastIndex]!;
   const base = 1 - Math.min(1, Math.max(0, share(Math.max(domain[0], 0), domain)));
-  const color = named === undefined ? colors[tone] : seriesPaint(named).fill;
+  const color = named === undefined ? tones[tone] : seriesPaint(named).fill;
   const ink: MarkInk = (named ?? tone) === "muted" ? "quiet" : "text";
 
   const box = (children: ReactNode, mask?: string) => (
@@ -189,8 +223,7 @@ export function Sparkline({
       {children}
     </svg>
   );
-
-  const line = {
+  const stroke = {
     fill: "none",
     strokeWidth: 1.5,
     strokeLinejoin: "round",
@@ -201,67 +234,36 @@ export function Sparkline({
   } as const;
   // Cut at the last value that is final, out of the same curve.
   const parted =
-    open > 0
-      ? usualShape(
-          points.map((point, index) => ({
-            x: point?.x ?? xOf(index),
-            y: point?.y ?? null,
-            usual: null,
-          })),
-          [],
-          curve,
-          counting,
-        )
-      : null;
-
-  const plain = (
-    <>
-      {variant === "area" &&
-        box(
-          <path
-            d={areaPath(points, base, curve)}
-            className={forcedFill[ink]}
-            style={{ fill: color }}
-          />,
-          // The wash fades towards the foot: a mask, so no gradient needs an id.
-          "linear-gradient(to bottom, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0))",
-        )}
-      {box(
-        parted ? (
-          <>
-            <path d={parted.quiet + parted.lone.map((one) => linePath([one])).join("")} {...line} />
-            <path d={parted.quietOpen} {...line} strokeDasharray={dotted(1.5)} />
-          </>
-        ) : (
-          <path d={linePath(points, curve)} {...line} />
-        ),
-      )}
-    </>
-  );
+    counting < data.length ? usualShape(usualPoints(data, [], domain), [], curve, counting) : null;
 
   return (
-    <span
-      data-slot="sparkline"
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn("relative block w-full min-w-12", className)}
-      style={{ height, ...style }}
-      {...props}
-    >
+    <>
       <span className={cn("absolute inset-0", drawIn && "chart-draw")}>
-        {against ? (
-          <SparklineUsual
-            {...{ data, curve, height, end, counting, better, reach }}
-            usual={usualDays}
-            stretches={stretch === undefined ? [] : "from" in stretch ? [stretch] : stretch}
-            colors={usualColors}
-          />
-        ) : (
-          plain
+        {variant === "area" &&
+          box(
+            <path
+              d={areaPath(points, base, curve)}
+              className={forcedFill[ink]}
+              style={{ fill: color }}
+            />,
+            // The wash fades towards the foot: a mask, so no gradient needs an id.
+            "linear-gradient(to bottom, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0))",
+          )}
+        {box(
+          parted ? (
+            <>
+              <path
+                d={parted.quiet + parted.lone.map((one) => linePath([one])).join("")}
+                {...stroke}
+              />
+              <path d={parted.quietOpen} {...stroke} strokeDasharray={dotted(1.5)} />
+            </>
+          ) : (
+            <path d={linePath(points, curve)} {...stroke} />
+          ),
         )}
       </span>
-      {end && !against && last && (
+      {end && last && (
         <span aria-hidden className={lane} style={laneAt(last.x, 1 - last.y)}>
           <span
             className={cn(
@@ -272,6 +274,6 @@ export function Sparkline({
           />
         </span>
       )}
-    </span>
+    </>
   );
 }
