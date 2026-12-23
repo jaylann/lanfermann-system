@@ -57,11 +57,13 @@ function withOwn(theirs: unknown, ours: Ended): Ended {
  */
 const ownLine = [
   "border-transparent",
-  "*:shadow-[inset_0_-1px_0] *:shadow-hairline",
+  // The row says the line's colour and its cells read it: a rule that asks the row with `:has()`
+  // and styles `*` makes Chromium style far more than the row again (#566, has-rules.test.ts).
+  "[--row-line:var(--lf-hairline)] *:shadow-[inset_0_-1px_0] *:shadow-(color:--row-line)",
   // Rows chosen one after another are one wash (`TableRow`): the table draws nothing between
   // them either, or its tint line would stay behind while they glide.
   "data-selected:has-[+[data-selected]]:border-b-transparent",
-  "data-selected:has-[+[data-selected]]:*:shadow-tint",
+  "data-selected:has-[+[data-selected]]:[--row-line:var(--lf-tint)]",
   // In a card the card's edge closes the table: no line under the last row (`TableBody`).
   "in-data-[slot=card]:last:*:shadow-none",
   // Stacked on a phone a row is a block, whose own border moves with it.
