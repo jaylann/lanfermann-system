@@ -206,7 +206,8 @@ export function TimelineItem({
                 {said}
               </span>
               {/* A space, so that what is read aloud or copied is two words. */}{" "}
-              <span data-slot="timeline-outcome" className="text-sm text-fg-muted">
+              {/* Smaller than the line, or it would push that apart by half a pixel. */}
+              <span data-slot="timeline-outcome" className="text-sm leading-4 text-fg-muted">
                 {result}
               </span>
             </>
