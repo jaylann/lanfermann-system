@@ -811,6 +811,8 @@ export { Prose } from "./components/prose/prose";
 export { Quote, type QuoteProps } from "./components/quote/quote";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/radio/radio";
 export { RadioCard, type RadioCardProps } from "./components/radio-card/radio-card";
+export { Rank, type RankProps } from "./components/rank/rank";
+export type { RankPlace, RankReach, RankSize } from "./components/rank/rank-layout";
 export { Rating, type RatingProps } from "./components/rating/rating";
 export {
   ReferenceEntry,

@@ -711,6 +711,19 @@ const german = {
     given: (value: string, max: number) => `${value} von ${max} ${max === 1 ? "Stern" : "Sternen"}`,
     none: "Keine Bewertung",
   },
+  rank: {
+    /** Before the number, where nothing else on the page says that it is a place. */
+    word: "Platz",
+    /** What assistive tech hears of a place; the numbers come written in the page's language. */
+    place: (place: string, of: string) => `Platz ${place} von ${of}`,
+    /** In the place's stead where one is only known to stand past the end of the list. */
+    beyond: (of: string) => `hinter Platz ${of}`,
+    unknown: "unbekannt",
+    placeUnknown: "Platz unbekannt",
+    /** The best place within reach, or the best and the last of several. */
+    reach: (best: string, last?: string) =>
+      last === undefined ? `Platz ${best} erreichbar` : `Platz ${best} bis ${last} erreichbar`,
+  },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
@@ -1436,6 +1449,15 @@ export const en: Messages = {
   rating: {
     given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
     none: "No rating",
+  },
+  rank: {
+    word: "Place",
+    place: (place, of) => `Place ${place} of ${of}`,
+    beyond: (of) => `beyond place ${of}`,
+    unknown: "unknown",
+    placeUnknown: "Place unknown",
+    reach: (best, last) =>
+      last === undefined ? `Place ${best} within reach` : `Places ${best} to ${last} within reach`,
   },
   scoreRing: {
     none: "n/a",
