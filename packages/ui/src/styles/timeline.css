@@ -86,11 +86,12 @@
   --timeline-gap: 1rem;
   --timeline-run-foot: 0.25rem;
 
-  /* Among people the lead is as wide as an avatar, as in the other list, and as high. */
+  /* Among people it has the other list's measures, for an avatar is as high as a line. */
   &:has([data-lead="avatar"]) {
     --rail-lead: 1.5rem;
+    --rail-clear: 0.25rem;
     --timeline-gap: 0.75rem;
-    --timeline-foot: 0.5rem;
+    --timeline-foot: 0.625rem;
   }
   & [data-lead="mark"] {
     --rail-mark: 1rem;
@@ -149,13 +150,16 @@
   & [data-slot="timeline-text"]:last-child {
     padding-top: calc(var(--rail-inset, 0px) + 0.125rem);
   }
-  /* What came of it stands under its name on a phone, and after its last word where there is room. */
+  /*
+   * What came of it stands under its name on a phone, and after its last word where there is room. Its
+   * line is lower than the name's: it belongs to it, and beside it it would else push the line apart.
+   */
   & [data-slot="timeline-title"] {
     margin-inline-end: 0;
   }
   & [data-slot="timeline-outcome"] {
     display: block;
-    line-height: 1.5rem;
+    line-height: 1.25rem;
   }
 
   @container timeline (width >= 42rem) {
@@ -193,8 +197,6 @@
     }
     & [data-slot="timeline-outcome"]:not(:has([data-slot="timeline-result"])) {
       display: inline-block;
-      /* Lower than the line it stands in, which it would else make higher by a share of a pixel. */
-      line-height: 1.25rem;
     }
   }
 }
