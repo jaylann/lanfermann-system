@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, startTransition, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import type { DateRange } from "@/components/calendar/calendar";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/field/field";
 import { LocaleProvider } from "@/locale/locale";
@@ -1625,5 +1626,609 @@ export const KeyboardSteps: Story = {
         await expect(next).not.toHaveAttribute("data-disabled");
       },
     );
+  },
+};
+
+/** A page that moves to another range by itself, as a link does: in a transition. */
+function NavigatedPresets() {
+  const [value, setValue] = useState<DateRange>({ from: "2026-11-02", to: "2026-11-06" });
+  const [picks, setPicks] = useState<string[]>([]);
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField
+        value={value}
+        onValueChange={setValue}
+        onPresetPick={(id) => setPicks((before) => [...before, id])}
+        today="2026-11-14"
+        presets={lookBack}
+      />
+      <FieldDescription>
+        Wert: <span data-testid="value">{iso(value)}</span>, gewählt:{" "}
+        <span data-testid="picks">{picks.join(", ")}</span>
+      </FieldDescription>
+      <Button
+        onClick={() => startTransition(() => setValue({ from: "2026-10-01", to: "2026-10-09" }))}
+      >
+        Anfang Oktober
+      </Button>
+    </Field>
+  );
+}
+
+/**
+ * As a test: a range that comes from outside is written also after a preset was picked and the
+ * field left, and leaving the field once more picks nothing.
+ */
+export const KeyboardFollowsThePage: Story = {
+  render: () => <NavigatedPresets />,
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Zeitraum");
+
+    await step("A preset is picked, and the field is left", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Kalender öffnen" }));
+      const sheet = await screen.findByRole("dialog", { name: "Zeitraum wählen" });
+      await userEvent.click(within(sheet).getByRole("button", { name: "Letzte 28 Tage" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      input.focus();
+      await userEvent.tab();
+      await expect(input).toHaveValue("Letzte 28 Tage");
+    });
+
+    await step("The page moves on, and the field says so", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Anfang Oktober" }));
+      await expect(canvas.getByTestId("value")).toHaveTextContent("2026-10-01/2026-10-09");
+      await expect(input).toHaveValue("01.10.2026 – 09.10.2026");
+    });
+
+    await step("Leaving the field once more picks nothing", async () => {
+      input.focus();
+      await userEvent.tab();
+      await expect(canvas.getByTestId("picks")).toHaveTextContent(/^last-28$/);
+      await expect(canvas.getByTestId("value")).toHaveTextContent("2026-10-01/2026-10-09");
+    });
+  },
+};
+
+const sinceStart = {
+  id: "start",
+  label: "Seit dem Start",
+  range: () => ({ from: "2026-10-18", to: "2026-11-14" }),
+};
+const everything = {
+  id: "all",
+  label: "Alles",
+  range: () => ({ from: "2024-01-01", to: "2026-11-14" }),
+};
+/** „Seit dem Start“ covers the days of the last 28 here: the project is that old. */
+const projectPresets = [lastDays(7), lastDays(28), sinceStart, everything];
+const lastMonthDays: DateRange = { from: "2026-10-18", to: "2026-11-14" };
+/** What a page makes of „Alles“ for a project that has figures since the third. */
+const narrowed: DateRange = { from: "2026-11-03", to: "2026-11-14" };
+
+/**
+ * The page names the preset itself (`preset="all"`): here it shows „Alles“ from the first day
+ * with figures on, so the days are not the preset's own, and the field still says its name.
+ */
+export const PresetById: Story = {
+  render: (args) => (
+    <Field className="w-72">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField {...args} presets={projectPresets} value={narrowed} preset="all" />
+    </Field>
+  ),
+};
+
+/** Open, the disc is by the preset the page names, and the calendar shows the days it holds. */
+export const PresetByIdOpen: Story = {
+  parameters: PresetsOpen.parameters,
+  render: (args, context) => <Opened>{PresetById.render?.(args, context)}</Opened>,
+};
+
+/** On a phone, with two presets of the same days: the disc is by the chosen one alone. */
+export const PresetByIdPhone: Story = {
+  parameters: PresetsOpenPhone.parameters,
+  render: (args) => (
+    <Opened>
+      <Field className="w-72">
+        <FieldLabel>Zeitraum</FieldLabel>
+        <DateRangeField {...args} presets={projectPresets} value={lastMonthDays} preset="start" />
+      </Field>
+    </Opened>
+  ),
+};
+
+/**
+ * With `calendar="preview"` the calendar shows the chosen preset with the days the field holds,
+ * here from the third on, and every other one with its own.
+ */
+export const PresetByIdPreview: Story = {
+  parameters: PresetsOpen.parameters,
+  render: (args) => (
+    <Opened>
+      <Field className="w-72">
+        <FieldLabel>Zeitraum</FieldLabel>
+        <DateRangeField
+          {...args}
+          calendar="preview"
+          presets={projectPresets}
+          value={narrowed}
+          preset="all"
+        />
+      </Field>
+    </Opened>
+  ),
+};
+
+type NamedPeriodProps = Pick<
+  DateRangeFieldProps,
+  "calendar" | "granularity" | "singleMonth" | "steps" | "max"
+> & {
+  first: DateRange;
+  named: string | null;
+  /** The page takes the days it is told, and never the preset. */
+  deaf?: boolean;
+};
+
+/** A page that holds a range and its preset, and writes down what the field tells it. */
+function NamedPeriod({ first, named, deaf = false, ...props }: NamedPeriodProps) {
+  const [value, setValue] = useState(first);
+  const [preset, setPreset] = useState(named);
+  const [log, setLog] = useState<string[]>([]);
+  const write = (line: string) => setLog((before) => [...before, line]);
+  return (
+    <form className="flex flex-col items-start gap-4" onSubmit={(event) => event.preventDefault()}>
+      <Field className="w-96 max-w-full">
+        <FieldLabel>Zeitraum</FieldLabel>
+        <DateRangeField
+          {...(props as DateRangeFieldProps)}
+          name="zeitraum"
+          labels={{ steps: "Blättern" }}
+          today="2026-11-14"
+          presets={projectPresets}
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            write(iso(next));
+          }}
+          preset={preset}
+          onPresetChange={(id) => {
+            if (!deaf) setPreset(id);
+            write(id ?? "eigene");
+          }}
+        />
+        <FieldError />
+        <FieldDescription>
+          Gemeldet: <span data-testid="log">{log.join(", ")}</span>
+        </FieldDescription>
+      </Field>
+      {/* As a link does: the page moves on in a transition. */}
+      <Button onClick={() => startTransition(() => setPreset("start"))}>Seit dem Start</Button>
+    </form>
+  );
+}
+
+type Play = NonNullable<Story["play"]>;
+type PlayContext = Pick<Parameters<Play>[0], "canvas" | "canvasElement" | "userEvent">;
+
+/** What the tests of a named preset look at and press. */
+function namedParts({ canvas, canvasElement, userEvent }: PlayContext) {
+  const input = canvas.getByRole("textbox", { name: "Zeitraum" });
+  const gone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const open = async () => {
+    await userEvent.click(canvas.getByRole("button", { name: /öffnen$/ }));
+    return within(await screen.findByRole("dialog", { name: "Zeitraum wählen" }));
+  };
+  return {
+    input,
+    gone,
+    open,
+    log: canvas.queryByTestId("log"),
+    submitted: () => canvasElement.querySelector('input[name="zeitraum"]'),
+    /** The presets that carry the disc, as assistive tech hears them. */
+    pressed: async () => {
+      const sheet = await open();
+      const on = sheet.getAllByRole("button", { pressed: true }).map((row) => row.textContent);
+      await userEvent.keyboard("{Escape}");
+      await gone();
+      return on;
+    },
+    pick: async (name: string) => {
+      await userEvent.click((await open()).getByRole("button", { name }));
+      await gone();
+    },
+    type: async (text: string) => {
+      await userEvent.clear(input);
+      await userEvent.type(input, `${text}{Enter}`);
+      await gone();
+    },
+    /** Into the field and out again, nothing typed. */
+    pass: async () => {
+      input.focus();
+      await userEvent.tab();
+    },
+  };
+}
+
+/**
+ * As a test, with a preset the page narrowed: the field names and marks it, passing through it
+ * changes nothing, and a step, days typed (also a preset's) and an emptied field leave it. A
+ * preset pressed or typed by its name is told by its id, before its days.
+ */
+export const KeyboardPresetById: Story = {
+  render: () => <NamedPeriod first={narrowed} named="all" steps max="2026-11-14" />,
+  play: async ({ step, ...context }) => {
+    const { canvas, userEvent } = context;
+    const { input, log, submitted, open, gone, pressed, pick, type, pass } = namedParts(context);
+
+    await step("It is named and marked with the days it holds", async () => {
+      await expect(input).toHaveValue("Alles");
+      await expect(submitted()).toHaveValue("2026-11-03/2026-11-14");
+      const sheet = await open();
+      // From the third to the fourteenth, not from the preset's own first day on.
+      await expect(sheet.getAllByRole("gridcell", { selected: true })).toHaveLength(12);
+      await userEvent.keyboard("{Escape}");
+      await gone();
+      await expect(await pressed()).toEqual(["Alles"]);
+    });
+
+    await step("Leaving the field and Enter in it tell nothing", async () => {
+      await pass();
+      await userEvent.type(input, "{Enter}");
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/^$/);
+    });
+
+    await step("A step leaves the preset", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Vorheriger Zeitraum" }));
+      await expect(input).toHaveValue("22.10.2026 – 02.11.2026");
+      await expect(log).toHaveTextContent(/^eigene, 2026-10-22\/2026-11-02$/);
+    });
+
+    await step("Its name typed is a pick, told before its days", async () => {
+      await type("alles");
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/, all, 2024-01-01\/2026-11-14$/);
+    });
+
+    await step("A pressed preset is told by its id", async () => {
+      await pick("Letzte 28 Tage");
+      await expect(input).toHaveValue("Letzte 28 Tage");
+      await expect(log).toHaveTextContent(/, last-28, 2026-10-18\/2026-11-14$/);
+    });
+
+    await step("The same days typed are days of one's own, and stay so", async () => {
+      await type("18.10.-14.11.");
+      await expect(input).toHaveValue("18.10.2026 – 14.11.2026");
+      await expect(log).toHaveTextContent(/, last-28, 2026-10-18\/2026-11-14, eigene$/);
+      await pass();
+      await expect(input).toHaveValue("18.10.2026 – 14.11.2026");
+      const sheet = await open();
+      await expect(sheet.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+      await userEvent.keyboard("{Escape}");
+      await gone();
+    });
+
+    await step("An emptied field has no preset", async () => {
+      await pick("Seit dem Start");
+      await type(" ");
+      await expect(input).toHaveValue("");
+      await expect(submitted()).toHaveValue("");
+      await expect(log).toHaveTextContent(/, start, eigene, leer$/);
+    });
+
+    await step("Text that is no range stays to be corrected", async () => {
+      await pick("Alles");
+      await type("neulich");
+      await expect(input).toHaveValue("neulich");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(log).toHaveTextContent(/, all, 2024-01-01\/2026-11-14, eigene, leer$/);
+      await pick("Alles");
+      await expect(input).toHaveValue("Alles");
+      await expect(input).not.toHaveAttribute("aria-invalid");
+    });
+  },
+};
+
+/**
+ * As a test, with two presets of the same days: only the name changes, by a pick or from the
+ * page, the days are not told again, and leaving the field takes neither back.
+ */
+export const KeyboardPresetTwins: Story = {
+  render: () => <NamedPeriod first={lastMonthDays} named="last-28" />,
+  play: async ({ step, ...context }) => {
+    const { canvas, userEvent } = context;
+    const { input, log, submitted, open, gone, pressed, pick, pass } = namedParts(context);
+
+    await step("The page names the other one, and the field follows", async () => {
+      await expect(input).toHaveValue("Letzte 28 Tage");
+      await pass();
+      await userEvent.click(canvas.getByRole("button", { name: "Seit dem Start" }));
+      await expect(input).toHaveValue("Seit dem Start");
+      await pass();
+      await expect(input).toHaveValue("Seit dem Start");
+      await expect(log).toHaveTextContent(/^$/);
+      await expect(await pressed()).toEqual(["Seit dem Start"]);
+    });
+
+    await step("Picked with the keys, the first is told, and its days are not", async () => {
+      const sheet = await open();
+      sheet.getByRole("button", { name: "Letzte 28 Tage" }).focus();
+      await userEvent.keyboard("{Enter}");
+      await gone();
+      await expect(input).toHaveValue("Letzte 28 Tage");
+      await expect(submitted()).toHaveValue("2026-10-18/2026-11-14");
+      await expect(log).toHaveTextContent(/^last-28$/);
+      await expect(await pressed()).toEqual(["Letzte 28 Tage"]);
+    });
+
+    await step("Text typed and taken back is no pick once the name has changed", async () => {
+      await userEvent.type(input, "x{Backspace}");
+      canvas.getByRole<HTMLButtonElement>("button", { name: "Seit dem Start" }).click();
+      await waitFor(() => expect(input).toHaveValue("Seit dem Start"));
+      await userEvent.tab();
+      await expect(input).toHaveValue("Seit dem Start");
+      await expect(log).toHaveTextContent(/^last-28$/);
+      await pick("Letzte 28 Tage");
+      await expect(log).toHaveTextContent(/^last-28, last-28$/);
+    });
+
+    await step("Text begun is not lost when the name changes under it", async () => {
+      await userEvent.clear(input);
+      await userEvent.type(input, "1.11");
+      // Pressed by a script: a pointer would leave the field and end the typing.
+      canvas.getByRole<HTMLButtonElement>("button", { name: "Seit dem Start" }).click();
+      await userEvent.type(input, ".-5.11.{Enter}");
+      await expect(input).toHaveValue("01.11.2026 – 05.11.2026");
+      await expect(log).toHaveTextContent(/^last-28, last-28, eigene, 2026-11-01\/2026-11-05$/);
+    });
+  },
+};
+
+/**
+ * As a test: a page that never takes what it is told of the preset keeps the one it names, and
+ * is told again the next time.
+ */
+export const KeyboardPresetKept: Story = {
+  render: () => <NamedPeriod first={lastMonthDays} named="all" deaf />,
+  play: async ({ step, ...context }) => {
+    const { input, log, pick, type, pressed } = namedParts(context);
+
+    await step("Another preset is told each time, and the name stays", async () => {
+      await pick("Letzte 28 Tage");
+      await pick("Letzte 28 Tage");
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/^last-28, last-28$/);
+      await expect(await pressed()).toEqual(["Alles"]);
+    });
+
+    await step("Days typed are taken, and the name stays", async () => {
+      await type("1.-5.11.");
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/, eigene, 2026-11-01\/2026-11-05$/);
+    });
+
+    await step("Emptied, the field names nothing", async () => {
+      await type(" ");
+      await expect(input).toHaveValue("");
+      await expect(log).toHaveTextContent(/, eigene, leer$/);
+    });
+  },
+};
+
+/** As a test, with whole months, one per press: the same, and a month pressed is one's own. */
+export const KeyboardPresetByIdMonths: Story = {
+  render: () => <NamedPeriod first={narrowed} named="all" granularity="month" singleMonth />,
+  play: async ({ step, ...context }) => {
+    const { userEvent } = context;
+    const { input, log, submitted, open, gone, pick, pass } = namedParts(context);
+
+    await step("The preset is named, and passing through keeps it", async () => {
+      await expect(input).toHaveValue("Alles");
+      await expect(submitted()).toHaveValue("2026-11-01/2026-11-30");
+      await pass();
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/^$/);
+    });
+
+    await step("A month pressed is a month, and a preset the months it touches", async () => {
+      const sheet = await open();
+      await userEvent.click(sheet.getByRole("button", { name: /^Sept\. 2026/ }));
+      await gone();
+      await expect(input).toHaveValue("Sept. 2026");
+      await pick("Seit dem Start");
+      await expect(input).toHaveValue("Seit dem Start");
+      await expect(log).toHaveTextContent(
+        /^eigene, 2026-09-01\/2026-09-30, start, 2026-10-01\/2026-11-30$/,
+      );
+      await pass();
+      await expect(input).toHaveValue("Seit dem Start");
+    });
+  },
+};
+
+/**
+ * As a test, with `calendar="preview"`: the sheet opens on the chosen preset, the calendar shows
+ * it with the days the field holds and another one with its own, and a press takes that.
+ */
+export const KeyboardPresetByIdPreview: Story = {
+  render: () => <NamedPeriod first={narrowed} named="all" calendar="preview" />,
+  play: async ({ step, ...context }) => {
+    const { userEvent } = context;
+    const { input, log, open, gone, pass } = namedParts(context);
+    const inRange = () => screen.queryAllByRole("gridcell", { name: /im Zeitraum$/ });
+
+    await step("The chosen preset is shown as the page narrowed it", async () => {
+      await pass();
+      await expect(log).toHaveTextContent(/^$/);
+      const sheet = await open();
+      await waitFor(() => expect(sheet.getByRole("button", { name: "Alles" })).toHaveFocus());
+      await expect(sheet.getByRole("grid")).toHaveAccessibleName("November 2026, Vorschau");
+      await expect(inRange()).toHaveLength(12);
+    });
+
+    await step("Another one with its own days, and Enter takes it", async () => {
+      await userEvent.tab({ shift: true });
+      await waitFor(() =>
+        expect(screen.getByRole("grid")).toHaveAccessibleName("Oktober 2026, Vorschau"),
+      );
+      // From 18 October on, with the days of November that fill the last rows of the month.
+      await expect(inRange()).toHaveLength(22);
+      await userEvent.keyboard("{Enter}");
+      await gone();
+      await expect(input).toHaveValue("Seit dem Start");
+      await expect(log).toHaveTextContent(/^start, 2026-10-18\/2026-11-14$/);
+    });
+  },
+};
+
+/**
+ * As a test, with `calendar={false}`: the presets alone, one of them named by the page with days
+ * past the field's limits. It cannot be taken again, so the sheet's focus is on the first that can.
+ */
+export const KeyboardPresetByIdAlone: Story = {
+  render: () => (
+    <LocaleProvider locale="en">
+      <Field className="w-72">
+        <FieldLabel>Period</FieldLabel>
+        <DateRangeField
+          calendar={false}
+          today="2026-11-14"
+          min="2026-10-18"
+          presets={projectPresets}
+          value={narrowed}
+          preset="all"
+        />
+      </Field>
+    </LocaleProvider>
+  ),
+  play: async ({ canvas, userEvent, step }) => {
+    const input = canvas.getByLabelText("Period");
+
+    await step("Leaving the field keeps the name and finds nothing wrong", async () => {
+      input.focus();
+      await userEvent.tab();
+      await expect(input).toHaveValue("Alles");
+      await expect(input).not.toHaveAttribute("aria-invalid");
+    });
+
+    await step("The sheet's focus is on a preset that can be taken", async () => {
+      input.focus();
+      await userEvent.keyboard("{ArrowDown}");
+      const sheet = within(await screen.findByRole("dialog"));
+      await expect(sheet.getByRole("button", { name: "Alles", pressed: true })).toBeDisabled();
+      await waitFor(() => expect(sheet.getByRole("button", { name: "Last 7 days" })).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    await step("So it is with ArrowDown into a sheet that stands open", async () => {
+      await userEvent.click(input);
+      const sheet = within(await screen.findByRole("dialog"));
+      await expect(input).toHaveFocus();
+      await userEvent.keyboard("{ArrowDown}");
+      await waitFor(() => expect(sheet.getByRole("button", { name: "Last 7 days" })).toHaveFocus());
+    });
+  },
+};
+
+/** A page that hears of the preset and does not name it. */
+function UnnamedPeriod() {
+  const [log, setLog] = useState<string[]>([]);
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField
+        today="2026-11-14"
+        presets={projectPresets}
+        defaultValue={lastMonthDays}
+        onPresetChange={(id) => setLog((before) => [...before, id ?? "eigene"])}
+      />
+      <FieldError />
+      <FieldDescription>
+        Gemeldet: <span data-testid="log">{log.join(", ")}</span>
+      </FieldDescription>
+    </Field>
+  );
+}
+
+/**
+ * As a test: text that cannot be read leaves the preset once, not again on every pass through
+ * the field, and is told anew once someone types on.
+ */
+export const KeyboardPresetUnreadable: Story = {
+  render: () => <UnnamedPeriod />,
+  play: async ({ step, ...context }) => {
+    const { userEvent } = context;
+    const { input, log, type, pass } = namedParts(context);
+
+    await step("Passed through, it is told once", async () => {
+      await type("neulich");
+      await pass();
+      await pass();
+      await expect(input).toHaveValue("neulich");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(log).toHaveTextContent(/^eigene$/);
+    });
+
+    await step("Typed on, it is told again, and a name typed is a pick", async () => {
+      await userEvent.type(input, "er{Enter}");
+      await expect(log).toHaveTextContent(/^eigene, eigene$/);
+      await type("alles");
+      await expect(input).toHaveValue("Alles");
+      await expect(log).toHaveTextContent(/^eigene, eigene, all$/);
+    });
+  },
+};
+
+/** A page that takes what it is told only once „Laden“ is pressed, as one that loads first. */
+function SlowPeriod() {
+  const [shown, setShown] = useState<{ value: DateRange; preset: string | null }>({
+    value: lastMonthDays,
+    preset: "last-28",
+  });
+  const [next, setNext] = useState(shown);
+  return (
+    <Field className="w-96 max-w-full">
+      <FieldLabel>Zeitraum</FieldLabel>
+      <DateRangeField
+        today="2026-11-14"
+        // Written anew on every render, as a page does.
+        presets={[...projectPresets]}
+        value={shown.value}
+        onValueChange={(value) => setNext((before) => ({ ...before, value }))}
+        preset={shown.preset}
+        onPresetChange={(preset) => setNext((before) => ({ ...before, preset }))}
+      />
+      <Button onClick={() => setShown(next)}>Laden</Button>
+    </Field>
+  );
+}
+
+/**
+ * As a test: while the page has not yet taken a choice, going back to the preset it still shows
+ * is told as well, name and days, and passing through the field takes nothing back.
+ */
+export const KeyboardPresetUnderWay: Story = {
+  render: () => <SlowPeriod />,
+  play: async ({ step, ...context }) => {
+    const { canvas, userEvent } = context;
+    const { input, pick, pass } = namedParts(context);
+    const load = () => userEvent.click(canvas.getByRole("button", { name: "Laden" }));
+
+    await step("Back to the one still shown", async () => {
+      await pick("Letzte 7 Tage");
+      await pick("Letzte 28 Tage");
+      await load();
+      await expect(input).toHaveValue("Letzte 28 Tage");
+    });
+
+    await step("Another one, and the field passed through before it is there", async () => {
+      await pick("Letzte 7 Tage");
+      await pass();
+      await expect(input).toHaveValue("Letzte 28 Tage");
+      await load();
+      await expect(input).toHaveValue("Letzte 7 Tage");
+    });
   },
 };
