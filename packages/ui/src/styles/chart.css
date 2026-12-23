@@ -62,6 +62,15 @@
   --lf-on-heat-neutral-2: #ffffff;
   --lf-on-heat-neutral-3: #ffffff;
   --lf-on-heat-neutral-4: #ffffff;
+
+  /* The zones of a `ZoneGrid`: the cell in which nothing is reached, how much of the text colour
+     the best and the last zone mix into it, and the text on them. All of them lie on one side of
+     the ground, the better the further off. Far quieter than the heat scale, as every cell writes
+     its place. */
+  --lf-zone-none: var(--lf-placeholder);
+  --lf-zone-best: 32%;
+  --lf-zone-last: 11%;
+  --lf-on-zone: #13121c;
 }
 
 /* Ink's, and in dark mode every ground's but Indigo's. */
@@ -101,6 +110,12 @@
   --lf-on-heat-neutral-2: #000000;
   --lf-on-heat-neutral-3: #13121c;
   --lf-on-heat-neutral-4: #13121c;
+
+  /* Ink's placeholder is darker than Ink, and the zones would run through the ground itself. */
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 15%, var(--lf-ground));
+  --lf-zone-best: 32%;
+  --lf-zone-last: 11%;
+  --lf-on-zone: #fbfbfd;
 }
 
 /* On dark Paper, Tint and Ink the placeholder is lighter than Ink's, and the accent's third
@@ -113,6 +128,7 @@
 [data-mode="dark"][data-theme="ink"],
 [data-mode="dark"] [data-theme="ink"] {
   --lf-on-heat-3: #000000;
+  --lf-zone-none: var(--lf-placeholder);
 }
 
 [data-theme="indigo"],
@@ -145,15 +161,25 @@
   --lf-on-heat-neutral-2: #13121c;
   --lf-on-heat-neutral-3: #13121c;
   --lf-on-heat-neutral-4: #13121c;
+
+  /* The placeholder is darker than Indigo, as on Ink. The zones are too light for white text. */
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 8%, var(--lf-ground));
+  --lf-zone-best: 38%;
+  --lf-zone-last: 13%;
+  --lf-on-zone: #13121c;
 }
 
-/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it, and the first heat
-   step is dark enough for white text. */
+/* The deeper Indigo of dark mode: the de-emphasis grey steps down with it, the first heat step is
+   dark enough for white text, and on the last zone only black reads. */
 [data-mode="dark"][data-theme="indigo"],
 [data-mode="dark"] [data-theme="indigo"] {
   --lf-series-muted: #8578dc;
   --lf-on-heat-1: #ffffff;
   --lf-on-heat-neutral-1: #ffffff;
+  --lf-zone-none: color-mix(in oklab, var(--lf-text) 10%, var(--lf-ground));
+  --lf-zone-best: 42%;
+  --lf-zone-last: 16%;
+  --lf-on-zone: #000000;
 }
 
 @theme inline {

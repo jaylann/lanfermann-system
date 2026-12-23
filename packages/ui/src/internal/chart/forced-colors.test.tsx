@@ -22,6 +22,7 @@ import { TimeSeriesChart } from "@/components/time-series-chart/time-series-char
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
 import { WorldMap } from "@/components/world-map/world-map";
+import { ZoneGrid } from "@/components/zone-grid/zone-grid";
 
 import {
   forcedBand,
@@ -226,6 +227,13 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:data-current:outline-offset-1": ["outline-offset: 1px", CURRENT],
   "forced-colors:data-current:outline-[Highlight]": ["outline-color: Highlight", CURRENT],
   "forced-colors:data-current:border-[Highlight]": ["border-color: Highlight", CURRENT],
+  // A cell of a grid of zones, and its square in the legend: the better the zone, the heavier.
+  "forced-colors:border-(length:--zone-edge)": [
+    "border-style: var(--tw-border-style); border-width: var(--zone-edge)",
+  ],
+  // One that can be pressed makes room for the key's own edge around that of its zone.
+  "forced-colors:m-0.5": ["margin: calc(var(--spacing) * 0.5)"],
+  "forced-colors:h-7": ["height: calc(var(--spacing) * 7)"],
   // Written in the components: the gap in a stack, the wash under a line, a meter's fill.
   "forced-colors:[--chart-gap:Canvas]": ["--chart-gap: Canvas"],
   "forced-colors:[--series:CanvasText]": ["--series: CanvasText"],
@@ -386,6 +394,37 @@ const sources: [name: string, draw: ReactNode][] = [
         { at: "2026-11-01", label: "Sprung", quiet: true },
         { at: "2026-11-01", until: "2026-12-01", label: "Herbstaktion" },
         { at: "2026-12-01", label: "Preise angepasst", tone: 3 },
+      ]}
+    />,
+  ],
+  [
+    "a ZoneGrid with a step, a cell that is a link, an unknown and a zone that is not reached",
+    <ZoneGrid
+      key="zones"
+      label="Platz nach Land"
+      zones={[
+        { key: "top", label: "Vorn" },
+        { key: "low", label: "Hinten" },
+        { key: "none", label: "Nicht gelistet", none: true },
+      ]}
+      columns={[
+        { key: "de", label: "DE" },
+        { key: "at", label: "AT" },
+      ]}
+      rows={[
+        {
+          key: "a",
+          label: "Tasche",
+          cells: { de: { zone: "top", value: 1, href: "#seite" }, at: { zone: null } },
+        },
+        {
+          key: "b",
+          label: "Rucksack",
+          cells: {
+            de: { zone: "low", value: 14 },
+            at: { zone: "none", step: { label: "Seite anlegen", href: "#seite" } },
+          },
+        },
       ]}
     />,
   ],

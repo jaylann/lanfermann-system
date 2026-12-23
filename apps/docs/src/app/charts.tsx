@@ -17,6 +17,7 @@ import {
   Tracker,
   Waterfall,
   weekByHour,
+  ZoneGrid,
 } from "@lanfermann/ui";
 
 /**
@@ -125,6 +126,42 @@ export function Charts({ ground }: { ground: string }) {
         rowsLabel="Wochentag"
         unit={{ one: "Besuch", other: "Besuche" }}
         cellValues={false}
+      />
+      {/* A link and what a popover holds cross to the client part as markup. */}
+      <ZoneGrid
+        label={`Lieferanten nach Werk und Note (${ground})`}
+        rowsLabel="Lieferant"
+        valueLabel="Note"
+        zones={[
+          { key: "a", label: "Erste Wahl" },
+          { key: "b", label: "Mit Auflagen" },
+          { key: "none", label: "Nicht geprüft", none: true },
+        ]}
+        columns={[
+          { key: "au", label: "AU", name: "Werk Augsburg" },
+          { key: "ke", label: "KE", name: "Werk Kempten" },
+        ]}
+        rows={[
+          {
+            key: "beschlag",
+            label: "Beschläge Aigner",
+            cells: {
+              au: { zone: "a", value: "A", href: "#aigner" },
+              ke: { zone: "none", step: { label: "Audit planen", href: "#audit" } },
+            },
+          },
+          {
+            key: "glas",
+            label: "Glas Obermeier",
+            cells: {
+              au: {
+                zone: "b",
+                value: "B",
+                step: { label: "Auflage prüfen", content: <p>Der Nachweis läuft im März ab.</p> },
+              },
+            },
+          },
+        ]}
       />
       {/* A figure of the page's own in the same scale: the steps and their colours come from
           the library, the list says every value in words, and the legend is its key. */}
