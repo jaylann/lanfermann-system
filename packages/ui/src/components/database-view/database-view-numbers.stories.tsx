@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { useEffect, useState } from "react";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
 
@@ -327,6 +327,98 @@ export const DurationTyped: Story = {
   },
 };
 
+/** An evening school's courses: a mark out of ten and a share, both with one decimal always. */
+const COURSES = {
+  properties: [
+    {
+      id: "art",
+      label: "Art",
+      type: "select",
+      options: [
+        { id: "abend", label: "Abendkurs", color: "blue" },
+        { id: "wochenende", label: "Wochenende", color: "green" },
+      ],
+    },
+    { id: "note", label: "Bewertung", type: "number", decimals: 1 },
+    { id: "belegt", label: "Belegt", type: "number", format: "percent", decimals: 1 },
+    { id: "stunden", label: "Stunden", type: "number" },
+    { id: "anteil", label: "Neue Gäste", type: "number", format: "percent" },
+  ] satisfies DatabaseProperty[],
+  items: [
+    ["Aquarell", "wochenende", 6, 0.6, 12, 0.6],
+    ["Goldschmieden", "abend", 6.1, 0.604, 7.5, 0.095],
+    ["Fotolabor", "abend", 6.04, 1, 9, 0.25],
+    ["Buchbinden", "wochenende", 10, 0.0833, 6.25, 0.0833],
+    ["Siebdruck", "abend", 0, 0, 0, 0],
+  ].map(([title, art, note, belegt, stunden, anteil], at) => ({
+    id: `kurs${at}`,
+    title: String(title),
+    values: { art, note, belegt, stunden, anteil } as DatabaseItem["values"],
+  })),
+  views: [
+    { id: "tabelle", label: "Kurse", type: "table" },
+    { id: "liste", label: "Liste", type: "list" },
+    { id: "board", label: "Nach Art", type: "board", groupBy: "art" },
+  ].map((view) => ({
+    ...view,
+    shown: ["note", "belegt", "stunden", "anteil"],
+    sort: { property: "note", direction: "desc" },
+  })) as DatabaseViewConfig[],
+};
+
+/**
+ * Numbers with a fixed count of `decimals` beside numbers without: „6,0“ under „6,1“, so the
+ * column lines up, and the open record says the same as its row.
+ */
+export const Decimals: Story = {
+  render: () => <Demo label="Kurse" {...COURSES} details="kurs0" />,
+};
+
+/**
+ * As a test: a number has the same decimals in a table, a list, a board and a record's details,
+ * and is sorted by what it is, not by what it reads as.
+ */
+export const DecimalsEverywhere: Story = {
+  render: () => (
+    <>
+      <Demo label="Tabelle" {...COURSES} details="kurs2" />
+      <Demo label="Liste" {...COURSES} view="liste" />
+      <Demo label="Board" {...COURSES} view="board" />
+    </>
+  ),
+  play: async ({ canvasElement, step }) => {
+    // Each number behind its name, which only a screen reader hears in a table.
+    const said = (text: string) => text.replaceAll("\u00a0", " ").replace(/^.*: /, "");
+    const shown = (from: Element) =>
+      [...from.querySelectorAll('[data-slot="database-view-value"]')].map((value) =>
+        said(value.textContent),
+      );
+    const [table, list, board] = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view"]'),
+    ];
+
+    await step("The table, sorted by the value itself", async () => {
+      const rows = within(table!).getAllByRole("row").slice(1);
+      await expect(rows.map((row) => shown(row)[0])).toEqual(["10,0", "6,1", "6,0", "6,0", "0,0"]);
+      // 6.04 before 6, though both read „6,0“.
+      await expect(rows[2]).toHaveTextContent("Fotolabor");
+      await expect(rows[3]).toHaveTextContent("Aquarell");
+      await expect(shown(rows[3]!)).toEqual(["6,0", "60,0 %", "12", "60 %"]);
+    });
+
+    await step("The list, the board and the details say the same", async () => {
+      for (const from of [list!, board!]) {
+        const all = shown(from).join(" | ");
+        for (const text of ["6,0", "6,1", "10,0", "60,0 %", "60,4 %", "100,0 %", "8,3 %"]) {
+          await expect(all).toContain(text);
+        }
+      }
+      const details = canvasElement.querySelector('[data-slot="database-view-details"]');
+      await expect(shown(details!)).toEqual(["Abendkurs", "6,0", "100,0 %", "9", "25 %"]);
+    });
+  },
+};
+
 /** Sorted by the change: the biggest drop first, the channels without a change last. */
 export const SortedByChange: Story = {
   render: () => (
@@ -347,5 +439,217 @@ export const SortedByChange: Story = {
     await expect(titles[1]).toContain("@merkheft.app");
     await expect(titles[2]).toContain("Marlene Bergmoser");
     await expect(titles[3]).toContain("@fjord");
+  },
+};
+
+/** What a card or its copy says: each value's words, and where it stands in the card. */
+function saidOn(card: Element) {
+  const at = card.getBoundingClientRect();
+  return [...card.querySelectorAll('[data-slot="database-view-value"]')].map((value) => {
+    const box = value.getBoundingClientRect();
+    return {
+      says: value.textContent,
+      place: [box.left - at.left, box.top - at.top, box.width, box.height].map(Math.round),
+    };
+  });
+}
+
+/**
+ * A card lifted off a board, as a test: the copy the hand carries says all that the card says, each
+ * number with its change, its band as the view draws it and the line of a value with details.
+ */
+export const CarriedCard: Story = {
+  render: () => (
+    <Demo
+      {...channels}
+      properties={[
+        ...CHANNEL_PROPERTIES.map((property) =>
+          property.id === "kosten" && property.type === "number"
+            ? {
+                ...property,
+                bands: [{ from: 2, tone: "danger" as const }],
+                details: () => "Anzeigen und Bilder",
+              }
+            : property,
+        ),
+      ]}
+      look={{ bands: "text" }}
+      view="board"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector<HTMLElement>('[data-board-place="k1"]')!;
+    const said = saidOn(card);
+    await expect(said).toHaveLength(4);
+    await expect(said[1]?.says).toMatch(/18\.420.*\+42,1\s%/);
+    const box = card.getBoundingClientRect();
+    const press = {
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+      button: 0,
+      buttons: 1,
+      clientX: box.left + 30,
+      clientY: box.top + 16,
+    };
+    const copy = () => document.querySelector('[data-slot="database-view-carry-face"]');
+    await fireEvent.pointerDown(card, press);
+    await fireEvent.pointerMove(card, { ...press, clientX: press.clientX + 12 });
+    await waitFor(() => expect(copy()).not.toBeNull());
+    const lines = (root: Element) =>
+      [...root.querySelectorAll('[data-slot="database-view-value"] .truncate')].map((word) => {
+        const { color, textDecorationLine } = getComputedStyle(word);
+        return [word.textContent, color, textDecorationLine];
+      });
+    await expect(saidOn(copy()!).map(({ says }) => says)).toEqual(said.map(({ says }) => says));
+    await expect(lines(copy()!)).toEqual(lines(card));
+    await fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(copy()).toBeNull(), { timeout: 2500 });
+  },
+};
+
+/** Someone else at work: the record changes with no hand on this page. */
+const elsewhere = new EventTarget();
+const changeElsewhere = (values: DatabaseItem["values"]) =>
+  elsewhere.dispatchEvent(new CustomEvent("change", { detail: values }));
+
+const saved = fn();
+
+const NOTE: DatabaseProperty = { id: "notiz", label: "Notiz", type: "text" };
+const PAGES: DatabaseProperty = { id: "seiten", label: "Seiten", type: "number" };
+const SHARE: DatabaseProperty = {
+  id: "anteil",
+  label: "Anteil",
+  type: "number",
+  format: "percent",
+};
+
+/** A record whose values also change without this page. */
+function SharedRecord() {
+  const [items, setItems] = useState<DatabaseItem[]>([
+    {
+      id: "b1",
+      title: "Jahresbericht setzen",
+      values: { notiz: "Titelbild fehlt", seiten: 24, anteil: 1 / 3 },
+    },
+  ]);
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const values = event.detail as DatabaseItem["values"];
+      setItems((old) => old.map((item) => ({ ...item, values: { ...item.values, ...values } })));
+    };
+    elsewhere.addEventListener("change", onChange);
+    return () => elsewhere.removeEventListener("change", onChange);
+  }, []);
+  return (
+    <div>
+      <DatabaseView
+        aria-label="Aufträge"
+        properties={[NOTE, PAGES, SHARE]}
+        items={items}
+        onItemsChange={(next) => {
+          saved(next[0]?.values);
+          setItems(next);
+        }}
+        views={[
+          { id: "tabelle", label: "Alle", type: "table", shown: ["notiz", "seiten", "anteil"] },
+        ]}
+      >
+        <DatabaseViewContent />
+      </DatabaseView>
+      <p data-testid="beside" className="mt-6 text-sm text-fg-muted">
+        Stand von heute
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A field that was opened and left as it was, as a test: it saves nothing, also when a newer value
+ * has arrived meanwhile. One that was typed in saves what was typed.
+ */
+export const OpenedAndLeft: Story = {
+  render: () => <SharedRecord />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const keyOf = (label: string, says: string) =>
+      canvas.findByRole("button", { name: `${label}: ${says}` });
+    const open = async (label: string, says: string) => {
+      saved.mockClear();
+      await userEvent.click(await keyOf(label, says));
+      return page.findByRole("textbox", { name: label });
+    };
+    const gone = (label: string) =>
+      waitFor(() => expect(page.queryByRole("textbox", { name: label })).toBeNull());
+    const leave = async (label: string) => {
+      await userEvent.click(canvas.getByTestId("beside"));
+      await gone(label);
+    };
+    const cases = [
+      { label: "Notiz", id: "notiz", was: "Titelbild fehlt", newer: "Titelbild da" },
+      { label: "Seiten", id: "seiten", was: "24", newer: 32 },
+    ];
+    for (const { label, id, was, newer } of cases) {
+      await step(`${label}: left by a press beside it, the newer value stays`, async () => {
+        const field = await open(label, was);
+        await expect(field).toHaveValue(was);
+        changeElsewhere({ [id]: newer });
+        await keyOf(label, String(newer));
+        await leave(label);
+        await expect(saved).not.toHaveBeenCalled();
+        await keyOf(label, String(newer));
+      });
+      await step(`${label}: left by Enter, the same`, async () => {
+        await open(label, String(newer));
+        changeElsewhere({ [id]: id === "seiten" ? 24 : was });
+        await keyOf(label, was);
+        await userEvent.keyboard("{Enter}");
+        await gone(label);
+        await expect(saved).not.toHaveBeenCalled();
+      });
+    }
+    await step("typed in, the text is saved over the newer one", async () => {
+      const field = await open("Notiz", "Titelbild fehlt");
+      changeElsewhere({ notiz: "Titelbild da" });
+      await keyOf("Notiz", "Titelbild da");
+      await userEvent.clear(field);
+      await userEvent.type(field, "Titelbild bestellt");
+      await leave("Notiz");
+      await expect(saved).toHaveBeenCalledTimes(1);
+      await keyOf("Notiz", "Titelbild bestellt");
+    });
+    await step("typed in, the number is saved over the newer one", async () => {
+      const field = await open("Seiten", "24");
+      changeElsewhere({ seiten: 32 });
+      await keyOf("Seiten", "32");
+      await userEvent.clear(field);
+      await userEvent.type(field, "28");
+      await leave("Seiten");
+      await expect(saved).toHaveBeenCalledTimes(1);
+      await keyOf("Seiten", "28");
+    });
+    await step("typed back to what it opened with, that is what was typed", async () => {
+      const field = await open("Seiten", "28");
+      changeElsewhere({ seiten: 40 });
+      await keyOf("Seiten", "40");
+      await userEvent.clear(field);
+      await userEvent.type(field, "28");
+      await leave("Seiten");
+      await expect(saved).toHaveBeenCalledTimes(1);
+      await keyOf("Seiten", "28");
+    });
+    await step("a number shown rounded keeps every digit it had", async () => {
+      const field = await open("Anteil", "33\u00a0%");
+      await userEvent.type(field, "0{Backspace}");
+      await leave("Anteil");
+      await expect(saved).not.toHaveBeenCalled();
+      const again = await open("Anteil", "33\u00a0%");
+      changeElsewhere({ anteil: 0.5 });
+      await keyOf("Anteil", "50\u00a0%");
+      await userEvent.type(again, "0{Backspace}");
+      await leave("Anteil");
+      await expect(saved).toHaveBeenLastCalledWith(expect.objectContaining({ anteil: 1 / 3 }));
+    });
   },
 };

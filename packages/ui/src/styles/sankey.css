@@ -23,12 +23,8 @@
   --sankey-lit-text: 0.26;
   --sankey-quiet-text: 0.05;
 
-  /* What a label over the flows stands on: the ground, or a card's face. */
-  --sankey-halo: var(--lf-ground);
-}
-
-[data-slot="card"] [data-slot="sankey"] {
-  --sankey-halo: var(--lf-surface);
+  /* What a label over the flows stands on (`surfaces.css`). */
+  --sankey-halo: var(--surface-below);
 }
 
 /* A node: a band wider than its bar that takes the pointer, cut to the node's height. */

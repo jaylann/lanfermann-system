@@ -32,6 +32,10 @@ const german = {
     stop: "Anhalten",
     attachments: "Anhänge",
     attach: "Datei anhängen",
+    /** The + key, and the row of what was added through it. */
+    add: "Hinzufügen",
+    chosen: "Hinzugefügt",
+    remove: (name: string) => `${name} entfernen`,
   },
   siteHeader: {
     close: "Menü schließen",
@@ -116,8 +120,17 @@ const german = {
     rateFirst: "vom ersten Schritt",
     /** Said for the dash of a funnel's step that is also entered from elsewhere (`rate: false`). */
     rateNone: "kein Anteil vom Schritt davor",
+    /** What a rate is of where a step without a count stands between: „73 % von „Ausgesucht““. */
+    rateOf: (step: string) => `von „${step}“`,
     /** Said for the dash of a funnel's step whose rate is not known (`rate: null`). */
     rateUnknown: "Anteil nicht bekannt",
+    /** In the place of a count of a `FunnelRiver` that nobody knows (`value: null`). */
+    countUnknown: "nicht bekannt",
+    /** After the share that is a step's width in a `FunnelRiver`: „23 % des Üblichen“. */
+    usual: "des Üblichen",
+    /** Under a `FunnelRiver` whose widths are such shares: all of them, or some beside counts. */
+    widthApart: "Die Breite zeigt den Anteil am Üblichen, nicht die Anzahl.",
+    widthsApart: "Steht ein Anteil am Üblichen dabei, zeigt die Breite ihn und nicht die Anzahl.",
     /** The words of a funnel's marked step, shown and said. */
     marked: "Schwächster Schritt",
     /** Before the name of a door into a funnel (`FunnelDoors`), for assistive tech. */
@@ -139,6 +152,21 @@ const german = {
     /** A heat grid: before the cell with the most, and a cell that cannot be counted yet. */
     most: "Am meisten",
     notYet: "Noch offen",
+    /**
+     * A world map: what assistive tech calls it, its keys (where a country leads somewhere, too),
+     * the heads of its table, what it has no place for, and its two views.
+     */
+    map: "Weltkarte",
+    mostCountry: "Am meisten",
+    hintCountries: "Mit den Pfeiltasten durch die Länder gehen.",
+    hintCountriesOpen:
+      "Mit den Pfeiltasten durch die Länder gehen, mit der Eingabetaste eines öffnen.",
+    country: "Land",
+    amount: "Wert",
+    offMap: "Nicht auf der Karte",
+    nowhere: "Zu diesen Werten ist kein Land bekannt.",
+    wholeMap: "Ganze Welt",
+    framedMap: "Vergrößern",
   },
   sources: {
     title: "Quellen",
@@ -362,6 +390,8 @@ const german = {
     titlePlaceholder: "Titel eingeben",
     untitled: "Ohne Titel",
     noValue: "Ohne Angabe",
+    /** A number of stars: in a rating's filter, as a group's name and as a key of its editor. */
+    stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
     /** Said before the title of a record that has not been seen yet. */
@@ -669,6 +699,11 @@ const german = {
     warning: "Mittel",
     danger: "Schlecht",
   },
+  rating: {
+    /** What a row of stars says to assistive tech; `value` is written in the page's language. */
+    given: (value: string, max: number) => `${value} von ${max} ${max === 1 ? "Stern" : "Sternen"}`,
+    none: "Keine Bewertung",
+  },
   scoreRing: {
     /** In the ring of a score that was not measured, and what assistive tech hears there. */
     none: "n/a",
@@ -875,6 +910,9 @@ export const en: Messages = {
     stop: "Stop",
     attachments: "Attachments",
     attach: "Attach file",
+    add: "Add",
+    chosen: "Added",
+    remove: (name) => `Remove ${name}`,
   },
   siteHeader: {
     close: "Close menu",
@@ -940,7 +978,12 @@ export const en: Messages = {
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
     rateNone: "not a share of the previous step",
+    rateOf: (step) => `of “${step}”`,
     rateUnknown: "share not known",
+    countUnknown: "not known",
+    usual: "of the usual",
+    widthApart: "The width shows the share of the usual, not the count.",
+    widthsApart: "Where a share of the usual is given, the width shows that share, not the count.",
     marked: "Weakest step",
     door: "Entry",
     joined: "Combined",
@@ -955,6 +998,16 @@ export const en: Messages = {
     released: "Released",
     most: "Peak",
     notYet: "Not yet",
+    map: "World map",
+    mostCountry: "Most",
+    hintCountries: "Use the arrow keys to move through the countries.",
+    hintCountriesOpen: "Use the arrow keys to move through the countries, Enter to open one.",
+    country: "Country",
+    amount: "Value",
+    offMap: "Not on the map",
+    nowhere: "No country is known for these values.",
+    wholeMap: "Whole world",
+    framedMap: "Zoom in",
   },
   sources: {
     title: "Sources",
@@ -1132,6 +1185,7 @@ export const en: Messages = {
     titlePlaceholder: "Enter a title",
     untitled: "Untitled",
     noValue: "Not set",
+    stars: (count) => (count === 1 ? "1 star" : `${count} stars`),
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
     unread: "Unread",
@@ -1368,6 +1422,10 @@ export const en: Messages = {
     success: "Good",
     warning: "Fair",
     danger: "Poor",
+  },
+  rating: {
+    given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
+    none: "No rating",
   },
   scoreRing: {
     none: "n/a",

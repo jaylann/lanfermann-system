@@ -39,11 +39,44 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
   return mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
 }
 
+/** The box of a mark that is drawn by the page, in the option's hue unless it has its own. */
+function MarkBox({
+  small,
+  inert,
+  className,
+  children,
+}: {
+  small: boolean;
+  /** Whatever it holds takes no press and no focus: they are the entry's. */
+  inert?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      aria-hidden
+      inert={inert}
+      data-slot="database-view-calendar-mark"
+      className={cn(
+        "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
+        small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Whether React draws anything for it: `renderMark` may return nothing for a record. */
+const draws = (node: ReactNode) =>
+  node !== undefined && node !== null && typeof node !== "boolean" && node !== "";
+
 /**
- * The mark before an entry, in its option's hue: the option's own symbol where it has one (a
- * project's, a kind's), else the record's own (`icon`), else the system's mark, a ring for
- * where a status stands or a dot. A symbol says more than a hue alone, and a view marked by a
- * select whose options carry symbols reads by them.
+ * The mark before an entry, in its option's hue: the page's own (`renderMark`), else the
+ * option's symbol where it has one (a project's, a kind's), else the record's (`icon`), else the
+ * system's mark, a ring for where a status stands or a dot. A symbol says more than a hue alone,
+ * and a view marked by a select whose options carry symbols reads by them.
  */
 export function EntryMark({
   item,
@@ -55,6 +88,27 @@ export function EntryMark({
   /** 12px in place of 14: under a day's number in a phone's month. */
   small?: boolean;
 }) {
+  const { renderMark } = useCalendarScope();
+  const own = renderMark?.(item, { small });
+  if (draws(own)) {
+    return (
+      // Whatever the page draws keeps to the mark's square, so three of them fit under a day: a
+      // drawing or a picture fills it, whole, one inside a box of its own is no larger, a letter
+      // is small enough, and what is still too wide is cut.
+      <MarkBox
+        small={small}
+        inert
+        className={cn(
+          "relative overflow-hidden leading-none *:max-h-full *:max-w-full [&_img]:object-contain [&>img]:size-full",
+          small
+            ? "text-[0.625rem] [&_img]:max-h-3 [&_img]:max-w-3 [&_svg]:max-h-3 [&_svg]:max-w-3"
+            : "text-xs [&_img]:max-h-3.5 [&_img]:max-w-3.5 [&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
+        )}
+      >
+        {own}
+      </MarkBox>
+    );
+  }
   if (option?.src) {
     return (
       <OptionSymbol
@@ -75,21 +129,14 @@ export function EntryMark({
       />
     );
   }
-  if (item.icon !== undefined) {
-    return (
-      <span
-        aria-hidden
-        data-slot="database-view-calendar-mark"
-        className={cn(
-          "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
-          small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
-        )}
-      >
-        {item.icon}
-      </span>
-    );
+  if (item.icon !== undefined) return <MarkBox small={small}>{item.icon}</MarkBox>;
+  const ring = <StatusMark phase={option?.phase} className="shrink-0" />;
+  // Beside marks of the page's it stands in a square as wide as theirs, so that the words of all
+  // entries start on one line.
+  if (renderMark && !small) {
+    return <span className="flex size-3.5 shrink-0 items-center justify-center">{ring}</span>;
   }
-  return <StatusMark phase={option?.phase} className="shrink-0" />;
+  return ring;
 }
 
 /**
@@ -148,12 +195,24 @@ export function EntryFace({
  * The cut of an entry by its room. On the cell it is a quiet line that takes the highlight; in
  * a grid of hours it stands on its option's wash, the word in the hue's ink. `--entry-quiet` is
  * the colour of its time.
+ *
+ * A page's face that says `data-bare` (`renderEntry`) has the page's ground in place of the
+ * wash, and words in the page's colours as on a cell. The entry reads it off the face with
+ * `:has()`, so it is there with the server's first paint. In forced colours, which drop a wash,
+ * a card is outlined. A bare one has a faint edge there under its face instead, just where the
+ * face draws its own: a dashed one stays dashed, and a face without any still ends somewhere.
  */
 export function entryCut(room: DatabaseCalendarRoom): string {
   if (room === "week" || room === "day") {
     return cn(
-      "h-full rounded-md [--entry-quiet:var(--option-ink)] forced-colors:outline",
+      "h-full rounded-md [--entry-quiet:var(--option-ink)]",
+      // Not on a focused one: this selector outweighs the focus ring's.
+      "forced-colors:not-focus-visible:not-has-[[data-bare]:not([data-bare=false])]:outline",
       "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)]",
+      "has-[[data-bare]:not([data-bare=false])]:bg-ground has-[[data-bare]:not([data-bare=false])]:text-fg",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:relative forced-colors:has-[[data-bare]:not([data-bare=false])]:isolate",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:absolute forced-colors:has-[[data-bare]:not([data-bare=false])]:before:inset-0 forced-colors:has-[[data-bare]:not([data-bare=false])]:before:-z-1",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:rounded-[inherit] forced-colors:has-[[data-bare]:not([data-bare=false])]:before:border forced-colors:has-[[data-bare]:not([data-bare=false])]:before:opacity-45",
       // A hairline of the ground between cards that stand side by side or under each other.
       "ring-1 ring-ground",
     );
@@ -194,6 +253,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const link = useRef<HTMLAnchorElement>(null);
   const dating = scope.dating === item.id;
   const moves = scope.moves(item);
+  const hours = room === "week" || room === "day";
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -302,16 +362,28 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
             // Under the pointer the face takes the highlight, laid over it.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover after:opacity-0 after:transition-opacity after:spring-snap hover:after:opacity-100 data-popup-open:after:opacity-100",
             "focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-            // Chosen: the tint on the cell, the accent's edge on a wash.
-            room === "week" || room === "day"
-              ? "data-selected:inset-ring-2 data-selected:inset-ring-accent"
+            // Chosen: the tint on the cell, the accent's edge on a wash, both on a bare card.
+            hours
+              ? "data-selected:inset-ring-2 data-selected:inset-ring-accent data-selected:has-[[data-bare]:not([data-bare=false])]:bg-tint"
               : listTint,
             // While a hand carries its copy the entry keeps its place, unseen.
             "data-carried:opacity-0",
             className,
           )}
         >
-          <div role="gridcell" className="flex min-w-0 flex-1 items-stretch">
+          <div
+            role="gridcell"
+            className={cn(
+              "flex min-w-0 flex-1 items-stretch",
+              // A bare card's face draws an edge of its own, which lies over the entry's ring: the
+              // chosen edge is a layer over the face here, whatever the face is (faint, placed).
+              // In forced colours, which drop the ring, it is every chosen card's.
+              hours && [
+                "relative isolate rounded-[inherit] after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit] after:border-accent",
+                "group-data-selected/card:group-has-[[data-bare]:not([data-bare=false])]/card:after:border-2 forced-colors:group-data-selected/card:after:border-2",
+              ],
+            )}
+          >
             {item.href !== undefined && (!renaming || scope.renderEntry) ? (
               <a
                 ref={link}

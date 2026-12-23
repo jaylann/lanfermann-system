@@ -234,7 +234,7 @@ describe("SidebarGroup that folds", () => {
     );
   });
 
-  it("brings the chevron out over the name only, and always shows it on touch", () => {
+  it("brings the chevron out over the name only, and shows it on touch and while folded", () => {
     const chevron = classesOf(tag(sidebar({}), "sidebar-group-chevron"));
     expect(chevron).toEqual(
       expect.arrayContaining([
@@ -242,6 +242,7 @@ describe("SidebarGroup that folds", () => {
         "group-hover:opacity-100",
         "group-focus-visible:opacity-100",
         "pointer-coarse:opacity-100",
+        "group-not-data-panel-open/title:opacity-100",
       ]),
     );
     expect(chevron).not.toContain("group-hover/section:opacity-100");

@@ -414,6 +414,17 @@ describe("ground tokens", () => {
     });
   });
 
+  // The hairline inside the country a `WorldMap`'s line names lies on the strongest step
+  // (`HAIRLINE` in `map-shapes.tsx`): a line, so 3:1.
+  describe.each(["accent", "neutral"] as const)("the named country's line on %s", (tone) => {
+    it.each([...byScope.keys()])("%s", (scope) => {
+      const tokens = byScope.get(scope)!;
+      const face = tokens.get(tone === "accent" ? "--lf-series-1" : "--lf-text")!;
+      const line = tokens.get(tone === "accent" ? "--lf-on-heat-2" : "--lf-on-heat-neutral-4")!;
+      expect(contrast(line, face)).toBeGreaterThanOrEqual(3);
+    });
+  });
+
   // A disabled segment of a `SegmentedControl` is the text colour faded by `--lf-segment-fade`.
   // It reads at 3:1 (WCAG exempts disabled controls; Justin, 2026-12-15) on the trough and in
   // the thumb (`raised`), where a chosen disabled segment rests and every one the thumb passes is

@@ -9,12 +9,12 @@ import { cn } from "@/lib/cn";
 import { may } from "./abilities";
 import { useDatabaseView, useRecordWords } from "./database-view-context";
 import { showsValue } from "./database-view-value";
-import { changeOf } from "./model";
+import { changeOf, unknownOf } from "./model";
 import { titleLangOf } from "./parts";
 import { PropertyEditor } from "./property-editor";
 import { propertyIcon } from "./property-icon";
 import type { DatabaseItem, DatabaseProperty } from "./types";
-import { detailsOf } from "./value-details";
+import { hintOf } from "./value-details";
 
 /** A property's change context, where its record shows a change and the hint says it not already. */
 function contextOf(property: DatabaseProperty | undefined, item: DatabaseItem): string | undefined {
@@ -41,6 +41,22 @@ function contextAt(
   return before === own ? undefined : own;
 }
 
+/**
+ * Why the value at `index` is not known, unless the one right above it says the same: said once for
+ * a run of them, and again after a value that is known.
+ */
+function reasonAt(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+  index: number,
+): string | undefined {
+  const [before, own] = [index - 1, index].map((at) => {
+    const property = properties[at];
+    return property && unknownOf(property, item)?.reason;
+  });
+  return own === before ? undefined : own;
+}
+
 /** Words under a value, which start where it does. */
 const noteUnder = "col-start-2 -mt-1 min-w-0 px-2 pb-1 text-sm wrap-break-word text-fg-muted";
 
@@ -53,8 +69,8 @@ export type DatabaseViewDetailsProps = Omit<ComponentProps<"div">, "children"> &
  * Everything one record holds, each value changed where it stands, the empty ones too
  * („Termin hinzufügen“): what opens beside the view when a record is opened. Each label stands
  * after its property's symbol. A press on the title changes it (unless `can.rename` is off).
- * An empty read-only value is left out. Put it inside the `DatabaseView`, so it reads and writes
- * the same records.
+ * An empty read-only value is left out, unless its property says why it is missing (`unknown`).
+ * Put it inside the `DatabaseView`, so it reads and writes the same records.
  *
  * It brings no spacing of its own: what holds it gives it. Beside the view that is a
  * `StickyDetailPane padded` in a `DetailPaneLayout` with `onOpenChange`, which gives it the
@@ -67,9 +83,12 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;
   const titleLang = titleLangOf(item);
-  // An empty value nobody may set here says nothing.
+  // An empty value nobody may set here says nothing, unless the page says why it is missing.
   const drawn = properties.filter(
-    (property) => !property.readOnly || showsValue(property, item.values[property.id]),
+    (property) =>
+      !property.readOnly ||
+      showsValue(property, item.values[property.id]) ||
+      unknownOf(property, item) !== undefined,
   );
   return (
     <div
@@ -116,9 +135,9 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
       >
         {drawn.map((property, index) => {
           const context = contextAt(drawn, item, index);
-          const details = showsValue(property, item.values[property.id])
-            ? detailsOf(property, item)
-            : null;
+          const reason = reasonAt(drawn, item, index);
+          const hint = hintOf(property, item);
+          const details = hint && "details" in hint ? hint.details : null;
           return (
             <div key={property.id} className="contents">
               <dt className="flex min-h-(--control-md) items-center gap-2 text-sm text-fg-muted">
@@ -128,6 +147,12 @@ export function DatabaseViewDetails({ id, className, ...props }: DatabaseViewDet
               <dd className="flex min-w-0 items-center">
                 <PropertyEditor item={item} property={property} place="details" />
               </dd>
+              {/* The value's words are followed by it for assistive tech (`DatabaseViewValue`). */}
+              {reason !== undefined && (
+                <dd aria-hidden data-slot="database-view-reason" className={noteUnder}>
+                  {reason}
+                </dd>
+              )}
               {/* What values count and what their changes are held against is said once, under the
                   first of a run that shares it, not under each. */}
               {property.hint && property.hint !== drawn[index - 1]?.hint && (

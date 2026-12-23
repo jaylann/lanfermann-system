@@ -36,7 +36,7 @@ export function PointerDot({
         <span
           data-slot="time-series-chart-dot"
           className={cn(
-            "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground transition-opacity in-data-[slot=card]:ring-surface",
+            "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-(--surface-below) transition-opacity",
             stood.seen ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
             forcedPointerDot[forced],
             forcedDotRing,

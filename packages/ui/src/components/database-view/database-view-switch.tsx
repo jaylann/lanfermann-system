@@ -13,6 +13,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -42,6 +43,7 @@ import {
 } from "@/components/menu/menu";
 import { MenuEntries, type MenuEntry } from "@/components/menu/menu-entries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
+import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { SectionSelect } from "@/components/section-select/section-select";
 import {
   Segment,
@@ -51,6 +53,8 @@ import {
 import { SelectField } from "@/components/select-field/select-field";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { listScroll } from "@/internal/popup";
+import { useReducedMotion } from "@/internal/reduced-motion";
+import { revealInRow } from "@/internal/reveal-in-row";
 import { WRITTEN } from "@/internal/word-change";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -557,7 +561,8 @@ export type DatabaseViewSwitchProps = {
  * board its grouping), starting from the filters, the sort and the properties of the view shown,
  * and each view has a menu: a right click on it or a long press, the ⋯ that takes its symbol's
  * place under the pointer, a tap on the view shown on a touch screen, or F2 to rename it. Name
- * views by what they show („Offene Berichte“, „Nach Gerät“).
+ * views by what they show („Offene Berichte“, „Nach Gerät“). More of them than there is room for
+ * scroll sideways inside the switch, the view shown in sight.
  *
  * In a `DatabaseView` of several databases it chooses both: every database's views under its
  * name, and a view of another database shows that database. „+“ makes a view in the database on
@@ -806,6 +811,53 @@ function FittedSwitch({
   );
 }
 
+/**
+ * The place of the segments: a row wider than it scrolls sideways inside itself and fades where
+ * more views wait, as a row of tabs does. The view shown is brought into sight when the row first
+ * shows, when another is chosen and when the room changes, and so is the one the keys reach. Where the views fit it is not seen: its
+ * padding, taken back by the margin, is what the thumb's shadow and a segment's focus outline reach
+ * past the trough, since a box that scrolls clips.
+ */
+function SegmentsRow({ value, children }: { value: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const glide = reduced ? "instant" : "smooth";
+  const seen = useRef(value);
+  const revealShown = (behavior: ScrollBehavior) => {
+    const row = box.current;
+    const segment = row?.querySelector<HTMLElement>('[data-slot="segment"][data-pressed]');
+    if (row && segment) revealInRow(row, segment, behavior);
+  };
+  useEffect(() => {
+    if (seen.current === value) return;
+    seen.current = value;
+    revealShown(glide);
+  }, [value, glide]);
+  useEffect(() => {
+    const row = box.current;
+    if (!row) return;
+    // It reports once as it begins, which places the view shown at first.
+    const observer = new ResizeObserver(() => revealShown("instant"));
+    observer.observe(row);
+    for (const child of row.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <ScrollFade
+      ref={box}
+      axis="x"
+      // `static`: over what follows it, the padding would take presses that are not its own.
+      // The browser scrolls to what takes the focus only where none of it was in sight.
+      onFocus={({ currentTarget, target }) => {
+        if (target.matches(":focus-visible")) revealInRow(currentTarget, target, glide);
+      }}
+      className="static -mx-2 -mt-1.5 -mb-3 flex max-w-[calc(100%+1rem)] [scrollbar-width:none] px-2 pt-1.5 pb-3"
+    >
+      {children}
+    </ScrollFade>
+  );
+}
+
 /** The views as segments, „+“ after them; with several databases, a run per database. */
 function SegmentedSwitch({
   className,
@@ -1010,8 +1062,9 @@ function SegmentedSwitch({
       marks={false}
       value={current}
       onValueChange={choose}
-      // On the outermost part: the segments alone, or the box that holds them and „+“.
-      className={edits || several ? undefined : className}
+      // While the row scrolls, a finger's sideways pull is the row's and not the thumb's: else the
+      // views past its edge could not be reached.
+      className="shrink-0 [[data-overflow]>&]:touch-auto"
     >
       {several
         ? runs.map((run, index) => (
@@ -1047,7 +1100,11 @@ function SegmentedSwitch({
     </SegmentedControl>
   );
 
-  if (!edits && !several) return control;
+  const row = <SegmentsRow value={current}>{control}</SegmentsRow>;
+
+  if (!edits && !several) {
+    return <div className={cn("inline-flex max-w-full min-w-0", className)}>{row}</div>;
+  }
 
   const menuTarget = menuFor === null ? null : choiceOf(menuFor, database);
   const menuView = menuTarget
@@ -1085,7 +1142,7 @@ function SegmentedSwitch({
           onPointerDownCapture={(event) => aimContext(event.target)}
           onContextMenuCapture={(event) => aimContext(event.target)}
         >
-          {control}
+          {row}
         </ContextMenuTrigger>
         <ContextMenuContent
           aria-label={contextView ? words.viewMenu(contextView.label) : undefined}

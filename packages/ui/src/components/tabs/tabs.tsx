@@ -5,6 +5,7 @@ import { type ComponentProps, createContext, useContext, useEffect, useRef } fro
 
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
 import { useReducedMotion } from "@/internal/reduced-motion";
+import { revealInRow } from "@/internal/reveal-in-row";
 import { cn, mergeClassName } from "@/lib/cn";
 import { mergeRefs } from "@/lib/merge-refs";
 
@@ -20,9 +21,6 @@ export function Tabs({ className, ...props }: TabsProps) {
     />
   );
 }
-
-/** How far a tab keeps off the edge it is scrolled to: past the fade (scroll-fade.css), in px. */
-const REVEAL_MARGIN = 40;
 
 export type TabsListProps = TabsPrimitive.List.Props & {
   /**
@@ -61,11 +59,7 @@ export function TabsList({
     if (!row || wrap) return;
     const reveal = (behavior: ScrollBehavior) => {
       const tab = row.querySelector<HTMLElement>('[data-slot="tab"][data-active]');
-      if (!tab || row.scrollWidth <= row.clientWidth) return;
-      const start = tab.offsetLeft - REVEAL_MARGIN;
-      const end = tab.offsetLeft + tab.offsetWidth + REVEAL_MARGIN - row.clientWidth;
-      if (row.scrollLeft > start) row.scrollTo({ left: Math.max(0, start), behavior });
-      else if (row.scrollLeft < end) row.scrollTo({ left: end, behavior });
+      if (tab) revealInRow(row, tab, behavior);
     };
     reveal("instant");
     const observer = new MutationObserver(() => reveal(reduced ? "instant" : "smooth"));

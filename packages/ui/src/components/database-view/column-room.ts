@@ -1,3 +1,4 @@
+import { starsWidth } from "@/components/rating/rating-value";
 import { avatarGeometry, avatarOverlap } from "@/internal/avatar-cut";
 
 import {
@@ -6,7 +7,16 @@ import {
   formatValueNumber,
   hostOf,
 } from "./database-view-value";
-import { changeOf, optionById, valuesOf } from "./model";
+import {
+  changeOf,
+  isEmpty,
+  KEY,
+  optionById,
+  pointDecimals,
+  starsOf,
+  unknownOf,
+  valuesOf,
+} from "./model";
 import type { OptionChipLook } from "./option-chip";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -51,8 +61,6 @@ export type RoomOptions = {
   chips?: OptionChipLook;
 };
 
-/** What stands on a value's key beside it: 4px at each end. */
-const KEY = 8;
 /** The „+“ of an empty value that can be filled in, and a placeholder of one on its way. */
 const PLUS = 14;
 const PENDING = 48;
@@ -94,16 +102,21 @@ function valueRoom(
       if (typeof value !== "string" || value === "") break;
       return KEY + textRoom(formatDateValue(value, locale), true);
     case "number": {
-      if (typeof value !== "number") break;
+      if (typeof value !== "number" || isEmpty(value)) break;
       const change = changeOf(property, item.values);
       return (
         KEY +
         textRoom(formatValueNumber(property, value, locale), true) +
         (property.bands ? 12 : 0) +
         // The gap before a change, and its arrow.
-        (change ? 28 + textRoom(formatValueChange(change, locale, points), true) : 0)
+        (change
+          ? 28 + textRoom(formatValueChange(change, locale, points, pointDecimals(property)), true)
+          : 0)
       );
     }
+    case "rating":
+      if (typeof value !== "number" || isEmpty(value)) break;
+      return KEY + starsWidth(starsOf(property));
     case "text":
       if (typeof value !== "string" || value === "") break;
       return KEY + textRoom(value);
@@ -116,6 +129,8 @@ function valueRoom(
     }
   }
   if (item.pending?.includes(property.id)) return KEY + PENDING;
+  const unknown = unknownOf(property, item);
+  if (unknown) return KEY + textRoom(unknown.word);
   return property.readOnly ? 0 : KEY + PLUS;
 }
 
@@ -131,7 +146,8 @@ export function columnRooms(
   return (property, items) => {
     const rooms = known.get(property) ?? new WeakMap<DatabaseItem, number>();
     known.set(property, rooms);
-    let most = 0;
+    // A column of stars is as wide before the first one is given.
+    let most = property.type === "rating" ? KEY + starsWidth(starsOf(property)) : 0;
     for (const item of items) {
       let room = rooms.get(item);
       if (room === undefined) {

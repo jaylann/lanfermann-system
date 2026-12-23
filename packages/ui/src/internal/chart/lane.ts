@@ -117,11 +117,12 @@ export function edgesAbove(
   x: number,
   size: { width: number; height: number },
   { width, before, room }: ReadoutPlot,
+  strip = 0,
 ): Edges {
   const right =
     x * width +
     Math.max(size.width - x * width - before, Math.min(size.width / 2, (1 - x) * width));
-  const top = Math.max(-size.height - GAP, GAP - room);
+  const top = Math.max(-size.height - strip - GAP, GAP - room);
   return { left: right - size.width, right, top, bottom: top + size.height };
 }
 

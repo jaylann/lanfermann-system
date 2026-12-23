@@ -62,7 +62,9 @@ describe("TableBody", () => {
       expect(row).toContain(`${run}:border-b-transparent`);
       expect(row).not.toContain("border-hairline");
       expect(row).not.toContain(`${run}:border-b-tint`);
-      expect(row).toContain("*:shadow-hairline");
+      expect(row).toContain("*:shadow-(color:--row-line)");
+      expect(row).toContain("[--row-line:var(--lf-hairline)]");
+      expect(row).toContain(`${run}:[--row-line:var(--lf-tint)]`);
     }
   });
 });

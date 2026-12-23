@@ -18,8 +18,7 @@ import { type Motion2, restingMotion2, tiltFor, trackMotion2 } from "@/motion/in
 import { atRest, type Moving, springForce, stepSpring } from "@/motion/spring-step";
 import { springs } from "@/motion/springs";
 
-import type { CalendarLanding } from "./calendar-scope";
-import { rowAtOffset } from "./calendar-slots";
+import { type CalendarLanding, landingUnder } from "./calendar-scope";
 
 /** Pixels a mouse has to travel before a press becomes a carry; a pen, a little more. */
 const MOUSE_SLOP = 4;
@@ -139,19 +138,7 @@ export function useCalendarDrag({
     const targetAt = (s: Session): CalendarLanding | null => {
       const under = document.elementFromPoint(s.x, s.y);
       if (!under || !box.contains(under)) return null;
-      const column = under.closest<HTMLElement>("[data-calendar-column]");
-      if (column) {
-        const rect = column.getBoundingClientRect();
-        const row = rowAtOffset(s.y - s.grabY - rect.top + 1, rect.height);
-        return { day: column.dataset.calendarColumn ?? "", row, strip: false };
-      }
-      const day = under.closest<HTMLElement>("[data-calendar-day]");
-      if (!day) return null;
-      return {
-        day: day.dataset.calendarDay ?? "",
-        row: null,
-        strip: day.dataset.calendarStrip !== undefined,
-      };
+      return landingUnder(under, s.y - s.grabY + 1);
     };
 
     const retarget = (s: Session) => {

@@ -5,6 +5,7 @@ import {
   PRESSED_SPAN,
   unitDelays,
   unitsOf,
+  washEnd,
   WHOLE_CHARACTERS,
   WORD_STEP,
   type WrittenUnit,
@@ -44,6 +45,20 @@ describe("unitsOf", () => {
     expect(unitsOf(["… und so weiter"], 0)[0]).not.toHaveProperty("tied");
   });
 
+  it("tells a mark that closes from one the word goes on behind", () => {
+    const tied = (...after: string[]) =>
+      unitsOf([{ text: "Mara" }, ...after], 0).flatMap((unit) =>
+        unit.kind === "word" && unit.tied ? [unit.tied] : [],
+      );
+    for (const after of [", vor allem", ".", "“, sagt sie", ")."]) {
+      expect(tied(after)).toEqual(["closing"]);
+    }
+    expect(tied("’s Beitrag")).toEqual(["joined"]);
+    expect(tied(",5 Prozent")).toEqual(["joined"]);
+    expect(tied(",", "5 Prozent")).toEqual(["joined"]);
+    expect(tied(",", " vor allem")).toEqual(["closing"]);
+  });
+
   it("cuts a callout into words from 25 characters on, and keeps its text", () => {
     const words = (text: string) => {
       const [unit] = unitsOf([{ text }], 0);
@@ -80,5 +95,22 @@ describe("unitDelays", () => {
 
   it("presses a long text into the span", () => {
     expect(unitDelays(words(400)).at(-1)).toBe(PRESSED_SPAN);
+  });
+});
+
+describe("washEnd", () => {
+  it("leaves the wash as it is where a mark fits its own end", () => {
+    for (const mark of [",", ".", ":", ";", "!", "’"]) expect(washEnd(mark)).toBeUndefined();
+  });
+
+  it("goes on as far behind a wider mark, or several, as behind a comma", () => {
+    expect(washEnd("?")).toBe(0.6);
+    expect(washEnd(").")).toBe(0.63);
+    expect(washEnd("“;")).toBe(0.75);
+  });
+
+  it("knows that a comma slips under a quote", () => {
+    expect(washEnd("“,")).toBe(0.64);
+    expect(washEnd(").“")).toBe(0.91);
   });
 });

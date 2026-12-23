@@ -133,17 +133,15 @@ function lettersOf(text: string): string[] {
 /**
  * A file name shortened to fit `width`, cut with an ellipsis the way a file manager cuts it:
  * the extension always stays, and so do the last `keep` letters before it, so „Angebot-
- * Kornprobst.pdf“ becomes „Angebot-Ko…bst.pdf“. `measure` gives the drawn width of a text in
- * the name's own font. The cut is exact, so no gap is left before what stays (a CSS ellipsis
- * leaves up to a letter's room). A name that fits is returned as it is.
+ * Kornprobst.pdf“ becomes „Angebot-Ko…bst.pdf“. The cut is exact, so no gap is left before what
+ * stays (a CSS ellipsis leaves up to a letter's room). A name that fits is returned as it is.
+ *
+ * It yields each text it has to know the width of, and is given its drawn width in the name's own
+ * font. So whoever runs it says when to measure, and many names can be measured in one layout
+ * (`fitTogether`).
  */
-export function fitName(
-  name: string,
-  width: number,
-  measure: (text: string) => number,
-  keep = 3,
-): string {
-  if (measure(name) <= width) return name;
+export function* fitName(name: string, width: number, keep = 3): Generator<string, string, number> {
+  if ((yield name) <= width) return name;
   const { stem: whole, end } = splitName(name);
   const stem = lettersOf(whole);
   // What stays after the ellipsis: as much of the asked tail as still leaves a letter in front.
@@ -155,7 +153,7 @@ export function fitName(
     let high = room;
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      if (measure(stem.slice(0, mid).join("") + after) <= width) low = mid;
+      if ((yield stem.slice(0, mid).join("") + after) <= width) low = mid;
       else high = mid - 1;
     }
     if (low > 0) return stem.slice(0, low).join("").trimEnd() + after;

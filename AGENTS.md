@@ -9,8 +9,10 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
 ## Layout
 
 - `packages/ui` — the library, published to npm as `@lanfermann/ui`. Source in `src/`, built by
-  tsdown (`unbundle`, ESM + d.ts) to `dist/`. Public API is four entries and nothing else:
-  `src/index.ts` (the library), `src/slides/index.ts` (`@lanfermann/ui/slides`),
+  tsdown (`unbundle`, ESM + d.ts) to `dist/`. Public API is five entries and nothing else:
+  `src/index.ts` (the library), `src/components/world-map/index.ts` (`@lanfermann/ui/world-map`,
+  apart for its outlines, which the main entry must not reach; written by `bun run gen:world-map`),
+  `src/slides/index.ts` (`@lanfermann/ui/slides`),
   `src/slides/catalog/index.ts` (`…/slides/catalog`, generated) and
   `src/slides/player/index.ts` (`…/slides/player`).
   - `src/styles.css` + `src/styles/*.css` — tokens: grounds, status, type, radius, depth, motion.
@@ -29,6 +31,9 @@ The rules per concern (components, tokens, motion, slides, visual verification) 
     package because bun installs are isolated per workspace.
   - `scripts/visual/capture.ts` — screenshots, state strips and motion strips of every story;
     `compare.ts` and `docker.ts` diff them against `visual-baseline/` (the committed pictures).
+  - `scripts/classes/check-dist.ts` — runs in every build: fails when a class in `dist` is written
+    differently from what the element carries (a double quote, a backslash), since an app's
+    Tailwind reads `dist` as text and would not find it.
   - `vitest.config.ts` — two projects: `unit` (`bun run test`) and `storybook`
     (`bun run test:stories`: every story in a browser, axe at `error`, `play` functions).
 - `packages/slides` — the deck tool, published as `@lanfermann/slides`: the commands `init`,

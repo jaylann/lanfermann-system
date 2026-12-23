@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastDays, presetId, presetOf } from "./presets";
+import { chosenPreset, lastDays, presetId, presetOf } from "./presets";
 
 describe("presets", () => {
   it("counts the last days with today", () => {
@@ -57,5 +57,47 @@ describe("presets", () => {
     ).toBe("Letzte 7 Tage");
     expect(presetOf(presets, { from: "2026-11-14", to: "2026-11-21" }, today)).toBeUndefined();
     expect(presetOf(presets, { from: "2026-10-25", to: "2026-11-21" }, "")).toBeUndefined();
+  });
+});
+
+describe("the preset a range stands for", () => {
+  const today = "2026-11-21";
+  const all = { label: "Alles", id: "all", range: () => ({ from: "2024-01-01", to: today }) };
+  const twin = { label: "Seit dem Start", id: "start", range: lastDays(28).range };
+  const presets = [lastDays(7), lastDays(28), twin, all];
+  const month = lastDays(28).range(today);
+  const own = { from: "2026-11-03", to: "2026-11-12" };
+  const named = (id: string | null | undefined, range = month, on = today) =>
+    chosenPreset(presets, id, range, on)?.id;
+
+  it("is the one the page names, whatever its days are", () => {
+    expect(named("all", own)).toBe("all");
+    expect(named("last-7", month)).toBe("last-7");
+  });
+
+  it("is the named one of two with the same days", () => {
+    expect(named("start")).toBe("start");
+    expect(named("last-28")).toBe("last-28");
+    expect(named(undefined)).toBe("last-28");
+  });
+
+  it("is none where the page says so, also where the days are a preset's", () => {
+    expect(named(null)).toBeUndefined();
+  });
+
+  it("is told by the days with an id no preset has", () => {
+    expect(named("gone")).toBe("last-28");
+    expect(named("gone", own)).toBeUndefined();
+    expect(named("", own)).toBeUndefined();
+  });
+
+  it("is known by its id before the day is", () => {
+    expect(named("start", month, "")).toBe("start");
+    expect(named(undefined, month, "")).toBeUndefined();
+  });
+
+  it("is none without a range or without presets", () => {
+    expect(named("all", { from: "", to: "" })).toBeUndefined();
+    expect(chosenPreset(undefined, "all", month, today)).toBeUndefined();
   });
 });

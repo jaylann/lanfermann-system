@@ -97,7 +97,7 @@ type PropertyBase = {
   /**
    * Shown but never changed here: a value another system writes (when a report was sent, the
    * app version it came from). Its value opens nothing, a view grouped by it moves nothing, and
-   * the details leave it out while it is empty.
+   * the details leave it out while it is empty and does not say why (`unknown`).
    */
   readOnly?: boolean;
   /**
@@ -149,6 +149,50 @@ type PropertyWithDetails = PropertyBase & {
   details?: (item: DatabaseItem) => ReactNode;
 };
 
+/** What a cell says in place of a value nobody knows, and why. */
+export type DatabaseUnknown = {
+  /** One or two words, as short as a figure: „k. A.“, „zu wenige“. Its column is as wide. */
+  word: string;
+  /**
+   * Why it is not known, in a few words in sentence case, no full stop: „Unter 10 Klicks im
+   * Zeitraum“. It opens beside the word under a resting pointer and for the record that has the
+   * keyboard, stands under it in the details, and assistive tech hears it after the word.
+   */
+  reason: string;
+};
+
+/**
+ * A property that can say why a record has no value, so that „nobody knows“ does not look like
+ * „nothing there“, and neither like a real 0.
+ */
+type PropertyWithUnknown = {
+  /**
+   * The word for one record's missing value and its reason (`DatabaseUnknown`), or `null` where
+   * the value is simply empty, which draws nothing. Called with the record, and only where it
+   * has no value: a 0 is never replaced. While the value is on its way (`pending`) the
+   * placeholder stands and nothing is asked.
+   *
+   * Every layout that shows values (a calendar does not) and the details show the word, and the
+   * search finds a record by it. Everything
+   * else takes the value as the empty one it is: it sorts last in both directions and passes a
+   * filter on `null`. A value that can be changed is changed by a press on the word, on a card by
+   * one on the property's name, since a card says a word once for all the values it is said of.
+   *
+   * It is called for every record of the view, not only for those in sight: keep it quick, and
+   * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
+   * columns' widths are not worked out again with every render. A reason that differs from
+   * record to record is best kept as a value without a property of its own:
+   *
+   * ```tsx
+   * unknown: ({ values }) =>
+   *   values.rateGrund === "wenige"
+   *     ? { word: "zu wenige", reason: "Unter 10 Klicks im Zeitraum" }
+   *     : null
+   * ```
+   */
+  unknown?: (item: DatabaseItem) => DatabaseUnknown | null;
+};
+
 /** A property whose values are options: one (`status`, `select`) or several (`multiSelect`). */
 export type DatabaseChoiceProperty = PropertyBase & {
   type: "status" | "select" | "multiSelect";
@@ -188,32 +232,46 @@ export type DatabaseTextProperty =
 
 export type DatabaseCheckboxProperty = PropertyBase & { type: "checkbox" };
 
-export type DatabaseNumberProperty = PropertyWithDetails & {
-  type: "number";
-  /**
-   * `plain` (the default), `money` (with `currency`, euros by default), `percent` (0.25 is
-   * 25 %) or `duration`: how long something took, written short in its two largest units
-   * („12 min 34 s“, „1 h 5 min“) and sorted by the number as any other.
-   */
-  format?: "plain" | "money" | "percent" | "duration";
-  currency?: string;
-  /**
-   * What a `duration`'s number counts: seconds (`s`, the default) or milliseconds (`ms`), as
-   * the system it comes from keeps it. Read only with `format: "duration"`.
-   */
-  unit?: "s" | "ms";
-  /**
-   * What the number means by the range it falls in (`Band`, `bandOf`): a score that is good
-   * from 90 and poor under 50, a load time that is good up to 2500 ms. The cell shows the band's
-   * tone beside the number (`DatabaseViewLook`'s `bands`: a dot before it, or the number in the
-   * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
-   */
-  bands?: readonly Band[];
-  /**
-   * The number is shown with how it changed: „1.317 ↘ −39,9 %“. See `DatabaseNumberChange`.
-   */
-  change?: DatabaseNumberChange;
-};
+export type DatabaseNumberProperty = PropertyWithDetails &
+  PropertyWithUnknown & {
+    type: "number";
+    /**
+     * `plain` (the default), `money` (with `currency`, euros by default), `percent` (0.25 is
+     * 25 %) or `duration`: how long something took, written short in its two largest units
+     * („12 min 34 s“, „1 h 5 min“) and sorted by the number as any other.
+     */
+    format?: "plain" | "money" | "percent" | "duration";
+    currency?: string;
+    /**
+     * The decimals its numbers are written with: exactly as many, whatever their size, so 6 is
+     * „6,0“ beside „6,1“ and a column's figures line up. Without it a share has one below ten
+     * percent and none from there on, a plain number up to three, each without a zero at the end,
+     * and money its currency's two. A share that is often far below one percent takes `2`: 0.0008
+     * is then „0,08 %“, not „0,1 %“. A share's change is written with as many, and with one where
+     * that is none. Sorted and filtered is by the number itself. Not read with
+     * `format: "duration"`.
+     *
+     * With or without it, a share, an amount or a plain number that is not 0 never reads as 0:
+     * what rounding would make a 0 is written as less than the last decimal („< 0,01 %“).
+     */
+    decimals?: number;
+    /**
+     * What a `duration`'s number counts: seconds (`s`, the default) or milliseconds (`ms`), as
+     * the system it comes from keeps it. Read only with `format: "duration"`.
+     */
+    unit?: "s" | "ms";
+    /**
+     * What the number means by the range it falls in (`Band`, `bandOf`): a score that is good
+     * from 90 and poor under 50, a load time that is good up to 2500 ms. The cell shows the band's
+     * tone beside the number (`DatabaseViewLook`'s `bands`: a dot before it, or the number in the
+     * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
+     */
+    bands?: readonly Band[];
+    /**
+     * The number is shown with how it changed: „1.317 ↘ −39,9 %“. See `DatabaseNumberChange`.
+     */
+    change?: DatabaseNumberChange;
+  };
 
 /**
  * How a number property shows its change against an earlier number. The earlier number is one
@@ -243,6 +301,26 @@ export type DatabaseNumberChange = {
   context?: string;
 };
 
+/**
+ * Stars somebody gave: a review's, or an average of many. The value is a number, `null` where
+ * there is no rating, which draws nothing. It is shown as a `Rating`, without a chip or a dot, in
+ * a column as wide as its stars, and sorted by the number.
+ *
+ * It is filtered and grouped by its whole stars, most first: 4.6 fills four and has only begun
+ * the fifth, so it stands under four, the row of stars that looks like its own. In a filter, a
+ * group and `hiddenGroups` they are written as text, `"4"`; a record dropped into another group
+ * takes its number, `4`. Under one star is a group of its own, there only while it holds records.
+ * „Neu“ outside the groups starts a record without a rating, in a group one with that group's.
+ *
+ * At a row's size 4,7 and 4,95 are drawn alike, so averages need a number property beside it.
+ */
+export type DatabaseRatingProperty = PropertyBase &
+  PropertyWithUnknown & {
+    type: "rating";
+    /** How many stars there are; 5 unless given. */
+    max?: number;
+  };
+
 /** One column of the records: what kind of value it holds decides how it is shown and edited. */
 export type DatabaseProperty =
   | DatabaseChoiceProperty
@@ -250,15 +328,16 @@ export type DatabaseProperty =
   | DatabaseDateProperty
   | DatabaseTextProperty
   | DatabaseCheckboxProperty
-  | DatabaseNumberProperty;
+  | DatabaseNumberProperty
+  | DatabaseRatingProperty;
 
 export type DatabasePropertyType = DatabaseProperty["type"];
 
 /**
  * A value of a record. By its property's type: an option's id (`status`, `select`), several
  * (`multiSelect`), a person's id or several (`person`), an ISO date „2026-12-04“ (`date`; with
- * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number, a boolean
- * (`checkbox`). `null` (or a missing key) is empty.
+ * its property's `time`, „2026-12-04T09:30“), a string (`text`, `url`), a number (`number`,
+ * `rating`), a boolean (`checkbox`). `null` (or a missing key) is empty.
  */
 export type DatabaseValue = string | readonly string[] | number | boolean | null;
 
@@ -304,7 +383,7 @@ export type DatabaseItem = {
    * The properties whose values are still on their way, by id: numbers that a slower read
    * brings after the rows. Such a cell shows a placeholder in the figure's place while it has
    * no value, so the row stands as it will; once the value is there (or the id is gone) the
-   * cell shows what it holds.
+   * cell shows what it holds, or says why it holds nothing (a property's `unknown`).
    */
   pending?: readonly string[];
 };
@@ -452,7 +531,7 @@ export type DatabaseSort = {
 
 /**
  * Records whose property holds any of these values: option or person ids, `true` or `false` for
- * a checkbox, and `null` for the empty ones.
+ * a checkbox, a rating's whole stars as text (`"4"`), and `null` for the empty ones.
  */
 export type DatabaseFilter = {
   property: string;
@@ -468,8 +547,8 @@ export type DatabaseViewConfig = {
   /** A symbol before the name in the switch; each type brings one. */
   icon?: ReactNode;
   /**
-   * The property its groups (a board's columns) are made of: a status, select, multi-select or
-   * person. A board needs one; a list or a table without it is one run of rows.
+   * The property its groups (a board's columns) are made of: a status, select, multi-select,
+   * person or rating. A board needs one; a list or a table without it is one run of rows.
    */
   groupBy?: string | null;
   /**
@@ -515,7 +594,10 @@ export function databaseViewOf(
   return views.find((view) => view.id === asked)?.id ?? views[0]?.id ?? fallback;
 }
 
-/** A group of a grouped view: a property and one of its values, `null` for the empty ones. */
+/**
+ * A group of a grouped view: a property and one of its values, `null` for the empty ones. A
+ * rating's is its whole stars as text, `"4"`.
+ */
 export type DatabaseGroup = { property: string; value: string | null };
 
 /**

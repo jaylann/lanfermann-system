@@ -28,8 +28,15 @@ export type DatabaseViewContentProps = {
   calendarClassName?: string;
   /** The page's own face of a calendar's entry (`DatabaseViewCalendar`'s `renderEntry`). */
   calendarEntry?: DatabaseViewCalendarProps["renderEntry"];
+  /**
+   * The page's own mark of a calendar's entry, all a phone's month shows of one
+   * (`DatabaseViewCalendar`'s `renderMark`).
+   */
+  calendarMark?: DatabaseViewCalendarProps["renderMark"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
+  /** The menu of an empty place in a calendar (`DatabaseViewCalendar`'s `menu`). */
+  calendarMenu?: DatabaseViewCalendarProps["menu"];
   /** Where a calendar's letters M, W, D and T answer (`DatabaseViewCalendar`'s `shortcuts`). */
   calendarShortcuts?: DatabaseViewCalendarProps["shortcuts"];
 };
@@ -44,7 +51,9 @@ function Layout({
   tablePinTitle,
   calendarClassName,
   calendarEntry,
+  calendarMark,
   calendarAllows,
+  calendarMenu,
   calendarShortcuts,
 }: LayoutProps) {
   switch (type) {
@@ -59,7 +68,9 @@ function Layout({
         <DatabaseViewCalendar
           className={calendarClassName}
           renderEntry={calendarEntry}
+          renderMark={calendarMark}
           allows={calendarAllows}
+          menu={calendarMenu}
           shortcuts={calendarShortcuts}
         />
       );

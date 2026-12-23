@@ -39,6 +39,7 @@ import {
   revenueMonths,
   visitDays,
 } from "./story-data";
+import { of, shownOf } from "./story-markers";
 import {
   TimeSeriesChart,
   type TimeSeriesChartActive,
@@ -1165,7 +1166,7 @@ export const RanksRead: Story = {
   },
 };
 
-const release = { at: "2026-11-09", label: "Neue Website online" } as const;
+const release = { at: "2026-11-09", ...of("launch"), label: "Neue Website online" };
 
 /** The links clicked inside `element`, each kept from leaving the test's page. */
 function linksFollowed(element: Element): string[] {
@@ -1321,10 +1322,10 @@ export const GroupedMarkers: Story = {
       format={euro}
       markers={[
         release,
-        { at: "2026-11-09T18:30", label: "Newsletter an 1.200 Leser verschickt" },
-        { at: "2026-11-16", label: "Bericht in der Lokalzeitung", tone: 2 },
-        { at: "2026-11-16T14:00", label: "Interview im Radio", tone: 2 },
-        { at: "2026-11-16T20:00", label: "Beitrag auf Instagram", tone: 2 },
+        { at: "2026-11-09T18:30", ...of("content"), label: "Newsletter an 1.200 Leser verschickt" },
+        { at: "2026-11-16", ...of("press"), label: "Bericht in der Lokalzeitung", tone: 2 },
+        { at: "2026-11-16T14:00", ...of("press"), label: "Interview im Radio", tone: 2 },
+        { at: "2026-11-16T20:00", ...of("content"), label: "Beitrag auf Instagram", tone: 2 },
       ]}
     />
   ),
@@ -1342,11 +1343,163 @@ export const Span: Story = {
       series={[{ key: "umsatz", label: "Umsatz" }]}
       format={euro}
       markers={[
-        { at: "2026-11-02", until: "2026-11-08", label: "Herbstaktion: 15 % auf alle Kurse" },
-        { at: "2026-11-16", label: "Preise angepasst" },
+        {
+          at: "2026-11-02",
+          until: "2026-11-08",
+          ...of("campaign"),
+          label: "Herbstaktion: 15 % auf alle Kurse",
+        },
+        { at: "2026-11-16", ...of("price"), label: "Preise angepasst" },
       ]}
     />
   ),
+};
+
+/**
+ * A span that is only set off, without a flag (`flag: false`): the month the figures above the
+ * chart are about. Its first day is no event, so nothing stands over it among what happened.
+ */
+export const SpanWithoutAFlag: Story = {
+  name: "Span without a flag",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-11-09", until: "2026-11-20", label: "Zeitraum des Berichts", flag: false },
+        {
+          at: "2026-10-27",
+          until: "2026-10-31",
+          ...of("campaign"),
+          label: "Herbstaktion: 15 % auf alle Kurse",
+        },
+        { at: "2026-11-16", ...of("price"), label: "Preise angepasst" },
+      ]}
+    />
+  ),
+};
+
+/**
+ * Spans without flags at their edges: one that began before the data and one that goes on after
+ * it, one of a single day, two that overlap, and one that meets the weeks before it, which are
+ * `quiet` so that the two stay apart. The toned one has its flag.
+ */
+export const SpansWithoutFlags: Story = {
+  name: "Spans without flags, at their edges",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-10-01", until: "2026-10-24", label: "Herbstferien", flag: false },
+        { at: "2026-10-27", until: "2026-10-27", label: "Inventur", flag: false },
+        { at: "2026-10-30", until: "2026-11-03", label: "Messewoche", flag: false },
+        {
+          at: "2026-11-02",
+          until: "2026-11-05",
+          ...of("campaign"),
+          label: "Herbstaktion",
+          tone: 1,
+        },
+        {
+          at: "2026-11-08",
+          until: "2026-11-13",
+          label: "Zeitraum davor",
+          quiet: true,
+          flag: false,
+        },
+        { at: "2026-11-14", until: "2026-12-24", label: "Zeitraum des Berichts", flag: false },
+        { at: "2026-11-18", ...of("price"), label: "Preise angepasst" },
+      ]}
+    />
+  ),
+};
+
+/** A span without a flag is read as any other; a chart with nothing else keeps no strip for flags. */
+export const SpanWithoutAFlagRead: Story = {
+  name: "Span without a flag, read",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        {
+          at: "2026-11-09",
+          until: "2026-11-18",
+          label: "Zeitraum des Berichts",
+          href: "#bericht",
+          flag: false,
+        },
+      ]}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+
+    await step(
+      "It is a ground without a flag, and the plot begins at the chart's top",
+      async () => {
+        await expect(
+          canvasElement.querySelectorAll('[data-slot="time-series-chart-span"]'),
+        ).toHaveLength(1);
+        await expect(
+          canvasElement.querySelector('[data-slot="time-series-chart-flag"]'),
+        ).toBeNull();
+        const chart = canvasElement.querySelector('[data-slot="time-series-chart"]')!;
+        await expect(plot.getBoundingClientRect().top).toBe(chart.getBoundingClientRect().top);
+      },
+    );
+
+    await step("The pointer reads its name on a day in the middle of it", async () => {
+      // The 14th of November, the 24th of 30 days.
+      await userEvent.pointer({
+        target: plot,
+        coords: {
+          clientX: plot.getBoundingClientRect().left + (23 / 29) * plot.offsetWidth,
+          clientY: plot.getBoundingClientRect().top + 40,
+        },
+      });
+      await waitFor(() => expect(readout()).toHaveTextContent("Sa., 14. Nov."));
+      await expect(
+        canvasElement.querySelector('[data-slot="chart-readout-notes"]'),
+      ).toHaveTextContent("Zeitraum des Berichts");
+    });
+
+    await step(
+      "The keys say it, and Enter follows its link, as it has no flag to click",
+      async () => {
+        const followed = linksFollowed(canvasElement.querySelector("table")!);
+        await userEvent.tab();
+        await userEvent.keyboard("{End}{ArrowLeft}{Enter}");
+        await expect(said()).toHaveTextContent(/^Do\., 19\. Nov\.: Umsatz .+ €$/);
+        await expect(followed).toEqual([]);
+        await userEvent.keyboard("{ArrowLeft}{Enter}");
+        await expect(said()).toHaveTextContent(/Ereignisse: Zeitraum des Berichts$/);
+        await waitFor(() => expect(followed).toEqual(["#bericht"]));
+      },
+    );
+
+    await step("The table names it on each of its days", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody tr")].map(
+        (row) => row.lastElementChild!.textContent,
+      );
+      await expect(cells.filter((cell) => cell === "Zeitraum des Berichts")).toHaveLength(10);
+    });
+  },
 };
 
 /**
@@ -1366,8 +1519,19 @@ export const QuietMarker: Story = {
       format={euro}
       markers={[
         release,
-        { at: "2026-11-13", label: "Sprung, bisher ohne Erklärung", quiet: true },
-        { at: "2026-10-27", until: "2026-10-29", label: "Kasse ausgefallen", quiet: true },
+        {
+          at: "2026-11-13",
+          ...of("unexplained"),
+          label: "Sprung, bisher ohne Erklärung",
+          quiet: true,
+        },
+        {
+          at: "2026-10-27",
+          until: "2026-10-29",
+          ...of("outage"),
+          label: "Kasse ausgefallen",
+          quiet: true,
+        },
       ]}
     />
   ),
@@ -1394,22 +1558,27 @@ export const ManyMarkers: Story = {
       ]}
       format={euro}
       markers={[
-        { at: "2026-08-24", label: "Sommerpause vorbei" },
-        { at: "2026-08-31", label: "Neue Kurse online", tone: 1 },
-        { at: "2026-09-01", label: "Newsletter verschickt" },
-        { at: "2026-09-07", until: "2026-09-20", label: "Herbstaktion" },
-        { at: "2026-09-14", label: "Bericht in der Lokalzeitung", tone: 2 },
-        { at: "2026-09-15", label: "Interview im Radio", tone: 2 },
-        { at: "2026-09-28", label: "Preise angepasst" },
-        { at: "2026-10-05", label: "Neue Website online", tone: 1 },
-        { at: "2026-10-05", label: "Newsletter verschickt" },
-        { at: "2026-10-05", label: "Beitrag auf Instagram" },
-        { at: "2026-10-12", label: "Sprung, bisher ohne Erklärung", quiet: true },
-        { at: "2026-10-26", label: "Kasse ausgefallen", quiet: true },
-        { at: "2026-11-02", label: "Winterkurse buchbar", tone: 1 },
-        { at: "2026-11-09", label: "Newsletter verschickt" },
-        { at: "2026-11-19", label: "Messe in Leipzig" },
-        { at: "2026-12-01", label: "Adventsmarkt" },
+        { at: "2026-08-24", ...of("change"), label: "Sommerpause vorbei" },
+        { at: "2026-08-31", ...of("content"), label: "Neue Kurse online", tone: 1 },
+        { at: "2026-09-01", ...of("content"), label: "Newsletter verschickt" },
+        { at: "2026-09-07", until: "2026-09-20", ...of("campaign"), label: "Herbstaktion" },
+        { at: "2026-09-14", ...of("press"), label: "Bericht in der Lokalzeitung", tone: 2 },
+        { at: "2026-09-15", ...of("press"), label: "Interview im Radio", tone: 2 },
+        { at: "2026-09-28", ...of("price"), label: "Preise angepasst" },
+        { at: "2026-10-05", ...of("launch"), label: "Neue Website online", tone: 1 },
+        { at: "2026-10-05", ...of("content"), label: "Newsletter verschickt" },
+        { at: "2026-10-05", ...of("content"), label: "Beitrag auf Instagram" },
+        {
+          at: "2026-10-12",
+          ...of("unexplained"),
+          label: "Sprung, bisher ohne Erklärung",
+          quiet: true,
+        },
+        { at: "2026-10-26", ...of("outage"), label: "Kasse ausgefallen", quiet: true },
+        { at: "2026-11-02", ...of("launch"), label: "Winterkurse buchbar", tone: 1 },
+        { at: "2026-11-09", ...of("content"), label: "Newsletter verschickt" },
+        { at: "2026-11-19", ...of("change"), label: "Messe in Leipzig" },
+        { at: "2026-12-01", ...of("campaign"), label: "Adventsmarkt" },
       ]}
     />
   ),
@@ -1433,9 +1602,19 @@ export const ReadoutOverAMarker: Story = {
       ]}
       format={euro}
       markers={[
-        { at: "2026-11-02", until: "2026-11-08", label: "Herbstaktion: 15 % auf alle Kurse" },
-        { at: "2026-11-05", label: "Bericht in der Lokalzeitung", tone: 2 },
-        { at: "2026-11-05", label: "Sprung, bisher ohne Erklärung", quiet: true },
+        {
+          at: "2026-11-02",
+          until: "2026-11-08",
+          ...of("campaign"),
+          label: "Herbstaktion: 15 % auf alle Kurse",
+        },
+        { at: "2026-11-05", ...of("press"), label: "Bericht in der Lokalzeitung", tone: 2 },
+        {
+          at: "2026-11-05",
+          ...of("unexplained"),
+          label: "Sprung, bisher ohne Erklärung",
+          quiet: true,
+        },
       ]}
     />
   ),
@@ -1456,10 +1635,10 @@ export const MarkerKeyboard: Story = {
       series={[{ key: "umsatz", label: "Umsatz" }]}
       format={euro}
       markers={[
-        { at: "2026-11-19", label: "Neue Website online", href: "#neue-website" },
-        { at: "2026-11-18", label: "Preise angepasst" },
-        { at: "2026-11-18", label: "Newsletter verschickt" },
-        { at: "2026-12-01", label: "Messe in Leipzig" },
+        { at: "2026-11-19", ...of("launch"), label: "Neue Website online", href: "#neue-website" },
+        { at: "2026-11-18", ...of("price"), label: "Preise angepasst" },
+        { at: "2026-11-18", ...of("content"), label: "Newsletter verschickt" },
+        { at: "2026-12-01", ...of("change"), label: "Messe in Leipzig" },
       ]}
     />
   ),
@@ -1468,17 +1647,20 @@ export const MarkerKeyboard: Story = {
     const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
     const said = () => canvasElement.querySelector('[aria-live="polite"]');
 
-    await step("Only the markers in range are drawn, two days on one flag", async () => {
-      const flags = canvasElement.querySelectorAll('[data-slot="time-series-chart-flag"]');
-      await expect(flags).toHaveLength(2);
-      await expect([...flags].map((flag) => flag.textContent)).toEqual(["2", ""]);
+    await step("Only the markers in range are drawn, two days on one mark", async () => {
+      const marks = shownOf(canvasElement, "time-series-chart-flag");
+      // The 18th and the 19th stand too close for a mark each: three symbols on one.
+      await expect(marks.map((mark) => mark.dataset.mark)).toEqual(["27 28"]);
+      await expect(marks[0]!.querySelectorAll("svg")).toHaveLength(3);
     });
 
     await step("The table has a column for them", async () => {
       const table = canvasElement.querySelector("table")!;
       await expect(table.querySelector("thead")).toHaveTextContent("Ereignisse");
       const cells = [...table.querySelectorAll("tbody tr")].map((row) => row.lastElementChild);
-      await expect(cells.at(-3)).toHaveTextContent("Preise angepasst, Newsletter verschickt");
+      await expect(cells.at(-3)).toHaveTextContent(
+        "Preis: Preise angepasst, Inhalt: Newsletter verschickt",
+      );
       await expect(cells.at(-2)?.querySelector("a")).toHaveAttribute("href", "#neue-website");
       await expect(cells.at(-1)).toHaveTextContent(/^$/);
     });
@@ -1498,7 +1680,7 @@ export const MarkerKeyboard: Story = {
       await expect(notes).toHaveTextContent("Preise angepasst");
       await expect(notes).toHaveTextContent("Newsletter verschickt");
       await expect(said()).toHaveTextContent(
-        /^Mi\., 18\. Nov\.: Umsatz .+ €\. Ereignisse: Preise angepasst, Newsletter verschickt$/,
+        /^Mi\., 18\. Nov\.: Umsatz .+ €\. Ereignisse: Preis: Preise angepasst, Inhalt: Newsletter verschickt$/,
       );
     });
 
@@ -1515,14 +1697,14 @@ export const MarkerKeyboard: Story = {
 // The 18th is missing: its marker belongs to the nearest point, the 19th.
 const withoutThe18th = revenue.filter((day) => day.tag !== "2026-11-18");
 const clickMarkers = [
-  { at: "2026-11-18T15:00", label: "Preise angepasst" },
-  { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
+  { at: "2026-11-18T15:00", ...of("price"), label: "Preise angepasst" },
+  { at: "2026-11-09", ...of("launch"), label: "Neue Website online", href: "#neue-website" },
 ];
 
 const openings: TimeSeriesChartMarker[] = [
-  { at: "2026-10-29", label: "Zweiter Kursraum geöffnet", href: "#kursraum" },
-  { at: "2026-11-09", label: "Neue Website online", href: "#neue-website" },
-  { at: "2026-11-16", label: "Preise angepasst", href: "#preise" },
+  { at: "2026-10-29", ...of("launch"), label: "Zweiter Kursraum geöffnet", href: "#kursraum" },
+  { at: "2026-11-09", ...of("launch"), label: "Neue Website online", href: "#neue-website" },
+  { at: "2026-11-16", ...of("price"), label: "Preise angepasst", href: "#preise" },
 ];
 /** What the pane says of each, found by the caller's own marker. */
 const openingNotes = new Map([
@@ -1590,9 +1772,7 @@ export const MarkerClickHandled: Story = {
   render: () => <Milestones />,
   play: async ({ canvas, canvasElement, userEvent, step }) => {
     const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
-    const flags = canvasElement.querySelectorAll<HTMLAnchorElement>(
-      'a[data-slot="time-series-chart-flag"]',
-    );
+    const flags = shownOf(canvasElement, "time-series-chart-flag") as HTMLAnchorElement[];
     const pane = () => canvas.queryByRole("complementary", { name: "Meilenstein" });
     // What is left to the browser when the chart is through with a click on a link; stopped here,
     // so the test's page stays and no tab opens.
@@ -1770,8 +1950,8 @@ export const PointClick: Story = {
     });
 
     await step("A click on a flag's link is the link's, not the point's", async () => {
-      const flag = canvasElement.querySelector<HTMLElement>(
-        'a[data-slot="time-series-chart-flag"]',
+      const flag = shownOf(canvasElement, "time-series-chart-flag").find(
+        (mark) => mark.tagName === "A",
       )!;
       await userEvent.click(flag);
       await waitFor(() => expect(followed).toEqual(["#neue-website", "#neue-website"]));
@@ -1847,7 +2027,7 @@ export const DetailsNarrow: Story = {
   render: () => <MailLine />,
   play: async ({ canvas, canvasElement }) => {
     const plot = canvas.getByRole("group", { name: /Gesendete Nachrichten pro Tag/ });
-    const flags = [...canvasElement.querySelectorAll('[data-slot="time-series-chart-flag"]')];
+    const flags = shownOf(canvasElement, "time-series-chart-flag");
     const strip = Math.min(...flags.map((flag) => flag.getBoundingClientRect().top));
     pointAtDay(plot, 7, { type: "pointerdown", by: "touch" });
     // The dates under the plot are drawn after it: a readout that reaches them lies over them.

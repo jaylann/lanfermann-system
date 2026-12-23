@@ -7,7 +7,9 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
 - State changes and popups are **CSS transitions** with a `spring-*` utility:
   `transition-[translate] spring-glide`. They can be reversed mid-flight; keyframe animations
   cannot. The only keyframes are for what runs by itself: the spinner, the indeterminate
-  progress fill and its breathing under reduced motion (`motion.css`). One more is driven by
+  progress fill and its breathing under reduced motion (`motion.css`). A chart's draw-in runs by
+  itself as well, and with it the marks over a time chart, which drop onto their place as the line is
+  drawn past them (`chart-mark-drop`, `chart.css`). One more is driven by
   the page's scroll and not by time: the header of a table that scrolls sideways
   (`table-head.css`), which keeps its place on the screen and so is no motion.
 - **Animate `translate`, `scale` and `opacity`, not `width`, `height`, insets or padding.** A
@@ -48,6 +50,11 @@ drift. Never edit the generated file. The table and its uses: `packages/ui/DESIG
   - `NavigationMenu`'s popup size and place (the popup's width and height from Base UI's
     `--popup-width`, `--popup-height`; the positioner's insets): it takes the size of the next panel as the pointer moves along the
     bar, and each panel is laid out at its own size.
+- An outline that changes is `clip-path` between two `shape()`s (or polygons) of the same commands:
+  CSS moves it, also in Safari, where the path of an SVG jumps, and lays nothing out
+  (`river-shape.ts`, the water of a `FunnelRiver`). Percent and px mix, so an edge stays a pixel wide
+  while its box is as high as its row. Give a browser without `shape()` a straight polygon
+  (`@supports not`), or it shows the whole box.
 - What follows a finger eases on a bezier that stays within 0 and 1 (`--slider-chase`), not on
   a `linear()` spring: Safari runs only such a curve off its main thread.
 - On an iPhone, a transition that is retargeted on every touch move can stall: each move

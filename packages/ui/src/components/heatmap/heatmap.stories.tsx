@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
+import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { MaskProvider } from "@/components/masked/mask-context";
 
 import { Heatmap } from "./heatmap";
 import { quoteDays } from "./story-data";
@@ -141,5 +144,60 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{ArrowUp}");
       await waitFor(() => expect(said()).toHaveTextContent(/^Fr\., 20\. Nov\./));
     });
+  },
+};
+
+/** Hidden amounts: the days keep their colours, and nothing tells how much a day had. */
+export const Masked: Story = {
+  render: () => (
+    <Heatmap
+      className="w-[58rem] max-w-full"
+      label="Geschriebene Angebote pro Tag, letztes Jahr"
+      data={year}
+      unit={quotes}
+      masked
+    />
+  ),
+};
+
+function MaskedLater() {
+  const [masked, setMasked] = useState(false);
+  return (
+    <div className="flex w-[58rem] max-w-full flex-col items-start gap-4">
+      <Button onClick={() => setMasked(true)}>Zahlen ausblenden</Button>
+      <MaskProvider masked={masked}>
+        <Heatmap
+          className="w-full"
+          label="Geschriebene Angebote pro Tag, letztes Jahr"
+          data={year}
+          unit={quotes}
+        />
+      </MaskProvider>
+    </div>
+  );
+}
+
+/** As a test: a grid masked while a day is read keeps no amount, neither shown nor said. */
+export const MaskedWhileRead: Story = {
+  name: "Masked while read",
+  render: () => <MaskedLater />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    canvas.getByRole("group", { name: /Geschriebene Angebote/ }).focus();
+    await userEvent.keyboard("{End}");
+    await waitFor(() => expect(said).toHaveTextContent(/: \d+ Angebote?$/));
+    await waitFor(() => expect(readout()).toHaveTextContent(/\dAngebote?$/));
+    // Pressed without the focus a mouse would bring, so the day stays read.
+    canvas.getByRole("button", { name: "Zahlen ausblenden" }).click();
+    await waitFor(() => expect(said).toBeEmptyDOMElement());
+    await expect(readout()?.querySelectorAll('[data-slot="masked-value"]')).toHaveLength(1);
+    // Between the day and the unit stands no number, and no day of the list has one.
+    await expect(readout()).toHaveTextContent(/2026Angebote$/);
+    await expect(canvas.getByRole("list", { name: /Geschriebene Angebote/ })).not.toHaveTextContent(
+      /: \d/,
+    );
+    await userEvent.keyboard("{ArrowUp}");
+    await waitFor(() => expect(said).toHaveTextContent(/^Do\., 19\. Nov\.( 2026)?: Ausgeblendet$/));
   },
 };

@@ -197,7 +197,7 @@ export function Dumbbell({
   };
 
   const dot =
-    "absolute top-1/2 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface";
+    "absolute top-1/2 right-0 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-(--surface-below)";
 
   // In forced colours the before is the system's grey, as the line that leads from it, and
   // the after its text colour; the row being read is edged in its highlight.

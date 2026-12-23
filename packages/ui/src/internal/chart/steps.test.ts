@@ -49,6 +49,71 @@ describe("the columns of a waterfall", () => {
     expect(bars[1]).toMatchObject({ start: 10, end: 10, change: 0 });
   });
 
+  it("opens with a start: its own value, from zero, and the steps go on from there", () => {
+    const bars = waterfallBars([
+      { name: "Oktober", value: 420, kind: "start" },
+      { name: "Empfehlungen", value: 65 },
+      { name: "Website", value: -90 },
+      { name: "November", value: 0, kind: "total" },
+    ]);
+    expect(bars.map((bar) => [bar.start, bar.end, bar.total])).toEqual([
+      [0, 420, true],
+      [420, 485, false],
+      [485, 395, false],
+      [0, 395, true],
+    ]);
+    expect(bars.map((bar) => bar.carried)).toEqual([false, true, true, true]);
+  });
+
+  it("opens below zero", () => {
+    const bars = waterfallBars([
+      { name: "Kontostand am 1.", value: -1_200, kind: "start" },
+      { name: "Eingänge", value: 3_000 },
+      { name: "Kontostand am 30.", value: 0, kind: "total" },
+    ]);
+    expect(bars.map((bar) => [bar.start, bar.end])).toEqual([
+      [0, -1_200],
+      [-1_200, 1_800],
+      [0, 1_800],
+    ]);
+  });
+
+  it("opens the sum anew at a second start, which nothing is carried to", () => {
+    const bars = waterfallBars([
+      { name: "2025", value: 100, kind: "start" },
+      { name: "Neu", value: 20 },
+      { name: "2026", value: 50, kind: "start" },
+      { name: "Neu", value: 5 },
+      { name: "Heute", value: 0, kind: "total" },
+    ]);
+    expect(bars[2]).toMatchObject({ start: 0, end: 50, carried: false });
+    expect(bars[3]).toMatchObject({ start: 50, end: 55, carried: true });
+    expect(bars[4]).toMatchObject({ end: 55, running: 55 });
+  });
+
+  it("keeps an unknown start unknown, and every sum after it up to the next start", () => {
+    for (const unknown of [Number.NaN, Infinity, null as unknown as number]) {
+      const bars = waterfallBars([
+        { name: "Oktober", value: unknown, kind: "start" },
+        { name: "Empfehlungen", value: 65 },
+        { name: "November", value: 0, kind: "total" },
+        { name: "Dezember", value: 80, kind: "start" },
+        { name: "Website", value: -10 },
+      ]);
+      expect(bars.map((bar) => bar.running)).toEqual([null, null, null, 80, 70]);
+      expect(bars[1]).toMatchObject({ start: null, end: null, change: 65 });
+      expect(bars[2]).toMatchObject({ start: null, end: null, change: null });
+    }
+  });
+
+  it("takes a start of zero for zero", () => {
+    expect(waterfallBars([{ name: "Oktober", value: 0, kind: "start" }])[0]).toMatchObject({
+      start: 0,
+      end: 0,
+      running: 0,
+    });
+  });
+
   it("is empty without steps, and a lone total stands at zero", () => {
     expect(waterfallBars([])).toEqual([]);
     expect(waterfallBars([{ name: "Summe", value: 0, kind: "total" }])[0]).toMatchObject({

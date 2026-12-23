@@ -58,7 +58,7 @@ import type {
   DatabaseViewAbilities,
   DatabaseViewConfig,
 } from "./types";
-import { useValueDetails, ValueDetailsProvider } from "./value-details";
+import { useValueDetails, ValueDetailsSheet } from "./value-details";
 
 /** The props of a `DatabaseView` that holds one database: its columns, records and views. */
 type OneDatabase = {
@@ -585,14 +585,15 @@ export function DatabaseView({
   // asks the one just given (the database on screen's, a test over the page's own state).
   // Views are edited only where the page keeps them, unless the page says otherwise.
   const can = useAbilities(canProp, onViewsChange !== undefined);
+  const [draft, setDraft] = useState<DatabaseDraft | null>(null);
+  const started = draft?.section;
   const { sections, hidden } = useMemo(
-    () => sectionsToCreateIn(can, visible, properties, view),
-    [can, visible, properties, view],
+    () => sectionsToCreateIn(can, visible, properties, view, started),
+    [can, visible, properties, view, started],
   );
   const groupProperty = propertyById(properties, view.groupBy);
 
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DatabaseDraft | null>(null);
 
   // Another database on screen: what was chosen, renamed or written in the last one stays
   // behind with it.
@@ -741,6 +742,19 @@ export function DatabaseView({
     [commit, createId, newItemValues, properties, view],
   );
 
+  // What a „Neu“ starts there, as the page is handed it.
+  const newStart = useCallback(
+    (start: DatabaseDraft) => {
+      // The groups as a draft there would stand in them; a calendar's day (`at`) is in none.
+      const { sections } =
+        start.at === undefined
+          ? sectionsToCreateIn(can, visible, properties, view, start.section)
+          : { sections: [] };
+      return newRecordStart(start, { properties, view, sections, visible, newItemValues });
+    },
+    [can, properties, view, visible, newItemValues],
+  );
+
   // Every „Neu“ comes here: a title field in place, or the page's own way to make the record,
   // with what the field's record would have started with. No field opens then, not even for a
   // frame.
@@ -751,9 +765,9 @@ export function DatabaseView({
         return;
       }
       setDraft(null);
-      onCreate(newRecordStart(start, { properties, view, sections, visible, newItemValues }));
+      onCreate(newStart(start));
     },
-    [onCreate, properties, view, sections, visible, newItemValues],
+    [onCreate, newStart],
   );
 
   const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);
@@ -1015,6 +1029,7 @@ export function DatabaseView({
       draft,
       setDraft,
       startNew,
+      newStart,
       newLabel: newLabel ?? words.new,
       recordWords,
       announce,
@@ -1056,6 +1071,7 @@ export function DatabaseView({
       editing,
       draft,
       startNew,
+      newStart,
       newLabel,
       words.new,
       recordWords,
@@ -1098,7 +1114,8 @@ export function DatabaseView({
             moves them (`column`, #430). */}
         <DockPositionContext value="column">
           <DatabaseSearchDockContext value={dockHost}>
-            <ValueDetailsProvider {...valueDetails}>{children}</ValueDetailsProvider>
+            {children}
+            <ValueDetailsSheet {...valueDetails} />
           </DatabaseSearchDockContext>
         </DockPositionContext>
         <span data-slot="database-view-announcer" aria-live="polite" className="sr-only">

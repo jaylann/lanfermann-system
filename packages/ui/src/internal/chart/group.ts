@@ -2,6 +2,7 @@
 
 import { createContext, type MouseEvent, useContext } from "react";
 
+import type { MarkLayout } from "./mark-layout";
 import type { ChartMarker, MarkerPlaces } from "./markers";
 import type { ReadoutRow } from "./readout";
 import type { SharedTime } from "./shared-time";
@@ -14,6 +15,8 @@ export type Scrub = {
   entry: number;
   touch: boolean;
   keyboard: boolean;
+  /** The days of the mark the pointer is on, over the plot: all of them are read together. */
+  mark?: readonly number[];
 };
 
 /** How the pointer's layers (the crosshair, its dots and the readout) come and go. */
@@ -63,6 +66,8 @@ export type ChartGroup = {
   height: number;
   /** The group's markers: each chart draws their rules, the first one their flags. */
   places: MarkerPlaces<KeyedMarker> | undefined;
+  /** Its marks over the first chart, for each width of the plots. */
+  layouts: readonly MarkLayout<KeyedMarker>[];
   /** The chart that stands first on the page. */
   first: string | undefined;
   onMarkerClick: ((marker: ChartMarker, event: MouseEvent<HTMLAnchorElement>) => void) | undefined;

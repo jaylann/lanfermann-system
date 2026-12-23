@@ -42,6 +42,7 @@ bun run storybook                  # the workshop, http://127.0.0.1:6006
 | `bun run build`                   | Build library, then docs                                     |
 | `bun run gen:motion`              | Regenerate the spring CSS from `src/motion/springs.ts`       |
 | `bun run gen:database-columns`    | Regenerate the widths a database view's columns leave at     |
+| `bun run gen:world-map`           | Regenerate the world map's outlines from Natural Earth       |
 | `bun run lint` / `lint:fix`       | ESLint over the whole workspace                              |
 | `bun run format` / `format:check` | Prettier                                                     |
 | `bun run typecheck`               | `tsc --noEmit` in every workspace                            |
@@ -92,7 +93,11 @@ bun add @lanfermann/ui
 import { ThemeScript } from "@lanfermann/ui";
 import { JetBrains_Mono, Sofia_Sans } from "next/font/google";
 
-const sans = Sofia_Sans({ subsets: ["latin"], variable: "--font-sofia-sans" });
+const sans = Sofia_Sans({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-sofia-sans",
+});
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -123,7 +128,9 @@ What the app provides, and what it gets:
 - **Peers:** `react`, `react-dom` and `tailwindcss` 4. `motion` 14 is an optional peer: every
   component animates with CSS so far; it is reserved for gestures.
 - **Fonts:** Sofia Sans and JetBrains Mono, exposed as `--font-sofia-sans` and
-  `--font-jetbrains-mono` on `<html>` (as above), or the Fontsource variable packages.
+  `--font-jetbrains-mono` on `<html>` (as above), or the Fontsource variable packages. Load
+  Sofia Sans' italics too (`style` above, `wght-italic.css` beside Fontsource's `wght.css`):
+  placeholders and the word for an unknown number stand in them, and the browser slants nothing.
 - **Root:** Base UI portals popups to `<body>`. Give the body `relative` and wrap the app in an
   `isolate` element so popups stack above it. The wrapper paints the ground
   (`flow-root min-h-dvh bg-ground`), never the body: Safari fills what lies beyond the page
@@ -216,7 +223,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `AnchorHeading`, `Callout`, `Quote`, `Figure`, `Breadcrumbs`, `BreadcrumbEllipsis`, `SideNav`,
   `SideNavTree`, `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`,
   `Sidebar`, `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`,
-  `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `ScoreRing`,
+  `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `ScoreRing`, `Rating`,
   `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
   `DetailPane`, `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`,
   `ReflowGridSkeleton`, `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`,
@@ -225,8 +232,9 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
-  `Sparkline`, `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`,
-  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`.
+  `Sparkline`, `SegmentedBar`, `Tracker`, `Heatmap`, `HeatGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
+  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`, and `WorldMap`, from
+  [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
   `SelectField`, `Kbd`, `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`,
@@ -260,8 +268,10 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),
   `THEME_STORAGE_KEY`, `springs`, `transitions`.
 
-The package has four entries: `@lanfermann/ui` above, and three for decks:
+The package has five entries: `@lanfermann/ui` above, one for the [world map](#world-map) and
+three for decks:
 
+- `@lanfermann/ui/world-map`: `WorldMap`, with the types of its props.
 - `@lanfermann/ui/slides` ([Slides](#slides)), the parts of a deck in the groups of the catalog:
   - **Scaffold:** `Deck`, `Slide`, `Stage`, `Spacer`, `Step`, `Split`, `Footer`, `Wordmark`,
     `CoBrand`, `Forms`.
@@ -288,10 +298,55 @@ Beside them stand the stylesheets (`styles.css`, `slides.css`, `slides/player.cs
 player (`slides/player/*`) and the logo files (`brand/*`, which are not under the MIT license:
 `TRADEMARK.md`).
 
+### World map
+
+`WorldMap` shades the countries of the world by an amount. It holds their outlines (28 KB gzipped),
+so it is an entry of its own: an app that shows no map never loads them, whatever else it imports.
+Its styles are in the library's stylesheet.
+
+```tsx
+import { WorldMap } from "@lanfermann/ui/world-map";
+
+<WorldMap
+  label="Besucher nach Land"
+  unit={{ one: "Besucher", other: "Besucher" }}
+  data={[
+    { code: "DE", value: 412, detail: "57 %", href: "/laender/de" },
+    { code: "AT", value: 96, detail: "13 %", href: "/laender/at" },
+  ]}
+/>;
+```
+
+- A country is named by its ISO 3166-1 alpha-2 code; Kosovo is `XK`. A code the map has no place
+  for is named with its amount in a line under it.
+- It opens on the part of the world that brings most of the amount, and a key shows the rest. The
+  line above names the country with the most until another is read; `summary` puts a sentence of
+  yours there.
+- A country with an `href` or a `render` (a router's link) leads there; `onCountryPress` is told of
+  a press instead. On a touch screen a tap only reads, and the name in the line leads on.
+- It is drawn on the server. Where a page shows it only now and then (behind a tab), load it with a
+  dynamic import, and show `WorldMapSkeleton` meanwhile. The skeleton comes from `@lanfermann/ui`:
+  it has no outlines, and imported from the map's entry it would bring them along.
+
+  ```tsx
+  import { WorldMapSkeleton } from "@lanfermann/ui";
+
+  const WorldMap = dynamic(
+    () => import("@lanfermann/ui/world-map").then((module) => module.WorldMap),
+    { loading: () => <WorldMapSkeleton /> },
+  );
+  ```
+
+- With `masked`, or inside a `MaskProvider`, the amounts are hidden and the shading stays: the map
+  still tells where, and never how much.
+- The outlines are made with [Natural Earth](https://www.naturalearthdata.com), which is in the
+  public domain. `bun run gen:world-map` writes them anew. A place is drawn under the code ISO 3166
+  gives it, which says how a figure by code is read and nothing about a border.
+
 ### Slides
 
-The parts of a deck are a second entry, so an app that shows none does not load them. Import the
-stylesheet after the library's, and the parts from `@lanfermann/ui/slides`:
+The parts of a deck are an entry of their own, so an app that shows none does not load them.
+Import the stylesheet after the library's, and the parts from `@lanfermann/ui/slides`:
 
 ```css
 @import "tailwindcss";

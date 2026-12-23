@@ -17,12 +17,15 @@
 
 @import "./styles/grounds.css";
 @import "./styles/ground-custom.css";
+@import "./styles/surfaces.css";
 @import "./styles/status.css";
 @import "./styles/code.css";
 @import "./styles/chart.css";
 @import "./styles/chart-cells.css";
+@import "./styles/world-map.css";
 @import "./styles/options.css";
 @import "./styles/sankey.css";
+@import "./styles/funnel-river.css";
 @import "./styles/copy.css";
 @import "./styles/type.css";
 @import "./styles/radius.css";

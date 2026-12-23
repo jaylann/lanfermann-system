@@ -560,6 +560,95 @@ export const FoldedRail: Story = {
   ),
 };
 
+const MEHR = 'button[data-slot="sidebar-group-title"]:has-text("Mehr")';
+
+/** Two groups that arrive open and, at the end, one that arrives folded. */
+function FoldedLast(props: Partial<SidebarProps>) {
+  const entry = (name: string) => ({
+    href: `#${name}`,
+    onClick: (event: MouseEvent<HTMLElement>) => event.preventDefault(),
+    children: name,
+  });
+  return (
+    <Sidebar aria-label="Hauptnavigation" {...props}>
+      <SidebarHeader>
+        <SidebarBrand href="#uebersicht" />
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup title="Arbeit" collapsible>
+          <SidebarItem icon={Home01Icon} current {...entry(pages.uebersicht)} />
+          <SidebarItem icon={InboxIcon} {...entry(pages.posteingang)} />
+          <SidebarItem icon={NoteEditIcon} {...entry(pages.angebote)} />
+        </SidebarGroup>
+        <SidebarGroup title="Verwaltung" collapsible>
+          <SidebarItem icon={Analytics01Icon} {...entry(pages.auswertung)} />
+          <SidebarItem icon={Settings01Icon} {...entry(pages.einstellungen)} />
+        </SidebarGroup>
+        <SidebarGroup title="Mehr" collapsible defaultOpen={false}>
+          {more.map(({ name, icon }) => (
+            <SidebarItem key={name} icon={icon} {...entry(name)} />
+          ))}
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+/**
+ * „Mehr“ arrives folded, the groups above it open. Its chevron stands, quietly, so the name does
+ * not read as a heading with nothing under it; the open groups' come out under the pointer.
+ */
+export const FoldedAtFirst: Story = {
+  parameters: {
+    visual: {
+      target: MEHR,
+      motion: [
+        { name: "unfold", click: MEHR, frames: 8 },
+        { name: "unfold and fold", click: MEHR, frames: 10, then: { click: MEHR, at: 120 } },
+        { name: "fold", click: VERWALTUNG, frames: 8 },
+      ],
+    },
+  },
+  render: (args) => <FoldedLast {...args} />,
+};
+
+/**
+ * As a test: the chevron of the folded group stands without a pointer, those of the open ones do
+ * not, and each follows as its group folds and opens. Also in an app with a `group` of its own
+ * around the sidebar.
+ */
+export const FoldedKeepsChevron: Story = {
+  render: (args) => (
+    <div className="group">
+      <FoldedLast {...args} />
+    </div>
+  ),
+  play: async ({ canvas, step }) => {
+    const chevron = (name: string) =>
+      canvas
+        .getByRole("button", { name })
+        .querySelector<HTMLElement>('[data-slot="sidebar-group-chevron"]')!;
+    const stands = async (name: string, yes: boolean) =>
+      waitFor(() => expect(getComputedStyle(chevron(name)).opacity).toBe(yes ? "1" : "0"));
+    // By script, so neither a pointer nor the keyboard's focus rests on the name.
+    const press = (name: string) => canvas.getByRole("button", { name }).click();
+    await step("at rest", async () => {
+      await stands("Mehr", true);
+      await stands("Arbeit", false);
+      await stands("Verwaltung", false);
+    });
+    await step("opened, it goes", async () => {
+      press("Mehr");
+      await stands("Mehr", false);
+    });
+    await step("folded, it comes", async () => {
+      press("Verwaltung");
+      await stands("Verwaltung", true);
+      await stands("Arbeit", false);
+    });
+  },
+};
+
 /** What a folded group tells its app, kept across runs of the test below. */
 const foldChanges = fn();
 

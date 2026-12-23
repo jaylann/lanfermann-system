@@ -78,12 +78,16 @@ export type PickerSheetState = {
 
 /**
  * What the focus goes to in the sheet: the day the calendar's keys start from, else the month a
- * grid of months starts from, else the chosen preset where the presets stand alone.
+ * grid of months starts from, else, where the presets stand alone, the chosen one, or the first
+ * that can be taken where none is chosen or the chosen one's own days are past the limits.
  */
 const firstFocus = (sheet: HTMLElement | null) =>
   sheet?.querySelector<HTMLElement>('[data-slot="calendar-day"][tabindex="0"]') ??
   sheet?.querySelector<HTMLElement>('[data-slot="calendar-month"][tabindex="0"]') ??
-  sheet?.querySelector<HTMLElement>('[data-slot="date-range-field-preset"][aria-pressed="true"]') ??
+  sheet?.querySelector<HTMLElement>(
+    '[data-slot="date-range-field-preset"][aria-pressed="true"]:enabled',
+  ) ??
+  sheet?.querySelector<HTMLElement>('[data-slot="date-range-field-preset"]:enabled') ??
   null;
 
 const within = (node: EventTarget | null, part: HTMLElement | null) =>

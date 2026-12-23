@@ -73,38 +73,43 @@ describe("extensionOf and splitName", () => {
 
 describe("fitName", () => {
   // One unit per letter: the width a text is drawn at is its length.
-  const measure = (text: string) => text.length;
+  const fit = (name: string, width: number, keep?: number) => {
+    const search = fitName(name, width, keep);
+    let step = search.next(0);
+    while (!step.done) step = search.next(step.value.length);
+    return step.value;
+  };
 
   it("leaves a name that fits as it is", () => {
-    expect(fitName("Angebot.pdf", 11, measure)).toBe("Angebot.pdf");
+    expect(fit("Angebot.pdf", 11)).toBe("Angebot.pdf");
   });
 
   it("cuts in the middle, keeping the extension and the last letters before it", () => {
-    expect(fitName("Angebot-Kornprobst.pdf", 18, measure)).toBe("Angebot-Ko…bst.pdf");
-    expect(fitName("Angebot-Kornprobst.pdf", 18, measure).length).toBeLessThanOrEqual(18);
+    expect(fit("Angebot-Kornprobst.pdf", 18)).toBe("Angebot-Ko…bst.pdf");
+    expect(fit("Angebot-Kornprobst.pdf", 18).length).toBeLessThanOrEqual(18);
   });
 
   it("cuts at the end of the name, before the extension, when nothing is kept", () => {
-    expect(fitName("Angebot-Kornprobst.pdf", 18, measure, 0)).toBe("Angebot-Kornp….pdf");
+    expect(fit("Angebot-Kornprobst.pdf", 18, 0)).toBe("Angebot-Kornp….pdf");
   });
 
   it("gives up the kept letters before the last letter of the head", () => {
-    expect(fitName("Angebot-Kornprobst.pdf", 7, measure)).toBe("A…t.pdf");
-    expect(fitName("Angebot-Kornprobst.pdf", 3, measure)).toBe("….pdf");
+    expect(fit("Angebot-Kornprobst.pdf", 7)).toBe("A…t.pdf");
+    expect(fit("Angebot-Kornprobst.pdf", 3)).toBe("….pdf");
   });
 
   it("leaves no space before the ellipsis", () => {
-    expect(fitName("Fotos Backstube.zip", 14, measure)).toBe("Fotos…ube.zip");
+    expect(fit("Fotos Backstube.zip", 14)).toBe("Fotos…ube.zip");
   });
 
   it("never cuts through a letter written in two parts", () => {
     // A Mac names its files with the dots apart from the letter: „ü“ is „u“ and U+0308.
-    expect(fitName("Entwu\u0308rfe-Fru\u0308hjahr.pdf", 13, measure)).toBe("Entw…ahr.pdf");
-    expect(fitName("Angebot-Gru\u0308n.pdf", 12, measure, 2)).toBe("Ange…u\u0308n.pdf");
+    expect(fit("Entwu\u0308rfe-Fru\u0308hjahr.pdf", 13)).toBe("Entw…ahr.pdf");
+    expect(fit("Angebot-Gru\u0308n.pdf", 12, 2)).toBe("Ange…u\u0308n.pdf");
   });
 
   it("never cuts through an emoji", () => {
-    expect(fitName("Urlaub-📷📷📷📷.zip", 14, measure)).toBe("Url…📷📷📷.zip");
+    expect(fit("Urlaub-📷📷📷📷.zip", 14)).toBe("Url…📷📷📷.zip");
   });
 });
 

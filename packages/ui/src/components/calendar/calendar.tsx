@@ -18,6 +18,7 @@ import { ChevronLeftGlyph, ChevronRightGlyph } from "@/internal/glyphs";
 import { parseIsoDate, toIsoDate } from "@/internal/iso-date";
 import { useToday } from "@/internal/today";
 import { cn } from "@/lib/cn";
+import { dateFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 import { getMessages, type Locale, localeTags } from "@/locale/messages";
 
@@ -229,6 +230,13 @@ export const calendarNavButton = cn(
 const NO_DAY = new Date(1900, 0, 1);
 
 /**
+ * A day of the picker's (midnight where the reader is) as that day in UTC. The formats below are
+ * made once and written in UTC, so a day keeps its name when the reader's zone changes under an
+ * open page.
+ */
+const inUtc = (day: Date) => Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+
+/**
  * A day's name for assistive tech: "Mittwoch, 18. November 2026", in English "Wednesday,
  * November 18, 2026", with "Heute" before it and "ausgewählt" after it where they apply. The
  * picker's own English name writes the day as "18th", which does not contain the "18" the day
@@ -242,15 +250,22 @@ const NO_DAY = new Date(1900, 0, 1);
  */
 function wordsOfDays(locale: Locale) {
   const words = getMessages(locale).calendar;
-  const written = new Intl.DateTimeFormat(localeTags[locale], {
+  const written = dateFormatter(localeTags[locale], {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "UTC",
   });
-  const month = new Intl.DateTimeFormat(localeTags[locale], { month: "long", year: "numeric" });
-  const name = (date: Date, today: boolean) =>
-    today ? `${words.today}, ${written.format(date)}` : written.format(date);
+  const month = dateFormatter(localeTags[locale], {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const name = (date: Date, today: boolean) => {
+    const day = written.format(inUtc(date));
+    return today ? `${words.today}, ${day}` : day;
+  };
   return {
     /** The picker's labels of a calendar to choose from. */
     picking: {
@@ -261,7 +276,7 @@ function wordsOfDays(locale: Locale) {
     },
     /** The picker's labels of a calendar that only shows. */
     showing: {
-      labelGrid: (date: Date) => words.preview(month.format(date)),
+      labelGrid: (date: Date) => words.preview(month.format(inUtc(date))),
     },
     /** A day's name in a calendar that only shows. */
     preview: (date: Date, today: boolean, shown: boolean) =>

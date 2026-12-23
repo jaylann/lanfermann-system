@@ -31,63 +31,29 @@ import {
   DatabaseViewValue,
   DatabaseViewValuePending,
   durationUnit,
-  formatDateValue,
   formatValueNumber,
-  hostOf,
   showsValue,
 } from "./database-view-value";
 import { readDuration } from "./duration";
-import { holdsSeveral, isEmpty, optionById, personById, valuesOf } from "./model";
+import { type FocusHome, focusHome } from "./focus-home";
+import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
+import { RatingEditor } from "./rating-editor";
 import type { DatabaseItem, DatabaseProperty, DatabaseValue } from "./types";
-import { detailsOf, ValueDetails } from "./value-details";
+import { hintOf } from "./value-details";
 
 /** Where a value is edited: in a row, on a card, or in the details of one record. */
 export type PropertyPlace = "row" | "card" | "details";
 
 const NONE = "__none__";
 
-/** A value said in words, for a key's name and for what is announced. */
-export function valueText(
-  property: DatabaseProperty,
-  value: DatabaseValue | undefined,
-  locale: string,
-  words: { yes: string; no: string; noValue: string },
-): string {
-  if (property.type === "checkbox") return value === true ? words.yes : words.no;
-  if (isEmpty(value)) return words.noValue;
-  switch (property.type) {
-    case "status":
-    case "select":
-    case "multiSelect":
-      return valuesOf(value)
-        .map((id) => optionById(property, id)?.label ?? id)
-        .join(", ");
-    case "person":
-      return valuesOf(value)
-        .map((id) => personById(property, id)?.name ?? id)
-        .join(", ");
-    case "date":
-      return formatDateValue(String(value), locale);
-    case "number":
-      return typeof value === "number" ? formatValueNumber(property, value, locale) : String(value);
-    case "url":
-      return hostOf(String(value));
-    case "text":
-      return String(value);
-    default: {
-      const never: never = property;
-      return never;
-    }
-  }
-}
-
 /**
  * Reads a number typed the way the page's language writes it: „1.234,50“ in German, „1,234.50“
- * in English, with or without the grouping. `null` for what is no number.
+ * in English, with or without the grouping. `null` for what is no number. A `share` may be typed
+ * with its sign: „0,08 %“ is 0.0008, and a number without the sign is the share itself.
  */
-export function readNumber(text: string, locale: string): number | null {
+export function readNumber(text: string, locale: string, share = false): number | null {
   const decimal = (1.5).toLocaleString(locale).charAt(1);
   const group = decimal === "," ? "." : ",";
   const cleaned = text
@@ -97,7 +63,8 @@ export function readNumber(text: string, locale: string): number | null {
     .join("")
     .replace(decimal, ".");
   if (cleaned === "" || !/^-?\d*\.?\d+$/.test(cleaned)) return null;
-  return Number(cleaned);
+  // As an exponent, which reads the decimals as they stand: 0.07 / 100 has a float's long tail.
+  return Number(share && text.includes("%") ? `${cleaned}e-2` : cleaned);
 }
 
 /**
@@ -126,6 +93,24 @@ const valueKeyLook = [
   "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
 ].join(" ");
 
+/** What the key of a value carries, whatever it opens. */
+type ValueKeyProps = {
+  ref: (element: HTMLElement | null) => void;
+  className: string;
+  /** The property's id: where a card looks for the key of a value that has moved on it. */
+  "data-property": string;
+  /** The property's id, where the value has a hint (`useValueDetails`). */
+  "data-value-details"?: string;
+  "aria-describedby"?: string;
+};
+
+/** On the key's wash the outline of an empty star is too faint for what one is about to press. */
+const ratingKey =
+  "hover:[--rating-empty:var(--lf-text-muted)] focus-visible:[--rating-empty:var(--lf-text-muted)] data-popup-open:[--rating-empty:var(--lf-text-muted)]";
+
+/** The dotted line of a value that can say more. */
+const hintLine =
+  "[&_.truncate]:underline [&_.truncate]:decoration-fg-muted [&_.truncate]:decoration-dotted [&_.truncate]:decoration-1 [&_.truncate]:underline-offset-[3px]";
 /** A face before a person's name in a menu. */
 function Face({ name, src }: { name: string; src?: string }) {
   return (
@@ -146,46 +131,48 @@ export type PropertyEditorProps = {
   spread?: boolean;
   /** Several options stay on one line, as in a table's row, and what has no room is counted. */
   line?: boolean;
+  /**
+   * The property's name alone, for an unknown value whose word stands once for several (a card's
+   * `UnknownValues`): the name is then the key. The id of the element with the word and its reason.
+   */
+  wordId?: string;
   className?: string;
 };
 
 /**
  * One value of a record that can be changed where it stands: a press on it opens what changes
- * it (the options, the people, a calendar, a field), and a tick toggles. Empty in a row it
+ * it (the options, the people, a calendar, the stars, a field), and a tick toggles. Empty in a row it
  * shows a quiet „+“ under the pointer; in the details it reads what a press does
- * („Termin hinzufügen“). Each change is one `update` of this record. A `readOnly` property's
+ * („Termin hinzufügen“). A value nobody knows (`unknown`) stands there as its word, which a press
+ * changes as it does a value. Each change is one `update` of this record. A `readOnly` property's
  * value is only read.
  */
-export function PropertyEditor(props: PropertyEditorProps) {
-  const { item, property, place, spread, className } = props;
-  const has = showsValue(property, item.values[property.id]) && detailsOf(property, item) !== null;
-  // A value that can be changed stays in the trigger while it is empty or has no details: taken
-  // out of it its editor would start anew, and lose what is open in it and the focus.
-  const stays = !property.readOnly && "details" in property && property.details !== undefined;
-  if (place === "details" || !(has || stays)) return <ValueEditor {...props} />;
-  return (
-    <ValueDetails item={item} property={property} place={place} has={has} spread={spread}>
-      {/* On a card the value reaches past its line at both ends: here what is around it does. */}
-      <ValueEditor {...props} className={cn(place === "card" && "mx-0", className)} />
-    </ValueDetails>
-  );
-}
-
-function ValueEditor({
+export function PropertyEditor({
   item,
   property,
   place,
-  spread = false,
-  line = false,
+  spread: spreads = false,
+  line: oneLine = false,
+  wordId,
   className,
 }: PropertyEditorProps) {
   const { commit, look } = useDatabaseView("PropertyEditor");
   const { messages } = useLocale();
   const words = messages.databaseView;
+  const [home] = useState(focusHome);
   const value = item.values[property.id];
   const save = (next: DatabaseValue) =>
     commit({ type: "update", ids: [item.id], patch: { values: { [property.id]: next } } });
   const shows = showsValue(property, value);
+  const unknown = unknownOf(property, item);
+  // A word stands alone, with no change at its column's end: its place is as wide as it is.
+  const spread = spreads && !unknown;
+  // Beside the view the details write what a value says more; everywhere else the view's sheet
+  // does, which finds the value by its property's id (`useValueDetails`).
+  const hinted = place !== "details" && wordId === undefined && hintOf(property, item) !== null;
+  const says = hinted ? property.id : undefined;
+  // An unknown value's word brings its line itself (`UnknownWord`).
+  const line = hinted && shows ? hintLine : undefined;
   // What a number's face needs beside the number: its earlier one, and how the view draws it.
   const figure =
     property.type === "number"
@@ -200,6 +187,14 @@ function ValueEditor({
         }
       : undefined;
 
+  const name = <span className="sr-only">{`${property.label}: `}</span>;
+
+  const label = (
+    <span data-slot="database-view-unknown-name" className="truncate text-fg-muted">
+      {property.label}
+    </span>
+  );
+
   // Still on its way: its placeholder, where an empty value would offer to be filled in.
   if (!shows && item.pending?.includes(property.id)) {
     return (
@@ -208,33 +203,38 @@ function ValueEditor({
         data-pending=""
         className={cn("inline-flex max-w-full min-w-0 items-center", valueKey[place], className)}
       >
-        <span className="sr-only">{`${property.label}: `}</span>
+        {name}
         <DatabaseViewValuePending label={words.valuePending} />
       </span>
     );
   }
 
-  // A value another system writes: read where it stands, never a key. Empty, it draws nothing.
+  // A value another system writes: read where it stands, never a key. Empty, it draws nothing,
+  // or the word for why.
   if (property.readOnly) {
-    if (!shows) return null;
+    if (!shows && !unknown) return null;
+    if (wordId !== undefined) return label;
     return (
       <span
         data-slot="database-view-property"
         data-read-only=""
+        data-value-details={says}
         className={cn(
-          "inline-flex max-w-full min-w-0 items-center text-sm",
+          "inline-flex max-w-full min-w-0 items-center rounded-sm text-sm transition-[background-color] spring-snap data-showing:bg-hover",
           valueKey[place],
+          line,
           spread && "w-full",
           className,
         )}
       >
-        <span className="sr-only">{`${property.label}: `}</span>
+        {name}
         <DatabaseViewValue
           property={property}
           value={value}
+          unknown={unknown}
           density={place === "row" ? "compact" : "full"}
           look={look.chips}
-          line={line}
+          line={oneLine}
           {...figure}
         />
       </span>
@@ -263,34 +263,55 @@ function ValueEditor({
    * Dez. 2026“), or where it is empty, what a press does. Its words are its name, so what is
    * seen is what is heard.
    */
-  const face: ReactNode = shows ? (
-    <>
-      <span className="sr-only">{`${property.label}: `}</span>
-      <DatabaseViewValue
-        property={property}
-        value={value}
-        density={place === "row" ? "compact" : "full"}
-        look={look.chips}
-        line={line}
-        // No link inside the key: the details put one beside it.
-        link={false}
-        className="pointer-events-none"
-        {...figure}
-      />
-    </>
-  ) : place === "details" ? (
-    <span className="text-fg-muted">{words.add(property.label)}</span>
-  ) : (
-    <>
-      <span className="sr-only">{words.add(property.label)}</span>
-      <Icon
-        icon={Add01Icon}
-        size={14}
-        className="text-fg-muted opacity-0 transition-opacity spring-snap group-focus-within/row:opacity-100 group-hover/row:opacity-100"
-      />
-    </>
+  const face: ReactNode =
+    wordId !== undefined ? (
+      label
+    ) : shows || unknown ? (
+      <>
+        {name}
+        <DatabaseViewValue
+          property={property}
+          value={value}
+          unknown={unknown}
+          density={place === "row" ? "compact" : "full"}
+          look={look.chips}
+          line={oneLine}
+          // No link inside the key: the details put one beside it.
+          link={false}
+          className="pointer-events-none"
+          {...figure}
+        />
+      </>
+    ) : place === "details" ? (
+      <span className="text-fg-muted">{words.add(property.label)}</span>
+    ) : (
+      <>
+        <span className="sr-only">{words.add(property.label)}</span>
+        <Icon
+          icon={Add01Icon}
+          size={14}
+          className="text-fg-muted opacity-0 transition-opacity spring-snap group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+        />
+      </>
+    );
+  const keyClass = cn(
+    valueKeyLook,
+    valueKey[place],
+    line,
+    spread && "w-full",
+    property.type === "rating" && ratingKey,
+    // Names stand side by side, closer than a finger's target: their card is a `touch-row`. Each
+    // is as wide as its place, plus the wash that reaches past it.
+    wordId !== undefined && "touch-target max-w-[calc(100%+0.5rem)]",
+    className,
   );
-  const keyClass = cn(valueKeyLook, valueKey[place], spread && "w-full", className);
+  const keyProps: ValueKeyProps = {
+    ref: home.key,
+    className: keyClass,
+    "data-property": property.id,
+    "data-value-details": says,
+    "aria-describedby": wordId,
+  };
 
   if ("options" in property || property.type === "person") {
     const several = holdsSeveral(property);
@@ -314,13 +335,13 @@ function ValueEditor({
       <Menu {...nonModal}>
         <MenuTrigger
           data-slot="database-view-property"
-          className={keyClass}
+          {...keyProps}
           // A press on a value opens its options; it does not choose the record.
           onDoubleClick={(event) => event.stopPropagation()}
         >
           {face}
         </MenuTrigger>
-        <MenuContent className="max-h-80 overflow-y-auto">
+        <MenuContent {...home.popup} className="max-h-80 overflow-y-auto">
           {several ? (
             choices.map((choice) => (
               <MenuCheckboxItem
@@ -356,7 +377,8 @@ function ValueEditor({
   if (property.type === "date") {
     return (
       <DateEditor
-        keyClass={keyClass}
+        keyProps={keyProps}
+        popup={home.popup}
         face={face}
         value={value}
         time={holdsTime(property)}
@@ -366,8 +388,29 @@ function ValueEditor({
     );
   }
 
+  if (property.type === "rating") {
+    return (
+      <RatingEditor
+        keyProps={keyProps}
+        popup={home.popup}
+        face={face}
+        label={property.label}
+        max={starsOf(property)}
+        value={value}
+        save={save}
+      />
+    );
+  }
+
   const editor = (
-    <TextEditor property={property} keyClass={keyClass} face={face} value={value} save={save} />
+    <TextEditor
+      property={property}
+      keyProps={keyProps}
+      popup={home.popup}
+      face={face}
+      value={value}
+      save={save}
+    />
   );
   // In the details an address can be followed by a key of its own beside the one that changes
   // it. A row and a card keep only the address: a second key there crowds the value.
@@ -589,14 +632,16 @@ export function DateSheet({
 }
 
 function DateEditor({
-  keyClass,
+  keyProps,
+  popup,
   face,
   value,
   time,
   timeRequired,
   save,
 }: {
-  keyClass: string;
+  keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   time: boolean;
@@ -606,10 +651,10 @@ function DateEditor({
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger data-slot="database-view-property" className={keyClass}>
+      <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-2 p-2">
+      <PopoverContent {...popup} align="start" className="w-auto gap-2 p-2">
         <DateSheet
           value={value}
           time={time}
@@ -624,13 +669,15 @@ function DateEditor({
 
 function TextEditor({
   property,
-  keyClass,
+  keyProps,
+  popup,
   face,
   value,
   save,
 }: {
   property: Extract<DatabaseProperty, { type: "text" | "url" | "number" }>;
-  keyClass: string;
+  keyProps: ValueKeyProps;
+  popup: FocusHome["popup"];
   face: ReactNode;
   value: DatabaseValue | undefined;
   save: (next: DatabaseValue) => void;
@@ -649,15 +696,22 @@ function TextEditor({
       : typeof value === "string"
         ? value
         : "";
-  const [text, setText] = useState(shown);
+  // What the field opened with: the value may change elsewhere while it is open.
+  const [opened, setOpened] = useState({ text: shown, value });
+  // What was typed: `null` until something is, and then leaving the field saves nothing.
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? opened.text;
   const take = () => {
-    // A length of time is shown rounded („12 min 34 s“): left as it stood, it keeps its number.
-    if (duration && text === shown) return;
-    const next =
-      property.type === "number"
+    if (typed === null) return;
+    // A number may be shown rounded („12 min 34 s“, a share's tenth decimal): typed back to what it
+    // was, it has every digit again.
+    const back = property.type === "number" && text === opened.text;
+    const next = back
+      ? (opened.value ?? null)
+      : property.type === "number"
         ? duration
           ? durationValue(text, durationUnit(property))
-          : readNumber(text, tag)
+          : readNumber(text, tag, property.format === "percent")
         : text.trim() === ""
           ? null
           : text.trim();
@@ -668,15 +722,17 @@ function TextEditor({
     <Popover
       open={open}
       onOpenChange={(next, details) => {
-        if (next) setText(shown);
-        else if (details.reason !== "escape-key") take();
+        if (next) {
+          setOpened({ text: shown, value });
+          setTyped(null);
+        } else if (details.reason !== "escape-key") take();
         setOpen(next);
       }}
     >
-      <PopoverTrigger data-slot="database-view-property" className={keyClass}>
+      <PopoverTrigger data-slot="database-view-property" {...keyProps}>
         {face}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2">
+      <PopoverContent {...popup} align="start" className="w-64 p-2">
         <Input
           size="sm"
           aria-label={property.label}
@@ -690,7 +746,7 @@ function TextEditor({
           }
           type={property.type === "url" ? "url" : "text"}
           autoFocus
-          onChange={(event) => setText(event.currentTarget.value)}
+          onChange={(event) => setTyped(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();

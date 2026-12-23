@@ -3,20 +3,13 @@
  * full for assistive tech, a time of day. Days are written in UTC, as they are counted
  * (`calendar-time.ts`), so the same day reads the same wherever this runs. No hooks.
  */
+import { dateFormatter } from "@/lib/format";
+
 import type { DatabaseCalendarSpan } from "../types";
 import { daysInSight, isoWeek, weekdayOf } from "./calendar-time";
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatter(tag: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${tag}\n${JSON.stringify(options)}`;
-  let found = formatters.get(key);
-  if (!found) {
-    found = new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" });
-    formatters.set(key, found);
-  }
-  return found;
-}
+const formatter = (tag: string, options: Intl.DateTimeFormatOptions) =>
+  dateFormatter(tag, { ...options, timeZone: "UTC" });
 
 const dateOf = (day: string): Date => new Date(`${day}T00:00:00Z`);
 
@@ -49,6 +42,11 @@ export function fullDay(day: string, tag: string): string {
 /** A day without its year, for a list's head: „Montag, 21. Dezember“. */
 export function longDay(day: string, tag: string): string {
   return formatter(tag, { weekday: "long", day: "numeric", month: "long" }).format(dateOf(day));
+}
+
+/** A day in short, over the menu of a place on it: „Mo., 21. Dez.“. */
+export function shortDay(day: string, tag: string): string {
+  return formatter(tag, { weekday: "short", day: "numeric", month: "short" }).format(dateOf(day));
 }
 
 /** A time of day as the language writes it: „09:30“, „9:30 AM“. */

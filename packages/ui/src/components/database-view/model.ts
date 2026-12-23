@@ -3,6 +3,8 @@
  * how they fall into groups, and how a change is written into them. Pure, so every rule is tested
  * on its own (`model.test.ts`).
  */
+import { starsGiven, starsWidth } from "@/components/rating/rating-value";
+
 import type { OptionChipLook } from "./option-chip";
 import type {
   DatabaseCalendarConfig,
@@ -16,7 +18,9 @@ import type {
   DatabasePlace,
   DatabaseProperty,
   DatabasePropertyType,
+  DatabaseRatingProperty,
   DatabaseSort,
+  DatabaseUnknown,
   DatabaseValue,
   DatabaseViewConfig,
   DatabaseViewType,
@@ -60,6 +64,21 @@ export function valuesOf(value: DatabaseValue | undefined): string[] {
   return [];
 }
 
+/** How many stars a rating has: a whole number from 1, `max` as the drawing reads it. */
+export function starsOf(property: DatabaseRatingProperty): number {
+  return starsGiven(null, property.max).max;
+}
+
+/**
+ * The keys of the groups a value stands in, and what a filter asks for: the ids it holds, or a
+ * rating's whole stars as text (`"4"` for 4.6, the row of stars that looks like its own).
+ */
+export function heldKeys(property: DatabaseProperty, value: DatabaseValue | undefined): string[] {
+  if (property.type !== "rating") return valuesOf(value);
+  if (typeof value !== "number" || isEmpty(value)) return [];
+  return [String(starsGiven(value, property.max).whole)];
+}
+
 /** Whether a value says nothing. `false` is a value: a checkbox that is not ticked. */
 export function isEmpty(value: DatabaseValue | undefined): boolean {
   if (value === null || value === undefined || value === "") return true;
@@ -67,18 +86,57 @@ export function isEmpty(value: DatabaseValue | undefined): boolean {
   return typeof value === "number" && Number.isNaN(value);
 }
 
+/**
+ * What stands in place of a record's missing value (`unknown`), or `undefined` where there is
+ * nothing to say: the value is there, it is still on its way (`pending`: whether it will be
+ * missing is not known yet), or the page has no word for it.
+ */
+export function unknownOf(
+  property: DatabaseProperty,
+  item: DatabaseItem,
+): DatabaseUnknown | undefined {
+  if (!("unknown" in property) || !property.unknown) return undefined;
+  if (!isEmpty(item.values[property.id]) || item.pending?.includes(property.id)) return undefined;
+  return property.unknown(item) ?? undefined;
+}
+
+/** Values of one record that are unknown for the same reason, and the word they share. */
+export type UnknownGroup = { unknown: DatabaseUnknown; properties: DatabaseProperty[] };
+
+/**
+ * The unknown ones among a record's values, gathered by their word and their reason: the same word
+ * for another reason is a group of its own. In the order of each group's first property.
+ */
+export function gatherUnknown(
+  properties: readonly DatabaseProperty[],
+  item: DatabaseItem,
+): UnknownGroup[] {
+  const groups: UnknownGroup[] = [];
+  for (const property of properties) {
+    const unknown = unknownOf(property, item);
+    if (!unknown) continue;
+    const same = groups.find(
+      (group) => group.unknown.word === unknown.word && group.unknown.reason === unknown.reason,
+    );
+    if (same) same.properties.push(property);
+    else groups.push({ unknown, properties: [property] });
+  }
+  return groups;
+}
+
 /** Whether a property holds several values at once. */
 export function holdsSeveral(property: DatabaseProperty): boolean {
   return property.type === "multiSelect" || (property.type === "person" && !!property.multiple);
 }
 
-/** Whether a view can be grouped by a property: its values are options or people. */
+/** Whether a view can be grouped by a property: its values are options, people or stars. */
 export function canGroupBy(property: DatabaseProperty | undefined): boolean {
   return (
     property?.type === "status" ||
     property?.type === "select" ||
     property?.type === "multiSelect" ||
-    property?.type === "person"
+    property?.type === "person" ||
+    property?.type === "rating"
   );
 }
 
@@ -225,6 +283,11 @@ export const MAX_COLUMN_WIDTH = 960;
 export const COLUMN_STEP = 16;
 export const COLUMN_STEP_LARGE = 64;
 
+/** What stands on a value's key beside it, in px: 4 at each end. */
+export const KEY = 8;
+/** A table's cell around its value, in px: 8 at each end, and the column's rule. */
+export const CELL_PADDING = 17;
+
 /**
  * The narrowest a table's column is set, in px: room for its name's symbol and a few letters,
  * and for the least its values say (a tick, a short figure, a day and a month, a face).
@@ -248,6 +311,9 @@ export function minColumnWidth(type: DatabaseColumnType): number {
       return 120;
     case "date":
       return 112;
+    case "rating":
+      // Five stars whole, with what stands around a value in its cell.
+      return starsWidth(5) + KEY + CELL_PADDING;
     default: {
       const never: never = type;
       return never;
@@ -257,9 +323,11 @@ export function minColumnWidth(type: DatabaseColumnType): number {
 
 /**
  * The least of a property's column (`minColumnWidth`), with the look its options are drawn in: a
- * chip that has both a dot and a symbol before its word needs the symbol's room as well.
+ * chip that has both a dot and a symbol before its word needs the symbol's room as well. A
+ * rating's is as wide as its stars: they are read whole or not at all.
  */
 export function leastWidth(property: DatabaseProperty, chips: OptionChipLook): number {
+  if (property.type === "rating") return starsWidth(starsOf(property)) + KEY + CELL_PADDING;
   const symbols =
     property.type === "multiSelect" &&
     chips === "dot" &&
@@ -295,7 +363,10 @@ function folded(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").toLowerCase();
 }
 
-/** The words a record can be found by: its title, its texts, the names of its options and people. */
+/**
+ * The words a record can be found by: its title, its texts, the names of its options and people,
+ * and what stands in place of a value nobody knows.
+ */
 function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
   const words = [item.title];
   for (const property of properties) {
@@ -316,6 +387,8 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
       default:
         break;
     }
+    // Whatever the type: a word that is seen is found.
+    words.push(unknownOf(property, item)?.word ?? "");
   }
   return folded(words.join("\n"));
 }
@@ -335,9 +408,10 @@ export function matchesQuery(
 /**
  * Whether a record passes a view's filters (`view.filters`), as the view itself asks before it
  * draws one: its value of each filter's property is among the filter's `values`, where `null`
- * stands for none. A property with several values passes with any of them; a filter without
- * values, or on a property that is gone, lets every record pass. What is searched for is not
- * asked. For a page that counts beside the view what the filters leave.
+ * stands for none, and `"4"` for a rating of four whole stars (4.6 as well). A property with
+ * several values passes with any of them; a filter without values, or on a property that is gone,
+ * lets every record pass. What is searched for is not asked. For a page that counts beside the
+ * view what the filters leave.
  */
 export function matchesFilters(
   item: DatabaseItem,
@@ -351,7 +425,7 @@ export function matchesFilters(
     const value = item.values[property.id];
     if (property.type === "checkbox") return filter.values.includes(value === true);
     if (isEmpty(value)) return filter.values.includes(null);
-    const held = valuesOf(value);
+    const held = heldKeys(property, value);
     return filter.values.some((wanted) => typeof wanted === "string" && held.includes(wanted));
   });
 }
@@ -380,14 +454,27 @@ export type DatabaseValueChange = {
   tone: "positive" | "negative" | "neutral";
 };
 
-/** The amount below which a change is none, in its own measure: a twentieth of a percent or point. */
-const FLAT = { relative: 0.0005, points: 0.05 } as const;
+/** The relative change below which there is none: a twentieth of a percent. */
+const FLAT = 0.0005;
+
+/** With how many decimals a change in points is written. */
+export type PointDecimals = { least: number; most: number };
+
+/**
+ * The decimals of a share's change in points: as many as the share itself. One that is written
+ * whole changes by up to a tenth, and one without `decimals` too.
+ */
+export function pointDecimals(property: DatabaseProperty): PointDecimals {
+  const decimals = property.type === "number" ? (property.decimals ?? 0) : 0;
+  return { least: decimals, most: Math.max(1, decimals) };
+}
 
 /**
  * How a record's number changed against its earlier one (`change.from`), or `undefined` where
  * there is nothing to say: the property shows no change, either number is missing, or the
  * earlier one is 0 (nothing can be a share of nothing). A share (`format: "percent"`) changes
- * in points, everything else relative to the earlier number.
+ * in points, everything else relative to the earlier number. One that rounds to nothing as it
+ * is written is `flat`.
  */
 export function changeOf(
   property: DatabaseProperty,
@@ -401,7 +488,9 @@ export function changeOf(
   const kind = property.format === "percent" ? "points" : "relative";
   if (kind === "relative" && before === 0) return undefined;
   const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
-  const trend = Math.abs(amount) < FLAT[kind] ? "flat" : amount > 0 ? "up" : "down";
+  // Half of the last decimal the points are written with.
+  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property).most : FLAT;
+  const trend = Math.abs(amount) < flat ? "flat" : amount > 0 ? "up" : "down";
   const good = property.change.good ?? "up";
   const tone =
     trend === "flat" || good === "none" ? "neutral" : trend === good ? "positive" : "negative";
@@ -432,6 +521,7 @@ function sortKey(
     case "checkbox":
       return value === true ? 1 : 0;
     case "number":
+    case "rating":
       return typeof value === "number" && !Number.isNaN(value) ? value : undefined;
     case "date":
     case "text":
@@ -514,10 +604,15 @@ export type DatabaseSection = {
   group: DatabaseGroup | null;
   option?: DatabaseOption;
   person?: DatabasePerson;
+  /** Of a rating: how many whole stars its records have, and of how many. */
+  stars?: { count: number; max: number };
   items: DatabaseItem[];
 };
 
-/** The groups a property makes, in order: the empty one first, then each option or person. */
+/**
+ * The groups a property makes, in order: the empty one first, then each option or person, or a
+ * rating's stars from the most down to none.
+ */
 export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "items">[] {
   const none = { key: NO_VALUE, group: { property: property.id, value: null } };
   if ("options" in property) {
@@ -540,14 +635,30 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
       })),
     ];
   }
+  if (property.type === "rating") {
+    const max = starsOf(property);
+    return [
+      none,
+      ...Array.from({ length: max + 1 }, (_, index) => {
+        const count = max - index;
+        const value = String(count);
+        return {
+          key: groupKey(value),
+          group: { property: property.id, value },
+          stars: { count, max },
+        };
+      }),
+    ];
+  }
   return [];
 }
 
 /**
  * The groups of a view, each with its records in the view's order. A record that holds several
  * values stands in each of their groups. The group of empty records shows only while it holds
- * any, or with `keepNoValue`; `keepEmpty` keeps the other empty groups (a board's columns), else
- * they are left out (a list). Hidden groups are left out and given apart, for the menu that shows them again.
+ * any, or with `keepNoValue`, and a rating's group of no whole star only while it holds any: no
+ * star is no choice. `keepEmpty` keeps the other empty groups (a board's columns), else they are
+ * left out (a list). Hidden groups are left out and given apart, for the menu that shows them again.
  */
 export function sectionsOf(
   visible: readonly DatabaseItem[],
@@ -562,14 +673,15 @@ export function sectionsOf(
   const all = groupsOf(property).map((section) => ({ ...section, items: [] as DatabaseItem[] }));
   const byKey = new Map(all.map((section) => [section.key, section]));
   for (const item of visible) {
-    const held = valuesOf(item.values[property.id]);
+    const held = heldKeys(property, item.values[property.id]);
     const keys = held.length === 0 ? [NO_VALUE] : held.map(groupKey);
     for (const key of new Set(keys)) byKey.get(key)?.items.push(item);
   }
   const hiddenKeys = new Set(view.hiddenGroups ?? []);
-  const shown = all.filter(
-    (section) => section.items.length > 0 || (section.key === NO_VALUE ? keepNoValue : keepEmpty),
-  );
+  const shown = all.filter(({ key, stars, items }) => {
+    if (items.length > 0) return true;
+    return key === NO_VALUE ? keepNoValue : keepEmpty && stars?.count !== 0;
+  });
   return {
     sections: shown.filter((section) => !hiddenKeys.has(section.key)),
     hidden: all.filter((section) => hiddenKeys.has(section.key)),
@@ -579,7 +691,8 @@ export function sectionsOf(
 /**
  * A record with a group's value written into it. One value is replaced; of several, the one it
  * came `from` (if any) gives way to the new one, and the empty group (`null`) takes `from` away,
- * or all of them where it came from no group.
+ * or all of them where it came from no group. A rating becomes the group's number of stars, and
+ * one that stands in the group already (4.6 in that of four) stays as it is.
  */
 export function withGroupValue(
   item: DatabaseItem,
@@ -599,6 +712,9 @@ export function withGroupValue(
       next.splice(at === -1 ? next.length : Math.min(at, next.length), 0, to);
       value = next;
     }
+  } else if (property.type === "rating" && to !== null) {
+    const now = item.values[property.id] ?? null;
+    value = heldKeys(property, now).includes(to) ? now : Number(to);
   } else {
     value = to;
   }
@@ -798,7 +914,7 @@ export function reflects(
       const property = change.group ? propertyById(properties, change.group.property) : undefined;
       const inGroup = (item: DatabaseItem) => {
         if (!property || !change.group) return true;
-        const held = valuesOf(item.values[property.id]);
+        const held = heldKeys(property, item.values[property.id]);
         return change.group.value === null ? held.length === 0 : held.includes(change.group.value);
       };
       if (!change.ids.every((id) => inGroup(byId.get(id)!))) return false;

@@ -65,7 +65,12 @@ export {
   type BarChartSeries,
   type BarChartWords,
 } from "./components/bar-chart/bar-chart";
-export { BarList, type BarListItem, type BarListProps } from "./components/bar-list/bar-list";
+export {
+  BarList,
+  type BarListItem,
+  type BarListProps,
+  type BarListTone,
+} from "./components/bar-list/bar-list";
 export {
   BreadcrumbEllipsis,
   type BreadcrumbEllipsisProps,
@@ -248,6 +253,7 @@ export {
 } from "./components/database-view/abilities";
 export {
   type DatabaseCalendarEntryContext,
+  type DatabaseCalendarMarkContext,
   type DatabaseCalendarRoom,
 } from "./components/database-view/calendar/calendar-scope";
 export { type DatabaseCalendarShortcuts } from "./components/database-view/calendar/use-calendar-keys";
@@ -352,10 +358,12 @@ export {
   type DatabasePlace,
   type DatabaseProperty,
   type DatabasePropertyType,
+  type DatabaseRatingProperty,
   type DatabaseRecordAbility,
   type DatabaseRowAction,
   type DatabaseSort,
   type DatabaseTextProperty,
+  type DatabaseUnknown,
   type DatabaseValue,
   type DatabaseViewAbilities,
   type DatabaseViewConfig,
@@ -567,6 +575,13 @@ export {
   type FunnelDoorsWords,
 } from "./components/funnel/funnel-doors";
 export {
+  FunnelRiver,
+  type FunnelRiverDoor,
+  type FunnelRiverProps,
+  type FunnelRiverStep,
+  type FunnelRiverWords,
+} from "./components/funnel/funnel-river";
+export {
   Ground,
   type GroundMode,
   type GroundName,
@@ -760,6 +775,10 @@ export {
   ProgressTrack,
   ProgressValue,
 } from "./components/progress/progress";
+export type {
+  PromptInputChoice,
+  PromptInputOption,
+} from "./components/prompt-input/prompt-context";
 export {
   PromptInput,
   PromptInputActions,
@@ -773,10 +792,26 @@ export {
   PromptInputTextarea,
   type PromptInputTextareaProps,
 } from "./components/prompt-input/prompt-input";
+export {
+  PromptInputChosen,
+  type PromptInputChosenProps,
+  PromptInputMenu,
+  type PromptInputMenuProps,
+} from "./components/prompt-input/prompt-input-options";
+export {
+  PromptInputNote,
+  type PromptInputNoteProps,
+  PromptInputSettings,
+  type PromptInputSettingsProps,
+  type PromptInputTile,
+  PromptInputTiles,
+  type PromptInputTilesProps,
+} from "./components/prompt-input/prompt-input-settings";
 export { Prose } from "./components/prose/prose";
 export { Quote, type QuoteProps } from "./components/quote/quote";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/radio/radio";
 export { RadioCard, type RadioCardProps } from "./components/radio-card/radio-card";
+export { Rating, type RatingProps } from "./components/rating/rating";
 export {
   ReferenceEntry,
   ReferenceEntryBody,
@@ -1164,6 +1199,10 @@ export {
   type WaterfallStep,
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
+export {
+  WorldMapSkeleton,
+  type WorldMapSkeletonProps,
+} from "./components/world-map/world-map-skeleton";
 export {
   type WrittenCallout,
   type WrittenColor,

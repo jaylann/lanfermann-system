@@ -5,13 +5,11 @@ import {
   Children,
   type ClipboardEvent,
   type ComponentProps,
-  createContext,
   type DragEvent,
   isValidElement,
   type KeyboardEvent,
   type ReactElement,
   useCallback,
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -40,32 +38,13 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
 
 import { promptKey, TOUCH_ONLY } from "./keys";
-
-type PromptContextValue = {
-  value: string;
-  setValue: (value: string) => void;
-  running: boolean;
-  disabled: boolean;
-  canSend: boolean;
-  touchOnly: boolean;
-  textareaId: string;
-  send: () => void;
-  stop: () => void;
-  addFiles: (files: readonly File[]) => void;
-  accept?: string;
-  /** The prompt's attachments say how many there are, and how the last is taken away. */
-  setAttachments: (count: number, removeLast: (() => void) | undefined) => void;
-  removeLast: () => boolean;
-  focusText: () => void;
-};
-
-const PromptContext = createContext<PromptContextValue | null>(null);
-
-function usePrompt(part: string) {
-  const context = useContext(PromptContext);
-  if (!context) throw new Error(`${part} belongs inside a PromptInput.`);
-  return context;
-}
+import {
+  PromptContext,
+  type PromptContextValue,
+  type PromptInputOption,
+  usePrompt,
+} from "./prompt-context";
+import { PromptFileInput } from "./prompt-file-input";
 
 export type PromptInputProps = Omit<
   ComponentProps<"form">,
@@ -95,6 +74,12 @@ export type PromptInputProps = Omit<
   maxSize?: number;
   disabled?: boolean;
   /**
+   * What can be added to the prompt besides its text and files, and usually is not: a style, a
+   * project. A `PromptInputMenu` lists them behind its + key, a `PromptInputChosen` shows those
+   * that are set as chips. What is always set (the model) is a key of its own in the row.
+   */
+  options?: readonly PromptInputOption[];
+  /**
    * What the field is cut as. `field` (the default): a socket in the page, like every text
    * field. `dock`: one raised surface that floats over the page it belongs to, like an
    * `ActionBar`, for a composer docked at the foot of a list or a grid. The page places it
@@ -109,6 +94,8 @@ export type PromptInputProps = Omit<
   focusHalo?: boolean;
 };
 
+const NO_OPTIONS: readonly PromptInputOption[] = [];
+
 /**
  * The field a prompt to an assistant is written in: one socket that holds the text, the files
  * attached to it, the attach key and the send key, so the halo goes around all of it. Put a
@@ -117,6 +104,7 @@ export type PromptInputProps = Omit<
  *
  * The text stands on top and the keys in a row of their own under it, the paper clip at the
  * left and send at the right, where there is room for more keys (Justin, 2026-11-19).
+ * For a prompt with more to set than files, see `PromptInputActions`.
  *
  * Enter sends and Shift+Enter breaks the line; on a screen that is only touched, Enter breaks
  * the line and the key sends. A word being composed (Japanese, Chinese) is never sent. While
@@ -140,6 +128,7 @@ export function PromptInput({
   accept,
   maxSize,
   disabled = false,
+  options = NO_OPTIONS,
   surface = "field",
   focusHalo = false,
   className,
@@ -163,6 +152,7 @@ export function PromptInput({
   // A screen that is only touched (no mouse, no trackpad). False on the server.
   const touchOnly = useMediaQuery(TOUCH_ONLY);
   const textareaId = useId();
+  const menuId = useId();
   const canSend = !disabled && (value.trim() !== "" || attachments > 0);
 
   // The text as it stands now, for a send that fails later; null once the prompt is gone.
@@ -204,10 +194,12 @@ export function PromptInput({
     canSend,
     touchOnly,
     textareaId,
+    menuId,
     send,
     stop: () => onStop?.(),
     addFiles,
     accept,
+    options,
     setAttachments,
     removeLast: () => {
       if (!removeLastRef.current) return false;
@@ -228,8 +220,10 @@ export function PromptInput({
         data-surface={surface}
         data-running={running ? "" : undefined}
         data-dragging={dragging ? "" : undefined}
-        className={cn("w-full min-w-0", className)}
+        className={cn("@container/prompt w-full min-w-0", className)}
         onSubmit={(event) => {
+          // A form in a sheet opened from one of the keys sends itself, not the prompt.
+          if (event.target !== event.currentTarget) return;
           event.preventDefault();
           send();
         }}
@@ -279,7 +273,11 @@ export function PromptInput({
           )}
           // A grid (its areas are in assistant.css); as a utility, so it beats Grow's own box.
           contentClassName="grid p-1"
-          onMouseDown={focusFieldControl}
+          // A press in a sheet opened from one of the keys reaches here as well, through React's
+          // tree: only one on the field itself goes to the text.
+          onMouseDown={(event) => {
+            if (event.currentTarget.contains(event.target as Node)) focusFieldControl(event);
+          }}
         >
           {children}
         </Grow>
@@ -393,10 +391,39 @@ export function PromptInputTextarea({
   );
 }
 
-/** The keys of the prompt: attach, send, and whatever else belongs there. */
+/**
+ * The keys of the prompt, in one row that never becomes two: what can be added at its start
+ * (`PromptInputAttach`, or `PromptInputMenu`), then a `ButtonGroup` with the model and its
+ * settings (a `Select`, a `PromptInputSettings`), what has been set (`PromptInputChosen`), and at
+ * its end what it costs (`PromptInputNote`) and send.
+ *
+ * Where it gets tight, things give way in this order: the words of the note, the names on the
+ * chips, the chips themselves (into the + menu, which counts them), and last the model's name.
+ */
 export function PromptInputActions({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="prompt-input-actions" className={cn(className)} {...props} />;
+  return (
+    <div
+      data-slot="prompt-input-actions"
+      className={cn("touch-row", rowFitting, className)}
+      {...props}
+    />
+  );
 }
+
+/**
+ * The fittings in the row give way instead of pushing send out: each by its first key alone (the
+ * model), whose words are cut last of all; the keys after it stay whole. A select in the row is
+ * as wide as its words. On a phone the keys lose their chevrons and some padding first. (The
+ * first key is asked for as button-group.css does: an open popup puts hidden siblings beside its
+ * key, so `:first-child` would change with it.)
+ */
+const rowFitting = [
+  "*:data-[slot=button-group]:min-w-0 *:data-[slot=button-group]:shrink",
+  "**:data-[slot=select-trigger]:min-w-0",
+  "[&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:min-w-0 [&>[data-slot=button-group]>[data-group-key]:not([data-group-key]~*)]:shrink",
+  "@max-[27rem]/prompt:**:data-group-key:px-2",
+  "@max-[27rem]/prompt:**:data-[slot=select-icon]:hidden @max-[27rem]/prompt:**:data-[slot=prompt-input-chevron]:hidden",
+].join(" ");
 
 /** A quiet key inside the field, cut concentric to its corner. */
 const innerKey = "rounded-[calc(var(--field-radius)-4px)]";
@@ -443,21 +470,7 @@ export function PromptInputAttach({
         />
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        hidden
-        tabIndex={-1}
-        accept={prompt.accept}
-        data-slot="prompt-input-file"
-        onChange={(event) => {
-          prompt.addFiles([...(event.target.files ?? [])]);
-          // So the same file can be chosen again.
-          event.target.value = "";
-          prompt.focusText();
-        }}
-      />
+      <PromptFileInput ref={input} />
     </>
   );
 }

@@ -21,6 +21,7 @@ import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
+import { WorldMap } from "@/components/world-map/world-map";
 
 import {
   forcedBand,
@@ -31,8 +32,9 @@ import {
   forcedDotRing,
   forcedEmpty,
   forcedFill,
-  forcedFlag,
+  forcedHairline,
   forcedKeyLine,
+  forcedMark,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
@@ -103,8 +105,9 @@ const recipeClasses = [
   ...Object.values(forcedStroke),
   ...Object.values(forcedFill),
   ...Object.values(forcedPointerDot),
-  ...Object.values(forcedFlag),
-  forcedSpan,
+  ...Object.values(forcedMark),
+  ...Object.values(forcedHairline),
+  forcedSpan(),
   forcedRule,
   forcedBand,
   forcedPointer,
@@ -185,16 +188,38 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
   ],
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
-  "forced-colors:border-x": [
-    "border-inline-style: var(--tw-border-style); border-inline-width: 1px",
-  ],
+  "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
+  "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
+  "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
+  "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
   "forced-colors:border-[GrayText]": ["border-color: GrayText"],
-  "forced-colors:text-[Canvas]!": ["color: Canvas !important"],
+  // A mark over a time chart: its chip's edge, what ties it to its day, the hollow of its disc on
+  // the line, and what is light alone (washes, fades, a glow), which is gone.
+  "forced-colors:data-quiet:outline": [OUTLINE, "[data-quiet]"],
+  "forced-colors:data-quiet:-outline-offset-1": [INSIDE, "[data-quiet]"],
+  "forced-colors:data-quiet:outline-[GrayText]": ["outline-color: GrayText", "[data-quiet]"],
+  "forced-colors:data-lit:outline-2": [
+    "outline-style: var(--tw-outline-style); outline-width: 2px",
+    "[data-lit]",
+  ],
+  "forced-colors:data-lit:-outline-offset-1": [INSIDE, "[data-lit]"],
+  "forced-colors:data-lit:outline-[Highlight]": ["outline-color: Highlight", "[data-lit]"],
+  "forced-colors:bg-[CanvasText]": ["background-color: CanvasText"],
+  "forced-colors:bg-none": ["background-image: none"],
+  "forced-colors:data-quiet:bg-[GrayText]": ["background-color: GrayText", "[data-quiet]"],
+  "forced-colors:bg-[Canvas]": ["background-color: Canvas"],
+  "forced-colors:[mask-image:none]": ["mask-image: none"],
+  "forced-colors:hidden": ["display: none"],
+  "forced-colors:before:hidden": ["content: var(--tw-content); display: none", "::before"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  // A map: countries without an amount, the edge of every one, and the line of the one it names.
+  "forced-colors:fill-[Canvas]": ["fill: Canvas"],
+  "forced-colors:[--map-edge:CanvasText]": ["--map-edge: CanvasText"],
+  "forced-colors:stroke-[Highlight]": ["stroke: Highlight"],
   "forced-colors:ring-[Canvas]": ["--tw-ring-color: Canvas"],
   "forced-colors:data-current:outline": [OUTLINE, CURRENT],
   "forced-colors:data-current:-outline-offset-1": [INSIDE, CURRENT],
@@ -407,6 +432,17 @@ const sources: [name: string, draw: ReactNode][] = [
     <BarList key={variant} aria-label="Besuche" variant={variant} data={visits} />,
   ]),
   ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
+  [
+    "a WorldMap, the country it names and one with a mark",
+    <WorldMap
+      key="map"
+      label="Besucher nach Land"
+      data={[
+        { code: "DE", value: 412 },
+        { code: "MT", value: 3 },
+      ]}
+    />,
+  ],
 ];
 const drawings = sources.map(([name, draw]): [name: string, html: string] => [
   name,
@@ -693,26 +729,53 @@ describe("the markers of a time series in forced colours", () => {
   );
   const slot = (name: string) => withAttribute(html, `data-slot="time-series-chart-${name}"`);
 
-  it("draws a moment's hairline in the text colour, a quiet one in the grey", () => {
-    const [plain, toned, quiet] = slot("marker");
-    expect(plain && wears(plain, forcedBox.text)).toBe(true);
-    expect(toned && wears(toned, forcedBox.text)).toBe(true);
-    expect(quiet && wears(quiet, forcedBox.quiet)).toBe(true);
+  it("ties a mark to its day in the text colour, a quiet one in the grey", () => {
+    const ties = slot("marker");
+    expect(ties.length).toBeGreaterThan(0);
+    for (const tie of ties) expect(wears(tie, forcedMark.tie)).toBe(true);
+    expect(ties.some((tie) => tie.attributes.includes('data-quiet="true"'))).toBe(true);
   });
 
-  it("inks a flag as text, keeps a toned one's colour, and rings a quiet one in grey", () => {
-    const [group, toned, quiet] = slot("flag");
-    // The first point's flag holds the moment and the span: two of the muted text colour.
-    expect(group && wears(group, forcedFlag.text)).toBe(true);
-    expect(group?.classes).toContain("forced-colors:text-[Canvas]!");
-    expect(toned && wears(toned, forcedFlag.kept)).toBe(true);
-    expect(quiet && wears(quiet, forcedFlag.quiet)).toBe(true);
-    expect(quiet?.style).not.toContain("background-color");
+  it("keeps an edge on every mark, and the highlight on the one that is read", () => {
+    const chips = slot("flag");
+    for (const chip of chips) expect(wears(chip, forcedMark.chip)).toBe(true);
+    // A raised one is edged by its depth recipe, a quiet one, which is flat, by its own.
+    const [quiet, raised] = [true, false].map((is) =>
+      chips.filter((chip) => chip.attributes.includes('data-quiet="true"') === is),
+    );
+    expect(raised?.every((chip) => chip.classes.includes("depth-raised"))).toBe(true);
+    expect(quiet?.length).toBeGreaterThan(0);
+    expect(quiet?.some((chip) => chip.classes.includes("depth-raised"))).toBe(false);
   });
 
   it("edges a span at both ends, as its wash is gone", () => {
     const [span] = slot("span");
-    expect(span && wears(span, forcedSpan)).toBe(true);
+    expect(span && wears(span, forcedSpan())).toBe(true);
+  });
+
+  it("draws no end where a span runs past the range", () => {
+    const edges = (at: string, until: string) => {
+      const [span] = withAttribute(
+        renderToStaticMarkup(
+          <TimeSeriesChart
+            data={months}
+            x="month"
+            series={one}
+            label="Umsatz"
+            markers={[{ at, until, label: "Herbstaktion", flag: false }]}
+          />,
+        ),
+        'data-slot="time-series-chart-span"',
+      );
+      return ["forced-colors:border-l", "forced-colors:border-r"].map((edge) =>
+        span?.classes.includes(edge),
+      );
+    };
+    // Over the whole range, and no day further: both ends are there.
+    expect(edges("2026-10-01", "2026-12-31")).toEqual([true, true]);
+    expect(edges("2026-09-30", "2026-11-01")).toEqual([false, true]);
+    expect(edges("2026-11-01", "2027-01-01")).toEqual([true, false]);
+    expect(edges("2025-01-01", "2028-01-01")).toEqual([false, false]);
   });
 });
 
@@ -745,6 +808,28 @@ describe("a sparkline in forced colours", () => {
     const [dot] = dots;
     expect(line && wears(line, forcedStroke.quiet)).toBe(true);
     expect(dot && wears(dot, forcedBox.quiet)).toBe(true);
+  });
+});
+
+describe("a map in forced colours", () => {
+  it("draws a country without an amount as the system's ground in its text colour's edge", () => {
+    const html = renderToStaticMarkup(
+      <WorldMap
+        label="Besucher nach Land"
+        data={[
+          { code: "DE", value: 412 },
+          { code: "FR", value: -3 },
+        ]}
+      />,
+    );
+    const [countries] = withAttribute(html, 'data-slot="world-map-countries"');
+    expect(countries && wears(countries, "forced-colors:fill-[Canvas]")).toBe(true);
+    // A fill of its own would stand over that: only one with an amount has it.
+    const fills = (code: string) =>
+      new RegExp(`<path d="[^"]+" data-code="${code}"[^>]* fill=`).test(html);
+    expect(fills("DE")).toBe(true);
+    expect(fills("PL")).toBe(false);
+    expect(fills("FR")).toBe(false);
   });
 });
 

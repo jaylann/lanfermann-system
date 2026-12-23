@@ -1,0 +1,236 @@
+/*
+ * The water of a `FunnelRiver` (`src/components/funnel/funnel-river.tsx`): its tones, its edges and
+ * how it moves. A section says how deep it is (`--deep`) and how it is cut (`--edge-cut`,
+ * `--face-cut`, `river-shape.ts`); the colours are made here.
+ *
+ * Every colour is opaque, mixed with what is behind the chart (`--river-bed`, the surface it stands
+ * on, `surfaces.css`): the sections lie on each other, and what is see-through would show it. That
+ * holds for a section that steps back while another one is pointed at as well.
+ */
+
+[data-slot="funnel-river"] {
+  --river-bed: var(--surface-below);
+  --river-ink: var(--lf-text);
+  /* An edge is its tone a shade darker, from the kit's one light; the line under it is lighter. */
+  --river-shade: #13121c;
+  --river-light: #ffffff;
+  &[data-tone="accent"] {
+    --river-ink: var(--lf-accent);
+  }
+}
+
+/* The sections of one row, in a box a little higher than the row (`riverBox`). */
+[data-slot="funnel-river-row"] {
+  position: relative;
+  pointer-events: none;
+}
+
+/*
+ * The river pours in once where it first shows: every row's part is uncovered from the top, each
+ * taking over from the one before, quick at first and then calmer (`--pour-from`, `--pour-for`).
+ */
+@keyframes river-pour {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+[data-slot="funnel-river-water"] {
+  position: absolute;
+  inset: -2px 0 -10px;
+  @media (prefers-reduced-motion: no-preference) {
+    [data-draw-in] & {
+      animation: river-pour var(--pour-for) linear var(--pour-from) backwards;
+    }
+  }
+}
+
+[data-slot="funnel-river-section"] {
+  position: absolute;
+  inset: 0;
+  /* How much of its colour it keeps: less while another step is pointed at. */
+  --stays: 100%;
+  --tone: color-mix(in oklab, var(--river-ink) var(--deep), var(--river-bed));
+  --edge: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--tone) 68%, var(--river-ink)) 90%,
+    var(--river-shade)
+  );
+  &[data-quiet] {
+    --stays: 40%;
+  }
+}
+
+[data-slot="funnel-river-edge"],
+[data-slot="funnel-river-face"],
+[data-slot="funnel-river-glint"] {
+  position: absolute;
+  inset: 0;
+  transition:
+    clip-path var(--transition-duration-spring-glide) var(--ease-spring-glide),
+    background-color var(--transition-duration-spring-settle) var(--ease-spring-settle);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+[data-slot="funnel-river-edge"] {
+  pointer-events: auto;
+  clip-path: var(--edge-cut);
+  background-color: color-mix(in oklab, var(--edge) var(--stays), var(--river-bed));
+}
+
+[data-slot="funnel-river-face"] {
+  pointer-events: auto;
+  clip-path: var(--face-cut);
+  background-color: color-mix(in oklab, var(--tone) var(--stays), var(--river-bed));
+}
+
+/*
+ * The line under a tongue belongs to the section below (`--deep` is that one's here): the light on
+ * it. Where that section is the one pointed at and the one above steps back, it is its edge.
+ */
+[data-slot="funnel-river-glint"] {
+  --stays: 100%;
+  --tone: color-mix(in oklab, var(--river-ink) var(--deep), var(--river-bed));
+  --edge: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--tone) 68%, var(--river-ink)) 90%,
+    var(--river-shade)
+  );
+  --line: color-mix(in oklab, var(--tone) 68%, var(--river-light));
+  clip-path: var(--glint-cut);
+  background-color: color-mix(in oklab, var(--line) var(--stays), var(--river-bed));
+  &[data-quiet] {
+    --stays: 40%;
+  }
+  &[data-lit] {
+    --line: var(--edge);
+  }
+}
+
+/*
+ * The bed of a step whose width is no count (`river-water.tsx`), between its line and the next as a
+ * section is (`riverBox`): in the text colour in either tone, so that it is no paler water. Where
+ * nobody knows the count there is only its edge, a little clear of the water above and below. Beds
+ * of one kind that follow each other are one.
+ */
+[data-slot="funnel-river-bed"] {
+  --stays: 100%;
+  --above: 0px;
+  --below: 0px;
+  position: absolute;
+  inset: calc(2px + var(--above)) var(--to) calc(var(--end) + var(--below)) var(--from);
+  pointer-events: auto;
+  border-radius: 4px;
+  background-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--lf-text) 7%, var(--river-bed)) var(--stays),
+    var(--river-bed)
+  );
+  transition: background-color var(--transition-duration-spring-settle) var(--ease-spring-settle);
+  &[data-quiet] {
+    --stays: 40%;
+  }
+  &[data-is="unknown"] {
+    --above: 3px;
+    --below: 3px;
+    border: 1px dashed color-mix(in oklab, var(--lf-line) var(--stays), var(--river-bed));
+    background-color: transparent;
+    transition-property: border-color;
+  }
+  &:not([data-opens]) {
+    --above: 0px;
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  &:not([data-ends]) {
+    --below: 0px;
+    border-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+/* The sign for a break in the scale, across a step that is too large for it: two waves. */
+[data-slot="funnel-river-break"] {
+  position: absolute;
+  inset: calc(50% - 1.25rem) 0 auto;
+  height: 2rem;
+  /* The light along each wave, as under a tongue. */
+  filter: drop-shadow(
+    0 1px 0
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--tone) 68%, var(--river-light)) var(--stays),
+        var(--river-bed)
+      )
+  );
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: color-mix(in oklab, var(--edge) var(--stays), var(--river-bed));
+    clip-path: shape(
+      from 0% 14px,
+      curve to 50% 14px with 18.2% 10px / 31.8% 10px,
+      curve to 100% 14px with 68.2% 18px / 81.8% 18px,
+      line to 100% 15px,
+      curve to 50% 15px with 81.8% 19px / 68.2% 19px,
+      curve to 0% 15px with 31.8% 11px / 18.2% 11px,
+      close
+    );
+  }
+  &::after {
+    top: 5px;
+  }
+}
+
+/* A browser without `shape()` has straight sections: no tongue, no edge, no waves. */
+@supports not (clip-path: shape(from 0% 0px, line to 100% 0px)) {
+  [data-slot="funnel-river-face"] {
+    clip-path: var(--corners);
+  }
+  [data-slot="funnel-river-edge"],
+  [data-slot="funnel-river-glint"],
+  [data-slot="funnel-river-break"] {
+    display: none;
+  }
+}
+
+/*
+ * Forced colours (a contrast theme) paint every background in the system's ground, so the river
+ * would be gone. Its edge becomes the system's text colour and its face the ground: the river is
+ * an outline, its steps parted by the tongues. The step pointed at is filled with the highlight. A
+ * bed has an edge there, a quieter one, or a share would have nothing it is a share of.
+ */
+@media (forced-colors: active) {
+  [data-slot="funnel-river-bed"] {
+    border: 1px solid GrayText;
+    background-color: Canvas;
+    &[data-is="unknown"] {
+      border-color: GrayText;
+    }
+    &[data-lit] {
+      border-color: Highlight;
+    }
+  }
+  [data-slot="funnel-river-edge"],
+  [data-slot="funnel-river-break"]::before,
+  [data-slot="funnel-river-break"]::after {
+    background-color: CanvasText;
+  }
+  [data-slot="funnel-river-face"] {
+    background-color: Canvas;
+  }
+  [data-slot="funnel-river-section"][data-lit] > [data-slot="funnel-river-face"] {
+    background-color: Highlight;
+  }
+  [data-slot="funnel-river-glint"] {
+    display: none;
+  }
+}

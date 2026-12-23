@@ -8,42 +8,65 @@ import { numberFormat } from "@/internal/number-places";
 
 export type WaterfallStep = {
   name: string;
-  /** A gain (positive) or a loss (negative). Ignored on a total, which shows the sum so far. */
+  /**
+   * A gain (positive) or a loss (negative). On a `start` the sum itself, `NaN` where nobody knows
+   * it. Ignored on a `total`, which shows the sum so far.
+   */
   value: number;
-  /** A sum so far, standing from zero: „Ergebnis“, „Q1“. */
-  kind?: "total";
+  /**
+   * A sum, standing from zero in a total's colour and written without a sign. `total`: the sum so
+   * far („Ergebnis“, „Q1“). `start`: the sum the steps after it go on from, its own `value`
+   * („Oktober“, compared with November); it opens the chart, or opens it anew further on.
+   */
+  kind?: "total" | "start";
 };
 
+/** A column. What rests on a sum nobody knows (after an unknown start) is `null`. */
 export type WaterfallBar = {
-  /** Where the column begins: the running sum before the step, or zero for a total. */
-  start: number;
+  /** Where the column begins: the running sum before the step, or zero for a total or a start. */
+  start: number | null;
   /** Where it ends: the running sum after the step. */
-  end: number;
-  /** What the step adds (negative for a loss); for a total, the sum itself. */
-  change: number;
+  end: number | null;
   /** The running sum after the step. */
-  running: number;
-  total: boolean;
-};
+  running: number | null;
+  /** Whether the sum before it is carried on to it: not to the first one, nor to a start. */
+  carried: boolean;
+} & (
+  | {
+      total: false;
+      /** What the step adds (negative for a loss). */
+      change: number;
+    }
+  | {
+      /** A sum of its own and no change: a total or a start. */
+      total: true;
+      /** The sum itself. */
+      change: number | null;
+    }
+);
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0);
 
 /**
  * The columns of a waterfall: each step floats from the running sum before it to the sum after
- * it, and a total stands from zero to the sum so far. A value that is not a number adds nothing.
+ * it, a total stands from zero to the sum so far, and a start from zero to its own value, from
+ * which the sum goes on. A change that is not a number adds nothing. A start that is not a number
+ * is not known, and neither is any sum after it, up to the next start: it is never taken for zero.
  */
 export function waterfallBars(steps: readonly WaterfallStep[]): WaterfallBar[] {
-  return steps.reduce<WaterfallBar[]>((bars, step) => {
-    const running = bars.at(-1)?.running ?? 0;
-    if (step.kind === "total") {
-      return [...bars, { start: 0, end: running, change: running, running, total: true }];
+  let running: number | null = 0;
+  return steps.map(({ kind, value }, index) => {
+    const carried = index > 0 && kind !== "start";
+    if (kind === "start") running = Number.isFinite(value) ? value : null;
+    if (kind === "total" || kind === "start") {
+      const start = running === null ? null : 0;
+      return { start, end: running, change: running, running, total: true, carried };
     }
-    const change = finite(step.value);
-    return [
-      ...bars,
-      { start: running, end: running + change, change, running: running + change, total: false },
-    ];
-  }, []);
+    const change = finite(value);
+    const start = running;
+    if (running !== null) running += change;
+    return { start, end: running, change, running, total: false, carried };
+  });
 }
 
 /**

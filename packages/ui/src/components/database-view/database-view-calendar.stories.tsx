@@ -7,7 +7,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type CSSProperties, useState } from "react";
-import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import {
   Dialog,
@@ -709,6 +709,116 @@ export const ResizedWhileScrolling: Story = {
   },
 };
 
+/** A phone's week that the test opens, and the days it has told the page. */
+function OpenedNarrow() {
+  const [opened, setOpened] = useState(false);
+  const [told, setTold] = useState<string[]>([]);
+  return (
+    <div data-testid="box" data-told={told.join(" ")}>
+      <button type="button" onClick={() => setOpened(true)}>
+        Woche öffnen
+      </button>
+      {opened && (
+        <Boxed
+          width={358}
+          height={600}
+          span="week"
+          onDate={(day) => setTold((days) => [...days, day])}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A phone's week opens on its day and does not scroll there from its Monday. A scroll it starts
+ * itself is never told as the reader's: on a busy page the calendar may give it up while it is
+ * still to come, and it then adds its way to the place set since (#578).
+ */
+export const WeekPhoneOpens: Story = {
+  render: () => <OpenedNarrow />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const told = () => canvas.getByTestId("box").dataset.told;
+    const scroller = () =>
+      canvasElement.querySelector<HTMLElement>('[data-slot="database-view-calendar-hours"]')!;
+    const inSight = () => {
+      const { left, right } = scroller().getBoundingClientRect();
+      return [...scroller().querySelectorAll<HTMLElement>("[data-calendar-column]")]
+        .filter((day) => {
+          const box = day.getBoundingClientRect();
+          return (box.left + box.right) / 2 > left && (box.left + box.right) / 2 < right;
+        })
+        .map((day) => day.dataset.calendarColumn);
+    };
+
+    await step("it stands on its day at once", async () => {
+      const scrollTo = spyOn(Element.prototype, "scrollTo");
+      await userEvent.click(canvas.getByRole("button", { name: "Woche öffnen" }));
+      await waitFor(() => expect(inSight()).toEqual([TODAY]));
+      await pause(700);
+      await expect(scrollTo).not.toHaveBeenCalled();
+      scrollTo.mockRestore();
+      await expect(inSight()).toEqual([TODAY]);
+      await expect(told()).toBe("");
+    });
+
+    await step("a scroll of its own that comes late is not the reader's", async () => {
+      const box = scroller();
+      // What a busy page sees of a smooth scroll: nothing, until the calendar sets the box on its
+      // place itself. The scroll was still on its way, and adds it to that place a frame later.
+      const late = spyOn(box, "scrollTo").mockImplementation(((to: ScrollToOptions) => {
+        const home = to.left ?? 0;
+        const way = home - box.scrollLeft;
+        const add = () => {
+          if (Math.abs(box.scrollLeft - home) > 1) requestAnimationFrame(add);
+          else box.scrollLeft += way;
+        };
+        requestAnimationFrame(add);
+      }) as typeof box.scrollTo);
+      await userEvent.click(canvas.getByRole("button", { name: "Zur nächsten Woche" }));
+      await pause(2200);
+      await expect(late).toHaveBeenCalledTimes(1);
+      late.mockRestore();
+      await expect(inSight()).toEqual(["2026-12-24"]);
+      await expect(told()).toBe("2026-12-24");
+    });
+
+    await step("the reader's own scroll is told", async () => {
+      const box = scroller();
+      const day = box.querySelector("[data-calendar-column]")!.getBoundingClientRect().width;
+      await fireEvent.wheel(box);
+      box.scrollBy({ left: day, behavior: "smooth" });
+      await waitFor(() => expect(told()).toBe("2026-12-24 2026-12-25"), { timeout: 3000 });
+      await expect(inSight()).toEqual(["2026-12-25"]);
+    });
+
+    await step("a key takes the box over only once it stands", async () => {
+      const box = scroller();
+      await userEvent.click(canvas.getByRole("button", { name: "Zur nächsten Woche" }));
+      const from = box.scrollLeft;
+      await waitFor(() => expect(box.scrollLeft).not.toBe(from), { interval: 10 });
+      await fireEvent.keyDown(box, { key: "Shift" });
+      const day = box.querySelector("[data-calendar-column]")!.getBoundingClientRect().width;
+      await waitFor(
+        async () => {
+          await expect(inSight()).toEqual(["2027-01-01"]);
+          await expect(
+            Math.abs(box.scrollLeft - Math.round(box.scrollLeft / day) * day),
+          ).toBeLessThan(1);
+        },
+        { timeout: 3000, interval: 20 },
+      );
+      // The calendar still watches over the box here, but it stands: a key's scroll is the reader's.
+      await fireEvent.keyDown(box, { key: "ArrowRight" });
+      box.scrollBy({ left: day, behavior: "smooth" });
+      await waitFor(() => expect(told()).toBe("2026-12-24 2026-12-25 2027-01-01 2027-01-02"), {
+        timeout: 3000,
+      });
+      await expect(inSight()).toEqual(["2027-01-02"]);
+    });
+  },
+};
+
 /** The rows of a month in sight, as they are drawn. */
 const monthWeeks = (canvasElement: HTMLElement) =>
   [
@@ -872,6 +982,48 @@ export const MonthPhoneMarks: Story = {
           await expect(right).toBeLessThanOrEqual(box.right);
         }
       }
+    }
+  },
+};
+
+/**
+ * On a touch screen (forced here with `data-pointer="coarse"`), as a test: a phone's day is
+ * pressed anywhere in its cell, up to its edges, and never in another day's.
+ */
+export const MonthPhoneTouch: Story = {
+  render: () => (
+    <div data-pointer="coarse">
+      {[358, 288].map((width) => (
+        <Boxed key={width} width={width} height={800} items={FULL} label={`${width} Pixel`} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll("[data-narrow]")).toHaveLength(2));
+    for (const view of canvasElement.querySelectorAll('[data-slot="database-view"]')) {
+      const weeks = view.querySelector('[data-slot="database-view-calendar-weeks"]')!;
+      weeks.scrollIntoView({ block: "center" });
+      const box = weeks.getBoundingClientRect();
+      const days = [...weeks.querySelectorAll<HTMLElement>("[data-calendar-day]")].filter((day) => {
+        const { top, bottom } = day.getBoundingClientRect();
+        return top >= box.top - 1 && bottom <= box.bottom + 1;
+      });
+      await expect(days).toHaveLength(6 * 7);
+      const astray: string[] = [];
+      for (const day of days) {
+        const { left, top, width, height } = day.getBoundingClientRect();
+        // Inside the line at a day's start, which is the cell's own.
+        for (const across of [0.05, 0.25, 0.5, 0.75, 0.97]) {
+          for (const down of [0.03, 0.25, 0.5, 0.75, 0.97]) {
+            const hit = document.elementFromPoint(left + width * across, top + height * down);
+            const key = hit?.closest<HTMLElement>("[data-calendar-day-key]");
+            const met = key?.dataset.calendarDayKey ?? "no day";
+            if (met !== day.dataset.calendarDay)
+              astray.push(`${day.dataset.calendarDay} at ${across}, ${down}: ${met}`);
+          }
+        }
+      }
+      await expect(astray).toEqual([]);
     }
   },
 };

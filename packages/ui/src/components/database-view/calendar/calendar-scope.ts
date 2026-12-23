@@ -5,6 +5,7 @@ import { createContext, type ReactNode, type TouchEvent, useContext } from "reac
 import type { Selection } from "@/components/selection/use-selection";
 
 import type { DatabaseChoiceProperty, DatabaseItem } from "../types";
+import { rowAtOffset } from "./calendar-slots";
 import type { CalendarEntry } from "./calendar-time";
 import type { CalendarView } from "./use-calendar";
 
@@ -22,12 +23,32 @@ export type DatabaseCalendarEntryContext = {
   time: string | null;
 };
 
+/** What the page's own mark is told beside the record. */
+export type DatabaseCalendarMarkContext = {
+  /** 12px, under a day's number in a phone's month, in place of 14px before an entry's words. */
+  small: boolean;
+};
+
 /**
- * What a carried entry would land on: a day, and in a grid of hours the quarter hour's row.
- * `strip` is the strip of days alone over the hours, where an entry gives up its time; a
- * month's day keeps it.
+ * What a carried entry would land on, or a new one: a day, and in a grid of hours the quarter
+ * hour's row. `strip` is the strip of days alone over the hours, where an entry gives up its
+ * time; a month's day keeps it.
  */
 export type CalendarLanding = { day: string; row: number | null; strip: boolean };
+
+/** The place an element of the calendar belongs to, `clientY` the point in a column of hours. */
+export function landingUnder(element: Element, clientY: number): CalendarLanding | null {
+  const column = element.closest<HTMLElement>("[data-calendar-column]");
+  if (column) {
+    const box = column.getBoundingClientRect();
+    const row = rowAtOffset(clientY - box.top, box.height);
+    return { day: column.dataset.calendarColumn ?? "", row, strip: false };
+  }
+  const day = element.closest<HTMLElement>("[data-calendar-day]");
+  if (!day) return null;
+  const strip = day.dataset.calendarStrip !== undefined;
+  return { day: day.dataset.calendarDay ?? "", row: null, strip };
+}
 
 /** What the parts of one calendar share. */
 export type CalendarScope = {
@@ -37,6 +58,7 @@ export type CalendarScope = {
   mark: DatabaseChoiceProperty | undefined;
   renderEntry:
     ((item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode) | undefined;
+  renderMark: ((item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode) | undefined;
   /** Whether a record may be made at a day or a moment. */
   takes: (at: string) => boolean;
   /** Whether a record may be moved at all (`can.move`, a property that is written here). */
@@ -57,6 +79,8 @@ export type CalendarScope = {
   /** The record a hand carries, and where it would land. */
   carried: string | null;
   landing: CalendarLanding | null;
+  /** The empty place whose menu is open (`calendar-menu.tsx`): it stays marked until it closes. */
+  asked: CalendarLanding | null;
   /** Whether a touch that begins on an entry is the carry's long press. */
   takesTouch: (event: TouchEvent) => boolean;
   /**

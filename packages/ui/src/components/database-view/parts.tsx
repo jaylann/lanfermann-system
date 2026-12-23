@@ -4,6 +4,7 @@ import { type ReactNode, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
+import { Rating } from "@/components/rating/rating";
 import { type ItemBox, useSelection } from "@/components/selection/use-selection";
 import { TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
@@ -13,13 +14,19 @@ import { useLocale } from "@/locale/locale";
 import { mayCreate } from "./abilities";
 import {
   type DatabaseDraft,
+  type DatabaseRecordWords,
   itemOfPlace,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import type { DatabaseSection } from "./model";
-import { OptionChip } from "./option-chip";
-import type { DatabaseGroup, DatabaseItem } from "./types";
+import { type DatabaseSection, optionById, personById, starsOf } from "./model";
+import { OptionChip, type OptionChipLook } from "./option-chip";
+import type {
+  DatabaseGroup,
+  DatabaseItem,
+  DatabaseProperty,
+  DatabaseRatingProperty,
+} from "./types";
 
 /**
  * What the root of a `Menu` in a DatabaseView takes. A modal menu lays a backdrop over the page
@@ -44,13 +51,67 @@ export function titleLangOf(item: DatabaseItem): string | undefined {
   return item.title === "" ? undefined : item.titleLang;
 }
 
-/** What a group is called, in words: its option's, its person's, or „Ohne Angabe“. */
-export function sectionName(section: DatabaseSection, noValue: string): string {
-  return section.option?.label ?? section.person?.name ?? noValue;
+/** What a group is called, in words: its option's, its person's, „4 Sterne“, or „Ohne Angabe“. */
+export function sectionName(
+  { option, person, stars }: DatabaseSection,
+  words: Pick<DatabaseRecordWords, "noValue" | "stars">,
+): string {
+  return option?.label ?? person?.name ?? (stars ? words.stars(stars.count) : words.noValue);
 }
 
 /**
- * A group's name as it heads its rows or its column: the option's chip, a person's face.
+ * What a group or a filter's value is called by its key alone: its option's, its person's, or
+ * „4 Sterne“. The key itself where the property no longer has it.
+ */
+export function keyName(
+  property: DatabaseProperty,
+  key: string,
+  words: Pick<DatabaseRecordWords, "stars">,
+): string {
+  if (property.type === "rating" && key !== "" && !Number.isNaN(Number(key))) {
+    return words.stars(Number(key));
+  }
+  return optionById(property, key)?.label ?? personById(property, key)?.name ?? key;
+}
+
+/**
+ * A number of stars as a choice in a menu and as a group's name: the row of stars itself. It is
+ * said as „4 Sterne“, what is asked for, not „4 von 5 Sternen“, what somebody gave.
+ */
+export function StarCount({ count, max }: { count: number; max: number }) {
+  const { messages } = useLocale();
+  return <Rating value={count} max={max} label={messages.databaseView.stars(count)} />;
+}
+
+/** What a record can be moved to or filtered by, drawn as it stands in a menu. */
+type GroupChoice = { id: string; label: ReactNode };
+
+/** The numbers of stars one can choose, the most first, each drawn as it stands in a menu. */
+export function starChoices(property: DatabaseRatingProperty): GroupChoice[] {
+  const max = starsOf(property);
+  return Array.from({ length: max }, (_, index) => max - index).map((count) => ({
+    id: String(count),
+    label: <StarCount count={count} max={max} />,
+  }));
+}
+
+/** The groups a record can be moved to by a menu: a property's options, people or stars. */
+export function groupChoices(property: DatabaseProperty, look: OptionChipLook): GroupChoice[] {
+  if ("options" in property) {
+    return property.options.map((option) => ({
+      id: option.id,
+      label: <OptionChip option={option} look={look} />,
+    }));
+  }
+  if (property.type === "person") {
+    return property.people.map((person) => ({ id: person.id, label: person.name }));
+  }
+  return property.type === "rating" ? starChoices(property) : [];
+}
+
+/**
+ * A group's name as it heads its rows or its column: the option's chip, a person's face, a row
+ * of stars.
  *
  * In a header narrower than its parts the name gives way and is cut with an ellipsis, so the
  * count and the keys after it stay inside the list or the column. (A chip among a record's
@@ -72,6 +133,7 @@ export function GroupName({ section }: { section: DatabaseSection }) {
       </span>
     );
   }
+  if (section.stars) return <StarCount {...section.stars} />;
   return (
     <span className="min-w-0 truncate text-sm font-medium text-fg-muted">
       {messages.databaseView.noValue}
