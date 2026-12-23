@@ -151,7 +151,7 @@ export function TimelineItem({
     children
   ) : (
     <span className="text-fg-muted">
-      <Localized ns="timeline" name="nothingNoted" />
+      <Localized ns="charts" name="nothingNoted" />
     </span>
   );
   return (

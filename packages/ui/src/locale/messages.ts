@@ -659,8 +659,6 @@ const german = {
     },
   },
   timeline: {
-    /** An entry nobody wrote anything down for. */
-    nothingNoted: "Nichts vermerkt",
     /** What came of an entry, where there is no figure: no more than chance, or nobody can say. */
     chance: "im Rahmen des Zufalls",
     unknown: "lässt sich nicht sagen",
@@ -1483,7 +1481,6 @@ export const en: Messages = {
     },
   },
   timeline: {
-    nothingNoted: "Nothing noted",
     chance: "within chance",
     unknown: "no way to tell",
     shared: (other) => `same days as “${other}”`,
