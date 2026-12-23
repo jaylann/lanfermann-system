@@ -173,9 +173,9 @@ export function formatDateValue(value: string, locale: string): string {
 
 /**
  * A change as it is written: a share with its sign („−39,9 %“, a decimal under a hundred
- * percent), or percentage points („+1,2 Pkt.“; `points` puts the word after the amount, and
- * `decimals` says how many they are written with, `pointDecimals`). One that rounds to nothing
- * has no sign.
+ * percent), percentage points („+1,2 Pkt.“; `points` puts the word after the amount), or the
+ * difference alone („+15“). `decimals` says how many the last two are written with
+ * (`pointDecimals`). One that rounds to nothing has no sign.
  */
 export function formatValueChange(
   change: Pick<DatabaseValueChange, "amount" | "kind">,
@@ -183,21 +183,30 @@ export function formatValueChange(
   points: (amount: string) => string,
   decimals: PointDecimals = { least: 0, most: 1 },
 ): string {
-  if (change.kind === "points") {
-    return points(
-      formatNumber(change.amount, {
-        locale,
-        signDisplay: "exceptZero",
-        minimumFractionDigits: decimals.least,
-        maximumFractionDigits: decimals.most,
-      }),
-    );
+  if (change.kind !== "relative") {
+    const amount = formatNumber(change.amount, {
+      locale,
+      signDisplay: "exceptZero",
+      minimumFractionDigits: decimals.least,
+      maximumFractionDigits: decimals.most,
+    });
+    return change.kind === "points" ? points(amount) : amount;
   }
   return formatPercent(change.amount, {
     locale,
     signDisplay: "exceptZero",
     maximumFractionDigits: Math.abs(change.amount) < 1 ? 1 : 0,
   });
+}
+
+/** Whether a difference is written as a single one: „+1“, but not „+1,0“ and not „+1,2“. */
+function isSingle(amount: number, locale: string, { least, most }: PointDecimals): boolean {
+  const written = formatNumber(Math.abs(amount), {
+    locale,
+    minimumFractionDigits: least,
+    maximumFractionDigits: most,
+  });
+  return written === formatNumber(1, { locale });
 }
 
 /** A band's tone as the number's colour, and as its dot's. */
@@ -352,6 +361,7 @@ export function DatabaseViewValue({
         [property.id]: value,
         [property.change?.from ?? ""]: earlier ?? null,
       });
+      const decimals = pointDecimals(property);
       const figure = (
         <span
           data-slot="database-view-number"
@@ -394,11 +404,12 @@ export function DatabaseViewValue({
             tone={change.tone}
             className="shrink-0 flex-nowrap whitespace-nowrap"
           >
-            {formatValueChange(
-              change,
-              tag,
-              messages.databaseView.changePoints,
-              pointDecimals(property),
+            {formatValueChange(change, tag, messages.databaseView.changePoints, decimals)}
+            {/* „+15“ beside a score is read as points; said alone it could be anything. */}
+            {change.kind === "difference" && (
+              <span className="sr-only">
+                {`\u00a0${messages.databaseView.points(isSingle(change.amount, tag, decimals))}`}
+              </span>
             )}
           </StatChange>
         </>,

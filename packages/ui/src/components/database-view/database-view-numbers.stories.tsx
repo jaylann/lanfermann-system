@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { LocaleProvider } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -415,6 +416,168 @@ export const DecimalsEverywhere: Story = {
       }
       const details = canvasElement.querySelector('[data-slot="database-view-details"]');
       await expect(shown(details!)).toEqual(["Abendkurs", "6,0", "100,0 %", "9", "25 %"]);
+    });
+  },
+};
+
+const CHECK = "Gegenüber der Prüfung davor";
+
+/**
+ * A made-up editor's texts with what their check gave: a score out of a hundred and a mark out of
+ * ten change in points, the open remarks too (fewer are better), the readers in percent.
+ */
+const TEXTS = {
+  properties: [
+    {
+      id: "art",
+      label: "Art",
+      type: "select",
+      options: [
+        { id: "anleitung", label: "Anleitung", color: "blue" },
+        { id: "bericht", label: "Bericht", color: "green" },
+      ],
+    },
+    {
+      id: "wert",
+      label: "Lesbarkeit",
+      type: "number",
+      readOnly: true,
+      bands: [
+        { from: 70, tone: "success", label: "Gut" },
+        { from: 50, tone: "warning", label: "Ausbaufähig" },
+        { tone: "danger", label: "Schlecht" },
+      ],
+      change: { from: "wertDavor", unit: "points", context: CHECK },
+      unknown: ({ values }) =>
+        values.wert === null ? { word: "zu kurz", reason: "Unter 100 Wörtern" } : null,
+    },
+    {
+      id: "note",
+      label: "Note",
+      type: "number",
+      decimals: 1,
+      change: { from: "noteDavor", unit: "points", context: CHECK },
+    },
+    {
+      id: "offen",
+      label: "Offene Hinweise",
+      type: "number",
+      readOnly: true,
+      change: { from: "offenDavor", unit: "points", good: "down", context: CHECK },
+    },
+    {
+      id: "leser",
+      label: "Leser",
+      type: "number",
+      readOnly: true,
+      change: { from: "leserDavor", context: "Gegenüber den 30 Tagen davor" },
+    },
+  ] satisfies DatabaseProperty[],
+  items: (
+    [
+      ["Fahrrad winterfest machen", "anleitung", [75, 60], [7.5, 6], [3, 8], [1250, 1000]],
+      ["Ein Tag in der Setzerei", "bericht", [57, 60], [6.2, 6.5], [6, 5], [840, 910]],
+      ["Brot ohne Kneten", "anleitung", [15, 0], [3, 3], [12, 12], [96, 0]],
+      ["Besuch beim Uhrmacher", "bericht", [82, 81], [8.1, 7.1], [0, 1], [2140, 1720]],
+      ["Kurz notiert", "bericht", [null, null], [5, null], [1, null], [310, null]],
+    ] as const
+  ).map(([title, art, wert, note, offen, leser], at) => ({
+    id: `text${at}`,
+    title,
+    values: {
+      art,
+      wert: wert[0],
+      wertDavor: wert[1],
+      note: note[0],
+      noteDavor: note[1],
+      offen: offen[0],
+      offenDavor: offen[1],
+      leser: leser[0],
+      leserDavor: leser[1],
+    },
+  })) as DatabaseItem[],
+  views: [
+    { id: "tabelle", label: "Texte", type: "table" },
+    { id: "liste", label: "Liste", type: "list" },
+    { id: "board", label: "Nach Art", type: "board", groupBy: "art" },
+  ].map((view) => ({ ...view, shown: ["wert", "note", "offen", "leser"] })) as DatabaseViewConfig[],
+};
+
+/**
+ * Changes in points (`change.unit`): a score that went from 60 to 75 says „+15“, with the decimals
+ * the number has, also where it began at 0. The readers beside it change in percent.
+ */
+export const ChangeInPoints: Story = {
+  render: () => <Demo label="Texte" {...TEXTS} details="text0" />,
+};
+
+/** The same on a board's cards. */
+export const ChangeInPointsBoard: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 760 } } },
+  render: () => <Demo label="Texte" {...TEXTS} view="board" />,
+};
+
+/** What is heard of each number of a record, without the property's name before it. */
+const heard = (from: Element) =>
+  [...from.querySelectorAll('[data-slot="database-view-value"]')].map((value) =>
+    value.textContent.replaceAll("\u00a0", " "),
+  );
+
+/** As a test: a change in points is heard as points in every layout, never as percent. */
+export const ChangeInPointsSaid: Story = {
+  render: () => (
+    <>
+      <Demo label="Tabelle" {...TEXTS} details="text3" />
+      <Demo label="Liste" {...TEXTS} view="liste" />
+      <Demo label="Board" {...TEXTS} view="board" />
+      <LocaleProvider locale="en">
+        <Demo label="English" {...TEXTS} />
+      </LocaleProvider>
+    </>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const views = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        '[data-slot="database-view"]:not([data-slot="database-view"] *)',
+      ),
+    ];
+    const place = (view: Element, id: string) =>
+      view.querySelector(`[data-selection-item="${id}"]`)!;
+    const first = [
+      "75, GutGestiegen: +15 Punkte",
+      "7,5Gestiegen: +1,5 Punkte",
+      "3Gesunken: -5 Punkte",
+      "1.250Gestiegen: +25 %",
+    ];
+    await step("in the table, the list and on a card", async () => {
+      for (const view of views.slice(0, 3)) {
+        await expect(heard(place(view, "text0"))).toEqual(first);
+        await expect(heard(place(view, "text2"))).toEqual([
+          "15, SchlechtGestiegen: +15 Punkte",
+          "3,0Unverändert: 0,0 Punkte",
+          "12Unverändert: 0 Punkte",
+          "96",
+        ]);
+        await expect(place(view, "text4")).toHaveTextContent("zu kurz");
+      }
+    });
+    await step("a single point is one, 1,0 is not", async () => {
+      const details = views[0]!.querySelector('[data-slot="database-view-details"]')!;
+      await expect(heard(details).slice(-4)).toEqual([
+        "82, GutGestiegen: +1 Punkt",
+        "8,1Gestiegen: +1,0 Punkte",
+        "0Gesunken: -1 Punkt",
+        "2.140Gestiegen: +24,4 %",
+      ]);
+    });
+    await step("on an English page", async () => {
+      await expect(heard(place(views[3]!, "text0"))).toEqual([
+        "75, GutUp: +15 points",
+        "7.5Up: +1.5 points",
+        "3Down: -5 points",
+        "1,250Up: +25%",
+      ]);
+      await expect(heard(place(views[3]!, "text3"))[0]).toBe("82, GutUp: +1 point");
     });
   },
 };
