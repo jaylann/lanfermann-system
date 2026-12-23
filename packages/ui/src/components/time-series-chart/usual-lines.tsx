@@ -24,8 +24,7 @@ const line = {
 } as const;
 
 /** Still being counted. */
-// The gap comes first, or the first dot is a bulge at the end of the line.
-const open = { strokeDasharray: dotted(STROKE), strokeDashoffset: STROKE / 2 };
+const open = { strokeDasharray: dotted(STROKE) };
 
 /** The ground of what chance allows, which exists as a colour inside utilities only. */
 const chance = "color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below))";

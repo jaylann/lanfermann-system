@@ -143,7 +143,13 @@ export function AxisLabels({
           )}
           style={laneAt(undefined, tick.at)}
         >
-          <span className="absolute right-0 bottom-0 translate-y-1/2 text-xs whitespace-nowrap text-fg-muted tabular-nums">
+          <span
+            className={cn(
+              "absolute right-0 bottom-0 translate-y-1/2 text-xs whitespace-nowrap text-fg-muted tabular-nums",
+              // Its digits roll by its line's height: on whole pixels they stand on one line.
+              marked && "leading-4",
+            )}
+          >
             <RollingNumber
               value={tick.value}
               masked={masked}
