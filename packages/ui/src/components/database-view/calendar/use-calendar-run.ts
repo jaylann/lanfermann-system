@@ -245,6 +245,7 @@ export function useCalendarRun({
       const home = latest.current.beyond * step;
       if (step > 0 && Math.abs(read(node) - home) > 1) {
         settle(node, home);
+        // A box that cannot reach its place would be sent there for ever: it is let go.
         if (Math.abs(at.current - home) <= 1) return;
         window.clearTimeout(timer.current);
       }
@@ -336,7 +337,7 @@ export function useCalendarRun({
       askIn(REST_MS);
     };
     // A hand on the box takes it over from a scroll the calendar started, a finger that lay on
-    // it before as soon as it moves.
+    // it before as soon as it moves. So does a key: the browser scrolls a box that has the focus.
     const onHand = () => {
       guided.current = false;
     };
@@ -345,11 +346,13 @@ export function useCalendarRun({
     node.addEventListener("wheel", onHand, { passive: true });
     node.addEventListener("touchstart", onHand, { passive: true });
     node.addEventListener("touchmove", onHand, { passive: true });
+    node.addEventListener("keydown", onHand);
     return () => {
       node.removeEventListener("scroll", onScroll);
       node.removeEventListener("wheel", onHand);
       node.removeEventListener("touchstart", onHand);
       node.removeEventListener("touchmove", onHand);
+      node.removeEventListener("keydown", onHand);
       cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
     };
