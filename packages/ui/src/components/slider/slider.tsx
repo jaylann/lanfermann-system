@@ -14,6 +14,9 @@ import { gaugeLabel, gaugeRoot, gaugeValue, troughTrack } from "@/internal/troug
 import { cn, mergeClassName } from "@/lib/cn";
 import { INERTIA_RELEASE_MS, type Motion, restingMotion, trackMotion } from "@/motion/inertia";
 
+import { SliderMarks } from "./slider-marks";
+import { type SliderMark, SliderMarksContext, useSliderMarks } from "./use-slider-marks";
+
 type SliderState = SliderPrimitive.Root.State;
 
 /** Custom properties as an inline style. */
@@ -48,6 +51,16 @@ export type SliderProps<Value extends number | readonly number[] = number | read
      * player's position while it plays), where a stretch would say that someone pulled it.
      */
     inertia?: boolean;
+    /**
+     * The places on the scale that mean something: where it stands today, what it would take,
+     * what is usual. They stand under the trough with their values, tied to the exact place, and
+     * the thumb stops on them: a pull rests on one it comes near, the arrows stop there, the page
+     * keys go from one to the next, and a press on its words goes there.
+     *
+     * For a slider with one value, not for a range. Give an empty list while the marks are still
+     * loading: a slider that gets the prop only later starts anew.
+     */
+    marks?: Value extends readonly number[] ? undefined : readonly SliderMark[];
   };
 
 /**
@@ -60,14 +73,40 @@ export type SliderProps<Value extends number | readonly number[] = number | read
  * Name it with a `SliderLabel`, or with an `aria-label` on the `SliderThumb` when there is no
  * visible label; in a range, name both thumbs ("Mindestpreis", "Höchstpreis").
  *
+ * Where some places on the scale mean something, name them (`marks`): what one pulls is then no
+ * bare number but „noch nicht genug“. The way that is still missing to the one marked `goal` is
+ * drawn as a line.
+ *
  * It follows one finger at a time: while a thumb is dragged, a second finger is ignored.
  */
 export function Slider<Value extends number | readonly number[]>({
+  marks,
+  ...props
+}: SliderProps<Value>) {
+  if (marks === undefined) return <SliderRoot {...props} />;
+  return <MarkedSlider {...(props as SliderProps<number>)} marks={marks} />;
+}
+
+/** A slider whose value stops on its marks, which its control draws. */
+function MarkedSlider({
+  marks: list,
+  inertia,
+  ...props
+}: SliderProps<number> & { marks: readonly SliderMark[] }) {
+  const { marks, root } = useSliderMarks(list, props);
+  return (
+    <SliderMarksContext value={marks}>
+      <SliderRoot {...root} inertia={inertia} />
+    </SliderMarksContext>
+  );
+}
+
+function SliderRoot<Value extends number | readonly number[]>({
   className,
   thumbAlignment = "edge",
   inertia = true,
   ...props
-}: SliderProps<Value>) {
+}: Omit<SliderProps<Value>, "marks">) {
   return (
     <InertiaContext value={inertia}>
       <SliderPrimitive.Root
@@ -321,12 +360,14 @@ export type SliderControlProps = SliderPrimitive.Control.Props;
 
 /**
  * The part that is pressed and dragged: as tall as a control, with the trough in its middle.
- * Without children it holds one thumb; pass `SliderThumb`s to name them or to make a range.
+ * Without children it holds one thumb; pass `SliderThumb`s to name them or to make a range. The
+ * slider's `marks` stand right under it.
  */
 export function SliderControl({ className, children, ref, ...props }: SliderControlProps) {
   const control = useRef<HTMLDivElement>(null);
+  const marks = useContext(SliderMarksContext);
   useSinglePointer(control);
-  return (
+  const trough = (
     <SliderPrimitive.Control
       ref={(node) => {
         control.current = node;
@@ -358,6 +399,18 @@ export function SliderControl({ className, children, ref, ...props }: SliderCont
       </SliderPrimitive.Track>
     </SliderPrimitive.Control>
   );
+  if (!marks) return trough;
+  return (
+    <>
+      {trough}
+      {/* Drawn from the state, as the fill is: a field around the slider can disable it. */}
+      <SliderPrimitive.Indicator
+        render={(_, state) => (
+          <SliderMarks marks={marks} now={place(state, 0)} disabled={state.disabled} />
+        )}
+      />
+    </>
+  );
 }
 
 export type SliderThumbProps = Omit<SliderPrimitive.Thumb.Props, "render" | "children">;
@@ -378,13 +431,31 @@ export type SliderThumbProps = Omit<SliderPrimitive.Thumb.Props, "render" | "chi
  * is seen is the face beside it, placed from the same value and moved by transforms only. The
  * face stands in a seat at the end of its lane (slider.css), and the seat carries the focus
  * ring.
+ *
+ * On a mark its value is read out with the mark's name: „20 cm, mindestens“.
  */
-export function SliderThumb({ className, index = 0, ...props }: SliderThumbProps) {
+export function SliderThumb({
+  className,
+  index = 0,
+  getAriaValueText,
+  ...props
+}: SliderThumbProps) {
+  const marks = useContext(SliderMarksContext);
+  const said = props["aria-valuetext"];
   return (
     <SliderPrimitive.Thumb
       data-slot="slider-thumb"
       index={index}
       className={mergeClassName("size-(--slider-thumb) rounded-full", className)}
+      getAriaValueText={
+        marks
+          ? (formatted, value, at) => {
+              const text = getAriaValueText?.(formatted, value, at) ?? said ?? formatted;
+              const names = marks.marks.filter((mark, i) => marks.reached[i] && !mark.beyond);
+              return [text, ...names.flatMap(({ word }) => word || [])].join(", ");
+            }
+          : getAriaValueText
+      }
       {...props}
       render={(thumbProps, state) => {
         const held = state.dragging && state.activeThumbIndex === index;

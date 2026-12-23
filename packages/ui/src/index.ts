@@ -1030,6 +1030,7 @@ export {
   type SliderThumbProps,
   SliderValue,
 } from "./components/slider/slider";
+export { type SliderMark } from "./components/slider/use-slider-marks";
 export { siteOf, type Source } from "./components/sources/source-list";
 export {
   SourceList,
