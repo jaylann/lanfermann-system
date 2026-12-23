@@ -1152,7 +1152,11 @@ export {
   type TimelineGroupProps,
   TimelineItem,
   type TimelineItemProps,
+  type TimelineProps,
 } from "./components/timeline/timeline";
+export { TimelineResult, type TimelineResultProps } from "./components/timeline/timeline-result";
+export { TimelineRun, type TimelineRunProps } from "./components/timeline/timeline-run";
+export { TimelineVerdict, type TimelineVerdictProps } from "./components/timeline/timeline-verdict";
 export {
   toast,
   Toaster,

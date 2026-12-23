@@ -1,9 +1,26 @@
+import { HelpCircleIcon } from "@hugeicons/core-free-icons";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
 import { LiveList } from "@/internal/live-list";
 import { RailMark } from "@/internal/rail-mark";
 import { cn } from "@/lib/cn";
+import { Localized } from "@/locale/localized";
+
+export type TimelineProps = ComponentProps<"ol"> & {
+  /**
+   * Where the time of an entry stands. `recent`, the default, puts it at the end of the entry's
+   * line: what happened lately, read for what it is. `dated` puts the days before the rail, in a
+   * column of their own that is read down the list (on a phone each stands over its entry), and
+   * the entries closer together: a year of what was done, read for when it was, and for what came
+   * of it (`result`).
+   *
+   * The column is as wide as „24. Sept.“. For a longer way of writing a day set
+   * `[--timeline-dates:6rem]` on the list; one that is still too long wraps. A dated list takes
+   * the width of its place.
+   */
+  variant?: "recent" | "dated";
+};
 
 /**
  * What happened lately: quotes sent and accepted, people invited, a payment that failed. A flat
@@ -14,18 +31,29 @@ import { cn } from "@/lib/cn";
  * system did (a mail sent, an invoice made), the danger mark for a failure, and the plain mark for
  * anything else. Mix them freely in one list; the rail runs straight through all of them.
  *
+ * It also says what came of what was done: a year of campaigns, price changes and outages with
+ * what each of them brought. There the list is `variant="dated"`, an entry says it in its `result`
+ * (a `TimelineResult` with a curve and a figure, a `TimelineVerdict` where there is none), and the
+ * ones between two that brought something are folded into a `TimelineRun`. The story „A year with
+ * proof“ is the one to copy.
+ *
  * An entry that joins a list already on screen opens its room and fades in; what is there when
  * the list first shows does not move (`timeline.css`). Server-safe: the list is markup, and the
  * one frame of script that tells load from later comes with it (`LiveList`).
  */
-export function Timeline({ className, ...props }: ComponentProps<"ol">) {
+export function Timeline({ variant = "recent", className, ...props }: TimelineProps) {
+  const dated = variant === "dated";
   return (
     <LiveList
       data-slot="timeline"
-      // The lead is an avatar's width for every entry, so the rail runs straight down a list
-      // that mixes marks and avatars.
+      data-variant={dated ? variant : undefined}
       className={cn(
-        "flex flex-col [--rail-clear:0.25rem] [--rail-lead:1.5rem] [--rail-line:1.75rem]",
+        "flex flex-col",
+        // The lead is an avatar's width for every entry, so the rail runs straight down a list
+        // that mixes marks and avatars.
+        dated
+          ? "timeline-dated"
+          : "[--rail-clear:0.25rem] [--rail-lead:1.5rem] [--rail-line:1.75rem]",
         className,
       )}
       {...props}
@@ -34,7 +62,10 @@ export function Timeline({ className, ...props }: ComponentProps<"ol">) {
 }
 
 export type TimelineGroupProps = Omit<ComponentProps<"li">, "children"> & {
-  /** The day, as people say it: „Heute“, „Gestern“, „Montag, 17. November“. */
+  /**
+   * The day, as people say it: „Heute“, „Gestern“, „Montag, 17. November“. In a dated list the year,
+   * where it goes past one.
+   */
   label: ReactNode;
   /** The day as a machine reads it (`2026-11-17`), for the `<time>` around the label. */
   dateTime?: string;
@@ -65,9 +96,24 @@ export function TimelineGroup({
 export type TimelineItemProps = Omit<ComponentProps<"li">, "children"> & {
   /**
    * What happened, as a sentence with the names in `<strong>`: „<strong>Anna Weber</strong> hat
-   * das Angebot A-2026-0418 angenommen.“
+   * das Angebot A-2026-0418 angenommen.“ Where the entry opens something, its name as a
+   * `Link variant="title"`.
+   *
+   * Left out, nobody wrote anything down for it: it says „Nichts vermerkt“, with a question mark as
+   * its symbol. That is for a rise or a fall that was found in the figures and not in the notes.
    */
-  children: ReactNode;
+  children?: ReactNode;
+  /**
+   * What came of it, right after its last word: a `TimelineResult` with its figure, a
+   * `TimelineVerdict` where there is none, or words of your own.
+   */
+  result?: ReactNode;
+  /**
+   * Whether what came of it is still open. Its piece of the rail is then dotted. A part of its
+   * `result` that is still being counted says so by itself; give it to an entry that shares its days
+   * with one that is, since what came of it is just as open.
+   */
+  incomplete?: boolean;
   /** When, as people read it: „14:32“ within a day, a date after a week. */
   time?: ReactNode;
   /** The moment as a machine reads it (`2026-11-19T14:32`), for the `<time>`. */
@@ -76,6 +122,10 @@ export type TimelineItemProps = Omit<ComponentProps<"li">, "children"> & {
   avatar?: ReactNode;
   /** A symbol for the kind of event, in place of the disc: a mail, an invoice. */
   icon?: IconSvgElement;
+  /**
+   * What the symbol says, for assistive tech, where the sentence does not: „Newsletter“, „Störung“.
+   */
+  iconLabel?: string;
   /** A failure carries the danger symbol in place of the disc. Say it in the sentence as well. */
   tone?: "neutral" | "danger";
 };
@@ -84,25 +134,41 @@ export type TimelineItemProps = Omit<ComponentProps<"li">, "children"> & {
 export function TimelineItem({
   avatar,
   icon,
+  iconLabel,
   tone = "neutral",
   time,
   dateTime,
+  result,
+  incomplete = false,
   className,
   children,
   ...props
 }: TimelineItemProps) {
   const lead = avatar ? "avatar" : "mark";
+  const noted = children !== undefined && children !== null && children !== false;
+  const said = noted ? (
+    children
+  ) : (
+    <span className="text-fg-muted">
+      <Localized ns="timeline" name="nothingNoted" />
+    </span>
+  );
   return (
     <li
       data-slot="timeline-item"
       data-lead={lead}
       data-tone={tone}
-      className={cn("rail-item", lead === "avatar" && "[--rail-mark:1.5rem]", className)}
+      data-incomplete={incomplete ? "" : undefined}
+      className={cn(
+        "rail-item has-data-incomplete:rail-item-open data-incomplete:rail-item-open",
+        lead === "avatar" && "[--rail-mark:1.5rem]",
+        className,
+      )}
       {...props}
     >
       <div
         data-slot="timeline-entry"
-        className="grid grid-cols-[var(--rail-lead)_minmax(0,1fr)_auto] gap-x-3 pb-3"
+        className="group/entry grid grid-cols-[var(--rail-lead)_minmax(0,1fr)_auto] gap-x-3 pb-3"
       >
         <span
           data-slot="timeline-lead"
@@ -112,7 +178,13 @@ export function TimelineItem({
             <RailMark
               slot="timeline-mark"
               status={tone === "danger" ? "error" : "done"}
-              icon={icon}
+              icon={icon ?? (noted ? undefined : HelpCircleIcon)}
+              // Down a list of many, the symbols of those with a figure stand out with it.
+              className={cn(
+                noted &&
+                  tone === "neutral" &&
+                  "group-has-data-[slot=timeline-result]/entry:[&_svg]:text-fg",
+              )}
             />
           )}
         </span>
@@ -121,7 +193,23 @@ export function TimelineItem({
           data-slot="timeline-text"
           className="py-[calc((var(--rail-line)-1lh)/2)] text-control text-pretty text-fg-body [&_strong]:font-medium [&_strong]:text-fg"
         >
-          {children}
+          {iconLabel !== undefined && <span className="sr-only">{iconLabel}: </span>}
+          {result === undefined || result === null ? (
+            said
+          ) : (
+            <>
+              <span
+                data-slot="timeline-title"
+                className="me-2 group-has-data-[slot=timeline-result]/entry:font-medium group-has-data-[slot=timeline-result]/entry:text-fg"
+              >
+                {said}
+              </span>
+              {/* A space, so that what is read aloud or copied is two words. */}{" "}
+              <span data-slot="timeline-outcome" className="text-sm text-fg-muted">
+                {result}
+              </span>
+            </>
+          )}
         </p>
         {time !== undefined && (
           <time
