@@ -111,19 +111,22 @@ export function useStretches({
 
   // Before the charts have named their days every stretch is listed, by its days and its words.
   const listed = useMemo((): ListedStretch[] => {
-    if (!time) return written.map(({ own, index, days }) => ({ own, index, days, parts: [] }));
+    if (!time) return written.map(({ own, index, days }) => ({ own, index, days }));
     const daysOf = new Map(written.map(({ index, days }) => [index, days]));
-    return placed.map(({ index, own, from, to }) => ({
-      index,
-      own,
-      days: daysOf.get(index)!,
-      parts: parts
-        .flatMap((chart) => {
-          const beyond = chart.beyond(from, to);
-          return beyond ? [{ id: chart.id, name: chart.label, beyond }] : [];
-        })
-        .toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount)),
-    }));
+    return placed.map(({ index, own, from, to }) => {
+      const each = parts.map((chart) => ({ chart, beyond: chart.beyond(from, to) }));
+      return {
+        index,
+        own,
+        days: daysOf.get(index)!,
+        unknown: each.every(({ beyond }) => beyond === undefined),
+        parts: each
+          .flatMap(({ chart, beyond }) =>
+            beyond ? [{ id: chart.id, name: chart.label, beyond }] : [],
+          )
+          .toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount)),
+      };
+    });
   }, [written, placed, parts, time]);
 
   const press = (index: number) => {

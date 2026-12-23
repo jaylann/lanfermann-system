@@ -9,6 +9,7 @@ import { plainPress } from "@/internal/link-click";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
+import { signOf } from "./lane-figure";
 import { stretchChip, StretchFace } from "./stretch-marks";
 
 /** A chart that has a part in a stretch, by its name, and how much. */
@@ -20,8 +21,13 @@ export type ListedStretch = {
   own: ChartStretch;
   /** Its days, „4. bis 19. März“. */
   days: string;
-  /** The charts that have a part in it, the one that moved the most first; nothing before they told. */
-  parts: readonly StretchPart[];
+  /**
+   * The charts that have a part in it, the one that moved the most first; left out until the charts
+   * have named their days.
+   */
+  parts?: readonly StretchPart[];
+  /** No chart has both a value and what is usual in it. */
+  unknown?: boolean;
 };
 
 export type OnStretchClick = (stretch: ChartStretch, event: MouseEvent<HTMLAnchorElement>) => void;
@@ -31,13 +37,15 @@ const NAMED = 3;
 
 /** How much is beyond the usual, always with its sign. */
 export function BeyondFigure({ beyond, className }: { beyond: Beyond; className?: string }) {
+  const { messages } = useLocale();
   const { amount, text, tone, masked } = beyond;
   return (
     <span className={cn("whitespace-nowrap tabular-nums", tone, className)}>
       {masked ? (
         <>
-          {amount < 0 ? "−" : "+"}
+          {signOf(amount)}
           <MaskedValue unit={masked} />
+          <span className="sr-only">{messages.masked.hidden}</span>
         </>
       ) : (
         text
@@ -48,21 +56,27 @@ export function BeyondFigure({ beyond, className }: { beyond: Beyond; className?
 
 /** Which charts, and by how much. */
 function Parts({
-  parts,
+  stretch: { parts, unknown },
   bare,
   className,
 }: {
-  parts: readonly StretchPart[];
+  stretch: ListedStretch;
   /** Without the name, in a group of one chart. */
   bare: boolean;
   className?: string;
 }) {
   const { messages } = useLocale();
+  if (!parts?.length)
+    return (
+      <span className={cn("text-fg-muted", className)}>
+        {parts && (unknown ? messages.charts.countUnknown : messages.charts.asUsual)}
+      </span>
+    );
   // One that is left over is named rather than counted: „und 1 weiterer“ is as long as most names.
   const named = parts.length === NAMED + 1 ? parts : parts.slice(0, NAMED);
   const rest = parts.slice(named.length);
   return (
-    <span className={cn("flex min-h-5 flex-wrap items-baseline gap-x-3", className)}>
+    <span className={cn("flex flex-wrap items-baseline gap-x-3", className)}>
       {named.map(({ id, name, beyond }, order) => (
         <span key={id} className={order === 0 ? "font-medium text-fg" : "text-fg-muted"}>
           {!bare && `${name} `}
@@ -142,39 +156,42 @@ export function StretchList({
         className,
       )}
     >
-      {stretches.map(({ index, own, days, parts }) => (
-        <li
-          key={index}
-          data-stretch={index}
-          className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2 @3xl/stretches:grid-cols-[auto_10rem_minmax(0,1fr)_minmax(0,1.2fr)]"
-        >
-          {/* On the middle of the first line, however many there are. */}
-          <span className="flex h-5 -translate-y-px items-center self-start">
-            <button
-              type="button"
-              aria-pressed={pressed === index}
-              aria-label={days}
-              data-lit={lit === index || undefined}
-              onClick={() => onPress(index)}
-              className={cn(
-                stretchChip(lit === index),
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-              )}
-            >
-              <StretchFace stretch={own} />
-            </button>
-          </span>
-          <span className="whitespace-nowrap text-fg-muted tabular-nums">{days}</span>
-          <Parts
-            parts={parts}
-            bare={bare}
-            className="col-start-2 @3xl/stretches:col-start-3 @3xl/stretches:row-start-1"
-          />
-          <span className="col-start-2 @3xl/stretches:col-start-4 @3xl/stretches:row-start-1">
-            <Words stretch={own} onClick={onStretchClick} />
-          </span>
-        </li>
-      ))}
+      {stretches.map((stretch) => {
+        const { index, own, days } = stretch;
+        return (
+          <li
+            key={index}
+            data-stretch={index}
+            className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2 @3xl/stretches:grid-cols-[auto_10rem_minmax(0,1fr)_minmax(0,1.2fr)]"
+          >
+            {/* On the middle of the first line, however many there are. */}
+            <span className="flex h-5 -translate-y-px items-center self-start">
+              <button
+                type="button"
+                aria-pressed={pressed === index}
+                aria-label={days}
+                data-lit={lit === index || undefined}
+                onClick={() => onPress(index)}
+                className={cn(
+                  stretchChip(lit === index),
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                )}
+              >
+                <StretchFace stretch={own} />
+              </button>
+            </span>
+            <span className="whitespace-nowrap text-fg-muted tabular-nums">{days}</span>
+            <Parts
+              stretch={stretch}
+              bare={bare}
+              className="col-start-2 @3xl/stretches:col-start-3 @3xl/stretches:row-start-1"
+            />
+            <span className="col-start-2 @3xl/stretches:col-start-4 @3xl/stretches:row-start-1">
+              <Words stretch={own} onClick={onStretchClick} />
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

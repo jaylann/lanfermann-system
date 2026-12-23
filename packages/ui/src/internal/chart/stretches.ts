@@ -115,10 +115,19 @@ export function unusualRuns(points: readonly HeldPoint[]): Stretch[] {
   return runs;
 }
 
-/** How much a line lies beyond its usual level from one point to another; null where none does. */
-export function beyondUsual(points: readonly HeldPoint[], from: number, to: number): number | null {
-  const parts = points.slice(from, to + 1).filter((point) => beyond(point) !== 0);
-  return parts.length === 0 ? null : parts.reduce((sum, point) => sum + beyond(point), 0);
+/**
+ * How much a line lies beyond its usual level from one point to another, as a sum of the points that
+ * are unusual: null where none is, and undefined where there is nothing to hold against anything.
+ */
+export function beyondUsual(
+  points: readonly HeldPoint[],
+  from: number,
+  to: number,
+): { sum: number } | null | undefined {
+  const inside = points.slice(from, to + 1);
+  if (!inside.some(({ value, usual }) => value !== null && usual !== null)) return undefined;
+  const parts = inside.map(beyond).filter((off) => off !== 0);
+  return parts.length === 0 ? null : { sum: parts.reduce((sum, off) => sum + off, 0) };
 }
 
 /**

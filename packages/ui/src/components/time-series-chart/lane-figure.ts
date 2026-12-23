@@ -6,12 +6,10 @@ import { neverAsZero, numberFormatter } from "@/lib/format";
 
 import { type GroupFigure, patternsOf } from "./group-head";
 
-type Beyond = NonNullable<ReturnType<typeof beyondIn>>;
-
 /** How a chart writes what lies beyond its usual level. */
 export type BeyondStyle = {
-  /** Its own format, with a sign. */
-  signed: ChartFormat;
+  /** An amount in its own format, with its sign (`signedFormat`). */
+  signed: (amount: number) => string;
   colors: UsualColors | undefined;
   better: UsualBetter | undefined;
   /** What stands beside the glyphs, where the chart is masked. */
@@ -22,13 +20,16 @@ export type BeyondStyle = {
 export function beyondOf(amount: number, { signed, colors, better, masked }: BeyondStyle) {
   return {
     amount,
-    text: signed.value(amount),
+    text: signed(amount),
     tone: amount === 0 ? "text-fg" : usualPaint(amount < 0 ? "less" : "more", better, colors).text,
     masked,
   };
 }
 
-/** What a chart has beyond its usual from one moment to another; null where it has nothing. */
+/**
+ * What a chart has beyond its usual from one moment to another: null where it did as ever, and
+ * undefined where nobody can say, without a value or without what is usual.
+ */
 export function beyondIn(
   points: readonly HeldPoint[],
   from: number,
@@ -36,7 +37,7 @@ export function beyondIn(
   style: BeyondStyle,
 ) {
   const amount = beyondUsual(points, from, to);
-  return amount === null ? null : beyondOf(amount, style);
+  return amount && beyondOf(amount.sum, style);
 }
 
 /** The sum of the values that are known, or null without any. */
@@ -94,7 +95,7 @@ export function laneFigure({
     };
   }
   // The sum's part is that of its charts together, so the figures of a stretch add up.
-  const part: Beyond | null =
+  const part =
     total && beyond !== null ? beyondOf(beyond, style) : beyondIn(points, lit.from, lit.to, style);
   if (part)
     return {
@@ -104,9 +105,9 @@ export function laneFigure({
       tone: part.tone,
       sign: signOf(part.amount),
     };
-  const inside = points.slice(lit.from, lit.to + 1);
-  if (inside.every(({ value }) => value === null)) return say(words.missing);
-  return say(inside.every(({ usual }) => usual === null) ? words.countUnknown : words.asUsual);
+  if (part === null) return say(words.asUsual);
+  const missing = points.slice(lit.from, lit.to + 1).every(({ value }) => value === null);
+  return say(missing ? words.missing : words.countUnknown);
 }
 
 /** The sign of an amount whose digits are hidden. */
@@ -146,5 +147,5 @@ export function laneRoom({
   const pairs = total ? [] : [{ figure: whole, aside: patternsOf([shareText(0.99, "de-DE")])[0]! }];
   if (value !== undefined && usual !== undefined)
     pairs.push({ figure: value, aside: words.usualAt(usual) });
-  return { figures: patternsOf([whole, style.signed.value(sum)]), notes, pairs };
+  return { figures: patternsOf([whole, style.signed(sum)]), notes, pairs };
 }

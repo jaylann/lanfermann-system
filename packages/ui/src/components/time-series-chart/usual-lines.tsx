@@ -1,4 +1,4 @@
-import { forcedKeyLine, forcedStroke } from "@/internal/chart/forced-colors";
+import { forcedBetween, forcedKeyLine, forcedStroke } from "@/internal/chart/forced-colors";
 import type { Curve, MaybePoint } from "@/internal/chart/path";
 import { cutsOf, type SpikeAxis } from "@/internal/chart/spike-axis";
 import {
@@ -8,6 +8,7 @@ import {
   usualPaint,
   usualShape,
 } from "@/internal/chart/usual";
+import { dotted, usualInk } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
 const STROKE = 2;
@@ -20,8 +21,8 @@ const line = {
   vectorEffect: "non-scaling-stroke",
 } as const;
 
-/** Still being counted: dots as long as the gaps between them, their round caps included. */
-const dotted = { strokeDasharray: `${STROKE / 2} ${STROKE * 2.5}` };
+/** Still being counted. */
+const open = { strokeDasharray: dotted(STROKE) };
 
 /** The ground of what chance allows, which exists as a colour inside utilities only. */
 const chance = "color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below))";
@@ -34,8 +35,6 @@ export type UsualLine = {
   curve: Curve;
   /** The first point still being counted. */
   counting: number;
-  /** The height of the plot, in px. */
-  height: number;
 };
 
 /**
@@ -43,7 +42,7 @@ export type UsualLine = {
  * at one moment, so a line that goes to other values stays cut where it crosses its level.
  */
 export const usualPieces =
-  ({ xs, runs, curve, counting, height }: UsualLine) =>
+  ({ xs, runs, curve, counting }: UsualLine) =>
   (points: readonly MaybePoint[], levels: readonly MaybePoint[]): ReadonlyMap<string, string> => {
     const shape = usualShape(
       xs.map((x, index) => ({
@@ -54,8 +53,6 @@ export const usualPieces =
       runs,
       curve,
       counting,
-      // Nearer than two strokes the level and the line beside a stretch would be one thick one.
-      (2 * STROKE) / height,
     );
     return new Map([
       ["ground", shape.ground],
@@ -102,7 +99,7 @@ export function UsualLines({
     "data-shape": shape,
     d: pieces.get(shape) ?? "",
   });
-  const quiet = cn(known ? "stroke-line" : "stroke-fg", forcedStroke[known ? "quiet" : "text"]);
+  const quiet = cn(known ? usualInk : "stroke-fg", forcedStroke[known ? "quiet" : "text"]);
   const drawn = runs.map(({ from, to, direction = "more" }, index) => {
     const { ink, fill } = usualPaint(direction, better, colors);
     const back = lit !== undefined && (to < lit[0] || from > lit[1]);
@@ -114,28 +111,25 @@ export function UsualLines({
   });
   return (
     <g className="transition-opacity spring-settle in-data-live:starting:opacity-0">
-      <path
-        {...at("ground")}
-        className="fill-chance forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!"
-      />
+      <path {...at("ground")} className={cn("fill-chance", forcedBetween.quiet)} />
       {drawn.map(({ index, fill }) => (
         <path
           key={index}
           {...at(`area-${index}`)}
-          className="transition-[fill] spring-settle forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!"
+          className={cn("transition-[fill] spring-settle", forcedBetween.text)}
           style={{ fill }}
         />
       ))}
-      <path {...at("base")} {...line} className={cn("stroke-line", forcedStroke.quiet)} />
+      <path {...at("base")} {...line} className={cn(usualInk, forcedStroke.quiet)} />
       <path {...at("quiet")} {...line} className={quiet} />
-      <path {...at("quiet-open")} {...line} {...dotted} className={quiet} />
+      <path {...at("quiet-open")} {...line} {...open} className={quiet} />
       {drawn.map(({ index, ink }) =>
-        [`line-${index}`, `open-${index}`].map((shape, open) => (
+        [`line-${index}`, `open-${index}`].map((shape, counted) => (
           <path
             key={shape}
             {...at(shape)}
             {...line}
-            {...(open ? dotted : {})}
+            {...(counted === 1 ? open : {})}
             className={cn("transition-[stroke] spring-settle", forcedStroke.text)}
             style={{ stroke: ink }}
           />
@@ -180,7 +174,7 @@ export function UsualCuts({
         fill="none"
         strokeLinecap="round"
         strokeWidth={1.25}
-        className={cn("stroke-line", forcedStroke.quiet)}
+        className={cn(usualInk, forcedStroke.quiet)}
       />
     </svg>
   ));

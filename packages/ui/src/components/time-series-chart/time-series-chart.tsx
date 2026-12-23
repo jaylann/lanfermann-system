@@ -57,6 +57,7 @@ import { extent, linesFor, nearest, rankAxis, valueAxis } from "@/internal/chart
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
 import { placeOn, type SpikeAxis, spikeAxis } from "@/internal/chart/spike-axis";
+import { signedFormat } from "@/internal/chart/steps";
 import { type HeldPoint, pointFrame, unusualRuns } from "@/internal/chart/stretches";
 import {
   type ChartClock,
@@ -114,12 +115,13 @@ export type TimeSeriesChartSeries<Row> = {
   /** Its name, in the legend, the readout and the table. */
   label: string;
   /**
-   * The field of a row that holds what would have been usual at that moment: the line is then held
-   * against it. It is grey where it is as usual, and in colour where the row says it is not
-   * (`unusual`), with the usual level under it there and what lies between the two filled. A missing
-   * value says that nobody knows it yet, never that it is 0. The value axis then marks nought and one
-   * round number, and gives way for a spike many times the rest, which stands whole at the plot's
-   * head with its own number. For the one series of a chart, not of a ranking (`reversed`).
+   * In a `TimeSeriesChartGroup` with `stretches` (one chart is a group too), the field of a row that
+   * holds what would have been usual at that moment: the line is then held against it. It is grey
+   * where it is as usual, and in colour where the row says it is not (`unusual`), with the usual
+   * level under it there and what lies between the two filled. A missing value says that nobody
+   * knows it yet, never that it is 0. The value axis then marks nought and one round number, and
+   * gives way for a spike many times the rest, which stands whole at the plot's head with its own
+   * number. For the one series of a chart, not of a ranking (`reversed`).
    */
   usual?: keyof Row & string;
   /**
@@ -267,7 +269,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   reversed?: boolean;
   /**
    * The two colours of what lies beyond the usual (a series' `usual`): `status`, green for what is
-   * good news and red for what is not, or `accent`, with Indigo in place of the green. A group's
+   * good news and red for what is not, or `accent`, with Indigo in place of the green. The group's
    * where it is left out, else `status`.
    */
   colors?: UsualColors;
@@ -584,7 +586,7 @@ export function TimeSeriesChart<Row>({
   const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
     entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
   // The one series that is held against what is usual for it.
-  const against = main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
+  const against = lanes && main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
   const heldAt = (row: unknown): HeldPoint => pointOf(row, against);
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
@@ -676,7 +678,6 @@ export function TimeSeriesChart<Row>({
       runs,
       curve,
       counting: counting === -1 ? rowOf.length : counting,
-      height,
     });
     const levels = points.map(({ usual }, place): MaybePoint =>
       usual === null ? null : { x: xs[rowOf[place]!]!, y: 1 - up(usual) },
@@ -694,7 +695,7 @@ export function TimeSeriesChart<Row>({
     };
     // `drawn`, `against` and `up` are derived from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shapes, rowsOf, rows, xs, own, clock, incomplete, curve, axis, height]);
+  }, [shapes, rowsOf, rows, xs, own, clock, incomplete, curve, axis]);
   useMorph(svg, heldLine?.moving ?? shapes, passing);
   const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
 
@@ -1020,7 +1021,7 @@ export function TimeSeriesChart<Row>({
   );
   useLayoutEffect(() => () => leave?.(id), [leave, id]);
   const beyondStyle: BeyondStyle = {
-    signed: chartFormat(locale ?? tag, { ...format, signDisplay: "exceptZero" }),
+    signed: signedFormat(locale ?? tag, format),
     colors,
     better,
     masked: masked ? unit : undefined,
@@ -1264,6 +1265,7 @@ export function TimeSeriesChart<Row>({
             })}
             className={cn(
               "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
+              lanes && "mt-(--group-lift)",
               // A plot whose points can be chosen says so under the pointer.
               !group && onPointClick && "cursor-pointer",
               // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a

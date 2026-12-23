@@ -133,7 +133,7 @@ export const PressedOnAPhone: Story = {
  */
 export const ManyWays: Story = {
   name: "Many ways",
-  parameters: { visual: { viewport: { width: 1240, height: 1690 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 1730 } } },
   render: () => (
     <Orders>
       <Lanes of={manyWays} />
@@ -155,7 +155,7 @@ export const OneWay: Story = {
 /** Nothing stood out: the same lanes, all in the grey of the usual, and nothing to press. */
 export const QuietYear: Story = {
   name: "Quiet year",
-  parameters: { visual: { viewport: { width: 1240, height: 640 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 720 } } },
   render: () => (
     <Orders>
       <Lanes of={quietWays} stretches={[]} />
@@ -178,7 +178,7 @@ export const Hidden: Story = {
 /** Nothing was counted at all. */
 export const WithoutData: Story = {
   name: "Without data",
-  parameters: { visual: { viewport: { width: 1240, height: 420 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 440 } } },
   render: () => (
     <Orders>
       <Lanes of={ways.slice(0, 2).map(({ name }) => ({ name, weeks: [] }))} />

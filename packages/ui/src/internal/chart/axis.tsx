@@ -101,8 +101,8 @@ function motionOf(tick: AxisTick) {
 /**
  * The numbers of a value axis, in its column beside the plot (an absolute grid item spans to
  * the edge unless both its lines are named), as high as the plot (`--chart-height`, which every
- * chart sets) and not as its row, which may be higher: the head beside a chart of a group. Each
- * rolls to its new value as its line moves.
+ * chart sets) and not as its row, which may be higher: the head beside a chart of a group, which
+ * says where in it the plot stands (`--group-axis`). Each rolls to its new value as its line moves.
  */
 export function AxisLabels({
   ticks,
@@ -132,7 +132,11 @@ export function AxisLabels({
         <div
           key={tick.key}
           aria-hidden
-          className={cn(lane, "bottom-auto col-[1/2] row-[1/2] h-(--chart-height)", motionOf(tick))}
+          className={cn(
+            lane,
+            "top-(--group-axis,0px) bottom-auto col-[1/2] row-[1/2] h-(--chart-height)",
+            motionOf(tick),
+          )}
           style={laneAt(undefined, tick.at)}
         >
           <span className="absolute right-0 bottom-0 translate-y-1/2 text-xs whitespace-nowrap text-fg-muted tabular-nums">

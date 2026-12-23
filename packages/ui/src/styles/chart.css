@@ -450,6 +450,9 @@
  * a chart's rules and crosshair go down that far to meet the next one's. The last chart's end on its
  * baseline. `cqh` is the row's height, as the box around the plot fills it (a size container).
  * `--group-flag` is how far the first one's rules go up to their marks.
+ *
+ * Lanes (`stretches`) stand in the middle of their rows, on one height with their names:
+ * `--group-lift` is what is over such a plot, and as much is under it.
  */
 @utility chart-group {
   --group-gap: 28px;
@@ -458,6 +461,7 @@
   --group-reach: 0px;
   --group-rest: 0px;
   --group-flag: 0px;
+  --group-lift: 0px;
   grid-template-columns: auto minmax(0, 1fr);
   &[data-flagged] > [data-slot="time-series-chart"] {
     --group-name: 6px;
@@ -531,6 +535,16 @@
     }
     & > [data-slot="time-series-chart"]:has(~ [data-slot="time-series-chart"]) {
       --group-rest: calc(100cqh - var(--chart-height));
+    }
+    &[data-lanes] > [data-slot="time-series-chart"] {
+      --group-axis: calc(50% - var(--chart-height) / 2);
+      --group-lift: calc(50cqh - var(--chart-height) / 2);
+      &:has(~ [data-slot="time-series-chart"]) {
+        --group-rest: var(--group-lift);
+      }
+    }
+    &[data-lanes] > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+      --group-reach: calc(var(--group-gap) + var(--group-lift));
     }
   }
 }

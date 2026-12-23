@@ -104,8 +104,11 @@ export type GroupReading = {
   total: boolean;
   /** The sum of its values, or null without one. */
   sum: number | null;
-  /** What it has beyond its usual level from one moment to another, or null where it has nothing. */
-  beyond: (from: number, to: number) => Beyond | null;
+  /**
+   * What it has beyond its usual level from one moment to another: null where it did as ever, and
+   * undefined where nobody can say.
+   */
+  beyond: (from: number, to: number) => Beyond | null | undefined;
   /** The first moment its usual level is known for. */
   usualFrom: number | null;
 };

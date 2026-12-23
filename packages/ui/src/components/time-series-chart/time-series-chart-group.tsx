@@ -717,6 +717,7 @@ export function TimeSeriesChartGroup({
         data-slot="time-series-chart-group-plot"
         data-live={live || undefined}
         data-flagged={flagged || undefined}
+        data-lanes={whole || undefined}
         data-stretched={listed.length > 0 || undefined}
         data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
         role="group"

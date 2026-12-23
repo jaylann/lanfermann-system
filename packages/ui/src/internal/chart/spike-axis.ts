@@ -56,8 +56,8 @@ function roundUnder(most: number): number {
 }
 
 /**
- * The axis for `values`, or undefined where there is none of its own to make: without a value above
- * zero, or with one below it. It has few numbers, since the usual level is what the line is held
+ * The axis for `values`, or undefined where there is none of its own to make: without a value, or
+ * with one below zero. It has few numbers, since the usual level is what the line is held
  * against: nought, a round one, and over a bend the spike's own.
  *
  * `held` are the values that have a usual, and those levels. A week held against its usual is what
@@ -69,13 +69,17 @@ export function spikeAxis(
   held: readonly number[],
   { integer = false }: { integer?: boolean } = {},
 ): SpikeAxis | undefined {
-  const [low, top] = extent([...values, ...held]) ?? [0, 0];
-  if (low < 0 || top <= 0) return undefined;
+  const all = extent([...values, ...held]);
+  if (!all || all[0] < 0) return undefined;
+  const top = all[1];
+  // What brought nothing is a line on nought, and no other number means anything there.
+  if (top === 0) return { domain: [0, 1], ticks: [0] };
   const calm = calmTop(held.length > 0 ? held : values);
   const even = calm * NEAR >= top;
   // A little room over the rest, so that its highest week ends clear of the bend.
   const most = even ? top : calm * 1.06;
-  const line = roundUnder(most * 0.92);
+  // Clear of the bend too, or its number stands beside the sign that the scale changes.
+  const line = roundUnder(most * 0.85);
   const ticks = [0, integer ? Math.max(1, line) : line].filter((tick) => tick <= most);
   return even
     ? { domain: [0, top * 1.02], ticks }
