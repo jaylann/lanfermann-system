@@ -63,7 +63,11 @@ export type Lane = {
   points: readonly HeldPoint[];
   /** The sum of its values, or null without any. */
   sum: number | null;
-  total: boolean;
+  /**
+   * The whole that a group's charts add up to, or a part of it; undefined for what stands beside a
+   * chart's line (a period to compare with) or is one of several.
+   */
+  role: "total" | "part" | undefined;
   numbers: ChartFormat;
   locale: string;
   words: LaneWords;
@@ -76,14 +80,14 @@ export type Lane = {
  * did as ever.
  */
 export function laneFigure(
-  { points, sum, total, numbers, locale, words, style }: Lane,
+  { points, sum, role, numbers, locale, words, style }: Lane,
   { lit, beyond, totalSum }: GroupStretches,
 ): Said {
   const say = (text: string): Said => ({ text, words: true, masked: undefined });
   if (sum === null) return say(words.missing);
   const { masked } = style;
   if (!lit) {
-    const share = total || masked || !totalSum ? undefined : sum / totalSum;
+    const share = role !== "part" || masked || !totalSum ? undefined : sum / totalSum;
     return {
       text: numbers.value(sum),
       words: false,
@@ -94,7 +98,8 @@ export function laneFigure(
   const own = beyondIn(points, lit.from, lit.to, style);
   // The sum's part is that of its charts together, so the figures of a stretch add up; its own where
   // that would write out what one of them hides.
-  const part = total && beyond && (masked || !beyond.masked) ? beyondOf(beyond.amount, style) : own;
+  const added = role === "total" && beyond && (masked || !beyond.masked);
+  const part = added ? beyondOf(beyond.amount, style) : own;
   if (part)
     return {
       text: part.text,
@@ -118,7 +123,7 @@ const shareText = (share: number, locale: string) =>
 export function laneRoom({
   points,
   sum,
-  total,
+  role,
   numbers,
   words,
   style,
@@ -134,7 +139,8 @@ export function laneRoom({
     points.flatMap(({ usual }) => (usual === null ? [] : numbers.value(usual))),
   );
   const whole = patternsOf([numbers.value(sum)])[0]!;
-  const pairs = total ? [] : [{ figure: whole, aside: patternsOf([numbers.share(0.99)])[0]! }];
+  const pairs =
+    role === "part" ? [{ figure: whole, aside: patternsOf([numbers.share(0.99)])[0]! }] : [];
   if (value !== undefined && usual !== undefined)
     pairs.push({ figure: value, aside: words.usualAt(usual) });
   return { figures: patternsOf([whole, style.signed(sum)]), notes, pairs };

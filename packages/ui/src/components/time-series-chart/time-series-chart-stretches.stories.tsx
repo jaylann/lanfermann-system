@@ -598,7 +598,8 @@ const inOneWeek: readonly TimeSeriesChartStretch[] = [
 
 /**
  * What a caller may hand in besides: more than a year, two stretches in one week, days in the wrong
- * order, a sum without parts, two lines in one chart, and values under nought.
+ * order, a sum without parts, two lines in one chart, values under nought, and a sum that is hidden
+ * over ways that are not.
  */
 export const OtherData: Story = {
   name: "Other data",
@@ -636,11 +637,42 @@ export const OtherData: Story = {
             series={orders}
           />
         </TimeSeriesChartGroup>
+        <TimeSeriesChartGroup
+          label="Verdeckte Summe"
+          stretches={[{ from: week(9), to: week(10) }]}
+          onStretchChange={chose}
+        >
+          <TimeSeriesChart
+            total
+            masked
+            label="Alle Wege"
+            data={plain().slice(0, 20)}
+            x="woche"
+            series={orders}
+          />
+          <TimeSeriesChart
+            label="Suche"
+            data={plain().slice(0, 20)}
+            x="woche"
+            series={[...orders, { key: "abholung", label: "Vorjahr", kind: "comparison" }]}
+          />
+          <TimeSeriesChart
+            label="Post"
+            data={[]}
+            x="woche"
+            series={orders}
+            empty={
+              <Button size="sm" className="pointer-events-auto">
+                Quelle verbinden
+              </Button>
+            }
+          />
+        </TimeSeriesChartGroup>
       </div>
     );
   },
   play: async ({ canvas, canvasElement, userEvent, step }) => {
-    const [long, two, below] = canvasElement.querySelectorAll("figure:has([data-lanes])");
+    const [long, two, below, hidden] = canvasElement.querySelectorAll("figure:has([data-lanes])");
     await step("More than a year: the days have theirs, the chips do not", async () => {
       await waitFor(() => expect(saidOf(long!)).toEqual(["+119"]));
       await expect(rowsOf(long!)[0]).toHaveTextContent("5. bis 7. Jan. 2026");
@@ -654,6 +686,20 @@ export const OtherData: Story = {
         bracket.getBoundingClientRect(),
       );
       await expect(Math.abs(first!.right - second!.left)).toBeLessThan(1);
+    });
+    await step("On the lane, the one under the pointer is read and pressed", async () => {
+      const lit = () =>
+        slot(long!, "time-series-chart-outline").findIndex((each) => each.dataset.lit);
+      pointAt(long!, 8.7, { weeks: 60 });
+      await waitFor(() => expect(lit()).toBe(0));
+      pointAt(long!, 9.3, { weeks: 60 });
+      await waitFor(() => expect(lit()).toBe(1));
+      pointAt(long!, 8.7, { weeks: 60, type: "click" });
+      away(long!);
+      await waitFor(() => expect(lit()).toBe(0));
+      pointAt(long!, 9.3, { weeks: 60, type: "click" });
+      away(long!);
+      await waitFor(() => expect(lit()).toBe(1));
     });
     await step("A list with one less keeps the stretch that is pressed", async () => {
       const pressed = () => canvas.getAllByRole("button", { pressed: true });
@@ -676,6 +722,35 @@ export const OtherData: Story = {
       await expect(
         slot(below!, "time-series-chart-plot")[0]!.querySelectorAll(".bg-line"),
       ).toHaveLength(1);
+    });
+    await step("A hidden sum is not to be worked out from a way's share", async () => {
+      const way = slot(hidden!, "time-series-chart-head")[1]!;
+      await waitFor(() => expect(way).toHaveTextContent("2.177"));
+      await expect(way).toHaveTextContent("800");
+      // The room of a share is kept, in noughts.
+      await expect(way).not.toHaveTextContent(/[1-9]\d?\s%/);
+    });
+    await step("What stands in a lane without data keeps its press", async () => {
+      chose.mockClear();
+      // Over the days of the stretch, wherever the button itself stands.
+      const button = canvas.getByRole("button", { name: "Quelle verbinden" });
+      const plot = button.closest('[data-slot="time-series-chart-plot"]')!.getBoundingClientRect();
+      const at = { bubbles: true, clientX: plot.left + plot.width / 2, clientY: plot.top + 4 };
+      button.dispatchEvent(new MouseEvent("click", at));
+      await expect(chose).not.toHaveBeenCalled();
+      button.parentElement!.dispatchEvent(new MouseEvent("click", at));
+      await expect(chose).toHaveBeenLastCalledWith(0);
+    });
+    await step("The keys read a week also while the mouse rests on a chip", async () => {
+      await userEvent.click(chipsOf(hidden!)[0]!);
+      await expect(chose).toHaveBeenLastCalledWith(null);
+      over(chipsOf(hidden!)[0]!);
+      await waitFor(() => expect(outlined(hidden!)).toEqual([0, 0, 0]));
+      hidden!.querySelector<HTMLElement>(GROUP)!.focus();
+      await userEvent.keyboard("{Home}");
+      await waitFor(() => expect(outlined(hidden!)).toEqual([-1, -1, -1]));
+      await expect(headOf(hidden!)).toBe("Woche ab 3. Nov.");
+      await userEvent.keyboard("{Escape}");
     });
   },
 };

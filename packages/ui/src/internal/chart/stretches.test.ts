@@ -6,6 +6,7 @@ import {
   daysText,
   type HeldPoint,
   placeStretches,
+  stretchAt,
   unusualRuns,
 } from "./stretches";
 import { chartClock } from "./time";
@@ -76,6 +77,30 @@ describe("where the stretches stand", () => {
     expect([one!.to, other!.from]).toEqual([2, 2]);
     expect(one!.end).toBeCloseTo(18 / 70);
     expect(other!.start).toBe(one!.end);
+  });
+});
+
+describe("the stretch a point lies in", () => {
+  // The first ends on the Wednesday the second one's week begins with, which goes on for two more.
+  const placed = placeStretches(
+    [
+      { from: "2026-02-09", to: "2026-02-11" },
+      { from: "2026-02-12", to: "2026-02-24" },
+    ],
+    weeks,
+    clock,
+  );
+
+  it("is the one under the pointer where two share it", () => {
+    expect(stretchAt(placed, 1, 0.11)?.index).toBe(0);
+    expect(stretchAt(placed, 1, 0.19)?.index).toBe(1);
+    expect(stretchAt(placed, 2, 0.11)?.index).toBe(1);
+    expect(stretchAt(placed, 5, 0.55)).toBeUndefined();
+  });
+
+  it("is for the keyboard the one that has no other point to be reached at", () => {
+    expect(stretchAt(placed, 1)?.index).toBe(0);
+    expect(stretchAt(placed, 2)?.index).toBe(1);
   });
 });
 

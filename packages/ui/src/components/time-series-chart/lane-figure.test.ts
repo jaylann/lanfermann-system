@@ -48,7 +48,7 @@ const say = (points: readonly HeldPoint[], lanes: GroupStretches, more: Partial<
     {
       points,
       sum: sumOf(points.map(({ value }) => value)),
-      total: false,
+      role: "part",
       numbers: chartFormat("de-DE"),
       locale: "de-DE",
       words,
@@ -71,7 +71,7 @@ describe("what stands beside a lane", () => {
   it("is its sum and its share of all while nothing is read", () => {
     const { text, aside } = say(points, atRest);
     expect([text, aside?.replace(/\s/, " ")]).toEqual(["130", "33 %"]);
-    expect(say(points, atRest, { total: true }).aside).toBeUndefined();
+    expect(say(points, atRest, { role: "total" } as const).aside).toBeUndefined();
     expect(say(points, { ...atRest, totalSum: null }).aside).toBeUndefined();
     // A share that rounds to nought and is not says so.
     expect(say(points, { ...atRest, totalSum: 40_000 }).aside?.replace(/\s/g, " ")).toBe("< 1 %");
@@ -93,7 +93,7 @@ describe("what stands beside a lane", () => {
   });
 
   it("adds the parts up for the sum of all, in a colour only where its own line has it", () => {
-    const total = { total: true };
+    const total = { role: "total" } as const;
     expect(say(points, read(1, 1, 73), total)).toMatchObject({ text: "+73", tone: green });
     // Its own line dips there, or shows nothing.
     expect(say(points, read(2, 2, 73), total)).toMatchObject({ text: "+73", tone: undefined });
@@ -101,10 +101,16 @@ describe("what stands beside a lane", () => {
   });
 
   it("does not write out in the sum what one of its parts hides", () => {
-    const total = { total: true };
+    const total = { role: "total" } as const;
     expect(say(points, read(1, 1, 73, true), total)).toMatchObject({ text: "+40" });
     const masked = { ...total, style: { ...style, masked: { before: "", after: " €" } } };
     expect(say(points, read(1, 1, -73, true), masked)).toMatchObject({ sign: "−" });
+  });
+
+  it("gives what stands beside a chart's line neither a share nor the sum's part", () => {
+    const beside = { role: undefined };
+    expect(say(points, atRest, beside)).toMatchObject({ text: "130", aside: undefined });
+    expect(say([held(40, null)], read(0, 0, 73), beside).text).toBe("nicht bekannt");
   });
 
   it("hides the figure and keeps the sign where it is masked", () => {

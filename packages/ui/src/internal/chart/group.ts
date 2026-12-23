@@ -18,6 +18,8 @@ export type Scrub = {
   entry: number;
   touch: boolean;
   keyboard: boolean;
+  /** Where the pointer is across the plot, as a share; undefined for the keyboard. */
+  x?: number;
   /** The days of the mark the pointer is on, over the plot: all of them are read together. */
   mark?: readonly number[];
 };
@@ -102,7 +104,7 @@ export type GroupReading = {
   masked: boolean;
   /** It holds the sum of the others (`total`). */
   total: boolean;
-  /** The sum of its values, or null without one. */
+  /** The sum of its one line's values, or null without one or with several lines. */
   sum: number | null;
   /**
    * What it has beyond its usual level from one moment to another: null where it did as ever, and

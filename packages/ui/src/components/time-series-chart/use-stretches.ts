@@ -2,7 +2,13 @@ import { type FocusEvent, type PointerEvent, useCallback, useMemo, useState } fr
 
 import { overAYear } from "@/internal/chart/frame";
 import type { GroupStretch, GroupStretches, GroupTime } from "@/internal/chart/group";
-import { type ChartStretch, daysOf, daysText, placeStretches } from "@/internal/chart/stretches";
+import {
+  type ChartStretch,
+  daysOf,
+  daysText,
+  placeStretches,
+  stretchAt,
+} from "@/internal/chart/stretches";
 import { chartClock, pointLabel } from "@/internal/chart/time";
 
 import type { ChartReading } from "./group-table";
@@ -31,6 +37,7 @@ export function useStretches({
   time,
   charts,
   reading,
+  readingX,
   zone,
   locale,
   until,
@@ -44,11 +51,14 @@ export function useStretches({
   charts: readonly ChartReading[];
   /** The moment being read. */
   reading: number | null;
+  /** Where the pointer reads it across the plot, as a share: two stretches may share its moment. */
+  readingX: number | undefined;
   zone: string | undefined;
   locale: string;
   /** „bis“, between two days. */
   until: string;
 }) {
+  // Under the pointer, or reached by the keyboard, by its chip or its row.
   const [over, setOver] = useState<number | null>(null);
   const [kept, setKept] = useState<string | null>(() => {
     const first = defaultStretch === undefined ? undefined : stretches?.[defaultStretch];
@@ -93,12 +103,10 @@ export function useStretches({
     [written, time],
   );
 
-  /** The stretch one of the group's moments lies in. */
-  const at = (moment: number | null | undefined) =>
-    typeof moment === "number"
-      ? placed.find(({ from, to }) => from <= moment && moment <= to)?.index
-      : undefined;
-  const read = over ?? at(reading) ?? pressed;
+  /** The stretch one of the group's moments lies in, for a pointer at `x`. */
+  const at = (moment: number | null | undefined, x?: number) =>
+    typeof moment === "number" ? stretchAt(placed, moment, x)?.index : undefined;
+  const read = over ?? at(reading, readingX) ?? pressed;
   const lit = placed.find(({ index }) => index === read) ?? null;
 
   // The sum of the others has no part of its own, unless there are no others.
@@ -130,21 +138,22 @@ export function useStretches({
   }, [written, placed, parts, time]);
 
   const told = listed.find(({ index }) => index === lit?.index)?.parts;
-  const context = useMemo(
-    (): GroupStretches | undefined =>
-      stretches && {
-        placed,
-        lit,
-        beyond: told?.length
-          ? {
-              amount: told.reduce((sum, { beyond }) => sum + beyond.amount, 0),
-              masked: told.some(({ beyond }) => beyond.masked !== undefined),
-            }
-          : null,
-        totalSum: charts.find((chart) => chart.total)?.sum ?? null,
-      },
-    [stretches, placed, lit, told, charts],
-  );
+  const context = useMemo((): GroupStretches | undefined => {
+    if (!stretches) return undefined;
+    const whole = charts.find((chart) => chart.total);
+    return {
+      placed,
+      lit,
+      beyond: told?.length
+        ? {
+            amount: told.reduce((sum, { beyond }) => sum + beyond.amount, 0),
+            masked: told.some(({ beyond }) => beyond.masked !== undefined),
+          }
+        : null,
+      // A share beside a sum would give away the whole that is hidden.
+      totalSum: whole && !whole.masked ? whole.sum : null,
+    };
+  }, [stretches, placed, lit, told, charts]);
 
   const press = useCallback(
     (index: number) => {

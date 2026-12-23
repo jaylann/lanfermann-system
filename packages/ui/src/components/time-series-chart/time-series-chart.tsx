@@ -612,11 +612,12 @@ export function TimeSeriesChart<Row>({
   );
 
   const axis = useMemo((): SpikeAxis => {
-    const values: (number | null)[] = [];
-    for (const entry of shown) for (const { row } of held) values.push(value(row, entry.key));
-    if (target) values.push(target.value);
+    // What stands beside the line that is held against its usual, or everything without one.
+    const values: (number | null)[] = target ? [target.value] : [];
+    for (const entry of shown)
+      if (entry !== against) for (const { row } of held) values.push(value(row, entry.key));
+    const points = against ? held.map(({ row }) => heldAt(row)) : [];
     if (against && zero) {
-      const points = held.map(({ row }) => heldAt(row));
       const marked = spikeAxis(
         points.map(({ value }) => value),
         points.flatMap(({ value, usual }) =>
@@ -630,6 +631,8 @@ export function TimeSeriesChart<Row>({
       );
       if (marked) return marked;
     }
+    // The level needs its place on any axis: it is drawn, and washed up to.
+    for (const { value, usual } of points) values.push(value, usual);
     const axisOf = (count: number) =>
       (reversed ? rankAxis : valueAxis)(extent(values), {
         zero: zero || area,
@@ -1026,12 +1029,15 @@ export function TimeSeriesChart<Row>({
   };
   const sumIn = (entry: { key: string } | undefined) =>
     entry ? sumOf(held.map(({ row }) => value(row, entry.key))) : null;
-  /** What the column says of a series; only the one held against its usual has one to be beyond. */
+  /**
+   * What the column says of a series; only the one held against its usual has one to be beyond, and
+   * only a chart's one line is a part of the whole, or the whole.
+   */
   const laneOf = (entry: TimeSeriesChartSeries<Row>): Lane => ({
     points:
       entry === against ? heldPoints : rows.map(({ row }) => pointOf(row, { key: entry.key })),
     sum: sumIn(entry),
-    total,
+    role: main.length > 1 || entry !== main[0] ? undefined : total ? "total" : "part",
     numbers,
     locale: locale ?? tag,
     words: messages.charts,
@@ -1057,7 +1063,7 @@ export function TimeSeriesChart<Row>({
       empty: !hasValues,
       masked,
       total,
-      sum: sumIn(main[0]),
+      sum: main.length === 1 ? sumIn(main[0]) : null,
       beyond: (from, to) => beyondIn(heldPoints, from, to, beyondStyle),
       usualFrom: heldLine?.known ? heldPoints.findIndex(({ usual }) => usual !== null) : null,
       stoodOut: (heldLine?.runs.length ?? 0) > 0,
@@ -1116,7 +1122,12 @@ export function TimeSeriesChart<Row>({
       return {
         key: entry.key,
         label: entry.label,
-        color: colorOf(entry),
+        // Of a line held against its usual the colour it is drawn in there, grey over the whole time.
+        color: rows[day ?? -1]
+          ? colorAt(entry, day!)
+          : entry === against && heldLine?.known
+            ? "var(--lf-text-muted)"
+            : colorOf(entry),
         forced: inkOf(entry),
         text: hasValues ? row?.value : messages.charts.missing,
         words: !hasValues || row?.quiet === true,

@@ -381,7 +381,11 @@ export function TimeSeriesChartGroup({
   const xs = time?.xs ?? NO_TIMES;
   const [left, right] = [time?.start ?? 0, time?.end ?? 0];
   const ticks = useMemo(
-    () => timeTicks(left, right, whole ? { ...clock, counts: MONTHS } : clock),
+    // Whole weeks end where the next one begins, which has no point and so no name.
+    () =>
+      whole
+        ? timeTicks(left, right - 1, { ...clock, counts: MONTHS })
+        : timeTicks(left, right, clock),
     [left, right, clock, whole],
   );
   const withMarkers = (markers ?? []).length > 0;
@@ -429,6 +433,7 @@ export function TimeSeriesChartGroup({
     time,
     charts,
     reading: activeIndex,
+    readingX: active?.x,
     zone,
     locale: language,
     until: words.until,
@@ -489,7 +494,7 @@ export function TimeSeriesChartGroup({
 
   const show = (
     index: number,
-    how: { touch?: boolean; keyboard?: boolean; mark?: readonly number[] } = {},
+    how: Partial<Pick<Scrub, "touch" | "keyboard" | "mark" | "x">> = {},
   ) => {
     const marked = places.at(index);
     if (activeIndex !== index)
@@ -506,9 +511,12 @@ export function TimeSeriesChartGroup({
       touch: how.touch ?? false,
       keyboard: how.keyboard ?? false,
       mark: how.mark,
+      x: how.x,
       time: time!,
     }));
     if (!how.keyboard) return;
+    // A mouse that rests on a chip has no say while the keys read another moment.
+    stretched.leave();
     const values = rowsOf(charts, index).map(
       (row) =>
         `${row.label}${row.quiet ? ":" : ""} ${row.value}${row.beyond && row.usual ? ` (${row.usual})` : ""}`,
@@ -532,10 +540,11 @@ export function TimeSeriesChartGroup({
   // went down on the plots keeps its day at either end. On a mark it is the nearest of its days.
   const placeAt = (
     event: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>,
-  ): { index: number; mark?: readonly number[] } | null => {
+  ): { index: number; x: number; mark?: readonly number[] } | null => {
     const box = plot.current?.getBoundingClientRect();
     if (!box || box.width === 0 || times.length === 0) return null;
     const at = (event.clientX - box.left) / box.width;
+    const x = Math.min(1, Math.max(0, at));
     const mark = markAt(event)?.filter((index) => xs[index] !== undefined);
     if (mark && mark.length > 0)
       return {
@@ -546,11 +555,12 @@ export function TimeSeriesChartGroup({
               at,
             )
           ]!,
+        x,
         mark,
       };
     return (at < 0 || at > 1) && !("pointerId" in event && event.pointerId === finger.current)
       ? null
-      : { index: nearest(xs, at) };
+      : { index: nearest(xs, at), x };
   };
   const finger = useRef<number | null>(null);
   const keptMark = useKeptMark(active, finger, grid, hide);
@@ -569,15 +579,19 @@ export function TimeSeriesChartGroup({
     if (at === null) return;
     finger.current = event.pointerId;
     keptMark.press();
-    show(at.index, { touch: true, mark: at.mark });
+    show(at.index, { touch: true, mark: at.mark, x: at.x });
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
     if (noMoment(event)) return hide();
     const at = placeAt(event);
     if (at === null) return hide();
-    if (at.index !== activeIndex || !sameMark(active?.mark, at.mark))
-      show(at.index, { touch: event.pointerType !== "mouse", mark: at.mark });
+    if (
+      at.index !== activeIndex ||
+      !sameMark(active?.mark, at.mark) ||
+      stretched.at(at.index, at.x) !== stretched.at(at.index, active?.x)
+    )
+      show(at.index, { touch: event.pointerType !== "mouse", mark: at.mark, x: at.x });
   };
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
@@ -593,9 +607,11 @@ export function TimeSeriesChartGroup({
   // A press on a chip or its bracket, or on the plots over the days of a stretch, keeps it.
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!lanes || beside(event)) return;
-    const plots = (event.target as Element).closest('[data-slot="time-series-chart-plot"]');
-    const pressed =
-      stretchUnder(event) ?? (plots ? stretched.at(placeAt(event)?.index) : undefined);
+    const target = event.target as Element;
+    // What stands in a chart without data (`empty`) keeps its own press.
+    if (target.closest("button, a, input, textarea, select, [role='button']")) return;
+    const at = target.closest('[data-slot="time-series-chart-plot"]') ? placeAt(event) : null;
+    const pressed = stretchUnder(event) ?? stretched.at(at?.index, at?.x);
     if (pressed !== undefined) stretched.press(pressed);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

@@ -122,6 +122,38 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
       </TimeSeriesChartGroup>,
     );
 
+  /** The numbers beside the plot of a lane with these values, a week each. */
+  const numbersOf = (values: readonly number[], usual: number | null, zero = true) => {
+    const html = renderToStaticMarkup(
+      <TimeSeriesChartGroup label="Bestellungen" stretches={[]}>
+        <TimeSeriesChart
+          label="Suche"
+          data={values.map((bestellungen, index) => ({
+            woche: new Date(Date.UTC(2026, 0, 5 + index * 7)),
+            bestellungen,
+            ueblich: usual,
+          }))}
+          x="woche"
+          zero={zero}
+          series={[{ key: "bestellungen", label: "Bestellungen", usual: "ueblich" }]}
+        />
+      </TimeSeriesChartGroup>,
+    );
+    return [...html.matchAll(/class="sr-only">([\d.]+)</g)].map(([, text]) =>
+      Number(text!.replace(".", "")),
+    );
+  };
+
+  it("gives way for a start in a short line too, whose usual nobody knows yet", () => {
+    const numbers = numbersOf([2310, 300, 280, 310, 290, 305, 270, 260, 300, 310], null);
+    expect(numbers).toContain(200);
+    expect(numbers).toContain(2310);
+  });
+
+  it("has room for the usual level on an axis that does not begin at nought", () => {
+    expect(Math.max(...numbersOf([40, 60, 50, 55], 100, false))).toBeGreaterThanOrEqual(100);
+  });
+
   it("has its list whole, in the order of the days, and says where nothing is noted", () => {
     const html = lanes();
     const rows = html.split("<li ").slice(1);

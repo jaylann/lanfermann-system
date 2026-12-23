@@ -40,13 +40,18 @@ export const stretchChip = (lit: boolean) =>
 
 type Chips = { tiers: number[]; dated: boolean; chips: readonly GroupStretch[] };
 
-/** Of `placed` those whose chips stand `room` px apart in a plot of `width`, from the left. */
+/**
+ * Of `placed` those whose chips stand `room` px apart in a plot of `width`, from the left, each where it
+ * is drawn: one near an edge is moved in from there (`alongTheEdge`), towards the next.
+ */
 function apart(placed: readonly GroupStretch[], width: number, room: number) {
+  const inset = room / 2 - MARK.over;
+  const drawnAt = ({ start, end }: GroupStretch) =>
+    Math.min(width - inset, Math.max(inset, ((start + end) / 2) * width));
   const chips: GroupStretch[] = [];
   for (const each of placed) {
     const before = chips.at(-1);
-    const gap = before ? (each.start + each.end - before.start - before.end) / 2 : 1;
-    if (gap * width >= room) chips.push(each);
+    if (!before || drawnAt(each) - drawnAt(before) >= room) chips.push(each);
   }
   return chips;
 }

@@ -37,6 +37,13 @@ describe("the chips over the lanes", () => {
     expect(standing(at(0.4, 0.41), 1000)?.chips).toEqual([0]);
   });
 
+  it("keep clear of one that is moved in from the edge of the plot", () => {
+    // 86px from middle to middle, but the first one's is drawn 30px from the edge.
+    expect(standing(at(0.01, 0.096), 1000)?.dated).toBe(false);
+    expect(standing(at(0.904, 0.99), 1000)?.dated).toBe(false);
+    expect(standing(at(0.01, 0.12), 1000)?.dated).toBe(true);
+  });
+
   it("are none where every other one would be missing", () => {
     const placed = at(...Array.from({ length: 20 }, (_, index) => (index + 0.5) / 20));
     expect(standing(placed, 280)).toBeUndefined();

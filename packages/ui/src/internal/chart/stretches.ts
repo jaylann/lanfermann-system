@@ -88,6 +88,24 @@ export function placeStretches(
   });
 }
 
+/**
+ * The stretch the point at `index` lies in. Of two that share it, it is the one at `x` (a share of the
+ * plot), as they are drawn; without a place, for the keyboard, the one with the fewest points, which
+ * may be reached at no other.
+ */
+export function stretchAt<S extends PlacedStretch>(
+  placed: readonly S[],
+  index: number,
+  x?: number,
+): S | undefined {
+  const sharing = placed.filter(({ from, to }) => from <= index && index <= to);
+  const under =
+    x === undefined || sharing.length < 2
+      ? undefined
+      : sharing.find(({ start, end }) => start <= x && x <= end);
+  return under ?? sharing.toSorted((a, b) => a.to - a.from - (b.to - b.from))[0];
+}
+
 /** What a point is held against: null where nobody measured, or knows what is usual. */
 export type HeldPoint = { value: number | null; usual: number | null; unusual: boolean };
 
