@@ -2,6 +2,7 @@ import { HelpCircleIcon } from "@hugeicons/core-free-icons";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { IconSvgElement } from "@/components/icon/icon";
+import { drawn } from "@/internal/drawn";
 import { LiveList } from "@/internal/live-list";
 import { RailMark } from "@/internal/rail-mark";
 import { cn } from "@/lib/cn";
@@ -143,7 +144,7 @@ export function TimelineItem({
   children,
   ...props
 }: TimelineItemProps) {
-  const noted = children !== undefined && children !== null && children !== false;
+  const noted = drawn(children);
   const symbol = icon ?? (noted ? undefined : HelpCircleIcon);
   const lead = avatar ? "avatar" : symbol || tone === "danger" ? "icon" : "mark";
   const said = noted ? (
@@ -191,10 +192,10 @@ export function TimelineItem({
         {/* The first line stands in the middle of the lead's height. */}
         <p
           data-slot="timeline-text"
-          className="py-[calc((var(--rail-line)-1lh)/2)] text-control text-pretty text-fg-body [&_strong]:font-medium [&_strong]:text-fg"
+          className="py-[calc((var(--rail-line)-1lh)/2)] text-control text-pretty wrap-anywhere text-fg-body [&_strong]:font-medium [&_strong]:text-fg"
         >
-          {iconLabel !== undefined && <span className="sr-only">{iconLabel}: </span>}
-          {result === undefined || result === null ? (
+          {drawn(iconLabel) && <span className="sr-only">{iconLabel}: </span>}
+          {!drawn(result) ? (
             said
           ) : (
             <>
@@ -211,7 +212,7 @@ export function TimelineItem({
             </>
           )}
         </p>
-        {time !== undefined && (
+        {drawn(time) && (
           <time
             data-slot="timeline-time"
             dateTime={dateTime}

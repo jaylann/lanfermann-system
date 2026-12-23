@@ -1,9 +1,10 @@
 "use client";
 
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
-import { Children, type ComponentProps, type ReactNode } from "react";
+import { Children, type ComponentProps, Fragment, isValidElement, type ReactNode } from "react";
 
 import { disclosureChevron, disclosurePanel, disclosureUnfold } from "@/internal/disclosure";
+import { drawn } from "@/internal/drawn";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -29,6 +30,14 @@ export type TimelineRunProps = Omit<ComponentProps<"li">, "children" | "onChange
   onOpenChange?: (open: boolean) => void;
 };
 
+/** How many entries stand in it, those in a fragment or a list of their own as well. */
+function entriesIn(children: ReactNode): number {
+  return Children.toArray(children).reduce<number>((count, child) => {
+    if (!isValidElement<{ children?: ReactNode }>(child)) return count;
+    return count + (child.type === Fragment ? entriesIn(child.props.children) : 1);
+  }, 0);
+}
+
 /**
  * Entries of a `Timeline` that brought nothing of their own, folded between two that did into one
  * line that says how many they are and opens to all of them. So a year of fifty is read in one look
@@ -48,16 +57,20 @@ export function TimelineRun({
   ...props
 }: TimelineRunProps) {
   const words = useLocale().messages.timeline;
-  const entries = Children.toArray(children);
-  if (entries.length < 2) return <>{entries}</>;
+  const count = entriesIn(children);
+  if (count < 2) return <>{children}</>;
+  // It never starts a line alone: it keeps to the last word before it.
   const chevron = (
-    <ChevronRightGlyph
-      data-slot="timeline-run-chevron"
-      className={cn(
-        disclosureChevron,
-        "ms-1 inline-block align-[-0.15em] [--lean:var(--motion-lean)_0] group-data-panel-open:rotate-90 group-data-panel-open:[--lean:0_var(--motion-lean)]",
-      )}
-    />
+    <span className="whitespace-nowrap">
+      <span aria-hidden>&#8288;</span>
+      <ChevronRightGlyph
+        data-slot="timeline-run-chevron"
+        className={cn(
+          disclosureChevron,
+          "ms-1 inline-block align-[-0.15em] [--lean:var(--motion-lean)_0] group-data-panel-open:rotate-90 group-data-panel-open:[--lean:0_var(--motion-lean)]",
+        )}
+      />
+    </span>
   );
   return (
     <li data-slot="timeline-run" className={cn("group/run timeline-run", className)} {...props}>
@@ -71,25 +84,28 @@ export function TimelineRun({
             data-slot="timeline-run-trigger"
             className={cn(
               // The padding is room for the focus outline, and the margin takes it back.
-              "group touch-target relative -mx-1.5 rounded-md px-1.5 py-0.5 text-start text-sm leading-5 text-fg-muted transition-colors spring-snap hover:text-fg",
+              "group touch-target relative -mx-1.5 min-w-0 rounded-md px-1.5 py-0.5 text-start text-sm leading-5 wrap-anywhere text-fg-muted transition-colors spring-snap hover:text-fg",
               "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
             )}
           >
             {label ?? (
               <>
                 {/* There are no „others“ where the list begins with them. */}
-                <span className="group-first/run:hidden">{words.run(entries.length)}</span>
-                <span className="hidden group-first/run:inline">
-                  {words.runFirst(entries.length)}
-                </span>
+                <span className="group-first/run:hidden">{words.run(count)}</span>
+                <span className="hidden group-first/run:inline">{words.runFirst(count)}</span>
               </>
             )}
-            {time !== undefined && ", "}
-            {/* The chevron never starts a line alone: it keeps to the time, or to the last word. */}
-            <span className="whitespace-nowrap">
-              {time ?? <span aria-hidden>&#8288;</span>}
-              {chevron}
-            </span>
+            {drawn(time) ? (
+              <>
+                {", "}
+                <span className="inline-block">
+                  {time}
+                  {chevron}
+                </span>
+              </>
+            ) : (
+              chevron
+            )}
           </CollapsiblePrimitive.Trigger>
         </div>
         <CollapsiblePrimitive.Panel
@@ -97,7 +113,7 @@ export function TimelineRun({
           hiddenUntilFound
           className={cn("h-(--collapsible-panel-height)", disclosurePanel, disclosureUnfold)}
         >
-          <ol>{entries}</ol>
+          <ol>{children}</ol>
         </CollapsiblePrimitive.Panel>
       </CollapsiblePrimitive.Root>
     </li>

@@ -1,5 +1,5 @@
 import { Mail01Icon } from "@hugeicons/core-free-icons";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -261,6 +261,28 @@ describe("TimelineRun", () => {
     expect(html(<TimelineRun>{item("a")}</TimelineRun>)).toBe(html(item("a")));
     expect(html(<TimelineRun>{[]}</TimelineRun>)).toBe("");
     expect(html(<TimelineRun>{[null, false, item("a")]}</TimelineRun>)).toBe(html(item("a")));
+  });
+
+  it("counts the entries in a fragment, and nothing that draws nothing", () => {
+    const run = (
+      <TimelineRun>
+        {""}
+        <>
+          {item("a")}
+          {item("b")}
+        </>
+        {item("c")}
+      </TimelineRun>
+    );
+    expect(text(run)).toContain("3 weitere ohne eigenes Ergebnis");
+  });
+
+  it("says the time they lie in, where it is given one", () => {
+    const run = (time: ReactNode) => (
+      <TimelineRun time={time}>{["a", "b"].map((name) => item(name))}</TimelineRun>
+    );
+    expect(text(run("Jan. bis März"))).toContain("eigenes Ergebnis, Jan. bis März");
+    expect(text(run(false))).not.toContain(",");
   });
 
   it("holds its entries in the page while it is closed", () => {

@@ -52,12 +52,13 @@
     --touch-entry: "";
 
     @media (pointer: coarse) {
-      :where(a, button):not(.touch-entry) {
+      :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry) {
         position: relative;
         z-index: 1;
       }
     }
-    :where([data-pointer="coarse"] &) :where(a, button):not(.touch-entry) {
+    :where([data-pointer="coarse"] &)
+      :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry) {
       position: relative;
       z-index: 1;
     }
@@ -66,9 +67,13 @@
   [data-slot="timeline-item"]:has(+ [data-slot="timeline-run"]) {
     --rail-foot: 0px;
 
-    /* Dots stop short of its line, as they do of a mark. */
+    /* Dots reach a little into it, or an entry of one line had room for a single one. */
     &:is([data-incomplete], :has([data-incomplete])) {
-      --rail-foot: 0.125rem;
+      --rail-foot: -0.25rem;
+
+      & + [data-slot="timeline-run"] {
+        --timeline-run-head: 0.375rem;
+      }
     }
   }
 }
@@ -85,6 +90,11 @@
   --rail-lead: 1rem;
   --timeline-gap: 1rem;
   --timeline-run-foot: 0.25rem;
+
+  /* A finger has the 44px of the line that opens a run to itself, as the entry below it is one too. */
+  @media (pointer: coarse) {
+    --timeline-run-foot: 0.625rem;
+  }
 
   /* Among people it has the other list's measures, for an avatar is as high as a line. */
   &:has([data-lead="avatar"]) {
@@ -213,7 +223,7 @@
     content: "";
     position: absolute;
     z-index: -1;
-    top: 0;
+    top: var(--timeline-run-head, 0px);
     bottom: calc(
       var(--rail-clear) - var(--rail-next-inset, 0px) -
         (var(--rail-line) - var(--rail-next, 0.75rem)) / 2
@@ -253,16 +263,39 @@
       background-color: var(--surface-below);
       opacity: 1;
     }
-    /* Down to its foot where its own piece is dotted. */
+    /* Down to the next mark where its own piece is dotted. */
     &:is([data-incomplete], :has([data-incomplete]))::after {
       content: "";
       position: absolute;
       z-index: -1;
-      inset-block: var(--rail-cover) 0;
+      top: var(--rail-cover);
+      bottom: calc(
+        var(--rail-clear) - var(--rail-next-inset, 0px) -
+          (var(--rail-line) - var(--rail-next, 0.75rem)) / 2
+      );
       left: var(--rail-start, 0px);
       width: var(--rail-lead);
       background-color: var(--surface-below);
     }
+  }
+  /*
+   * The panel clips, so the dots of its last entry end with it, a little lower to have room for two.
+   * The run's line, which would come out under them, ends there too.
+   */
+  &:not(:last-child) [data-slot="timeline-item"]:last-child {
+    &:is([data-incomplete], :has([data-incomplete])) {
+      --rail-foot: -0.25rem;
+      margin-bottom: 0.25rem;
+    }
+    &:is([data-incomplete], :has([data-incomplete]))::before {
+      opacity: 1;
+    }
+  }
+  &:has(
+      > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child[data-incomplete],
+      > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child [data-incomplete]
+    )::before {
+    bottom: 0;
   }
   /* And under the last mark of all, where there is none. */
   &:last-child [data-slot="timeline-item"]:last-child::after {

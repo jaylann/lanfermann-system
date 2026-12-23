@@ -11,6 +11,7 @@ import { known } from "@/internal/chart/scale";
 import { signedFormat } from "@/internal/chart/steps";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { dotted, usualInk } from "@/internal/chart/usual-marks";
+import { drawn } from "@/internal/drawn";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -110,7 +111,7 @@ export function TimelineResult({
       data-slot="timeline-result"
       data-incomplete={incomplete ? "" : undefined}
       className={cn(
-        "mt-2 flex items-start gap-x-4 text-sm leading-5 text-fg-muted @2xl/timeline:gap-x-5",
+        "mt-2 flex flex-wrap items-start gap-x-4 gap-y-1 text-sm leading-5 text-fg-muted @2xl/timeline:gap-x-5",
         className,
       )}
       {...props}
@@ -121,7 +122,8 @@ export function TimelineResult({
           ahead={Math.max(0, ahead)}
         />
       )}
-      <span className="flex min-w-0 flex-col self-center">
+      {/* Beside the curve, and under it only where the figure itself has no room there. */}
+      <span className="flex min-w-0 grow basis-[min-content] flex-col self-center">
         {known(value) && (
           <span
             data-slot="timeline-value"
@@ -140,7 +142,7 @@ export function TimelineResult({
             )}
           </span>
         )}
-        {note !== undefined && (
+        {drawn(note) && (
           <span data-slot="timeline-note" className="text-pretty">
             {note}
           </span>
