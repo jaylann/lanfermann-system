@@ -23,7 +23,10 @@ export type DepartureOptions = {
 
 export type Departures = {
   points: UsualPoint[];
-  /** The stretches handed in, each with its direction: the one it was told, else its larger side. */
+  /**
+   * The stretches that leave the level, each with its direction: the one it was told, else its
+   * larger side.
+   */
   stretches: Stretch[];
 };
 
@@ -113,5 +116,9 @@ export function usualDepartures(
     else high = (-low * (room - whole)) / whole;
   }
   const level = away.map((one) => (one === null ? null : 0));
-  return { points: usualPoints(away, level, [low, high]), stretches: told };
+  // A stretch that lies on the level all along says nothing in colour.
+  const offLevel = told.filter(({ from, to }) =>
+    away.slice(Math.max(0, from), to + 1).some(Boolean),
+  );
+  return { points: usualPoints(away, level, [low, high]), stretches: offLevel };
 }

@@ -142,8 +142,10 @@ describe("what is not known, and what is not off", () => {
 
   it("is the level alone where nothing is off", () => {
     for (const usual of [10, 0]) {
-      const { px, level } = draw(flat(4, usual), usual, [{ from: 1, to: 2 }]);
+      const { px, level, told } = draw(flat(4, usual), usual, [{ from: 1, to: 2 }]);
       expect(px).toEqual([0, 0, 0, 0]);
+      // No colour on a day that is as usual, whatever the caller calls it.
+      expect(told).toEqual([]);
       expect(level).toBeCloseTo(0, 9);
     }
   });

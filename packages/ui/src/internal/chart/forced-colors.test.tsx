@@ -191,7 +191,6 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:border-y": ["border-block-style: var(--tw-border-style); border-block-width: 1px"],
   "forced-colors:border-l": ["border-left-style: var(--tw-border-style); border-left-width: 1px"],
   "forced-colors:border-r": ["border-right-style: var(--tw-border-style); border-right-width: 1px"],
-  "forced-colors:[fill-opacity:0.2]": ["fill-opacity: 0.2"],
   "forced-colors:border-dashed": ["--tw-border-style: dashed; border-style: dashed"],
   "forced-colors:opacity-100": ["opacity: 100%"],
   "forced-colors:border-[CanvasText]": ["border-color: CanvasText"],
@@ -218,6 +217,12 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,CanvasText 20%,Canvas) !important",
+  ],
+  "forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,GrayText 20%,Canvas) !important",
+  ],
   // A map: countries without an amount, the edge of every one, and the line of the one it names.
   "forced-colors:fill-[Canvas]": ["fill: Canvas"],
   "forced-colors:[--map-edge:CanvasText]": ["--map-edge: CanvasText"],

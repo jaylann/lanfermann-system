@@ -223,13 +223,13 @@ export const AgainstTheUsual: Story = {
  * two curves puts them on one scale.
  */
 export const Reach: Story = {
-  parameters: { visual: { viewport: { width: 720, height: 320 } } },
+  parameters: { visual: { viewport: { width: 600, height: 340 } } },
   render: () => (
-    <div className="grid w-[42rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
-      <Shape name="Blutdruck, üblich 130" course={bloodPressure} />
-      <Shape name="20 darüber füllen die Höhe" course={bloodPressure} reach={20} />
+    <div className="grid w-[34rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
+      <Shape name="Blutdruck, üblich 130" course={bloodPressure} better="less" />
+      <Shape name="20 füllen die Höhe" course={bloodPressure} better="less" reach={20} />
       <Shape name="Raum in °C, üblich 21" course={room} />
-      <Shape name="5 darunter füllen die Höhe" course={room} reach={5} />
+      <Shape name="5 füllen die Höhe" course={room} reach={5} />
       <Shape name="Fernsehbeitrag, höchstens 580 mehr" course={of("turmuhr")} reach={600} />
       <Shape name="Lange Nacht, 155 mehr" course={of("nacht")} reach={600} />
     </div>
@@ -239,7 +239,7 @@ export const Reach: Story = {
 /** Which side is good news, in both sets of colours. Where neither is, the line is ink. */
 export const Better: Story = {
   name: "Good and bad news",
-  parameters: { visual: { viewport: { width: 720, height: 320 } } },
+  parameters: { visual: { viewport: { width: 720, height: 230 } } },
   render: () => (
     <div className="grid w-[42rem] max-w-full grid-cols-3 gap-x-8 gap-y-6">
       <Shape name="Mehr ist gut" course={turned} />
@@ -247,7 +247,7 @@ export const Better: Story = {
       <Shape name="Weder noch" course={turned} better="neither" />
       <Shape name="In Indigo" course={turned} colors="accent" />
       <Shape name="Weniger ist gut" course={turned} colors="accent" better="less" />
-      <Shape name="Weder noch" course={turned} colors="accent" better="neither" end />
+      <Shape name="Mit dem letzten Tag" course={of("ferien")} colors="accent" end />
     </div>
   ),
 };

@@ -91,12 +91,12 @@ export const forcedFill: Record<MarkInk, string | undefined> = {
 };
 
 /**
- * What lies between a line and the level it is held against, in SVG: thin in its line's colour. The
- * drawing's own fill is mixed with a surface that is not there in forced colours.
+ * What lies between a line and the level it is held against, in SVG: thin in its line's colour. It
+ * is mixed with the system's ground and not see-through, as one of them lies on the other.
  */
 export const forcedBetween = {
-  text: `${forcedFill.text} forced-colors:[fill-opacity:0.2]`,
-  quiet: `${forcedFill.quiet} forced-colors:[fill-opacity:0.2]`,
+  text: "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!",
+  quiet: "forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!",
 };
 
 /**
