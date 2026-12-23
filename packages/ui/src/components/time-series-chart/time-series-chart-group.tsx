@@ -269,7 +269,7 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  *
  * ```tsx
  * <TimeSeriesChartGroup label="Bestellungen nach Weg" stretches={stretches}>
- *   <TimeSeriesChart total label="Alle Wege" data={all} x="woche" series={orders} />
+ *   <TimeSeriesChart total label="Alle Bestellungen" data={all} x="woche" series={orders} />
  *   <TimeSeriesChart label="Suche" data={search} x="woche" series={orders} />
  * </TimeSeriesChartGroup>
  * ```
