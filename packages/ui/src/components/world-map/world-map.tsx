@@ -20,15 +20,14 @@ import { heatStepColor, type HeatTone } from "@/components/heatmap/heat-scale";
 import { Icon } from "@/components/icon/icon";
 import { linkVariants } from "@/components/link/link-variants";
 import { useMasked } from "@/components/masked/mask-context";
-import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox } from "@/internal/chart/forced-colors";
-import { axisFormat, type ChartNumberFormat } from "@/internal/chart/format";
+import type { ChartNumberFormat } from "@/internal/chart/format";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { CountryTable, useCountryWords } from "./country-words";
+import { type CountryNames, CountryTable, useCountryWords } from "./country-words";
 import {
   type Counted,
   MapCountries,
@@ -97,6 +96,14 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   /** The language of the names and the numbers; the `LocaleProvider`'s when left out. */
   locale?: string;
   /**
+   * The page's own names for the countries, also for the ones `data` leaves out, which a pointer
+   * reads too: a table by code (`{ BA: "Bosnien und Herzegowina" }`, which a Server Component can
+   * pass), or a function of the code. A row's own `name` comes before it; a country it has no name
+   * for keeps the everyday one of the map's language. A function outside the component, or one that
+   * stays the same, keeps the table from being written again.
+   */
+  names?: CountryNames;
+  /**
    * The hue the steps run to. `accent` (the default) runs from the trough to Indigo; `neutral`
    * runs to the text colour, for a page where Indigo is spent.
    */
@@ -116,14 +123,16 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   masked?: boolean;
   /**
-   * Told which country with an amount was pressed: by a click, by Enter on the one the keys are
-   * on, or on a touch screen by its name in the readout, since a tap on the map only reads. The
-   * country is the caller's own object. One with an `href` or a `render` is a link instead.
+   * Told which country with an amount or a `text` was pressed: by a click, by Enter on the one the
+   * keys are on, or on a touch screen by its name in the readout, since a tap on the map only
+   * reads. The country is the caller's own object. One with an `href` or a `render` is a link
+   * instead.
    */
   onCountryPress?: (country: WorldMapCountry) => void;
   /**
-   * What stands in the place of the readout while there is no amount at all. (Where there are some,
-   * but none from a known country, the map says that: `words.nowhere`.)
+   * What stands in the place of the readout while there is no amount at all, and no `text` in the
+   * place of one. (Where there are some, but none from a known country, the map says that:
+   * `words.nowhere`.)
    */
   empty?: ReactNode;
   /**
@@ -176,6 +185,7 @@ export function WorldMap({
   unit,
   format,
   locale,
+  names,
   tone = "accent",
   scaleLabels,
   drawIn = true,
@@ -207,34 +217,40 @@ export function WorldMap({
   /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
   const [arrived, setArrived] = useState(false);
 
-  const { rows, ranked, elsewhere } = useMemo(() => tallyOf(data), [data]);
+  const { rows, ranked, worded, elsewhere } = useMemo(() => tallyOf(data), [data]);
+  /** The countries on the map that say something, in the order of the keys and the table. */
+  const listed = useMemo(() => [...ranked, ...worded], [ranked, worded]);
   const counted = useMemo(() => {
     const valueOf = (code: string) => rows.get(code)?.value ?? 0;
+    // One with a text alone comes after every amount, so it has no step.
     const steps = stepsOf(ranked.map(valueOf));
     return new Map(
-      ranked.flatMap((code, rank): [string, Counted][] => {
+      listed.flatMap((code, rank): [string, Counted][] => {
         const row = rows.get(code)?.row;
         return row ? [[code, { row, step: steps[rank] ?? 0, room: roomOf(code, valueOf) }]] : [];
       }),
     );
-  }, [ranked, rows]);
+  }, [ranked, listed, rows]);
   const frame = useMemo(
     () => frameOf(ranked, (code) => rows.get(code)?.value ?? 0),
     [ranked, rows],
   );
   const framed = frame !== null && !whole;
 
-  const codes = useMemo(() => [...ranked, ...elsewhere], [ranked, elsewhere]);
+  const codes = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const told = useCountryWords({
     rows,
     counts: counted,
+    names,
+    unit,
+    format,
     written,
     language,
     masked,
     onCountryPress,
   });
-  const pressable = ranked.some(told.opens);
-  /** The country the keys are on, while it has an amount, and the one that is read. */
+  const pressable = listed.some(told.opens);
+  /** The country the keys are on, while it says something, and the one that is read. */
   const onKeys = keyed !== null && counted.has(keyed) ? keyed : null;
   const active = pointed ?? onKeys;
 
@@ -250,15 +266,16 @@ export function WorldMap({
   };
 
   /** The amount as it is drawn: hidden, the glyphs, with the unit in a form that gives no hint. */
-  const amountDrawn = (code: string): ReactNode =>
-    masked ? (
+  const amountDrawn = (code: string): ReactNode => {
+    if (!masked) return told.amount(code);
+    const { sign, word } = told.hidden(code);
+    return (
       <>
-        <MaskedValue unit={maskUnit(language, axisFormat(format))} />
-        {unit && ` ${unit.other}`}
+        <MaskedValue unit={sign} />
+        {word && ` ${word}`}
       </>
-    ) : (
-      told.amount(code)
     );
+  };
   const colorOf = (code: string) => heatStepColor(counted.get(code)?.step ?? 0, tone);
 
   // --- the pointer --------------------------------------------------------------------------------
@@ -325,10 +342,11 @@ export function WorldMap({
     finger.current = event.pointerType !== "mouse";
     if (!finger.current) return;
     const place = placeOf(event);
-    setPointed(place && countryNear(place.at, place.drawn, place.scale, ranked));
+    setPointed(place && countryNear(place.at, place.drawn, place.scale, listed));
     setTouched(true);
   };
-  // Before the links: a tap names the country, and its name in the readout leads on.
+  // Before the links: a tap names the country, and its name in the readout leads on. A click is on
+  // the country the line names, also where another one's mark lies over it.
   const onClickCapture = (event: MouseEvent) => {
     if (!finger.current && !onKey.current) return;
     event.preventDefault();
@@ -361,14 +379,15 @@ export function WorldMap({
     return true;
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (ranked.length === 0) return;
+    if (listed.length === 0) return;
     // Alt with an arrow goes back a page and Ctrl with Home to its top: the browser's, not the map's.
     if (event.key !== "Enter" && (event.altKey || event.ctrlKey || event.metaKey)) return;
-    const last = ranked.length - 1;
-    const from = onKeys === null ? -1 : ranked.indexOf(onKeys);
+    const last = listed.length - 1;
+    const from = onKeys === null ? -1 : listed.indexOf(onKeys);
     let to: number;
     switch (event.key) {
-      // From the country with the most to the one with the least, whichever way they lie.
+      // From the country with the most to the one with the least, whichever way they lie, then
+      // those with a text alone.
       case "ArrowRight":
       case "ArrowDown":
         to = Math.min(last, from + 1);
@@ -396,7 +415,7 @@ export function WorldMap({
         return;
     }
     event.preventDefault();
-    const code = ranked[to];
+    const code = listed[to];
     if (code === undefined) return;
     setPointed(null);
     setKeyed(code);
@@ -431,7 +450,8 @@ export function WorldMap({
     const found = rows.get(code);
     const text = told.text(code);
     const value = text ?? written.value(found?.value ?? 0);
-    const counts = masked ? unit?.other : text === undefined && written.unit(found?.value ?? 0);
+    const { sign, word } = masked ? told.hidden(code) : {};
+    const counts = masked ? word : text === undefined && written.unit(found?.value ?? 0);
     const detail = told.detail(code);
     const least =
       `${first}${told.name(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
@@ -448,9 +468,7 @@ export function WorldMap({
           {told.linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
-          <span>
-            · {masked ? <MaskedValue unit={maskUnit(language, axisFormat(format))} /> : value}
-          </span>
+          <span>· {masked ? <MaskedValue unit={sign} /> : value}</span>
           {counts && <WhereRoom letters={least + counts.length}> {counts}</WhereRoom>}
           {detail !== undefined && <WhereRoom letters={least}> · {detail}</WhereRoom>}
         </span>
@@ -478,7 +496,7 @@ export function WorldMap({
       role="group"
       aria-roledescription={words.chart}
       aria-label={`${label}. ${words.hint}`}
-      tabIndex={ranked.length > 0 ? 0 : undefined}
+      tabIndex={listed.length > 0 ? 0 : undefined}
       onKeyDown={onKeyDown}
       onPointerMove={onPointerMove}
       onPointerDown={onPointerDown}
@@ -529,7 +547,7 @@ export function WorldMap({
                 hidden={active !== null && active !== named}
               />
             )}
-            <MapMarks {...shapes} order={ranked} />
+            <MapMarks {...shapes} order={listed} />
             {reading && <ReadOutline place={reading.place} />}
             {naming?.counted && (
               <NamedMark
@@ -592,7 +610,7 @@ export function WorldMap({
               data-slot="world-map-readout"
               className="flex h-5 min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
             >
-              {ranked.length === 0 && active === null ? (
+              {listed.length === 0 && active === null ? (
                 <span className="min-w-0 truncate text-fg-muted">{nothing}</span>
               ) : read !== null ? (
                 line(read)

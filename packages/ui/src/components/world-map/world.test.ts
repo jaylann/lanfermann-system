@@ -187,6 +187,40 @@ describe("the amounts", () => {
   });
 });
 
+describe("a country with a text and no amount", () => {
+  it("comes after every amount, by its code, on the map and off it", () => {
+    const { ranked, worded, elsewhere } = tallyOf([
+      { code: "NO", value: null, text: "310 NOK" },
+      { code: "CH", value: Number.NaN, text: "12,50 CHF" },
+      { code: "DE", value: 8 },
+      { code: "AT", value: -3 },
+      { code: "EU", value: null, text: "4 CHF" },
+      { code: "", value: 2 },
+    ]);
+    expect(ranked).toEqual(["DE", "AT"]);
+    expect(worded).toEqual(["CH", "NO"]);
+    expect(elsewhere).toEqual(["", "EU"]);
+  });
+
+  it("is none where the amount is known, where the text is empty or where the code came twice", () => {
+    const { ranked, worded } = tallyOf([
+      { code: "DE", value: 8, text: "8 Euro" },
+      { code: "FR", value: 0, text: "0 Euro" },
+      { code: "IT", value: null, text: "" },
+      { code: "ES", value: null },
+      { code: "CH", value: null, text: "12,50 CHF" },
+      { code: "ch", value: null, text: "3,00 $" },
+    ]);
+    expect(ranked).toEqual(["DE"]);
+    expect(worded).toEqual([]);
+  });
+
+  it("takes no part in the frame", () => {
+    const only = tallyOf([{ code: "CH", value: null, text: "12,50 CHF" }]);
+    expect(frameOf(only.ranked, () => 0)).toBeNull();
+  });
+});
+
 describe("the step of an amount", () => {
   it("is the strongest for the most, however few there are", () => {
     expect(stepsOf([1])).toEqual([4]);

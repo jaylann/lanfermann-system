@@ -79,8 +79,8 @@ export function roomOf(code: string, valueOf: (code: string) => number): number 
 
 // --- the amounts --------------------------------------------------------------------------------
 
-/** The least a figure by country says of one: its code and how much. */
-type Amount = { code: string; value: number | null };
+/** The least a figure by country says of one: its code, and how much or a text in its place. */
+type Amount = { code: string; value: number | null; text?: string };
 
 /** A code as the map reads it: „de“ and „ DE“ are Germany as „DE“ is. */
 export const codeOf = (code: string): string => code.trim().toUpperCase();
@@ -97,9 +97,24 @@ export type Tally<Row> = {
   rows: ReadonlyMap<string, { row: Row; value: number; several?: true }>;
   /** The countries on the map with an amount, the one with the most first. */
   ranked: readonly string[];
-  /** The codes with an amount that the map has no place for, the one with the most first. */
+  /**
+   * The countries on the map that have a text and no amount, by code. One given twice is none: what
+   * a row says of its own part is not true of the whole.
+   */
+  worded: readonly string[];
+  /**
+   * The codes the map has no place for: those with an amount, the one with the most first, then
+   * those with a text alone.
+   */
   elsewhere: readonly string[];
 };
+
+/**
+ * Whether a country says something in words alone: a text and no value, as an amount in a currency
+ * nobody has a rate for. Nought is a value: nothing, however it is worded.
+ */
+export const isWorded = ({ row, several }: { row: Amount; several?: true }): boolean =>
+  !several && Boolean(row.text) && (row.value == null || !Number.isFinite(row.value));
 
 export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
   const rows = new Map<string, { row: Row; value: number; several?: true }>();
@@ -115,10 +130,15 @@ export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
     .filter(([, { value }]) => value !== 0)
     .sort(([a, one], [b, other]) => other.value - one.value || (a < b ? -1 : 1))
     .map(([code]) => code);
+  const worded = [...rows]
+    .filter(([, found]) => isWorded(found))
+    .map(([code]) => code)
+    .sort();
   return {
     rows,
     ranked: counted.filter((code) => PLACES.has(code)),
-    elsewhere: counted.filter((code) => !PLACES.has(code)),
+    worded: worded.filter((code) => PLACES.has(code)),
+    elsewhere: [...counted, ...worded].filter((code) => !PLACES.has(code)),
   };
 }
 

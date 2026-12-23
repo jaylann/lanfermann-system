@@ -2,12 +2,31 @@
 
 import { memo, type ReactNode, type Ref, useMemo } from "react";
 
-import type { Amount } from "@/internal/chart/amount";
+import { type MaskUnit, maskUnit } from "@/components/masked/mask-unit";
+import type { Amount, AmountUnit } from "@/internal/chart/amount";
+import { axisFormat, type ChartNumberFormat } from "@/internal/chart/format";
 import { renderAs } from "@/internal/render-as";
 import { useLocale } from "@/locale/locale";
 
 import type { WorldMapCountry } from "./types";
-import { countryName, leads, type Tally } from "./world";
+import { countryName, isWorded, leads, type Tally } from "./world";
+
+/**
+ * A page's own names for countries: a table by code, or a function. The codes are in capitals, as
+ * `DE` is, and empty for what comes from nowhere known.
+ */
+export type CountryNames =
+  Readonly<Record<string, string | undefined>> | ((code: string) => string | undefined);
+
+/** The name a page has for a country; an empty one is none. */
+function nameFrom(names: CountryNames | undefined, code: string): string | undefined {
+  if (typeof names === "function") return names(code) || undefined;
+  // Its own entries alone: „CONSTRUCTOR“ may come as a code, too.
+  return names && Object.hasOwn(names, code) ? names[code] || undefined : undefined;
+}
+
+/** What stands with the glyphs of a hidden amount: its sign, and the word for what is counted. */
+export type Hidden = { sign?: MaskUnit; word?: string };
 
 /** What a `WorldMap` says of a country, by its code: in the line above, under the map, in its table. */
 export type CountryWords = {
@@ -16,6 +35,8 @@ export type CountryWords = {
   text: (code: string) => string | undefined;
   /** The second fact after the amount, where it may be read. */
   detail: (code: string) => string | undefined;
+  /** What a hidden amount still says: what kind of figure it is, never how large. */
+  hidden: (code: string) => Hidden;
   /** The amount in words; „Ausgeblendet“ while the amounts are hidden. */
   amount: (code: string) => string;
   /** All of it, as assistive tech hears it: „Deutschland: 412 Besucher, 57 %“. */
@@ -35,22 +56,29 @@ export type CountryWords = {
 export function useCountryWords({
   rows,
   counts,
+  names,
+  unit,
+  format,
   written,
   language,
   masked,
   onCountryPress,
 }: {
   rows: Tally<WorldMapCountry>["rows"];
-  /** Whether a country has an amount and a place on the map. */
+  /** Whether a country has an amount or a text, and a place on the map. */
   counts: { has: (code: string) => boolean };
+  names: CountryNames | undefined;
+  unit: AmountUnit | undefined;
+  format: ChartNumberFormat | undefined;
   written: Amount;
   language: string;
   masked: boolean;
   onCountryPress: ((country: WorldMapCountry) => void) | undefined;
 }): CountryWords {
-  const { hidden } = useLocale().messages.masked;
+  const masking = useLocale().messages.masked.hidden;
   return useMemo(() => {
-    const name = (code: string) => rows.get(code)?.row.name ?? countryName(code, language);
+    const name = (code: string) =>
+      rows.get(code)?.row.name ?? nameFrom(names, code) ?? countryName(code, language);
     /** The row whose words may be read: not hidden, and not one of several, whose sum they miss. */
     const open = (code: string) => {
       const found = rows.get(code);
@@ -58,8 +86,30 @@ export function useCountryWords({
     };
     const text = (code: string) => open(code)?.text;
     const detail = (code: string) => open(code)?.detail;
-    const amount = (code: string) =>
-      masked ? hidden : (text(code) ?? written.amount(rows.get(code)?.value ?? 0));
+    /**
+     * The sign of the currency a row's text is in, where the row says which. Never read out of the
+     * text: „unter 10 €“ and „kaum etwas“ would then look different while they are hidden.
+     */
+    const ownSign = (code: string): MaskUnit | undefined => {
+      const found = rows.get(code);
+      const { text: words, currency = "" } = found?.row ?? {};
+      // `Intl` throws at anything but three letters.
+      if (!words || found?.several || !/^[a-z]{3}$/i.test(currency)) return undefined;
+      return maskUnit(language, { ...axisFormat(format), style: "currency", currency });
+    };
+    const hidden = (code: string): Hidden => {
+      const sign = ownSign(code);
+      if (sign) return { sign };
+      // What a text without a value is in is not known, and it is not in what the map counts.
+      const found = rows.get(code);
+      if (found && isWorded(found)) return {};
+      return { sign: maskUnit(language, axisFormat(format)), word: unit?.other };
+    };
+    const amount = (code: string) => {
+      if (!masked) return text(code) ?? written.amount(rows.get(code)?.value ?? 0);
+      const { before = "", after = "" } = ownSign(code) ?? {};
+      return [masking, `${before}${after}`.trim()].filter(Boolean).join(", ");
+    };
     const opens = (code: string) => {
       const row = counts.has(code) ? rows.get(code)?.row : undefined;
       return row !== undefined && (leads(row) || onCountryPress !== undefined);
@@ -99,8 +149,8 @@ export function useCountryWords({
     };
     const sentence = (code: string) =>
       [`${name(code)}: ${amount(code)}`, detail(code)].filter(Boolean).join(", ");
-    return { name, text, detail, amount, sentence, opens, named, linked };
-  }, [rows, counts, written, language, masked, hidden, onCountryPress]);
+    return { name, text, detail, hidden, amount, sentence, opens, named, linked };
+  }, [rows, counts, names, unit, format, written, language, masked, masking, onCountryPress]);
 }
 
 /**

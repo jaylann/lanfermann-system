@@ -99,12 +99,12 @@ function Linked({ row, children }: { row: WorldMapCountry | undefined; children:
 }
 
 type Shapes = {
-  /** The countries with an amount. */
+  /** The countries with an amount or a text. */
   counted: ReadonlyMap<string, Counted>;
   tone: HeatTone;
   /** Whether what is drawn comes in now, as it does where the map first shows. */
   comesIn: boolean;
-  /** Whether a press on a country with an amount does something. */
+  /** Whether a press on a country that says something does something. */
   pressable: boolean;
 };
 
