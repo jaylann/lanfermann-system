@@ -2714,6 +2714,13 @@ Every component belongs to one of the four matters, and takes its treatment from
   the hue a reader scans for, and the first whose option is another, so a failure late in a full
   day is in sight. The picked day has an edge in forced colours (picked overnight 2026-12-22,
   Justin to confirm, over one mark with a number and over each state once; #480).
+  A page may draw that mark itself (`calendarMark`), where the state is not what a day is read
+  by: whose slot it is, a post's channel. It is asked per record, and one it returns nothing for
+  keeps the view's mark, so both stand side by side. It is the entry's one mark, so it also stands
+  before the words of the view's own face, at 14px; whatever it is, it keeps to that square, and
+  the view's ring stands in one as wide beside it, so the words of all entries start on one line.
+  Which two stand on a full day stays the option's to say, so a failure is not lost behind
+  pictures, as long as the page leaves the failure its red mark (Claude, 2026-12-23, #546).
   M, W, D and T answer from anywhere on the page, as F and „/“ raise the search dock, and rest
   where the dock's do: in a field, a menu, a list, a dialog, a drawer, a sheet, until that is
   closed. They also rest in a part with letters of its own (a tree, a select's key), in another

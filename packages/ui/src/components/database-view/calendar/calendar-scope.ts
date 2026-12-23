@@ -22,6 +22,12 @@ export type DatabaseCalendarEntryContext = {
   time: string | null;
 };
 
+/** What the page's own mark is told beside the record. */
+export type DatabaseCalendarMarkContext = {
+  /** 12px, under a day's number in a phone's month, in place of 14px before an entry's words. */
+  small: boolean;
+};
+
 /**
  * What a carried entry would land on: a day, and in a grid of hours the quarter hour's row.
  * `strip` is the strip of days alone over the hours, where an entry gives up its time; a
@@ -37,6 +43,7 @@ export type CalendarScope = {
   mark: DatabaseChoiceProperty | undefined;
   renderEntry:
     ((item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode) | undefined;
+  renderMark: ((item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode) | undefined;
   /** Whether a record may be made at a day or a moment. */
   takes: (at: string) => boolean;
   /** Whether a record may be moved at all (`can.move`, a property that is written here). */
