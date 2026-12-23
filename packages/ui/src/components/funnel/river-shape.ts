@@ -1,3 +1,5 @@
+import { fixed } from "@/internal/chart/fixed";
+
 import type { Band, RiverBed, RiverStretch } from "./river";
 
 /**
@@ -35,11 +37,6 @@ const TONGUE = { most: 6, share: 0.16 } as const;
 const USUAL = { river: 170, row: 84 } as const;
 /** The narrowest river (`funnel-river.css`, `--river`), in px. */
 const NARROWEST = 72;
-
-const fixed = (value: number) => {
-  const text = String(Math.round(value * 100) / 100);
-  return text === "-0" ? "0" : text;
-};
 
 /** A share of the river's width, in CSS. */
 export const percent = (share: number) => `${fixed(share * 100)}%`;

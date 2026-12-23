@@ -1,0 +1,102 @@
+/*
+ * A `Shortfall` (`src/components/shortfall/`): what CSS has to say beside its classes.
+ */
+
+/*
+ * One pixel of the screen, which every edge of the drawing is set on (`css` in
+ * `components/shortfall/shapes.ts`), so a stretch of 2px is sharp wherever it lands.
+ */
+@utility shortfall-pixels {
+  --shortfall-pixel: 1px;
+  @media (min-resolution: 2dppx) {
+    --shortfall-pixel: 0.5px;
+  }
+  @media (min-resolution: 3dppx) {
+    --shortfall-pixel: 0.3333px;
+  }
+}
+
+/*
+ * A lying part is laid out for a few widths of its box, of which one shows (`TIERS` in
+ * `components/shortfall/gap.ts`; a test compares the two), so the server draws the final picture and
+ * nothing is measured. A layout that is not shown takes no room, and no key in it can be reached.
+ */
+@utility shortfall-tiers {
+  display: none;
+  @container (width < 208px) {
+    &[data-tiers~="0"] {
+      display: flex;
+    }
+  }
+  @container (208px <= width < 264px) {
+    &[data-tiers~="1"] {
+      display: flex;
+    }
+  }
+  @container (264px <= width < 320px) {
+    &[data-tiers~="2"] {
+      display: flex;
+    }
+  }
+  @container (320px <= width < 392px) {
+    &[data-tiers~="3"] {
+      display: flex;
+    }
+  }
+  @container (392px <= width < 472px) {
+    &[data-tiers~="4"] {
+      display: flex;
+    }
+  }
+  @container (472px <= width < 552px) {
+    &[data-tiers~="5"] {
+      display: flex;
+    }
+  }
+  @container (552px <= width < 680px) {
+    &[data-tiers~="6"] {
+      display: flex;
+    }
+  }
+  @container (680px <= width < 860px) {
+    &[data-tiers~="7"] {
+      display: flex;
+    }
+  }
+  @container (860px <= width < 1080px) {
+    &[data-tiers~="8"] {
+      display: flex;
+    }
+  }
+  @container (width >= 1080px) {
+    &[data-tiers~="9"] {
+      display: flex;
+    }
+  }
+}
+
+/*
+ * A band from a stretch of the bar to its chip (`band` in `components/shortfall/shapes.ts`): a curve,
+ * and straight in a browser without `shape()`.
+ */
+@utility shortfall-band {
+  clip-path: var(--bent);
+  @supports not (clip-path: shape(from 0% 0px, line to 100% 0px)) {
+    clip-path: var(--straight);
+  }
+}
+
+/*
+ * The measure's line where nobody can size some of the steps: dashed, in the text's colour, along
+ * `--along`. Forced colours drop a gradient, unless it is told to stay.
+ */
+@utility shortfall-dashes {
+  background-image: repeating-linear-gradient(
+    var(--along),
+    currentColor 0 3px,
+    transparent 3px 7px
+  );
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+  }
+}

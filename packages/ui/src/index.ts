@@ -943,6 +943,13 @@ export {
   type ShortcutListProps,
 } from "./components/shortcut/shortcut-list";
 export {
+  Shortfall,
+  type ShortfallPart,
+  type ShortfallProps,
+  type ShortfallStep,
+  type ShortfallWords,
+} from "./components/shortfall/shortfall";
+export {
   SideNav,
   SideNavGroup,
   type SideNavGroupProps,

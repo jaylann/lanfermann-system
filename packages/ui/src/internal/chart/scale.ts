@@ -215,7 +215,7 @@ function roundTo(value: number, step: number) {
 }
 
 /** Where `value` stands on `domain`, from 0 (its start) to 1 (its end); either may be the larger. */
-export function share(value: number, [start, end]: [number, number]): number {
+export function share(value: number, [start, end]: readonly [number, number]): number {
   return end === start ? 0 : (value - start) / (end - start);
 }
 

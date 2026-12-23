@@ -1,0 +1,490 @@
+"use client";
+
+import {
+  createContext,
+  type CSSProperties,
+  type Dispatch,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactNode,
+  type SetStateAction,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
+import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { fixed } from "@/internal/chart/fixed";
+import { textWidth } from "@/internal/chart/text-width";
+import { cn } from "@/lib/cn";
+import type { Messages } from "@/locale/messages";
+
+import { amountOf, BAR, type Gap, type Step, sumOf } from "./gap";
+import { css, px, stretch } from "./shapes";
+
+/** The words a `Shortfall` says on its own (`words`). */
+export type ShortfallWords = Messages["shortfall"];
+
+/** What a `Shortfall` can leave out, as something beside it says it already (`omit`). */
+export type ShortfallPart = "goal" | "missing" | "rest" | "end";
+
+/** What is read: a piece or a chip by its key, and the steps it stands for. */
+type Reading = { key: string; steps: readonly Step[] };
+
+const ReadingContext = createContext<Reading | null>(null);
+const OnReadContext = createContext<Dispatch<SetStateAction<Reading | null>>>(() => {});
+
+/**
+ * Holds what is read, apart from the rest: as the pointer passes a step, only the paint of its piece and
+ * band and the words that speak of it are drawn again, and no layout is worked out anew.
+ */
+export function Readable({ children }: { children: ReactNode }) {
+  const [read, onRead] = useState<Reading | null>(null);
+  return (
+    <OnReadContext value={onRead}>
+      <ReadingContext value={read}>{children}</ReadingContext>
+    </OnReadContext>
+  );
+}
+
+/**
+ * The piece or chip the pointer or the keyboard is on, with the steps it stands for as they are now:
+ * new data may have changed or taken them while it stands there.
+ */
+export function useReading({ steps }: Pick<View, "steps">): Reading | null {
+  const read = useContext(ReadingContext);
+  if (!read) return null;
+  const now = steps.filter(({ key }) => read.steps.some((step) => step.key === key));
+  return now.length > 0 ? { key: read.key, steps: now } : null;
+}
+
+/** Ends the reading of a piece or chip that goes: the browser then says nothing about leaving it. */
+export function useReadToTheEnd(key: string) {
+  const onRead = useContext(OnReadContext);
+  useEffect(() => () => onRead((read) => (read?.key === key ? null : read)), [key, onRead]);
+}
+
+/** Reads a piece or chip while the mouse is over it; a finger that lands on something picks it. */
+export function useReadsOver({ key, steps }: Reading) {
+  const onRead = useContext(OnReadContext);
+  return {
+    onPointerEnter: (event: PointerEvent) => {
+      if (event.pointerType === "mouse") onRead({ key, steps });
+    },
+    onPointerLeave: () => onRead(null),
+  };
+}
+
+/** The same while the keyboard is on it: a finger leaves the focus on what it pressed, and has gone. */
+export function useReadsFocus({ key, steps }: Reading) {
+  const onRead = useContext(OnReadContext);
+  return {
+    onFocus: ({ currentTarget }: FocusEvent<HTMLElement>) => {
+      if (currentTarget.matches(":focus-visible")) onRead({ key, steps });
+    },
+    onBlur: () => onRead(null),
+  };
+}
+
+/** What every drawing of a `Shortfall` reads. */
+export type View = {
+  gap: Gap;
+  steps: readonly Step[];
+  picked: ReadonlySet<string>;
+  toggle: (key: string) => void;
+  words: ShortfallWords;
+  /** The figure and the words that go with it. */
+  said: Said;
+  says: (part: ShortfallPart) => boolean;
+  /** An amount as it is written, and as assistive tech hears it in a name. */
+  write: (value: number) => string;
+  masked: { hidden: string; unit: { before: string; after: string } } | undefined;
+  /** Names one after the other, as the language does it. */
+  names: Intl.ListFormat;
+  /** Whether it has stood for a frame: what comes in from then on fades in at its place. */
+  live: boolean;
+};
+
+/** An amount, or glyphs in its place. */
+export function Amount({ view, value }: { view: Pick<View, "masked" | "write">; value: number }) {
+  const { masked, write } = view;
+  if (!masked) return write(value);
+  return (
+    <>
+      <span className="sr-only">{masked.hidden}</span>
+      <MaskedValue unit={masked.unit} count={3} />
+    </>
+  );
+}
+
+/** What steps bring together, at most: „bis 148 €“, or that nobody knows. */
+export function brought({ words, write }: View, steps: readonly Step[]): string {
+  if (steps.every(({ value }) => value === null)) return words.unknown;
+  const sum = sumOf(steps);
+  return sum > 0 ? `${words.upTo} ${write(sum)}` : write(0);
+}
+
+/** The same for a name that is only heard. */
+export const spoken = (view: View, steps: readonly Step[]): string =>
+  view.masked && steps.some(({ value }) => value !== null)
+    ? view.masked.hidden
+    : brought(view, steps);
+
+/** The same as it is seen. */
+export function Brings({ view, steps }: { view: View; steps: readonly Step[] }) {
+  if (steps.every(({ value }) => value === null)) return <i>{view.words.unknown}</i>;
+  const sum = sumOf(steps);
+  return (
+    <span className="whitespace-nowrap">
+      {sum > 0 && `${view.words.upTo} `}
+      <Amount view={view} value={sum} />
+    </span>
+  );
+}
+
+export const pickedOf = ({ steps, picked }: Pick<View, "steps" | "picked">) =>
+  steps.filter(({ key }) => picked.has(key));
+
+/** „3 weitere“, or „3 weitere Schritte“. */
+export const moreOf = ({ words }: View, count: number, full = false) =>
+  `${count} ${count === 1 ? words.moreOne : words.more}${full ? ` ${count === 1 ? words.step : words.steps}` : ""}`;
+
+/** The names of steps in one sentence, the first `most` of them and how many there are besides. */
+export function namesOf(view: View, steps: readonly Step[], most: number): string {
+  // One more than fits takes the place that would only say so.
+  const shown = steps.length === most + 1 && most > 1 ? steps : steps.slice(0, most);
+  const more = steps.length - shown.length;
+  return view.names.format([
+    ...shown.map(({ name }) => name),
+    ...(more > 0 ? [moreOf(view, more)] : []),
+  ]);
+}
+
+/**
+ * What the texts speak of: what is picked, or the steps of a chip that is only looked at and of which
+ * none is picked (`own`). A chip that is lit already leaves the words as they are.
+ */
+export function useSpoken(view: View): { steps: readonly Step[]; own: boolean } {
+  const read = useReading(view);
+  const own = read !== null && !read.steps.some(({ key }) => view.picked.has(key));
+  return { steps: own ? read.steps : pickedOf(view), own };
+}
+
+/** The figure of a `Shortfall` and the words that go with it, by how steps and gap compare. */
+export type Said = {
+  figure: ReactNode;
+  /** The figure as a text, to leave it its room. */
+  text: string;
+  /** Under the figure; `brief` in a narrow column. */
+  under: string;
+  brief: string;
+  /** Before the figure in a line, in full, where the line is short and where it is shorter, and after it. */
+  before: string;
+  short: string;
+  least: string;
+  behind: string;
+  /** The words that lead to the goal's amount, where the goal has no name of its own. */
+  goal: string | undefined;
+};
+
+export function sayRest(view: Omit<View, "said">): Said {
+  const { gap, steps, words, write } = view;
+  const plain = (text: string, behind: string, goal: string): Said => ({
+    figure: text,
+    text,
+    under: behind,
+    brief: behind,
+    before: "",
+    short: "",
+    least: "",
+    behind,
+    goal,
+  });
+  if (gap.state === "reached")
+    return plain(words.reached, words.reachedBy, `${words.reachedBy}, ${words.goal}`);
+  if (gap.state === "exact")
+    return plain(words.enough, words.enoughFor, `${words.enoughFor} ${words.of}`);
+  if (gap.state === "over") {
+    const text = `${words.upTo} ${write(gap.rest)}`;
+    const figure = (
+      <>
+        {words.upTo} <Amount view={view} value={gap.rest} />
+      </>
+    );
+    return { ...plain(text, words.above, `${words.aboveGoal} ${words.of}`), figure };
+  }
+  const said =
+    gap.total <= 0
+      ? words.missing
+      : steps.some(({ value }) => value === null)
+        ? words.missingKnown
+        : steps.length === 1
+          ? words.missingOne
+          : words.missingAll;
+  return {
+    ...said,
+    figure: <Amount view={view} value={gap.rest} />,
+    text: write(gap.rest),
+    behind: "",
+    goal: undefined,
+  };
+}
+
+/** What the line of a lying part says: the figure with its words, and all that is missing. */
+export type RestLine = {
+  /** Whether all that is missing is said after it. */
+  missing: boolean;
+  /** What begins a second line, where one does not hold it all. */
+  split?: "figure" | "missing";
+  /** About how wide it is. */
+  wide: number;
+};
+
+/** Whether there is an amount to say besides what stays missing: all that is missing to the goal. */
+export const saysMissing = ({ gap, says }: View) =>
+  gap.state === "open" && gap.total > 0 && says("missing");
+
+/** About how wide „4.020 € bis zum Ziel“ is. */
+export const missingWidth = ({ gap, words, write }: View) =>
+  textWidth(`${write(gap.missing)} ${words.toGoal}`, 14);
+
+/**
+ * That line, for so much room; with `all`, what is missing in all is said as well. Its words are never
+ * shortened: where they are too long they break, before what is missing in all or before the figure.
+ */
+export function restLine(view: View, room: number, all: boolean): RestLine | undefined {
+  const { said } = view;
+  const missing = all && saysMissing(view);
+  if (!view.says("rest")) return missing ? { missing, wide: missingWidth(view) } : undefined;
+  const words = said.before ? textWidth(said.before, 14) + 6 : 0;
+  const figure = textWidth(said.text, 18) + (said.behind ? 6 + textWidth(said.behind, 14) : 0);
+  const tail = missing ? 6 + textWidth(`${view.words.of} `, 14) + missingWidth(view) : 0;
+  const wide = words + figure + tail;
+  if (wide <= room) return { missing, wide };
+  if (words + figure > room && words > 0) return { missing, split: "figure", wide: words };
+  return missing ? { missing, split: "missing", wide: words + figure } : { missing, wide };
+}
+
+/**
+ * That line: the figure is in the text colour, all else is quiet. `split` says where it may break; it
+ * does so only where it has no room, since the widths it is reckoned with are a little generous.
+ */
+export function RestText({
+  view,
+  line: { missing, split },
+  before = view.said.before,
+}: {
+  view: View;
+  line: Pick<RestLine, "missing" | "split">;
+  /** The words before the figure, where they are not the full ones. */
+  before?: string;
+}) {
+  const { words, says, said } = view;
+  const line = "flex flex-wrap items-baseline justify-end gap-x-1.5";
+  const figure = says("rest") && (
+    <>
+      <span
+        data-slot="shortfall-figure"
+        className="text-lg leading-6 font-medium tracking-tight whitespace-nowrap text-fg tabular-nums"
+      >
+        {said.figure}
+      </span>
+      {said.behind}
+    </>
+  );
+  const all = missing && <Missing view={view} of={says("rest") ? words.of : undefined} />;
+  const text = says("rest") && before && <span>{before}</span>;
+  return (
+    <div className={cn(line, "text-end text-fg-muted")}>
+      {split === "figure" && text}
+      <div className={line}>
+        {split !== "figure" && text}
+        {figure}
+        {split !== "missing" && all}
+      </div>
+      {split === "missing" && all}
+    </div>
+  );
+}
+
+/** All that is missing, with the goal it is missing to: „4.020 € bis zum Ziel“. */
+export function Missing({ view, of }: { view: View; of?: string }) {
+  return (
+    <span className="whitespace-nowrap">
+      {of && `${of} `}
+      <Amount view={view} value={view.gap.missing} /> {view.words.toGoal}
+    </span>
+  );
+}
+
+/** The figure, as large as what the part is about, and under it its words. */
+export function Figure({
+  view,
+  narrow,
+  children,
+}: {
+  view: View;
+  narrow: boolean;
+  /** The words. */
+  children: ReactNode;
+}) {
+  // A digit keeps room at its left, which would set the figure in from its words.
+  const digits = view.gap.state === "open";
+  return (
+    <>
+      <div
+        data-slot="shortfall-figure"
+        className={cn(
+          "leading-tight font-medium tracking-tight whitespace-nowrap text-fg tabular-nums",
+          narrow ? ["text-lg", digits && "-ms-px"] : ["text-xl", digits && "-ms-0.5"],
+        )}
+      >
+        {view.said.figure}
+      </div>
+      <div className={cn("text-balance text-fg-muted", narrow ? "text-xs" : "text-sm")}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** What a slim column needs for the figure and the goal's name, beside its bar. */
+export const slimWidth = ({ gap, said, words, write }: View) =>
+  BAR.up +
+  12 +
+  Math.ceil(Math.max(textWidth(said.text, 20), textWidth(`${words.goal} ${write(gap.to)}`, 12.5)));
+
+/** The goal by its name: „Ziel 8.400 €“. */
+export const GoalName = ({ view }: { view: View }) => (
+  <>
+    {view.words.goal} <Amount view={view} value={view.gap.to} />
+  </>
+);
+
+/** What is cut out of a box by an outline, moving to a new one. */
+export const moves =
+  "transition-[clip-path,background-color,opacity] spring-settle motion-reduce:transition-[background-color,opacity]";
+
+/**
+ * What stands at a place on the scale and has to follow it to another one when the data changes: at
+ * the pace of the outlines (`clip-path`), and of the goal's line in a chart beside it.
+ */
+export const travels =
+  "transition-[translate,opacity] spring-settle motion-reduce:transition-[opacity]";
+
+/**
+ * The entrance of what new data brings, while the others move to make place: it fades in where it will
+ * stand. What was there from the start stands still, also where a new width shows it for the first
+ * time, so this is asked when the element comes in and not by its place in the page.
+ */
+export function useEntrance({ live }: View): string | undefined {
+  const [late] = useState(live);
+  return late ? "starting:opacity-0" : undefined;
+}
+
+/** A `translate` that puts the middle of a line of text at a level, in px from the top. */
+export const middleAt = (y: number) => `0px calc(${fixed(y)}px - 50%)`;
+
+/** The same for the name of a level, whose digits stand a hair over the middle of their line. */
+export const levelAt = (y: number) => middleAt(y + 1);
+
+/** The strong mark at the goal, the one line of the part in the text colour: on its level, standing. */
+export function GoalMark({ y, width }: { y: number; width: number }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="shortfall-goal"
+      className={cn(
+        "absolute top-0 -left-[3px] h-0.5 bg-fg forced-colors:bg-[CanvasText]",
+        // There the pieces it may stand on are nearly as dark as it is.
+        "forced-colors:outline forced-colors:outline-[Canvas]",
+        travels,
+      )}
+      // Centred on its level, as the line of a chart beside it is.
+      style={{ translate: `0px ${css(px(y - 1))}`, width }}
+    />
+  );
+}
+
+/** The same, lying: cut out of a box as long as the bar, as its pieces are, so it moves with them. */
+export function LyingGoalMark({
+  at,
+  className,
+}: {
+  /** The share of the bar the goal is at. */
+  at: number;
+  /** How high it is. */
+  className: string;
+}) {
+  // The box begins the mark's width before the bar, where it stands if nothing is missing.
+  const edge = 2 * (1 - at);
+  const cut = (more: number) =>
+    stretch({ share: at, px: edge - 2 - more }, { share: at, px: edge + more }, "along");
+  const box = cn("absolute right-0 -left-0.5", moves, className);
+  return (
+    <>
+      {/* There the pieces it may stand on are nearly as dark as it is. */}
+      <span
+        aria-hidden
+        className={cn(box, "hidden forced-colors:block forced-colors:bg-[Canvas]")}
+        style={{ clipPath: cut(1) }}
+      />
+      <span
+        aria-hidden
+        data-slot="shortfall-goal"
+        className={cn(box, "bg-fg forced-colors:bg-[CanvasText]")}
+        style={{ clipPath: cut(0) }}
+      />
+    </>
+  );
+}
+
+/** Where it ends without a step, and where with what is picked, or with what is looked at. */
+export function Ends({
+  view,
+  className,
+  style,
+}: {
+  view: View;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const { gap, steps, words, says } = view;
+  const { steps: spoken, own } = useSpoken(view);
+  const lift = sumOf(spoken);
+  const one = spoken.length === 1;
+  const unknown = spoken.some(({ value }) => value === null);
+  const chosen = one ? words.withOne : words.withMany;
+  const looked = one ? words.withThis : words.withThese;
+  return (
+    <div data-slot="shortfall-ends" className={cn("tabular-nums", className)} style={style}>
+      {says("end") && (
+        <div className="text-fg-muted">
+          <Amount view={view} value={gap.from} />
+          {steps.length > 0 && ` ${words.without}`}
+        </div>
+      )}
+      {lift > 0 && (
+        <div className="text-fg-muted">
+          <span className="text-fg">
+            <Amount view={view} value={gap.from + lift} />
+          </span>{" "}
+          {unknown ? words.withKnown : own ? looked : chosen}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The paint of what is picked, on the bar and before its name. */
+export const litPaint = "bg-accent forced-colors:bg-[Highlight]";
+
+/** The paint of what is not: `rest`, or darker while it is looked at. */
+export const quietPaint = (read: boolean, rest: string) =>
+  cn(read ? "bg-fg-muted" : rest, "forced-colors:bg-[GrayText]");
+
+/** Whether steps bring anything that is drawn, so there is a stretch a key can stand for. */
+export const isDrawn = (steps: readonly Step[]) => steps.some((step) => amountOf(step) > 0);
+
+/** The square of a piece, before its name: on its baseline, as high as its capitals. */
+export const swatch = "size-2.5 shrink-0 rounded-[3px]";

@@ -18,6 +18,7 @@ import { Meter } from "@/components/meter/meter";
 import { OfHundred } from "@/components/of-hundred/of-hundred";
 import { Sankey } from "@/components/sankey/sankey";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
+import { Shortfall } from "@/components/shortfall/shortfall";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Tracker } from "@/components/tracker/tracker";
@@ -215,6 +216,22 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:bg-[Canvas]": ["background-color: Canvas"],
   "forced-colors:[mask-image:none]": ["mask-image: none"],
   "forced-colors:hidden": ["display: none"],
+  // A shortfall: the edges of its open rest, its dashed bands, and the edge of a lit chip, which
+  // leaves the focus ring its place.
+  "forced-colors:block": ["display: block"],
+  "forced-colors:text-[CanvasText]": ["color: CanvasText"],
+  "forced-colors:text-[GrayText]": ["color: GrayText"],
+  "forced-colors:outline-[GrayText]": ["outline-color: GrayText"],
+  "forced-colors:outline-[Canvas]": ["outline-color: Canvas"],
+  "forced-colors:data-lit:not-focus-visible:outline-2": [
+    "outline-style: var(--tw-outline-style); outline-width: 2px",
+    "[data-lit]",
+  ],
+  "forced-colors:data-lit:not-focus-visible:-outline-offset-1": [INSIDE, "[data-lit]"],
+  "forced-colors:data-lit:not-focus-visible:outline-[Highlight]": [
+    "outline-color: Highlight",
+    "[data-lit]",
+  ],
   "forced-colors:before:hidden": ["content: var(--tw-content); display: none", "::before"],
   "forced-colors:stroke-[CanvasText]!": ["stroke: CanvasText !important"],
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
@@ -522,6 +539,25 @@ const sources: [name: string, draw: ReactNode][] = [
     />,
   ],
   ["a Sankey", <Sankey key="sankey" label="Kosten" links={links} nodes={nodes} />],
+  ...(["fan", "measure"] as const).flatMap((variant) =>
+    (["horizontal", "vertical"] as const).map((orientation): [string, ReactNode] => [
+      `a Shortfall as a ${variant}, ${orientation}`,
+      <Shortfall
+        key={variant + orientation}
+        label="Bis zum Ziel"
+        variant={variant}
+        orientation={orientation}
+        from={4_380}
+        to={8_400}
+        steps={[
+          { name: "Warteliste anschreiben", value: 1_480 },
+          { name: "Gutscheine setzen", value: 960 },
+          { name: "Mittwochskurs anbieten", value: null },
+        ]}
+        defaultPicked={["Warteliste anschreiben"]}
+      />,
+    ]),
+  ),
   [
     "a WorldMap, the country it names and one with a mark",
     <WorldMap
