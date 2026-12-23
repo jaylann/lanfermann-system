@@ -50,9 +50,10 @@
    * The answer comes as properties and not as `html:has(…) body > :not(…)`: a rule that styles an
    * element it does not name, by asking `:has()` about another, makes Chromium style the whole
    * page again on every insert (#566, has-rules.test.ts). With no menu open neither is set, and
-   * both lines say what a browser does anyway.
+   * both lines say what a browser does anyway; `:where()`, so that whatever an app says about
+   * what stands in its body wins over them.
    */
-  body > :not(:has([data-slot="site-header-menu-sheet"])) {
+  :where(body > :not(:has([data-slot="site-header-menu-sheet"]))) {
     visibility: var(--page-under-menu);
     transition: var(--page-under-menu-leaves);
   }
