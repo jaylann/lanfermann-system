@@ -30,6 +30,41 @@ const wordsOf = (text: string): string[] => text.match(/\s*\S+|\s+$/g) ?? [];
 /** Punctuation that belongs to what stands before it: it never begins a line. */
 const CLOSING = /^[.,;:!?…)\]"'“”‘’«»]+/;
 
+/**
+ * How wide the closing marks wider than a comma are, in em, in the library's font; in another
+ * one the wash behind them ends a little nearer or further. The place of a mark does not hang
+ * on it: that is where the callout's last letter ends.
+ */
+const WIDTHS: Readonly<Record<string, number>> = {
+  "?": 0.47,
+  "…": 0.69,
+  ")": 0.27,
+  "]": 0.27,
+  '"': 0.33,
+  "“": 0.39,
+  "”": 0.39,
+  "«": 0.5,
+  "»": 0.5,
+};
+/** A comma, a full stop, a colon, a single quote. */
+const NARROW = 0.23;
+
+/** A comma or full stop slips under a quote beside it, by this much. */
+const TUCKED = /[“”‘’"»][.,]|[.,…][“”‘’"»]/g;
+const TUCK = 0.11;
+/** What the wash goes on behind a closing mark; with a comma that makes its usual 0.36em. */
+const BEHIND = 0.13;
+
+/**
+ * How far a callout's wash goes on behind its last letter, in em, so that `marks` stand on it.
+ * `undefined` where its usual end is enough.
+ */
+export function washEnd(marks: string): number | undefined {
+  const tucked = (marks.match(TUCKED)?.length ?? 0) * TUCK;
+  const width = [...marks].reduce((sum, mark) => sum + (WIDTHS[mark] ?? NARROW), -tucked);
+  return width > NARROW ? Math.round((width + BEHIND) * 100) / 100 : undefined;
+}
+
 /** A paragraph's parts as units, in reading order. Empty strings give none. */
 export function unitsOf(parts: readonly UnitSource[], paragraph: number): WrittenUnit[] {
   const units: WrittenUnit[] = [];

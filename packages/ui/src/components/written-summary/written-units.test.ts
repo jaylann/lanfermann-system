@@ -5,6 +5,7 @@ import {
   PRESSED_SPAN,
   unitDelays,
   unitsOf,
+  washEnd,
   WHOLE_CHARACTERS,
   WORD_STEP,
   type WrittenUnit,
@@ -80,5 +81,22 @@ describe("unitDelays", () => {
 
   it("presses a long text into the span", () => {
     expect(unitDelays(words(400)).at(-1)).toBe(PRESSED_SPAN);
+  });
+});
+
+describe("washEnd", () => {
+  it("leaves the wash as it is where a mark fits its own end", () => {
+    for (const mark of [",", ".", ":", ";", "!", "’"]) expect(washEnd(mark)).toBeUndefined();
+  });
+
+  it("goes on as far behind a wider mark, or several, as behind a comma", () => {
+    expect(washEnd("?")).toBe(0.6);
+    expect(washEnd(").")).toBe(0.63);
+    expect(washEnd("“;")).toBe(0.75);
+  });
+
+  it("knows that a comma slips under a quote", () => {
+    expect(washEnd("“,")).toBe(0.64);
+    expect(washEnd(").“")).toBe(0.91);
   });
 });

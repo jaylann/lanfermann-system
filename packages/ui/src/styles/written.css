@@ -170,13 +170,37 @@
     object-fit: cover;
   }
 
-  /* The comma or full stop behind a callout never begins the next line. */
+  /*
+   * The comma or full stop behind a callout stands as close to its last letter as in a plain
+   * sentence, and never begins the next line. It is the sentence's, in its colour and weight:
+   * written behind the callout and pulled back over the end of the wash, so it is read, marked
+   * and copied where it stands, and no button is named by it. The wash is as wide as without it
+   * and ends 0.13em behind it; only a wider mark (a question mark, two in a row) moves that end
+   * (`washEnd`, which sets `--wc-end`). An open detail puts its focus guards between the two.
+   */
   [data-slot="written-callout-tied"] {
+    --wc-end: 0.36em;
     white-space: nowrap;
   }
-  [data-slot="written-callout-tied"] > [data-slot="written-callout"]:not(:only-child) {
-    /* Room for what is tied to it. */
-    max-width: calc(100% - 0.75em);
+  [data-slot="written-callout-closing"] {
+    /* Over the wash, which is a layer of its own. A press there is a press on the callout. */
+    position: relative;
+    pointer-events: none;
+    /* Back to the last letter, and never less than the way back, or the wash hangs over the end
+       of the line. */
+    display: inline-block;
+    min-width: var(--wc-end);
+    margin-inline-start: calc(-1 * var(--wc-end));
+  }
+  /* Behind a long one it is text among text, so a search finds words across it. A hair less than
+     the way back: with not a pixel to spare, the line would leave it to the next. */
+  [data-slot="written-callout"][data-run] ~ [data-slot="written-callout-closing"] {
+    display: inline;
+    margin-inline-end: 0.12em;
+  }
+  [data-slot="written-callout-tied"]
+    > [data-slot="written-callout"]:has(~ [data-slot="written-callout-closing"]) {
+    padding-inline-end: var(--wc-end);
   }
 
   /*
@@ -207,6 +231,11 @@
       calc(1lh - 1.2em - round(calc((1lh - 1.2em) / 2), 1px));
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
+  }
+  /* What a wide closing mark needs behind the last line. */
+  [data-slot="written-callout-tied"]
+    > [data-slot="written-callout"][data-run]:has(~ [data-slot="written-callout-closing"]) {
+    padding-inline-end: calc(var(--wc-end) - 0.36em);
   }
   /* A line keeps no room for the end of the piece that breaks there: the paragraph does. */
   [data-slot="written-text"] > p:has([data-run]) {
