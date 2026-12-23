@@ -26,21 +26,21 @@
  */
 @utility rail-item {
   position: relative;
+  --rail-top: calc(
+    var(--rail-inset, 0px) + (var(--rail-line, 1.75rem) + var(--rail-mark, 0.5rem)) / 2 +
+      var(--rail-clear, 0.3125rem)
+  );
+  --rail-bottom: var(
+    --rail-foot,
+    calc(
+      var(--rail-clear, 0.3125rem) - var(--rail-gap, 0px) - var(--rail-next-inset, 0px) -
+        (var(--rail-line, 1.75rem) - var(--rail-next, var(--rail-mark, 0.5rem))) / 2
+    )
+  );
 
   &::before {
     content: "";
     position: absolute;
-    --rail-top: calc(
-      var(--rail-inset, 0px) + (var(--rail-line, 1.75rem) + var(--rail-mark, 0.5rem)) / 2 +
-        var(--rail-clear, 0.3125rem)
-    );
-    --rail-bottom: var(
-      --rail-foot,
-      calc(
-        var(--rail-clear, 0.3125rem) - var(--rail-gap, 0px) - var(--rail-next-inset, 0px) -
-          (var(--rail-line, 1.75rem) - var(--rail-next, var(--rail-mark, 0.5rem))) / 2
-      )
-    );
     top: var(--rail-top);
     bottom: var(--rail-bottom);
     left: calc(var(--rail-start, 0px) + (var(--rail-lead, 1rem) - 1px) / 2);

@@ -35,8 +35,8 @@ export type TimelineProps = ComponentProps<"ol"> & {
  * It also says what came of what was done: a year of campaigns, price changes and outages with
  * what each of them brought. There the list is `variant="dated"`, an entry says it in its `result`
  * (a `TimelineResult` with a curve and a figure, a `TimelineVerdict` where there is none), and the
- * ones between two that brought something are folded into a `TimelineRun`. The story „A year with
- * proof“ is the one to copy.
+ * ones between two that brought something are folded into a `TimelineRun`. The story
+ * `Patterns/What it brought` is the one to copy.
  *
  * An entry that joins a list already on screen opens its room and fades in; what is there when
  * the list first shows does not move (`timeline.css`). Server-safe: the list is markup, and the
@@ -159,9 +159,8 @@ export function TimelineItem({
       data-slot="timeline-item"
       data-lead={lead}
       data-tone={tone}
-      data-incomplete={incomplete ? "" : undefined}
       className={cn(
-        "rail-item has-data-incomplete:rail-item-open data-incomplete:rail-item-open",
+        "touch-entry rail-item has-data-incomplete:rail-item-open",
         lead === "avatar" && "[--rail-mark:1.5rem]",
         className,
       )}
@@ -169,6 +168,7 @@ export function TimelineItem({
     >
       <div
         data-slot="timeline-entry"
+        data-incomplete={incomplete ? "" : undefined}
         className="group/entry grid grid-cols-[var(--rail-lead)_minmax(0,1fr)_auto] gap-x-3 pb-3"
       >
         <span

@@ -1,21 +1,15 @@
-"use client";
-
 import type { ComponentProps, ReactNode } from "react";
 
-import { useMasked } from "@/components/masked/mask-context";
-import { maskUnit } from "@/components/masked/mask-unit";
-import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { Sparkline, type SparklineProps } from "@/components/sparkline/sparkline";
 import { forcedStroke } from "@/internal/chart/forced-colors";
 import { known } from "@/internal/chart/scale";
-import { signedFormat } from "@/internal/chart/steps";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { dotted, usualInk } from "@/internal/chart/usual-marks";
 import { drawn } from "@/internal/drawn";
 import { cn } from "@/lib/cn";
-import { useLocale } from "@/locale/locale";
 
 import { HEIGHT, placesOn, STROKE } from "./result-curve";
+import { TimelineFigure } from "./timeline-figure";
 
 export type TimelineResultProps = Omit<ComponentProps<"span">, "children"> & {
   /**
@@ -81,6 +75,8 @@ export type TimelineResultProps = Omit<ComponentProps<"span">, "children"> & {
  * under its list.
  *
  * Something was measured and there is no such figure: that is a `TimelineVerdict`.
+ *
+ * Server-safe: only the figure, which follows the locale and the mask, is drawn in the browser too.
  */
 export function TimelineResult({
   value,
@@ -95,17 +91,11 @@ export function TimelineResult({
   reach,
   better,
   colors,
-  masked: maskedProp,
+  masked,
   locale,
   className,
   ...props
 }: TimelineResultProps) {
-  const { messages, tag } = useLocale();
-  const masked = useMasked(maskedProp);
-  const language = locale ?? tag;
-  const write = signedFormat(language, format);
-  // What is written as a nought is neither good news nor bad.
-  const even = known(value) && write(value) === write(0);
   return (
     <span
       data-slot="timeline-result"
@@ -117,31 +107,11 @@ export function TimelineResult({
       {...props}
     >
       {data && data.length > 0 && (
-        <ResultCurve
-          {...{ data, usual, stretch, at, incomplete, reach, better, colors }}
-          ahead={Math.max(0, ahead)}
-        />
+        <ResultCurve {...{ data, usual, stretch, at, incomplete, ahead, reach, better, colors }} />
       )}
       {/* Beside the curve, and under it only where the figure itself has no room there. */}
       <span className="flex min-w-0 grow basis-[min-content] flex-col self-center">
-        {known(value) && (
-          <span
-            data-slot="timeline-value"
-            className={cn(
-              "text-lg leading-6 font-medium whitespace-nowrap",
-              !even && usualPaint(value < 0 ? "less" : "more", better, colors).text,
-            )}
-          >
-            {masked ? (
-              <>
-                <span className="sr-only">{messages.masked.hidden}</span>
-                <MaskedValue unit={maskUnit(language, format)} />
-              </>
-            ) : (
-              write(value)
-            )}
-          </span>
-        )}
+        {known(value) && <TimelineFigure {...{ value, format, better, colors, masked, locale }} />}
         {drawn(note) && (
           <span data-slot="timeline-note" className="text-pretty">
             {note}

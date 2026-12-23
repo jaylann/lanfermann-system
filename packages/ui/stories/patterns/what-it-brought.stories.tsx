@@ -6,18 +6,15 @@ import { Heading } from "@/components/heading/heading";
 import { Link } from "@/components/link/link";
 import {
   alone,
-  AT,
   calm,
   dayOf,
   entries,
   type Entry,
-  euro,
   hardest,
   kinds,
   monthsOf,
-  noteOf,
   partsOf,
-  WINDOW,
+  shown,
 } from "@/components/timeline/story-data";
 import { Timeline, TimelineGroup, TimelineItem } from "@/components/timeline/timeline";
 import { TimelineResult } from "@/components/timeline/timeline-result";
@@ -37,31 +34,15 @@ type Story = StoryObj;
 /** What came of an entry: its figure with the days around it, or the words why there is none. */
 function Brought({ entry, colors }: { entry: Entry; colors?: UsualColors }) {
   const { result, title } = entry;
-  if (result.state === "moved") {
-    return (
-      <TimelineResult
-        value={result.value}
-        format={euro}
-        note={noteOf(result)}
-        data={result.data}
-        usual={result.usual}
-        stretch={result.stretch}
-        at={title === null ? undefined : AT}
-        incomplete={result.counting}
-        ahead={WINDOW - result.data.length}
-        colors={colors}
-      />
-    );
-  }
-  if (result.state === "shared") return <TimelineVerdict state="shared" with={result.with} />;
-  if (result.state === "measuring") {
-    return <TimelineVerdict state="measuring" day={result.day} of={result.of} />;
-  }
-  return <TimelineVerdict state={result.state} />;
+  if (result.state !== "moved") return <TimelineVerdict {...result} />;
+  // Nobody knows on which day it happened where nobody knows what did.
+  return (
+    <TimelineResult {...shown(result)} {...(title === null && { at: undefined })} {...{ colors }} />
+  );
 }
 
 function Done({ entry, colors }: { entry: Entry; colors?: UsualColors }) {
-  const { kind, title, day, result } = entry;
+  const { kind, title, day, open } = entry;
   return (
     <TimelineItem
       time={dayOf(day)}
@@ -69,7 +50,7 @@ function Done({ entry, colors }: { entry: Entry; colors?: UsualColors }) {
       icon={kind === null ? undefined : kinds[kind].icon}
       iconLabel={kind === null ? undefined : kinds[kind].name}
       result={<Brought entry={entry} colors={colors} />}
-      incomplete={result.state === "shared" && result.open}
+      incomplete={open}
     >
       {title !== null && (
         <Link href="#" variant="title">

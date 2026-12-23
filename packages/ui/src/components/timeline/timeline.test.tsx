@@ -71,7 +71,7 @@ describe("TimelineItem", () => {
 
   it("is incomplete by itself or by what came of it", () => {
     expect(html(<TimelineItem incomplete>Weihnachtsbäume</TimelineItem>)).toMatch(
-      /<li [^>]*data-incomplete=""/,
+      /<div data-slot="timeline-entry" data-incomplete=""/,
     );
     expect(html(<TimelineVerdict state="measuring" day={3} of={14} />)).toContain(
       'data-incomplete=""',

@@ -8,7 +8,19 @@ import { Button } from "@/components/button/button";
 import { Link } from "@/components/link/link";
 import { Masked } from "@/components/masked/masked";
 
-import { AT, entries, euro, hardest, kinds, type Moved, noteOf, WINDOW } from "./story-data";
+import {
+  AT,
+  counting,
+  dayOf,
+  entries,
+  euro,
+  kinds,
+  less,
+  more,
+  type Moved,
+  shown,
+  unexplained,
+} from "./story-data";
 import { Timeline, TimelineGroup, TimelineItem } from "./timeline";
 import { TimelineResult } from "./timeline-result";
 import { TimelineRun } from "./timeline-run";
@@ -245,12 +257,6 @@ export const Dated: Story = {
   ),
 };
 
-const movedOf = (list: typeof entries, index: number) => list[index]!.result as Moved;
-
-function curveOf({ data, usual, stretch, counting }: Moved) {
-  return { data, usual, stretch, incomplete: counting, ahead: WINDOW - data.length };
-}
-
 /**
  * What a `TimelineResult` can say: more and less than usual, a rise nobody has an explanation for, a
  * figure that is still growing, a figure alone, days without anything to hold them against, as much
@@ -258,139 +264,98 @@ function curveOf({ data, usual, stretch, counting }: Moved) {
  */
 export const Results: Story = {
   parameters: { layout: "padded", visual: { viewport: { width: 820, height: 760 } } },
-  render: () => {
-    const [more, less, unknown] = [movedOf(entries, 4), movedOf(entries, 23), movedOf(entries, 13)];
-    const counting = movedOf(hardest, 1);
-    return (
-      <Timeline variant="dated">
-        <TimelineItem
-          time="15. Dez."
-          icon={kinds.campaign.icon}
-          result={
-            <TimelineResult
-              {...curveOf(counting)}
-              value={counting.value}
-              format={euro}
-              note={noteOf(counting)}
-              at={AT}
-            />
-          }
-        >
-          Weihnachtsbäume im Topf
-        </TimelineItem>
-        <TimelineItem
-          time="29. Nov."
-          icon={kinds.press.icon}
-          result={
-            <TimelineResult
-              {...curveOf(more)}
-              value={more.value}
-              format={euro}
-              note={noteOf(more)}
-              at={AT}
-            />
-          }
-        >
-          Gartensendung stellt unseren Adventskalender mit Samen vor
-        </TimelineItem>
-        <TimelineItem
-          time="24. Sept."
-          result={
-            <TimelineResult
-              {...curveOf(unknown)}
-              value={unknown.value}
-              format={euro}
-              note={noteOf(unknown)}
-            />
-          }
-        />
-        <TimelineItem
-          time="1. Aug."
-          icon={kinds.outage.icon}
-          result={
-            <TimelineResult
-              {...curveOf(less)}
-              value={less.value}
-              format={euro}
-              note={noteOf(less)}
-              at={AT}
-            />
-          }
-        >
-          Kartenzahlung gestört, fünf Tage nur auf Rechnung
-        </TimelineItem>
-        <TimelineItem
-          time="8. Juli"
-          icon={kinds.price.icon}
-          result={<TimelineResult value={312} format={euro} note="in 4 Tagen, üblich 660 €" />}
-        >
-          Saatgut im Bündel
-        </TimelineItem>
-        <TimelineItem
-          time="2. Juli"
-          icon={kinds.campaign.icon}
-          result={
-            <TimelineResult
-              data={more.data}
-              value={null}
-              note="5.882 € in 9 Tagen, kein Vergleich"
-              at={AT}
-            />
-          }
-        >
-          Der Shop geht online
-        </TimelineItem>
-        <TimelineItem
-          time="1. Juli"
-          icon={kinds.mail.icon}
-          result={
-            <TimelineResult
-              data={less.data.map((value) => (value === null ? null : less.usual))}
-              usual={less.usual}
-              value={0.2}
-              format={euro}
-              note="in 5 Tagen, üblich 745 €"
-              at={AT}
-            />
-          }
-        >
-          Newsletter: Der Shop geht online
-        </TimelineItem>
-      </Timeline>
-    );
-  },
+  render: () => (
+    <Timeline variant="dated">
+      <TimelineItem
+        time="15. Dez."
+        icon={kinds.campaign.icon}
+        result={<TimelineResult {...shown(counting)} />}
+      >
+        Weihnachtsbäume im Topf
+      </TimelineItem>
+      <TimelineItem
+        time="29. Nov."
+        icon={kinds.press.icon}
+        result={<TimelineResult {...shown(more)} />}
+      >
+        Gartensendung stellt unseren Adventskalender mit Samen vor
+      </TimelineItem>
+      <TimelineItem
+        time="24. Sept."
+        result={<TimelineResult {...shown(unexplained)} at={undefined} />}
+      />
+      <TimelineItem
+        time="1. Aug."
+        icon={kinds.outage.icon}
+        result={<TimelineResult {...shown(less)} />}
+      >
+        Kartenzahlung gestört, fünf Tage nur auf Rechnung
+      </TimelineItem>
+      <TimelineItem
+        time="8. Juli"
+        icon={kinds.price.icon}
+        result={<TimelineResult value={312} format={euro} note="in 4 Tagen, üblich 660 €" />}
+      >
+        Saatgut im Bündel
+      </TimelineItem>
+      <TimelineItem
+        time="2. Juli"
+        icon={kinds.campaign.icon}
+        result={
+          <TimelineResult
+            data={more.data}
+            value={null}
+            note="5.882 € in 9 Tagen, kein Vergleich"
+            at={AT}
+          />
+        }
+      >
+        Der Shop geht online
+      </TimelineItem>
+      <TimelineItem
+        time="1. Juli"
+        icon={kinds.mail.icon}
+        result={
+          <TimelineResult
+            data={less.data.map((value) => (value === null ? null : less.usual))}
+            usual={less.usual}
+            value={0.2}
+            format={euro}
+            note="in 5 Tagen, üblich 745 €"
+            at={AT}
+          />
+        }
+      >
+        Newsletter: Der Shop geht online
+      </TimelineItem>
+    </Timeline>
+  ),
 };
 
 /** Hidden, an amount gives way to glyphs. Its curve stays, which says nothing of its size. */
 export const Hidden: Story = {
   parameters: { layout: "padded", visual: { viewport: { width: 820, height: 140 } } },
-  render: () => {
-    const more = movedOf(entries, 4);
-    return (
-      <Timeline variant="dated">
-        <TimelineItem
-          time="29. Nov."
-          icon={kinds.press.icon}
-          result={
-            <TimelineResult
-              {...curveOf(more)}
-              masked
-              value={more.value}
-              format={euro}
-              note={
-                <>
-                  in 9 Tagen, üblich <Masked masked unit={"\u00a0€"} />
-                </>
-              }
-              at={AT}
-            />
-          }
-        >
-          Gartensendung stellt unseren Adventskalender mit Samen vor
-        </TimelineItem>
-      </Timeline>
-    );
-  },
+  render: () => (
+    <Timeline variant="dated">
+      <TimelineItem
+        time="29. Nov."
+        icon={kinds.press.icon}
+        result={
+          <TimelineResult
+            {...shown(more)}
+            masked
+            note={
+              <>
+                in 9 Tagen, üblich <Masked masked unit={"\u00a0€"} />
+              </>
+            }
+          />
+        }
+      >
+        Gartensendung stellt unseren Adventskalender mit Samen vor
+      </TimelineItem>
+    </Timeline>
+  ),
 };
 
 /** What a `TimelineVerdict` can say, after the name in either list. */
@@ -422,40 +387,25 @@ export const Verdicts: Story = {
   },
 };
 
-const things = [
-  ["21. Nov.", "pictures", "Neue Fotos für alle Gehölze"],
-  ["17. Nov.", "change", "Kasse merkt sich die Lieferadresse"],
-  ["12. Nov.", "mail", "Newsletter: Was jetzt noch in die Erde darf"],
-] as const;
-
 function Folded(props: Omit<ComponentProps<typeof TimelineRun>, "children">) {
-  const more = movedOf(entries, 4);
   return (
     <Timeline variant="dated">
       <TimelineItem
         time="29. Nov."
         icon={kinds.press.icon}
-        result={
-          <TimelineResult
-            {...curveOf(more)}
-            value={more.value}
-            format={euro}
-            note={noteOf(more)}
-            at={AT}
-          />
-        }
+        result={<TimelineResult {...shown(more)} />}
       >
         <Link variant="title" href="#gartensendung">
           Gartensendung stellt unseren Adventskalender mit Samen vor
         </Link>
       </TimelineItem>
       <TimelineRun {...props}>
-        {things.map(([time, kind, title]) => (
+        {entries.slice(5, 8).map(({ key, day, kind, title }) => (
           <TimelineItem
-            key={title}
-            time={time}
-            icon={kinds[kind].icon}
-            iconLabel={kinds[kind].name}
+            key={key}
+            time={dayOf(day)}
+            icon={kinds[kind!].icon}
+            iconLabel={kinds[kind!].name}
             result={<TimelineVerdict state="chance" />}
           >
             <Link variant="title" href={`#${kind}`}>
@@ -485,7 +435,7 @@ export const JoiningDated: Story = {
   },
   render: function Render() {
     const [count, setCount] = useState(0);
-    const joining = [entries[4]!, entries[23]!];
+    const joining = entries.filter(({ result }) => result === more || result === less);
     return (
       <div className="flex flex-col items-start gap-4">
         <Button
@@ -505,15 +455,7 @@ export const JoiningDated: Story = {
                 key={key}
                 time="heute"
                 icon={kinds.campaign.icon}
-                result={
-                  <TimelineResult
-                    {...curveOf(result as Moved)}
-                    value={(result as Moved).value}
-                    format={euro}
-                    note={noteOf(result as Moved)}
-                    at={AT}
-                  />
-                }
+                result={<TimelineResult {...shown(result as Moved)} />}
               >
                 {title}
               </TimelineItem>

@@ -52,8 +52,7 @@ export type Result =
   | { state: "measuring"; day: number; of: number }
   | { state: "chance" }
   | { state: "unknown" }
-  /** `open` while the other one is still being counted. */
-  | { state: "shared"; with: string; open?: boolean };
+  | { state: "shared"; with: string };
 
 export type Entry = {
   key: string;
@@ -62,6 +61,8 @@ export type Entry = {
   kind: Kind | null;
   title: string | null;
   result: Result;
+  /** It has no figure yet, or shares its days with one that is still being counted. */
+  open: boolean;
 };
 
 /** The days every curve shows, and the place of the day itself among them. */
@@ -110,7 +111,9 @@ const unknown: Result = { state: "unknown" };
 const SHOW = "Gartensendung";
 
 // Day, kind, title, and what came of it: without one, no more than chance explains.
-const year: [day: string, kind: Kind | null, title: string | null, result?: Result][] = [
+type Row = [day: string, kind: Kind | null, title: string | null, result?: Result, open?: boolean];
+
+const year: Row[] = [
   [
     "12-22",
     "campaign",
@@ -213,21 +216,20 @@ const entryOf = ([
   kind,
   title,
   result = { state: "chance" },
-]: (typeof year)[number]): Entry => ({
+  open = result.state === "measuring",
+]: Row): Entry => ({
   key: `${day} ${title}`,
   day: `2026-${day}`,
   kind,
   title,
   result,
+  open,
 });
 
 export const entries: Entry[] = year.map(entryOf);
 
 /** It has a figure, or one is still to come: it stands by itself. */
-export const stands = ({ result }: Entry) =>
-  result.state === "moved" ||
-  result.state === "measuring" ||
-  (result.state === "shared" && !!result.open);
+export const stands = ({ result, open }: Entry) => result.state === "moved" || open;
 
 /** Everything that is hard about it: long names, gaps, one day, nothing left, a run of forty. */
 export const hardest: Entry[] = [
@@ -249,12 +251,13 @@ export const hardest: Entry[] = [
         "12-15",
         "mail",
         "Newsletter: Weihnachtsbäume im Topf",
-        { state: "shared", with: "Weihnachtsbäume im Topf", open: true },
+        { state: "shared", with: "Weihnachtsbäume im Topf" },
+        true,
       ],
       ["11-24", "campaign", "Aktionswoche", moved(24, 171, [12, 24, 31, 22, 14, 8, 4.5])],
       ["11-18", "outage", "Shop zwei Tage nicht erreichbar", moved(18, 164, [0, 0])],
       ["11-05", null, null, moved(5, 158, [1.9, 2.4, null, null, 2.2, 1.7])],
-    ] satisfies typeof year
+    ] satisfies Row[]
   ).map(entryOf),
   ...entries.filter((entry) => !stands(entry) && entry.day < "2026-11-05"),
 ];
@@ -290,6 +293,28 @@ export function noteOf({ days, against, data, stretch, counting }: Moved): strin
   if (counted < days) return `${counted} von ${days} Tagen gezählt, üblich${usual}`;
   return `${days === 1 ? "an einem Tag" : `in ${days} Tagen`}, üblich${usual}`;
 }
+
+/** What a `TimelineResult` takes to show it. */
+export const shown = (result: Moved) => ({
+  value: result.value,
+  format: euro,
+  note: noteOf(result),
+  data: result.data,
+  usual: result.usual,
+  stretch: result.stretch,
+  incomplete: result.counting,
+  ahead: WINDOW - result.data.length,
+  at: AT,
+});
+
+const movedOn = (list: readonly Entry[], day: string) =>
+  list.find((entry) => entry.day === day)!.result as Moved;
+
+/** One of each for a story of its own: a rise, a fall, a rise nobody explains, one still counted. */
+export const more = movedOn(entries, "2026-11-29");
+export const less = movedOn(entries, "2026-08-01");
+export const unexplained = movedOn(entries, "2026-09-24");
+export const counting = movedOn(hardest, "2026-12-15");
 
 /** A month as a day writes it: „Dez.“, „Sept.“, and „März“ without a stop. */
 const monthOf = (month: string) => dayOf(`${month}-15`).replace(/^\D*\d+\.?\s*/, "");

@@ -47,10 +47,10 @@ export const linkVariants = cva(
          * was done, in a `Timeline`): in the colour and the weight of the entry, and underlined only
          * under the pointer or the keyboard. It runs on as text does and is never cut.
          *
-         * On a touch screen the whole entry opens it, where the entry says so (`touch-entry`).
+         * On a touch screen the whole entry opens it, where the entry is a `touch-entry`.
          */
         title:
-          "touch-entry wrap-anywhere hyphens-auto text-inherit decoration-transparent [hyphenate-limit-chars:14_5_5] hover:text-fg hover:decoration-current focus-visible:decoration-current",
+          "touch-entry-link wrap-anywhere hyphens-auto text-inherit decoration-transparent [hyphenate-limit-chars:14_5_5] hover:text-fg hover:decoration-current focus-visible:decoration-current",
       },
     },
     defaultVariants: { variant: "accent" },

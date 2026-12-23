@@ -47,28 +47,12 @@
   ) {
     --rail-next: 0.5rem;
   }
-  /* On a touch screen the whole entry opens what its name does, but for what else can be pressed. */
-  [data-slot="timeline-item"] {
-    --touch-entry: "";
-
-    @media (pointer: coarse) {
-      :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry) {
-        position: relative;
-        z-index: 1;
-      }
-    }
-    :where([data-pointer="coarse"] &)
-      :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry) {
-      position: relative;
-      z-index: 1;
-    }
-  }
   /* A run has no mark: the piece above it ends with its own entry, where the run's begins. */
   [data-slot="timeline-item"]:has(+ [data-slot="timeline-run"]) {
     --rail-foot: 0px;
 
     /* Dots reach a little into it, or an entry of one line had room for a single one. */
-    &:is([data-incomplete], :has([data-incomplete])) {
+    &:has([data-incomplete]) {
       --rail-foot: -0.25rem;
 
       & + [data-slot="timeline-run"] {
@@ -163,12 +147,14 @@
    * What came of it stands under its name on a phone, and after its last word where there is room. Its
    * line is lower than the name's: it belongs to it, and beside it it would else push the line apart.
    */
-  & [data-slot="timeline-title"] {
-    margin-inline-end: 0;
-  }
   & [data-slot="timeline-outcome"] {
     display: block;
     line-height: 1.25rem;
+  }
+  @container timeline (width < 42rem) {
+    & [data-slot="timeline-title"] {
+      margin-inline-end: 0;
+    }
   }
 
   @container timeline (width >= 42rem) {
@@ -201,9 +187,6 @@
       padding-block: calc(var(--rail-inset, 0px) + 0.125rem)
         calc(var(--timeline-foot, 0px) + 0.125rem);
     }
-    & [data-slot="timeline-title"] {
-      margin-inline-end: 0.5rem;
-    }
     & [data-slot="timeline-outcome"]:not(:has([data-slot="timeline-result"])) {
       display: inline-block;
     }
@@ -211,100 +194,74 @@
 }
 
 /*
- * Entries folded into one line. Their rail is one piece from the run's head to the mark that follows,
- * behind all of it, so it stays whole while they come and go over it. Each covers it where its mark
- * stands.
+ * Entries folded into one line, on a `rail-item` of its own. Its rail is one piece from the run's head
+ * to the mark that follows, behind all of it, so it stays whole while they come and go over it. In
+ * place of its own piece each of them has a cover, which holds the run's clear of its mark.
  */
 @utility timeline-run {
-  position: relative;
   isolation: isolate;
 
-  &::before {
-    content: "";
-    position: absolute;
+  &.rail-item::before {
     z-index: -1;
     top: var(--timeline-run-head, 0px);
-    bottom: calc(
-      var(--rail-clear) - var(--rail-next-inset, 0px) -
-        (var(--rail-line) - var(--rail-next, 0.75rem)) / 2
-    );
-    left: calc(var(--rail-start, 0px) + (var(--rail-lead) - 1px) / 2);
-    width: 1px;
-    background-color: var(--lf-hairline);
   }
-  /* With no mark to reach it ends with the run, and by itself it joins nothing. */
-  &:is(:last-child, :has(+ [data-slot="timeline-run"]))::before {
+  /*
+   * It ends with the run where no mark follows, and where the last entry in it is open: the panel clips,
+   * so the dots of that one end with it, and the line would come out under them.
+   */
+  &:is(
+      :last-child,
+      :has(+ [data-slot="timeline-run"]),
+      :has(
+        > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child [data-incomplete]
+      )
+    )::before {
     bottom: 0;
+    opacity: 1;
   }
+  /* By itself it joins nothing. */
   &:only-child::before {
     display: none;
-  }
-  @media (forced-colors: active) {
-    &::before {
-      background-color: CanvasText;
-    }
   }
 
   & [data-slot="timeline-item"] {
     /* The panel measures its entries as it opens, so none of them opens by itself. */
     transition: none;
-    --rail-cover: calc(
-      var(--rail-inset, 0px) + (var(--rail-line) - var(--rail-mark, 0.5rem)) / 2 - var(--rail-clear)
-    );
 
-    /* In place of its own piece an entry has a cover, which holds the run's clear of its mark. */
-    &:not([data-incomplete], :has([data-incomplete]))::before {
+    &::after {
+      content: "";
+      position: absolute;
       z-index: -1;
-      top: var(--rail-cover);
-      bottom: auto;
+      top: calc(
+        var(--rail-inset, 0px) + (var(--rail-line) - var(--rail-mark, 0.5rem)) / 2 -
+          var(--rail-clear)
+      );
       left: var(--rail-start, 0px);
       width: var(--rail-lead);
       height: calc(var(--rail-mark, 0.5rem) + 2 * var(--rail-clear));
       background-color: var(--surface-below);
-      opacity: 1;
+    }
+    &:not(:has([data-incomplete]))::before {
+      display: none;
     }
     /* Down to the next mark where its own piece is dotted. */
-    &:is([data-incomplete], :has([data-incomplete]))::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      top: var(--rail-cover);
-      bottom: calc(
-        var(--rail-clear) - var(--rail-next-inset, 0px) -
-          (var(--rail-line) - var(--rail-next, 0.75rem)) / 2
-      );
-      left: var(--rail-start, 0px);
-      width: var(--rail-lead);
-      background-color: var(--surface-below);
+    &:has([data-incomplete])::after {
+      height: auto;
+      bottom: var(--rail-bottom);
     }
   }
-  /*
-   * The panel clips, so the dots of its last entry end with it, a little lower to have room for two.
-   * The run's line, which would come out under them, ends there too.
-   */
-  &:not(:last-child) [data-slot="timeline-item"]:last-child {
-    &:is([data-incomplete], :has([data-incomplete])) {
-      --rail-foot: -0.25rem;
-      margin-bottom: 0.25rem;
-    }
-    &:is([data-incomplete], :has([data-incomplete]))::before {
+  /* A little lower than its foot the dots of the last one have room for two. */
+  &:not(:last-child) [data-slot="timeline-item"]:last-child:has([data-incomplete]) {
+    --rail-foot: -0.25rem;
+    margin-bottom: 0.25rem;
+
+    &::before {
       opacity: 1;
     }
   }
-  &:has(
-      > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child[data-incomplete],
-      > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child [data-incomplete]
-    )::before {
-    bottom: 0;
-  }
-  /* And under the last mark of all, where there is none. */
+  /* And under the last mark of all there is no line. */
   &:last-child [data-slot="timeline-item"]:last-child::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset-block: var(--rail-cover) 0;
-    left: var(--rail-start, 0px);
-    width: var(--rail-lead);
-    background-color: var(--surface-below);
+    height: auto;
+    bottom: 0;
   }
 }

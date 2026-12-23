@@ -3341,10 +3341,10 @@ target larger than its lines, as a link in running text has none. The layer and 
 exist only under a coarse pointer, where the targets are: at a fine pointer they would change how
 the row is drawn.
 
-An entry in a list whose name opens it is one target as a whole (`touch-entry` on the link, which
-`linkVariants({ variant: "title" })` has): its name is a line of text between other lines, and no
-target fits around it. What else can be pressed in it stands above that. Only an entry that says so
-is one (`--touch-entry`, a `TimelineItem`); elsewhere the link is its words.
+An entry in a list whose name opens it is one target as a whole: its name is a line of text between
+other lines, and no target fits around it. The entry is a `touch-entry` (a `TimelineItem` is), its
+name a `touch-entry-link` (`linkVariants({ variant: "title" })` is), and what else can be pressed in
+it stands above that. In an entry that does not say so the link is its words.
 
 A target takes no room in the layout, but a browser counts it as something to scroll to. So a box
 that scrolls and whose content fits (a dialog's body, a drawer's, the row of an `ActionBar`) does

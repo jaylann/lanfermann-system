@@ -73,7 +73,11 @@ export function TimelineRun({
     </span>
   );
   return (
-    <li data-slot="timeline-run" className={cn("group/run timeline-run", className)} {...props}>
+    <li
+      data-slot="timeline-run"
+      className={cn("group/run timeline-run rail-item", className)}
+      {...props}
+    >
       <CollapsiblePrimitive.Root
         {...{ open, defaultOpen }}
         onOpenChange={onOpenChange && ((next) => onOpenChange(next))}

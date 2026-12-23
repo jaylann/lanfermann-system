@@ -5,9 +5,10 @@
  * of that size around it (`touch-target`), so a thumb can still hit it. The control has to be
  * positioned (`relative` or `absolute`) and must not clip.
  *
- * Two things do grow, because an invisible target cannot help them: the text of a field is 16px
+ * Three things do grow, because an invisible target cannot help them: the text of a field is 16px
  * on touch (`pointer-coarse:text-base` in the field recipe; below that iOS zooms in on focus),
- * and the days of a calendar, which stand edge to edge, are larger cells.
+ * the days of a calendar, which stand edge to edge, are larger cells, and an entry of one line in a
+ * dated `Timeline`, where many stand one under the other, is 44px high.
  *
  * `data-pointer="coarse"` on any element turns the targets on for its subtree without a touch
  * device: for a kiosk, and for looking at them on a desk (see the Foundations/Touch board).
@@ -102,23 +103,35 @@
 /*
  * The name of an entry in a list is a line of text, and no target of 44px fits around one that has
  * other lines above and below it. There the whole entry is the target: `touch-entry` stands on the
- * link, and the entry, which has to be positioned, sets `--touch-entry: ""` for it. Without an entry
- * that does, the link is its words and nothing more, so it never covers a page by accident. What else
- * can be pressed in the entry stands above it (`timeline.css`).
+ * entry and `touch-entry-link` on the link in it that is its name. What else can be pressed in the
+ * entry stands above that. A link that says it is a name in an entry that says nothing is its words
+ * and nothing more, so it never covers a page by accident.
  *
- * It is the link's `::before`: after its last word it would be a place for the line to break.
+ * The target is the link's `::before`: after its last word it would be a place for the line to break.
  */
 @utility touch-entry {
   @media (pointer: coarse) {
-    &::before {
-      content: var(--touch-entry, none);
+    position: relative;
+    & .touch-entry-link::before {
+      content: "";
       position: absolute;
       inset: 0;
     }
+    & :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link) {
+      position: relative;
+      z-index: 1;
+    }
   }
-  &:where([data-pointer="coarse"] *)::before {
-    content: var(--touch-entry, none);
-    position: absolute;
-    inset: 0;
+  &:where([data-pointer="coarse"] *) {
+    position: relative;
+    & .touch-entry-link::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    & :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link) {
+      position: relative;
+      z-index: 1;
+    }
   }
 }
