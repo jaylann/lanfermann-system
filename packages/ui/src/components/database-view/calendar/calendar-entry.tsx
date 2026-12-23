@@ -158,10 +158,10 @@ export function entryCut(room: DatabaseCalendarRoom): string {
   if (room === "week" || room === "day") {
     return cn(
       "h-full rounded-md [--entry-quiet:var(--option-ink)]",
-      "forced-colors:not-has-[[data-bare]:not([data-bare=false])]:outline",
+      // Not on a focused one: this selector outweighs the focus ring's.
+      "forced-colors:not-focus-visible:not-has-[[data-bare]:not([data-bare=false])]:outline",
       "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)]",
       "has-[[data-bare]:not([data-bare=false])]:bg-ground has-[[data-bare]:not([data-bare=false])]:text-fg",
-      "has-[[data-bare]:not([data-bare=false])]:[--entry-quiet:var(--lf-text-muted)] has-[[data-bare]:not([data-bare=false])]:[--option-mark:var(--option)]",
       // A hairline of the ground between cards that stand side by side or under each other.
       "ring-1 ring-ground",
     );
