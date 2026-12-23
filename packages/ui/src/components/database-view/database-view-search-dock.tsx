@@ -92,8 +92,8 @@ function HintStars({ value, max }: { value: number; max: number }) {
       <Rating
         value={value}
         max={max}
-        // On the highlighted row's wash the outline of an empty star is too faint.
-        className="in-data-highlighted:[--rating-empty:var(--lf-text-muted)]"
+        // On the highlighted row's wash the rim of an empty star is too faint.
+        className="in-data-highlighted:[--depth-star-rim:var(--lf-text-muted)]"
       />
     );
   }

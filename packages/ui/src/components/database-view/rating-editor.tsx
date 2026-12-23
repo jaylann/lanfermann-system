@@ -11,8 +11,8 @@ import {
   PopoverTrigger,
   type PopoverTriggerProps,
 } from "@/components/popover/popover";
-import { RatingStars } from "@/components/rating/rating-stars";
 import { starsGiven } from "@/components/rating/rating-value";
+import { Star } from "@/components/star/star";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -39,7 +39,7 @@ type StarsProps = {
 
 /**
  * The star an arrow goes to from the stars that are shown: the whole one after or before them, so
- * from 4.4 to 5 or 4, and round at either end as in any group of radios. The group's own arrows go
+ * from 4.6 to 5 or 4, and round at either end as in any group of radios. The group's own arrows go
  * on from the star that has the focus, which is another one once stars arrive from elsewhere, and
  * none that is chosen while a rating is empty or an average.
  */
@@ -124,18 +124,14 @@ function Stars({ label, asking, max, value, onStep, onTake }: StarsProps) {
           onClick={() => onTake(star)}
           className={cn(
             "flex size-8 cursor-default items-center justify-center rounded-md pointer-coarse:size-11",
-            "[--rating-empty:var(--lf-text-muted)]",
+            "[--depth-star-rim:var(--lf-text-muted)]",
             "transition-[scale] spring-seat active:scale-(--motion-press-scale) active:spring-snap",
             "focus-visible:outline-2 focus-visible:-outline-offset-2",
             // Once the answer is given the ring is the cell's again, not the star's it was given on.
             asking ? "focus-visible:outline-accent" : "focus-visible:outline-transparent",
           )}
         >
-          <RatingStars
-            stars={starsGiven(drawn === null ? null : drawn - star + 1, 1)}
-            size="md"
-            className="size-6"
-          />
+          <Star fill={(drawn ?? 0) - star + 1} size={24} />
         </Radio.Root>
       ))}
     </RadioGroup>

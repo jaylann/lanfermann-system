@@ -184,7 +184,7 @@ const goods: readonly (readonly [id: string, title: string, average: number, cou
   ["brot", "Holzofenbrot", 4.95, 1284],
   ["roggen", "Roggenlaib", 5, 12],
   ["seelen", "Dinkelseelen", 4.7, 389],
-  ["kiste", "Brotkiste im Abo", 4.4, 962],
+  ["kiste", "Brotkiste im Abo", 4.5, 962],
   ["blech", "Obstkuchen vom Blech", 4.05, 218],
   ["ecken", "Nussecken", 4, 41],
   ["datschi", "Zwetschgendatschi", 3.6, 97],

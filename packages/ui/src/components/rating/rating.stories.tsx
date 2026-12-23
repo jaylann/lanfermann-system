@@ -12,7 +12,7 @@ import { Rating } from "./rating";
 const meta = {
   title: "Components/Rating",
   component: Rating,
-  args: { value: 4.4 },
+  args: { value: 4.6 },
   parameters: { visual: { viewport: { width: 420, height: 120 } } },
 } satisfies Meta<typeof Rating>;
 
@@ -22,7 +22,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** Whole stars and averages: also 4,05 and 4,95 are neither the star before nor the one after. */
-const VALUES = [0, 0.5, 1, 2, 3, 3.6, 4, 4.05, 4.4, 4.95, 5];
+const VALUES = [0, 0.5, 1, 2, 3, 3.6, 4, 4.05, 4.6, 4.95, 5];
 
 /** Every value at both sizes: `sm` in a table row or a line, `md` beside a large figure. */
 export const Values: Story = {
@@ -52,8 +52,8 @@ export const BesideAFigure: Story = {
         <Stat>
           <StatLabel>Holzofenbrot, 1.284 Bewertungen</StatLabel>
           <div className="flex items-center gap-3">
-            <StatValue>4,4</StatValue>
-            <Rating value={4.4} size="md" aria-hidden />
+            <StatValue>4,6</StatValue>
+            <Rating value={4.6} size="md" aria-hidden />
           </div>
         </Stat>
       </CardContent>
@@ -91,7 +91,7 @@ export const Grounds: Story = {
     <div className="grid grid-cols-4">
       {(["paper", "tint", "ink", "indigo"] as const).map((ground) => (
         <Ground key={ground} ground={ground} className="flex flex-col gap-3 p-6">
-          <Rating value={4.4} />
+          <Rating value={4.6} />
           <Rating value={2} />
           <Rating value={3.6} size="md" />
         </Ground>
@@ -114,19 +114,19 @@ export const RightToLeft: Story = {
 export const Read: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      <Rating value={4.4} />
+      <Rating value={4.6} />
       <Rating value={null} />
       <LocaleProvider locale="en">
-        <Rating value={4.4} />
+        <Rating value={4.6} />
         <Rating value={1} max={1} />
       </LocaleProvider>
     </div>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("4,4 von 5 Sternen")).toBeInTheDocument();
+    await expect(canvas.getByText("4,6 von 5 Sternen")).toBeInTheDocument();
     await expect(canvas.getByText("Keine Bewertung")).toBeInTheDocument();
-    await expect(canvas.getByText("4.4 out of 5 stars")).toBeInTheDocument();
+    await expect(canvas.getByText("4.6 out of 5 stars")).toBeInTheDocument();
     await expect(canvas.getByText("1 out of 1 star")).toBeInTheDocument();
     await expect(canvas.queryAllByRole("img")).toHaveLength(0);
   },
