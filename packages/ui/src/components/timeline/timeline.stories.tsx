@@ -332,7 +332,7 @@ export const Results: Story = {
   ),
 };
 
-/** Hidden, an amount gives way to glyphs. Its curve stays, which says nothing of its size. */
+/** Hidden, an amount gives way to glyphs. Its sign and its curve stay: they say nothing of its size. */
 export const Hidden: Story = {
   parameters: { layout: "padded", visual: { viewport: { width: 820, height: 140 } } },
   render: () => (

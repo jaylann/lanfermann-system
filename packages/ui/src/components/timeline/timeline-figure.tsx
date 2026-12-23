@@ -40,8 +40,10 @@ export function TimelineFigure({
     >
       {masked ? (
         <>
-          <span className="sr-only">{messages.masked.hidden}</span>
+          {/* Which way it went stays, or the colour alone would say it. */}
+          {!even && (value < 0 ? "−" : "+")}
           <MaskedValue unit={maskUnit(language, format)} />
+          <span className="sr-only">{messages.masked.hidden}</span>
         </>
       ) : (
         write(value)

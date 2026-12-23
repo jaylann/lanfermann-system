@@ -57,8 +57,8 @@ export type TimelineResultProps = Omit<ComponentProps<"span">, "children"> & {
   /** `status`, the default: green for good news, red for bad. `accent`: Indigo for the green. */
   colors?: UsualColors;
   /**
-   * Hides the amount behind glyphs; its curve stays, which says nothing of its size. Left out, it
-   * follows the nearest `MaskProvider`.
+   * Hides the amount behind glyphs. Its sign and its curve stay: they say which way it went and
+   * nothing of its size. Left out, it follows the nearest `MaskProvider`.
    */
   masked?: boolean;
   /** The language of the figure. By default that of the nearest `LocaleProvider`. */

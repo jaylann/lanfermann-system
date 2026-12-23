@@ -151,10 +151,13 @@ describe("TimelineResult", () => {
     }
   });
 
-  it("holds nothing of a hidden amount", () => {
-    const markup = html(<TimelineResult masked value={4343} format={euro} />);
-    expect(markup).not.toMatch(/4\.?343|\+/);
-    expect(markup).toContain("Ausgeblendet");
+  it("holds nothing of a hidden amount but which way it went", () => {
+    const hidden = (value: number) => <TimelineResult masked value={value} format={euro} />;
+    expect(html(hidden(4343))).not.toMatch(/4\.?343/);
+    expect(text(hidden(4343))).toMatch(/^\+.*Ausgeblendet$/);
+    expect(text(hidden(-469))).toMatch(/^−.*Ausgeblendet$/);
+    // What is written as a nought went neither way.
+    expect(text(hidden(0.2))).not.toMatch(/[+−±]/);
   });
 
   it("stands without a curve where it has no days", () => {
