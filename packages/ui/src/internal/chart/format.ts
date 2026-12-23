@@ -83,11 +83,11 @@ const MOST_DIGITS = 3;
 const SAME_DIGITS_ON_EVERY_LINE = false;
 
 /**
- * An axis' own form of the caller's options. The caller's significant digits go with its
- * fraction digits: they would round the lines (`maximumSignificantDigits: 2` writes 1.25 as
- * „1,3“) and win over the decimals the lines need.
+ * An axis' own form of the caller's options, and that of any amount said short. The caller's
+ * significant digits go with its fraction digits: they would round the lines
+ * (`maximumSignificantDigits: 2` writes 1.25 as „1,3“) and win over the decimals the lines need.
  */
-function compact(
+export function compact(
   options: Intl.NumberFormatOptions,
   most: number,
   least: number,
@@ -96,6 +96,8 @@ function compact(
     minimumSignificantDigits: _least,
     maximumSignificantDigits: _most,
     roundingPriority: _priority,
+    // Allowed only where the most and the least decimals are the same number.
+    roundingIncrement: _increment,
     ...rest
   } = options;
   return {

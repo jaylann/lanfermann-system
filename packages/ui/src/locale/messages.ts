@@ -175,6 +175,29 @@ const german = {
     wholeMap: "Ganze Welt",
     framedMap: "Vergrößern",
   },
+  /** The verdicts of a `WithinLimits`, and how it says its limits. */
+  withinLimits: {
+    good: "gut",
+    fair: "mittel",
+    poor: "schlecht",
+    /** Where a value can leave good on either side, the side says more: „zu hoch“. */
+    under: "zu niedrig",
+    over: "zu hoch",
+    /** Before them, where it is still fair and where it lies past what is drawn. */
+    slightly: "etwas",
+    far: "viel",
+    /** Before an amount: „über 8 Std.“, „gut bis 8 Std.“, „gut 19 bis 23 °C“. */
+    above: "über",
+    below: "unter",
+    upTo: "bis",
+    from: "ab",
+    to: "bis",
+    /** A side without a limit in a row that has one on the other, and a row without any. */
+    noLimit: "keine Grenze",
+    noLimits: "ohne Grenzen",
+    /** Under a value that is not final yet. */
+    counting: "läuft noch",
+  },
   sources: {
     title: "Quellen",
     newTab: "öffnet in einem neuen Tab",
@@ -1051,6 +1074,23 @@ export const en: Messages = {
     nowhere: "No country is known for these values.",
     wholeMap: "Whole world",
     framedMap: "Zoom in",
+  },
+  withinLimits: {
+    good: "good",
+    fair: "fair",
+    poor: "poor",
+    under: "too low",
+    over: "too high",
+    slightly: "slightly",
+    far: "far",
+    above: "over",
+    below: "under",
+    upTo: "up to",
+    from: "from",
+    to: "to",
+    noLimit: "no limit",
+    noLimits: "no limits",
+    counting: "still counting",
   },
   sources: {
     title: "Sources",

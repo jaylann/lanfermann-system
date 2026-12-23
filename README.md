@@ -233,7 +233,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
   `Sparkline`, `SegmentedBar`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
-  `Bullet`, `Waterfall`, `Dumbbell`, `Sankey`, and `WorldMap`, from
+  `Bullet`, `WithinLimits`, `Waterfall`, `Dumbbell`, `Sankey`, and `WorldMap`, from
   [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,

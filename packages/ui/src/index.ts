@@ -1211,6 +1211,13 @@ export {
   type WaterfallWords,
 } from "./components/waterfall/waterfall";
 export {
+  WithinLimits,
+  type WithinLimitsArea,
+  type WithinLimitsItem,
+  type WithinLimitsProps,
+  type WithinLimitsWords,
+} from "./components/within-limits/within-limits";
+export {
   WorldMapSkeleton,
   type WorldMapSkeletonProps,
 } from "./components/world-map/world-map-skeleton";
