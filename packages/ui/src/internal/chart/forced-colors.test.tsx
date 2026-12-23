@@ -22,6 +22,7 @@ import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
+import { WithinLimits } from "@/components/within-limits/within-limits";
 import { WorldMap } from "@/components/world-map/world-map";
 import { ZoneGrid } from "@/components/zone-grid/zone-grid";
 
@@ -185,6 +186,7 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:-outline-offset-1": [INSIDE],
   "forced-colors:outline-[CanvasText]": ["outline-color: CanvasText"],
   "forced-colors:outline-[Highlight]": ["outline-color: Highlight"],
+  "forced-colors:border": ["border-style: var(--tw-border-style); border-width: 1px"],
   "forced-colors:border-t": ["border-top-style: var(--tw-border-style); border-top-width: 1px"],
   "forced-colors:border-b": [
     "border-bottom-style: var(--tw-border-style); border-bottom-width: 1px",
@@ -432,6 +434,18 @@ const sources: [name: string, draw: ReactNode][] = [
             at: { zone: "none", step: { label: "Seite anlegen", href: "#seite" } },
           },
         },
+      ]}
+    />,
+  ],
+  [
+    "a WithinLimits, good, not good and still counted",
+    <WithinLimits
+      key="limits"
+      aria-label="Lieferdienst"
+      sources={["Erwartet", "Erreicht"]}
+      data={[
+        { name: "Schäden", other: 2, value: 11, limits: { good: { to: 4 }, fair: { to: 8 } } },
+        { name: "Verluste", other: 1, value: 0, counting: true, limits: { good: { to: 2 } } },
       ]}
     />,
   ],

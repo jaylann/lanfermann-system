@@ -18,6 +18,7 @@ import {
   Tracker,
   Waterfall,
   weekByHour,
+  WithinLimits,
   ZoneGrid,
 } from "@lanfermann/ui";
 
@@ -204,6 +205,27 @@ export function Charts({ ground }: { ground: string }) {
         aria-label={`Ziele (${ground})`}
         data={[{ name: "Umsatz im November", value: 38_400, target: 50_000 }]}
         format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }}
+      />
+      <WithinLimits
+        aria-label={`Lieferungen im November (${ground})`}
+        sources={["Erwartet", "Erreicht"]}
+        data={[
+          {
+            name: "Antwort auf Anfragen",
+            other: 5,
+            value: 11,
+            limits: { good: { to: 8 }, fair: { to: 16 } },
+            format: { style: "unit", unit: "hour" },
+          },
+          {
+            name: "Pünktlich zugestellt",
+            other: 0.98,
+            value: 0.966,
+            limits: { good: { from: 0.94 }, fair: { from: 0.88 } },
+            max: 1,
+            format: { style: "percent", maximumFractionDigits: 1 },
+          },
+        ]}
       />
       <Waterfall
         label={`Ergebnis im November (${ground})`}
