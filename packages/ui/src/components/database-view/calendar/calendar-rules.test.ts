@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DatabaseProperty } from "../types";
-import { hasTimeAsked, needsTime, startOn, timesTaken } from "./calendar-rules";
+import { hasTimeAsked, needsTime, startAt, startOn, timesTaken } from "./calendar-rules";
 
 const DATE: DatabaseProperty = { id: "termin", label: "Termin", type: "date" };
 
@@ -22,6 +22,31 @@ describe("needsTime", () => {
     // Where there is no time yet, none is asked for.
     expect(hasTimeAsked(required, "2026-12-21", "2026-12-18")).toBe(true);
     expect(hasTimeAsked(required, "2026-12-21", null)).toBe(true);
+  });
+});
+
+describe("startAt", () => {
+  const day = "2026-12-17";
+  const timed: DatabaseProperty = { ...DATE, time: true };
+  const all = () => true;
+
+  it("takes the quarter hour of a column, and the day where the property holds no times", () => {
+    expect(startAt(timed, { day, row: 38, strip: false }, all)).toBe("2026-12-17T09:30");
+    expect(startAt(DATE, { day, row: 38, strip: false }, all)).toBe(day);
+  });
+
+  it("takes the day alone in a month and in the strip, but not where each has its time", () => {
+    const required: DatabaseProperty = { ...timed, timeRequired: true };
+    expect(startAt(timed, { day, row: null, strip: true }, all)).toBe(day);
+    expect(startAt(required, { day, row: null, strip: false }, all)).toBe(day);
+    expect(startAt(required, { day, row: null, strip: true }, all)).toBeNull();
+  });
+
+  it("is nothing where the page takes none", () => {
+    const fromTen = (at: string) => at >= "2026-12-17T10:00";
+    expect(startAt(timed, { day, row: 39, strip: false }, fromTen)).toBeNull();
+    expect(startAt(timed, { day, row: 40, strip: false }, fromTen)).toBe("2026-12-17T10:00");
+    expect(startAt(timed, { day, row: null, strip: false }, fromTen)).toBeNull();
   });
 });
 

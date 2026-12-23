@@ -5,7 +5,8 @@
 import { DEFAULT_TIME } from "@/internal/iso-date";
 
 import type { DatabaseProperty, DatabaseValue } from "../types";
-import { SLOT_MINUTES } from "./calendar-slots";
+import type { CalendarLanding } from "./calendar-scope";
+import { SLOT_MINUTES, timeOfRow } from "./calendar-slots";
 import { minutesOf, momentOf, timeOfMinutes, valueOf } from "./calendar-time";
 
 /** Whether a day (`"2026-12-21"`) or a moment (`"2026-12-21T09:30"`) is taken. */
@@ -21,6 +22,29 @@ export function holdsTime(property: DatabaseProperty): boolean {
 /** The property's values are asked to carry a time: one that is there is not given up. */
 export function needsTime(property: DatabaseProperty): boolean {
   return property.type === "date" && property.time === true && property.timeRequired === true;
+}
+
+/**
+ * The value of a quarter hour's row in a day's column: the day and its time, or the day alone
+ * where the property holds no times.
+ */
+export function valueAtRow(property: DatabaseProperty, day: string, row: number): string {
+  return valueOf(day, holdsTime(property) ? timeOfRow(row) : null);
+}
+
+/**
+ * What a press on a place starts a record with: the quarter hour of a column's row, or the day
+ * alone. `null` where `takes` refuses it, and in the strip of days alone where every date has its
+ * time. For a day's name, which stands for a whole day, see `startOn`.
+ */
+export function startAt(
+  property: DatabaseProperty,
+  { day, row, strip }: CalendarLanding,
+  takes: TakesDate,
+): string | null {
+  if (strip && needsTime(property)) return null;
+  const at = row === null ? day : valueAtRow(property, day, row);
+  return takes(at) ? at : null;
 }
 
 /**

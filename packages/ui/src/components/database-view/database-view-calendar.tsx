@@ -19,8 +19,9 @@ import { useLocale } from "@/locale/locale";
 
 import { may, mayCreate } from "./abilities";
 import { entryCut, EntryFace } from "./calendar/calendar-entry";
+import { useCalendarMenu } from "./calendar/calendar-menu";
 import { CalendarMonth, monthKeys, monthRows } from "./calendar/calendar-month";
-import { hasTimeAsked, holdsTime } from "./calendar/calendar-rules";
+import { hasTimeAsked, valueAtRow } from "./calendar/calendar-rules";
 import {
   type CalendarLanding,
   type CalendarScope,
@@ -30,7 +31,7 @@ import {
   type DatabaseCalendarRoom,
   useCalendarScope,
 } from "./calendar/calendar-scope";
-import { SLOT_MINUTES, timeOfRow } from "./calendar/calendar-slots";
+import { SLOT_MINUTES } from "./calendar/calendar-slots";
 import {
   addDays,
   type CalendarEntry,
@@ -50,6 +51,7 @@ import { type DatabaseCalendarShortcuts, useCalendarKeys } from "./calendar/use-
 import { cardAcross } from "./database-view-board";
 import { CALENDAR_SECTION, useDatabaseView, useRecordWords } from "./database-view-context";
 import { optionById, shownProperties, valuesOf } from "./model";
+import type { DatabaseNewStart } from "./new-record";
 import { optionHue } from "./option-chip";
 import { titleLangOf, useViewSelection } from "./parts";
 import type { DatabaseChoiceProperty, DatabaseItem } from "./types";
@@ -116,6 +118,25 @@ export type DatabaseViewCalendarProps = {
    */
   allows?: (at: string, item?: DatabaseItem) => boolean;
   /**
+   * The page's own menu of an empty place, for a page with more to start there than one kind of
+   * record: an appointment, or a time held free for one. It opens by a right click, a long press
+   * and, on a day's number, the menu key or Shift and F10, on the place a press would write a
+   * record on, which stays marked while it is open: a month's day, a quarter hour of a week or a
+   * day, the strip of days alone over the hours, a day's name. `at` is that day (`"2026-12-21"`)
+   * or moment (`"2026-12-21T09:30"`), as `allows` takes it; `start` is what `onCreate` would be
+   * handed for a press there (the values of the filters and `newItemValues` with it), for an
+   * entry that makes the same record.
+   *
+   * Write the entries as `MenuItem`s, as `itemMenu` does, and return them directly: `null` (or an
+   * empty fragment) is no menu, and the browser's own opens. It is not asked where no record may
+   * be made (`can.create`, `allows`), nor on an entry, which has `itemMenu`. The press itself
+   * stays as it is. Nobody sees that the menu is there, so offer what is in it elsewhere on the
+   * page too. Keep the function quick and pure: it is asked before the menu opens, with every
+   * drawing while it is open, and each time a finger is put down on an empty place, so for a tap
+   * or a swipe as well.
+   */
+  menu?: (at: string, start: DatabaseNewStart) => ReactNode;
+  /**
    * Where the letters M, W and D (month, week, day) and T (today) answer. Anywhere on the `page`
    * unless given, as F raises the search dock: they rest while the focus is in a field, a menu,
    * a list, a dialog or a drawer, in another `DatabaseView`, and, with two calendars on the page,
@@ -158,6 +179,7 @@ export function DatabaseViewCalendar({
   renderEntry,
   renderMark,
   allows = everywhere,
+  menu,
   shortcuts = "page",
 }: DatabaseViewCalendarProps) {
   const calendar = useCalendar(PART);
@@ -195,6 +217,7 @@ export function DatabaseViewCalendar({
       renderEntry={renderEntry}
       renderMark={renderMark}
       allows={allows}
+      menu={menu}
       shortcuts={shortcuts}
     />
   );
@@ -206,6 +229,7 @@ function Calendar({
   renderEntry,
   renderMark,
   allows,
+  menu,
   shortcuts,
 }: {
   calendar: NonNullable<ReturnType<typeof useCalendar>>;
@@ -213,6 +237,7 @@ function Calendar({
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
   renderMark: DatabaseViewCalendarProps["renderMark"];
   allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
+  menu: DatabaseViewCalendarProps["menu"];
   shortcuts: DatabaseCalendarShortcuts;
 }) {
   const state = useDatabaseView(PART);
@@ -223,6 +248,7 @@ function Calendar({
     commit,
     announce,
     startNew,
+    newStart,
     selected,
     label,
     look,
@@ -376,9 +402,8 @@ function Calendar({
   // The value a carried entry takes where it lands: a quarter hour's time in a column of hours
   // (the day alone where the property holds no times), the day alone in the strip above them,
   // and in a month the day with the time it had.
-  const clocked = holdsTime(property);
   const valueAt = (item: DatabaseItem, target: CalendarLanding): string => {
-    if (target.row !== null) return valueOf(target.day, clocked ? timeOfRow(target.row) : null);
+    if (target.row !== null) return valueAtRow(property, target.day, target.row);
     return target.strip ? target.day : onDay(item.values[property.id], target.day);
   };
   const drag = useCalendarDrag({
@@ -424,6 +449,17 @@ function Calendar({
     },
   });
 
+  const placeMenu = useCalendarMenu({
+    root,
+    entriesAt:
+      menu && creates
+        ? (at) => menu(at, newStart({ section: CALENDAR_SECTION, index: 0, at }))
+        : undefined,
+    property,
+    takes,
+    shown: date,
+  });
+
   const scope = useMemo<CalendarScope>(
     () => ({
       calendar,
@@ -442,6 +478,7 @@ function Calendar({
       setDating,
       carried: drag.carried,
       landing: drag.target,
+      asked: placeMenu.asked,
       takesTouch: drag.takesTouch,
       still: false,
       hoursScrollRef,
@@ -464,6 +501,7 @@ function Calendar({
       drag.carried,
       drag.target,
       drag.takesTouch,
+      placeMenu.asked,
     ],
   );
 
@@ -480,6 +518,7 @@ function Calendar({
       dating: null,
       carried: null,
       landing: null,
+      asked: null,
     }),
     [scope, selection],
   );
@@ -576,10 +615,16 @@ function Calendar({
           key={span}
           data-slot="database-view-calendar-page"
           data-live={live ? "" : undefined}
-          className="flex min-h-0 flex-1 flex-col transition-opacity spring-settle data-live:starting:opacity-0"
+          onTouchStart={placeMenu.node ? placeMenu.onTouchStart : undefined}
+          className={cn(
+            "flex min-h-0 flex-1 flex-col transition-opacity spring-settle data-live:starting:opacity-0",
+            // A finger held on a day opens its menu, and neither chooses words nor the phone's own.
+            placeMenu.node && "[-webkit-touch-callout:none] pointer-coarse:select-none",
+          )}
         >
           {page}
         </div>
+        {placeMenu.node}
         {drag.layer}
       </div>
     </CalendarScopeContext>

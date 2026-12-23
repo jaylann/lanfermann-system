@@ -19,8 +19,8 @@ import { useLocale } from "@/locale/locale";
 
 import { CALENDAR_SECTION, useDatabaseView } from "../database-view-context";
 import { CalendarDraft, CalendarEntryItem } from "./calendar-entry";
-import { Line, MoreOfDay } from "./calendar-month";
-import { holdsTime, needsTime, startOn } from "./calendar-rules";
+import { askedDay, Line, MoreOfDay } from "./calendar-month";
+import { holdsTime, startAt, startOn } from "./calendar-rules";
 import { type CalendarScope, CalendarScopeContext, useCalendarScope } from "./calendar-scope";
 import {
   CARD_SLOTS,
@@ -40,7 +40,6 @@ import {
   daysBetween,
   minutesOf,
   momentOf,
-  valueOf,
   weekFrom,
   weekOf,
 } from "./calendar-time";
@@ -374,6 +373,7 @@ function DayHead({ day }: { day: string }) {
   return (
     <Line
       group={name}
+      head={day}
       // Its row as wide as the column: the wash and the press reach across the head.
       className="min-w-0 flex-1 border-s border-hairline *:flex-1"
       cell="group/head relative items-center gap-1 px-2 py-1.5 hover:bg-hover"
@@ -428,7 +428,7 @@ function DayHead({ day }: { day: string }) {
 
 /** The seven days of the week over a narrow grid, which shows one of them. */
 function WeekStrip() {
-  const { calendar } = useCalendarScope();
+  const { calendar, asked } = useCalendarScope();
   const { tag } = useLocale();
   return (
     <div role="rowgroup" className="flex pb-2">
@@ -436,13 +436,18 @@ function WeekStrip() {
         {weekOf(calendar.date).map((day) => {
           const shown = day === calendar.date;
           const isToday = day === calendar.today;
+          // The day shown is marked below, where its record would stand.
+          const marked = !shown && asked?.day === day;
           return (
             <div
               key={day}
               role="gridcell"
+              data-calendar-head={day}
+              data-asked={marked ? "" : undefined}
               className={cn(
                 "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-md py-1.5",
                 shown ? "bg-tint" : "hover:bg-hover",
+                marked && askedDay,
               )}
             >
               <span aria-hidden className="text-xs font-medium text-fg-muted">
@@ -487,11 +492,12 @@ function AllDay({
    */
   stop: boolean;
 }) {
-  const { calendar, creates, takes, startDraft, landing } = useCalendarScope();
+  const { calendar, creates, takes, startDraft, landing, asked } = useCalendarScope();
   const { draft } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
-  const adds = creates && takes(day) && !needsTime(calendar.property);
+  const start = creates ? startAt(calendar.property, { day, row: null, strip: true }, takes) : null;
+  const marked = asked?.day === day && asked.row === null;
   const drafting = draft?.section === CALENDAR_SECTION && draft.at === day;
   return (
     <div
@@ -501,12 +507,14 @@ function AllDay({
       data-calendar-strip=""
       tabIndex={stop ? 0 : undefined}
       data-landing={landing?.day === day && landing.row === null ? "" : undefined}
+      data-asked={marked ? "" : undefined}
       onClick={(event) => {
-        if (event.target === event.currentTarget && adds) startDraft(day);
+        if (event.target === event.currentTarget && start !== null) startDraft(start);
       }}
       className={cn(
         "flex min-h-9 min-w-0 flex-1 flex-col gap-0.5 border-s border-hairline p-1.5",
         "data-landing:bg-tint data-landing:inset-ring-2 data-landing:inset-ring-accent",
+        marked && askedDay,
         // Clear of the gutter, which lies over the strip's first pixel.
         "focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent",
       )}
@@ -566,14 +574,14 @@ type DayColumnProps = {
 
 /** One day's hours: its cards, the ghost of a new one, and on today the line of now. */
 function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
-  const { calendar, creates, takes, startDraft, landing, carried } = useCalendarScope();
+  const { calendar, creates, takes, startDraft, landing, carried, asked } = useCalendarScope();
   const { draft } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
   const laid = useMemo(() => layoutOf(entries, room), [entries, room]);
   // A property without times takes a new record on the day alone.
   const clocked = holdsTime(calendar.property);
-  const at = (row: number) => valueOf(day, clocked ? timeOfRow(row) : null);
+  const startIn = (row: number) => startAt(calendar.property, { day, row, strip: false }, takes);
 
   const [ghost, setGhost] = useState<number | null>(null);
   const free = (event: MouseEvent<HTMLElement>) => event.target === event.currentTarget;
@@ -585,13 +593,13 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
     ? {
         onPointerMove: (event: PointerEvent<HTMLElement>) => {
           const next = event.pointerType !== "touch" && free(event) ? rowOf(event) : null;
-          setGhost(next !== null && takes(at(next)) ? next : null);
+          setGhost(next !== null && startIn(next) !== null ? next : null);
         },
         onPointerLeave: () => setGhost(null),
         onClick: (event: MouseEvent<HTMLElement>) => {
           if (!free(event)) return;
-          const moment = at(rowOf(event));
-          if (takes(moment)) startDraft(moment);
+          const start = startIn(rowOf(event));
+          if (start !== null) startDraft(start);
         },
       }
     : {};
@@ -600,8 +608,10 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
     draft?.section === CALENDAR_SECTION && draft.at?.startsWith(`${day}T`) ? draft.at : null;
   const draftTime = drafted ? momentOf(drafted)?.time : null;
   const landingRow = landing?.day === day ? landing.row : null;
-  // While an entry is carried only its landing is marked, not the quarter hour under the pointer.
-  const marked = landingRow ?? (drafted || carried !== null ? null : ghost);
+  const askedRow = asked?.day === day ? asked.row : null;
+  // While an entry is carried only its landing is marked, not the quarter hour under the pointer;
+  // and while a menu is open its place, wherever the pointer has gone.
+  const marked = landingRow ?? askedRow ?? (drafted || carried !== null ? null : ghost);
   const count = entries.filter(timed).length;
 
   return (
@@ -633,11 +643,12 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
           <span
             aria-hidden
             data-slot="database-view-calendar-ghost"
+            data-asked={askedRow !== null ? "" : undefined}
             className={cn(
               "flex min-w-0 flex-1 items-start gap-1 rounded-md border border-dashed px-2 py-1 text-xs leading-4 tabular-nums",
               landingRow !== null
                 ? "border-accent bg-tint text-accent"
-                : "border-line text-fg-muted",
+                : "border-line text-fg-muted data-asked:bg-hover forced-colors:data-asked:border-2",
             )}
           >
             {landingRow === null && <PlusGlyph className="mt-0.5 size-3" />}

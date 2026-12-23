@@ -742,6 +742,19 @@ export function DatabaseView({
     [commit, createId, newItemValues, properties, view],
   );
 
+  // What a „Neu“ starts there, as the page is handed it.
+  const newStart = useCallback(
+    (start: DatabaseDraft) => {
+      // The groups as a draft there would stand in them; a calendar's day (`at`) is in none.
+      const { sections } =
+        start.at === undefined
+          ? sectionsToCreateIn(can, visible, properties, view, start.section)
+          : { sections: [] };
+      return newRecordStart(start, { properties, view, sections, visible, newItemValues });
+    },
+    [can, properties, view, visible, newItemValues],
+  );
+
   // Every „Neu“ comes here: a title field in place, or the page's own way to make the record,
   // with what the field's record would have started with. No field opens then, not even for a
   // frame.
@@ -752,11 +765,9 @@ export function DatabaseView({
         return;
       }
       setDraft(null);
-      // The groups as a draft there would stand in them.
-      const { sections } = sectionsToCreateIn(can, visible, properties, view, start.section);
-      onCreate(newRecordStart(start, { properties, view, sections, visible, newItemValues }));
+      onCreate(newStart(start));
     },
-    [onCreate, can, properties, view, visible, newItemValues],
+    [onCreate, newStart],
   );
 
   const createViewId = useCallback(() => createId?.() ?? randomId(), [createId]);
@@ -1018,6 +1029,7 @@ export function DatabaseView({
       draft,
       setDraft,
       startNew,
+      newStart,
       newLabel: newLabel ?? words.new,
       recordWords,
       announce,
@@ -1059,6 +1071,7 @@ export function DatabaseView({
       editing,
       draft,
       startNew,
+      newStart,
       newLabel,
       words.new,
       recordWords,
