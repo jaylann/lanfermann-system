@@ -242,7 +242,7 @@ describe("SidebarGroup that folds", () => {
         "group-hover:opacity-100",
         "group-focus-visible:opacity-100",
         "pointer-coarse:opacity-100",
-        "group-not-data-panel-open:opacity-100",
+        "group-not-data-panel-open/title:opacity-100",
       ]),
     );
     expect(chevron).not.toContain("group-hover/section:opacity-100");

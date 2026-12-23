@@ -488,13 +488,14 @@ const groupList = "flex flex-col gap-0.5";
  * (DESIGN.md, "Folding groups").
  *
  * While the group is folded it stands: nothing else says that there is something under the name
- * (#556).
+ * (#556). Told from the name by its own group (`group/title`): any `group` an app has around its
+ * sidebar is without the attribute as well, and would have every chevron stand.
  */
 const groupChevron = [
   "ml-auto flex opacity-0 transition-opacity spring-leave",
   "group-hover:opacity-100 group-hover:spring-settle",
   "group-focus-visible:opacity-100 group-focus-visible:spring-settle",
-  "group-not-data-panel-open:opacity-100 group-not-data-panel-open:spring-settle",
+  "group-not-data-panel-open/title:opacity-100 group-not-data-panel-open/title:spring-settle",
   "in-data-[pointer=coarse]:opacity-100 pointer-coarse:opacity-100",
 ].join(" ");
 
@@ -597,7 +598,7 @@ export function SidebarGroup({
         data-slot="sidebar-group-title"
         className={cn(
           groupTitle,
-          "group select-none hover:text-fg",
+          "group group/title select-none hover:text-fg",
           // Folded over the page being read (its entries stay in the page, hidden): the name
           // stays in the text colour, as the page above a subpage does.
           "not-data-panel-open:group-has-[[aria-current]]/section:text-fg",

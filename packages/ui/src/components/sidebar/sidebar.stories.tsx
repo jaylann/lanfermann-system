@@ -614,10 +614,15 @@ export const FoldedAtFirst: Story = {
 
 /**
  * As a test: the chevron of the folded group stands without a pointer, those of the open ones do
- * not, and each follows as its group folds and opens.
+ * not, and each follows as its group folds and opens. Also in an app with a `group` of its own
+ * around the sidebar.
  */
 export const FoldedKeepsChevron: Story = {
-  render: (args) => <FoldedLast {...args} />,
+  render: (args) => (
+    <div className="group">
+      <FoldedLast {...args} />
+    </div>
+  ),
   play: async ({ canvas, step }) => {
     const chevron = (name: string) =>
       canvas
