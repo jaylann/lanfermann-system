@@ -125,9 +125,10 @@ function radiiOf(runs: readonly MarkRun[], size: PictureSize): Radii {
   const count = countOf(runs);
   if (count <= ACROSS * ACROSS) return scale;
   const { pitch } = gridOf(count, size);
-  // One disc alone fills its place, so it is found; many keep their distance.
+  // One disc alone fills its place, so it is found; many keep a fifth of it as their distance, a
+  // pixel at least. With more they looked like points, and a second part like what does not count.
   const alone = runs.every((run) => run.kind === "rest" || run.count === 1);
-  const r = Math.min(scale.r, alone ? pitch / 2 : pitch / 3);
+  const r = Math.min(scale.r, alone ? pitch / 2 : Math.min(pitch / 2.5, (pitch - 1) / 2));
   return {
     r,
     small: Math.min(scale.small, r),

@@ -85,7 +85,7 @@ describe("Picture", () => {
     for (const size of sizes) {
       for (const count of [100, 101, 620, 1000]) {
         const [first, second] = discsOf(draw([{ kind: "lit", count }], size), "lit");
-        expect(second!.x - first!.x - 2 * first!.r).toBeGreaterThan(1);
+        expect(second!.x - first!.x - 2 * first!.r).toBeGreaterThanOrEqual(1);
       }
     }
   });

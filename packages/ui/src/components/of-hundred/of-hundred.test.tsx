@@ -44,7 +44,7 @@ describe("OfHundred, as it is read out", () => {
 
   it("is one sentence with the rate, the real figures and the parts", () => {
     expect(spoken({ parts, rest: "anders" })).toBe(
-      "35 von je 100 Gästen kamen mit dem Rad: 16 mit einem Leihrad, 19 mit dem eigenen, 65 anders; genau 301 von 860.",
+      "35 von je 100 Gästen kamen mit dem Rad: 16 mit einem Leihrad, 19 mit dem eigenen; 65 anders; genau 301 von 860.",
     );
   });
 
@@ -63,7 +63,7 @@ describe("OfHundred, as it is read out", () => {
   it("says who is undecided, and what too few are", () => {
     const open = { name: "noch ohne Antwort", value: 431 };
     expect(spoken({ value: 2, of: 460, open, rest: "abgesagt", says: "kommen" })).toBe(
-      "Unter 1 von je 100 Gästen kommen: 93 noch ohne Antwort, 6 abgesagt; genau 2 von 460.",
+      "Unter 1 von je 100 Gästen kommen; 93 noch ohne Antwort, 6 abgesagt; genau 2 von 460.",
     );
     expect(spoken({ value: 2, of: 6, tooFew: true })).toBe(
       "2 von 6 Gästen kamen mit dem Rad. Zu wenige für eine Aussage.",
@@ -140,7 +140,7 @@ describe("OfHundred, as it is seen", () => {
 
   it("writes amounts that cannot be without a figure nobody could count", () => {
     expect(spoken({ value: -3, open: { name: "offen", value: 90 }, rest: "nicht" })).toContain(
-      "0 von je 100 Gästen kamen mit dem Rad: 10 offen, 90 nicht; genau 0 von 860.",
+      "0 von je 100 Gästen kamen mit dem Rad; 10 offen, 90 nicht; genau 0 von 860.",
     );
     expect(spoken({ value: 12, of: 9 })).toContain("12 von 9 Gästen");
   });
@@ -174,7 +174,7 @@ describe("OfHundred, as it is seen", () => {
   it("counts what is less than one of a hundred as such, not as a full one", () => {
     expect(seen(draw(part({ value: 859, rest: "anders" })), "legend")).toContain("unter 1");
     expect(spoken({ value: 859, rest: "anders" })).toBe(
-      "99 von je 100 Gästen kamen mit dem Rad: unter 1 anders; genau 859 von 860.",
+      "99 von je 100 Gästen kamen mit dem Rad; unter 1 anders; genau 859 von 860.",
     );
     const uneven = [
       { name: "mit einem Tandem", value: 2 },

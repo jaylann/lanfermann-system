@@ -128,10 +128,10 @@ const type = {
  *
  * Give it the real amounts; the sentence is worked out from them. Up to a hundred things, each mark
  * is one of them: „5 von 9 Proben“. Of more, a hundred marks stand for all („35 von je 100“), with
- * the real figures under them, and the parts add up to the figure. Less than one of a hundred is
- * told as one in so many („1 von je 480“). There are always as many marks as the sentence is out
- * of; past a thousand it stands alone. None, not known, too few and not yet decided all look
- * different.
+ * the real figures under them, and the parts add up to the figure. None and all keep their real
+ * number („620 von 620“), unless some have not decided. Less than one of a hundred is told as one
+ * in so many („1 von je 480“). There are always as many marks as the sentence is out of; past a
+ * thousand it stands alone. None, not known, too few and not yet decided all look different.
  *
  * Assistive tech reads one sentence with everything in it. Read, not operated: flat, and it
  * stands still.
@@ -188,13 +188,19 @@ export function OfHundred({
         ? []
         : [{ kind, trace, count: trace ? words.lessThanOne : number(count), name }];
     });
-    // As one string, which is read in one go. The parts stand right after the figure they are of,
-    // and before the real one.
-    const listed = legend.map(({ count, name }) => `${count} ${name}`).join(", ");
+    // As one string, which is read in one go. The parts stand right after the figure they are of;
+    // the others are none of it, so they do not follow the colon. The real figure comes last.
+    const listed = (counts: boolean) =>
+      legend
+        .filter(({ kind }) => (kind === "lit" || kind === "later") === counts)
+        .map(({ count, name }) => `${count} ${name}`)
+        .join(", ");
+    const [made, others] = [listed(true), listed(false)];
     const sentence = [
       `${figure} ${outOf} ${noun} ${told}`,
-      listed && `: ${listed}`,
-      exact && `${listed ? ";" : ","} ${exact}`,
+      made && `: ${made}`,
+      others && `; ${others}`,
+      exact && `${legend.length > 0 ? ";" : ","} ${exact}`,
     ].join("");
     shown = (
       <div className={share.runs.length > 0 ? layouts[size].box : undefined}>
