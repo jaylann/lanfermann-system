@@ -148,12 +148,24 @@ export function EntryFace({
  * The cut of an entry by its room. On the cell it is a quiet line that takes the highlight; in
  * a grid of hours it stands on its option's wash, the word in the hue's ink. `--entry-quiet` is
  * the colour of its time.
+ *
+ * A page's face that says `data-bare` (`renderEntry`) has the page's ground in place of the
+ * wash, and words in the page's colours as on a cell. The entry reads it off the face with
+ * `:has()`, so it is there with the server's first paint. In forced colours, which drop a wash,
+ * a card is outlined. A bare one has a faint edge there under its face instead, just where the
+ * face draws its own: a dashed one stays dashed, and a face without any still ends somewhere.
  */
 export function entryCut(room: DatabaseCalendarRoom): string {
   if (room === "week" || room === "day") {
     return cn(
-      "h-full rounded-md [--entry-quiet:var(--option-ink)] forced-colors:outline",
+      "h-full rounded-md [--entry-quiet:var(--option-ink)]",
+      // Not on a focused one: this selector outweighs the focus ring's.
+      "forced-colors:not-focus-visible:not-has-[[data-bare]:not([data-bare=false])]:outline",
       "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)]",
+      "has-[[data-bare]:not([data-bare=false])]:bg-ground has-[[data-bare]:not([data-bare=false])]:text-fg",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:relative forced-colors:has-[[data-bare]:not([data-bare=false])]:isolate",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:absolute forced-colors:has-[[data-bare]:not([data-bare=false])]:before:inset-0 forced-colors:has-[[data-bare]:not([data-bare=false])]:before:-z-1",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:rounded-[inherit] forced-colors:has-[[data-bare]:not([data-bare=false])]:before:border forced-colors:has-[[data-bare]:not([data-bare=false])]:before:opacity-45",
       // A hairline of the ground between cards that stand side by side or under each other.
       "ring-1 ring-ground",
     );
@@ -194,6 +206,7 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
   const link = useRef<HTMLAnchorElement>(null);
   const dating = scope.dating === item.id;
   const moves = scope.moves(item);
+  const hours = room === "week" || room === "day";
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.target === event.currentTarget) {
@@ -302,16 +315,28 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
             // Under the pointer the face takes the highlight, laid over it.
             "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover after:opacity-0 after:transition-opacity after:spring-snap hover:after:opacity-100 data-popup-open:after:opacity-100",
             "focus-visible:z-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
-            // Chosen: the tint on the cell, the accent's edge on a wash.
-            room === "week" || room === "day"
-              ? "data-selected:inset-ring-2 data-selected:inset-ring-accent"
+            // Chosen: the tint on the cell, the accent's edge on a wash, both on a bare card.
+            hours
+              ? "data-selected:inset-ring-2 data-selected:inset-ring-accent data-selected:has-[[data-bare]:not([data-bare=false])]:bg-tint"
               : listTint,
             // While a hand carries its copy the entry keeps its place, unseen.
             "data-carried:opacity-0",
             className,
           )}
         >
-          <div role="gridcell" className="flex min-w-0 flex-1 items-stretch">
+          <div
+            role="gridcell"
+            className={cn(
+              "flex min-w-0 flex-1 items-stretch",
+              // A bare card's face draws an edge of its own, which lies over the entry's ring: the
+              // chosen edge is a layer over the face here, whatever the face is (faint, placed).
+              // In forced colours, which drop the ring, it is every chosen card's.
+              hours && [
+                "relative isolate rounded-[inherit] after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit] after:border-accent",
+                "group-data-selected/card:group-has-[[data-bare]:not([data-bare=false])]/card:after:border-2 forced-colors:group-data-selected/card:after:border-2",
+              ],
+            )}
+          >
             {item.href !== undefined && (!renaming || scope.renderEntry) ? (
               <a
                 ref={link}

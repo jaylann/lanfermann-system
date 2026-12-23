@@ -2687,6 +2687,14 @@ Every component belongs to one of the four matters, and takes its treatment from
   nothing itself. It is carried as before, never as an address, looks like any other entry (but
   in forced colours, where it takes the system's link colour), and the focus stays on the entry. A finger that holds an entry, or a board's card, and lets go opens
   its menu and nothing else, with an address or without (Claude, 2026-12-22, #479).
+  A page's own face of an entry can be hollow in the hours: `data-bare` on its element leaves the
+  wash of its state out. The card then has the page's ground, words in the page's colours and the
+  edge the face draws, or none. What the calendar draws on an entry stays its own: the highlight,
+  the focus ring, and chosen the tint with the accent's edge, a layer over whatever the face is. In
+  forced colours a chosen card has that edge too, with a wash or without, and a hollow one a faint
+  line in the place of the face's edge, so one without any still ends somewhere. It is an
+  attribute on the face and not a prop per entry, since the face is what knows, and CSS reads it
+  before the first paint (Claude, 2026-12-23, #545).
   A month shows its five weeks wherever each has 90px, room for two lines (a window of 600px and
   more), and a sixth once all have 144px. The rows share the box, and how many there are goes by
   the box alone, never by the month shown: a month of six weeks (August 2026) has its last day a
