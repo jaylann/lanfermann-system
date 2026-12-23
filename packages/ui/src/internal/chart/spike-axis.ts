@@ -36,6 +36,11 @@ export function placeOn({ domain, bend }: Pick<SpikeAxis, "domain" | "bend">, va
     : bend.at + share(value, [bend.value, head]) * (1 - bend.at);
 }
 
+/** How far over the rest a value still stands under the bend, so that the line passes it steeply. */
+const CLOSE = 1.5;
+/** The room over the highest value, as a share of it. */
+const OVER = 1.06;
+
 /** The highest of `values` that is no spike. */
 function calmTop(values: readonly number[]): number {
   const sorted = values.toSorted((a, b) => b - a);
@@ -77,12 +82,14 @@ export function spikeAxis(
   const calm = calmTop(held.length > 0 ? held : values);
   const even = calm * NEAR >= top;
   // A little room over the rest, so that its highest week ends clear of the bend.
-  const most = even ? top : calm * 1.06;
+  const most = even
+    ? top
+    : Math.max(...values.filter((value) => value <= calm * CLOSE), calm) * OVER;
   // Clear of the bend too, or its number stands beside the sign that the scale changes.
   const line = roundUnder(most * 0.85);
   const ticks = [0, integer ? Math.max(1, line) : line].filter((tick) => tick <= most);
   return even
-    ? { domain: [0, top * 1.02], ticks }
+    ? { domain: [0, top * OVER], ticks }
     : { domain: [0, top], ticks: [...ticks, top], bend: { value: most, at: BEND } };
 }
 

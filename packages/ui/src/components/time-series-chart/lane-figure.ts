@@ -94,15 +94,17 @@ export function laneFigure({
       aside: share === undefined ? undefined : shareText(share, locale),
     };
   }
+  const own = beyondIn(points, lit.from, lit.to, style);
   // The sum's part is that of its charts together, so the figures of a stretch add up.
-  const part =
-    total && beyond !== null ? beyondOf(beyond, style) : beyondIn(points, lit.from, lit.to, style);
+  const part = total && beyond !== null ? beyondOf(beyond, style) : own;
   if (part)
     return {
       text: part.text,
       words: false,
       masked,
-      tone: part.tone,
+      // It may be more over the whole stretch while only a week of less stands out in the sum's own
+      // line: the colour is that of the line, or none.
+      tone: own?.tone === part.tone ? part.tone : undefined,
       sign: signOf(part.amount),
     };
   if (part === null) return say(words.asUsual);

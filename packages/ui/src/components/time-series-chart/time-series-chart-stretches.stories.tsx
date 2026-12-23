@@ -66,9 +66,11 @@ function Lanes({
 
 function Orders({
   title = "Bestellungen nach Weg",
+  until = "27. Sept. 2026",
   children,
 }: {
   title?: string;
+  until?: string;
   children: ReactNode;
 }) {
   return (
@@ -77,7 +79,7 @@ function Orders({
         <Heading level={2} size="label">
           {title}
         </Heading>
-        <span className="text-sm text-fg-muted">Pro Woche, 3. Nov. 2025 bis 27. Sept. 2026</span>
+        <span className="text-sm text-fg-muted">Pro Woche, 3. Nov. 2025 bis {until}</span>
       </CardBar>
       <div className="px-5 py-5">{children}</div>
     </Card>
@@ -185,7 +187,7 @@ export const QuietYear: Story = {
 /** More of it is bad news: the two colours change places, and the signs stay. */
 export const FewerIsBetter: Story = {
   name: "Fewer is better",
-  parameters: { visual: { viewport: { width: 1240, height: 560 } } },
+  parameters: { visual: { viewport: { width: 1240, height: 620 } } },
   render: () => (
     <Orders title="Rücksendungen">
       <Lanes of={returns} label="Rücksendungen" stretches={cameBack} better="less" />
@@ -193,15 +195,18 @@ export const FewerIsBetter: Story = {
   ),
 };
 
-const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-09-13" }];
+const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-08-30" }];
 
-/** The last week is not over: its line is dotted, also inside a stretch that goes on. */
+/**
+ * The last week is not over: its line is dotted, also inside a stretch that goes on, and the row of
+ * that stretch says its figures are those so far.
+ */
 export const StillCounting: Story = {
   name: "Still counting",
   render: () => (
-    <Orders>
+    <Orders until="30. Aug. 2026">
       <Lanes
-        of={ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(0, 45) }))}
+        of={ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(0, 43) }))}
         stretches={untilToday}
         counting
       />
@@ -237,9 +242,14 @@ export const WithoutData: Story = {
 const slot = (root: ParentNode, name: string) => [
   ...root.querySelectorAll<HTMLElement>(`[data-slot="${name}"]`),
 ];
-/** The day or the days at the head of the column, and what it says of each lane. */
+/** The week at the head of the column, and what it says of each lane. */
 const headOf = (root: ParentNode) =>
   slot(root, "time-series-chart-group-day")[0]!.firstElementChild!.textContent;
+/** The key of the grey line, where it is seen. */
+const keyOf = (root: ParentNode) =>
+  slot(root, "time-series-chart-usual-key").find((key) =>
+    key.checkVisibility({ visibilityProperty: true }),
+  )?.textContent;
 const saidOf = (root: ParentNode) =>
   slot(root, "time-series-chart-head").map(
     // A figure and its unit do not part: what is between them is another space than one typed here.
@@ -288,6 +298,9 @@ const away = (root: ParentNode) =>
 
 const REST = ["49.936", "26.84354 %", "13.03226 %", "6.87814 %", "3.1836 %"];
 const MARCH = ["+825", "wie sonst", "+488", "+118", "+219"];
+const DECEMBER = ["+164", "+195", "wie sonst", "wie sonst", "−31"];
+const APRIL = ["+600", "+600", "wie sonst", "wie sonst", "wie sonst"];
+const MAY = ["−648", "−716", "wie sonst", "wie sonst", "+68"];
 
 const chose = fn<(stretch: number | null) => void>();
 
@@ -303,23 +316,21 @@ export const Pointer: Story = {
 
     await step("At rest: the sums, and the part each way has of all", async () => {
       await expect(headOf(canvasElement)).toBe("");
+      await expect(keyOf(canvasElement)).toBe("üblich, ab 8. Dez.");
       await expect(saidOf(canvasElement)).toEqual(REST);
       await expect(outlined(canvasElement)).toEqual([-1, -1, -1, -1, -1]);
     });
 
-    await step("Over a chip: its days, how much, and one outline in every lane", async () => {
+    await step("Over a chip: how much each way was beyond its usual, and one outline", async () => {
       over(chipsOf(canvasElement)[2]!);
-      await waitFor(() => expect(headOf(canvasElement)).toBe("4. bis 19. März"));
-      await expect(saidOf(canvasElement)).toEqual(MARCH);
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(MARCH));
+      await expect(keyOf(canvasElement)).toBe("üblich, ab 8. Dez.");
       await expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]);
     });
 
     await step("Over a row: the same, and its chip is lit", async () => {
       over(rowsOf(canvasElement)[4]!);
-      await waitFor(() => expect(headOf(canvasElement)).toBe("11. Mai bis 12. Juni"));
-      await expect(saidOf(canvasElement)).toEqual([
-        ...["−648", "−716", "wie sonst", "wie sonst", "+68"],
-      ]);
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(MAY));
       const lit = chipsOf(canvasElement).findIndex((chip) => chip.dataset.lit);
       await expect(lit).toBe(4);
       away(canvasElement);
@@ -329,6 +340,7 @@ export const Pointer: Story = {
     await step("Over a lane: the week, what was usual, and its stretch is lit", async () => {
       pointAt(canvasElement, 18, { lane: 2 });
       await waitFor(() => expect(headOf(canvasElement)).toMatch(/9\. März/));
+      await expect(keyOf(canvasElement)).toBeUndefined();
       const [, , partners] = saidOf(canvasElement);
       await expect(partners).toMatch(/^\d+üblich \d+$/);
       await expect(outlined(canvasElement)).toEqual([2, 2, 2, 2, 2]);
@@ -349,9 +361,9 @@ export const Pointer: Story = {
       );
       // One that is only looked at does not take its place.
       over(chipsOf(canvasElement)[0]!);
-      await waitFor(() => expect(headOf(canvasElement)).toBe("15. Dez. bis 3. Jan."));
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(DECEMBER));
       away(canvasElement);
-      await waitFor(() => expect(headOf(canvasElement)).toBe("4. bis 19. März"));
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(MARCH));
       await userEvent.click(chipsOf(canvasElement)[2]!);
       await expect(chose).toHaveBeenLastCalledWith(null);
     });
@@ -404,7 +416,7 @@ export const Keyboard: Story = {
       await userEvent.keyboard("{Enter}");
       await expect(chose).toHaveBeenLastCalledWith(3);
       await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(headOf(canvasElement)).toBe("8. Apr. bis 2. Mai"));
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(APRIL));
       await userEvent.keyboard("{Escape}");
       await expect(chose).toHaveBeenLastCalledWith(null);
       await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
@@ -414,7 +426,7 @@ export const Keyboard: Story = {
       await userEvent.tab();
       const key = canvas.getByRole("button", { name: "15. Dez. bis 3. Jan." });
       await expect(key).toHaveFocus();
-      await waitFor(() => expect(headOf(canvasElement)).toBe("15. Dez. bis 3. Jan."));
+      await waitFor(() => expect(saidOf(canvasElement)).toEqual(DECEMBER));
       await userEvent.keyboard("{Enter}");
       await expect(key).toHaveAttribute("aria-pressed", "true");
       await userEvent.keyboard("{Escape}");
@@ -452,11 +464,15 @@ export const Touch: Story = {
     </div>
   ),
   play: async ({ canvasElement, userEvent, step }) => {
+    // There is no column: a sheet over the plots names the week, clear of the finger.
+    const sheetOf = (root: ParentNode) =>
+      slot(root, "chart-readout").find((sheet) => sheet.closest("[data-shown]"))?.textContent;
     await step("On a lane", async () => {
+      await expect(keyOf(canvasElement)).toBe("üblich, ab 8. Dez.");
       pointAt(canvasElement, 18, { lane: 2, type: "pointerdown", by: "touch" });
-      await waitFor(() => expect(headOf(canvasElement)).toMatch(/9\. März/));
+      await waitFor(() => expect(sheetOf(canvasElement)).toMatch(/9\. März/));
       pointAt(canvasElement, 24, { lane: 2, by: "touch" });
-      await waitFor(() => expect(headOf(canvasElement)).toMatch(/20\. Apr\./));
+      await waitFor(() => expect(sheetOf(canvasElement)).toMatch(/20\. Apr\./));
       pointAt(canvasElement, 24, { lane: 2, type: "pointerup", by: "touch" });
       await waitFor(() => expect(saidOf(canvasElement)).toEqual(REST));
     });
@@ -523,36 +539,45 @@ export const MoreWeeks: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Zeitraum" }));
     await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(7));
     await expect(saidOf(canvasElement)).toEqual(MARCH);
-    await expect(headOf(canvasElement)).toBe("4. bis 19. März");
   },
 };
 
-/** From a server the lanes stand where they stay: only the lines and the figures come to them. */
+/**
+ * From a server the lanes stand where they stay, wide and narrow: only the lines and the figures come
+ * to them.
+ */
 export const FromTheServer: Story = {
   name: "From the server",
-  render: () => <div data-host />,
+  render: () => (
+    <div className="grid justify-items-start gap-6">
+      <div data-host className="w-full" />
+      <div data-host className="w-[640px]" />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
-    const host = canvasElement.querySelector<HTMLElement>("[data-host]")!;
-    const page = (
-      <Orders>
-        <Lanes />
-      </Orders>
-    );
-    host.innerHTML = renderToString(page);
-    const boxes = () =>
-      [...slot(host, "time-series-chart-plot"), ...rowsOf(host), ...slot(host, "card")].map(
-        (element) => {
-          const { left, top, width, height } = element.getBoundingClientRect();
-          return [left, top, width, height].map(Math.round);
-        },
+    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]")) {
+      const page = (
+        <Orders>
+          <Lanes />
+        </Orders>
       );
-    const before = boxes();
-    await expect(before).toHaveLength(13);
-    const failed = fn();
-    const root: Root = hydrateRoot(host, page, { onRecoverableError: failed });
-    await waitFor(() => expect(saidOf(host)).toEqual(REST));
-    await expect(boxes()).toEqual(before);
-    await expect(failed).not.toHaveBeenCalled();
-    root.unmount();
+      host.innerHTML = renderToString(page);
+      const boxes = () =>
+        [...slot(host, "time-series-chart-plot"), ...rowsOf(host), ...slot(host, "card")].map(
+          (element) => {
+            const { left, top, width, height } = element.getBoundingClientRect();
+            return [left, top, width, height].map(Math.round);
+          },
+        );
+      const before = boxes();
+      await expect(before).toHaveLength(13);
+      const failed = fn();
+      const root: Root = hydrateRoot(host, page, { onRecoverableError: failed });
+      await waitFor(() => expect(saidOf(host)).toEqual(REST));
+      await expect(boxes()).toEqual(before);
+      await expect(failed).not.toHaveBeenCalled();
+      root.unmount();
+      host.innerHTML = "";
+    }
   },
 };

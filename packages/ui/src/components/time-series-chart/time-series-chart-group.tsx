@@ -57,7 +57,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { DateRoom, TextRoom } from "./group-head";
+import { DateRoom } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import {
   FLAG_STRIP,
@@ -192,6 +192,9 @@ SheetWords.displayName = "SheetWords";
 
 const NO_TIMES: readonly number[] = [];
 const NO_CLOCK = chartClock([]);
+
+/** As wide as a day with its month in letters gets: „30. Sept.“. */
+const LONG_DAY = Date.UTC(2026, 8, 30, 12);
 
 /** How long before the last moment one may stand at rest because more charts have a value there. */
 const LOOK_BACK = 7 * 86_400_000;
@@ -444,13 +447,14 @@ export function TimeSeriesChartGroup({
     const box = plot.current.getBoundingClientRect();
     const zoom = read.width > 0 ? box.width / read.width : 1;
     const line = head.current.getBoundingClientRect();
+    const hidden = line.height === 0;
     // The room it keeps for its widest date, so that no day differs from the next.
     const { left, right } = head.current.lastElementChild!.getBoundingClientRect();
     // The date stands 4px inside its line.
     const top = line.top + 4 * zoom;
     const next = {
       ...read,
-      headless: top < cut,
+      headless: hidden || top < cut,
       date: {
         left: (left - box.left) / zoom,
         right: (right - box.left) / zoom,
@@ -655,16 +659,18 @@ export function TimeSeriesChartGroup({
 
   // --- drawing --------------------------------------------------------------------------------
 
-  // With stretches the column says the whole time at rest, or the stretch that is read.
+  // With stretches the column says the whole time at rest, or the stretch that is read, whose days
+  // its chip and its row say.
   const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
   const usualFrom = charts.find((chart) => chart.usualFrom !== null)?.usualFrom ?? null;
   const dayOf = (at: number) =>
     daysText(at, at, { locale: language, zone: clock.zone, until: words.until });
+  // The key names the one grey there is: the level under what stood out, else the lines themselves.
+  const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
   const usualText =
     usualFrom === null
       ? undefined
-      : words.usualLevel(usualFrom > 0 ? dayOf(times[usualFrom]!) : undefined);
-  const read = lanes?.told ? listed.find(({ index }) => index === lanes.lit?.index) : undefined;
+      : levelWords(usualFrom > 0 ? dayOf(times[usualFrom]!) : undefined);
   const first = joined[0]?.id;
   const context = useMemo(
     (): ChartGroup => ({
@@ -751,29 +757,25 @@ export function TimeSeriesChartGroup({
             flagged && "@2xl/group:h-7.5 @2xl/group:items-end @2xl/group:pb-1.5",
             // As high as the chips over the plot, on one line with their words.
             listed.length > 0 && "@2xl/group:h-9.5 @2xl/group:items-start @2xl/group:pt-0.5",
+            // Narrow, it would be an empty line at rest: the sheet names the moment that is read.
+            whole && "@max-2xl/group:hidden",
           )}
         >
-          <span className="col-start-1 row-start-1">
-            {day !== undefined ? moments[day] : read?.days}
-          </span>
-          <DateRoom labels={moments} />
+          <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
           {whole && (
             <>
               <UsualKey
                 text={usualText}
-                className={cn(
-                  "@max-2xl/group:absolute @max-2xl/group:left-0 @2xl/group:col-start-1 @2xl/group:row-start-1",
-                  // Narrow, there is room for both.
-                  (day !== undefined || read) && "@2xl/group:invisible",
-                )}
+                className={cn("col-start-1 row-start-1", day !== undefined && "invisible")}
               />
+              {/* Room for it before the charts have told since when it is known. */}
               <UsualKey
-                text={words.usualLevel("30. Sept.")}
+                text={words.usualLevel(dayOf(LONG_DAY))}
                 className="invisible col-start-1 row-start-1 h-0"
               />
-              <TextRoom texts={listed.map(({ days }) => days)} />
             </>
           )}
+          <DateRoom labels={moments} />
         </span>
 
         <ChartGroupContext value={context}>{children}</ChartGroupContext>
@@ -797,6 +799,11 @@ export function TimeSeriesChartGroup({
           clock={clock}
           className="chart-group-foot mt-2"
         />
+        {whole && (
+          <div className="chart-group-key col-start-2 mt-3 flex h-4 items-center @2xl/group:hidden">
+            <UsualKey text={usualText} />
+          </div>
+        )}
         {listed.length > 0 && (
           <StretchList
             stretches={listed}

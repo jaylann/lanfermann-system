@@ -492,7 +492,8 @@
   }
   /*
    * With stretches a list stands under the charts, and in a narrow group right under the first one,
-   * whose chips it explains, after dates of its own. A single chart has its dates over the list.
+   * whose chips it explains, after dates of its own and the key of the usual level. A single chart
+   * has its dates over the list.
    */
   &[data-stretched] {
     & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
@@ -504,9 +505,12 @@
     & > .chart-group-dates {
       order: 1;
     }
+    & > .chart-group-key {
+      order: 1;
+    }
     & > .chart-group-list {
       order: 2;
-      margin-top: 24px;
+      margin-top: 16px;
     }
     &:not(:has(> [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"])) {
       & > .chart-group-foot {
@@ -525,6 +529,7 @@
     }
     &[data-stretched] > .chart-group-list {
       order: 5;
+      margin-top: 24px;
     }
     /* The marks stand beside the day, at the head of the column, whose row is as high as they are. */
     &:is([data-flagged], [data-stretched]) > [data-slot="time-series-chart"] {

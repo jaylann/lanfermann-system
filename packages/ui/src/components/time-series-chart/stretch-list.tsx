@@ -28,6 +28,8 @@ export type ListedStretch = {
   parts?: readonly StretchPart[];
   /** No chart has both a value and what is usual in it. */
   unknown?: boolean;
+  /** Its last days are still being counted. */
+  counting?: boolean;
 };
 
 export type OnStretchClick = (stretch: ChartStretch, event: MouseEvent<HTMLAnchorElement>) => void;
@@ -56,7 +58,7 @@ export function BeyondFigure({ beyond, className }: { beyond: Beyond; className?
 
 /** Which charts, and by how much. */
 function Parts({
-  stretch: { parts, unknown },
+  stretch: { parts, unknown, counting },
   bare,
   className,
 }: {
@@ -66,10 +68,12 @@ function Parts({
   className?: string;
 }) {
   const { messages } = useLocale();
+  const { countUnknown, asUsual } = messages.charts;
   if (!parts?.length)
     return (
       <span className={cn("text-fg-muted", className)}>
-        {parts && (unknown ? messages.charts.countUnknown : messages.charts.asUsual)}
+        {/* A line of its own height until the charts have told. */}
+        {parts ? (unknown ? countUnknown : asUsual) : "\u200b"}
       </span>
     );
   // One that is left over is named rather than counted: „und 1 weiterer“ is as long as most names.
@@ -100,6 +104,7 @@ function Parts({
           </PopoverContent>
         </Popover>
       )}
+      {counting && <span className="text-fg-muted">{messages.charts.soFar}</span>}
     </span>
   );
 }
@@ -162,7 +167,12 @@ export function StretchList({
           <li
             key={index}
             data-stretch={index}
-            className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2 @3xl/stretches:grid-cols-[auto_10rem_minmax(0,1fr)_minmax(0,1.2fr)]"
+            className={cn(
+              "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2",
+              bare
+                ? "@3xl/stretches:grid-cols-[auto_10rem_8rem_minmax(0,1fr)]"
+                : "@3xl/stretches:grid-cols-[auto_10rem_minmax(0,1fr)_minmax(0,1.2fr)]",
+            )}
           >
             {/* On the middle of the first line, however many there are. */}
             <span className="flex h-5 -translate-y-px items-center self-start">
@@ -180,7 +190,7 @@ export function StretchList({
                 <StretchFace stretch={own} />
               </button>
             </span>
-            <span className="whitespace-nowrap text-fg-muted tabular-nums">{days}</span>
+            <span className="whitespace-nowrap text-fg-muted">{days}</span>
             <Parts
               stretch={stretch}
               bare={bare}

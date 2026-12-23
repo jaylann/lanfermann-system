@@ -111,6 +111,8 @@ export type GroupReading = {
   beyond: (from: number, to: number) => Beyond | null | undefined;
   /** The first moment its usual level is known for. */
   usualFrom: number | null;
+  /** Somewhere it is beyond its usual, so that the level is drawn. */
+  stoodOut: boolean;
 };
 
 /** What the charts of a `TimeSeriesChartGroup` take from it. */

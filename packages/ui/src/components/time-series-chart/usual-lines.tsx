@@ -11,7 +11,7 @@ import {
 import { dotted, usualInk } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
-const STROKE = 2;
+const STROKE = 1.75;
 
 const line = {
   fill: "none",

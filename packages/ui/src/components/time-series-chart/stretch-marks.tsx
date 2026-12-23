@@ -28,7 +28,7 @@ export const StretchFace = ({ stretch }: { stretch: ChartStretch }) =>
 /** The look of a stretch's chip, the raised fitting of a chart's marks: over the plots and in the list. */
 export const stretchChip = (lit: boolean) =>
   cn(
-    "pointer-events-auto relative flex h-6 min-w-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1.25 text-xs leading-none font-medium whitespace-nowrap tabular-nums",
+    "pointer-events-auto relative flex h-6 min-w-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1.25 text-xs leading-none font-medium whitespace-nowrap",
     "bg-raised depth-raised text-fg-body depth-tone-tile",
     // The light a mark over a chart has while it is read (`MarkerLayer`).
     "before:absolute before:inset-0 before:rounded-full before:opacity-0 before:shadow-[0_3px_14px_1px_color-mix(in_oklab,var(--lf-accent)_38%,transparent)] before:transition-opacity before:spring-settle data-lit:before:opacity-100 forced-colors:before:hidden",

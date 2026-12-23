@@ -1066,6 +1066,7 @@ export function TimeSeriesChart<Row>({
       sum: sumIn(main[0]),
       beyond: (from, to) => beyondIn(heldPoints, from, to, beyondStyle),
       usualFrom: heldLine?.known ? heldPoints.findIndex(({ usual }) => usual !== null) : null,
+      stoodOut: (heldLine?.runs.length ?? 0) > 0,
     };
     // Every text it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1207,6 +1208,7 @@ export function TimeSeriesChart<Row>({
         <GroupHead
           name={label}
           figures={figuresAt(group.day)}
+          lane={inLanes}
           dates={shared ? undefined : rows.map((_, index) => momentAt(index))}
         />
       )}

@@ -37,14 +37,6 @@ export const patternsOf = (texts: readonly string[]): readonly string[] =>
 /** The widest thing it may hold, unseen and without height, in the place of what it holds. */
 const room = "invisible col-start-1 row-start-1 h-0 whitespace-pre";
 
-/** Room for the longest of `texts`, whatever is said in their place. */
-export const TextRoom = ({ texts }: { texts: readonly string[] }) =>
-  longest([...texts]).map((text) => (
-    <span key={text} className={room}>
-      {text}
-    </span>
-  ));
-
 /**
  * Room for the widest of `labels`, dates of one form: the widest weekday, day and month together,
  * since letters differ in width.
@@ -125,10 +117,13 @@ function Figure({ figure, className }: { figure: GroupFigure; className?: string
 export function GroupHead({
   name,
   figures,
+  lane = false,
   dates,
 }: {
   name: string;
   figures: readonly GroupFigure[];
+  /** In a group with `stretches`, whose figures say what the picture is about: larger, also narrow. */
+  lane?: boolean;
   /** The chart's own dates, which the column keeps room for until the group has its days. */
   dates: readonly string[] | undefined;
 }) {
@@ -142,7 +137,7 @@ export function GroupHead({
       {figures.length === 1 ? (
         <Figure
           figure={figures[0]!}
-          className="@2xl/group:justify-items-start @2xl/group:text-base"
+          className={cn("@2xl/group:justify-items-start @2xl/group:text-base", lane && "text-base")}
         />
       ) : (
         // Over the plot the figures end at its edge, as a single one does: the name goes before.

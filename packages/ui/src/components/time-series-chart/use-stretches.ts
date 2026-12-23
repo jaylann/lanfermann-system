@@ -120,6 +120,9 @@ export function useStretches({
         own,
         days: daysOf.get(index)!,
         unknown: each.every(({ beyond }) => beyond === undefined),
+        counting: parts.some(
+          ({ counting }) => counting !== undefined && time.times[to]! >= counting,
+        ),
         parts: each
           .flatMap(({ chart, beyond }) =>
             beyond ? [{ id: chart.id, name: chart.label, beyond }] : [],
