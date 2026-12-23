@@ -2247,6 +2247,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   opens where the pointer is and only fades in, fast: it opens often and under the hand, so it
   neither grows nor travels. The keyboard cannot open it and nobody can see that it is there,
   so everything in it also hangs from a key of the row ("Weitere Aktionen").
+  On a phone a long press opens it while the finger is still down; lifting the finger chooses
+  and presses nothing, also where the menu has come to stand under it, and the next tap counts
+  at once.
 - **MenuEntries** draws a menu's rows from one list of entries, the same list for a thing's `⋯` key
   and its `ContextMenu`: a rule wherever the group changes, the keys at a row's end (`shortcut`),
   the danger tone, a row that removes something (`remove`: the trash symbol in the danger tone, as a

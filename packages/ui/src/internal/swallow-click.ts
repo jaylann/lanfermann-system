@@ -25,3 +25,39 @@ export function swallowClickOf(pointerId: number): void {
   };
   for (const type of ends) window.addEventListener(type, end, { capture: true });
 }
+
+/**
+ * Holds back the click of the finger whose long press opens the menu of `trigger`: the menu may
+ * stand under it by the time it lifts, and the click would choose a row or press what lies there.
+ * Called as the finger (its touch's `identifier`) comes down on `target`; a tap, which opens
+ * nothing, keeps its click.
+ *
+ * It is the touch's own end that is held back, so the next tap is a click however soon it comes,
+ * and nothing is left waiting where a browser sends none. Heard on what was pressed, which gets
+ * the end of its touch even if the page has taken it out meanwhile.
+ *
+ * Returns what gives it up, for a touch whose end was never told.
+ */
+export function swallowClickOfOpening(trigger: Element, target: EventTarget, finger: number) {
+  let opened = false;
+  // Noted as it opens: it may have closed again by the time the finger lifts.
+  const watch = new MutationObserver(() => {
+    opened ||= trigger.hasAttribute("data-popup-open");
+  });
+  watch.observe(trigger, { attributeFilter: ["data-popup-open"] });
+
+  const ends = ["touchend", "touchcancel"] as const;
+  const giveUp = () => {
+    watch.disconnect();
+    for (const type of ends) target.removeEventListener(type, end);
+  };
+  const end = (event: Event) => {
+    const { changedTouches } = event as TouchEvent;
+    // Another finger's, on the same thing.
+    if (![...changedTouches].some(({ identifier }) => identifier === finger)) return;
+    if (opened && event.type === "touchend" && event.cancelable) event.preventDefault();
+    giveUp();
+  };
+  for (const type of ends) target.addEventListener(type, end);
+  return giveUp;
+}
