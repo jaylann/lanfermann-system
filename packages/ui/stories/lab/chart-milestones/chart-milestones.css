@@ -1,0 +1,26 @@
+/* The marks arrive as the line is drawn past them (`--arrive`), once; later changes do not wait. */
+@keyframes chart-mark-drop {
+  from {
+    translate: -50% calc(-50% - 10px);
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+@keyframes chart-mark-arrive {
+  from {
+    opacity: 0;
+  }
+}
+.chart-mark-drop {
+  animation: chart-mark-drop var(--transition-duration-spring-seat) var(--ease-spring-seat)
+    var(--arrive) backwards;
+}
+.chart-mark-arrive {
+  animation: chart-mark-arrive var(--transition-duration-spring-settle) var(--ease-spring-settle)
+    var(--arrive) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-mark-drop {
+    animation-name: chart-mark-arrive;
+  }
+}
