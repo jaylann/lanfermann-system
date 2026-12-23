@@ -793,6 +793,23 @@ export const UnknownRate: Story = {
   ),
 };
 
+/** Every rate with one decimal (`rateDecimals`), „62,0 %“ too, so they line up as in a table. */
+export const RatesInFull: Story = {
+  name: "Rates in full",
+  render: () => (
+    <Funnel
+      className="w-[30rem] max-w-full"
+      aria-label="Angebote im Jahr"
+      data={[
+        { name: "Angebot erstellt", value: 1_284 },
+        { name: "Angebot gesendet", value: 1_131, rateDecimals: 1 },
+        { name: "Angebot angesehen", value: 701, rateDecimals: 1 },
+        { name: "Angebot angenommen", value: 220, rateDecimals: 1 },
+      ]}
+    />
+  ),
+};
+
 const quoteChanges: FunnelStep[] = [
   { name: "Angebot erstellt", value: 124, change: change(8) },
   { name: "Angebot gesendet", value: 108, change: change(6), rateChange: points(-2) },

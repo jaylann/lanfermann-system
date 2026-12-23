@@ -339,6 +339,92 @@ describe("a funnel as a river", () => {
     expect(count(flow(steps, { words: { usual: "" } }), "funnel-river-step-width")).toBe(0);
   });
 
+  it("lets a step say its share itself, or say none", () => {
+    const steps = [
+      { name: "Zugestellt", value: 900, width: 1 },
+      { name: "Geöffnet", value: 200, width: 0.6 },
+      { name: "Angeklickt", value: 3, width: 1, usual: "" },
+      { name: "Bestellt", value: 1, width: 0.25, usual: "des Vorjahrs" },
+    ];
+    const markup = flow(steps);
+    expect(count(markup, "funnel-river-step-width")).toBe(3);
+    expect(words(markup)).toContain("60 % des Üblichen");
+    expect(words(markup)).toContain("25 % des Vorjahrs");
+    // A full one is seen as well where it is a share of something else than the rest.
+    const full = flow([...steps, { name: "Behalten", value: 1, width: 1, usual: "des Vorjahrs" }]);
+    expect(words(full)).toContain("100 % des Vorjahrs");
+    expect(full).not.toMatch(/sr-only[^"]*">100\s% des Vorjahrs/);
+    // The step's own goes before the river's words, which may be none.
+    const own = flow(steps, { words: { usual: "" } });
+    expect(count(own, "funnel-river-step-width")).toBe(1);
+    expect(words(own)).toContain("25 % des Vorjahrs");
+  });
+
+  it("says the word for an unknown figure of a step that counts nobody, which stays dry", () => {
+    const steps = (read: Partial<FunnelRiverProps["data"][number]>) => [
+      { name: "Zugestellt", value: 400 },
+      { name: "Gelesen", value: false as const, ...read },
+      { name: "Angeklickt", value: 160 },
+    ];
+    const markup = flow(steps({ unknown: true }));
+    expect(count(markup, "funnel-river-step-unknown")).toBe(1);
+    expect(words(markup)).toContain("Gelesen nicht bekannt kein Anteil vom Schritt davor");
+    // It is no bed: nobody was counted there, so there is none to be unknown.
+    expect(markup).not.toContain('data-slot="funnel-river-bed"');
+    expect(words(flow(steps({ unknown: true, figure: "zu wenige" })))).toContain(
+      "Gelesen zu wenige kein Anteil",
+    );
+    const own = flow(steps({ unknown: true }), { words: { unknown: "ausstehend" } });
+    expect(words(own)).toContain("Gelesen ausstehend");
+    // One that is known is no word, and one with neither says nothing, as before.
+    const known = flow(steps({ figure: "48 s" }));
+    expect(count(known, "funnel-river-step-unknown")).toBe(0);
+    expect(count(known, "funnel-river-step-figure")).toBe(1);
+    expect(words(flow(steps({ figure: null })))).toContain("Gelesen kein Anteil");
+    // A count is a count, whatever stands beside it.
+    const counted = flow([{ name: "Zugestellt", value: 400, unknown: true }]);
+    expect(count(counted, "funnel-river-step-count")).toBe(1);
+    expect(count(counted, "funnel-river-step-unknown")).toBe(0);
+  });
+
+  it("writes a step's rate with as many decimals as it says", () => {
+    const rate = (value: number, rateDecimals?: number) =>
+      words(
+        flow([
+          { name: "Gezeigt", value: 10_000 },
+          { name: "Geklickt", value, rateDecimals },
+        ]),
+      );
+    expect(rate(211)).toContain("2,1 % vom Schritt davor");
+    expect(rate(211, 2)).toContain("2,11 % vom Schritt davor");
+  });
+
+  it("gives an empty label no place, so what follows stands right after the rate", () => {
+    const steps = [
+      { name: "Gezeigt", value: 900, width: 1 },
+      { name: "Geklickt", value: 30, width: 0.4, rateChange: "der Gezeigten" },
+      { name: "An der Kasse", value: false as const, figure: "48 s" },
+      { name: "Bestellt", value: 12, rate: 0.4 },
+    ];
+    const markup = flow(steps, { rateLabels: { previous: "", first: "" } });
+    // The one left names its step: that is said where a rate would else be read as another's.
+    expect(count(markup, "funnel-river-step-rate-of")).toBe(1);
+    expect(words(markup)).toContain("3,3 % der Gezeigten");
+    expect(words(markup)).toContain("40 % von „Geklickt“");
+    expect(count(flow(steps), "funnel-river-step-rate-of")).toBe(2);
+  });
+
+  it("takes no step off the scale where all count the same thing", () => {
+    const stock = [
+      { name: "Im Lager", value: 1_284 },
+      { name: "Geprüft", value: 171 },
+      { name: "Repariert", value: 96 },
+      { name: "Verkauft", value: 22 },
+    ];
+    expect(count(flow(stock), "funnel-river-break")).toBe(1);
+    expect(count(flow(stock, { oneScale: true }), "funnel-river-break")).toBe(0);
+  });
+
   it("stays light: its markup is a fraction of what outlines of points would be", () => {
     expect(html().length).toBeLessThan(60_000);
   });

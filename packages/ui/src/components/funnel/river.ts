@@ -196,11 +196,14 @@ const shareOf = (share: number, bed: number) =>
  * counted streams beside it leave free. A share of the usual fills that share of its bed. Where
  * nobody knows the count, or there is none, no water runs: the stream ends above that step and
  * another one begins below it, each on its own line.
+ *
+ * `oneScale` takes no step off the scale, however large it is.
  */
 export function riverLines(
   doors: readonly RiverFlow[],
   joined: RiverFlow,
   beside: boolean,
+  oneScale = false,
 ): RiverLine[] {
   const counts = doors.map((door) => door.steps.map(countOf));
   const joinedCounts = joined.steps.map(countOf);
@@ -211,8 +214,8 @@ export function riverLines(
   );
   const anyJoins = joins.includes(true);
   const none: ReadonlySet<number> = new Set();
-  let open = doors.map((door) => openOf(door.steps));
-  let joinedOpen = anyJoins ? none : openOf(joined.steps);
+  let open = doors.map((door) => (oneScale ? none : openOf(door.steps)));
+  let joinedOpen = oneScale || anyJoins ? none : openOf(joined.steps);
 
   // --- which step stands on which line ------------------------------------------------------------
 

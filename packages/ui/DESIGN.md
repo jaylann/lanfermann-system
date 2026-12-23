@@ -1019,7 +1019,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - **Impressions are off the scale.** A first step more than five times everything after it, where
     the least step would else be a thread and the rest gains at least twice its width, is as wide as
     there is room, with two waves across it. What counts anything is never thinner than a thread; a
-    step of nought lets the river run dry.
+    step of nought lets the river run dry. Where every step counts the same thing (devices in stock,
+    checked, sold), how little is left of them all is the point: `oneScale` keeps the first step on
+    the scale, without a bed or a word about widths (#585).
   - **One tone per section, deeper towards the last step**, so the fewest are the strongest. No
     gradient and no mask. This is the one chart whose marks have an edge: 1px in the water's own hue,
     a shade darker, and a line of light under each tongue, all of it opaque. A section is one outline
@@ -1044,6 +1046,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     without the words only where another one is less and shows the bed: beside counts it would read
     as the largest of them, and where all are full nothing would say it. Such a river keeps to the
     light half of its tones: a full one in the deepest would be the loudest thing on the page.
+    A step may say its share in words of its own, which then always show, or none (`usual`): one that
+    nobody could judge is drawn whole and pale, and „100 % des Üblichen“ would be made up. Neutral
+    water at 0.07 has the bed's own tone. From which depth on the two are told apart is said at
+    `deep` and not held to in the code: a depth is one tone in all of a page's charts, and the river
+    must not draw another one than it was given (#585).
     Between two shares the rate's words show („↓ 39 % vom Schritt davor“) where they fit, since the
     water narrows there for another reason.
   - **A step that counts nobody** (`value: false`, with a `figure`: „48 s“) has neither water nor bed.
@@ -1051,7 +1058,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     below. Nothing stands in the gap: a thread or dots are where a thin stream means very few. A rate
     after it says what it is of („↓ 73 % von „Ausgesucht““, the name quoted, since it does not bend
     to the words before it), as it would else be read as one of the figure over it. So does a rate of
-    the first step where the first one listed counts nobody.
+    the first step where the first one listed counts nobody. A figure nobody knows (`unknown`) is the
+    same word in muted italics as a count's, and the river stays parted there: a dashed bed would say
+    that somebody was counted (#585).
   - **A step nobody knows** (`value: null`) is no 0: a word in muted italics in the count's place, the
     reason as its remark, and a bed without a fill whose edge is dashed, as a `HeatGrid`'s cell that
     was not counted. Two in a row are one bed. No share is taken of it, and a door that ends in one
@@ -1130,7 +1139,8 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 - **A 0 is a 0** in a `DatabaseView` and in a funnel's rates (`Funnel`, `FunnelDoors`, `FunnelRiver`):
   what would round to it is „< 0,01 %“. Only there so far; another chart or a sentence still writes
   „0 %“ for the same number (#534, #547). A funnel's rate has the decimals it needs: none from 10 %,
-  one from 1 %, two below („0,08 %“).
+  one from 1 %, two below („0,08 %“). A step's `rateDecimals` says how many instead, exactly, as a
+  `DatabaseView` number's `decimals` do, so a rate reads the same in the flow and in the table (#585).
 - **A percent is a share**: `formatPercent(0.38)` is „38 %“. A change carries its sign
   (`signDisplay: "exceptZero"`, „+12 %“), as a `StatChange` says it.
 - **Money has cents** where one amount is read (a price, a row of an invoice); a dashboard's

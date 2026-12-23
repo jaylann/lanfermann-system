@@ -115,7 +115,8 @@
  * The bed of a step whose width is no count (`river-water.tsx`), between its line and the next as a
  * section is (`riverBox`): in the text colour in either tone, so that it is no paler water. Where
  * nobody knows the count there is only its edge, a little clear of the water above and below. Beds
- * of one kind that follow each other are one.
+ * of one kind that follow each other are one. How pale water may be beside its 7 % is said at `deep`
+ * (`funnel-river.tsx`).
  */
 [data-slot="funnel-river-bed"] {
   --stays: 100%;
