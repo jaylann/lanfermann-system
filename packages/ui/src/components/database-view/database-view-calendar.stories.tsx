@@ -7,7 +7,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type CSSProperties, useState } from "react";
-import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import {
   Dialog,
@@ -706,6 +706,91 @@ export const ResizedWhileScrolling: Story = {
     await expect(after > before).toBe(true);
     await expect(at.seen()).toEqual(at.live());
     await expect(at.told()).not.toBe("");
+  },
+};
+
+/** A phone's week that the test opens, and the days it has told the page. */
+function OpenedNarrow() {
+  const [opened, setOpened] = useState(false);
+  const [told, setTold] = useState<string[]>([]);
+  return (
+    <div data-testid="box" data-told={told.join(" ")}>
+      <button type="button" onClick={() => setOpened(true)}>
+        Woche öffnen
+      </button>
+      {opened && (
+        <Boxed
+          width={358}
+          height={600}
+          span="week"
+          onDate={(day) => setTold((days) => [...days, day])}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A phone's week opens on its day and does not scroll there from its Monday. A scroll it starts
+ * itself is never told as the reader's: on a busy page the calendar may give it up while it is
+ * still to come, and it then adds its way to the place set since (#578).
+ */
+export const WeekPhoneOpens: Story = {
+  render: () => <OpenedNarrow />,
+  play: async ({ canvas, canvasElement, step }) => {
+    const told = () => canvas.getByTestId("box").dataset.told;
+    const scroller = () =>
+      canvasElement.querySelector<HTMLElement>('[data-slot="database-view-calendar-hours"]')!;
+    const inSight = () => {
+      const { left, right } = scroller().getBoundingClientRect();
+      return [...scroller().querySelectorAll<HTMLElement>("[data-calendar-column]")]
+        .filter((day) => {
+          const box = day.getBoundingClientRect();
+          return (box.left + box.right) / 2 > left && (box.left + box.right) / 2 < right;
+        })
+        .map((day) => day.dataset.calendarColumn);
+    };
+
+    await step("it stands on its day at once", async () => {
+      const scrollTo = spyOn(Element.prototype, "scrollTo");
+      await userEvent.click(canvas.getByRole("button", { name: "Woche öffnen" }));
+      await waitFor(() => expect(inSight()).toEqual([TODAY]));
+      await pause(700);
+      await expect(scrollTo).not.toHaveBeenCalled();
+      scrollTo.mockRestore();
+      await expect(inSight()).toEqual([TODAY]);
+      await expect(told()).toBe("");
+    });
+
+    await step("a scroll of its own that comes late is not the reader's", async () => {
+      const box = scroller();
+      // What a busy page sees of a smooth scroll: nothing, until the calendar sets the box on its
+      // place itself. The scroll was still on its way, and adds it to that place a frame later.
+      const late = spyOn(box, "scrollTo").mockImplementation(((to: ScrollToOptions) => {
+        const home = to.left ?? 0;
+        const way = home - box.scrollLeft;
+        const add = () => {
+          if (Math.abs(box.scrollLeft - home) > 1) requestAnimationFrame(add);
+          else box.scrollLeft += way;
+        };
+        requestAnimationFrame(add);
+      }) as typeof box.scrollTo);
+      await userEvent.click(canvas.getByRole("button", { name: "Zur nächsten Woche" }));
+      await pause(2200);
+      await expect(late).toHaveBeenCalledTimes(1);
+      late.mockRestore();
+      await expect(inSight()).toEqual(["2026-12-24"]);
+      await expect(told()).toBe("2026-12-24");
+    });
+
+    await step("the reader's own scroll is told", async () => {
+      const box = scroller();
+      const day = box.querySelector("[data-calendar-column]")!.getBoundingClientRect().width;
+      await fireEvent.wheel(box);
+      box.scrollBy({ left: day, behavior: "smooth" });
+      await waitFor(() => expect(told()).toBe("2026-12-24 2026-12-25"), { timeout: 3000 });
+      await expect(inSight()).toEqual(["2026-12-25"]);
+    });
   },
 };
 
