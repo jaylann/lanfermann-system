@@ -296,10 +296,14 @@ export type DatabaseNumberChange = {
   good?: "up" | "down" | "none";
   /**
    * What the change of a plain number is written in: `percent` (the default), or `points`, the
-   * difference itself with the decimals the number has („+15“, „−0,3“). For a score: from 60 to 75
-   * is „+25 %“, which a reader takes for 25 points. No unit stands beside it, assistive tech hears
-   * „+15 Punkte“, and an earlier 0 has a change too („+15“). Read only for a plain number: a share
-   * always changes in percentage points, an amount and a length of time in percent.
+   * difference itself with the decimals the number has („+15“, „−0,3“). `points` is for a score
+   * and nothing else: from 60 to 75 is „+25 %“, which a reader takes for 25 points. A count (views,
+   * open tasks) stays in percent, since assistive tech hears the unit, „+15 Punkte“, and five
+   * tasks fewer are not five points.
+   *
+   * No unit stands beside the change, so name it in `context`: „In Punkten, gegenüber der Prüfung
+   * davor“. An earlier 0 has a change too („+15“). Read only for a plain number: a share always
+   * changes in percentage points, an amount and a length of time in percent.
    */
   unit?: "percent" | "points";
   /**

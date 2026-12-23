@@ -199,7 +199,10 @@ export function formatValueChange(
   });
 }
 
-/** Whether a difference is written as a single one: „+1“, but not „+1,0“ and not „+1,2“. */
+/**
+ * Whether a difference is written as a single one: „+1“, but not „+1,0“ and not „+1,2“. It goes by
+ * the text, since only that is rounded as the reader sees it (1.0005 is „1,001“).
+ */
 function isSingle(amount: number, locale: string, { least, most }: PointDecimals): boolean {
   const written = formatNumber(Math.abs(amount), {
     locale,

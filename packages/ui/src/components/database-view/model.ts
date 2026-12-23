@@ -444,12 +444,14 @@ function collator(locale: string): Intl.Collator {
 export type DatabaseValueChange = {
   /** Which way it went; `flat` where the amount rounds to nothing. */
   trend: "up" | "down" | "flat";
-  /**
-   * By how much: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), a difference in
-   * percentage points (`points`: -1.2 is „−1,2 Pkt.“), or the difference of the two numbers
-   * themselves (`difference`: 15 is „+15“, where the property's change is in points).
-   */
+  /** By how much, in what `kind` says. */
   amount: number;
+  /**
+   * What the amount is: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), a
+   * difference in percentage points (`points`, for a share: -1.2 is „−1,2 Pkt.“), or the
+   * difference of the two numbers themselves (`difference`: 15 is „+15“). The last comes only
+   * from a property whose `change.unit` is `points`.
+   */
   kind: "relative" | "points" | "difference";
   /** Whether that is good news, by the property's `good`. */
   tone: "positive" | "negative" | "neutral";

@@ -420,11 +420,11 @@ export const DecimalsEverywhere: Story = {
   },
 };
 
-const CHECK = "Gegenüber der Prüfung davor";
+const CHECK = "In Punkten, gegenüber der Prüfung davor";
 
 /**
  * A made-up editor's texts with what their check gave: a score out of a hundred and a mark out of
- * ten change in points, the open remarks too (fewer are better), the readers in percent.
+ * ten change in points, the penalty points too (fewer are better), the readers in percent.
  */
 const TEXTS = {
   properties: [
@@ -459,11 +459,11 @@ const TEXTS = {
       change: { from: "noteDavor", unit: "points", context: CHECK },
     },
     {
-      id: "offen",
-      label: "Offene Hinweise",
+      id: "fehler",
+      label: "Fehlerpunkte",
       type: "number",
       readOnly: true,
-      change: { from: "offenDavor", unit: "points", good: "down", context: CHECK },
+      change: { from: "fehlerDavor", unit: "points", good: "down", context: CHECK },
     },
     {
       id: "leser",
@@ -481,7 +481,7 @@ const TEXTS = {
       ["Besuch beim Uhrmacher", "bericht", [82, 81], [8.1, 7.1], [0, 1], [2140, 1720]],
       ["Kurz notiert", "bericht", [null, null], [5, null], [1, null], [310, null]],
     ] as const
-  ).map(([title, art, wert, note, offen, leser], at) => ({
+  ).map(([title, art, wert, note, fehler, leser], at) => ({
     id: `text${at}`,
     title,
     values: {
@@ -490,8 +490,8 @@ const TEXTS = {
       wertDavor: wert[1],
       note: note[0],
       noteDavor: note[1],
-      offen: offen[0],
-      offenDavor: offen[1],
+      fehler: fehler[0],
+      fehlerDavor: fehler[1],
       leser: leser[0],
       leserDavor: leser[1],
     },
@@ -500,7 +500,10 @@ const TEXTS = {
     { id: "tabelle", label: "Texte", type: "table" },
     { id: "liste", label: "Liste", type: "list" },
     { id: "board", label: "Nach Art", type: "board", groupBy: "art" },
-  ].map((view) => ({ ...view, shown: ["wert", "note", "offen", "leser"] })) as DatabaseViewConfig[],
+  ].map((view) => ({
+    ...view,
+    shown: ["wert", "note", "fehler", "leser"],
+  })) as DatabaseViewConfig[],
 };
 
 /**
