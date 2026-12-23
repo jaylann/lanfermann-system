@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  type FocusEvent,
   type KeyboardEvent,
   memo,
   type MouseEvent,
@@ -15,6 +16,7 @@ import {
 } from "react";
 
 import { sayParts } from "@/internal/chart/details";
+import { pointFrame, weekHeads, wholeFrame } from "@/internal/chart/frame";
 import {
   type ChartGroup,
   ChartGroupContext,
@@ -41,6 +43,7 @@ import { hasFlag, placeMarkers, spokenOf } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
+import type { ChartStretch } from "@/internal/chart/stretches";
 import {
   chartClock,
   crossesYear,
@@ -49,12 +52,13 @@ import {
   timeTicks,
 } from "@/internal/chart/time";
 import { useSaid } from "@/internal/chart/use-details";
+import type { UsualBetter, UsualColors } from "@/internal/chart/usual";
 import { useLive } from "@/internal/presence";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { DateRoom } from "./group-head";
+import { DateRoom, laneDay } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import {
   FLAG_STRIP,
@@ -65,9 +69,12 @@ import {
   notesByDay,
   sameMark,
 } from "./marker-layer";
+import { StretchList } from "./stretch-list";
 import { TimeLabels } from "./time-labels";
 import type { TimeSeriesChartMarker } from "./time-series-chart";
 import { useKeptMark } from "./use-kept-mark";
+import { stretchUnder, useStretches } from "./use-stretches";
+import { UsualKey } from "./usual-lines";
 
 /** A moment the pointer, a finger or the keys are on in a group of charts (`onActiveChange`). */
 export type TimeSeriesChartGroupActive = {
@@ -78,6 +85,13 @@ export type TimeSeriesChartGroupActive = {
   /** The markers on it: the caller's own objects, in the caller's order, spans without a flag last. */
   markers: readonly TimeSeriesChartMarker[];
 };
+
+/**
+ * A stretch of time in which something was unusual (`stretches`): its first and its last day, what
+ * happened then, the symbol of its kind, and a link to more. Without a `label` the list says
+ * „Nichts vermerkt“.
+ */
+export type TimeSeriesChartStretch = ChartStretch;
 
 export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   /** What the charts show together, in a few words: the accessible name and the table's caption. */
@@ -90,6 +104,36 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   markers?: readonly TimeSeriesChartMarker[];
   /** Told which linked marker a click or Enter chose, as a chart's own `onMarkerClick` is. */
   onMarkerClick?: (marker: TimeSeriesChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
+  /**
+   * When something was unusual, for charts whose series are held against their usual level (`usual`,
+   * `unusual`): each gets a chip and a bracket over the first plot and a row in a list under the
+   * charts, which says its days, which charts moved and by how much, and what happened. Pointing at
+   * one reads it in every chart at once, pressing it keeps it. They do not overlap, and the caller
+   * says which there are. A plot has the chips it has room for, the list has them all. At rest the column says each chart's sum over the whole time and its share
+   * of the `total`, so the values have to be amounts that add up (orders, visits), not rates. An
+   * empty list is a quiet time: the same picture without a chip. Not beside `markers`: what happened
+   * is named by its stretch, and the marks are not drawn.
+   */
+  stretches?: readonly TimeSeriesChartStretch[];
+  /**
+   * The stretch that is pressed, by its place in `stretches`, or `null` for none, where the page keeps
+   * it (what stands beside the charts is about the same days). It changes with `onStretchChange` then.
+   */
+  stretch?: number | null;
+  /** The stretch that is pressed at first, where the group keeps it. */
+  defaultStretch?: number;
+  /** Told when a stretch is pressed, by its place in `stretches`, and `null` when it is let go. */
+  onStretchChange?: (stretch: number | null) => void;
+  /**
+   * Told which stretch's link was clicked in the list, for an app that opens it in place. The browser
+   * follows the link unless the handler calls `event.preventDefault()`; a click that asks for a new
+   * tab or window is the browser's and is not told.
+   */
+  onStretchClick?: (stretch: TimeSeriesChartStretch, event: MouseEvent<HTMLAnchorElement>) => void;
+  /** The two colours of what is beyond the usual, in every chart that does not name its own. */
+  colors?: UsualColors;
+  /** Which side of the usual is good news, in every chart that does not say so itself. */
+  better?: UsualBetter;
   /** Told when the moment under the pointer or the keyboard changes, and `null` when it leaves. */
   onActiveChange?: (active: TimeSeriesChartGroupActive | null) => void;
   /**
@@ -101,9 +145,15 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   interval?: TimeInterval;
   /** The language its dates and its charts are written in; the provider's when left out. */
   locale?: string;
-  /** The height of each chart's plot in px, unless the chart names its own. */
+  /**
+   * The height of each chart's plot in px, unless the chart names its own: 80, or 64 with
+   * `stretches`. The `total` among them stands 1.625 times as high.
+   */
   height?: number;
 };
+
+/** Every month where there is room: the days of a stretch are looked up by them. */
+const MONTHS: [number, number, number] = [12, 5, 3];
 
 /** What the sheet says of a day; one that has gone keeps its words and its place while it fades. */
 type Sheet = {
@@ -148,6 +198,9 @@ SheetWords.displayName = "SheetWords";
 
 const NO_TIMES: readonly number[] = [];
 const NO_CLOCK = chartClock([]);
+
+/** As wide as a day with its month in letters gets: „30. Sept.“. */
+const LONG_DAY = Date.UTC(2026, 8, 30, 12);
 
 /** How long before the last moment one may stand at rest because more charts have a value there. */
 const LOOK_BACK = 7 * 86_400_000;
@@ -211,19 +264,37 @@ function dayAtRest(charts: readonly ChartReading[], times: readonly number[]): n
  * two are taller than the plot. The colour says nothing between charts, so leave it alone, unless a
  * series wears one elsewhere.
  *
+ * The ways something came in, each against its usual level, are such a group with `stretches`: which
+ * of them was unusual, when, and what happened then.
+ *
+ * ```tsx
+ * <TimeSeriesChartGroup label="Bestellungen nach Weg" stretches={stretches}>
+ *   <TimeSeriesChart total label="Alle Bestellungen" data={all} x="woche" series={orders} />
+ *   <TimeSeriesChart label="Suche" data={search} x="woche" series={orders} />
+ * </TimeSeriesChartGroup>
+ * ```
+ *
  * Keyboard: the group is one stop. The arrows walk the moments of all charts, Home and End jump,
- * Enter follows the link of a moment's only linked marker, Escape leaves. One hidden table holds
- * every value.
+ * Enter follows the link of a moment's only linked marker, or keeps the stretch the moment is in,
+ * Escape leaves. The keys and links of the list of stretches are stops of their own. One hidden table
+ * holds every value.
  */
 export function TimeSeriesChartGroup({
   label,
-  markers,
+  markers: markersProp,
   onMarkerClick,
+  stretches,
+  stretch,
+  defaultStretch,
+  onStretchChange,
+  onStretchClick,
+  colors,
+  better,
   onActiveChange,
   timeZone,
   interval,
   locale,
-  height = 80,
+  height = stretches ? 64 : 80,
   className,
   children,
   ...props
@@ -232,6 +303,9 @@ export function TimeSeriesChartGroup({
   const words = messages.charts;
   const language = locale ?? tag;
   const live = useLive();
+  // A stretch names what happened itself.
+  const markers = stretches ? undefined : markersProp;
+  const whole = stretches !== undefined;
 
   // --- its charts -----------------------------------------------------------------------------
 
@@ -277,19 +351,20 @@ export function TimeSeriesChartGroup({
 
   const named = timeZone ?? joined.find((chart) => chart.timeZone)?.timeZone;
   const zone = useZone(named);
-  const time = useMemo(
-    (): GroupTime | undefined =>
-      joined.length === 0
-        ? undefined
-        : {
-            ...shareTime(
-              joined.map((chart) => chart.moments),
-              { interval, zone },
-            ),
-            moments: new Map(joined.map((chart) => [chart.id, chart.moments])),
-          },
-    [joined, interval, zone],
-  );
+  const time = useMemo((): GroupTime | undefined => {
+    if (joined.length === 0) return undefined;
+    const shared = shareTime(
+      joined.map((chart) => chart.moments),
+      { interval, zone },
+    );
+    const { times, clock } = shared;
+    return {
+      ...shared,
+      // With stretches a point stands in the middle of the week it stands for, else on its first day.
+      ...(whole ? wholeFrame(times, clock) : pointFrame(times)),
+      moments: new Map(joined.map((chart) => [chart.id, chart.moments])),
+    };
+  }, [joined, interval, zone, whole]);
   const times = time?.times ?? NO_TIMES;
   const clock = time?.clock ?? NO_CLOCK;
   const charts = useMemo(
@@ -303,11 +378,16 @@ export function TimeSeriesChartGroup({
 
   const start = times[0] ?? 0;
   const end = times.at(-1) ?? 0;
-  const xs = useMemo(
-    () => times.map((at) => (end > start ? (at - start) / (end - start) : 0.5)),
-    [times, start, end],
+  const xs = time?.xs ?? NO_TIMES;
+  const [left, right] = [time?.start ?? 0, time?.end ?? 0];
+  const ticks = useMemo(
+    // Whole weeks end where the next one begins, which has no point and so no name.
+    () =>
+      whole
+        ? timeTicks(left, right - 1, { ...clock, counts: MONTHS })
+        : timeTicks(left, right, clock),
+    [left, right, clock, whole],
   );
-  const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
   const withMarkers = (markers ?? []).length > 0;
   const flagged = (markers ?? []).some(hasFlag);
   const places = useMemo(
@@ -327,8 +407,13 @@ export function TimeSeriesChartGroup({
         pointLabel(at, clock.interval, { locale: language, withYear, zone: clock.zone }),
       );
     const dated = written(true);
+    if (whole && clock.interval === "week")
+      return {
+        dated,
+        moments: weekHeads(times, clock, { locale: language, weekFrom: words.weekFrom }),
+      };
     return { dated, moments: crossesYear(start, end, clock.zone) ? dated : written(false) };
-  }, [times, clock, language, start, end]);
+  }, [times, clock, language, start, end, whole, words]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -340,6 +425,20 @@ export function TimeSeriesChartGroup({
     return index === undefined ? null : { ...scrub, index };
   }, [scrub, time]);
   const activeIndex = active?.shown ? active.index : null;
+  const stretched = useStretches({
+    stretches,
+    stretch,
+    defaultStretch,
+    onStretchChange,
+    time,
+    charts,
+    reading: activeIndex,
+    readingX: active?.x,
+    zone,
+    locale: language,
+    until: words.until,
+  });
+  const { context: lanes, listed } = stretched;
   const gone = scrub?.shown === true && active === null;
   useEffect(() => {
     if (!gone) return;
@@ -355,6 +454,8 @@ export function TimeSeriesChartGroup({
   );
 
   const head = useRef<HTMLSpanElement>(null);
+  // Narrow, a group with stretches has its head under the first chart.
+  const foot = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [place, setPlace] = useState<ReadoutPlot & { headless: boolean; date: Edges }>();
@@ -365,9 +466,10 @@ export function TimeSeriesChartGroup({
     const read = readoutPlot(plot.current, cut);
     const box = plot.current.getBoundingClientRect();
     const zoom = read.width > 0 ? box.width / read.width : 1;
-    const line = head.current.getBoundingClientRect();
+    const shown = head.current.getClientRects().length > 0 ? head.current : foot.current!;
+    const line = shown.getBoundingClientRect();
     // The room it keeps for its widest date, so that no day differs from the next.
-    const { left, right } = head.current.lastElementChild!.getBoundingClientRect();
+    const { left, right } = shown.lastElementChild!.getBoundingClientRect();
     // The date stands 4px inside its line.
     const top = line.top + 4 * zoom;
     const next = {
@@ -392,7 +494,7 @@ export function TimeSeriesChartGroup({
 
   const show = (
     index: number,
-    how: { touch?: boolean; keyboard?: boolean; mark?: readonly number[] } = {},
+    how: Partial<Pick<Scrub, "touch" | "keyboard" | "mark" | "x">> = {},
   ) => {
     const marked = places.at(index);
     if (activeIndex !== index)
@@ -409,15 +511,22 @@ export function TimeSeriesChartGroup({
       touch: how.touch ?? false,
       keyboard: how.keyboard ?? false,
       mark: how.mark,
+      x: how.x,
       time: time!,
     }));
     if (!how.keyboard) return;
+    // A mouse that rests on a chip has no say while the keys read another moment.
+    stretched.leave();
     const values = rowsOf(charts, index).map(
-      (row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`,
+      (row) =>
+        `${row.label}${row.quiet ? ":" : ""} ${row.value}${row.beyond && row.usual ? ` (${row.usual})` : ""}`,
     );
+    const inIt = stretched.at(index);
+    const read = listed.find((stretch) => stretch.index === inIt);
     setSaid(
       sayParts([
         `${moments[index]}: ${values.join(", ")}`,
+        read && `${read.days}: ${read.own.label ?? words.nothingNoted}`,
         marked.length > 0 ? `${words.markers}: ${marked.map(spokenOf).join(", ")}` : undefined,
       ]),
     );
@@ -430,11 +539,12 @@ export function TimeSeriesChartGroup({
   // The day under the pointer, or null beside the plots: over an axis or the column. A finger that
   // went down on the plots keeps its day at either end. On a mark it is the nearest of its days.
   const placeAt = (
-    event: PointerEvent<HTMLElement>,
-  ): { index: number; mark?: readonly number[] } | null => {
+    event: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>,
+  ): { index: number; x: number; mark?: readonly number[] } | null => {
     const box = plot.current?.getBoundingClientRect();
     if (!box || box.width === 0 || times.length === 0) return null;
     const at = (event.clientX - box.left) / box.width;
+    const x = Math.min(1, Math.max(0, at));
     const mark = markAt(event)?.filter((index) => xs[index] !== undefined);
     if (mark && mark.length > 0)
       return {
@@ -445,39 +555,72 @@ export function TimeSeriesChartGroup({
               at,
             )
           ]!,
+        x,
         mark,
       };
-    return (at < 0 || at > 1) && event.pointerId !== finger.current
+    return (at < 0 || at > 1) && !("pointerId" in event && event.pointerId === finger.current)
       ? null
-      : { index: nearest(xs, at) };
+      : { index: nearest(xs, at), x };
   };
   const finger = useRef<number | null>(null);
   const keptMark = useKeptMark(active, finger, grid, hide);
+  // Over what stands between the plots and is no plot: the list, its keys, a sheet it opened.
+  const beside = ({ target, currentTarget }: { target: EventTarget; currentTarget: HTMLElement }) =>
+    !(target instanceof Element) ||
+    !currentTarget.contains(target) ||
+    target.closest('[data-slot="time-series-chart-stretches"]') !== null;
+  /** Whether what is pointed at is a stretch, or nothing of the plots, and so no moment. */
+  const noMoment = (event: PointerEvent<HTMLDivElement>) =>
+    lanes !== undefined && (stretched.point(event) || beside(event));
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" || finger.current !== null) return;
+    if (noMoment(event)) return;
     const at = placeAt(event);
     if (at === null) return;
     finger.current = event.pointerId;
     keptMark.press();
-    show(at.index, { touch: true, mark: at.mark });
+    show(at.index, { touch: true, mark: at.mark, x: at.x });
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
+    if (noMoment(event)) return hide();
     const at = placeAt(event);
     if (at === null) return hide();
-    if (at.index !== activeIndex || !sameMark(active?.mark, at.mark))
-      show(at.index, { touch: event.pointerType !== "mouse", mark: at.mark });
+    if (
+      at.index !== activeIndex ||
+      !sameMark(active?.mark, at.mark) ||
+      stretched.at(at.index, at.x) !== stretched.at(at.index, active?.x)
+    )
+      show(at.index, { touch: event.pointerType !== "mouse", mark: at.mark, x: at.x });
   };
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") {
-      if (event.type === "pointerleave") hide();
+      if (event.type !== "pointerleave") return;
+      stretched.leave();
+      hide();
       return;
     }
     if (event.pointerId !== finger.current) return;
     finger.current = null;
     if (!keptMark.stays(event)) hide();
   };
+  // A press on a chip or its bracket, or on the plots over the days of a stretch, keeps it.
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!lanes || beside(event)) return;
+    const target = event.target as Element;
+    // What stands in a chart without data (`empty`) keeps its own press.
+    if (target.closest("button, a, input, textarea, select, [role='button']")) return;
+    const at = target.closest('[data-slot="time-series-chart-plot"]') ? placeAt(event) : null;
+    const pressed = stretchUnder(event) ?? stretched.at(at?.index, at?.x);
+    if (pressed !== undefined) stretched.press(pressed);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && activeIndex === null && stretched.pressed !== null) {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      stretched.press(stretched.pressed);
+      return;
+    }
     // Not from inside a chart: what stands in one without data (`empty`) has keys of its own.
     if (times.length === 0 || event.target !== event.currentTarget) return;
     const last = times.length - 1;
@@ -495,7 +638,10 @@ export function TimeSeriesChartGroup({
       event.preventDefault();
       hide();
     } else if (event.key === "Enter" && activeIndex !== null) {
-      if (followOnlyLink(places.at(activeIndex), table.current, event)) event.preventDefault();
+      const inIt = stretched.at(activeIndex);
+      if (inIt !== undefined) stretched.press(inIt);
+      if (inIt !== undefined || followOnlyLink(places.at(activeIndex), table.current, event))
+        event.preventDefault();
     }
   };
 
@@ -545,7 +691,39 @@ export function TimeSeriesChartGroup({
 
   // --- drawing --------------------------------------------------------------------------------
 
-  const day = activeIndex ?? dayAtRest(charts, times);
+  // With stretches the column says the whole time at rest, or the stretch that is read, whose days
+  // its chip and its row say.
+  const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
+  const since = charts.flatMap(({ usualFrom }) => (usualFrom === null ? [] : [usualFrom]));
+  const usualFrom = since.length > 0 ? Math.min(...since) : null;
+  const dayOf = (at: number) =>
+    pointLabel(at, "week", { locale: language, withYear: stretched.long, zone: clock.zone });
+  // The key names the one grey there is: the level under what stood out, else the lines themselves.
+  const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
+  const usualText =
+    usualFrom === null
+      ? undefined
+      : levelWords(usualFrom > 0 ? dayOf(times[usualFrom]!) : undefined);
+  // The moment being read, or the key at rest, in one place: the head of the column.
+  const headWords = (
+    <>
+      <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
+      {whole && (
+        <>
+          <UsualKey
+            text={usualText}
+            className={cn("col-start-1 row-start-1", day !== undefined && "invisible")}
+          />
+          {/* Room for it before the charts have told since when it is known. */}
+          <UsualKey
+            text={(stretches.length > 0 ? words.usualLevel : words.allAsUsual)(dayOf(LONG_DAY))}
+            className="invisible col-start-1 row-start-1 h-0"
+          />
+        </>
+      )}
+      <DateRoom labels={moments} />
+    </>
+  );
   const first = joined[0]?.id;
   const context = useMemo(
     (): ChartGroup => ({
@@ -553,6 +731,9 @@ export function TimeSeriesChartGroup({
       height,
       timeZone: named,
       locale,
+      colors,
+      better,
+      stretches: lanes,
       time,
       active,
       day,
@@ -568,6 +749,9 @@ export function TimeSeriesChartGroup({
       height,
       named,
       locale,
+      colors,
+      better,
+      lanes,
       time,
       active,
       day,
@@ -592,6 +776,8 @@ export function TimeSeriesChartGroup({
         data-slot="time-series-chart-group-plot"
         data-live={live || undefined}
         data-flagged={flagged || undefined}
+        data-lanes={whole || undefined}
+        data-stretched={listed.length > 0 || undefined}
         data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
         role="group"
         aria-roledescription={words.chart}
@@ -603,8 +789,16 @@ export function TimeSeriesChartGroup({
         onPointerCancel={onPointerEnd}
         onPointerLeave={onPointerEnd}
         onKeyDown={onKeyDown}
-        onBlur={hide}
-        className="chart-group relative grid touch-pan-y gap-x-3 rounded-xs select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        onClick={onClick}
+        onFocus={lanes && ((event: FocusEvent) => stretched.focus(event))}
+        onBlur={() => {
+          stretched.leave();
+          hide();
+        }}
+        className={cn(
+          "chart-group relative grid touch-pan-y gap-x-3 rounded-xs select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+          stretched.at(activeIndex) !== undefined && "cursor-pointer",
+        )}
       >
         <span
           ref={head}
@@ -614,22 +808,60 @@ export function TimeSeriesChartGroup({
             "col-span-full grid h-5 items-center justify-end justify-items-end text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:justify-start @2xl/group:justify-items-start @2xl/group:pl-3",
             // On one line with the marks beside it.
             flagged && "@2xl/group:h-7.5 @2xl/group:items-end @2xl/group:pb-1.5",
+            // As high as the chips over the plot, on one line with their words.
+            listed.length > 0 && "@2xl/group:h-9.5 @2xl/group:items-start @2xl/group:pt-0.5",
+            // Narrow, it would be an empty line at rest: the key's place under the first chart is it.
+            whole && cn(laneDay, "@max-2xl/group:hidden"),
           )}
         >
-          <span className="col-start-1 row-start-1">{day !== undefined && moments[day]}</span>
-          <DateRoom labels={moments} />
+          {headWords}
         </span>
 
         <ChartGroupContext value={context}>{children}</ChartGroupContext>
 
+        {listed.length > 0 && (
+          // Narrow, the list follows the first chart, whose chips it explains, with dates of its own.
+          <TimeLabels
+            ticks={ticks}
+            start={left}
+            end={right}
+            locale={language}
+            clock={clock}
+            className="chart-group-dates mt-2"
+          />
+        )}
         <TimeLabels
           ticks={ticks}
-          start={start}
-          end={end}
+          start={left}
+          end={right}
           locale={language}
           clock={clock}
-          className="mt-2"
+          className={cn(whole && "chart-group-foot", "mt-2")}
         />
+        {whole && (
+          <div
+            ref={foot}
+            aria-hidden
+            className={cn(
+              "chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start whitespace-nowrap text-fg-muted @2xl/group:hidden",
+              laneDay,
+            )}
+          >
+            {headWords}
+          </div>
+        )}
+        {listed.length > 0 && (
+          <StretchList
+            stretches={listed}
+            lit={lanes?.lit?.index ?? null}
+            pressed={stretched.pressed}
+            bare={joined.length === 1}
+            long={stretched.long}
+            onPress={stretched.press}
+            onStretchClick={onStretchClick}
+            className="chart-group-list col-span-full -mb-2"
+          />
+        )}
 
         {/* The column of the plots: where the pointer is read from, and what the sheet stands over. */}
         <div

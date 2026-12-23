@@ -1144,6 +1144,7 @@ export {
   TimeSeriesChartGroup,
   type TimeSeriesChartGroupActive,
   type TimeSeriesChartGroupProps,
+  type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
 export {
   Timeline,

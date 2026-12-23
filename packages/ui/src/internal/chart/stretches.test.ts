@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  beyondAt,
+  beyondUsual,
+  daysText,
+  type HeldPoint,
+  placeStretches,
+  stretchAt,
+  unusualRuns,
+} from "./stretches";
+import { chartClock } from "./time";
+
+const DAY = 86_400_000;
+const MONDAY = Date.UTC(2026, 1, 2);
+const clock = chartClock([], { interval: "week", zone: "UTC" });
+const weeks = Array.from({ length: 10 }, (_, week) => MONDAY + week * 7 * DAY);
+
+const held = (value: number | null, usual: number | null, unusual = false): HeldPoint => ({
+  value,
+  usual,
+  unusual,
+});
+
+describe("where the stretches stand", () => {
+  it("is on the weeks their days are in, from left to right, by their place in the list", () => {
+    const placed = placeStretches(
+      [
+        { from: "2026-03-04", to: "2026-03-19" },
+        { from: "2026-02-10", to: "2026-02-12" },
+        { from: "2027-02-10", to: "2027-02-12" },
+      ],
+      weeks,
+      clock,
+    );
+    expect(placed).toMatchObject([
+      { index: 1, from: 1, to: 1, start: expect.closeTo(0.1) as number },
+      { index: 0, from: 4, to: 6, end: expect.closeTo(0.7) as number },
+    ]);
+  });
+
+  it("is the same whichever of its days is named first, and nowhere for what is no day", () => {
+    const [there] = placeStretches([{ from: "2026-03-04", to: "2026-03-19" }], weeks, clock);
+    const [back] = placeStretches([{ from: "2026-03-19", to: "2026-03-04" }], weeks, clock);
+    expect(back).toEqual(there);
+    expect(placeStretches([{ from: "bald", to: "2026-03-04" }], weeks, clock)).toEqual([]);
+    expect(placeStretches([{ from: "2026-03-04", to: "2026-03-19" }], [], clock)).toEqual([]);
+  });
+
+  it("covers its own days, and no point, where none stands for them", () => {
+    const gap = weeks.filter((_, index) => index < 4 || index > 6);
+    const [stretch] = placeStretches([{ from: "2026-03-04", to: "2026-03-10" }], gap, clock);
+    expect(stretch).toMatchObject({ from: 4, to: 3 });
+    expect(stretch!.start).toBeCloseTo(30 / 70);
+    expect(stretch!.end).toBeCloseTo(37 / 70);
+  });
+
+  it("holds the last day whole where the points are hours", () => {
+    const hours = Array.from({ length: 72 }, (_, hour) => MONDAY + (hour * DAY) / 24);
+    const hourly = chartClock(hours, { zone: "UTC" });
+    expect(hourly.interval).toBe("hour");
+    expect(placeStretches([{ from: "2026-02-02", to: "2026-02-03" }], hours, hourly)).toMatchObject(
+      [{ from: 0, to: 47, start: 0, end: expect.closeTo(2 / 3) as number }],
+    );
+  });
+
+  it("parts a week that two of them share on the day the second one begins", () => {
+    // The Thursday and the Friday of the same week.
+    const [one, other] = placeStretches(
+      [
+        { from: "2026-02-20", to: "2026-03-04" },
+        { from: "2026-02-10", to: "2026-02-19" },
+      ],
+      weeks,
+      clock,
+    );
+    expect([one!.to, other!.from]).toEqual([2, 2]);
+    expect(one!.end).toBeCloseTo(18 / 70);
+    expect(other!.start).toBe(one!.end);
+  });
+});
+
+describe("the stretch a point lies in", () => {
+  // The first ends on the Wednesday the second one's week begins with, which goes on for two more.
+  const placed = placeStretches(
+    [
+      { from: "2026-02-09", to: "2026-02-11" },
+      { from: "2026-02-12", to: "2026-02-24" },
+    ],
+    weeks,
+    clock,
+  );
+
+  it("is the one under the pointer where two share it", () => {
+    expect(stretchAt(placed, 1, 0.11)?.index).toBe(0);
+    expect(stretchAt(placed, 1, 0.19)?.index).toBe(1);
+    expect(stretchAt(placed, 2, 0.11)?.index).toBe(1);
+    expect(stretchAt(placed, 5, 0.55)).toBeUndefined();
+  });
+
+  it("is for the keyboard the one that has no other point to be reached at", () => {
+    expect(stretchAt(placed, 1)?.index).toBe(0);
+    expect(stretchAt(placed, 2)?.index).toBe(1);
+  });
+});
+
+describe("what is beyond the usual", () => {
+  const points = [
+    held(10, null, true),
+    held(12, 10),
+    held(20, 10, true),
+    held(18, 11, true),
+    held(5, 11, true),
+    held(null, 11, true),
+    held(4, 11, true),
+    held(11, 11, true),
+  ];
+
+  it("runs as long as it stays on one side, and needs a value, a usual and the caller's word", () => {
+    expect(unusualRuns(points)).toEqual([
+      { from: 2, to: 3, direction: "more" },
+      { from: 4, to: 4, direction: "less" },
+      { from: 6, to: 6, direction: "less" },
+    ]);
+  });
+
+  it("adds up over a stretch, and only what the caller calls unusual", () => {
+    expect(beyondUsual(points, 1, 3)).toEqual({ sum: 17 });
+    expect(beyondUsual(points, 2, 4)).toEqual({ sum: 11 });
+  });
+
+  it("is nothing where a point the caller calls unusual is as usual, or nobody knows", () => {
+    expect([0, 1, 2, 4, 5, 7].map((index) => beyondAt(points[index]))).toEqual([
+      ...[0, 0, 10, -6, 0, 0],
+    ]);
+    expect(beyondAt(undefined)).toBe(0);
+  });
+
+  it("tells nothing unusual from nobody knows", () => {
+    expect(beyondUsual(points, 1, 1)).toBeNull();
+    expect(beyondUsual(points, 0, 0)).toBeUndefined();
+    expect(beyondUsual(points, 5, 5)).toBeUndefined();
+  });
+});
+
+describe("the days of a stretch in words", () => {
+  const at = (month: number, date: number, year = 2026) => Date.UTC(year, month - 1, date);
+  const german = { locale: "de-DE", zone: "UTC", until: "bis" };
+  const english = { locale: "en-GB", zone: "UTC", until: "to" };
+
+  it("say a shared month once", () => {
+    expect(daysText(at(3, 4), at(3, 19), german)).toBe("4. bis 19. März");
+    expect(daysText(at(3, 4), at(3, 19), english)).toBe("4 to 19 Mar");
+    expect(daysText(at(3, 4), at(3, 19), { ...english, locale: "en-US" })).toBe("Mar 4 to 19");
+  });
+
+  it("say both months, and the year where the caller asks for it", () => {
+    expect(daysText(at(12, 15, 2025), at(1, 3), german)).toBe("15. Dez. bis 3. Jan.");
+    expect(daysText(at(12, 15, 2025), at(1, 3), { ...german, withYear: true })).toBe(
+      "15. Dez. 2025 bis 3. Jan. 2026",
+    );
+  });
+
+  it("say one day by itself", () => {
+    expect(daysText(at(3, 4), at(3, 4), german)).toBe("4. März");
+  });
+});

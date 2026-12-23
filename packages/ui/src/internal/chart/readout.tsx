@@ -37,6 +37,10 @@ export type ReadoutRow = {
    * the name, in the plain weight, so no reader takes them for a measurement.
    */
   quiet?: boolean;
+  /** What is usual there, in words („üblich 148“), for what is written out: a table, the keys. */
+  usual?: string;
+  /** The value lies beyond what chance explains. */
+  beyond?: boolean;
   /**
    * The figure is masked: glyphs are drawn in its place, with this unit beside them, and `value`
    * holds the words assistive tech hears instead („Ausgeblendet“), never the figure.

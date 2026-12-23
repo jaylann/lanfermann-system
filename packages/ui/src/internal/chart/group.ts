@@ -2,11 +2,14 @@
 
 import { createContext, type MouseEvent, useContext } from "react";
 
+import type { Frame } from "./frame";
 import type { MarkLayout } from "./mark-layout";
 import type { ChartMarker, MarkerPlaces } from "./markers";
 import type { ReadoutRow } from "./readout";
 import type { SharedTime } from "./shared-time";
+import type { ChartStretch } from "./stretches";
 import type { TimeValue } from "./time";
+import type { UsualBetter, UsualColors } from "./usual";
 
 /** A point being read: which one, whether it still is, and how it was reached. */
 export type Scrub = {
@@ -15,6 +18,8 @@ export type Scrub = {
   entry: number;
   touch: boolean;
   keyboard: boolean;
+  /** Where the pointer is across the plot, as a share; undefined for the keyboard. */
+  x?: number;
   /** The days of the mark the pointer is on, over the plot: all of them are read together. */
   mark?: readonly number[];
 };
@@ -24,10 +29,11 @@ export const pointerFade =
   "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
 
 /** The moments of all charts of a group, on one clock: each is a stop of the pointer. */
-export type GroupTime = SharedTime & {
-  /** Each chart's moments as they were read, by its id. */
-  moments: ReadonlyMap<string, readonly TimeValue[]>;
-};
+export type GroupTime = SharedTime &
+  Frame & {
+    /** Each chart's moments as they were read, by its id. */
+    moments: ReadonlyMap<string, readonly TimeValue[]>;
+  };
 
 /** What a chart brings to its group: its plot, its moments and the zone it names for them. */
 export type GroupMember = {
@@ -39,6 +45,43 @@ export type GroupMember = {
 
 /** A marker with its place in the caller's list as its key, and the caller's own object. */
 export type KeyedMarker = ChartMarker & { key: number; own: ChartMarker };
+
+/** What a chart has beyond its usual level in a stretch: with its sign, or as glyphs. */
+export type Beyond = {
+  amount: number;
+  text: string;
+  /** What is left of it where its digits are hidden: its sign. */
+  sign: string;
+  /** Its colour, a class. */
+  tone: string;
+  masked: { before: string; after: string } | undefined;
+};
+
+/** A stretch of the group's in its place among the moments. */
+export type GroupStretch = {
+  /** Its place in the caller's list. */
+  index: number;
+  own: ChartStretch;
+  /** The moments it covers, both included, and its edges across the plots. */
+  from: number;
+  to: number;
+  start: number;
+  end: number;
+  /** The day it begins on, in words. */
+  day: string;
+};
+
+/** What the charts of a group with `stretches` draw and say of them. */
+export type GroupStretches = {
+  /** From left to right. */
+  placed: readonly GroupStretch[];
+  /** The one being read, in every chart: under the pointer, or pressed. */
+  lit: GroupStretch | null;
+  /** What all the charts that are a part have beyond their usual in it, and whether one is masked. */
+  beyond: { amount: number; masked: boolean } | null;
+  /** The sum over the whole time of the chart that holds all the others, which their shares are of. */
+  totalSum: number | null;
+};
 
 /** What a chart of a group says for itself in the group's table, its keys and its day at rest. */
 export type GroupReading = {
@@ -59,6 +102,19 @@ export type GroupReading = {
   /** It has no value at all, and no say in which day the group shows at rest. */
   empty: boolean;
   masked: boolean;
+  /** It holds the sum of the others (`total`). */
+  total: boolean;
+  /** The sum of its one line's values, or null without one or with several lines. */
+  sum: number | null;
+  /**
+   * What it has beyond its usual level from one moment to another: null where it did as ever, and
+   * undefined where nobody can say.
+   */
+  beyond: (from: number, to: number) => Beyond | null | undefined;
+  /** The first moment its usual level is known for. */
+  usualFrom: number | null;
+  /** Somewhere it is beyond its usual, so that the level is drawn. */
+  stoodOut: boolean;
 };
 
 /** What the charts of a `TimeSeriesChartGroup` take from it. */
@@ -74,6 +130,11 @@ export type ChartGroup = {
   /** The zone all are read in: its own, or the first one a chart names. */
   timeZone: string | undefined;
   locale: string | undefined;
+  /** The colours of what is beyond the usual, unless a chart names its own. */
+  colors: UsualColors | undefined;
+  better: UsualBetter | undefined;
+  /** Undefined for a group without `stretches`, whose column says a moment also at rest. */
+  stretches: GroupStretches | undefined;
   /** Undefined until the charts have named their moments: on a server, and in the first pass. */
   time: GroupTime | undefined;
   active: Scrub | null;
