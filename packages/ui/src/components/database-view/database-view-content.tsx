@@ -35,6 +35,8 @@ export type DatabaseViewContentProps = {
   calendarMark?: DatabaseViewCalendarProps["renderMark"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */
   calendarAllows?: DatabaseViewCalendarProps["allows"];
+  /** The menu of an empty place in a calendar (`DatabaseViewCalendar`'s `menu`). */
+  calendarMenu?: DatabaseViewCalendarProps["menu"];
   /** Where a calendar's letters M, W, D and T answer (`DatabaseViewCalendar`'s `shortcuts`). */
   calendarShortcuts?: DatabaseViewCalendarProps["shortcuts"];
 };
@@ -51,6 +53,7 @@ function Layout({
   calendarEntry,
   calendarMark,
   calendarAllows,
+  calendarMenu,
   calendarShortcuts,
 }: LayoutProps) {
   switch (type) {
@@ -67,6 +70,7 @@ function Layout({
           renderEntry={calendarEntry}
           renderMark={calendarMark}
           allows={calendarAllows}
+          menu={calendarMenu}
           shortcuts={calendarShortcuts}
         />
       );

@@ -2784,6 +2784,21 @@ Every component belongs to one of the four matters, and takes its treatment from
   (`timeRequired`) it opens at nine, or at the first quarter hour after it that
   `calendarAllows` takes, else at the last one before it. A column under 92px has no room for the
   key (Claude, 2026-12-22, #480).
+  An empty place can have a menu of the page's (`calendarMenu`), where more than one kind of
+  record starts there. A right click, a finger held for half a second, and the menu key or Shift
+  and F10 on a day's number open it on exactly the place a press there writes on: a month's day,
+  a quarter hour, the strip of days alone, a day's name (as its „+“). Where nothing may be made,
+  or the page has no entry for the place, the browser's own menu opens. What stands on a day
+  keeps its press and its menu, a finger held on an entry still lifts it, and the press on the
+  place stays as it is; after the menu the focus is on the day's number. Its first line names the
+  place, muted („Mi., 16. Dez., 11:15“), since under a finger the sheet lies over the day or the
+  time it is about; a screen reader hears it once, in full, as the menu's name, and a line parts
+  it from a heading of the page's own. The place keeps the quiet wash of a hover, over its own
+  ground: a day with its „+“, in the hours the dashed box with its time. In forced colours a day
+  has a dashed line, the box a thicker one. Not taken: the mark alone, which the sheet can cover
+  whole; the accent's tint, which on a phone reads as a second picked day and in the hours as a
+  carried entry's landing; the landing's own edge, which says "drop here" (picked overnight
+  2026-12-22, Justin to confirm; #544).
   While „Fertig“ waits in the date sheet, a line under the time's whole row says for what: the
   day's limits where it has any, else „Wähle eine andere Uhrzeit als 12:30.“ (“Choose a time other
   than 12:30.”, a time refused between the first and the last allowed) or „Gib eine Uhrzeit ein.“

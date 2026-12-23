@@ -44,6 +44,11 @@ export function longDay(day: string, tag: string): string {
   return formatter(tag, { weekday: "long", day: "numeric", month: "long" }).format(dateOf(day));
 }
 
+/** A day in short, over the menu of a place on it: „Mo., 21. Dez.“. */
+export function shortDay(day: string, tag: string): string {
+  return formatter(tag, { weekday: "short", day: "numeric", month: "short" }).format(dateOf(day));
+}
+
 /** A time of day as the language writes it: „09:30“, „9:30 AM“. */
 export function clockTime(time: string, tag: string): string {
   return formatter(tag, { hour: "2-digit", minute: "2-digit" }).format(

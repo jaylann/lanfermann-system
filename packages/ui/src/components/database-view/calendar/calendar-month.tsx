@@ -196,14 +196,16 @@ export function CalendarMonth({
   // The day whose number is the days' one Tab stop, and the one to focus once it is drawn.
   const grid = useRef<HTMLDivElement>(null);
   const refocus = useRef<string | null>(null);
+  // The box scrolls to the day's row by itself.
+  const focusDay = (day: string) =>
+    grid.current
+      ?.querySelector<HTMLElement>(`[data-calendar-day-key="${day}"]`)
+      ?.focus({ preventScroll: true });
   useLayoutEffect(() => {
     const day = refocus.current;
     if (day === null) return;
     refocus.current = null;
-    // The box scrolls to the day's row by itself.
-    grid.current
-      ?.querySelector<HTMLElement>(`[data-calendar-day-key="${day}"]`)
-      ?.focus({ preventScroll: true });
+    focusDay(day);
   });
   const walk = (event: KeyboardEvent<HTMLElement>, day: string) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -218,11 +220,15 @@ export function CalendarMonth({
       event.preventDefault();
       event.stopPropagation();
       const next = addDays(day, step);
-      refocus.current = next;
-      // A day beyond the rows in sight brings its week in: the rows move on by one.
-      if (next < first) calendar.show(next, undefined, addDays(first, -7));
-      else if (next > last) calendar.show(next, undefined, addDays(first, 7));
-      else calendar.show(next);
+      // A day beyond the rows in sight brings its week in: the rows move on by one, and it can
+      // take the focus once they are drawn.
+      if (next < first || next > last) {
+        refocus.current = next;
+        calendar.show(next, undefined, addDays(first, next < first ? -7 : 7));
+      } else {
+        focusDay(next);
+        calendar.show(next);
+      }
       return;
     }
     if ((event.key === "n" || event.key === "N") && creates && takes(day)) {
@@ -333,6 +339,16 @@ export function CalendarMonth({
   );
 }
 
+/**
+ * A day whose menu is open (`data-asked`) keeps the wash of a hover, over its own ground, so a
+ * day on the well or a picked one shows it too. It is not the accent's: that is a day picked, or
+ * where a carried entry would land. Forced colours drop a wash, so there it is a dashed line.
+ */
+export const askedDay = cn(
+  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-hover",
+  "forced-colors:not-data-picked:outline-2 forced-colors:not-data-picked:-outline-offset-3 forced-colors:not-data-picked:outline-[CanvasText] forced-colors:not-data-picked:outline-dashed",
+);
+
 type MonthCellProps = {
   day: string;
   entries: readonly CalendarEntry[];
@@ -367,7 +383,8 @@ function MonthCell({
   hint,
   onWalk,
 }: MonthCellProps) {
-  const { calendar, creates, takes, startDraft } = useCalendarScope();
+  const { calendar, creates, takes, startDraft, asked } = useCalendarScope();
+  const marked = asked?.day === day;
   const { newLabel } = useDatabaseView(PART);
   const { tag, messages } = useLocale();
   const words = messages.databaseView.calendar;
@@ -389,6 +406,7 @@ function MonthCell({
       data-outside={outside ? "" : undefined}
       data-today={isToday ? "" : undefined}
       data-landing={landing ? "" : undefined}
+      data-asked={marked ? "" : undefined}
       data-picked={picked ? "" : undefined}
       onClick={onFree}
       className={cn(
@@ -400,6 +418,7 @@ function MonthCell({
         outside && "bg-well",
         // Where a carried entry would land: the tint and the accent's edge, inside the cell.
         "data-landing:bg-tint data-landing:inset-ring-2 data-landing:inset-ring-accent",
+        marked && askedDay,
         narrow &&
           "data-picked:bg-tint forced-colors:data-picked:outline-2 forced-colors:data-picked:-outline-offset-2 forced-colors:data-picked:outline-[Highlight]",
       )}
@@ -450,7 +469,7 @@ function MonthCell({
             aria-label={words.newOn(name, newLabel)}
             data-slot="database-view-calendar-add"
             onClick={() => startDraft(day)}
-            className="touch-target relative flex size-6 cursor-pointer items-center justify-center rounded-sm text-fg-muted opacity-0 transition-opacity spring-snap group-hover/day:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent pointer-coarse:opacity-100"
+            className="touch-target relative flex size-6 cursor-pointer items-center justify-center rounded-sm text-fg-muted opacity-0 transition-opacity spring-snap group-hover/day:opacity-100 group-data-asked/day:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent pointer-coarse:opacity-100"
           >
             <PlusGlyph />
           </button>
@@ -528,12 +547,15 @@ function DayMarks({ entries }: { entries: readonly CalendarEntry[] }) {
  */
 export function Line({
   group,
+  head,
   className,
   cell,
   onClick,
   children,
 }: {
   group?: string;
+  /** The day this names, over its hours: where the day's menu is asked for. */
+  head?: string;
   className?: string;
   cell?: string;
   onClick?: (event: MouseEvent<HTMLElement>) => void;
@@ -548,7 +570,12 @@ export function Line({
   );
   if (group === undefined) return row;
   return (
-    <div role="rowgroup" aria-label={group} className={cn("flex", className)}>
+    <div
+      role="rowgroup"
+      aria-label={group}
+      data-calendar-head={head}
+      className={cn("flex", className)}
+    >
       {row}
     </div>
   );
@@ -689,6 +716,7 @@ function PickedDay({ day, entries }: { day: string; entries: readonly CalendarEn
       role="rowgroup"
       aria-label={name}
       data-slot="database-view-calendar-picked"
+      data-calendar-list={day}
       className="flex flex-col gap-1 px-1 pt-3"
     >
       <Line className="h-8" cell="items-center justify-between gap-2 px-1.5">

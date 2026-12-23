@@ -6,6 +6,7 @@ import type { IconSvgElement } from "@/components/icon/icon";
 import type { Messages } from "@/locale/messages";
 
 import type { DatabaseSection } from "./model";
+import type { DatabaseNewStart } from "./new-record";
 import type { OptionChipLook } from "./option-chip";
 import type {
   DatabaseChange,
@@ -213,6 +214,8 @@ export type DatabaseViewState = {
    * Enter in a draft goes on with `setDraft`, since only a draft chains.
    */
   startNew: (start: DatabaseDraft) => void;
+  /** What a „Neu“ at a place starts: the values and the place `onCreate` would be handed. */
+  newStart: (start: DatabaseDraft) => DatabaseNewStart;
   /** The words of every „Neu“: the page's `newLabel`, else the locale's „Neu“. */
   newLabel: string;
   /**
