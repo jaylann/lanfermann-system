@@ -444,12 +444,15 @@ function collator(locale: string): Intl.Collator {
 export type DatabaseValueChange = {
   /** Which way it went; `flat` where the amount rounds to nothing. */
   trend: "up" | "down" | "flat";
-  /**
-   * By how much: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), or a
-   * difference in percentage points (`points`: -1.2 is „−1,2 Pkt.“).
-   */
+  /** By how much, in what `kind` says. */
   amount: number;
-  kind: "relative" | "points";
+  /**
+   * What the amount is: a share of the earlier number (`relative`: -0.399 is „−39,9 %“), a
+   * difference in percentage points (`points`, for a share: -1.2 is „−1,2 Pkt.“), or the
+   * difference of the two numbers themselves (`difference`: 15 is „+15“). The last comes only
+   * from a property whose `change.unit` is `points`.
+   */
+  kind: "relative" | "points" | "difference";
   /** Whether that is good news, by the property's `good`. */
   tone: "positive" | "negative" | "neutral";
 };
@@ -457,24 +460,41 @@ export type DatabaseValueChange = {
 /** The relative change below which there is none: a twentieth of a percent. */
 const FLAT = 0.0005;
 
-/** With how many decimals a change in points is written. */
+/** With how many decimals a change in points, or a difference, is written. */
 export type PointDecimals = { least: number; most: number };
 
+/** The decimals a plain number has where nobody says how many: none, and at most `Intl`'s three. */
+const PLAIN_DECIMALS: PointDecimals = { least: 0, most: 3 };
+
 /**
- * The decimals of a share's change in points: as many as the share itself. One that is written
- * whole changes by up to a tenth, and one without `decimals` too.
+ * The decimals of a change in points: as many as the number itself. A share that is written whole
+ * changes by up to a tenth, and one without `decimals` too.
  */
 export function pointDecimals(property: DatabaseProperty): PointDecimals {
-  const decimals = property.type === "number" ? (property.decimals ?? 0) : 0;
-  return { least: decimals, most: Math.max(1, decimals) };
+  if (property.type !== "number") return PLAIN_DECIMALS;
+  const { decimals } = property;
+  if (property.format === "percent") {
+    return { least: decimals ?? 0, most: Math.max(1, decimals ?? 0) };
+  }
+  return decimals === undefined ? PLAIN_DECIMALS : { least: decimals, most: decimals };
+}
+
+/** What a number property's change is worked out as (`DatabaseNumberChange`'s `unit`). */
+function changeKind(
+  property: Extract<DatabaseProperty, { type: "number" }>,
+): DatabaseValueChange["kind"] {
+  if (property.format === "percent") return "points";
+  const plain = property.format === undefined || property.format === "plain";
+  return plain && property.change?.unit === "points" ? "difference" : "relative";
 }
 
 /**
  * How a record's number changed against its earlier one (`change.from`), or `undefined` where
  * there is nothing to say: the property shows no change, either number is missing, or the
- * earlier one is 0 (nothing can be a share of nothing). A share (`format: "percent"`) changes
- * in points, everything else relative to the earlier number. One that rounds to nothing as it
- * is written is `flat`.
+ * earlier one is 0 and the change relative to it (nothing can be a share of nothing). A share
+ * (`format: "percent"`) changes in points, a plain number whose change is in points by the
+ * difference, everything else relative to the earlier number. One that rounds to nothing as it is
+ * written is `flat`.
  */
 export function changeOf(
   property: DatabaseProperty,
@@ -485,11 +505,13 @@ export function changeOf(
   const before = values[property.change.from];
   if (typeof now !== "number" || typeof before !== "number") return undefined;
   if (Number.isNaN(now) || Number.isNaN(before)) return undefined;
-  const kind = property.format === "percent" ? "points" : "relative";
+  const kind = changeKind(property);
   if (kind === "relative" && before === 0) return undefined;
-  const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
+  const apart = now - before;
+  const amount =
+    kind === "relative" ? apart / Math.abs(before) : kind === "points" ? apart * 100 : apart;
   // Half of the last decimal the points are written with.
-  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property).most : FLAT;
+  const flat = kind === "relative" ? FLAT : 0.5 / 10 ** pointDecimals(property).most;
   const trend = Math.abs(amount) < flat ? "flat" : amount > 0 ? "up" : "down";
   const good = property.change.good ?? "up";
   const tone =

@@ -278,8 +278,9 @@ export type DatabaseNumberProperty = PropertyWithDetails &
  * more value of the record, so the values stay plain: `{ views: 1317, viewsBefore: 2191 }` with
  * `change: { from: "viewsBefore" }`. The view works the change out: for a count, an amount or a
  * length of time the relative change in percent, for a share (`format: "percent"`) the
- * difference in percentage points. A record without an earlier number, or with an earlier 0,
- * shows its number alone: a new channel did not grow by „0 %“.
+ * difference in percentage points, for a score the difference itself where `unit` says so. A
+ * record without an earlier number shows its number alone, and so does one with an earlier 0
+ * where the change is in percent: a new channel did not grow by „0 %“.
  */
 export type DatabaseNumberChange = {
   /**
@@ -293,6 +294,18 @@ export type DatabaseNumberChange = {
    * tone). A change that rounds to nothing is muted either way.
    */
   good?: "up" | "down" | "none";
+  /**
+   * What the change of a plain number is written in: `percent` (the default), or `points`, the
+   * difference itself with the decimals the number has („+15“, „−0,3“). `points` is for a score
+   * and nothing else: from 60 to 75 is „+25 %“, which a reader takes for 25 points. A count (views,
+   * open tasks) stays in percent, since assistive tech hears the unit, „+15 Punkte“, and five
+   * tasks fewer are not five points.
+   *
+   * No unit stands beside the change, so name it in `context`: „In Punkten, gegenüber der Prüfung
+   * davor“. An earlier 0 has a change too („+15“). Read only for a plain number: a share always
+   * changes in percentage points, an amount and a length of time in percent.
+   */
+  unit?: "percent" | "points";
   /**
    * What the number is held against, in a few words in sentence case: „Gegenüber den 30 Tagen
    * davor“. Said once, with the property's `hint` (over the column's name, in its menu, in the

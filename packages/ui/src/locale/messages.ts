@@ -473,6 +473,8 @@ const german = {
   databaseView: {
     /** A change in percentage points, after its amount: „+1,2 Pkt.“. */
     changePoints: (amount: string) => `${amount}\u00a0Pkt.`,
+    /** What assistive tech hears after a number's change in points: „+15“ „Punkte“. */
+    points: (single: boolean): string => (single ? "Punkt" : "Punkte"),
     /** A column with a change, sorted by it, in its menu. */
     sortChangeAscending: "Größter Rückgang zuerst",
     sortChangeDescending: "Größter Anstieg zuerst",
@@ -1414,6 +1416,7 @@ export const en: Messages = {
   },
   databaseView: {
     changePoints: (amount) => `${amount}\u00a0pts`,
+    points: (single) => (single ? "point" : "points"),
     sortChangeAscending: "Biggest drop first",
     sortChangeDescending: "Biggest rise first",
     valuePending: "Loading",
