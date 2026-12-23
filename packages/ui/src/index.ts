@@ -253,6 +253,7 @@ export {
 } from "./components/database-view/abilities";
 export {
   type DatabaseCalendarEntryContext,
+  type DatabaseCalendarMarkContext,
   type DatabaseCalendarRoom,
 } from "./components/database-view/calendar/calendar-scope";
 export { type DatabaseCalendarShortcuts } from "./components/database-view/calendar/use-calendar-keys";

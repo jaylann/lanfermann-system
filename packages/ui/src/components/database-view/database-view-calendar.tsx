@@ -26,6 +26,7 @@ import {
   type CalendarScope,
   CalendarScopeContext,
   type DatabaseCalendarEntryContext,
+  type DatabaseCalendarMarkContext,
   type DatabaseCalendarRoom,
   useCalendarScope,
 } from "./calendar/calendar-scope";
@@ -78,6 +79,26 @@ export type DatabaseViewCalendarProps = {
    * the attribute changes nothing.
    */
   renderEntry?: (item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode;
+  /**
+   * The page's own mark of an entry, in place of the view's (its option's symbol, the record's
+   * `icon`, a ring or a dot): whose slot it is, a post's channel. It is all a phone's month shows
+   * of an entry, under the day's number, where `renderEntry` has no room and is not asked, and it
+   * stands before the words of the view's own face.
+   *
+   * Return one `Icon`, one picture (an `<img>` with an empty `alt`) or one small box: it is drawn
+   * in a square of 14px, or of 12px under a day (`small`), which it cannot leave. An `Icon` takes
+   * the hue of the entry's option unless it has a colour of its own; a letter needs one
+   * (`text-fg`), since the hue is too light for text. Return `null` for a record that keeps the
+   * view's mark, and `null` itself, since a component that draws nothing leaves the place empty.
+   * Return `null` too where something went wrong: the view's red mark is what tells it on a full
+   * day. A picture that may be missing brings its own stand-in; a link or a button does nothing.
+   *
+   * It is decoration to assistive tech, which hears how many entries a day has and reads their
+   * words in the day's list: put no word in it that stands nowhere else. A day with more entries
+   * than marks fit shows two and „+n“, chosen by the entries' options as ever. It is called with
+   * every draw: keep it quick, and use no hooks in it.
+   */
+  renderMark?: (item: DatabaseItem, context: DatabaseCalendarMarkContext) => ReactNode;
   /**
    * Whether a record may be made at, or moved to, a day (`"2026-12-21"`) or a moment
    * (`"2026-12-21T09:30"`): `false` for the past, where nothing is planned behind today. Every
@@ -135,6 +156,7 @@ const calendarHeight = {
 export function DatabaseViewCalendar({
   className,
   renderEntry,
+  renderMark,
   allows = everywhere,
   shortcuts = "page",
 }: DatabaseViewCalendarProps) {
@@ -171,6 +193,7 @@ export function DatabaseViewCalendar({
       calendar={calendar}
       className={className}
       renderEntry={renderEntry}
+      renderMark={renderMark}
       allows={allows}
       shortcuts={shortcuts}
     />
@@ -181,12 +204,14 @@ function Calendar({
   calendar,
   className,
   renderEntry,
+  renderMark,
   allows,
   shortcuts,
 }: {
   calendar: NonNullable<ReturnType<typeof useCalendar>>;
   className?: string;
   renderEntry: DatabaseViewCalendarProps["renderEntry"];
+  renderMark: DatabaseViewCalendarProps["renderMark"];
   allows: NonNullable<DatabaseViewCalendarProps["allows"]>;
   shortcuts: DatabaseCalendarShortcuts;
 }) {
@@ -405,6 +430,7 @@ function Calendar({
       selection,
       mark,
       renderEntry,
+      renderMark,
       takes,
       moves,
       movesTo,
@@ -426,6 +452,7 @@ function Calendar({
       selection,
       mark,
       renderEntry,
+      renderMark,
       takes,
       moves,
       movesTo,

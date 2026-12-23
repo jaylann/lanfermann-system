@@ -39,11 +39,44 @@ function useMarkOption(item: DatabaseItem): DatabaseOption | undefined {
   return mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
 }
 
+/** The box of a mark that is drawn by the page, in the option's hue unless it has its own. */
+function MarkBox({
+  small,
+  inert,
+  className,
+  children,
+}: {
+  small: boolean;
+  /** Whatever it holds takes no press and no focus: they are the entry's. */
+  inert?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      aria-hidden
+      inert={inert}
+      data-slot="database-view-calendar-mark"
+      className={cn(
+        "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
+        small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Whether React draws anything for it: `renderMark` may return nothing for a record. */
+const draws = (node: ReactNode) =>
+  node !== undefined && node !== null && typeof node !== "boolean" && node !== "";
+
 /**
- * The mark before an entry, in its option's hue: the option's own symbol where it has one (a
- * project's, a kind's), else the record's own (`icon`), else the system's mark, a ring for
- * where a status stands or a dot. A symbol says more than a hue alone, and a view marked by a
- * select whose options carry symbols reads by them.
+ * The mark before an entry, in its option's hue: the page's own (`renderMark`), else the
+ * option's symbol where it has one (a project's, a kind's), else the record's (`icon`), else the
+ * system's mark, a ring for where a status stands or a dot. A symbol says more than a hue alone,
+ * and a view marked by a select whose options carry symbols reads by them.
  */
 export function EntryMark({
   item,
@@ -55,6 +88,27 @@ export function EntryMark({
   /** 12px in place of 14: under a day's number in a phone's month. */
   small?: boolean;
 }) {
+  const { renderMark } = useCalendarScope();
+  const own = renderMark?.(item, { small });
+  if (draws(own)) {
+    return (
+      // Whatever the page draws keeps to the mark's square, so three of them fit under a day: a
+      // drawing or a picture fills it, whole, one inside a box of its own is no larger, a letter
+      // is small enough, and what is still too wide is cut.
+      <MarkBox
+        small={small}
+        inert
+        className={cn(
+          "relative overflow-hidden leading-none *:max-h-full *:max-w-full [&_img]:object-contain [&>img]:size-full",
+          small
+            ? "text-[0.625rem] [&_img]:max-h-3 [&_img]:max-w-3 [&_svg]:max-h-3 [&_svg]:max-w-3"
+            : "text-xs [&_img]:max-h-3.5 [&_img]:max-w-3.5 [&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
+        )}
+      >
+        {own}
+      </MarkBox>
+    );
+  }
   if (option?.src) {
     return (
       <OptionSymbol
@@ -75,21 +129,14 @@ export function EntryMark({
       />
     );
   }
-  if (item.icon !== undefined) {
-    return (
-      <span
-        aria-hidden
-        data-slot="database-view-calendar-mark"
-        className={cn(
-          "flex shrink-0 items-center justify-center text-(--option-mark,var(--option))",
-          small ? "size-3 [&>svg]:size-3" : "size-3.5 [&>svg]:size-3.5",
-        )}
-      >
-        {item.icon}
-      </span>
-    );
+  if (item.icon !== undefined) return <MarkBox small={small}>{item.icon}</MarkBox>;
+  const ring = <StatusMark phase={option?.phase} className="shrink-0" />;
+  // Beside marks of the page's it stands in a square as wide as theirs, so that the words of all
+  // entries start on one line.
+  if (renderMark && !small) {
+    return <span className="flex size-3.5 shrink-0 items-center justify-center">{ring}</span>;
   }
-  return <StatusMark phase={option?.phase} className="shrink-0" />;
+  return ring;
 }
 
 /**
