@@ -1316,13 +1316,18 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     outline. In it the line is quiet; where it leaves it, it is heavier, wears the colour of
     `usualPaint` over a thin wash and a dot, and says its share. Weight and dot carry it without the
     hue: on Indigo both colours are nearly white.
-  - **The legend is the answer**: a count of each kind after the mark it is drawn with, and nothing
-    that is not in the plot. No value axis stands beside it, for what is read is inside or outside.
+  - **The legend is the answer**: a count of each kind after the mark it is drawn with, a crest and
+    a dip with their dots, the quiet line on its ground, and nothing that is not in the plot. The
+    counts add up to all stretches; one still being counted has no verdict yet and is counted as
+    that. No value axis stands beside it, for what is read is inside or outside.
   - **A stretch is as wide as it is long**, and its share runs on level to where the course begins
     and ends. Nought is a share like any other. On too few to say anything (under four expected
     cases) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;
-    still being counted, a dotted line into a dashed ring. One stretch alone has nothing to be held
-    against, and says so.
+    still being counted, a dotted line into a dashed ring, and the colour of the last clear one ends
+    with what is measured. One stretch alone has nothing to be held against, and says so.
+  - What happened stands in the strip under the plot (`marks`), never over it, where its lines would
+    run through the shares written there. Its list names the share of its stretch, as the light in the
+    plot runs over it.
   - From 41 stretches on the ground is evened out over neighbours counted on about as many: a saw
     of single counts said nothing. Each is still judged by its own count, the ground never says
     otherwise at any of them, and one counted on far more keeps its own narrow room.
