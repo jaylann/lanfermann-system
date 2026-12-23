@@ -92,12 +92,7 @@ function layoutOf(
   room: { span: number; maxLanes: number },
   keeps: CalendarScope["keeps"],
 ) {
-  return layoutDay(
-    entries.filter(timed),
-    (entry) => entry.time,
-    room,
-    ({ item }) => keeps(item),
-  );
+  return layoutDay(entries.filter(timed), (entry) => entry.time, room, keeps);
 }
 
 /** The entries of a grid's days in sight, by id: what its selection walks. */
@@ -672,7 +667,7 @@ function DayColumn({ day, entries, room, roomy, now, past }: DayColumnProps) {
       {laid.map((one) => (
         <LaidEntry
           // A „+n“ keeps its element while its row changes: its list may be open.
-          key={one.kind === "item" ? one.item.item.id : `more ${one.lane} ${one.nth}`}
+          key={one.kind === "item" ? one.item.item.id : `more ${one.id}`}
           one={one}
           day={day}
           roomy={roomy}

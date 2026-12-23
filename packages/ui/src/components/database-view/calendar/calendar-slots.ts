@@ -52,12 +52,12 @@ export function firstHourOf(todayInSight: boolean, nowMinutes: number | null): n
 }
 
 /**
- * A card or a „+n“ on a day's grid: from which row, how many rows, in which of how many lanes. A
- * „+n“ is told by its number among the day's, from 0 on: what it holds and the row it begins at
- * may change while it is open.
+ * A card or a „+n“ on a day's grid: from which row, how many rows, in which of how many lanes.
+ * What a „+n“ holds and the row it begins at change with what is kept, also while its list is
+ * open. Its `id` does not: the row its cluster begins at and its number there, from 0 on.
  */
 export type Laid<T> = { row: number; span: number; lane: number; lanes: number } & (
-  { kind: "item"; item: T } | { kind: "more"; items: readonly T[]; nth: number }
+  { kind: "item"; item: T } | { kind: "more"; items: readonly T[]; id: string }
 );
 
 /** An entry with the row its card is drawn from. */
@@ -65,8 +65,6 @@ type Card<T> = { item: T; row: number };
 
 /** What stands in a lane: a card, or a „+n“ that has gathered more, and the row it ends at. */
 type Cell<T> = { cards: Card<T>[]; row: number; lane: number; end: number };
-
-const nothingKept = () => false;
 
 /** Whether a card at `row` stands beside fewer than `lanes` of `cards` wherever it reaches. */
 function fits<T>(cards: readonly Card<T>[], row: number, span: number, lanes: number): boolean {
@@ -100,7 +98,7 @@ function intoLanes<T>(
     const there = lanes[lane];
     if (there && there.end > row) {
       there.cards.push(card);
-      there.end = Math.max(there.end, row + span);
+      there.end = row + span;
     } else {
       const cell = { cards: [card], row, lane, end: row + span };
       lanes[lane] = cell;
@@ -133,16 +131,17 @@ function cellsOf<T>(
 
 /**
  * A day's entries as cards on its rows, in order of their rows and, at the same one, of their
- * lanes (so Tab walks them by time, and from left to right). Each card covers `span` rows from its time's quarter hour, or ends at midnight; cards that overlap
- * stand side by side, up to `maxLanes`. Where more overlap, the last lane holds a „+n“ for the
- * rest, as a month's cell says „+n weitere“, and never one that `keeps` names, as long as there
- * is a lane for it beside the count. Entries at the same row keep the order given.
+ * lanes (so Tab walks them by time, and from left to right). Each card covers `span` rows from
+ * its time's quarter hour, or ends at midnight; cards that overlap stand side by side, up to
+ * `maxLanes`. Where more overlap, the last lane holds a „+n“ for the rest, as a month's cell says
+ * „+n weitere“, and never one that `keeps` names, as long as there is a lane for it beside the
+ * count. Entries at the same row keep the order given.
  */
 export function layoutDay<T>(
   items: readonly T[],
   timeOf: (item: T) => string,
   { span, maxLanes }: { span: number; maxLanes: number },
-  keeps: (item: T) => boolean = nothingKept,
+  keeps: (item: T) => boolean,
 ): Laid<T>[] {
   const room = { span, maxLanes: Math.max(1, maxLanes) };
   // Stable: equal rows keep the order given.
@@ -155,9 +154,10 @@ export function layoutDay<T>(
     if (before && card.row < before.row + span) clusters.at(-1)?.push(card);
     else clusters.push([card]);
   }
-  let nth = 0;
   return clusters.flatMap((cluster) => {
     const cells = cellsOf(cluster, room, keeps);
+    const start = cluster[0]?.row;
+    let nth = 0;
     const lanes = Math.max(...cells.map((cell) => cell.lane + 1));
     return cells.map(({ cards: held, row, lane }): Laid<T> => {
       const [only] = held;
@@ -166,7 +166,7 @@ export function layoutDay<T>(
         : {
             kind: "more",
             items: held.map((card) => card.item),
-            nth: nth++,
+            id: `${start} ${nth++}`,
             row,
             span,
             lane,

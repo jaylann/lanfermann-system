@@ -3091,22 +3091,18 @@ Every component belongs to one of the four matters, and takes its treatment from
   pictures, as long as the page leaves the failure its red mark (Claude, 2026-12-23, #546).
   A page keeps the entry its composer has open in sight on a full day (`calendarKeeps`, a test per
   record): a line in a month's cell, a lane in the hours, a mark under a phone's day before the red
-  one, and „+n“ counts the others. It stands where it would stand anyway, so opening one that is
-  drawn already moves nothing: in a month in its place by its time, which says where the record
-  lands, and in the hours laid out as ever. Only where it would be behind „+n“ does it take a lane
-  beside it, and a card gives way. „+n“ is never left out, or a day would hide entries without
-  saying so: in a cell of two lines a title being typed and the count come first, and the kept one
-  is counted. The view does not mark it. The page draws it as it likes (`calendarEntry`,
-  `calendarMark`), and the accent's edge already means chosen in the hours, and would cover a
-  dashed edge of the page's. The price: when its time passes a neighbour's the cards change lanes,
-  as with any entry moved today, and two cards that could be read become „+2“ while the kept one
-  stands on them. Not taken in a month: always the last line before „+n weitere“ (07:00 would stand
-  under 08:00, and an entry would jump down as it is opened), and „+n weitere“ where the hidden
-  ones are (it would leave the cell's foot, where every other day has it). Not taken in the hours:
-  always the lane at the far right (calmer while the time changes, but an entry would change sides
-  as it is opened, and „+n“ would lose its place), and over the others as the draft lies (they
-  never move, but what stands at the same time, and „+n“, would be covered) (picked overnight
-  2026-12-24, Justin to confirm; #617).
+  one, and „+n“ counts the others. It stands in its place by its time, so opening one that is drawn
+  already moves nothing; only where it would be behind „+n“ does another give way to it. „+n“ is
+  never left out, or a day would hide entries without saying so: in a cell of two lines a title
+  being typed and the count come first, and the kept one is counted. The view does not mark it: the
+  page draws it as it likes (`calendarEntry`, `calendarMark`), and the accent's edge already means
+  chosen. The price: while its time is changed in the hours, two cards that could be read become
+  „+2“ as long as it stands on them. Not taken in a month: always the last line before „+n weitere“
+  (07:00 would stand under 08:00, and an entry would jump down as it is opened), and „+n weitere“
+  where the hidden ones are (it would leave the cell's foot). Not taken in the hours: always the
+  lane at the far right (an entry would change sides as it is opened, and „+n“ would lose its
+  place), and over the others as the draft lies (what stands at the same time, and „+n“, would be
+  covered) (picked overnight 2026-12-24, Justin to confirm; #617).
   M, W, D and T answer from anywhere on the page, as F and „/“ raise the search dock, and rest
   where the dock's do: in a field, a menu, a list, a dialog, a drawer, a sheet, until that is
   closed. They also rest in a part with letters of its own (a tree, a select's key), in another

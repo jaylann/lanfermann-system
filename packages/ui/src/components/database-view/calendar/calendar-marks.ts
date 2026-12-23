@@ -4,8 +4,6 @@
  */
 import type { DatabaseOption } from "../types";
 
-const nothingKept = () => false;
-
 /**
  * The entries a cell of `rows` lines draws and how many it leaves to „+n weitere“: all where
  * they fit, else one line less, which the count takes. A draft takes a line as well. Those that
@@ -16,14 +14,13 @@ export function fitEntries<T>(
   entries: readonly T[],
   rows: number,
   drafting: boolean,
-  keeps: (entry: T) => boolean = nothingKept,
+  keeps: (entry: T) => boolean,
 ): { shown: readonly T[]; more: number } {
   const room = Math.max(1, rows - (drafting ? 1 : 0));
   if (entries.length <= room) return { shown: entries, more: 0 };
-  const kept = entries.filter(keeps);
-  const others = entries.filter((entry) => !kept.includes(entry));
-  const chosen = [...kept, ...others].slice(0, Math.max(0, room - 1));
-  const shown = entries.filter((entry) => chosen.includes(entry));
+  const chosen = new Set(entries.filter(keeps).slice(0, room - 1));
+  for (const entry of entries) if (chosen.size < room - 1) chosen.add(entry);
+  const shown = entries.filter((entry) => chosen.has(entry));
   return { shown, more: entries.length - shown.length };
 }
 
@@ -43,7 +40,7 @@ const WIDE_COUNT = 10;
 export function marksOf<T>(
   entries: readonly T[],
   optionOf: (entry: T) => DatabaseOption | undefined,
-  keeps: (entry: T) => boolean = nothingKept,
+  keeps: (entry: T) => boolean,
 ): { shown: readonly T[]; more: number } {
   const [first] = entries;
   if (first === undefined || entries.length <= MOST) return { shown: entries, more: 0 };

@@ -48,8 +48,9 @@ describe("rows", () => {
 });
 
 describe("layoutDay", () => {
+  const none = () => false;
   it("lets cards that do not overlap have the whole column", () => {
-    const laid = layoutDay(["08:00", "09:00"], at, week);
+    const laid = layoutDay(["08:00", "09:00"], at, week, none);
     expect(laid.map(({ row, lane, lanes }) => ({ row, lane, lanes }))).toEqual([
       { row: 32, lane: 0, lanes: 1 },
       { row: 36, lane: 0, lanes: 1 },
@@ -57,7 +58,7 @@ describe("layoutDay", () => {
   });
 
   it("stands overlapping cards side by side", () => {
-    const laid = layoutDay(["09:30", "10:00"], at, week);
+    const laid = layoutDay(["09:30", "10:00"], at, week, none);
     expect(laid.map(({ lane, lanes }) => ({ lane, lanes }))).toEqual([
       { lane: 0, lanes: 2 },
       { lane: 1, lanes: 2 },
@@ -65,7 +66,7 @@ describe("layoutDay", () => {
   });
 
   it("reuses a lane once its card has ended, within the same cluster", () => {
-    const laid = layoutDay(["09:00", "09:30", "09:45"], at, week);
+    const laid = layoutDay(["09:00", "09:30", "09:45"], at, week, none);
     expect(laid.map(({ row, lane, lanes }) => ({ row, lane, lanes }))).toEqual([
       { row: 36, lane: 0, lanes: 2 },
       { row: 38, lane: 1, lanes: 2 },
@@ -74,7 +75,7 @@ describe("layoutDay", () => {
   });
 
   it("gathers what the lanes have no room for in the last lane", () => {
-    const laid = layoutDay(["09:00", "09:00", "09:15", "09:15"], at, week);
+    const laid = layoutDay(["09:00", "09:00", "09:15", "09:15"], at, week, none);
     expect(laid).toHaveLength(2);
     expect(laid[0]).toMatchObject({ kind: "item", lane: 0, lanes: 2 });
     expect(laid[1]).toMatchObject({ kind: "more", lane: 1, lanes: 2 });
@@ -87,7 +88,7 @@ describe("layoutDay", () => {
       { id: "a", time: "08:00" },
       { id: "c", time: "10:00" },
     ];
-    const laid = layoutDay(items, (item) => item.time, { span: 3, maxLanes: 4 });
+    const laid = layoutDay(items, (item) => item.time, { span: 3, maxLanes: 4 }, none);
     expect(laid.map((one) => (one.kind === "item" ? one.item.id : "more"))).toEqual([
       "a",
       "b",
@@ -164,12 +165,24 @@ describe("layoutDay with cards that are kept", () => {
     ]);
   });
 
-  it("tells the count by its number, whatever row it begins at", () => {
+  it("tells the count by its cluster, whatever row it begins at and what others do", () => {
     const counts = (cells: readonly Laid<Card>[]) =>
-      cells.flatMap((cell) => (cell.kind === "more" ? [`${cell.nth} ${timeOfRow(cell.row)}`] : []));
-    const day = cards("a 07:00", "b 07:00", "c 07:00", "d 09:00", "e 09:15", "k 09:30", "f 09:30");
-    expect(counts(laid(day, room.week, ""))).toEqual(["0 07:00", "1 09:15"]);
-    expect(counts(laid(day, room.week, "k"))).toEqual(["0 07:00", "1 09:00"]);
+      cells.flatMap((cell) => (cell.kind === "more" ? [`${cell.id}: ${timeOfRow(cell.row)}`] : []));
+    const day = cards("a 09:00", "b 09:15", "c 09:30", "d 09:45", "e 10:15", "f 10:15");
+    const later = cards("u 14:00", "v 14:15", "w 14:30");
+    // Two counts in the morning become one when c is kept; the afternoon's stays the same one.
+    const both = [...day, ...later];
+    expect(counts(laid(both, room.week, ""))).toEqual([
+      "36 0: 09:15",
+      "36 1: 10:15",
+      "56 0: 14:15",
+    ]);
+    expect(counts(laid(both, room.week, "c"))).toEqual(["36 0: 09:00", "56 0: 14:15"]);
+    expect(counts(laid(both, room.week, "w"))).toEqual([
+      "36 0: 09:15",
+      "36 1: 10:15",
+      "56 0: 14:00",
+    ]);
   });
 
   it("keeps the first of the day where more are kept than there are lanes", () => {

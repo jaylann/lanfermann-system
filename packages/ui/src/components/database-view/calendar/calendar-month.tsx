@@ -72,9 +72,7 @@ export function monthKeys(
   if (picked !== null) return (byDay.get(picked) ?? []).map((entry) => entry.item.id);
   return weeks.flatMap((week) =>
     week.flatMap((day) =>
-      fitEntries(byDay.get(day) ?? [], rows, false, ({ item }) => keeps(item)).shown.map(
-        (entry) => entry.item.id,
-      ),
+      fitEntries(byDay.get(day) ?? [], rows, false, keeps).shown.map((entry) => entry.item.id),
     ),
   );
 }
@@ -378,7 +376,7 @@ function MonthCell({
   const words = messages.databaseView.calendar;
   const name = fullDay(day, tag);
   const adds = creates && takes(day);
-  const { shown, more } = fitEntries(entries, rows, drafting, ({ item }) => keeps(item));
+  const { shown, more } = fitEntries(entries, rows, drafting, keeps);
   // A press on the cell's free space, not on what stands in it.
   const onFree = (event: MouseEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -506,7 +504,7 @@ function DayMarks({ entries }: { entries: readonly CalendarEntry[] }) {
   const { mark, keeps } = useCalendarScope();
   const optionOf = ({ item }: CalendarEntry) =>
     mark ? optionById(mark, valuesOf(item.values[mark.id])[0]) : undefined;
-  const { shown, more } = marksOf(entries, optionOf, ({ item }) => keeps(item));
+  const { shown, more } = marksOf(entries, optionOf, keeps);
   return (
     <div
       aria-hidden
@@ -628,7 +626,7 @@ export function MoreOfDay({
           {longDay(day, tag)}
         </button>
         <ul className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-          {(shown ? entries : listed).map(({ item, time }) => {
+          {listed.map(({ item, time }) => {
             const face = (
               <EntryFace
                 item={item}
