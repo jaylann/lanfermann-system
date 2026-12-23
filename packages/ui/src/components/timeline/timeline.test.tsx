@@ -3,6 +3,8 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { Sparkline } from "@/components/sparkline/sparkline";
+import { SIZE } from "@/internal/chart/path";
 import { LocaleProvider } from "@/locale/locale";
 
 import { HEIGHT, placesOn, STROKE } from "./result-curve";
@@ -200,7 +202,49 @@ describe("placesOn", () => {
     expect(placesOn(gap, 1).day).toBeNull();
     expect(placesOn(gap, undefined).day).toBeNull();
     expect(placesOn(gap, 7).day).toBeNull();
-    expect(placesOn({ data: [10, 20] }, 1)).toEqual({ level: null, day: null });
+    expect(placesOn({ data: [10, 20] }, undefined)).toEqual({ level: null, day: null });
+    expect(placesOn({ data: [null, null] }, 1)).toEqual({ level: null, day: null });
+  });
+
+  it("stands on the line a `Sparkline` draws, whatever that is held against", () => {
+    const data = [10, 11, 9, 24, 31, null, 12, 4, 10];
+    const curves = {
+      usual: { data, usual: 10, stretch: { from: 3, to: 4 } },
+      both: {
+        data,
+        usual: 10,
+        stretch: [
+          { from: 3, to: 4 },
+          { from: 7, to: 7 },
+        ],
+      },
+      reach: { data, usual: data.map(() => 12), stretch: { from: 3, to: 4 }, reach: 40 },
+      counting: { data, usual: 10, stretch: { from: 7, to: 7 }, incomplete: { last: 2 } },
+      plain: { data },
+      unknown: { data, usual: null },
+      flat: { data: data.map(() => 7) },
+    };
+    for (const [name, curve] of Object.entries(curves)) {
+      const markup = html(<Sparkline {...curve} height={HEIGHT} end={false} />);
+      // Every number pair of every line, in px of the box: the ends of its pieces are among them.
+      const against = placesOn(curve, undefined).level !== null;
+      const points = [...markup.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(([, x, y]) => ({
+        x: Number(x) / SIZE,
+        top: against
+          ? STROKE / 2 + (Number(y) / SIZE) * (HEIGHT - STROKE)
+          : (Number(y) / SIZE) * HEIGHT,
+      }));
+      for (const day of [0, 1, 3, 4, 7, 8]) {
+        const place = placesOn(curve, day).day!;
+        const on = points.some(
+          ({ x, top }) => Math.abs(x - place.x) < 1e-3 && Math.abs(top - place.top) < 0.01,
+        );
+        // On a level that is drawn as one straight, a day in the middle of it is no point of its own.
+        const straight =
+          Math.abs(place.top - (placesOn(curve, undefined).level ?? Number.NaN)) < 1e-6;
+        expect(on || straight, `${name}, day ${day}`).toBe(true);
+      }
+    }
   });
 });
 

@@ -366,6 +366,7 @@ story `Patterns/Specimen`.
 | Place among others        | A place among the others and how far up one could get (`Rank`, #596) is a path: the places as dots on a line, the first at the start, our own a disc, a place within reach an open ring, an arrow between the two. Chosen because the way up is what it tells, and only the path still tells it in a table row, where most places stand ("A is better"). It lays the list of the rank charts (1 on top) on its side, as a list is read. Not taken: the list upright as a ladder, where up is up, but which is a third taller, leaves half its block empty and is only a hint in a row; numerals in a row, which look like a pager and break with long lists; stairs, which read as a decline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Justin, 2026-12-23                                     |
 | Lanes against the usual   | Which way in was unusual, when, and what happened then is a `TimeSeriesChartGroup` with `stretches` (#589): a lane for each way under one for all of them, over a list. A lane is one line held against its usual level, grey where it is as usual and in colour only where it is not. No words stand on a plot, which was his complaint about the page before: a stretch has a raised chip with its day and a bracket as wide as its days over the first lane, and its row in the list says its days, which ways moved and by how much, and what happened, whole. Pointing at either draws one outline through all lanes and writes beside each what it had beyond its usual; a press keeps it. Chosen over time running down with the words beside their weeks: a curve that runs downwards is less familiar, six lanes are the most that fit, and a phone shows one way at a time. Dropped before he saw them: the words in columns over the plots (text with leader lines on the plot again), every way in times of its own usual (68 more look bigger than 1.022), and one stretch at a time (the list hidden).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Justin, 2026-12-23                                     |
 | Lanes, their details      | Every lane has an axis of its own with nought and one round number. A first week many times the rest stands whole at the head with its number, and the line is cut by two short strokes where the scale gives way, there where it runs steeply. A point stands in the middle of its week, so that a stretch covers its days. „Nichts vermerkt“ where nobody knows why, never left out. The key says since when the usual is known („üblich, ab 8. Dez.“), and gives its place to the week being read („Woche ab 9. März“). New words: „wie sonst“, „bisher“, „und 2 weitere“, „Nichts vermerkt“.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Claude, 2026-12-23, pending Justin                     |
+| A year with proof         | A year of what was done and what came of each thing is a list, newest first (`Timeline variant="dated"`, #606). The days stand in a column before the rail; what brought something has its small curve and its figure right under its name, so nothing has to be carried across the page; what brought nothing of its own is folded between two that did into one line, which says how many and opens. A ring on the curve is the day the thing itself happened, and the rail is dotted beside what is still being measured. Not taken: the year as one line, where the rail itself is the curve, down from January, leaning right for more and left for less. It drew the whole year at once, but the newest stood at its foot, a name ended at the line, and only the curves had room for their scale. Dropped before he saw them: what was done at the left facing what it brought at the right, which on a phone is the list again; that line with the newest on top, where time ran upwards and a jump that faded read as a slow rise and a crash; a block per month with the quiet ones as running text; a bar per amount on one scale, a ranking of stumps.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Justin, 2026-12-23                                     |
 
 ## Colour
 
@@ -1570,7 +1571,9 @@ Every component belongs to one of the four matters, and takes its treatment from
   as its words, cut with an ellipsis where its cell ends (Justin, 2026-12-15).
   On a touch screen it reaches 12px further up and down, as padding inside the cut, which a
   negative margin takes back from the layout. It is for links inside the app: the arrow of an
-  `external` link would be cut away with a long name.
+  `external` link would be cut away with a long name. `title` is the name of an entry that stands
+  over what is said about it (a `Timeline`'s): as quiet, in the entry's own colour and weight, but
+  it runs on over the lines and is never cut.
 - **BreakAt** gives text without spaces places to wrap that read well: an address after its
   slashes (`at="url"`, not between the two of `https://`), an id after its dots and underscores
   (`"id"`), or where a pattern of the caller's matches. On a phone „go.lanfermann.dev/“ then stands
@@ -2156,6 +2159,21 @@ Every component belongs to one of the four matters, and takes its treatment from
   mixes them. Its list is markup with one small client part that
   tells load from later (`LiveList`): a gate in CSS alone did not move in Chrome, which takes a
   transition's length from a property's value before animations.
+  With `variant="dated"` it is a year of what was done and what came of it. The days stand before
+  the rail in a column of 52px („24. Sept.“), on a phone each over its entry, and an entry of one
+  line takes 28px, 44px for a finger, for which the whole entry is the target. A symbol is 16px
+  and dark where the entry has a figure. The words why there is none (`TimelineVerdict`) follow the
+  name's last word, always the same for the same case; a figure (`TimelineResult`) stands under the
+  name beside its curve, 43px high and as many days wide in every entry: days still to come keep
+  their room, and the usual runs on over it in dots. What is still open is dotted on the rail as
+  well, an entry that only shares its days with an open one too, since what it brought is just as
+  open. Where nobody wrote anything down the entry says „Nichts vermerkt“ and has no ring: nothing
+  is known to have happened that day.
+- **TimelineRun** folds entries without a figure of their own into one line. One entry alone stays
+  as it is, for a line that hides one line says less. The rail runs behind the run in one piece and
+  each entry covers it where its mark stands, so it is whole while they fade in and out over it.
+  What is folded stays in the page for the browser's search, which opens the run. Its months are
+  said only at the end of the list; elsewhere the days around it say them.
 - **A multi-select** is a `Combobox multiple` whose field is a `ComboboxChips`: every chosen
   option is a chip in the socket, flat like a `Badge` (a raised plug with
   `chipVariant="plug"`), with the input after the last one. Empty, the input asks only for the
@@ -3303,9 +3321,9 @@ the bar as any other.
 
 A touch pointer (`pointer: coarse`) changes nothing you can see. Controls keep their size; a
 control smaller than 44px gets an invisible target of that size (`touch-target`,
-`src/styles/touch.css`). Two things do grow, because a target cannot help them: text in a field
-is 16px, or iOS zooms in on focus, and the days of a calendar are 40px, because they stand edge
-to edge. `data-pointer="coarse"` on an element turns the targets on without a touch device; the
+`src/styles/touch.css`). Three things do grow, because a target cannot help them: text in a field
+is 16px, or iOS zooms in on focus, the days of a calendar are 40px, because they stand edge to
+edge, and an entry of one line in a dated `Timeline` is 44px, where many stand one under the other. `data-pointer="coarse"` on an element turns the targets on without a touch device; the
 `Foundations/Touch` board outlines them.
 
 Where small keys stand closer than their targets, a later key's target lies over its neighbour's
@@ -3322,6 +3340,11 @@ are: laid under, a key's target would shrink to its face. A long callout in a `W
 target larger than its lines, as a link in running text has none. The layer and the positioning this takes
 exist only under a coarse pointer, where the targets are: at a fine pointer they would change how
 the row is drawn.
+
+An entry in a list whose name opens it is one target as a whole (`touch-entry` on the link, which
+`linkVariants({ variant: "title" })` has): its name is a line of text between other lines, and no
+target fits around it. What else can be pressed in it stands above that. Only an entry that says so
+is one (`--touch-entry`, a `TimelineItem`); elsewhere the link is its words.
 
 A target takes no room in the layout, but a browser counts it as something to scroll to. So a box
 that scrolls and whose content fits (a dialog's body, a drawer's, the row of an `ActionBar`) does

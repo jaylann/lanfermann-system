@@ -59,6 +59,14 @@ describe("touch", () => {
     expect(real).toContain("--touch-target-z: -1;");
   });
 
+  it("makes a whole entry the target for a real touch pointer and a forced one alike", () => {
+    const entry = touch.slice(touch.indexOf("@utility touch-entry"));
+    const real = body(entry, "@media (pointer: coarse)").replace(/^&::before \{ | \}$/g, "");
+    expect(real).toEqual(body(entry, '&:where([data-pointer="coarse"] *)::before'));
+    // Only where the entry says that it is one: elsewhere a target without a size would cover a page.
+    expect(real).toContain("content: var(--touch-entry, none);");
+  });
+
   it("leaves the control sizes alone: a touch pointer does not change the density", () => {
     expect(touch).not.toMatch(/--control-(sm|md|lg)\s*:/);
     expect(read("density.css")).not.toMatch(/pointer:\s*coarse/);

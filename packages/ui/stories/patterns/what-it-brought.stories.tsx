@@ -24,6 +24,7 @@ import { TimelineResult } from "@/components/timeline/timeline-result";
 import { TimelineRun } from "@/components/timeline/timeline-run";
 import { TimelineVerdict } from "@/components/timeline/timeline-verdict";
 import type { UsualColors } from "@/internal/chart/usual";
+import { cn } from "@/lib/cn";
 
 const meta = {
   title: "Patterns/What it brought",
@@ -101,10 +102,12 @@ function parts(all: readonly Entry[], colors?: UsualColors, open?: string) {
 function Sheet({
   note = "Jede Kurve zeigt den Verlauf über 21 Tage, der Ring darauf den Tag, an dem es geschah. Ab dem Doppelten sind Kurven verkleinert: Wie viel es war, sagt der Betrag.",
   when = "2026",
+  className,
   children,
 }: {
   note?: string | null;
   when?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -115,8 +118,9 @@ function Sheet({
         </Heading>
         <span className="ms-auto text-sm text-fg-muted">{when}</span>
       </CardBar>
-      <CardContent className="py-2">{children}</CardContent>
-      {note !== null && <CardFooter className="block text-pretty">{note}</CardFooter>}
+      {/* On the edge of the title over it. */}
+      <CardContent className={cn("px-5 py-2", className)}>{children}</CardContent>
+      {note !== null && <CardFooter className="block px-5 text-pretty">{note}</CardFooter>}
     </Card>
   );
 }
@@ -188,7 +192,7 @@ const lastYear = entries
 export const TwoYears: Story = {
   parameters: { visual: { viewport: { width: 1120, height: 760 } } },
   render: () => (
-    <Sheet when="seit September 2025">
+    <Sheet when="seit September 2025" className="pt-4">
       <Timeline variant="dated">
         <TimelineGroup label="2026" dateTime="2026">
           {parts(entries.slice(32, 47))}

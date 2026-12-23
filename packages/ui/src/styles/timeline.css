@@ -63,6 +63,11 @@
   /* A run has no mark: the piece above it ends with its own entry, where the run's begins. */
   [data-slot="timeline-item"]:has(+ [data-slot="timeline-run"]) {
     --rail-foot: 0px;
+
+    /* Dots stop short of its line, as they do of a mark. */
+    &:is([data-incomplete], :has([data-incomplete])) {
+      --rail-foot: 0.125rem;
+    }
   }
 }
 
@@ -107,6 +112,11 @@
       + [data-slot="timeline-item"] [data-slot="timeline-result"]
     ) {
     --rail-next-inset: 0.625rem;
+  }
+
+  /* Under the name of its year the first one stands as close as any other. */
+  & [data-slot="timeline-day"] > ol > [data-slot="timeline-item"]:first-child {
+    --rail-inset: 0px;
   }
 
   & [data-slot="timeline-entry"] {
@@ -227,31 +237,38 @@
   & [data-slot="timeline-item"] {
     /* The panel measures its entries as it opens, so none of them opens by itself. */
     transition: none;
+    --rail-cover: calc(
+      var(--rail-inset, 0px) + (var(--rail-line) - var(--rail-mark, 0.5rem)) / 2 - var(--rail-clear)
+    );
 
+    /* In place of its own piece an entry has a cover, which holds the run's clear of its mark. */
     &:not([data-incomplete], :has([data-incomplete]))::before {
-      display: none;
-    }
-    & [data-slot="timeline-lead"] {
-      padding-block: calc((var(--rail-line) - var(--rail-mark, 0.5rem)) / 2 - var(--rail-clear));
+      z-index: -1;
+      top: var(--rail-cover);
+      bottom: auto;
+      left: var(--rail-start, 0px);
+      width: var(--rail-lead);
+      height: calc(var(--rail-mark, 0.5rem) + 2 * var(--rail-clear));
       background-color: var(--surface-below);
-      background-clip: content-box;
+      opacity: 1;
     }
-    /* Beside one still open the line is dotted, and under the last mark of all there is none. */
+    /* Down to its foot where its own piece is dotted. */
     &:is([data-incomplete], :has([data-incomplete]))::after {
       content: "";
       position: absolute;
       z-index: -1;
-      inset-block: calc(var(--rail-inset, 0px) + var(--rail-line) / 2) 0;
+      inset-block: var(--rail-cover) 0;
       left: var(--rail-start, 0px);
       width: var(--rail-lead);
       background-color: var(--surface-below);
     }
   }
+  /* And under the last mark of all, where there is none. */
   &:last-child [data-slot="timeline-item"]:last-child::after {
     content: "";
     position: absolute;
     z-index: -1;
-    inset-block: calc(var(--rail-inset, 0px) + var(--rail-line) / 2) 0;
+    inset-block: var(--rail-cover) 0;
     left: var(--rail-start, 0px);
     width: var(--rail-lead);
     background-color: var(--surface-below);

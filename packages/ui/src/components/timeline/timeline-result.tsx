@@ -177,6 +177,8 @@ function ResultCurve({
       <Sparkline
         {...{ data, better, colors, ...rest }}
         height={HEIGHT}
+        // The one mark on it is the day itself.
+        end={false}
         drawIn={false}
         className="min-w-0"
         style={{ width: percent(share) }}
@@ -203,7 +205,7 @@ function ResultCurve({
             strokeWidth={STROKE}
             className={cn(
               "fill-(--surface-below) forced-colors:fill-[Canvas]",
-              usualInk,
+              level === null ? "stroke-fg" : usualInk,
               forcedStroke.text,
             )}
             style={

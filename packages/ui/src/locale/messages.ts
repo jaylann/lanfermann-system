@@ -671,8 +671,8 @@ const german = {
       day === 0 ? "noch kein Tag gemessen" : `Tag ${day} von ${of}`,
     /** The entries folded between two others, always two or more. */
     run: (entries: number) => `${entries} weitere ohne eigenes Ergebnis`,
-    /** The same where the list holds nothing else. */
-    runAlone: (entries: number) => `${entries} ohne eigenes Ergebnis`,
+    /** The same where the list begins with them. */
+    runFirst: (entries: number) => `${entries} ohne eigenes Ergebnis`,
   },
   otpField: {
     /** The name of each box after the first. */
@@ -1489,7 +1489,7 @@ export const en: Messages = {
     shared: (other) => `same days as “${other}”`,
     measuring: (day, of) => (day === 0 ? "no day measured yet" : `day ${day} of ${of}`),
     run: (entries) => `${entries} more without a result of their own`,
-    runAlone: (entries) => `${entries} without a result of their own`,
+    runFirst: (entries) => `${entries} without a result of their own`,
   },
   otpField: {
     slot: (position, total) => `Digit ${position} of ${total}`,

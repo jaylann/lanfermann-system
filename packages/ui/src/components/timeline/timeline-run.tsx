@@ -13,7 +13,8 @@ export type TimelineRunProps = Omit<ComponentProps<"li">, "children" | "onChange
   children: ReactNode;
   /**
    * What is folded here and how many of them, true of all of them. By default „8 weitere ohne eigenes
-   * Ergebnis“, by the number of its entries.
+   * Ergebnis“, by the number of its entries, and „8 ohne eigenes Ergebnis“ where the list begins with
+   * them.
    */
   label?: ReactNode;
   /**
@@ -76,9 +77,10 @@ export function TimelineRun({
           >
             {label ?? (
               <>
-                <span className="group-only/run:hidden">{words.run(entries.length)}</span>
-                <span className="hidden group-only/run:inline">
-                  {words.runAlone(entries.length)}
+                {/* There are no „others“ where the list begins with them. */}
+                <span className="group-first/run:hidden">{words.run(entries.length)}</span>
+                <span className="hidden group-first/run:inline">
+                  {words.runFirst(entries.length)}
                 </span>
               </>
             )}
