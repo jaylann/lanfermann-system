@@ -577,8 +577,8 @@ export function DatabaseView({
   }
 
   const visible = useMemo(
-    () => visibleItems(items, properties, view, query, kept, tag),
-    [items, properties, view, query, kept, tag],
+    () => visibleItems(items, properties, view, query, kept, tag, words.stars),
+    [items, properties, view, query, kept, tag, words.stars],
   );
   // Keyed by the values, not the object: a page that writes `can={{ … }}` inline does not
   // rebuild the state on every render. A test per record is keyed by itself, so what is drawn

@@ -19,13 +19,14 @@ import {
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { type DatabaseSection, optionById, personById, starsOf } from "./model";
+import { type DatabaseSection, optionById, personById, starsOf, starsOrder } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import type {
   DatabaseGroup,
   DatabaseItem,
   DatabaseProperty,
   DatabaseRatingProperty,
+  DatabaseSort,
 } from "./types";
 
 /**
@@ -86,17 +87,32 @@ export function StarCount({ count, max }: { count: number; max: number }) {
 /** What a record can be moved to or filtered by, drawn as it stands in a menu. */
 type GroupChoice = { id: string; label: ReactNode };
 
-/** The numbers of stars one can choose, the most first, each drawn as it stands in a menu. */
-export function starChoices(property: DatabaseRatingProperty): GroupChoice[] {
+/**
+ * The numbers of stars one can choose, each drawn as it stands in a menu: the most first, or the
+ * fewest (`asc`) where the menu stands for groups that go that way.
+ */
+export function starChoices(
+  property: DatabaseRatingProperty,
+  order: DatabaseSort["direction"] = "desc",
+): GroupChoice[] {
   const max = starsOf(property);
-  return Array.from({ length: max }, (_, index) => max - index).map((count) => ({
-    id: String(count),
-    label: <StarCount count={count} max={max} />,
-  }));
+  return Array.from({ length: max }, (_, index) => (order === "asc" ? index + 1 : max - index)).map(
+    (count) => ({
+      id: String(count),
+      label: <StarCount count={count} max={max} />,
+    }),
+  );
 }
 
-/** The groups a record can be moved to by a menu: a property's options, people or stars. */
-export function groupChoices(property: DatabaseProperty, look: OptionChipLook): GroupChoice[] {
+/**
+ * The groups a record can be moved to by a menu: a property's options, people or stars, in the
+ * order the groups have in a view with this `sort`.
+ */
+export function groupChoices(
+  property: DatabaseProperty,
+  look: OptionChipLook,
+  sort: DatabaseSort | null | undefined,
+): GroupChoice[] {
   if ("options" in property) {
     return property.options.map((option) => ({
       id: option.id,
@@ -106,7 +122,7 @@ export function groupChoices(property: DatabaseProperty, look: OptionChipLook): 
   if (property.type === "person") {
     return property.people.map((person) => ({ id: person.id, label: person.name }));
   }
-  return property.type === "rating" ? starChoices(property) : [];
+  return property.type === "rating" ? starChoices(property, starsOrder(property, sort)) : [];
 }
 
 /**

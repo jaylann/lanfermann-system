@@ -2890,11 +2890,21 @@ Every component belongs to one of the four matters, and takes its treatment from
   that is never cut: where it stands first and a phone has no room for ten of them, the title gives
   way, to the stars and not to a long name of their column, which is cut. A rating that is empty
   draws nothing, not five empty stars. It is sorted by its number. In a filter, a group and a
-  board's columns it goes by its whole stars, the most first, each drawn as its row of stars: 4,6
+  board's columns it goes by its whole stars, each drawn as its row of stars: 4,6
   has filled four and only begun the fifth, so it stands under four, the row that looks like its
   own, and never under a fifth star it does not have. A group for less than one star is there only
-  while it holds records. „Neu“ outside the groups starts in the one without a rating, also where
-  none is in it yet: the first group is five stars, which nobody has given. The filter's chip says
+  while it holds records. The groups go from the most stars down. They go from the fewest up where
+  the view sorts by the stars that way, so the groups and the records in them run alike, or where
+  the property says so (`groupOrder`), for a page on which the bad reviews are the ones that need
+  somebody; the view's sort goes before the property. The group without a rating stands last either
+  way, as what is empty does in a sort, also as a board's column (before #608 it stood first, as the
+  empty group of every other type still does). The menu that moves a record lists the groups as they
+  stand. The filter's list keeps the most stars first: it is a list of values, not of groups.
+  „Neu“ outside the groups starts in the one without a rating, also where none is in it yet: the
+  first group is a number of stars, which nobody has given. The search finds a rating as the page
+  says it, „5 Sterne“ or “5 stars” in its language, and by the group's stars for an average. Number
+  and word count only together and the number whole: „5“ alone would find what is no rating, „Sterne“
+  every review, and „1 Stern“ those of ten. The filter's chip says
   its stars in words („Sterne: 1 Stern, 2 Sterne“), since rows of stars in a line of text would have
   to be counted. At 14px 4,7 and 4,95 look the same: a column of averages has the number in a column
   beside it.
