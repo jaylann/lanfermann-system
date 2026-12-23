@@ -38,7 +38,13 @@
     overflow-y: clip;
   }
 
-  /* Each entry's piece of the rail ends clear of the mark of the entry below. */
+  /*
+   * Each entry's piece of the rail ends clear of the mark of the entry below. What a run knows of the
+   * one below it is not for the entries in it, but for its last one.
+   */
+  [data-slot="timeline-run"] [data-slot="timeline-item"]:not(:last-child) {
+    --rail-next-inset: 0px;
+  }
   :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="avatar"]) {
     --rail-next: 1.5rem;
   }
@@ -109,7 +115,7 @@
   }
 
   /* Under the name of its year the first one stands as close as any other. */
-  & [data-slot="timeline-day"] > ol > [data-slot="timeline-item"]:first-child {
+  & :where([data-slot="timeline-day"] > ol) > [data-slot="timeline-item"]:first-child {
     --rail-inset: 0px;
   }
 
@@ -154,6 +160,12 @@
   @container timeline (width < 42rem) {
     & [data-slot="timeline-title"] {
       margin-inline-end: 0;
+    }
+    /* With its day over it an entry is high enough for a finger, and without one it is made so. */
+    @media (pointer: coarse) {
+      & [data-slot="timeline-item"]:not(:has([data-slot="timeline-time"])) {
+        --timeline-foot: 1rem;
+      }
     }
   }
 

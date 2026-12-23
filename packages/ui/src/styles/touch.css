@@ -104,7 +104,8 @@
  * The name of an entry in a list is a line of text, and no target of 44px fits around one that has
  * other lines above and below it. There the whole entry is the target: `touch-entry` stands on the
  * entry and `touch-entry-link` on the link in it that is its name. What else can be pressed in the
- * entry stands above that. A link that says it is a name in an entry that says nothing is its words
+ * entry stands above that, and keeps its place where it has one (`:where`); a picture in it lets
+ * the press through (`pointer-events: none`). A link that says it is a name in an entry that says nothing is its words
  * and nothing more, so it never covers a page by accident.
  *
  * The target is the link's `::before`: after its last word it would be a place for the line to break.
@@ -117,7 +118,9 @@
       position: absolute;
       inset: 0;
     }
-    & :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link) {
+    :where(
+      & :is(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link)
+    ) {
       position: relative;
       z-index: 1;
     }
@@ -129,7 +132,9 @@
       position: absolute;
       inset: 0;
     }
-    & :where(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link) {
+    :where(
+      & :is(a, button, input, select, textarea, summary, [role="button"]):not(.touch-entry-link)
+    ) {
       position: relative;
       z-index: 1;
     }

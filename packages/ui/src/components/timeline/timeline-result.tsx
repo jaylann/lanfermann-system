@@ -143,7 +143,7 @@ function ResultCurve({
       aria-hidden
       data-slot="timeline-curve"
       // All of it is drawn in as one, so the ring does not wait for its line.
-      className="relative block w-22 shrink-0 chart-draw @2xl/timeline:w-36 @4xl/timeline:w-64"
+      className="pointer-events-none relative block w-22 shrink-0 chart-draw @2xl/timeline:w-36 @4xl/timeline:w-64"
       style={{ height: HEIGHT }}
     >
       <Sparkline
