@@ -40,7 +40,7 @@ export type ChartMarker = {
   /** What happened, worded for the reader: „Version 2.3 im App Store“. */
   label: string;
   /**
-   * What kind of thing it is, in a word: „Release“, „Presse“. The readout writes it after the
+   * What kind of thing it is, in a word: „Release“, „Start“. The readout writes it after the
    * label, quieter; the table and the keys say it before („Release: Version 2.3“).
    */
   kind?: string;

@@ -11,13 +11,7 @@ import { pointLabel, toTime } from "@/internal/chart/time";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 
-import {
-  everyDeploy,
-  milestones,
-  shownOf,
-  type VisitorDay,
-  visitorDays,
-} from "./marker-story-data";
+import { everyDeploy, milestones, shownOf, type VisitorDay, visitorDays } from "./story-markers";
 import { TimeSeriesChart, type TimeSeriesChartProps } from "./time-series-chart";
 
 const MARK = '[data-slot="time-series-chart-flag"]';

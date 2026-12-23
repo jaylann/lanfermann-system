@@ -24,7 +24,6 @@ import { Text } from "@/components/text/text";
 import { share } from "@/internal/chart/scale";
 import { pointLabel, toTime } from "@/internal/chart/time";
 
-import { of, shownOf } from "./marker-story-data";
 import {
   clickRateDays,
   costDays,
@@ -40,6 +39,7 @@ import {
   revenueMonths,
   visitDays,
 } from "./story-data";
+import { of, shownOf } from "./story-markers";
 import {
   TimeSeriesChart,
   type TimeSeriesChartActive,
