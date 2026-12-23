@@ -87,6 +87,108 @@ export const Quarter: Story = {
   ),
 };
 
+const count = { maximumFractionDigits: 0 } as const;
+
+const enquiries: WaterfallStep[] = [
+  { name: "Oktober", value: 420, kind: "start" },
+  { name: "Empfehlungen", value: 65 },
+  { name: "Website", value: -90 },
+  { name: "Messe", value: 40 },
+  { name: "November", value: 0, kind: "total" },
+];
+
+/**
+ * What changed from one month to the next. „Oktober“ is a `start`: a sum with a value of its own,
+ * in the colour of a total and without a sign, not a gain of 420.
+ */
+export const FromOneSumToAnother: Story = {
+  render: () => (
+    <Waterfall
+      className="w-[42rem] max-w-full"
+      label="Anfragen, November gegen Oktober"
+      data={enquiries}
+      format={count}
+    />
+  ),
+};
+
+/** The same with quiet gains and losses, and the sums in Indigo. */
+export const FromOneSumToAnotherQuiet: Story = {
+  render: () => (
+    <Waterfall
+      className="w-[42rem] max-w-full"
+      label="Anfragen, November gegen Oktober"
+      colors="quiet"
+      tone="accent"
+      data={enquiries}
+      format={count}
+    />
+  ),
+};
+
+/**
+ * An account that opens overdrawn, and opens anew in the next quarter with money put in: the second
+ * `start` stands from zero with its own value, and no hairline leads to it.
+ */
+export const OpensAnew: Story = {
+  parameters: { visual: { viewport: { width: 980, height: 460 } } },
+  render: () => (
+    <Waterfall
+      className="w-[56rem] max-w-full"
+      label="Kontostand im ersten Halbjahr"
+      data={[
+        { name: "Anfang Januar", value: -3_200, kind: "start" },
+        { name: "Eingänge", value: 14_800 },
+        { name: "Ausgaben", value: -9_100 },
+        { name: "Ende März", value: 0, kind: "total" },
+        { name: "Anfang April", value: 8_000, kind: "start" },
+        { name: "Eingänge", value: 12_600 },
+        { name: "Ausgaben", value: -10_900 },
+        { name: "Ende Juni", value: 0, kind: "total" },
+      ]}
+      format={euro}
+    />
+  ),
+};
+
+/**
+ * Nobody counted in October, so the sum is not known and neither is November's: both say so in
+ * words, and no column stands where a sum of zero would. The changes are known and written. From
+ * the next `start` on the chart draws again.
+ */
+export const UnknownStart: Story = {
+  parameters: { visual: { viewport: { width: 980, height: 460 } } },
+  render: () => (
+    <Waterfall
+      className="w-[56rem] max-w-full"
+      label="Anfragen seit Oktober"
+      data={[
+        { name: "Oktober", value: Number.NaN, kind: "start" },
+        { name: "Empfehlungen", value: 65 },
+        { name: "Website", value: -90 },
+        { name: "November", value: 0, kind: "total" },
+        { name: "Dezember", value: 380, kind: "start" },
+        { name: "Empfehlungen", value: 40 },
+        { name: "Website", value: -30 },
+        { name: "Januar", value: 0, kind: "total" },
+      ]}
+      format={count}
+    />
+  ),
+};
+
+/** No sum is known at all: the changes are written, and there is no scale to read them on. */
+export const NothingKnown: Story = {
+  render: () => (
+    <Waterfall
+      className="w-[42rem] max-w-full"
+      label="Anfragen, November gegen Oktober"
+      data={enquiries.map((step) => (step.kind === "start" ? { ...step, value: NaN } : step))}
+      format={count}
+    />
+  ),
+};
+
 /** Costs larger than the revenue: the result hangs below zero, its round end at the bottom. */
 export const NegativeResult: Story = {
   name: "Negative result",
@@ -196,6 +298,53 @@ export const Keyboard: Story = {
       await waitFor(() => expect(said()).toHaveTextContent(/^Ergebnis: Summe 25\.860\s€$/u));
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(canvasElement.querySelector("[data-shown]")).toBeNull());
+    });
+  },
+};
+
+/** A start is said as a sum, without a sign, in the readout and in the table; unknown, in words. */
+export const StartIsSaid: Story = {
+  render: () => (
+    <Waterfall
+      className="w-[42rem] max-w-full"
+      label="Anfragen seit Oktober"
+      data={[...enquiries, { name: "Dezember", value: NaN, kind: "start" }, enquiries[1]!]}
+      format={count}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+    await userEvent.tab();
+    await step("the start, then what is added to it", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Oktober: Summe 420$/u));
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() =>
+        expect(said()).toHaveTextContent(/^Empfehlungen: Veränderung \+65, Stand 485$/u),
+      );
+    });
+    await step("an unknown one", async () => {
+      await userEvent.keyboard("{End}");
+      await waitFor(() =>
+        expect(said()).toHaveTextContent(/^Empfehlungen: Veränderung \+65, Stand Keine Daten$/u),
+      );
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(said()).toHaveTextContent(/^Dezember: Summe Keine Daten$/u));
+    });
+    await step("the same in the table", async () => {
+      const cells = canvas
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => [...row.children].map((cell) => cell.textContent));
+      await expect(cells).toEqual([
+        ["Oktober", "Summe", "420"],
+        ["Empfehlungen", "+65", "485"],
+        ["Website", "−90", "395"],
+        ["Messe", "+40", "435"],
+        ["November", "Summe", "435"],
+        ["Dezember", "Summe", "Keine Daten"],
+        ["Empfehlungen", "+65", "Keine Daten"],
+      ]);
     });
   },
 };
