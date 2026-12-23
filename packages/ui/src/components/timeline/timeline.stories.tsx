@@ -1,12 +1,18 @@
 import { Invoice01Icon, Mail01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { type ComponentProps, type ReactNode, useState } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { Avatar, AvatarFallback } from "@/components/avatar/avatar";
 import { Button } from "@/components/button/button";
+import { Link } from "@/components/link/link";
+import { Masked } from "@/components/masked/masked";
 
+import { AT, entries, euro, hardest, kinds, type Moved, noteOf, WINDOW } from "./story-data";
 import { Timeline, TimelineGroup, TimelineItem } from "./timeline";
+import { TimelineResult } from "./timeline-result";
+import { TimelineRun } from "./timeline-run";
+import { TimelineVerdict } from "./timeline-verdict";
 
 const meta = {
   title: "Components/Timeline",
@@ -207,6 +213,444 @@ export const Gate: Story = {
       await click("toggle");
       await new Promise((done) => requestAnimationFrame(done));
       await expect(moving()).toHaveLength(0);
+    });
+  },
+};
+
+/**
+ * `variant="dated"`: the days stand in a column of their own, for a list that is read for when
+ * something was. People lead their entries here as in the other list.
+ */
+export const Dated: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 820, height: 260 } } },
+  render: () => (
+    <Timeline variant="dated">
+      <TimelineItem time="19. Nov." dateTime="2026-11-19" avatar={<Person initials="AW" />}>
+        <strong>Anna Weber</strong> hat das Angebot <Whole>A-2026-0418</Whole> angenommen.
+      </TimelineItem>
+      <TimelineItem time="17. Nov." dateTime="2026-11-17" icon={Mail01Icon}>
+        Das Angebot <Whole>A-2026-0421</Whole> wurde an <strong>Bäckerei Kornprobst</strong>{" "}
+        versendet.
+      </TimelineItem>
+      <TimelineItem time="12. Nov." dateTime="2026-11-12" tone="danger">
+        Die Zahlung für die Rechnung <Whole>R-2026-0112</Whole> ist fehlgeschlagen.
+      </TimelineItem>
+      <TimelineItem time="24. Sept." dateTime="2026-09-24">
+        Das Angebot <Whole>A-2026-0397</Whole> ist abgelaufen.
+      </TimelineItem>
+      <TimelineItem time="3. Aug." dateTime="2026-08-03" avatar={<Person initials="JK" />}>
+        <strong>Jonas Klein</strong> hat <strong>Lena Fischer</strong> ins Team eingeladen.
+      </TimelineItem>
+    </Timeline>
+  ),
+};
+
+const movedOf = (list: typeof entries, index: number) => list[index]!.result as Moved;
+
+function curveOf({ data, usual, stretch, counting }: Moved) {
+  return { data, usual, stretch, incomplete: counting, ahead: WINDOW - data.length };
+}
+
+/**
+ * What a `TimelineResult` can say: more and less than usual, a rise nobody has an explanation for, a
+ * figure that is still growing, a figure alone, days without anything to hold them against, as much
+ * as usual to the euro.
+ */
+export const Results: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 820, height: 760 } } },
+  render: () => {
+    const [more, less, unknown] = [movedOf(entries, 4), movedOf(entries, 23), movedOf(entries, 13)];
+    const counting = movedOf(hardest, 1);
+    return (
+      <Timeline variant="dated">
+        <TimelineItem
+          time="15. Dez."
+          icon={kinds.campaign.icon}
+          result={
+            <TimelineResult
+              {...curveOf(counting)}
+              value={counting.value}
+              format={euro}
+              note={noteOf(counting)}
+              at={AT}
+            />
+          }
+        >
+          Weihnachtsbäume im Topf
+        </TimelineItem>
+        <TimelineItem
+          time="29. Nov."
+          icon={kinds.press.icon}
+          result={
+            <TimelineResult
+              {...curveOf(more)}
+              value={more.value}
+              format={euro}
+              note={noteOf(more)}
+              at={AT}
+            />
+          }
+        >
+          Gartensendung stellt unseren Adventskalender mit Samen vor
+        </TimelineItem>
+        <TimelineItem
+          time="24. Sept."
+          result={
+            <TimelineResult
+              {...curveOf(unknown)}
+              value={unknown.value}
+              format={euro}
+              note={noteOf(unknown)}
+            />
+          }
+        />
+        <TimelineItem
+          time="1. Aug."
+          icon={kinds.outage.icon}
+          result={
+            <TimelineResult
+              {...curveOf(less)}
+              value={less.value}
+              format={euro}
+              note={noteOf(less)}
+              at={AT}
+            />
+          }
+        >
+          Kartenzahlung gestört, fünf Tage nur auf Rechnung
+        </TimelineItem>
+        <TimelineItem
+          time="8. Juli"
+          icon={kinds.price.icon}
+          result={<TimelineResult value={312} format={euro} note="in 4 Tagen, üblich 660 €" />}
+        >
+          Saatgut im Bündel
+        </TimelineItem>
+        <TimelineItem
+          time="2. Juli"
+          icon={kinds.campaign.icon}
+          result={
+            <TimelineResult
+              data={more.data}
+              value={null}
+              note="5.882 € in 9 Tagen, kein Vergleich"
+              at={AT}
+            />
+          }
+        >
+          Der Shop geht online
+        </TimelineItem>
+        <TimelineItem
+          time="1. Juli"
+          icon={kinds.mail.icon}
+          result={
+            <TimelineResult
+              data={less.data.map((value) => (value === null ? null : less.usual))}
+              usual={less.usual}
+              value={0.2}
+              format={euro}
+              note="in 5 Tagen, üblich 745 €"
+              at={AT}
+            />
+          }
+        >
+          Newsletter: Der Shop geht online
+        </TimelineItem>
+      </Timeline>
+    );
+  },
+};
+
+/** Hidden, an amount gives way to glyphs. Its curve stays, which says nothing of its size. */
+export const Hidden: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 820, height: 140 } } },
+  render: () => {
+    const more = movedOf(entries, 4);
+    return (
+      <Timeline variant="dated">
+        <TimelineItem
+          time="29. Nov."
+          icon={kinds.press.icon}
+          result={
+            <TimelineResult
+              {...curveOf(more)}
+              masked
+              value={more.value}
+              format={euro}
+              note={
+                <>
+                  in 9 Tagen, üblich <Masked masked unit={"\u00a0€"} />
+                </>
+              }
+              at={AT}
+            />
+          }
+        >
+          Gartensendung stellt unseren Adventskalender mit Samen vor
+        </TimelineItem>
+      </Timeline>
+    );
+  },
+};
+
+/** What a `TimelineVerdict` can say, after the name in either list. */
+export const Verdicts: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 820, height: 420 } } },
+  render: () => {
+    const items = [
+      { title: "Gutscheine zum Ausdrucken", verdict: { state: "measuring", day: 0, of: 14 } },
+      { title: "48 Pflanzenporträts", verdict: { state: "measuring", day: 3, of: 14 } },
+      { title: "Versand ab 60 € frei", verdict: { state: "shared", with: "Gartensendung" } },
+      { title: "Neue Fotos für alle Gehölze", verdict: { state: "chance" } },
+      { title: "Ratgeber: Laub, Kompost, Mulch", verdict: { state: "unknown" } },
+    ] as const;
+    const list = items.map(({ title, verdict }, index) => (
+      <TimelineItem
+        key={title}
+        time={`${20 - index}. Dez.`}
+        result={<TimelineVerdict {...verdict} />}
+      >
+        {title}
+      </TimelineItem>
+    ));
+    return (
+      <div className="flex flex-col gap-8">
+        <Timeline variant="dated">{list}</Timeline>
+        <Timeline>{list}</Timeline>
+      </div>
+    );
+  },
+};
+
+const things = [
+  ["21. Nov.", "pictures", "Neue Fotos für alle Gehölze"],
+  ["17. Nov.", "change", "Kasse merkt sich die Lieferadresse"],
+  ["12. Nov.", "mail", "Newsletter: Was jetzt noch in die Erde darf"],
+] as const;
+
+function Folded(props: Omit<ComponentProps<typeof TimelineRun>, "children">) {
+  const more = movedOf(entries, 4);
+  return (
+    <Timeline variant="dated">
+      <TimelineItem
+        time="29. Nov."
+        icon={kinds.press.icon}
+        result={
+          <TimelineResult
+            {...curveOf(more)}
+            value={more.value}
+            format={euro}
+            note={noteOf(more)}
+            at={AT}
+          />
+        }
+      >
+        <Link variant="title" href="#gartensendung">
+          Gartensendung stellt unseren Adventskalender mit Samen vor
+        </Link>
+      </TimelineItem>
+      <TimelineRun {...props}>
+        {things.map(([time, kind, title]) => (
+          <TimelineItem
+            key={title}
+            time={time}
+            icon={kinds[kind].icon}
+            iconLabel={kinds[kind].name}
+            result={<TimelineVerdict state="chance" />}
+          >
+            <Link variant="title" href={`#${kind}`}>
+              {title}
+            </Link>
+          </TimelineItem>
+        ))}
+      </TimelineRun>
+      <TimelineItem time="3. Nov." icon={kinds.price.icon}>
+        <Link variant="title" href="#knollen">
+          Knollen und Zwiebeln um 20 % gesenkt
+        </Link>
+      </TimelineItem>
+    </Timeline>
+  );
+}
+
+/** An entry joins a dated list as it does the other one, with all that is under its name. */
+export const JoiningDated: Story = {
+  name: "Joining, dated",
+  parameters: {
+    layout: "padded",
+    visual: {
+      viewport: { width: 820, height: 380 },
+      motion: [{ name: "join", click: '[data-step="join"]' }],
+    },
+  },
+  render: function Render() {
+    const [count, setCount] = useState(0);
+    const joining = [entries[4]!, entries[23]!];
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <Button
+          size="sm"
+          variant="secondary"
+          data-step="join"
+          onClick={() => setCount((current) => Math.min(current + 1, joining.length))}
+        >
+          Nächstes Ergebnis
+        </Button>
+        <Timeline variant="dated">
+          {joining
+            .slice(0, count)
+            .reverse()
+            .map(({ key, title, result }) => (
+              <TimelineItem
+                key={key}
+                time="heute"
+                icon={kinds.campaign.icon}
+                result={
+                  <TimelineResult
+                    {...curveOf(result as Moved)}
+                    value={(result as Moved).value}
+                    format={euro}
+                    note={noteOf(result as Moved)}
+                    at={AT}
+                  />
+                }
+              >
+                {title}
+              </TimelineItem>
+            ))}
+          <TimelineItem
+            time="21. Nov."
+            icon={kinds.pictures.icon}
+            result={<TimelineVerdict state="chance" />}
+          >
+            Neue Fotos für alle Gehölze
+          </TimelineItem>
+          <TimelineItem time="17. Nov." icon={kinds.change.icon}>
+            Kasse merkt sich die Lieferadresse
+          </TimelineItem>
+        </Timeline>
+      </div>
+    );
+  },
+};
+
+/**
+ * Entries that brought nothing of their own are one line, which says how many they are and opens to
+ * all of them. The rail stays whole behind it while they come and go.
+ */
+export const Run: Story = {
+  parameters: {
+    layout: "padded",
+    visual: {
+      viewport: { width: 820, height: 320 },
+      target: '[data-slot="timeline-run-trigger"]',
+      motion: [{ name: "open", click: '[data-slot="timeline-run-trigger"]' }],
+    },
+  },
+  render: () => <Folded />,
+};
+
+/** In a list of the last days, with one that is still open among those folded and none after it. */
+export const RunLast: Story = {
+  name: "Run at the end, open",
+  parameters: {
+    layout: "padded",
+    visual: {
+      viewport: { width: 620, height: 300 },
+      motion: [{ name: "close", click: '[data-slot="timeline-run-trigger"]', frames: 6 }],
+    },
+  },
+  render: () => (
+    <Timeline className="max-w-[540px]">
+      <TimelineItem time="14:32" avatar={<Person initials="AW" />}>
+        <strong>Anna Weber</strong> hat das Angebot <Whole>A-2026-0418</Whole> angenommen.
+      </TimelineItem>
+      <TimelineRun label="4 weitere von heute" time="8 bis 12 Uhr" defaultOpen>
+        <TimelineItem time="11:40" icon={Mail01Icon}>
+          Drei Erinnerungen wurden versendet.
+        </TimelineItem>
+        <TimelineItem time="10:15" incomplete>
+          Die Zahlung für die Rechnung <Whole>R-2026-0112</Whole> wird geprüft.
+        </TimelineItem>
+        <TimelineItem time="09:12" avatar={<Person initials="JK" />}>
+          <strong>Jonas Klein</strong> hat sich angemeldet.
+        </TimelineItem>
+        <TimelineItem time="08:03" icon={Invoice01Icon}>
+          Die Rechnung <Whole>R-2026-0113</Whole> wurde erstellt.
+        </TimelineItem>
+      </TimelineRun>
+    </Timeline>
+  ),
+};
+
+const onOpenChange = fn();
+
+/** The pointer and the keys on a run, what is found in it while it is closed, and a run of one. */
+export const Keyboard: Story = {
+  parameters: { layout: "padded" },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      <Folded onOpenChange={onOpenChange} />
+      <Timeline aria-label="Eine allein">
+        <TimelineRun>
+          <TimelineItem>Das Angebot A-2026-0418 wurde angenommen.</TimelineItem>
+        </TimelineRun>
+        <TimelineRun>{[]}</TimelineRun>
+      </Timeline>
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: "3 weitere ohne eigenes Ergebnis" });
+    const panel = () =>
+      canvasElement.querySelector<HTMLElement>('[data-slot="timeline-run-panel"]')!;
+    const folded = () => canvas.queryByRole("link", { name: "Kasse merkt sich die Lieferadresse" });
+    onOpenChange.mockClear();
+
+    await step("Closed, what it holds is in the page for the browser's search only", async () => {
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(panel()).toHaveTextContent("Kasse merkt sich die Lieferadresse");
+      await expect(panel()).toHaveAttribute("hidden");
+      await expect(panel().getBoundingClientRect().height).toBe(0);
+    });
+
+    await step("Tab reaches the line after the name above it, and Enter opens it", async () => {
+      await userEvent.tab();
+      await userEvent.tab();
+      await expect(trigger).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await expect(onOpenChange).toHaveBeenLastCalledWith(true);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await waitFor(() => expect(folded()).toBeVisible());
+    });
+
+    await step("The next Tab is the first of its entries", async () => {
+      await userEvent.tab();
+      await expect(canvas.getByRole("link", { name: "Neue Fotos für alle Gehölze" })).toHaveFocus();
+    });
+
+    await step("It is as high as what it holds", async () => {
+      await waitFor(() =>
+        expect(Math.round(panel().getBoundingClientRect().height)).toBe(
+          Math.round(panel().firstElementChild!.getBoundingClientRect().height),
+        ),
+      );
+    });
+
+    await step("A press closes it, and the focus no longer goes to its entries", async () => {
+      const link = canvas.getByRole("link", { name: "Neue Fotos für alle Gehölze" });
+      await userEvent.click(trigger);
+      await expect(onOpenChange).toHaveBeenLastCalledWith(false);
+      await waitFor(() => expect(panel()).toHaveAttribute("hidden"));
+      // The browser's own answer: `userEvent.tab()` does not know what is only there to be found.
+      link.focus();
+      await expect(link).not.toHaveFocus();
+    });
+
+    await step("A run of one is that entry, and one of none is nothing", async () => {
+      const list = canvas.getByRole("list", { name: "Eine allein" });
+      await expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+      await expect(within(list).queryByRole("button")).toBeNull();
     });
   },
 };

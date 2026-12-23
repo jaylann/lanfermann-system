@@ -65,7 +65,7 @@ export function TimelineRun({
         onOpenChange={onOpenChange && ((next) => onOpenChange(next))}
       >
         {/* It stands under the names of the others. Where there are none, on the list's edge. */}
-        <div className="flex py-1 not-group-only/run:ps-[calc(var(--rail-start,0px)+var(--rail-lead)+var(--timeline-gap,0.75rem))]">
+        <div className="flex pt-1 pb-(--timeline-run-foot,0.75rem) not-group-only/run:ps-[calc(var(--rail-start,0px)+var(--rail-lead)+var(--timeline-gap,0.75rem))]">
           <CollapsiblePrimitive.Trigger
             data-slot="timeline-run-trigger"
             className={cn(
@@ -85,7 +85,7 @@ export function TimelineRun({
             {time !== undefined && ", "}
             {/* The chevron never starts a line alone: it keeps to the time, or to the last word. */}
             <span className="whitespace-nowrap">
-              {time ?? <>&#8288;</>}
+              {time ?? <span aria-hidden>&#8288;</span>}
               {chevron}
             </span>
           </CollapsiblePrimitive.Trigger>
