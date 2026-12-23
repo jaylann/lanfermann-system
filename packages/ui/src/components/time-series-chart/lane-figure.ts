@@ -95,8 +95,9 @@ export function laneFigure({
     };
   }
   const own = beyondIn(points, lit.from, lit.to, style);
-  // The sum's part is that of its charts together, so the figures of a stretch add up.
-  const part = total && beyond !== null ? beyondOf(beyond, style) : own;
+  // The sum's part is that of its charts together, so the figures of a stretch add up; its own where
+  // that would write out what one of them hides.
+  const part = total && beyond && (masked || !beyond.masked) ? beyondOf(beyond.amount, style) : own;
   if (part)
     return {
       text: part.text,

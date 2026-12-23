@@ -16,7 +16,14 @@ import { extent, share, type ValueAxis } from "./scale";
 /** Where the axis gives way: at this value, which stands at this share of the height. */
 export type Bend = { value: number; at: number };
 
-export type SpikeAxis = ValueAxis & { bend?: Bend };
+export type SpikeAxis = ValueAxis & {
+  bend?: Bend;
+  /**
+   * It is the axis of a line held against its usual level: its numbers have a short line each beside
+   * the plot and none across it but the foot's, which would lie on that level.
+   */
+  marked?: true;
+};
 
 /** Where the bend stands, as a share of the height. */
 const BEND = 0.72;
@@ -36,8 +43,16 @@ export function placeOn({ domain, bend }: Pick<SpikeAxis, "domain" | "bend">, va
     : bend.at + share(value, [bend.value, head]) * (1 - bend.at);
 }
 
-/** How far over the rest a value still stands under the bend, so that the line passes it steeply. */
-const CLOSE = 1.5;
+/**
+ * How high a line may stand at most before and after it passes the bend, as shares of it: the cut is
+ * read where the line falls or rises steeply, not on a piece that runs beside the bend.
+ */
+const [UNDER, ABOVE] = [0.68, 1.4];
+/**
+ * How far the bend may be raised for that, in times of the rest: a little where something stood out,
+ * whose shape needs the height, and far where nothing did, which is a quiet line at any height.
+ */
+const [NEARBY, QUIET] = [1.6, 5];
 /** The room over the highest value, as a share of it: under the bend, and under the plot's head. */
 const OVER = 1.06;
 const HEAD = 1.12;
@@ -62,36 +77,75 @@ function roundUnder(most: number): number {
 }
 
 /**
- * The axis for `values`, or undefined where there is none of its own to make: without a value, or
- * with one below zero. It has few numbers, since the usual level is what the line is held
- * against: nought, a round one, and over a bend the spike's own.
+ * The value the axis of `line` gives way at: right over `calm`, the highest of the rest, or as little
+ * higher as it takes for the line to pass it steeply, if that is near enough. Else the best of these.
+ */
+function bendOf(line: readonly (number | null)[], calm: number, quiet: boolean): number {
+  // How steeply the line passes a bend where it does so the least: 1 and more is steep.
+  const steepness = (bend: number) =>
+    Math.min(
+      ...line.slice(1).map((b, index) => {
+        const a = line[index]!;
+        if (a === null || b === null || a > bend === b > bend) return Infinity;
+        return Math.min((bend * UNDER) / Math.min(a, b), Math.max(a, b) / (bend * ABOVE));
+      }),
+    );
+  const over = [...new Set(line)]
+    .filter((value) => value !== null && value > calm)
+    .toSorted((a, b) => a! - b!) as number[];
+  // With each of the higher values as the highest under it, where the next one leaves the room.
+  const raised = over
+    .map((value) => value / UNDER)
+    .filter(
+      (bend, index) => bend < (over[index + 1] ?? 0) && bend <= calm * (quiet ? QUIET : NEARBY),
+    );
+  const bends = [calm * OVER, ...raised];
+  const steep = bends.map(steepness);
+  const good = steep.findIndex((each) => each >= 1 - 1e-9);
+  return bends[good === -1 ? steep.indexOf(Math.max(...steep)) : good]!;
+}
+
+/**
+ * The axis for the values of a `line` in their order (null where there is none), or undefined where
+ * there is none of its own to make: without a value, or with one below zero. It has few numbers,
+ * since the usual level is what the line is held against: nought, a round one, and over a bend the
+ * spike's own.
  *
  * `held` are the values that have a usual, and those levels. A week held against its usual is what
  * the line is about, so it has to be far out before the axis gives way for it, while the weeks of a
  * start, which nothing can be held against, never press them flat.
  */
 export function spikeAxis(
-  values: readonly number[],
+  line: readonly (number | null)[],
   held: readonly number[],
-  { integer = false }: { integer?: boolean } = {},
+  {
+    others = [],
+    quiet = false,
+    integer = false,
+  }: {
+    /** What is drawn beside the line and has to find its place too: a target, a period before. */
+    others?: readonly number[];
+    /** Nothing in it stood out. */
+    quiet?: boolean;
+    integer?: boolean;
+  } = {},
 ): SpikeAxis | undefined {
+  const values = [...line.filter((value) => value !== null), ...others];
   const all = extent([...values, ...held]);
   if (!all || all[0] < 0) return undefined;
   const top = all[1];
   // What brought nothing is a line on nought, and no other number means anything there.
-  if (top === 0) return { domain: [0, 1], ticks: [0] };
-  const calm = calmTop(held.length > 0 ? held : values);
+  if (top === 0) return { domain: [0, 1], ticks: [0], marked: true };
+  // Something that has died since its start is held against nought, which no axis can be made for.
+  const calm = calmTop(held) || calmTop(values);
   const even = calm * NEAR >= top;
-  // A little room over the rest, so that its highest week ends clear of the bend.
-  const most = even
-    ? top
-    : Math.max(...values.filter((value) => value <= calm * CLOSE), calm) * OVER;
+  const most = even ? top : bendOf(line, calm, quiet);
   // Clear of the bend too, or its number stands beside the sign that the scale changes.
-  const line = roundUnder(most * 0.85);
-  const ticks = [0, integer ? Math.max(1, line) : line].filter((tick) => tick <= most);
+  const round = roundUnder(most * 0.85);
+  const ticks = [0, integer ? Math.max(1, round) : round].filter((tick) => tick <= most);
   return even
-    ? { domain: [0, top * HEAD], ticks }
-    : { domain: [0, top], ticks: [...ticks, top], bend: { value: most, at: BEND } };
+    ? { domain: [0, top * HEAD], ticks, marked: true }
+    : { domain: [0, top], ticks: [...ticks, top], bend: { value: most, at: BEND }, marked: true };
 }
 
 /** Where a line is cut, as a share across the plot, and how steeply it rises there, in shares. */

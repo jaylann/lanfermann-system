@@ -9,7 +9,7 @@
 import type { IconSvgElement } from "@/components/icon/icon";
 import { dateFormatter } from "@/lib/format";
 
-import { placeMarkers, stretchEnds } from "./markers";
+import { placeMarkers, stretchEnd, stretchEnds } from "./markers";
 import { type ChartClock, type TimeValue, unitStart } from "./time";
 import type { Stretch } from "./usual";
 
@@ -47,6 +47,8 @@ export function pointFrame(times: readonly number[]): Frame {
 export type WholeFrame = Frame & {
   /** Where the time from one point to another begins and ends across the plot, both included. */
   edges: (from: number, to: number) => readonly [number, number];
+  /** Where a moment stands across it. */
+  at: (time: number) => number;
 };
 
 /**
@@ -66,46 +68,91 @@ export function wholeFrame(times: readonly number[], clock: ChartClock): WholeFr
     end,
     xs: begins.map((begin, index) => at((begin + endOf(index)) / 2)),
     edges: (from, to) => [at(begins[from]!), at(endOf(to))],
+    at,
   };
 }
 
-/** A stretch among the points of a chart: its first and its last one, and its place in the list. */
-export type PlacedStretch = { index: number; from: number; to: number };
+/** Whether a plot shows a day of the calendar twice, so that a day in it needs its year. */
+export const overAYear = ({ start, end }: Pick<Frame, "start" | "end">) => end - start > YEAR;
+const YEAR = 365 * 86_400_000;
 
-/** The stretches that lie in the range of the points at `times`, from left to right. */
+/** A stretch's first and last day as `read` reads them, the earlier one first; `NaN` for what is none. */
+export function daysOf(
+  { from, to }: Pick<ChartStretch, "from" | "to">,
+  { read }: Pick<ChartClock, "read">,
+): readonly [first: number, last: number] {
+  const days = [read(from), read(to)];
+  return [Math.min(...days), Math.max(...days)];
+}
+
+/** A stretch among the points of a chart: its place in the list, and its first and last point. */
+export type PlacedStretch = {
+  index: number;
+  from: number;
+  to: number;
+  /** Its edges across the plot. */
+  start: number;
+  end: number;
+};
+
+/**
+ * The stretches that lie in the range of the points at `times`, from left to right, each as wide as
+ * the points its days are in. Two that share a point (one ends on the Wednesday of a week, the next
+ * begins on its Thursday) meet at the day the second one begins on.
+ */
 export function placeStretches(
-  stretches: readonly { from: TimeValue; to: TimeValue }[],
+  stretches: readonly Pick<ChartStretch, "from" | "to">[],
   times: readonly number[],
   clock: ChartClock,
 ): PlacedStretch[] {
-  const spans = placeMarkers(
-    stretches.map(({ from, to }, index) => ({
-      at: from,
-      until: to,
-      label: "",
-      flag: false,
+  if (times.length === 0) return [];
+  const { edges, at } = wholeFrame(times, clock);
+  // Whole days, also where the points are hours: the last one has 24 of them.
+  const days = stretches.map((stretch) => {
+    const [first, last] = daysOf(stretch, clock);
+    return Number.isFinite(first)
+      ? {
+          first: unitStart(first, "day", clock.zone),
+          last: stretchEnd(last, "day", 1, clock.zone) - 1,
+        }
+      : { first, last };
+  });
+  const placed = placeMarkers(
+    days.map(({ first, last }, index) => ({
+      ...{ at: first, until: last, label: "", flag: false },
       index,
     })),
     times,
-    clock,
-  ).spans;
-  return spans
-    .map(({ from, to, marker }) => ({ index: marker.index, from, to }))
-    .toSorted((a, b) => a.from - b.from || a.index - b.index);
+    // They are read.
+    { ...clock, read: Number },
+  )
+    .spans.map(({ from, to, marker: { index } }) => {
+      const [start, end] = edges(from, to);
+      return { index, from, to, start, end };
+    })
+    .toSorted((a, b) => days[a.index]!.first - days[b.index]!.first || a.index - b.index);
+  placed.forEach((stretch, order) => {
+    const before = placed[order - 1];
+    if (!before || before.to < stretch.from) return;
+    const day = at(days[stretch.index]!.first);
+    stretch.start = Math.max(stretch.start, day);
+    before.end = Math.max(before.start, Math.min(before.end, stretch.start));
+  });
+  return placed;
 }
 
 /** What a point is held against: null where nobody measured, or knows what is usual. */
 export type HeldPoint = { value: number | null; usual: number | null; unusual: boolean };
 
 /** How far a point the caller calls unusual lies from its usual; nothing where it is not known. */
-const beyond = (point: HeldPoint | undefined): number =>
+export const beyondAt = (point: HeldPoint | undefined): number =>
   point?.unusual && point.value !== null && point.usual !== null ? point.value - point.usual : 0;
 
 /** The runs of unusual points, each on one side of the usual level: what a line is coloured over. */
 export function unusualRuns(points: readonly HeldPoint[]): Stretch[] {
   const runs: Stretch[] = [];
   points.forEach((point, index) => {
-    const off = beyond(point);
+    const off = beyondAt(point);
     if (off === 0) return;
     const direction = off > 0 ? "more" : "less";
     const last = runs.at(-1);
@@ -126,21 +173,21 @@ export function beyondUsual(
 ): { sum: number } | null | undefined {
   const inside = points.slice(from, to + 1);
   if (!inside.some(({ value, usual }) => value !== null && usual !== null)) return undefined;
-  const parts = inside.map(beyond).filter((off) => off !== 0);
+  const parts = inside.map(beyondAt).filter((off) => off !== 0);
   return parts.length === 0 ? null : { sum: parts.reduce((sum, off) => sum + off, 0) };
 }
 
-/** A day in words, „8. Dez.“. */
-export const dayText = (at: number, locale: string, zone?: string): string =>
-  dateFormatter(locale, { day: "numeric", month: "short", timeZone: zone }).format(at);
+const dayFormat = (locale: string, zone?: string, withYear?: boolean) =>
+  dateFormatter(locale, {
+    day: "numeric",
+    month: "short",
+    ...(withYear && { year: "numeric" }),
+    timeZone: zone,
+  });
 
-/** A week in words, by the day it begins on: „Woche ab 9. März“. */
-export const weekText = (
-  at: number,
-  locale: string,
-  zone: string | undefined,
-  { weekFrom }: { weekFrom: (day: string) => string },
-): string => weekFrom(dayText(at, locale, zone));
+/** A day in words, „8. Dez.“. */
+export const dayText = (at: number, locale: string, zone?: string, withYear?: boolean): string =>
+  dayFormat(locale, zone, withYear).format(at);
 
 /**
  * The days of a stretch in words, „4. bis 19. März“, „15. Dez. bis 3. Jan.“: the month once where
@@ -156,12 +203,7 @@ export function daysText(
     withYear,
   }: { locale: string; zone?: string; until: string; withYear?: boolean },
 ): string {
-  const format = dateFormatter(locale, {
-    day: "numeric",
-    month: "short",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: zone,
-  });
+  const format = dayFormat(locale, zone, withYear);
   const [first, last] = [new Date(from), new Date(to)];
   const month = dateFormatter(locale, { month: "numeric", year: "numeric", timeZone: zone });
   if (month.format(first) !== month.format(last))

@@ -47,9 +47,32 @@ describe("the axis of a line held against its usual level", () => {
   });
 
   it("has nought alone where nothing came in, and none of its own without a value or below zero", () => {
-    expect(spikeAxis([0, 0, 0], [0])).toEqual({ domain: [0, 1], ticks: [0] });
+    expect(spikeAxis([0, 0, 0], [0])).toEqual({ domain: [0, 1], ticks: [0], marked: true });
     expect(spikeAxis([], [])).toBeUndefined();
+    expect(spikeAxis([null, null], [])).toBeUndefined();
     expect(spikeAxis([-4, 10], [])).toBeUndefined();
+  });
+
+  it("is read by its start where all that is held against a usual is nought", () => {
+    const axis = spikeAxis([2310, 640, 236, 208, 0, 0, 0, 0], [0, 0, 0, 0])!;
+    expect(axis.ticks).toEqual([0, 1000]);
+    expect(axis.bend).toBeUndefined();
+  });
+
+  it("gives way where the line passes steeply, further up in a line nothing stood out in", () => {
+    // It falls onto the rest in small steps: the bend waits for the last large one.
+    const falling = [1410, 402, 118, 74, 34, 36, 21, 24, 28, 22, 19, 25, 27];
+    const rest = falling.slice(4);
+    const quiet = spikeAxis(falling, rest, { quiet: true })!;
+    expect(quiet.bend!.value).toBeCloseTo(118 / 0.68);
+    // Beside a stretch that stood out the rest keeps its height.
+    expect(spikeAxis(falling, rest)!.bend!.value).toBeLessThanOrEqual(36 * 1.6);
+  });
+
+  it("finds a place for what is drawn beside the line, which has no say in the bend", () => {
+    const axis = spikeAxis([2310, ...weeks], weeks, { others: [2310, 3000, 100] })!;
+    expect(axis.ticks.at(-1)).toBe(3000);
+    expect(axis.bend).toEqual(spikeAxis([2310, ...weeks], weeks)!.bend);
   });
 
   it("marks whole numbers only where there are no others", () => {

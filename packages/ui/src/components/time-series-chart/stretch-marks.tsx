@@ -38,24 +38,49 @@ export const stretchChip = (lit: boolean) =>
     forcedMark.chip,
   );
 
-/** The narrowest plot, by its place in the tiers, in which the chips stand `room` px apart. */
-function tierFor(placed: readonly GroupStretch[], room: number): number {
-  const middles = placed.map(({ start, end }) => (start + end) / 2);
-  const nearest = Math.min(1, ...middles.slice(1).map((x, index) => x - middles[index]!));
-  const tier = MARK_TIERS.findIndex((width) => width * nearest >= room);
-  return tier === -1 ? MARK_TIERS.length : tier;
+type Chips = { tiers: number[]; dated: boolean; chips: readonly GroupStretch[] };
+
+/** Of `placed` those whose chips stand `room` px apart in a plot of `width`, from the left. */
+function apart(placed: readonly GroupStretch[], width: number, room: number) {
+  const chips: GroupStretch[] = [];
+  for (const each of placed) {
+    const before = chips.at(-1);
+    const gap = before ? (each.start + each.end - before.start - before.end) / 2 : 1;
+    if (gap * width >= room) chips.push(each);
+  }
+  return chips;
+}
+
+/**
+ * The chips of a plot at each of its widths (`MARK_TIERS`): with the day each begins on where all have
+ * the room, else with their symbols alone. One that would lie on the chip before it is left out, and
+ * where that would be more than every third, all of them are.
+ */
+export function chipTiers(placed: readonly GroupStretch[]): Chips[] {
+  const sets: Chips[] = [];
+  if (placed.length === 0) return sets;
+  MARK_TIERS.forEach((width, tier) => {
+    const dated = apart(placed, width, DATED).length === placed.length;
+    const chips = dated ? placed : apart(placed, width, BARE);
+    if (placed.length - chips.length > Math.ceil(placed.length / 3)) return;
+    const same = sets.find(
+      (set) =>
+        set.dated === dated &&
+        set.chips.length === chips.length &&
+        set.chips.every((chip, index) => chip === chips[index]),
+    );
+    if (same) same.tiers.push(tier);
+    else sets.push({ tiers: [tier], dated, chips });
+  });
+  return sets;
 }
 
 /**
  * The stretches over the first plot: a bracket as wide as its days for each, and a chip on it that
- * reads it in every lane. A chip says the day it begins on where all of them have the room, else its
- * symbol alone; in a plot too narrow for that the brackets stand by themselves, and the list under
- * the charts has the chips.
+ * reads it in every lane (`chipTiers`). A bracket without one is read and pressed as well, and the
+ * list under the charts has them all.
  */
 export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupStretches }) {
-  const dated = tierFor(placed, DATED);
-  const bare = tierFor(placed, BARE);
-  const tiers = MARK_TIERS.map((_, tier) => tier);
   const joins = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   return (
     <div
@@ -82,12 +107,9 @@ export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupS
           </span>
         </div>
       ))}
-      {[
-        { on: tiers.slice(dated), written: true },
-        { on: tiers.slice(bare, dated), written: false },
-      ].map(({ on, written }) => (
-        <div key={String(written)} data-tiers={on.join(" ")} className={cn(lane, "chart-marks")}>
-          {placed.map(({ index, own, start, end, day }) => {
+      {chipTiers(placed).map(({ tiers, dated, chips }) => (
+        <div key={tiers[0]} data-tiers={tiers.join(" ")} className={cn(lane, "chart-marks")}>
+          {chips.map(({ index, own, start, end, day }) => {
             const middle = (start + end) / 2;
             return (
               <div key={index} className={lane} style={laneAt(middle)}>
@@ -102,7 +124,7 @@ export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupS
                     className={stretchChip(lit?.index === index)}
                   >
                     <StretchFace stretch={own} />
-                    {written && <span className="pr-1">{day}</span>}
+                    {dated && <span className="pr-1">{day}</span>}
                   </span>
                 </span>
               </div>

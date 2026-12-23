@@ -30,8 +30,9 @@ const stretch = (from: number, to: number): GroupStretch => ({
   ...{ index: 0, own: { from: "", to: "" }, from, to, start: 0, end: 1, day: "" },
 });
 const atRest: GroupStretches = { placed: [], lit: null, told: false, beyond: null, whole: 400 };
-const read = (from: number, to: number, beyond: number | null = null): GroupStretches => ({
-  ...{ placed: [], lit: stretch(from, to), told: true, beyond, whole: 400 },
+const read = (from: number, to: number, amount?: number, masked = false): GroupStretches => ({
+  ...{ placed: [], lit: stretch(from, to), told: true, whole: 400 },
+  beyond: amount === undefined ? null : { amount, masked },
 });
 
 const say = (
@@ -89,6 +90,13 @@ describe("what stands beside a lane", () => {
     // Its own line dips there, or shows nothing.
     expect(say(points, read(2, 2, 73), total)).toMatchObject({ text: "+73", tone: undefined });
     expect(say(points, read(3, 3, 73), total)).toMatchObject({ text: "+73", tone: undefined });
+  });
+
+  it("does not write out in the sum what one of its parts hides", () => {
+    const total = { total: true };
+    expect(say(points, read(1, 1, 73, true), total)).toMatchObject({ text: "+40" });
+    const masked = { ...total, style: { ...style, masked: { before: "", after: " €" } } };
+    expect(say(points, read(1, 1, -73, true), masked)).toMatchObject({ sign: "−" });
   });
 
   it("hides the figure and keeps the sign where it is masked", () => {

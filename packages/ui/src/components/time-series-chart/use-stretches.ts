@@ -3,23 +3,21 @@ import { type FocusEvent, type PointerEvent, useMemo, useState } from "react";
 import type { GroupStretch, GroupStretches, GroupTime } from "@/internal/chart/group";
 import {
   type ChartStretch,
+  daysOf,
   daysText,
+  dayText,
+  type Frame,
+  overAYear,
   placeStretches,
-  wholeFrame,
 } from "@/internal/chart/stretches";
 import { chartClock } from "@/internal/chart/time";
 
 import type { ChartReading } from "./group-table";
 import type { ListedStretch } from "./stretch-list";
 
-const YEAR = 366 * 86_400_000;
-
-const known = (values: readonly (number | null)[]) =>
-  values.filter((value): value is number => value !== null);
-const sumOf = (values: readonly (number | null)[]) => {
-  const all = known(values);
-  return all.length === 0 ? null : all.reduce((sum, value) => sum + value, 0);
-};
+/** The same days are the same stretch, wherever it stands in a list that has changed. */
+const keyOf = ({ from, to }: ChartStretch) =>
+  [from, to].map((day) => (day instanceof Date ? day.getTime() : day)).join(" ");
 
 /** The stretch whose chip, bracket or row an event is on. */
 export function stretchUnder({ target }: { target: EventTarget }): number | undefined {
@@ -46,7 +44,7 @@ export function useStretches({
   stretches: readonly ChartStretch[] | undefined;
   defaultStretch: number | undefined;
   onStretchChange: ((index: number | null) => void) | undefined;
-  time: GroupTime | undefined;
+  time: (GroupTime & Pick<Frame, "start" | "end">) | undefined;
   charts: readonly ChartReading[];
   /** The moment being read. */
   reading: number | null;
@@ -56,39 +54,50 @@ export function useStretches({
   until: string;
 }) {
   const [over, setOver] = useState<number | null>(null);
-  const [pressed, setPressed] = useState<number | null>(defaultStretch ?? null);
+  const [kept, setKept] = useState<string | null>(() => {
+    const first = defaultStretch === undefined ? undefined : stretches?.[defaultStretch];
+    return first ? keyOf(first) : null;
+  });
+  const keptAt = stretches?.findIndex((stretch) => keyOf(stretch) === kept) ?? -1;
+  const pressed = keptAt === -1 ? null : keptAt;
 
   // Its days are days of the calendar, whatever the points of the charts stand for.
-  const written = useMemo(() => {
-    const days = chartClock([], { interval: "day", zone });
+  const { written, long } = useMemo(() => {
+    const clock = chartClock([], { interval: "day", zone });
     const read = (stretches ?? [])
-      .map((own, index) => ({ own, index, from: days.read(own.from), to: days.read(own.to) }))
-      .filter(({ from, to }) => Number.isFinite(from) && Number.isFinite(to))
-      .toSorted((a, b) => a.from - b.from);
-    const withYear = (read.at(-1)?.to ?? 0) - (read[0]?.from ?? 0) > YEAR;
-    const words = (from: number, to: number) =>
-      daysText(from, to, { locale, zone: days.zone, until, withYear });
-    return read.map(({ own, index, from, to }) => ({
-      own,
-      index,
-      days: words(from, to),
-      day: words(from, from),
-    }));
-  }, [stretches, zone, locale, until]);
+      .map((own, index) => ({ own, index, days: daysOf(own, clock) }))
+      .filter(({ days: [first] }) => Number.isFinite(first))
+      .toSorted((a, b) => a.days[0] - b.days[0]);
+    const all = read.flatMap(({ days }) => days);
+    const long =
+      (time !== undefined && overAYear(time)) ||
+      (all.length > 0 && overAYear({ start: Math.min(...all), end: Math.max(...all) }));
+    return {
+      long,
+      written: read.map(({ own, index, days: [first, last] }) => ({
+        own,
+        index,
+        days: daysText(first, last, { locale, zone: clock.zone, until, withYear: long }),
+        // On a chip over its place on the time axis, which has the years.
+        day: dayText(first, locale, clock.zone),
+      })),
+    };
+  }, [stretches, zone, locale, until, time]);
 
-  const placed = useMemo((): GroupStretch[] => {
-    if (!time || time.times.length === 0) return [];
-    const { edges } = wholeFrame(time.times, time.clock);
-    return placeStretches(
-      written.map(({ own }) => own),
-      time.times,
-      time.clock,
-    ).map(({ index: place, from, to }) => {
-      const { own, index, day } = written[place]!;
-      const [start, end] = edges(from, to);
-      return { index, own, from, to, start, end, day };
-    });
-  }, [written, time]);
+  const placed = useMemo(
+    (): GroupStretch[] =>
+      time
+        ? placeStretches(
+            written.map(({ own }) => own),
+            time.times,
+            time.clock,
+          ).map((place) => {
+            const { own, index, day } = written[place.index]!;
+            return { ...place, index, own, day };
+          })
+        : [],
+    [written, time],
+  );
 
   const inIt =
     reading === null
@@ -97,14 +106,26 @@ export function useStretches({
   const at = over ?? inIt ?? pressed;
   const lit = placed.find(({ index }) => index === at) ?? null;
 
-  const parts = useMemo(() => charts.filter((chart) => !chart.total), [charts]);
+  // The sum of the others has no part of its own, unless there are no others.
+  const parts = useMemo(() => {
+    const parts = charts.filter((chart) => !chart.total);
+    return parts.length > 0 ? parts : charts;
+  }, [charts]);
   const context = useMemo((): GroupStretches | undefined => {
     if (!stretches) return undefined;
+    const each = lit ? parts.map((chart) => chart.beyond(lit.from, lit.to)) : [];
+    const amounts = each.flatMap((beyond) => (beyond ? [beyond.amount] : []));
     return {
       placed,
       lit,
       told: lit !== null && (over !== null || reading === null),
-      beyond: lit && sumOf(parts.map((chart) => chart.beyond(lit.from, lit.to)?.amount ?? null)),
+      beyond:
+        amounts.length === 0
+          ? null
+          : {
+              amount: amounts.reduce((sum, amount) => sum + amount, 0),
+              masked: each.some((beyond) => beyond?.masked !== undefined),
+            },
       whole: charts.find((chart) => chart.total)?.sum ?? null,
     };
   }, [stretches, placed, lit, over, reading, parts, charts]);
@@ -134,12 +155,14 @@ export function useStretches({
 
   const press = (index: number) => {
     const next = pressed === index ? null : index;
-    setPressed(next);
+    setKept(next === null ? null : keyOf(stretches![next]!));
     onStretchChange?.(next);
   };
   return {
     context,
     listed,
+    /** The days need their year: the charts or the stretches run over more than one. */
+    long,
     pressed: placed.some(({ index }) => index === pressed) ? pressed : null,
     press,
     release: () => pressed !== null && press(pressed),

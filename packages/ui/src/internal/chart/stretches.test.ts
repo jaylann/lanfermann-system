@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  beyondAt,
   beyondUsual,
   daysText,
+  dayText,
   type HeldPoint,
+  overAYear,
   placeStretches,
   pointFrame,
   unusualRuns,
-  weekText,
   wholeFrame,
 } from "./stretches";
 import { chartClock } from "./time";
@@ -63,10 +65,51 @@ describe("where the stretches stand", () => {
       weeks,
       clock,
     );
-    expect(placed).toEqual([
-      { index: 1, from: 1, to: 1 },
-      { index: 0, from: 4, to: 6 },
+    expect(placed).toMatchObject([
+      { index: 1, from: 1, to: 1, start: expect.closeTo(0.1) as number },
+      { index: 0, from: 4, to: 6, end: expect.closeTo(0.7) as number },
     ]);
+  });
+
+  it("is the same whichever of its days is named first, and nowhere for what is no day", () => {
+    const [there] = placeStretches([{ from: "2026-03-04", to: "2026-03-19" }], weeks, clock);
+    const [back] = placeStretches([{ from: "2026-03-19", to: "2026-03-04" }], weeks, clock);
+    expect(back).toEqual(there);
+    expect(placeStretches([{ from: "bald", to: "2026-03-04" }], weeks, clock)).toEqual([]);
+    expect(placeStretches([{ from: "2026-03-04", to: "2026-03-19" }], [], clock)).toEqual([]);
+  });
+
+  it("holds the last day whole where the points are hours", () => {
+    const hours = Array.from({ length: 72 }, (_, hour) => MONDAY + (hour * DAY) / 24);
+    const hourly = chartClock(hours, { zone: "UTC" });
+    expect(hourly.interval).toBe("hour");
+    expect(placeStretches([{ from: "2026-02-02", to: "2026-02-03" }], hours, hourly)).toMatchObject(
+      [{ from: 0, to: 47, start: 0, end: expect.closeTo(2 / 3) as number }],
+    );
+  });
+
+  it("parts a week that two of them share on the day the second one begins", () => {
+    // The Thursday and the Friday of the same week.
+    const [one, other] = placeStretches(
+      [
+        { from: "2026-02-20", to: "2026-03-04" },
+        { from: "2026-02-10", to: "2026-02-19" },
+      ],
+      weeks,
+      clock,
+    );
+    expect([one!.to, other!.from]).toEqual([2, 2]);
+    expect(one!.end).toBeCloseTo(18 / 70);
+    expect(other!.start).toBe(one!.end);
+  });
+});
+
+describe("a plot that shows a day twice", () => {
+  it("is one of more than 365 days", () => {
+    const [start, year] = [MONDAY, 365 * DAY];
+    expect(overAYear({ start, end: start + year })).toBe(false);
+    expect(overAYear({ start, end: start + year + DAY })).toBe(true);
+    expect(overAYear(wholeFrame([], clock))).toBe(false);
   });
 });
 
@@ -95,6 +138,13 @@ describe("what is beyond the usual", () => {
     expect(beyondUsual(points, 2, 4)).toEqual({ sum: 11 });
   });
 
+  it("is nothing where a point the caller calls unusual is as usual, or nobody knows", () => {
+    expect([0, 1, 2, 4, 5, 7].map((index) => beyondAt(points[index]))).toEqual([
+      ...[0, 0, 10, -6, 0, 0],
+    ]);
+    expect(beyondAt(undefined)).toBe(0);
+  });
+
   it("tells nothing unusual from nobody knows", () => {
     expect(beyondUsual(points, 1, 1)).toBeNull();
     expect(beyondUsual(points, 0, 0)).toBeUndefined();
@@ -120,12 +170,9 @@ describe("the days of a stretch in words", () => {
     );
   });
 
-  it("name a week by the day it begins on", () => {
-    const weekFrom = (day: string) => `Woche ab ${day}`;
-    expect(weekText(at(3, 9), "de-DE", "UTC", { weekFrom })).toBe("Woche ab 9. März");
-  });
-
   it("say one day by itself", () => {
     expect(daysText(at(3, 4), at(3, 4), german)).toBe("4. März");
+    expect(dayText(at(3, 4), "de-DE", "UTC")).toBe("4. März");
+    expect(dayText(at(3, 4), "de-DE", "UTC", true)).toBe("4. März 2026");
   });
 });

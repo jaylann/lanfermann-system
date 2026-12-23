@@ -75,8 +75,8 @@ export type GroupStretches = {
   lit: GroupStretch | null;
   /** It is what the column says: no single moment is being read. */
   told: boolean;
-  /** What all the charts that are a part have beyond their usual in it. */
-  beyond: number | null;
+  /** What all the charts that are a part have beyond their usual in it, and whether one is masked. */
+  beyond: { amount: number; masked: boolean } | null;
   /** The sum of the chart that holds all the others (`total`), which their shares are of. */
   whole: number | null;
 };

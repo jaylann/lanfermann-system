@@ -195,7 +195,7 @@ export const FewerIsBetter: Story = {
   ),
 };
 
-const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-08-30" }];
+const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-09-06" }];
 
 /**
  * The last week is not over: its line is dotted, also inside a stretch that goes on, and the row of
@@ -204,9 +204,9 @@ const untilToday = [...happened.slice(0, -1), { from: "2026-08-12", to: "2026-08
 export const StillCounting: Story = {
   name: "Still counting",
   render: () => (
-    <Orders until="30. Aug. 2026">
+    <Orders until="6. Sept. 2026">
       <Lanes
-        of={ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(0, 43) }))}
+        of={ways.map(({ name, weeks }) => ({ name, weeks: weeks.slice(0, 44) }))}
         stretches={untilToday}
         counting
       />
@@ -217,6 +217,7 @@ export const StillCounting: Story = {
 /** The figures are hidden: which way rose and which fell stays, how much does not. */
 export const Hidden: Story = {
   name: "Masked",
+  parameters: { visual: { viewport: { width: 1240, height: 1010 } } },
   render: () => (
     <MaskProvider masked>
       <Orders>
@@ -274,17 +275,16 @@ function pointAt(
   week: number,
   {
     lane = 0,
+    weeks = 47,
     type = "pointermove",
     by = "mouse",
-  }: Partial<Record<"type" | "by", string>> & {
-    lane?: number;
-  } = {},
+  }: Partial<Record<"type" | "by", string>> & Partial<Record<"lane" | "weeks", number>> = {},
 ) {
   const plot = slot(root, "time-series-chart-plot")[lane]!;
   const box = plot.getBoundingClientRect();
   const at = {
     ...{ bubbles: true, isPrimary: true, pointerType: by, pointerId: by === "mouse" ? 1 : 7 },
-    clientX: box.left + ((week + 0.5) / 47) * box.width,
+    clientX: box.left + ((week + 0.5) / weeks) * box.width,
     clientY: box.top + box.height / 2,
   };
   plot.dispatchEvent(type === "click" ? new MouseEvent("click", at) : new PointerEvent(type, at));
@@ -541,6 +541,107 @@ export const MoreWeeks: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Zeitraum" }));
     await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(7));
     await expect(saidOf(canvasElement)).toEqual(MARCH);
+  },
+};
+
+const week = (index: number) =>
+  new Date(Date.UTC(2025, 10, 3 + index * 7)).toISOString().slice(0, 10);
+/** Sixty weeks as usual, but for the tenth and the eleventh; every value `less` lower. */
+const plain = (less = 0) =>
+  Array.from({ length: 60 }, (_, index) => ({
+    woche: week(index),
+    bestellungen: 100 - less + (index % 7) + (index === 9 || index === 10 ? 60 : 0),
+    ueblich: 103 - less,
+    auffaellig: index === 9 || index === 10,
+    // As many as usual, and still marked by the caller.
+    abholung: 40,
+  }));
+const inOneWeek: readonly TimeSeriesChartStretch[] = [
+  { from: week(9), to: "2026-01-07", label: "Messe" },
+  { from: "2026-01-08", to: week(11), label: "Bericht" },
+];
+
+/**
+ * What a caller may hand in besides: more than a year, two stretches in one week, days in the wrong
+ * order, a sum without parts, two lines in one chart, and values under nought.
+ */
+export const OtherData: Story = {
+  name: "Other data",
+  render: function OtherData() {
+    const [all, setAll] = useState(true);
+    return (
+      <div className="grid gap-6">
+        <Button size="sm" onClick={() => setAll(!all)}>
+          Nur Bericht
+        </Button>
+        <TimeSeriesChartGroup
+          label="Mehr als ein Jahr"
+          stretches={all ? inOneWeek : inOneWeek.slice(1)}
+          defaultStretch={1}
+        >
+          <TimeSeriesChart total label="Alle Wege" data={plain()} x="woche" series={orders} />
+        </TimeSeriesChartGroup>
+        <TimeSeriesChartGroup
+          label="Zwei Linien"
+          stretches={[{ from: week(10), to: week(9) }]}
+          defaultStretch={0}
+        >
+          <TimeSeriesChart
+            label="Bestellungen"
+            data={plain().slice(0, 20)}
+            x="woche"
+            series={[...orders, { key: "abholung", label: "Abholung" }]}
+          />
+        </TimeSeriesChartGroup>
+        <TimeSeriesChartGroup label="Unter null" stretches={[]}>
+          <TimeSeriesChart
+            label="Überschuss"
+            data={plain(110).slice(0, 20)}
+            x="woche"
+            series={orders}
+          />
+        </TimeSeriesChartGroup>
+      </div>
+    );
+  },
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const [long, two, below] = canvasElement.querySelectorAll("figure:has([data-lanes])");
+    await step("More than a year: the days have theirs, the chips do not", async () => {
+      await waitFor(() => expect(saidOf(long!)).toEqual(["+119"]));
+      await expect(rowsOf(long!)[0]).toHaveTextContent("5. bis 7. Jan. 2026");
+      await expect(chipsOf(long!).map((chip) => chip.textContent)).toEqual(["?"]);
+      pointAt(long!, 9, { weeks: 60 });
+      await waitFor(() => expect(headOf(long!)).toBe("Woche ab 5. Jan. 2026"));
+      away(long!);
+    });
+    await step("Two in one week: both have their bracket, and meet on a day", async () => {
+      const [first, second] = slot(long!, "time-series-chart-bracket").map((bracket) =>
+        bracket.getBoundingClientRect(),
+      );
+      await expect(Math.abs(first!.right - second!.left)).toBeLessThan(1);
+    });
+    await step("A list with one less keeps the stretch that is pressed", async () => {
+      const pressed = () => canvas.getAllByRole("button", { pressed: true });
+      await expect(pressed()[0]!.closest("li")).toHaveTextContent("Bericht");
+      await userEvent.click(canvas.getByRole("button", { name: "Nur Bericht" }));
+      await expect(rowsOf(long!)).toHaveLength(1);
+      await expect(pressed()[0]!.closest("li")).toHaveTextContent("Bericht");
+    });
+    await step("Two lines: neither is held against anything, and nothing is claimed", async () => {
+      const [row] = rowsOf(two!);
+      await expect(row).toHaveTextContent("5. bis 12. Jan.");
+      await expect(row).toHaveTextContent("nicht bekannt");
+      await expect(two!.querySelectorAll('[data-slot="time-series-chart-head"]')).toHaveLength(1);
+      await expect(two!.querySelector('[data-slot="time-series-chart-head"]')).toHaveTextContent(
+        "nicht bekannt",
+      );
+      await expect(slot(two!, "time-series-chart-usual-key")[0]).toHaveClass("invisible");
+    });
+    await step("Under nought: an axis like any other, with its lines", async () => {
+      await expect(
+        slot(below!, "time-series-chart-plot")[0]!.querySelectorAll(".bg-line"),
+      ).toHaveLength(1);
+    });
   },
 };
 

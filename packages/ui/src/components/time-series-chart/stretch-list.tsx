@@ -138,6 +138,7 @@ export function StretchList({
   lit,
   pressed,
   bare,
+  long,
   onPress,
   onStretchClick,
   className,
@@ -147,6 +148,8 @@ export function StretchList({
   lit: number | null;
   pressed: number | null;
   bare: boolean;
+  /** The days have their year. */
+  long: boolean;
   onPress: (index: number) => void;
   onStretchClick?: OnStretchClick;
   className?: string;
@@ -169,9 +172,10 @@ export function StretchList({
             data-stretch={index}
             className={cn(
               "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2",
+              long ? "[--days:14.5rem]" : "[--days:10rem]",
               bare
-                ? "@3xl/stretches:grid-cols-[auto_10rem_8rem_minmax(0,1fr)]"
-                : "@3xl/stretches:grid-cols-[auto_10rem_minmax(0,1fr)_minmax(0,1.2fr)]",
+                ? "@3xl/stretches:grid-cols-[auto_var(--days)_8rem_minmax(0,1fr)]"
+                : "@3xl/stretches:grid-cols-[auto_var(--days)_minmax(0,1fr)_minmax(0,1.2fr)]",
             )}
           >
             {/* On the middle of the first line, however many there are. */}

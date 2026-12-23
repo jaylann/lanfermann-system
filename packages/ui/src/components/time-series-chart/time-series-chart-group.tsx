@@ -45,8 +45,8 @@ import { sameMoments, shareTime } from "@/internal/chart/shared-time";
 import {
   type ChartStretch,
   dayText,
+  overAYear,
   pointFrame,
-  weekText,
   wholeFrame,
 } from "@/internal/chart/stretches";
 import {
@@ -114,7 +114,7 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
    * `unusual`): each gets a chip and a bracket over the first plot and a row in a list under the
    * charts, which says its days, which charts moved and by how much, and what happened. Pointing at
    * one reads it in every chart at once, pressing it keeps it. They do not overlap, and the caller
-   * says which there are. At rest the column says each chart's sum over the whole time and its share
+   * says which there are. A plot has the chips it has room for, the list has them all. At rest the column says each chart's sum over the whole time and its share
    * of the `total`, so the values have to be amounts that add up (orders, visits), not rates. An
    * empty list is a quiet time: the same picture without a chip. Not beside `markers`: what happened
    * is named by its stretch, and the marks are not drawn.
@@ -147,7 +147,7 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   locale?: string;
   /**
    * The height of each chart's plot in px, unless the chart names its own: 80, or 64 with
-   * `stretches`, where the `total` is as much higher as it is more than its parts.
+   * `stretches`. The `total` among them stands 1.625 times as high.
    */
   height?: number;
 };
@@ -395,6 +395,8 @@ export function TimeSeriesChartGroup({
     [markers, times, clock],
   );
   const layouts = useMemo(() => layMarks(places.flags, xs), [places, xs]);
+  // Over more than a year a day comes twice.
+  const long = whole && time !== undefined && overAYear(time);
   // Each moment as the column writes it, and with its year for the table.
   const { moments, dated } = useMemo(() => {
     const written = (withYear: boolean) =>
@@ -404,9 +406,12 @@ export function TimeSeriesChartGroup({
     const dated = written(true);
     // Beside stretches, which are days, a week that is written as its Monday would read as one day.
     if (whole && clock.interval === "week")
-      return { dated, moments: times.map((at) => weekText(at, language, clock.zone, words)) };
+      return {
+        dated,
+        moments: times.map((at) => words.weekFrom(dayText(at, language, clock.zone, long))),
+      };
     return { dated, moments: crossesYear(start, end, clock.zone) ? dated : written(false) };
-  }, [times, clock, language, start, end, whole, words]);
+  }, [times, clock, language, start, end, whole, long, words]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -673,8 +678,9 @@ export function TimeSeriesChartGroup({
   // With stretches the column says the whole time at rest, or the stretch that is read, whose days
   // its chip and its row say.
   const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
-  const usualFrom = charts.find((chart) => chart.usualFrom !== null)?.usualFrom ?? null;
-  const dayOf = (at: number) => dayText(at, language, clock.zone);
+  const since = charts.flatMap(({ usualFrom }) => (usualFrom === null ? [] : [usualFrom]));
+  const usualFrom = since.length > 0 ? Math.min(...since) : null;
+  const dayOf = (at: number) => dayText(at, language, clock.zone, long);
   // The key names the one grey there is: the level under what stood out, else the lines themselves.
   const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
   const usualText =
@@ -782,13 +788,13 @@ export function TimeSeriesChartGroup({
           aria-hidden
           data-slot="time-series-chart-group-day"
           className={cn(
-            "relative col-span-full grid h-5 items-center justify-end justify-items-end text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:justify-start @2xl/group:justify-items-start @2xl/group:pl-3",
+            "col-span-full grid h-5 items-center justify-end justify-items-end text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:justify-start @2xl/group:justify-items-start @2xl/group:pl-3",
             // On one line with the marks beside it.
             flagged && "@2xl/group:h-7.5 @2xl/group:items-end @2xl/group:pb-1.5",
             // As high as the chips over the plot, on one line with their words.
             listed.length > 0 && "@2xl/group:h-9.5 @2xl/group:items-start @2xl/group:pt-0.5",
             // Narrow, it would be an empty line at rest: the key's place under the first chart is it.
-            whole && "@max-2xl/group:hidden",
+            whole && "proportional-nums @max-2xl/group:hidden",
           )}
         >
           {headWords}
@@ -813,13 +819,13 @@ export function TimeSeriesChartGroup({
           end={right}
           locale={language}
           clock={clock}
-          className="chart-group-foot mt-2"
+          className={cn(whole && "chart-group-foot", "mt-2")}
         />
         {whole && (
           <div
             ref={foot}
             aria-hidden
-            className="chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start text-sm whitespace-nowrap text-fg-muted tabular-nums @2xl/group:hidden"
+            className="chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start text-sm whitespace-nowrap text-fg-muted @2xl/group:hidden"
           >
             {headWords}
           </div>
@@ -830,6 +836,7 @@ export function TimeSeriesChartGroup({
             lit={lanes?.lit?.index ?? null}
             pressed={stretched.pressed}
             bare={joined.length === 1}
+            long={stretched.long}
             onPress={stretched.press}
             onStretchClick={onStretchClick}
             className="chart-group-list col-span-full -mb-2"

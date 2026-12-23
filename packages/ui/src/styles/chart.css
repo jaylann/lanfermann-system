@@ -452,7 +452,8 @@
  * `--group-flag` is how far the first one's rules go up to their marks.
  *
  * Lanes (`stretches`) stand in the middle of their rows, on one height with their names:
- * `--group-lift` is what is over such a plot, and as much is under it.
+ * `--group-lift` is what is over such a plot, and as much is under it; `--group-axis` is the same
+ * for its numbers, which stand in the row and not in the plot.
  */
 @utility chart-group {
   --group-gap: 28px;
@@ -462,6 +463,7 @@
   --group-rest: 0px;
   --group-flag: 0px;
   --group-lift: 0px;
+  --group-axis: 0px;
   grid-template-columns: auto minmax(0, 1fr);
   &[data-flagged] > [data-slot="time-series-chart"] {
     --group-name: 6px;

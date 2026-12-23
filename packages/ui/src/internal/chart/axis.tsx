@@ -101,8 +101,8 @@ function motionOf(tick: AxisTick) {
 /**
  * The numbers of a value axis, in its column beside the plot (an absolute grid item spans to
  * the edge unless both its lines are named), as high as the plot (`--chart-height`, which every
- * chart sets) and not as its row, which may be higher: the head beside a chart of a group, which
- * says where in it the plot stands (`--group-axis`). Each rolls to its new value as its line moves.
+ * chart sets) and not as its row, which may be higher: the head beside a chart of a group. Each
+ * rolls to its new value as its line moves.
  */
 export function AxisLabels({
   ticks,
@@ -110,6 +110,7 @@ export function AxisLabels({
   format,
   masked,
   marked = false,
+  className,
 }: {
   ticks: readonly AxisTick[];
   locale?: Intl.LocalesArgument;
@@ -121,6 +122,8 @@ export function AxisLabels({
    * on the usual level a line is held against.
    */
   marked?: boolean;
+  /** Where in its row the plot stands, if not at the top. */
+  className?: string;
 }) {
   // The lines that stand decide the decimals together, as the column's sizer does. A line on
   // its way out keeps the ones it was written with, so it does not round as it fades.
@@ -134,8 +137,9 @@ export function AxisLabels({
           aria-hidden
           className={cn(
             lane,
-            "top-(--group-axis,0px) bottom-auto col-[1/2] row-[1/2] h-(--chart-height)",
+            "bottom-auto col-[1/2] row-[1/2] h-(--chart-height)",
             motionOf(tick),
+            className,
           )}
           style={laneAt(undefined, tick.at)}
         >
