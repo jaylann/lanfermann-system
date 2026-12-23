@@ -6,7 +6,7 @@ import { Button } from "@/components/button/button";
 import { formatDuration } from "@/lib/format";
 
 import { FunnelRiver, type FunnelRiverDoor, type FunnelRiverStep } from "./funnel-river";
-import { change, InCard } from "./river-story-data";
+import { change, InCard, points } from "./river-story-data";
 
 // The steps of a river whose width is no count: a share of the usual, a step that counts nobody, one
 // that nobody knows. All figures are made up: a shop, its letter and its catalogue.
@@ -89,6 +89,73 @@ const usual: FunnelRiverStep[] = [
   { key: "ordered", name: "Bestellt", value: 7, width: 1 },
 ];
 
+/**
+ * Each step says its own share: the clicks could not be judged, so their width is whole and pale and
+ * no share of anything, and the orders are held against last year's.
+ */
+const byStep: FunnelRiverStep[] = [
+  { key: "sent", name: "Zugestellt", value: 412, width: 1, change: change(2) },
+  { key: "opened", name: "Geöffnet", value: 96, width: 0.62, change: change(-21) },
+  {
+    key: "clicked",
+    name: "Angeklickt",
+    value: 3,
+    width: 1,
+    usual: "",
+    deep: 0.1,
+    remark: "Zu wenige für einen Vergleich",
+  },
+  { key: "ordered", name: "Bestellt", value: 1, width: 0.25, usual: "des Vorjahrs" },
+];
+/** Nobody knows how long they read. */
+const untimed = (figure?: string): FunnelRiverStep[] => [
+  { key: "sent", name: "Zugestellt", value: 412 },
+  {
+    key: "read",
+    name: "Gelesen",
+    value: false,
+    unknown: true,
+    figure,
+    remark: figure === undefined ? "Die Lesezeit wird nicht gemessen" : "Gemessen an zwei Lesern",
+  },
+  { key: "clicked", name: "Angeklickt", value: 164, rate: 0.398 },
+  { key: "ordered", name: "Bestellt", value: 22 },
+];
+/** What a rate is of, and its change, on one line right after it. */
+const ofThose = (of: string, moved: number) => (
+  <span className="flex flex-wrap items-baseline gap-x-1.5">
+    {of} {points(moved)}
+  </span>
+);
+/** Rates as a table beside the river writes them, and what each is of beside its change. */
+const written: FunnelRiverStep[] = [
+  { key: "sent", name: "Zugestellt", value: 61_400, width: 1 },
+  {
+    key: "clicked",
+    name: "Angeklickt",
+    value: 1_296,
+    width: 0.55,
+    rateDecimals: 2,
+    rateChange: ofThose("der Empfänger", -0.94),
+  },
+  {
+    key: "till",
+    name: "Zur Kasse",
+    value: 311,
+    width: 0.9,
+    rateDecimals: 1,
+    rateChange: ofThose("der Klicks", 1.2),
+  },
+  {
+    key: "ordered",
+    name: "Bestellt",
+    value: 78,
+    width: 0.8,
+    rateDecimals: 1,
+    rateChange: points(0.4),
+  },
+];
+
 const doors: FunnelRiverDoor[] = [
   {
     key: "web",
@@ -164,6 +231,67 @@ export const WidthApartNeutral: Story = {
   render: () => (
     <InCard title="Der Rundbrief im März">
       <FunnelRiver aria-label="Der Rundbrief im März" tone="neutral" data={letter} />
+    </InCard>
+  ),
+};
+
+/**
+ * A step says its share itself: with words of its own („25 % des Vorjahrs“), or none where nobody could
+ * judge it. That one is whole and pale, as pale as still reads as water beside the bed (`deep`).
+ */
+export const ShareByStep: Story = {
+  name: "Share by step",
+  parameters: { visual: { viewport: { width: 440, height: 540 } } },
+  render: () => (
+    <InCard title="Ein Brief an wenige">
+      <FunnelRiver
+        aria-label="Ein Brief an wenige"
+        tone="neutral"
+        data={byStep}
+        words={{
+          width:
+            "Die Breite vergleicht mit den letzten zwölf Briefen, bei den Bestellungen mit dem Vorjahr.",
+        }}
+      />
+    </InCard>
+  ),
+};
+
+/**
+ * How fast or how long is no count, and can be unknown all the same: the word stands in the figure's
+ * place, or one of the step's own, and the river stays parted there.
+ */
+export const UnknownFigure: Story = {
+  name: "Unknown figure",
+  parameters: { visual: { viewport: { width: 830, height: 440 } } },
+  render: () => (
+    <div className="flex flex-wrap items-start gap-6">
+      {[
+        { title: "Nicht gemessen", data: untimed() },
+        { title: "Zu wenige Messungen", data: untimed("zu wenige") },
+      ].map(({ title, data }) => (
+        <InCard key={title} title={title} className="w-[24rem] max-w-full">
+          <FunnelRiver aria-label={title} data={data} />
+        </InCard>
+      ))}
+    </div>
+  ),
+};
+
+/**
+ * Rates with the decimals another place of the page writes them with. What each is of stands in its
+ * change here, so `rateLabels` are empty, and the change stands right after the rate.
+ */
+export const RatesInFull: Story = {
+  name: "Rates in full",
+  parameters: { visual: { viewport: { width: 440, height: 540 } } },
+  render: () => (
+    <InCard title="Der Rundbrief im April">
+      <FunnelRiver
+        aria-label="Der Rundbrief im April"
+        data={written}
+        rateLabels={{ previous: "", first: "" }}
+      />
     </InCard>
   ),
 };
@@ -405,6 +533,9 @@ export const Moving: Story = {
   },
 };
 
+/** A step of a river of one flow, from 0, as assistive tech finds it: after the item of the flow. */
+const stepOf = (river: HTMLElement, at: number) => within(river).getAllByRole("listitem")[at + 1]!;
+
 /**
  * What is heard, and what the pointer does: a rate after a step without a count names the step it is
  * of, a bed lights its step as water does, and where nothing is known there is no river.
@@ -425,8 +556,7 @@ export const Reads: Story = {
   ),
   play: async ({ canvas, userEvent }) => {
     const river = (name: string) => canvas.getByRole("group", { name });
-    const step = (name: string, at: number) =>
-      within(river(name)).getAllByRole("listitem")[at + 1]!;
+    const step = (name: string, at: number) => stepOf(river(name), at);
     const rate = step("Trocken in der Mitte", 2).querySelector(
       '[data-slot="funnel-river-step-rate-of"]',
     );
@@ -450,5 +580,52 @@ export const Reads: Story = {
       list.getBoundingClientRect().left,
       0,
     );
+  },
+};
+
+/**
+ * What a step says of its own is what is heard, and no more: an unknown figure has its word, a step
+ * nobody could judge no share, and an empty label neither words nor a gap.
+ */
+export const SaysByStep: Story = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <InCard title="Ein Brief an wenige">
+        <FunnelRiver aria-label="Ein Brief an wenige" drawIn={false} data={byStep} />
+      </InCard>
+      <InCard title="Nicht gemessen">
+        <FunnelRiver aria-label="Nicht gemessen" drawIn={false} data={untimed()} />
+      </InCard>
+      <InCard title="Der Rundbrief im April">
+        <FunnelRiver
+          aria-label="Der Rundbrief im April"
+          drawIn={false}
+          data={written}
+          rateLabels={{ previous: "", first: "" }}
+        />
+      </InCard>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const part = (name: string, at: number, slot: string) =>
+      stepOf(canvas.getByRole("group", { name }), at).querySelector(
+        `[data-slot="funnel-river-step-${slot}"]`,
+      );
+
+    const shares = (at: number) => part("Ein Brief an wenige", at, "width");
+    await expect(shares(1)).toHaveTextContent(/^62\s?% (des Üblichen|of the usual)$/);
+    await expect(shares(2)).toBeNull();
+    await expect(shares(3)).toHaveTextContent(/^25\s?% des Vorjahrs$/);
+
+    const unknown = part("Nicht gemessen", 1, "unknown");
+    await expect(unknown).toBeVisible();
+    await expect(unknown).toHaveTextContent(/^(nicht bekannt|not known)$/);
+
+    // 6px from the rate to its change, and no 4px more for the words that are not there.
+    const change = part("Der Rundbrief im April", 3, "rate-change")!;
+    const [rate] = change.previousElementSibling!.children;
+    await expect(rate).toHaveTextContent(/^25[,.]1\s?%$/);
+    const gap = change.getBoundingClientRect().left - rate!.getBoundingClientRect().right;
+    await expect(gap).toBeCloseTo(6, 0);
   },
 };

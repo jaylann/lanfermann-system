@@ -83,7 +83,7 @@ export type FunnelDoorsProps = Omit<ComponentProps<"div">, "children"> & {
    * or the flow's first step (`first`).
    */
   rate?: "previous" | "first";
-  /** The words a screen reader hears after a rate. */
+  /** The words a screen reader hears after a rate. Empty for none, where its `rateChange` says it. */
   rateLabels?: { previous: string; first: string };
   /** `neutral` measures in the text colour; `accent` is Indigo, for the one flow a view is about. */
   tone?: "neutral" | "accent";

@@ -36,9 +36,15 @@ export type FunnelRiverStep = Omit<FunnelStep, "value"> & {
    *   width is not known, and no share is taken of it. Say why in the `remark`.
    * - `false`: it counts nobody. A page that has loaded says how fast, not how many: its `figure`
    *   says so. It stands dry between two streams, and the step after it starts a new count (give it
-   *   a `rate` where it is a share all the same).
+   *   a `rate` where it is a share all the same). Where nobody knows how fast, see `unknown`.
    */
   value: number | null | false;
+  /**
+   * Nobody knows the `figure` of a step that counts nobody: the word of a count that is not known
+   * stands in its place, in the same look. The water is as without it. Say why in the `remark`. Read
+   * only with `value: false`; a count that is not known is `value: null`.
+   */
+  unknown?: boolean;
   /**
    * How wide the river is here apart from the count: the share, from 0 to 1, of what is usual at this
    * step. For steps with no unit in common (impressions, clicks, visitors), where the width says how
@@ -49,8 +55,16 @@ export type FunnelRiverStep = Omit<FunnelStep, "value"> & {
    *
    * It counts whatever `value` is. Best for every step of a flow: the steps with a count alone keep
    * their one scale, and beside them a tenth of the usual may be wider than a count ten times as large.
+   * It is not the way to keep counts of one unit on one scale: that is the river's `oneScale`.
    */
   width?: number;
+  /**
+   * What this step's `width` is a share of, in place of `words.usual`: „des Vorjahrs“. Empty, the step
+   * says no share, neither shown nor heard: a width that is whole because nobody could judge it is
+   * not „100 % des Üblichen“. Give such a step a pale `deep`, and say why in the `remark`. The sentence
+   * under the river does not follow it: put one that is true of every step there (`words.width`).
+   */
+  usual?: string;
   /**
    * What stands in the place of the count: „1,8 s“ for a step that counts nobody. For one that is not
    * known it is the word there, in the same muted italics („zu wenige“).
@@ -59,7 +73,9 @@ export type FunnelRiverStep = Omit<FunnelStep, "value"> & {
   /**
    * How deep the water's tone is here, from 0 (the ground) to 1 (the full tone). Left out, it deepens
    * from the first step to the last. For a step that has one tone in all of a page's charts, or a pale
-   * one where a width says nothing yet.
+   * one where a width says nothing yet. Not under 0.1 there, with `tone="accent"` not under 0.15: the
+   * bed under a `width` is the text colour at 0.07, and water about as pale is told from it by its
+   * edge alone, as if nothing came.
    */
   deep?: number;
 };
@@ -70,7 +86,10 @@ export type FunnelRiverDoor = Omit<FunnelDoor, "data"> & { data: readonly Funnel
 export type FunnelRiverWords = FunnelDoorsWords & {
   /** In the place of a count nobody knows: „nicht bekannt“. */
   unknown?: string;
-  /** After a step's `width`, as a percent: „des Üblichen“ („23 % des Üblichen“). Empty for none. */
+  /**
+   * After a step's `width`, as a percent: „des Üblichen“ („23 % des Üblichen“). Empty for none. One
+   * step's own is its `usual`.
+   */
   usual?: string;
   /**
    * What a rate is of, in words, where the step right before counts nobody or is not known: „73 %
@@ -98,6 +117,13 @@ export type FunnelRiverProps = Omit<
    * beyond them widens the river, and `words.rest` names it.
    */
   data: readonly FunnelRiverStep[];
+  /**
+   * Keeps every count on the one scale, also a first step more than five times everything after it,
+   * which is otherwise as wide as there is room, with two waves across it. For a flow whose steps all
+   * count the same thing (devices in stock, checked, sold): how little is left of them all is what it
+   * says. The small ones may then be no more than threads.
+   */
+  oneScale?: boolean;
   /** Its own words in place of the locale's. */
   words?: FunnelRiverWords;
   /** `accent` (the default) is Indigo; `neutral` is the text colour, for a flow among others. */
@@ -174,8 +200,9 @@ const JOINED = "joined";
  * Two doors stand on either side of the river, equal steps (by `key`, or name) on one line. One
  * flow, or three doors and more, stand beside it, one after the other. A first step more than five
  * times everything after it (impressions before clicks) is too large for the scale: it is as wide
- * as there is room, with two waves across it. A share stands where the water narrows to its step; a
- * step without one (`rate: false` or `null`) has none there, and assistive tech hears why.
+ * as there is room, with two waves across it. Where all steps count the same thing, `oneScale` keeps
+ * it on. A share stands where the water narrows to its step; a step without one (`rate: false` or
+ * `null`) has none there, and assistive tech hears why.
  *
  * A step may have a width that is not its count (`width`), count nobody (`value: false`) or not be
  * known (`value: null`): see `FunnelRiverStep`. Leave such a step out of the flow only where it says
@@ -193,6 +220,7 @@ export function FunnelRiver({
   rateLabels,
   tone = "accent",
   drawIn = true,
+  oneScale = false,
   mark,
   level,
   words,
@@ -233,7 +261,7 @@ export function FunnelRiver({
     steps.map((step) => ({ ...step, key: stepKey(step) }));
   const from = shown.map((door) => ({ steps: read(door.data), joins: door.joins !== false }));
   const into = { steps: read(data) };
-  const lines = riverLines(from, into, beside);
+  const lines = riverLines(from, into, beside, oneScale);
   const unnamed = unnamedPart(from, into);
   // Which steps say something else than a count by their width.
   const courses = flows.flatMap((flow) => flow.steps.map(courseOf));
@@ -282,8 +310,6 @@ export function FunnelRiver({
 
   // --- the figures ----------------------------------------------------------------------------------
 
-  /** What a width that is no count says, by its step: „23 % des Üblichen“. */
-  const usual = words?.usual ?? charts.usual;
   const apart = hasShare
     ? (words?.width ?? (isMixed ? charts.widthsApart : charts.widthApart))
     : "";
@@ -374,11 +400,16 @@ export function FunnelRiver({
             const marked = flow.mark?.step === stepKey(step) ? flow.mark : undefined;
             const tones = marked && toneOf(marked);
             const ident = stepId(joined ? JOINED : side, index);
+            /** Whether nobody knows what stands here: the count, or a figure in its place. */
+            const isUnknown =
+              step.value === null || (step.value === false && step.unknown === true);
             const ownFigure = drawn(step.figure);
             const figure = ownFigure
               ? step.figure
-              : step.value === null && (words?.unknown ?? charts.countUnknown);
+              : isUnknown && (words?.unknown ?? charts.countUnknown);
             const course = courseOf(step);
+            /** What a width that is no count is a share of: „23 % des Üblichen“. */
+            const usual = step.usual ?? words?.usual ?? charts.usual;
             const previous = flow.steps[index - 1];
             /** It counts nobody, or comes after such a step: no share leads into it. */
             const startsAnew = step.value === false || previous?.value === false;
@@ -510,8 +541,8 @@ export function FunnelRiver({
                     ) : (
                       drawn(figure) && (
                         <div
-                          data-slot={`funnel-river-step-${step.value === null ? "unknown" : "figure"}`}
-                          className={step.value === null ? unknownType : countType}
+                          data-slot={`funnel-river-step-${isUnknown ? "unknown" : "figure"}`}
+                          className={isUnknown ? unknownType : countType}
                         >
                           {figure}
                         </div>
@@ -540,8 +571,10 @@ export function FunnelRiver({
                       className={cn(
                         "text-sm leading-5 text-fg-muted tabular-nums",
                         // The river says these itself: a full one, and a count of 0 in its empty bed.
-                        ((step.width === 1 && showsFull) ||
-                          (step.width === 0 && step.value === 0)) &&
+                        // It cannot say that one is a share of something else than the others are.
+                        step.usual === undefined &&
+                          ((step.width === 1 && showsFull) ||
+                            (step.width === 0 && step.value === 0)) &&
                           "sr-only",
                       )}
                     >
@@ -592,15 +625,18 @@ export function FunnelRiver({
                         )}
                       >
                         <Icon icon={tones?.icon ?? ArrowDown02Icon} size={13} />
-                        {rateText(share, locale)}
+                        {rateText(share, locale, step.rateDecimals)}
                       </span>
-                      <span
-                        data-slot="funnel-river-step-rate-of"
-                        className={isApart || isBetween ? undefined : "sr-only"}
-                      >
-                        {" "}
-                        {rateWords}
-                      </span>
+                      {/* No words, no gap before them: what follows stands right after the share. */}
+                      {rateWords !== "" && (
+                        <span
+                          data-slot="funnel-river-step-rate-of"
+                          className={isApart || isBetween ? undefined : "sr-only"}
+                        >
+                          {" "}
+                          {rateWords}
+                        </span>
+                      )}
                     </span>
                     {drawn(step.rateChange) && (
                       <span data-slot="funnel-river-step-rate-change" className="whitespace-nowrap">

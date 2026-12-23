@@ -39,6 +39,13 @@ export type FunnelStep = {
    * why: give such a step a `remark` that does.
    */
   rate?: number | null | false;
+  /**
+   * The decimals its rate is written with: exactly as many, whatever its size, as a number's in a
+   * `DatabaseView` (`decimals`), so that both say „2,11 %“ where they show the same rate. Without it
+   * a rate has none from ten percent on, one below and two under one percent („38 %“, „2,1 %“,
+   * „0,08 %“). With or without it, one that is not 0 never reads as 0 („< 0,01 %“).
+   */
+  rateDecimals?: number;
   /** Where the step leads: the page that shows it. Its name is the link. */
   href?: string;
   /** A router's link in place of the `<a>` (`<Link href="…" />`). */
@@ -257,11 +264,11 @@ export function FunnelSteps({
   // them in the provider's, which this server-safe file cannot read.
   const count = (value: number) =>
     numbers ? numbers.value(value) : <LocalizedNumber value={value} options={format} />;
-  const share = (kept: number) =>
+  const share = (kept: number, decimals: number | undefined) =>
     locale === undefined ? (
-      <LocalizedNumber value={kept} options={rateOptions(kept)} neverAsZero />
+      <LocalizedNumber value={kept} options={rateOptions(kept, decimals)} neverAsZero />
     ) : (
-      rateText(kept, locale)
+      rateText(kept, locale, decimals)
     );
 
   return (
@@ -321,7 +328,7 @@ export function FunnelSteps({
           >
             {row.kept !== null ? (
               <>
-                {share(row.kept)}
+                {share(row.kept, step.rateDecimals)}
                 <span className="sr-only">
                   {" "}
                   {rateLabels?.[rate] ?? (
