@@ -21,7 +21,8 @@ export type MaybePoint = Point | null;
 
 export type Curve = "smooth" | "linear";
 
-const fixed = (value: number) => {
+/** A share as a number of the box, two decimals at the most. */
+export const fixed = (value: number): string => {
   const text = (value * SIZE).toFixed(2);
   // Trim what says nothing: "120.50" to "120.5", "120.00" to "120".
   return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
@@ -77,6 +78,24 @@ function endSlope(a: Point, b: Point, next: number) {
   return h ? ((3 * (b.y - a.y)) / h - next) / 2 : next;
 }
 
+/** The tangent of the smooth curve at every point of a run. Two points are joined by a straight. */
+export function slopesOf(run: readonly Point[]): number[] {
+  if (run.length < 3) {
+    const [a, b] = run;
+    const slope = a && b && b.x !== a.x ? (b.y - a.y) / (b.x - a.x) : 0;
+    return run.map(() => slope);
+  }
+  const slopes = run.map((point, index) =>
+    index === 0 || index === run.length - 1
+      ? 0
+      : middleSlope(run[index - 1]!, point, run[index + 1]!),
+  );
+  slopes[0] = endSlope(run[0]!, run[1]!, slopes[1]!);
+  const last = run.length - 1;
+  slopes[last] = endSlope(run[last]!, run[last - 1]!, slopes[last - 1]!);
+  return slopes;
+}
+
 /** One run as a path, starting with a move to its first point. */
 function runPath(run: readonly Point[], curve: Curve): string {
   const first = run[0]!;
@@ -88,14 +107,7 @@ function runPath(run: readonly Point[], curve: Curve): string {
     for (const point of run.slice(1)) path += `L${fixed(point.x)},${fixed(point.y)}`;
     return path;
   }
-  const slopes = run.map((point, index) =>
-    index === 0 || index === run.length - 1
-      ? 0
-      : middleSlope(run[index - 1]!, point, run[index + 1]!),
-  );
-  slopes[0] = endSlope(run[0]!, run[1]!, slopes[1]!);
-  const last = run.length - 1;
-  slopes[last] = endSlope(run[last]!, run[last - 1]!, slopes[last - 1]!);
+  const slopes = slopesOf(run);
   for (let index = 1; index < run.length; index++) {
     const a = run[index - 1]!;
     const b = run[index]!;

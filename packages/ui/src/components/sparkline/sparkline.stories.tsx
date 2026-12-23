@@ -17,7 +17,16 @@ import {
   visitDays,
 } from "@/components/time-series-chart/story-data";
 
-import { Sparkline } from "./sparkline";
+import { Sparkline, type SparklineProps } from "./sparkline";
+import {
+  type AgainstUsual,
+  bloodPressure,
+  cutOut,
+  entries,
+  hardest,
+  room,
+  turned,
+} from "./story-data";
 
 const meta = {
   title: "Components/Sparkline",
@@ -166,6 +175,100 @@ export const Tones: Story = {
           <Sparkline data={revenue} tone={tone} variant="area" />
         </div>
       ))}
+    </div>
+  ),
+};
+
+/** A curve as a row has it, under what it shows. */
+function Shape({ name, ...props }: SparklineProps & { name: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-fg-muted">{name}</p>
+      <Sparkline height={37} className="w-26" {...props} />
+    </div>
+  );
+}
+
+const of = (key: string): AgainstUsual => {
+  const { data, usual, stretch } = [...entries, ...hardest].find((entry) => entry.key === key)!;
+  return { data, usual, stretch };
+};
+
+/**
+ * What shape a rise or a fall had. The usual is a straight grey line, and only what stood out
+ * leaves it. The days that lead into it and out of it are grey: chance explains them.
+ */
+export const AgainstTheUsual: Story = {
+  name: "Against the usual",
+  parameters: { visual: { viewport: { width: 720, height: 340 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
+      <Shape name="Kam und ging" {...of("turmuhr")} />
+      <Shape name="Ein Tag" {...of("nacht")} />
+      <Shape name="Hielt an" {...of("glas")} />
+      <Shape name="Zwei Spitzen" {...of("august")} />
+      <Shape name="Ein kleiner Rückgang" {...of("november")} />
+      <Shape name="Bis auf null" {...of("sperrung")} />
+      <Shape name="Aus einem Anstieg" {...cutOut} />
+      <Shape name="Erst mehr, dann weniger" {...turned} />
+      <Shape name="Wird noch gezählt" {...of("ferien")} incomplete={{ last: 2 }} />
+      <Shape name="Zwei Tage fehlen" {...of("pfingsten")} />
+      <Shape name="Ein Tag allein" {...of("alone")} />
+      <Shape name="Kein Vergleich" {...of("neu")} incomplete />
+    </div>
+  ),
+};
+
+/**
+ * `reach` says how far from its usual a day has to be to fill the height. Without it that is as
+ * much as the usual itself, which is flat for a figure that never doubles. The same `reach` for
+ * two curves puts them on one scale.
+ */
+export const Reach: Story = {
+  parameters: { visual: { viewport: { width: 600, height: 340 } } },
+  render: () => (
+    <div className="grid w-[34rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
+      <Shape name="Blutdruck, üblich 130" {...bloodPressure} better="less" />
+      <Shape name="20 füllen die Höhe" {...bloodPressure} better="less" reach={20} />
+      <Shape name="Raum in °C, üblich 21" {...room} />
+      <Shape name="5 füllen die Höhe" {...room} reach={5} />
+      <Shape name="Fernsehbeitrag, höchstens 580 mehr" {...of("turmuhr")} reach={600} />
+      <Shape name="Lange Nacht, 155 mehr" {...of("nacht")} reach={600} />
+    </div>
+  ),
+};
+
+/** Which side is good news, in both sets of colours. Where neither is, the line is ink. */
+export const Better: Story = {
+  name: "Good and bad news",
+  parameters: { visual: { viewport: { width: 720, height: 230 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-3 gap-x-8 gap-y-6">
+      <Shape name="Mehr ist gut" {...turned} />
+      <Shape name="Weniger ist gut" {...turned} better="less" />
+      <Shape name="Weder noch" {...turned} better="neither" />
+      <Shape name="In Indigo" {...turned} colors="accent" />
+      <Shape name="Indigo, weniger ist gut" {...turned} colors="accent" better="less" />
+      <Shape name="Mit dem letzten Tag" {...of("ferien")} colors="accent" end />
+    </div>
+  ),
+};
+
+/** As wide as a panel: the line leaves its level and comes back without a kink. */
+export const Wide: Story = {
+  parameters: { visual: { viewport: { width: 1100, height: 460 } } },
+  render: () => (
+    <div className="flex w-[64rem] max-w-full flex-col gap-8">
+      <Sparkline
+        {...cutOut}
+        height={160}
+        label="Besuche an 21 Tagen, sechs davon weit über den üblichen 41"
+      />
+      <Sparkline
+        {...turned}
+        height={160}
+        label="Besuche an 21 Tagen, erst drei Tage über und dann vier unter den üblichen 60"
+      />
     </div>
   ),
 };

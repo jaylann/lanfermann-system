@@ -91,6 +91,15 @@ export const forcedFill: Record<MarkInk, string | undefined> = {
 };
 
 /**
+ * What lies between a line and the level it is held against, in SVG: thin in its line's colour. It
+ * is mixed with the system's ground and not see-through, as one of them lies on the other.
+ */
+export const forcedBetween = {
+  text: "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!",
+  quiet: "forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!",
+};
+
+/**
  * A marker's mark over a time chart. Its chip is a fitting, so it keeps an edge there (`depth-raised`
  * draws it; a quiet one is flat and gets the grey) and its symbols are the system's text colour; the
  * one that is read has the highlight as its edge. What ties it to its days is the text colour, as a

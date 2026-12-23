@@ -217,6 +217,12 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,CanvasText 20%,Canvas) !important",
+  ],
+  "forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!": [
+    "fill: color-mix(in srgb,GrayText 20%,Canvas) !important",
+  ],
   // A map: countries without an amount, the edge of every one, and the line of the one it names.
   "forced-colors:fill-[Canvas]": ["fill: Canvas"],
   "forced-colors:[--map-edge:CanvasText]": ["--map-edge: CanvasText"],
@@ -429,6 +435,20 @@ const sources: [name: string, draw: ReactNode][] = [
     />,
   ],
   ["a Sparkline", <Sparkline key="sparkline" data={[1, 3, 2]} variant="area" />],
+  [
+    "a Sparkline against its usual",
+    <Sparkline
+      key="usual"
+      data={[6, 6, 12, 9, null, 9, null, 7]}
+      usual={6}
+      stretch={[
+        { from: 2, to: 3 },
+        { from: 5, to: 5 },
+      ]}
+      incomplete
+      end
+    />,
+  ],
   [
     "a Dumbbell",
     <Dumbbell

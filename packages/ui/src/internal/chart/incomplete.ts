@@ -20,6 +20,17 @@ import type { ChartClock, TimeValue } from "./time";
  */
 export type ChartIncomplete = boolean | { from: TimeValue } | { last: number };
 
+/** The first of `length` values still being counted, where that is told as a count; null for none. */
+export function lastIncomplete(
+  incomplete: boolean | { last: number } | undefined,
+  length: number,
+): number | null {
+  if (!incomplete || length === 0) return null;
+  if (incomplete === true) return length - 1;
+  const count = Math.floor(incomplete.last);
+  return count >= 1 ? Math.max(0, length - count) : null;
+}
+
 /**
  * The index of the first point still being counted among the points at `times` (sorted, oldest
  * first), each of which stands for one unit of the chart's `clock`; null where none is. A moment
@@ -30,12 +41,10 @@ export function firstIncomplete(
   times: readonly number[],
   clock: ChartClock,
 ): number | null {
-  if (!incomplete || times.length === 0) return null;
-  if (incomplete === true) return times.length - 1;
-  if ("last" in incomplete) {
-    const count = Math.floor(incomplete.last);
-    return count >= 1 ? Math.max(0, times.length - count) : null;
+  if (typeof incomplete !== "object" || "last" in incomplete) {
+    return lastIncomplete(incomplete, times.length);
   }
+  if (times.length === 0) return null;
   const from = clock.read(incomplete.from);
   if (!Number.isFinite(from)) return null;
   const endOf = stretchEnds(times, clock);

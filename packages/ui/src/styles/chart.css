@@ -23,6 +23,14 @@
  *
  * Text never wears a series colour: a value or a name stands in the text colours, and the
  * colour stands beside it as a short line or a swatch.
+ *
+ * `chance` is the ground of what chance allows: how far a figure may lie from the usual without
+ * meaning anything. One neutral wash wherever that is drawn (`bg-chance`, `fill-chance`), without an
+ * outline and never in a hue: a colour is for what chance does not explain. It is the text colour,
+ * thinned by `--lf-chance`, over the surface it lies on (`--surface-below`), and opaque, so pieces
+ * that meet or overlap are one ground and no hairline runs through it. A little stronger than the bed
+ * of a `FunnelRiver` (7 %), since its edge is what a value is read against, and stronger on a dark
+ * ground, where a wash of the same share is hardly seen. No text stands on it.
  */
 
 :root,
@@ -39,6 +47,7 @@
   --lf-series-5: #139948;
   --lf-series-6: #b855a6;
   --lf-series-muted: #b4b3c2;
+  --lf-chance: 10%;
 
   /* Text on a series fill (the share in a tall `SegmentedBar`), whichever of white and ink reads
      at 4.5:1. On magenta neither quite does, so it is black. */
@@ -92,6 +101,7 @@
   --lf-series-5: #47aa62;
   --lf-series-6: #bc65aa;
   --lf-series-muted: #5a5969;
+  --lf-chance: 11%;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;
@@ -143,6 +153,7 @@
   --lf-series-5: #a8ebb5;
   --lf-series-6: #fec1f0;
   --lf-series-muted: #9a8fe8;
+  --lf-chance: 12%;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;
@@ -190,6 +201,8 @@
   --color-series-5: var(--lf-series-5);
   --color-series-6: var(--lf-series-6);
   --color-series-muted: var(--lf-series-muted);
+  /* Mixed where it is used, so it is right on every surface of a ground. */
+  --color-chance: color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below));
 }
 
 /*

@@ -1,11 +1,29 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { forcedBox, forcedFill, forcedStroke, type MarkInk } from "@/internal/chart/forced-colors";
+import { lastIncomplete } from "@/internal/chart/incomplete";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { areaPath, type Curve, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
-import { extent, share } from "@/internal/chart/scale";
+import { extent, known, share } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint } from "@/internal/chart/series-color";
+import {
+  type Stretch,
+  type UsualBetter,
+  type UsualColors,
+  usualPoints,
+  usualShape,
+} from "@/internal/chart/usual";
+import { dotted } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
+
+import { SparklineUsual } from "./sparkline-usual";
+
+/**
+ * Days that stand out: the first and the last of them, as places in `data`, both included.
+ * `direction` is the side of the usual they are on; left out, whether they were more or less than
+ * usual all together, as the figure beside the curve says it.
+ */
+export type SparklineStretch = Stretch;
 
 export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> & {
   /** The values, oldest first. `null` is a gap. */
@@ -25,10 +43,57 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
   curve?: Curve;
   /** Its height in px; it takes the width of its place. */
   height?: number;
-  /** Whether the line starts from zero. Off by default: a sparkline shows a shape, not a size. */
+  /**
+   * Whether the line starts from zero. Off by default: a sparkline shows a shape, not a size. On
+   * where a `usual` was handed in that nobody knows.
+   */
   zero?: boolean;
-  /** Mark the latest value with a dot. */
+  /** Mark the latest value with a dot. On by default, and off with a `usual`. */
   end?: boolean;
+  /**
+   * What is usual on each day, or one number for all of them, to show what shape a rise or a fall
+   * had. The usual is then a straight grey line and only what stands out leaves it: a rise stands
+   * on the line, a fall hangs from it. `null` is a day whose usual nobody knows, which is a gap;
+   * where none is known, the line is drawn as it is without a `usual`, from zero.
+   *
+   * What it draws is grey or in the two tones of `colors`, so `tone`, `color`, `variant` and `zero`
+   * have no say in it.
+   *
+   * Each day is held against its own, as a share of it: twice as much fills the height, and so
+   * does nothing at all. `reach` says otherwise.
+   */
+  usual?: number | null | readonly (number | null)[];
+  /**
+   * The days that are more or less than chance explains, one run of them or several. The caller
+   * says which, the curve judges nothing: what is in no stretch lies on the usual, but for the
+   * days that lead into a stretch or out of it, which are drawn in grey.
+   */
+  stretch?: SparklineStretch | readonly SparklineStretch[];
+  /** Which side of the usual is good news: `less` for a load time, `neither` where none is. */
+  better?: UsualBetter;
+  /**
+   * The colours of a stretch. `status`, the default: green for good news, red for bad. `accent`:
+   * Indigo in place of the green, for a page that keeps to one hue.
+   */
+  colors?: UsualColors;
+  /**
+   * How far from its usual a day has to be to fill the height, in the unit of `data` and above
+   * nought. By default that is as much as the usual itself. Give it where a figure never doubles (a
+   * blood pressure, a room's temperature), or give every curve of a list the same to compare their
+   * heights.
+   *
+   * A day further off is not cut: it fills the height and its curve is drawn smaller. So is a curve
+   * that goes both ways, whose rise and fall share the height. Where a stretch has a day that is
+   * usually nought, or a usual is less than that, no share can be taken: the furthest day then fills
+   * the height unless a `reach` is given.
+   */
+  reach?: number;
+  /**
+   * Which of the last values are still being counted, drawn in dots: `true` the last one,
+   * `{ last }` the last few. With a `usual` that is seen where they leave it: the level itself is
+   * known, and stays a line.
+   */
+  incomplete?: boolean | { last: number };
   /**
    * What the line says, in words: „Umsatz der letzten 30 Tage, steigend“. Without it the
    * sparkline is decoration, hidden from assistive tech: say the trend beside it then.
@@ -37,12 +102,6 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
   /** Whether it draws itself in where it first shows (the charts' default). */
   drawIn?: boolean;
 };
-
-const colors = {
-  neutral: "var(--lf-text)",
-  accent: "var(--lf-series-1)",
-  muted: "var(--lf-text-muted)",
-} as const;
 
 /**
  * A trend in a line's room: how a figure got where it is. It stands after the value in a `Stat`
@@ -54,22 +113,82 @@ const colors = {
  * In forced colours it is the system's text colour, whatever colour it names: it is the one
  * line in its place, and SVG would keep a colour chosen for another ground. A `muted` one is
  * the system's grey.
+ *
+ * With a `usual` it answers another question: what shape did this rise or fall have? Beside it in a
+ * row stand the figure and what is usual for the same days („+1.444“, „üblich 317“): each curve
+ * has a height of its own, and only the figures say which was larger. The row to copy is the story
+ * „What stood out“.
  */
 export function Sparkline({
   data,
   variant = "line",
   tone = "neutral",
-  color: named,
+  color,
   curve = "smooth",
   height = 32,
-  zero = false,
-  end = true,
+  usual,
+  stretch = [],
+  better,
+  colors,
+  reach,
+  incomplete = false,
+  zero = usual !== undefined,
+  end = usual === undefined,
   label,
   drawIn = true,
   className,
   style,
   ...props
 }: SparklineProps) {
+  const usualDays = typeof usual === "number" ? data.map(() => usual) : (usual ?? []);
+  const against = data.some((value, day) => known(value) && known(usualDays[day]));
+  /** The first value still being counted. */
+  const counting = lastIncomplete(incomplete, data.length) ?? data.length;
+
+  return (
+    <span
+      data-slot="sparkline"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn("relative block w-full min-w-12", className)}
+      style={{ height, ...style }}
+      {...props}
+    >
+      {against ? (
+        <SparklineUsual
+          {...{ data, curve, counting, end, drawIn, height, better, colors, reach }}
+          usual={usualDays}
+          stretches={[stretch].flat()}
+        />
+      ) : (
+        <PlainLine {...{ data, curve, counting, end, drawIn, variant, tone, color, zero }} />
+      )}
+    </span>
+  );
+}
+
+const tones = {
+  neutral: "var(--lf-text)",
+  accent: "var(--lf-series-1)",
+  muted: "var(--lf-text-muted)",
+} as const;
+
+/** The line by itself: a trend, held against nothing. */
+function PlainLine({
+  data,
+  curve,
+  counting,
+  end,
+  drawIn,
+  variant,
+  tone,
+  color: named,
+  zero,
+}: Pick<SparklineProps, "data" | "color"> &
+  Required<Pick<SparklineProps, "curve" | "end" | "drawIn" | "variant" | "tone" | "zero">> & {
+    counting: number;
+  }) {
   const range = extent(data);
   let [low, high] = range ?? [0, 1];
   if (zero) {
@@ -91,7 +210,7 @@ export function Sparkline({
   const lastIndex = points.findLastIndex((point) => point !== null);
   const last = lastIndex === -1 ? null : points[lastIndex]!;
   const base = 1 - Math.min(1, Math.max(0, share(Math.max(domain[0], 0), domain)));
-  const color = named === undefined ? colors[tone] : seriesPaint(named).fill;
+  const color = named === undefined ? tones[tone] : seriesPaint(named).fill;
   const ink: MarkInk = (named ?? tone) === "muted" ? "quiet" : "text";
 
   const box = (children: ReactNode, mask?: string) => (
@@ -105,17 +224,21 @@ export function Sparkline({
       {children}
     </svg>
   );
+  const stroke = {
+    fill: "none",
+    strokeWidth: 1.5,
+    strokeLinejoin: "round",
+    strokeLinecap: "round",
+    vectorEffect: "non-scaling-stroke",
+    className: forcedStroke[ink],
+    style: { stroke: color },
+  } as const;
+  // Cut at the last value that is final, out of the same curve.
+  const parted =
+    counting < data.length ? usualShape(usualPoints(data, [], domain), [], curve, counting) : null;
 
   return (
-    <span
-      data-slot="sparkline"
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn("relative block w-full min-w-12", className)}
-      style={{ height, ...style }}
-      {...props}
-    >
+    <>
       <span className={cn("absolute inset-0", drawIn && "chart-draw")}>
         {variant === "area" &&
           box(
@@ -128,16 +251,17 @@ export function Sparkline({
             "linear-gradient(to bottom, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0))",
           )}
         {box(
-          <path
-            d={linePath(points, curve)}
-            fill="none"
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-            className={forcedStroke[ink]}
-            style={{ stroke: color }}
-          />,
+          parted ? (
+            <>
+              <path
+                d={parted.quiet + parted.lone.map((one) => linePath([one])).join("")}
+                {...stroke}
+              />
+              <path d={parted.quietOpen} {...stroke} strokeDasharray={dotted(1.5)} />
+            </>
+          ) : (
+            <path d={linePath(points, curve)} {...stroke} />
+          ),
         )}
       </span>
       {end && last && (
@@ -151,6 +275,6 @@ export function Sparkline({
           />
         </span>
       )}
-    </span>
+    </>
   );
 }
