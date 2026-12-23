@@ -104,24 +104,22 @@ describe("what is still being counted", () => {
   });
 
   it("begins with the stretch a moment lies in, by where that really ends", () => {
-    const quarter = [span("2026-01-01", "2026-03-31"), span("2026-04-01"), span("2026-05-01")];
-    expect(open([...quarter.slice(0, 2), span("2026-05-01", "2026-05-31")], { from: "2026-05-15" }))
-      // April has no last day of its own: it ends where May begins.
-      .toEqual([2]);
+    // April names no last day: it ends where May begins.
+    const quarter = [
+      span("2026-01-01", "2026-03-31"),
+      span("2026-04-01"),
+      span("2026-05-01", "2026-05-31"),
+    ];
+    expect(open(quarter, { from: "2026-05-15" })).toEqual([2]);
     const longer = [
       span("2026-01-01", "2026-01-07"),
       span("2026-01-08", "2026-01-14"),
       span("2026-01-15", "2026-02-28"),
     ];
     expect(open(longer, { from: "2026-02-20" })).toEqual([2]);
-    expect(
-      open(
-        ["2026-02-12", "2026-03-12"].map((from) => span(from)),
-        { from: "2026-04-05" },
-      ),
-    )
-      // Counted from the 12th on, March runs to the 11th of April.
-      .toEqual([1]);
+    // Counted from the 12th on, March runs to the 11th of April.
+    const twelfths = [span("2026-02-12"), span("2026-03-12")];
+    expect(open(twelfths, { from: "2026-04-05" })).toEqual([1]);
   });
 
   it("begins after a hole with the next one", () => {
