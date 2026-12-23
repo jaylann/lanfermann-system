@@ -19,7 +19,10 @@ const MAX_ROWS = 6;
 const REST_MS = 150;
 /** Two sizes of a step, in px, that are one: a width read while the box scrolls is not exact. */
 const SAME_STEP = 0.02;
-/** How long a scroll the calendar started may take to send its first event. */
+/**
+ * How long a scroll the calendar started may go without an event before it counts as lost: a busy
+ * page hears of it late, and with gaps.
+ */
 const GUIDE_MS = 500;
 
 /**
@@ -112,7 +115,8 @@ export function placeAfter(
  *
  * Where `first` changes by another hand (back and on, „Heute“, a day beyond the steps in
  * sight), the box keeps the days it showed and scrolls to the new first step, smoothly, or at
- * once under reduced motion; a step further than what is drawn starts from its edge.
+ * once under reduced motion; a step further than what is drawn starts from its edge. Where it
+ * changes with the `layout`, the box stands on the new first step at once.
  *
  * A box that changes its size (a foot that streams in under it, a dock) keeps its place in the
  * run: the step it rested on, the one a guided scroll is bound for, or the reader's own place
@@ -156,15 +160,31 @@ export function useCalendarRun({
     at.current = read(node);
   };
 
+  /** Asks in `ms` whether the box rests, unless a scroll event comes first and asks anew. */
+  const askIn = (ms: number, lost = false) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(rest, ms, lost);
+  };
+
+  /** From here on the box is on its way to the calendar's own step, until it rests there. */
+  const watch = () => {
+    guided.current = true;
+    askIn(GUIDE_MS, true);
+  };
+
   /** Scrolls the box to the first step in sight. */
   const guide = (node: HTMLElement, home: number) => {
-    guided.current = true;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(rest, GUIDE_MS);
+    watch();
     node.scrollTo({
       [axis === "x" ? "left" : "top"]: home,
       behavior: window.matchMedia(REDUCED).matches ? "auto" : "smooth",
     });
+  };
+
+  /** Puts the box on the first step in sight at once, and watches over it until it rests there. */
+  const settle = (node: HTMLElement, home: number) => {
+    watch();
+    write(node, home);
   };
 
   /**
@@ -211,25 +231,32 @@ export function useCalendarRun({
     flushSync(() => latest.current.tell(next));
   };
 
-  const rest = () => {
+  /** No scroll event came for a while; `lost` for so long that none is to be waited for. */
+  const rest = (lost: boolean) => {
     const node = box.current;
     if (!node) return;
-    // Quiet, but between two steps: fingers hold the box there, or the browser has yet to
-    // bring it to an edge. Drawing the steps anew now would set the box's place by script,
-    // which ends the hold and lets the snap jump. It is asked again once it stands on an edge.
     const step = fit(node);
-    if (step > 0 && Math.abs(read(node) - Math.round(read(node) / step) * step) > 1) {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(rest, REST_MS);
-      return;
-    }
     if (guided.current) {
-      guided.current = false;
       // The calendar asked for this step, and no hand has moved the box: wherever the scroll
-      // was left (a browser ends it where the box is laid out anew), it belongs there.
+      // was left (a browser ends it where the box is laid out anew), it belongs there. On a busy
+      // page it may not be left but still to come, and then it adds its way to the place set
+      // here: the box is let go only once it has long been quiet where it belongs (#578).
+      if (!lost) return askIn(GUIDE_MS - REST_MS, true);
       const home = latest.current.beyond * step;
-      if (step > 0 && Math.abs(read(node) - home) > 1) write(node, home);
+      if (step > 0 && Math.abs(read(node) - home) > 1) {
+        settle(node, home);
+        // A box that cannot reach its place would be sent there for ever: it is let go.
+        if (Math.abs(at.current - home) <= 1) return;
+        window.clearTimeout(timer.current);
+      }
+      guided.current = false;
     } else {
+      // Quiet, but between two steps: fingers hold the box there, or the browser has yet to
+      // bring it to an edge. Drawing the steps anew now would set the box's place by script,
+      // which ends the hold and lets the snap jump. It is asked again once it stands on an edge.
+      if (step > 0 && Math.abs(read(node) - Math.round(read(node) / step) * step) > 1) {
+        return askIn(REST_MS);
+      }
       const start = startOf(node);
       if (start) say(node, start.first);
     }
@@ -255,15 +282,22 @@ export function useCalendarRun({
 
   // The first step in sight has changed: the days stay where they were, and where the change
   // was not this hook's own the box scrolls on to the new first step.
-  const was = useRef(first);
+  const was = useRef({ first, layout });
   useLayoutEffect(() => {
-    const before = was.current;
-    was.current = first;
+    const { first: before, layout: laidOut } = was.current;
+    was.current = { first, layout };
     const node = box.current;
     if (!node || before === first || before === "" || first === "") return;
     const step = fit(node);
     if (!(step > 0)) return;
     const home = beyond * step;
+    // Laid out anew (a week that shows one day in a narrow box, and starts on it) is no step
+    // anybody asked for: the box stands there at once.
+    if (laidOut !== layout) {
+      own.current = null;
+      settle(node, home);
+      return;
+    }
     const kept = at.current - (daysBetween(before, first) / days) * step;
     if (own.current === first) {
       own.current = null;
@@ -278,7 +312,7 @@ export function useCalendarRun({
     guide(node, home);
     // Only a new first step moves the box.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first]);
+  }, [first, layout]);
 
   useEffect(() => {
     const node = box.current;
@@ -300,21 +334,30 @@ export function useCalendarRun({
       fit(node);
       at.current = read(node);
       if (frame === 0) frame = requestAnimationFrame(track);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(rest, REST_MS);
+      askIn(REST_MS);
     };
-    // A hand on the box takes it over from a scroll the calendar started.
+    // A hand on the box takes it over from a scroll the calendar started, a finger that lay on
+    // it before as soon as it moves.
     const onHand = () => {
       guided.current = false;
+    };
+    // So does a key, which scrolls a box that has the focus, but only once the box stands where
+    // it belongs: most keys scroll nothing, and would leave it on its way.
+    const onKey = () => {
+      if (Math.abs(read(node) - latest.current.beyond * fit(node)) <= 1) onHand();
     };
 
     node.addEventListener("scroll", onScroll, { passive: true });
     node.addEventListener("wheel", onHand, { passive: true });
     node.addEventListener("touchstart", onHand, { passive: true });
+    node.addEventListener("touchmove", onHand, { passive: true });
+    node.addEventListener("keydown", onKey);
     return () => {
       node.removeEventListener("scroll", onScroll);
       node.removeEventListener("wheel", onHand);
       node.removeEventListener("touchstart", onHand);
+      node.removeEventListener("touchmove", onHand);
+      node.removeEventListener("keydown", onKey);
       cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
     };
