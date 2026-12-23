@@ -667,7 +667,11 @@ export function TimeSeriesChart<Row>({
   const nothing = group?.time?.times.length === 0;
   const untold = !group || (group.first === id && nothing);
   const up = (number: number) => placeOn(axis, number);
-  const valueTicks = useAxisTicks(axis.ticks, axis.domain, axis.bend);
+  const ticksAt = useAxisTicks(axis.ticks, axis.domain, axis.bend);
+  // A short line beside a number is all there is of it: on whole pixels, or each is of another weight.
+  const valueTicks = axis.marked
+    ? ticksAt.map((tick) => ({ ...tick, at: Math.round(tick.at * height) / height }))
+    : ticksAt;
   // The line at the plot's foot: the lowest value, or the last place of a ranking.
   const foot = reversed ? axis.ticks.length - 1 : 0;
   const axisLabel = numbers.axisFor(axis.ticks);

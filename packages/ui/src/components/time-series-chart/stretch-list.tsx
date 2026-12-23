@@ -166,7 +166,7 @@ export const StretchList = memo(function StretchList({
       data-slot="time-series-chart-stretches"
       aria-label={messages.charts.stretches}
       className={cn(
-        "@container/stretches touch-row min-w-0 cursor-auto touch-auto text-sm select-text",
+        "@container/stretches touch-row min-w-0 cursor-auto touch-auto text-sm/5 select-text",
         className,
       )}
     >
@@ -177,7 +177,7 @@ export const StretchList = memo(function StretchList({
             key={index}
             data-stretch={index}
             className={cn(
-              "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline py-2",
+              "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-hairline pt-2.25 pb-1.75",
               long ? "[--days:14.5rem]" : "[--days:10rem]",
               bare
                 ? "@3xl/stretches:grid-cols-[auto_var(--days)_8rem_minmax(0,1fr)]"

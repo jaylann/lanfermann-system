@@ -153,15 +153,16 @@ export function AxisLabels({
                 tick.leaving ? axisOptions(format, [...standing, tick.value], locale) : options
               }
             />
-            {marked && tick.at > 0 && (
-              <span
-                className={cn(
-                  "absolute top-1/2 -right-2.5 h-px w-1.5 -translate-y-1/2 bg-line",
-                  forcedRule,
-                )}
-              />
-            )}
           </span>
+          {marked && tick.at > 0 && (
+            // Placed as the line it stands for would be (`AxisLines`), not from the number's own height.
+            <span
+              className={cn(
+                "absolute -right-2.5 bottom-0 h-px w-1.5 translate-y-1/2 bg-line",
+                forcedRule,
+              )}
+            />
+          )}
         </div>
       ))}
     </>

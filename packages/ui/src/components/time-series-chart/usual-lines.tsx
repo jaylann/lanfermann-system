@@ -24,7 +24,8 @@ const line = {
 } as const;
 
 /** Still being counted. */
-const open = { strokeDasharray: dotted(STROKE) };
+// The gap comes first, or the first dot is a bulge at the end of the line.
+const open = { strokeDasharray: dotted(STROKE), strokeDashoffset: STROKE / 2 };
 
 /** The ground of what chance allows, which exists as a colour inside utilities only. */
 const chance = "color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below))";
@@ -204,7 +205,7 @@ export function UsualKey({ text, className }: { text: string | undefined; classN
     <span
       data-slot="time-series-chart-usual-key"
       className={cn(
-        "inline-flex items-center gap-2 text-xs whitespace-nowrap text-fg-muted",
+        "inline-flex items-center gap-2 text-xs/5 whitespace-nowrap text-fg-muted",
         className,
       )}
     >

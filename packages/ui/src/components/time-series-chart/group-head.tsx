@@ -64,7 +64,7 @@ export const DateRoom = memo(function DateRoom({ labels }: { labels: readonly st
 });
 
 /** The head of a column of lanes: as large as the key that stands there at rest. */
-export const laneDay = "text-xs proportional-nums";
+export const laneDay = "text-xs/5 proportional-nums";
 
 const asideText = "ml-2 text-sm font-normal text-fg-muted";
 
