@@ -38,11 +38,241 @@
     overflow-y: clip;
   }
 
-  /* Each entry's piece of the rail ends clear of the mark of the entry below. */
-  [data-slot="timeline-item"]:has(+ [data-lead="avatar"]) {
+  /*
+   * Each entry's piece of the rail ends clear of the mark of the entry below. What a run knows of the
+   * one below it is not for the entries in it, but for its last one.
+   */
+  [data-slot="timeline-run"] [data-slot="timeline-item"]:not(:last-child) {
+    --rail-next-inset: 0px;
+  }
+  :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="avatar"]) {
     --rail-next: 1.5rem;
   }
-  [data-slot="timeline-item"]:has(+ [data-lead="mark"]) {
+  :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(
+    + :is([data-lead="mark"], [data-lead="icon"])
+  ) {
     --rail-next: 0.5rem;
+  }
+  /* A run has no mark: the piece above it ends with its own entry, where the run's begins. */
+  [data-slot="timeline-item"]:has(+ [data-slot="timeline-run"]) {
+    --rail-foot: 0px;
+
+    /* Dots reach a little into it, or an entry of one line had room for a single one. */
+    &:has([data-incomplete]) {
+      --rail-foot: -0.25rem;
+
+      & + [data-slot="timeline-run"] {
+        --timeline-run-head: 0.375rem;
+      }
+    }
+  }
+}
+
+/*
+ * `variant="dated"`: the day of each entry stands before the rail, in a column that is read down the
+ * list, and over the entry where the list is too narrow for one. The markup is that of the other
+ * list; only its places change, and they change here. A symbol counts as high as it is drawn, so the
+ * line keeps one distance to it, to a disc and to an avatar.
+ */
+@utility timeline-dated {
+  container: timeline / inline-size;
+  width: 100%;
+  --rail-lead: 1rem;
+  --timeline-gap: 1rem;
+  --timeline-run-foot: 0.25rem;
+
+  /* A finger has the 44px of the line that opens a run to itself, as the entry below it is one too. */
+  @media (pointer: coarse) {
+    --timeline-run-foot: 0.625rem;
+  }
+
+  /* Among people it has the other list's measures, for an avatar is as high as a line. */
+  &:has([data-lead="avatar"]) {
+    --rail-lead: 1.5rem;
+    --timeline-gap: 0.75rem;
+    --timeline-foot: 0.625rem;
+  }
+  & [data-lead="icon"] {
+    --rail-mark: 0.75rem;
+  }
+  & :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(+ [data-lead="icon"]) {
+    --rail-next: 0.75rem;
+  }
+
+  /*
+   * An entry with a figure stands clear of its neighbours. The room is the padding of what is in it
+   * and not its own, so an entry that joins the list opens from nothing.
+   */
+  & [data-slot="timeline-item"]:has([data-slot="timeline-result"]) {
+    --rail-inset: 0.625rem;
+    --timeline-foot: 0.875rem;
+  }
+  &
+    :is([data-slot="timeline-item"], [data-slot="timeline-run"]):has(
+      + [data-slot="timeline-item"] [data-slot="timeline-result"]
+    ) {
+    --rail-next-inset: 0.625rem;
+  }
+
+  /* Under the name of its year the first one stands as close as any other. */
+  & :where([data-slot="timeline-day"] > ol) > [data-slot="timeline-item"]:first-child {
+    --rail-inset: 0px;
+  }
+
+  & [data-slot="timeline-entry"] {
+    grid-template-columns: var(--rail-lead) minmax(0, 1fr);
+    column-gap: var(--timeline-gap);
+    padding-bottom: 0;
+  }
+  & [data-slot="timeline-lead"] {
+    grid-area: 1 / 1 / span 2;
+    margin-top: var(--rail-inset, 0px);
+  }
+  & [data-slot="timeline-mark"] svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  & [data-slot="timeline-time"] {
+    grid-area: 1 / 2;
+    padding-block: calc(var(--rail-inset, 0px) + 0.125rem) 0;
+    line-height: 1.5rem;
+    font-variant-numeric: normal;
+    white-space: normal;
+  }
+  & [data-slot="timeline-text"] {
+    grid-column: 2;
+    max-width: 42rem;
+    padding-block: 0 calc(var(--timeline-foot, 0.375rem) + 0.125rem);
+    line-height: 1.5rem;
+  }
+  /* The first line of an entry that says no day is its own. */
+  & [data-slot="timeline-text"]:last-child {
+    padding-top: calc(var(--rail-inset, 0px) + 0.125rem);
+  }
+  /*
+   * What came of it stands under its name on a phone, and after its last word where there is room. Its
+   * line is lower than the name's: it belongs to it, and beside it it would else push the line apart.
+   */
+  & [data-slot="timeline-outcome"] {
+    display: block;
+    line-height: 1.25rem;
+  }
+  @container timeline (width < 42rem) {
+    & [data-slot="timeline-title"] {
+      margin-inline-end: 0;
+    }
+    /* With its day over it an entry is high enough for a finger, and without one it is made so. */
+    @media (pointer: coarse) {
+      & [data-slot="timeline-item"]:not(:has([data-slot="timeline-time"])) {
+        --timeline-foot: 1rem;
+      }
+    }
+  }
+
+  @container timeline (width >= 42rem) {
+    & [data-slot="timeline-item"],
+    & [data-slot="timeline-run"] {
+      --rail-start: calc(var(--timeline-dates, 3.25rem) + var(--timeline-gap));
+    }
+    /* An entry of one line is 44px high for a finger. */
+    @media (pointer: coarse) {
+      & [data-slot="timeline-item"],
+      & [data-slot="timeline-run"] {
+        --rail-next-inset: 0.5rem;
+      }
+      & [data-slot="timeline-item"]:not(:has([data-slot="timeline-result"])) {
+        --rail-inset: 0.5rem;
+        --timeline-foot: 0.5rem;
+      }
+    }
+    & [data-slot="timeline-entry"] {
+      grid-template-columns: var(--timeline-dates, 3.25rem) var(--rail-lead) minmax(0, 1fr);
+    }
+    & [data-slot="timeline-time"] {
+      grid-area: 1 / 1;
+    }
+    & [data-slot="timeline-lead"] {
+      grid-area: 1 / 2;
+    }
+    & [data-slot="timeline-text"] {
+      grid-area: 1 / 3;
+      padding-block: calc(var(--rail-inset, 0px) + 0.125rem)
+        calc(var(--timeline-foot, 0px) + 0.125rem);
+    }
+    & [data-slot="timeline-outcome"]:not(:has([data-slot="timeline-result"])) {
+      display: inline-block;
+    }
+  }
+}
+
+/*
+ * Entries folded into one line, on a `rail-item` of its own. Its rail is one piece from the run's head
+ * to the mark that follows, behind all of it, so it stays whole while they come and go over it. In
+ * place of its own piece each of them has a cover, which holds the run's clear of its mark.
+ */
+@utility timeline-run {
+  isolation: isolate;
+
+  &.rail-item::before {
+    z-index: -1;
+    top: var(--timeline-run-head, 0px);
+  }
+  /*
+   * It ends with the run where no mark follows, and where the last entry in it is open: the panel clips,
+   * so the dots of that one end with it, and the line would come out under them.
+   */
+  &:is(
+      :not(:has(+ [data-slot="timeline-item"])),
+      :has(
+        > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child [data-incomplete]
+      )
+    )::before {
+    bottom: 0;
+    opacity: 1;
+  }
+  /* By itself it joins nothing. */
+  &:only-child::before {
+    display: none;
+  }
+
+  & [data-slot="timeline-item"] {
+    /* The panel measures its entries as it opens, so none of them opens by itself. */
+    transition: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      top: calc(
+        var(--rail-inset, 0px) + (var(--rail-line) - var(--rail-mark, 0.5rem)) / 2 -
+          var(--rail-clear)
+      );
+      left: var(--rail-start, 0px);
+      width: var(--rail-lead);
+      height: calc(var(--rail-mark, 0.5rem) + 2 * var(--rail-clear));
+      background-color: var(--surface-below);
+    }
+    &:not(:has([data-incomplete]))::before {
+      display: none;
+    }
+    /* Down to the next mark where its own piece is dotted. */
+    &:has([data-incomplete])::after {
+      height: auto;
+      bottom: var(--rail-bottom);
+    }
+  }
+  /* A little lower than its foot the dots of the last one have room for two. */
+  &:not(:last-child) [data-slot="timeline-item"]:last-child:has([data-incomplete]) {
+    --rail-foot: -0.25rem;
+    margin-bottom: 0.25rem;
+
+    &::before {
+      opacity: 1;
+    }
+  }
+  /* And under the last mark of all there is no line. */
+  &:last-child [data-slot="timeline-item"]:last-child::after {
+    height: auto;
+    bottom: 0;
   }
 }

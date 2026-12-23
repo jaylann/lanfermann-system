@@ -658,6 +658,20 @@ const german = {
       error: "Fehlgeschlagen",
     },
   },
+  timeline: {
+    /** What came of an entry, where there is no figure: no more than chance, or nobody can say. */
+    chance: "im Rahmen des Zufalls",
+    unknown: "lässt sich nicht sagen",
+    /** Another entry stands for what these days brought. */
+    shared: (other: string) => `selbe Tage wie „${other}“`,
+    /** How far the measuring is. */
+    measuring: (day: number, of: number) =>
+      day === 0 ? "noch kein Tag gemessen" : `Tag ${day} von ${of}`,
+    /** The entries folded between two others, always two or more. */
+    run: (entries: number) => `${entries} weitere ohne eigenes Ergebnis`,
+    /** The same where the list begins with them. */
+    runFirst: (entries: number) => `${entries} ohne eigenes Ergebnis`,
+  },
   otpField: {
     /** The name of each box after the first. */
     slot: (position: number, total: number) => `Ziffer ${position} von ${total}`,
@@ -1465,6 +1479,14 @@ export const en: Messages = {
       done: "Done",
       error: "Failed",
     },
+  },
+  timeline: {
+    chance: "within chance",
+    unknown: "no way to tell",
+    shared: (other) => `same days as “${other}”`,
+    measuring: (day, of) => (day === 0 ? "no day measured yet" : `day ${day} of ${of}`),
+    run: (entries) => `${entries} more without a result of their own`,
+    runFirst: (entries) => `${entries} without a result of their own`,
   },
   otpField: {
     slot: (position, total) => `Digit ${position} of ${total}`,

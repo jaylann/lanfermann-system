@@ -7,7 +7,7 @@ import { cva, type VariantProps } from "class-variance-authority";
  *   <NextLink href="/angebote" className={linkVariants()}>Alle Angebote</NextLink>
  *
  * A link in text is underlined as well as coloured: colour alone never says "this is a link".
- * The one exception is a row's name (`row`), where the list around it says it.
+ * The exceptions are a row's name (`row`) and an entry's (`title`), where the list around it says it.
  */
 export const linkVariants = cva(
   [
@@ -42,6 +42,15 @@ export const linkVariants = cva(
          * a target all the same, so it goes by the targets' size (touch.css).
          */
         row: "inline-block max-w-full truncate align-top text-fg decoration-transparent hover:decoration-current focus-visible:decoration-current pointer-coarse:-my-[min(0.75rem,var(--touch-target-size,0.75rem))] pointer-coarse:py-[min(0.75rem,var(--touch-target-size,0.75rem))]",
+        /**
+         * The name of an entry that stands over what is said about it, the link that opens it (what
+         * was done, in a `Timeline`): in the colour and the weight of the entry, and underlined only
+         * under the pointer or the keyboard. It runs on as text does and is never cut.
+         *
+         * On a touch screen the whole entry opens it, where the entry is a `touch-entry`.
+         */
+        title:
+          "touch-entry-link wrap-anywhere hyphens-auto text-inherit decoration-transparent [hyphenate-limit-chars:14_5_5] hover:text-fg hover:decoration-current focus-visible:decoration-current",
       },
     },
     defaultVariants: { variant: "accent" },
