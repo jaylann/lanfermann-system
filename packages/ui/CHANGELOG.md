@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.31.0](https://github.com/jaylann/lanfermann-system/compare/v0.30.0...v0.31.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** a menu for an empty place on a calendar ([#575](https://github.com/jaylann/lanfermann-system/issues/575)) ([b3d816d](https://github.com/jaylann/lanfermann-system/commit/b3d816dd4b5f750b87673cba11bd5f7d599e3ea5)), refs [#544](https://github.com/jaylann/lanfermann-system/issues/544)
+* **ui:** add a star rating, as a component and a property type ([#550](https://github.com/jaylann/lanfermann-system/issues/550)) ([6809b4b](https://github.com/jaylann/lanfermann-system/commit/6809b4b273bccc31eaf229219ecb9948d5b6340f)), refs [#537](https://github.com/jaylann/lanfermann-system/issues/537)
+* **ui:** add a world map of countries shaded by an amount ([#554](https://github.com/jaylann/lanfermann-system/issues/554)) ([598f566](https://github.com/jaylann/lanfermann-system/commit/598f566ac072b97f9e0aa3293f40a07b37be1ef2))
+* **ui:** draw a funnel as a river, its doors as streams on one scale ([#542](https://github.com/jaylann/lanfermann-system/issues/542)) ([d1db35d](https://github.com/jaylann/lanfermann-system/commit/d1db35d0d10f3a722ddcec645982cead63a759fb)), refs [#535](https://github.com/jaylann/lanfermann-system/issues/535)
+* **ui:** give a river widths apart from counts, dry and unknown steps ([#568](https://github.com/jaylann/lanfermann-system/issues/568)) ([4031c59](https://github.com/jaylann/lanfermann-system/commit/4031c592599cd06dc6a654ff5de17f23b5f16681)), refs [#547](https://github.com/jaylann/lanfermann-system/issues/547)
+* **ui:** keep a prompt's keys in one row, with a + menu and chips ([#529](https://github.com/jaylann/lanfermann-system/issues/529)) ([16ae780](https://github.com/jaylann/lanfermann-system/commit/16ae780d16f3fd3e97a7c36f8c2286ea2e7dce70))
+* **ui:** let a bar list say what rose and what fell in its tone ([#528](https://github.com/jaylann/lanfermann-system/issues/528)) ([b3170cd](https://github.com/jaylann/lanfermann-system/commit/b3170cdd2f9c381fcbfc205add55f8a48cf33a5a))
+* **ui:** let a calendar entry stand without its state's wash ([#564](https://github.com/jaylann/lanfermann-system/issues/564)) ([6c0e323](https://github.com/jaylann/lanfermann-system/commit/6c0e32311a5036ddc2b769c2e2662bbdd265fc25))
+* **ui:** let a page draw a calendar entry's mark itself ([#567](https://github.com/jaylann/lanfermann-system/issues/567)) ([cc006b4](https://github.com/jaylann/lanfermann-system/commit/cc006b4040ae0dc3ad3b4dc86e5b9bd19233ef80))
+* **ui:** let a Waterfall open with a sum of its own ([#563](https://github.com/jaylann/lanfermann-system/issues/563)) ([8380c82](https://github.com/jaylann/lanfermann-system/commit/8380c8243c3c87522b48bf67928f9bdb8d2b8814))
+* **ui:** let DateRangeField take the chosen preset by its id ([#565](https://github.com/jaylann/lanfermann-system/issues/565)) ([414bd1f](https://github.com/jaylann/lanfermann-system/commit/414bd1fbe2fa5c8581b929a9e690eafc73d41106))
+* **ui:** let HeatGrid and Heatmap hide their amounts with MaskProvider ([#552](https://github.com/jaylann/lanfermann-system/issues/552)) ([9af8c7b](https://github.com/jaylann/lanfermann-system/commit/9af8c7be0653d3f6d6b8f704f58dcd5cf5c49fd7)), refs [#551](https://github.com/jaylann/lanfermann-system/issues/551)
+* **ui:** run marks through low charts, let a span go without a flag ([#562](https://github.com/jaylann/lanfermann-system/issues/562)) ([0362d47](https://github.com/jaylann/lanfermann-system/commit/0362d477abde5cb3e80932ce5be20b5b3a7a1f97))
+* **ui:** say in words that a number is unknown, and why ([#543](https://github.com/jaylann/lanfermann-system/issues/543)) ([cc36ba8](https://github.com/jaylann/lanfermann-system/commit/cc36ba878a5ed1f9d0ed729476ee44f7a8f13fd9))
+* **ui:** say what happened on a time chart with raised, lit marks ([#572](https://github.com/jaylann/lanfermann-system/issues/572)) ([be10bca](https://github.com/jaylann/lanfermann-system/commit/be10bca8bf4e5c6e2ea5093359a9ffff53c4f8e3))
+* **ui:** write a number property with exactly the decimals it names ([#579](https://github.com/jaylann/lanfermann-system/issues/579)) ([3e45d63](https://github.com/jaylann/lanfermann-system/commit/3e45d6317f0e2750b4580a956e9a80dab530516a))
+
+
+### Bug Fixes
+
+* **ui:** correct six small faults of DatabaseView ([#553](https://github.com/jaylann/lanfermann-system/issues/553)) ([2364d5a](https://github.com/jaylann/lanfermann-system/commit/2364d5a72093ed481905b7fbb616b7f4dfbe8c68))
+* **ui:** keep a long CopyField from widening a narrow page ([#541](https://github.com/jaylann/lanfermann-system/issues/541)) ([4ffb520](https://github.com/jaylann/lanfermann-system/commit/4ffb5205a69445a6b1c31090259fb2905728647f))
+* **ui:** keep the chevron of a folded sidebar group in sight ([#561](https://github.com/jaylann/lanfermann-system/issues/561)) ([ddaaf8a](https://github.com/jaylann/lanfermann-system/commit/ddaaf8a5e65dbcdcc1cae24afd3b18b3c1bfeccf))
+* **ui:** open a phone's week on its day, however slow the phone is ([#581](https://github.com/jaylann/lanfermann-system/issues/581)) ([30bb6a4](https://github.com/jaylann/lanfermann-system/commit/30bb6a46cfad25fded65438c4272e2d2288ec686))
+* **ui:** part a chart's marks with the colour of the surface under it ([#576](https://github.com/jaylann/lanfermann-system/issues/576)) ([d17379a](https://github.com/jaylann/lanfermann-system/commit/d17379a8aeeb4aef7fa4bfd14a735a2c1c278992)), refs [#574](https://github.com/jaylann/lanfermann-system/issues/574)
+* **ui:** press the day under the finger in a phone's month ([#573](https://github.com/jaylann/lanfermann-system/issues/573)) ([96f9d67](https://github.com/jaylann/lanfermann-system/commit/96f9d67bd5e8db4b6fbc2ffb8d4f1c721f6a73b1))
+* **ui:** stand a comma behind a callout as close as in a plain sentence ([#580](https://github.com/jaylann/lanfermann-system/issues/580)) ([5c13824](https://github.com/jaylann/lanfermann-system/commit/5c138240eec27ef54b98a531df3a0d14a9de278e))
+* **ui:** stand a stat change on its amount's baseline in apps too ([#538](https://github.com/jaylann/lanfermann-system/issues/538)) ([a057baa](https://github.com/jaylann/lanfermann-system/commit/a057baab20dcbaaf25b4ee0285cd34d455df9b18))
+* **ui:** write a date's spaces the same on the server and in the browser ([#539](https://github.com/jaylann/lanfermann-system/issues/539)) ([84c33d0](https://github.com/jaylann/lanfermann-system/commit/84c33d0ab8af9637559fb36b21ddca1f443f3326))
+
+
+### Performance
+
+* **ui:** keep an insert from restyling the whole page ([#569](https://github.com/jaylann/lanfermann-system/issues/569)) ([71dcac5](https://github.com/jaylann/lanfermann-system/commit/71dcac56c223b081205278747805be8ebd806fca))
+* **ui:** measure all MiddleTruncate names of a commit together ([#560](https://github.com/jaylann/lanfermann-system/issues/560)) ([7cb985e](https://github.com/jaylann/lanfermann-system/commit/7cb985e2f074a694caab0c805da126079a3f41b1))
+
 ## [0.30.0](https://github.com/jaylann/lanfermann-system/compare/v0.29.0...v0.30.0) (2026-12-22)
 
 
