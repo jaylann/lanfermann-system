@@ -272,14 +272,61 @@ export function countryAt(
   return nearest;
 }
 
+/** The widest a mark is with the gap around it, in px (`--map-mark`, `world-map.css`). */
+const MARK = 10.4;
+
+/**
+ * Whether a country is drawn no larger than a mark, `scale` px to a unit. One that lies on it may
+ * then cover all of it, so where both are they share the place (`countryAt`): Liechtenstein's lies
+ * on Switzerland, and on a map of the whole world nothing else was left of Switzerland to point at.
+ */
+export const underAMark = ({ box }: Place, scale: number): boolean => sizeOf(box) * scale < MARK;
+
 /** How far from a small country a finger may land and still mean it, in px: a target of 44px. */
 const REACH = 22;
+/** The same where it lands on another country, one large enough to be meant itself. */
+const REACH_ON_LAND = 8;
+/** From what size a finger on a country can mean it, in px: a mark is as large on a phone. */
+const TO_HIT = 6;
+
+/** How large the part of a country is that holds a point, in units: nothing where none does. */
+function partAt({ d = "" }: Place, [x, y]: readonly [number, number]): number {
+  for (const ring of d.split("z")) {
+    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    const corners: (readonly [number, number])[] = [];
+    let [cornerX, cornerY] = [0, 0];
+    // The first corner is where it lies, each after it the way from the one before.
+    for (const [, right, down] of ring.matchAll(/(-?\d*\.?\d+) ?(-?\d*\.?\d+)/g)) {
+      cornerX += Number(right);
+      cornerY += Number(down);
+      corners.push([cornerX, cornerY]);
+      box[0] = Math.min(box[0], cornerX);
+      box[1] = Math.min(box[1], cornerY);
+      box[2] = Math.max(box[2], cornerX);
+      box[3] = Math.max(box[3], cornerY);
+    }
+    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue;
+    let holds = false;
+    let [fromX, fromY] = corners.at(-1) ?? [0, 0];
+    for (const [toX, toY] of corners) {
+      if (toY > y !== fromY > y && x < ((fromX - toX) * (y - toY)) / (fromY - toY) + toX) {
+        holds = !holds;
+      }
+      [fromX, fromY] = [toX, toY];
+    }
+    if (holds) return sizeOf(box);
+  }
+  return 0;
+}
 
 /**
  * The country a finger meant where `drawn` is drawn under it (`countryAt`). A country with an
- * amount is what it says it is. In the sea and on a country without one, it is the nearest with an
- * amount that is smaller than a finger: nobody hits Malta, and a finger beside it means it. `scale`
- * is how many px a unit is, and `counted` the countries with an amount.
+ * amount is what it says it is. In the sea it is the nearest with an amount that is smaller than a
+ * finger: nobody hits Malta, and a finger beside it means it. So it is on a country without an
+ * amount that is itself too small to hit. On one that is not (France, 26px wide on a phone), the
+ * finger means that country, unless it is right beside a small one that has a mark (Luxembourg), and
+ * no farther from its middle than a quarter of the land it is on. `scale` is how many px a unit is,
+ * and `counted` the countries that say something.
  */
 export function countryNear(
   at: readonly [x: number, y: number],
@@ -288,11 +335,16 @@ export function countryNear(
   counted: readonly string[],
 ): string | null {
   if (drawn !== null && counted.includes(drawn)) return drawn;
+  const on = drawn === null ? undefined : PLACES.get(drawn);
+  const land = on ? partAt(on, at) * scale : 0;
+  const onLand = land >= TO_HIT;
   let nearest = drawn;
-  let least = REACH;
+  let least = onLand ? Math.min(REACH_ON_LAND, land / 4) : REACH;
   for (const code of counted) {
     const place = PLACES.get(code);
-    if (!place || !(place.small || sizeOf(place.box) * scale < REACH)) continue;
+    if (!place) continue;
+    const size = sizeOf(place.box) * scale;
+    if (onLand ? !place.small || size >= TO_HIT : !place.small && size >= REACH) continue;
     if (away(place, at) * scale > least) continue;
     least = away(place, at) * scale;
     nearest = code;

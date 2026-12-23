@@ -1089,6 +1089,23 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   brings more. What has no place on the map (visitors from nowhere known) is named under it and
   never dropped, and where nothing else is there the line says so. A line that is too short gives up
   the unit first, then the share, then cuts the name, never the amount.
+  - **Every country can be read.** One with a `text` and no value (an amount in a currency nobody has
+    a rate for) comes after all amounts in the keys and the table and is read and pressed as they
+    are. It has no colour of the scale and is never the one with the most; it is drawn as an amount
+    below zero is, so a tiny one has a mark in the colour of nothing. Nought is a value, so a country
+    with nought is nothing, whatever its text.
+  - **A finger on land means that land** once it is as large as a mark (6px), also where it has no
+    amount: „Frankreich · 0 Besucher“, and not Belgium's visitors. Only a small country with a mark is
+    still read from beside it, up to 8px from its middle and a quarter of the land it is on. In the
+    sea, and on land too small to hit, it stays the nearest one with an amount within 22px.
+  - **A mark that is held back keeps its place for a pointer**, 4px of it, unseen: Liechtenstein is
+    read beside a larger Switzerland without a zoom. The other way round a country no larger than a
+    mark is read under one where its middle is the nearer (Switzerland under Liechtenstein's mark).
+  - **A hidden amount keeps its currency only where the row names it** (`currency`). Nothing is read
+    out of its `text`, as „unter 10 €“ and „kaum etwas“ would then look different and tell a little
+    from a lot. A text without a value and without a `currency` is glyphs alone, not the map's „€“.
+  - **The names are the page's where it has its own** (`names`, a table or a function), also of the
+    countries without an amount, so no country is called one thing on the map and another beside it.
 - `Funnel` is a flow and what it loses: a row per step with its count and the share kept from
   the step before; its bar is its share of the first step, and the faint bar behind it the
   step before, so the loss is the gap between the two. The rates share one column, as wide as

@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import type { WorldMapCountry } from "./types";
 import { HEIGHT, leads, type Place, PLACES, WIDTH } from "./world";
 
-/** A country with an amount, as the map draws it. */
+/** A country that says something, as the map draws it: with a text alone in no step of the scale. */
 export type Counted = {
   step: HeatStep;
   row: WorldMapCountry;
@@ -71,10 +71,20 @@ function Mark({
   const [x, y] = at;
   const disc = { d: `M${x} ${y}h.01`, "data-slot": "world-map-mark" };
   const pointed = { ...disc, "data-code": code, "data-step": step };
-  // While it is read it shows whatever lies around it.
-  const held = ring === "read" ? undefined : (room ?? undefined);
+  const held = room !== null;
+  // While it is read it shows whatever lies around it, which a pointer still reaches.
+  const free = held && ring === "read";
+  const face = free ? disc : pointed;
+  const unfelt = free && "pointer-events-none";
   return (
-    <g style={{ "--side": side.toFixed(2), "--room": held } as CSSProperties}>
+    <g
+      style={
+        {
+          "--side": side.toFixed(2),
+          "--room": free ? undefined : (room ?? undefined),
+        } as CSSProperties
+      }
+    >
       {ring && (
         <path
           {...disc}
@@ -83,8 +93,21 @@ function Mark({
           className={cn("pointer-events-none", LINE)}
         />
       )}
-      <path {...pointed} className="stroke-(--map-edge)" />
-      <path {...pointed} data-part="face" stroke={heatStepColor(step, tone)} />
+      <path {...face} className={cn("stroke-(--map-edge)", unfelt)} />
+      <path
+        {...face}
+        data-part="face"
+        stroke={heatStepColor(step, tone)}
+        className={cn(unfelt) || undefined}
+      />
+      {held && (
+        <path
+          {...pointed}
+          data-part="place"
+          stroke="transparent"
+          style={{ "--room": room } as CSSProperties}
+        />
+      )}
     </g>
   );
 }

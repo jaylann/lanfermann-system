@@ -10,6 +10,7 @@ import {
   onlyUnknown,
   partlyUnknown,
   revenue,
+  revenueInCurrencies,
   smallCountries,
   visitors,
   visitorsFarApart,
@@ -194,6 +195,36 @@ export const Masked: Story = {
   render: () => (
     <InCard title="Umsatz nach Land">
       <WorldMap label="Umsatz nach Land, November 2026" data={revenue} format={euro} masked />
+    </InCard>
+  ),
+};
+
+/**
+ * Amounts in other currencies, in words of the page's own. Switzerland's and Liechtenstein's have no
+ * rate, so they have no colour; a pointer, the keys and the table read them as they read the others.
+ */
+export const OtherCurrencies: Story = {
+  name: "Other currencies",
+  parameters: { visual: { viewport: { width: 930, height: 590 } } },
+  render: () => (
+    <InCard title="Umsatz nach Land">
+      <WorldMap label="Umsatz nach Land, November 2026" data={revenueInCurrencies} format={euro} />
+    </InCard>
+  ),
+};
+
+/** The same amounts hidden: each keeps the sign of its own currency beside the glyphs. */
+export const OtherCurrenciesMasked: Story = {
+  name: "Other currencies, masked",
+  parameters: { visual: { viewport: { width: 930, height: 590 } } },
+  render: () => (
+    <InCard title="Umsatz nach Land">
+      <WorldMap
+        label="Umsatz nach Land, November 2026"
+        data={revenueInCurrencies}
+        format={euro}
+        masked
+      />
     </InCard>
   ),
 };

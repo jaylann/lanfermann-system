@@ -50,6 +50,7 @@ import {
   stepsOf,
   tallyOf,
   transformOf,
+  underAMark,
   WIDTH,
   zoomOf,
 } from "./world";
@@ -205,6 +206,8 @@ export function WorldMap({
   const table = useRef<HTMLDivElement>(null);
   /** Whether the press under way came from a finger: a tap reads and never leads away. */
   const finger = useRef(false);
+  /** The country a mouse pressed, until its click: where marks meet, not always the one on top. */
+  const meant = useRef<string | null>(null);
   /**
    * Whether that press began on the key. Its room for a finger lies over the map, and Chromium hands
    * the click of a tap there to the country underneath.
@@ -324,7 +327,14 @@ export function WorldMap({
     const marks = top?.matches(MARK)
       ? under.filter((node) => node.matches(MARK)).flatMap((node) => codeOn(node) ?? [])
       : [];
-    return { at, scale: px * a, drawn: countryAt(at, marks, codeOn(top ?? null)) };
+    const scale = px * a;
+    if (marks.length > 0) {
+      // Nor is a country they may cover whole: with an amount, it is one of those to choose from.
+      const below = under.find((node) => node.matches("path[data-code]") && !node.matches(MARK));
+      const place = PLACES.get(codeOn(below ?? null) ?? "");
+      if (place && counted.has(place.code) && underAMark(place, scale)) marks.push(place.code);
+    }
+    return { at, scale, drawn: countryAt(at, marks, codeOn(top ?? null)) };
   };
 
   /** From the frame to the whole world, or back. */
@@ -340,18 +350,24 @@ export function WorldMap({
   const onPointerDown = (event: PointerEvent) => {
     onKey.current = false;
     finger.current = event.pointerType !== "mouse";
-    if (!finger.current) return;
     const place = placeOf(event);
+    meant.current = finger.current ? null : (place?.drawn ?? null);
+    if (!finger.current) return;
     setPointed(place && countryNear(place.at, place.drawn, place.scale, listed));
     setTouched(true);
   };
   // Before the links: a tap names the country, and its name in the readout leads on. A click is on
   // the country the line names, also where another one's mark lies over it.
   const onClickCapture = (event: MouseEvent) => {
-    if (!finger.current && !onKey.current) return;
+    const pressed = meant.current;
+    meant.current = null;
+    const top = codeOn(event.target);
+    const covered = pressed !== null && top !== null && top !== pressed;
+    if (!finger.current && !onKey.current && !covered) return;
     event.preventDefault();
     event.stopPropagation();
     if (onKey.current) turn();
+    else if (covered) open(pressed, event);
   };
   const onClick = (event: MouseEvent) => {
     const row = counted.get(codeOn(event.target) ?? "")?.row;
@@ -362,7 +378,10 @@ export function WorldMap({
   // --- the keyboard -------------------------------------------------------------------------------
 
   /** Follows a country's link as a click on it would, with the keys held: its row in the table. */
-  const open = (code: string, { ctrlKey, metaKey, shiftKey, altKey }: KeyboardEvent) => {
+  const open = (
+    code: string,
+    { ctrlKey, metaKey, shiftKey, altKey }: KeyboardEvent | MouseEvent,
+  ) => {
     if (!told.opens(code)) return false;
     table.current?.querySelector(`[data-country="${code}"]`)?.dispatchEvent(
       new window.MouseEvent("click", {
