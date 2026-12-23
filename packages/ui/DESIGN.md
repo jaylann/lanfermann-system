@@ -2134,13 +2134,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   Justin to confirm): a comma, a full stop, a bracket or a quote right behind a callout follows
   its last letter as after a plain word. The wash stays as wide as without it, so the callout
   keeps its even ends and the next word its usual distance; a wider mark („?“, „).“) takes the
-  wash along, so its edge never cuts a glyph. The mark keeps the sentence's colour and weight: it
-  is not what is set off, and no button is named by it, though a press on it is a press on the
-  callout it lies on. What opens before a callout („(“, „„“) keeps its distance, as a word does.
-  Not taken: the mark with the full padding behind it (a hole over the comma, and the next word
-  far off), and the wash ending tight behind the number with the mark outside (lopsided, and the
-  round corner touches the last digit). In a column narrower than a short callout, whose box then
-  wraps, the mark stands at the end of the box and not behind the last word.
+  wash along, so its edge never cuts a glyph. The mark keeps the sentence's colour and weight:
+  it is not what is set off, and no button is named by it, though a press on it is a press on
+  the callout it lies on. What opens before a callout („(“, „„“) keeps its distance, as a word
+  does. A mark the word goes on behind („’s“, „,5“) closes nothing and stays after the wash with
+  the rest of its word. Not taken: the mark with the full padding behind it (a hole over the
+  comma, and the next word far off), and the wash ending tight behind the number with the mark
+  outside (lopsided, and the round corner touches the last digit). In a column narrower than a
+  short callout, whose box then wraps, the mark stands at the end of the box and not behind the
+  last word.
   A callout of more than 24 characters (#453; picked overnight 2026-12-22, Justin to confirm):
   - **It runs on over the lines with its sentence**, as a stroke does: it starts where the
     sentence is, the text goes on right behind it, and every line has its piece of the wash,
