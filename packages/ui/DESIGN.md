@@ -2596,9 +2596,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   own, the word is none; what is filled in takes a line of its own, and the focus goes along.
   Everywhere else the value counts as the empty one it is: last in
   both directions of a sort, among the empty ones in a filter and a group. The search finds a record
-  by the word, and assistive tech hears the word, then the reason. `decimals` is the most decimals a
-  number is written with: a column of rates far below one percent takes two („0,08 %“, not „0,1 %“),
-  and a share's change in points then has as many. With it or without, a share, an amount or a plain
+  by the word, and assistive tech hears the word, then the reason. `decimals` is how many decimals
+  a number is written with, exactly: 6 is „6,0“ beside „6,1“, so a column lines up and says what
+  another place of the page says (#570). A column of rates far below one percent takes two („0,08 %“,
+  not „0,1 %“), and a share's change in points then has as many. With it or without, a share, an amount or a plain
   number that is not 0 never reads as 0: it is written as less than its last decimal („< 0,01 %“;
   picked overnight 2026-12-22, Justin to confirm; #534).
   A `rating` is a row of stars (`Rating`), without a chip or a dot, in a column as wide as its stars

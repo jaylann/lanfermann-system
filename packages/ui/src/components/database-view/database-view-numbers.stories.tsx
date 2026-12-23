@@ -327,6 +327,98 @@ export const DurationTyped: Story = {
   },
 };
 
+/** An evening school's courses: a mark out of ten and a share, both with one decimal always. */
+const COURSES = {
+  properties: [
+    {
+      id: "art",
+      label: "Art",
+      type: "select",
+      options: [
+        { id: "abend", label: "Abendkurs", color: "blue" },
+        { id: "wochenende", label: "Wochenende", color: "green" },
+      ],
+    },
+    { id: "note", label: "Bewertung", type: "number", decimals: 1 },
+    { id: "belegt", label: "Belegt", type: "number", format: "percent", decimals: 1 },
+    { id: "stunden", label: "Stunden", type: "number" },
+    { id: "anteil", label: "Neue Gäste", type: "number", format: "percent" },
+  ] satisfies DatabaseProperty[],
+  items: [
+    ["Aquarell", "wochenende", 6, 0.6, 12, 0.6],
+    ["Goldschmieden", "abend", 6.1, 0.604, 7.5, 0.095],
+    ["Fotolabor", "abend", 6.04, 1, 9, 0.25],
+    ["Buchbinden", "wochenende", 10, 0.0833, 6.25, 0.0833],
+    ["Siebdruck", "abend", 0, 0, 0, 0],
+  ].map(([title, art, note, belegt, stunden, anteil], at) => ({
+    id: `kurs${at}`,
+    title: String(title),
+    values: { art, note, belegt, stunden, anteil } as DatabaseItem["values"],
+  })),
+  views: [
+    { id: "tabelle", label: "Kurse", type: "table" },
+    { id: "liste", label: "Liste", type: "list" },
+    { id: "board", label: "Nach Art", type: "board", groupBy: "art" },
+  ].map((view) => ({
+    ...view,
+    shown: ["note", "belegt", "stunden", "anteil"],
+    sort: { property: "note", direction: "desc" },
+  })) as DatabaseViewConfig[],
+};
+
+/**
+ * Numbers with a fixed count of `decimals` beside numbers without: „6,0“ under „6,1“, so the
+ * column lines up, and the open record says the same as its row.
+ */
+export const Decimals: Story = {
+  render: () => <Demo label="Kurse" {...COURSES} details="kurs0" />,
+};
+
+/**
+ * As a test: a number has the same decimals in a table, a list, a board and a record's details,
+ * and is sorted by what it is, not by what it reads as.
+ */
+export const DecimalsEverywhere: Story = {
+  render: () => (
+    <>
+      <Demo label="Tabelle" {...COURSES} details="kurs2" />
+      <Demo label="Liste" {...COURSES} view="liste" />
+      <Demo label="Board" {...COURSES} view="board" />
+    </>
+  ),
+  play: async ({ canvasElement, step }) => {
+    // Each number behind its name, which only a screen reader hears in a table.
+    const said = (text: string) => text.replaceAll("\u00a0", " ").replace(/^.*: /, "");
+    const shown = (from: Element) =>
+      [...from.querySelectorAll('[data-slot="database-view-value"]')].map((value) =>
+        said(value.textContent),
+      );
+    const [table, list, board] = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view"]'),
+    ];
+
+    await step("The table, sorted by the value itself", async () => {
+      const rows = within(table!).getAllByRole("row").slice(1);
+      await expect(rows.map((row) => shown(row)[0])).toEqual(["10,0", "6,1", "6,0", "6,0", "0,0"]);
+      // 6.04 before 6, though both read „6,0“.
+      await expect(rows[2]).toHaveTextContent("Fotolabor");
+      await expect(rows[3]).toHaveTextContent("Aquarell");
+      await expect(shown(rows[3]!)).toEqual(["6,0", "60,0 %", "12", "60 %"]);
+    });
+
+    await step("The list, the board and the details say the same", async () => {
+      for (const from of [list!, board!]) {
+        const all = shown(from).join(" | ");
+        for (const text of ["6,0", "6,1", "10,0", "60,0 %", "60,4 %", "100,0 %", "8,3 %"]) {
+          await expect(all).toContain(text);
+        }
+      }
+      const details = canvasElement.querySelector('[data-slot="database-view-details"]');
+      await expect(shown(details!)).toEqual(["Abendkurs", "6,0", "100,0 %", "9", "25 %"]);
+    });
+  },
+};
+
 /** Sorted by the change: the biggest drop first, the channels without a change last. */
 export const SortedByChange: Story = {
   render: () => (

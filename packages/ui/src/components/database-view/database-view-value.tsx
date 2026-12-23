@@ -28,6 +28,7 @@ import {
   isEmpty,
   optionById,
   personById,
+  type PointDecimals,
   pointDecimals,
   valuesOf,
 } from "./model";
@@ -124,7 +125,7 @@ export function durationUnit(property: Extract<DatabaseProperty, { type: "number
 
 /**
  * A number in its property's format: money in euros unless said otherwise, a share as percent, a
- * length of time in its units. With at most the property's `decimals`, where it says so. One that
+ * length of time in its units. With exactly the property's `decimals`, where it says so. One that
  * rounds to nothing is not written as 0: „< 0,1 %“.
  */
 export function formatValueNumber(
@@ -133,25 +134,28 @@ export function formatValueNumber(
   locale: string,
 ): string {
   const { decimals } = property;
-  const most = decimals === undefined ? {} : { maximumFractionDigits: decimals };
+  const exact =
+    decimals === undefined
+      ? {}
+      : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
   switch (property.format) {
     case "money": {
-      const money = { currency: property.currency ?? "EUR", ...most };
+      const money = { currency: property.currency ?? "EUR", ...exact };
       return neverAsZero(value, numberFormatter(locale, { style: "currency", ...money }));
     }
     case "percent": {
       // Whole from ten percent on; below, a tenth says what a whole number would round away
       // („2,7 %“, not „3 %“).
-      const maximumFractionDigits = decimals ?? (Math.abs(value) < 0.1 ? 1 : 0);
+      const maximumFractionDigits = Math.abs(value) < 0.1 ? 1 : 0;
       return neverAsZero(
         value,
-        numberFormatter(locale, { style: "percent", maximumFractionDigits }),
+        numberFormatter(locale, { style: "percent", maximumFractionDigits, ...exact }),
       );
     }
     case "duration":
       return formatDuration(value * durationUnit(property), { locale });
     default:
-      return neverAsZero(value, numberFormatter(locale, most));
+      return neverAsZero(value, numberFormatter(locale, exact));
   }
 }
 
@@ -170,21 +174,22 @@ export function formatDateValue(value: string, locale: string): string {
 /**
  * A change as it is written: a share with its sign („−39,9 %“, a decimal under a hundred
  * percent), or percentage points („+1,2 Pkt.“; `points` puts the word after the amount, and
- * `decimals` is the most they are written with, `pointDecimals`). One that rounds to nothing
+ * `decimals` says how many they are written with, `pointDecimals`). One that rounds to nothing
  * has no sign.
  */
 export function formatValueChange(
   change: Pick<DatabaseValueChange, "amount" | "kind">,
   locale: string,
   points: (amount: string) => string,
-  decimals = 1,
+  decimals: PointDecimals = { least: 0, most: 1 },
 ): string {
   if (change.kind === "points") {
     return points(
       formatNumber(change.amount, {
         locale,
         signDisplay: "exceptZero",
-        maximumFractionDigits: decimals,
+        minimumFractionDigits: decimals.least,
+        maximumFractionDigits: decimals.most,
       }),
     );
   }

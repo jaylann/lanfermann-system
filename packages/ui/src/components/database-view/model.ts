@@ -457,9 +457,16 @@ export type DatabaseValueChange = {
 /** The relative change below which there is none: a twentieth of a percent. */
 const FLAT = 0.0005;
 
-/** The decimals of a share's change in points: as many as the share itself, at least one. */
-export function pointDecimals(property: DatabaseProperty): number {
-  return property.type === "number" ? Math.max(1, property.decimals ?? 1) : 1;
+/** With how many decimals a change in points is written. */
+export type PointDecimals = { least: number; most: number };
+
+/**
+ * The decimals of a share's change in points: as many as the share itself. One that is written
+ * whole changes by up to a tenth, and one without `decimals` too.
+ */
+export function pointDecimals(property: DatabaseProperty): PointDecimals {
+  const decimals = property.type === "number" ? (property.decimals ?? 0) : 0;
+  return { least: decimals, most: Math.max(1, decimals) };
 }
 
 /**
@@ -482,7 +489,7 @@ export function changeOf(
   if (kind === "relative" && before === 0) return undefined;
   const amount = kind === "points" ? (now - before) * 100 : (now - before) / Math.abs(before);
   // Half of the last decimal the points are written with.
-  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property) : FLAT;
+  const flat = kind === "points" ? 0.5 / 10 ** pointDecimals(property).most : FLAT;
   const trend = Math.abs(amount) < flat ? "flat" : amount > 0 ? "up" : "down";
   const good = property.change.good ?? "up";
   const tone =
