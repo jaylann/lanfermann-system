@@ -11,6 +11,9 @@ const count = (markup: string, part: string) => markup.split(part).length - 1;
 /** The paths of a drawing that have something to draw. */
 const paths = (markup: string) => [...markup.matchAll(/ d="([^"]+)"/g)].map(([, d]) => d!);
 
+/** Every height a path names, from 0 at the head to 1000 at the foot. */
+const heights = (path: string) => [...path.matchAll(/,(-?[\d.]+)/g)].map(([, y]) => Number(y));
+
 const rise: SparklineProps = {
   data: [60, 58, 63, 160, 240, 130, 71, 60, 61],
   usual: 60,
@@ -33,6 +36,13 @@ describe("a Sparkline without a usual", () => {
     // The solid part ends where the dotted one, written back from the last day, ends too.
     const [solid, dotted] = paths(open);
     expect(solid!.split(" ").at(-1)).toBe(dotted!.split(" ").at(-1));
+  });
+
+  it("keeps a value alone between two gaps while others are being counted", () => {
+    expect(paths(html({ data: [1, null, 3, 5, 4], incomplete: true }))[0]).toMatch(
+      /M0,931.03L0,931.03$/,
+    );
+    expect(paths(html({ data: [5], usual: null, incomplete: true }))).toHaveLength(1);
   });
 });
 
@@ -79,6 +89,26 @@ describe("a Sparkline against its usual", () => {
     );
   });
 
+  it("marks a day alone between two gaps with a dot, in its colour", () => {
+    const alone = html({ data: [null, 90, null], usual: 60, stretch: { from: 1, to: 1 } });
+    expect(alone).toContain("size-1 ");
+    expect(alone).toContain("background-color:var(--lf-success)");
+  });
+
+  it("fills its height at the reach it is given, half a stroke from the edges", () => {
+    const top = (props: Partial<SparklineProps>) =>
+      Math.min(...paths(html({ ...rise, ...props })).flatMap(heights));
+    expect(top({})).toBe(0);
+    expect(top({ reach: 180 })).toBe(0);
+    expect(top({ reach: 360 })).toBe(500);
+    // Not a reach at all.
+    for (const reach of [0, -5, Infinity, Number.NaN]) {
+      expect(html({ ...rise, reach })).toBe(html(rise));
+    }
+    expect(html(rise)).toContain('viewBox="0 0 1000 32"');
+    expect(html(rise)).toContain('transform="translate(0 0.75) scale(1 0.0305)"');
+  });
+
   it("dots the days still being counted", () => {
     const open = html({ ...rise, stretch: { from: 3, to: 8 }, incomplete: { last: 2 } });
     expect(count(open, "stroke-dasharray")).toBe(1);
@@ -88,7 +118,8 @@ describe("a Sparkline against its usual", () => {
   it("is the line without a usual where nobody knows it, from zero and without a dot", () => {
     const { data } = rise;
     const plain = html({ data, zero: true, end: false });
-    for (const usual of [null, data.map(() => null), []]) {
+    // Nor where the only day whose usual is known has no value.
+    for (const usual of [null, data.map(() => null), [], [...data.map(() => null), 60]]) {
       expect(html({ ...rise, usual })).toBe(plain);
     }
   });
@@ -99,10 +130,9 @@ describe("a Sparkline against its usual", () => {
         const markup = html({ data, usual, stretch, curve, height: 37 });
         expect(markup).not.toMatch(/NaN|Infinity/);
         for (const path of paths(markup)) {
-          for (const number of (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)) {
-            expect(number).toBeGreaterThanOrEqual(-15);
-            expect(number).toBeLessThanOrEqual(1015);
-          }
+          // What is under half a pixel may lie outside, so that the level keeps to the edge.
+          expect(Math.min(...heights(path))).toBeGreaterThanOrEqual(-15);
+          expect(Math.max(...heights(path))).toBeLessThanOrEqual(1015);
         }
       }
     }

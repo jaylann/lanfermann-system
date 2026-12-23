@@ -235,6 +235,16 @@ describe("a line cut into its stretches", () => {
     expect(stretches[1]!.start).toBeCloseTo(2.5 / 3, 6);
   });
 
+  it("begins a stretch where the one before it ends on the level", () => {
+    const points = usualPoints([60, 100, 60, 20, 30], [60, 60, 60, 60, 60], [0, 100]);
+    const [up, down] = usualShape(points, [
+      { from: 1, to: 2 },
+      { from: 3, to: 4 },
+    ]).stretches;
+    expect(up!.end).toBeCloseTo(0.5, 9);
+    expect(down!.start).toBeCloseTo(0.5, 9);
+  });
+
   it("goes straight when asked to, and still meets on the line", () => {
     const { quiet, stretches } = shapeOf(
       [0, 0, 10, 0, 0],

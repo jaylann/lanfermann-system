@@ -84,8 +84,8 @@ export function SparklineUsual({
         style={{ top: stroke / 2, bottom: stroke / 2 }}
       >
         {shape.lone.map(({ x, y, direction }) => dot(x, y, direction, "size-1"))}
-        {last &&
-          dot(last.x, last.y!, over?.direction ?? null, "size-1.5 ring-2 ring-(--surface-below)")}
+        {/* Without the ring a plain line's dot has: it would bite into the area under it. */}
+        {last && dot(last.x, last.y!, over?.direction ?? null, "size-1.5")}
       </span>
     </>
   );

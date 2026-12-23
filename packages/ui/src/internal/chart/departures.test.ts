@@ -116,6 +116,24 @@ describe("the reach of a curve", () => {
     expect(px[2]).toBeCloseTo(row.room / 2, 9);
   });
 
+  it("is shared by a rise and a fall in one curve", () => {
+    const both: Stretch[] = [
+      { from: 1, to: 1 },
+      { from: 3, to: 3 },
+    ];
+    const { px } = draw([130, 145, 130, 115, 130], 130, both, { reach: 20 });
+    expect(px[1]! - px[3]!).toBeGreaterThan(row.room - 1.5);
+    expect(px[1]! - px[3]!).toBeLessThanOrEqual(row.room + 1e-9);
+  });
+
+  it("stays the usual itself with a closed day among the others", () => {
+    const usual = [60, 60, 0, 60, 60, 0, 60];
+    const { px } = draw([60, 60, 0, 90, 60, 3, 60], usual, [{ from: 2, to: 3 }]);
+    expect(px[3]).toBeCloseTo(row.room / 2, 9);
+    // As usual where nothing came on a day nothing comes, and where chance explains what came.
+    expect([px[2], px[5]]).toEqual([0, 0]);
+  });
+
   it("is the furthest day where a share of the usual says nothing", () => {
     // Usually nothing, and a winter's degrees below nought.
     expect(draw([0, 40, 80, 0], 0, [{ from: 1, to: 2 }]).px).toEqual([
@@ -153,6 +171,17 @@ describe("what is not known, and what is not off", () => {
   it("draws nothing where no day is known, and nothing of nothing", () => {
     expect(draw([null, null], 10, [{ from: 0, to: 1 }]).px).toEqual([null, null]);
     expect(draw([], 10, [{ from: 0, to: 3 }]).px).toEqual([]);
+  });
+
+  it("takes a stretch that ends before it begins, or lies outside the days, for none", () => {
+    const quiet = draw([10, 20, 20, 10, 20], 10, []);
+    for (const stretch of [
+      { from: 2, to: 1 },
+      { from: 5, to: 9 },
+      { from: -3, to: -1 },
+    ]) {
+      expect(draw([10, 20, 20, 10, 20], 10, [stretch])).toEqual(quiet);
+    }
   });
 
   it("holds a stretch that reaches past the days", () => {

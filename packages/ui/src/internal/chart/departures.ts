@@ -11,8 +11,8 @@ import { type Direction, type Stretch, type UsualPoint, usualPoints } from "./us
 
 export type DepartureOptions = {
   /**
-   * How far from its usual a day has to be to fill the height, in the values' own unit. Left out,
-   * each day is taken as a share of its usual, and as much again fills it.
+   * How far from its usual a day has to be to fill the height, in the values' own unit, above
+   * nought. Left out, each day is taken as a share of its usual, and as much again fills it.
    */
   reach?: number;
   /** How high the drawing is, in px, without the half stroke at its head and its foot. */
@@ -46,7 +46,7 @@ const around = (off: readonly (number | null)[]): [low: number, high: number] =>
  * makes the rest of its curve smaller. It is never cut off. So the curves of a list are on one
  * scale as long as none goes further, and a fall always is where nought is the least there can be.
  * A rise stands on the foot of its place and a fall hangs from its head; with both in one curve the
- * level lies between them, on a whole pixel.
+ * level lies between them, on a whole pixel, and the two share the height.
  *
  * Beside a stretch, the days on the same side keep their height until the line is back on its
  * level: a slow rise is no box. What is off by less than a stroke lies on the level, as does a dip
@@ -56,20 +56,30 @@ const around = (off: readonly (number | null)[]): [low: number, high: number] =>
 export function usualDepartures(
   values: readonly (number | null)[],
   usual: readonly (number | null)[],
-  stretches: readonly Stretch[],
+  handed: readonly Stretch[],
   { reach, room, stroke }: DepartureOptions,
 ): Departures {
-  // A share of nothing says nothing, nor does one of less than nothing (a winter's degrees).
-  const shares = reach === undefined && usual.every((one) => !known(one) || one > 0);
+  // One that ends before it begins, or lies outside the days, is none.
+  const stretches = handed.filter(({ from, to }) => from <= to && to >= 0 && from < values.length);
+  const asked = known(reach) && reach > 0 ? reach : undefined;
+  // A share of nothing says nothing, nor does one of less than nothing (a winter's degrees). A day
+  // that is usually nought and was nought, a closed one, is as usual and needs no share.
+  const shares =
+    asked === undefined &&
+    usual.every((one) => !known(one) || one >= 0) &&
+    !stretches.some(({ from, to }) =>
+      values.some((value, day) => day >= from && day <= to && usual[day] === 0 && !!value),
+    );
   const off = values.map((value, day) => {
     const one = usual[day];
     if (!known(value) || !known(one)) return null;
-    return shares ? value / one - 1 : value - one;
+    if (!shares) return value - one;
+    return one === 0 ? 0 : value / one - 1;
   });
   const days = ({ from, to }: Stretch) => off.slice(Math.max(0, from), to + 1);
   const [least, most] = around(stretches.flatMap(days));
   // Amounts without a `reach` have nothing to be held against but their own furthest day.
-  const full = reach !== undefined && reach > 0 ? reach : shares ? 1 : 0;
+  const full = asked ?? (shares ? 1 : 0);
   const px = room / (Math.max(most - least, full) || 1);
 
   const away: (number | null)[] = off.map((one) => (one === null ? null : 0));
@@ -105,8 +115,9 @@ export function usualDepartures(
   if (high - low < full) [low, high] = high >= -low ? [low, low + full] : [high - full, high];
   // Nothing is off, and nothing says how much would be: the level is the foot.
   if (high === low) high = 1;
-  // The level on a whole pixel from the foot, or at the edge it is nearly on: the range is made
-  // wider for it and never narrower, which would push the furthest day out of the place.
+  // The level on a whole pixel from the foot: the range is made wider for it and never narrower,
+  // which would push the furthest day out of the place. Only what is off by less than half a pixel
+  // is let out of it, so that the level keeps to the edge.
   const foot = (-low / (high - low)) * room;
   const whole = Math.round(foot);
   if (foot < 0.5) low = 0;

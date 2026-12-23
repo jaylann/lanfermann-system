@@ -75,15 +75,18 @@ export type UsualShape = {
 };
 
 /** A tone laid thin on whatever the drawing stands on. Opaque, so it covers the ground of chance. */
-const thin = (ink: string) => `color-mix(in oklab, ${ink} 22%, var(--surface-below))`;
-
-const paintOf = (ink: string, text: string): UsualPaint => ({ ink, fill: thin(ink), text });
+const paintOf = (ink: string, text: string, share = 22): UsualPaint => ({
+  ink,
+  fill: `color-mix(in oklab, ${ink} ${share}%, var(--surface-below))`,
+  text,
+});
 
 const paints = {
   success: paintOf("var(--lf-success)", "text-success"),
   danger: paintOf("var(--lf-danger)", "text-danger"),
   accent: paintOf("var(--lf-accent)", "text-accent"),
-  neutral: paintOf("var(--lf-text)", "text-fg"),
+  // Thinner: the text colour is the strongest of them, and as much of it would be the loudest area.
+  neutral: paintOf("var(--lf-text)", "text-fg", 15),
 };
 
 /** The colour of a stretch: `ink` for its line, `fill` for its area, `text` a figure's class. */
@@ -351,7 +354,7 @@ const gapOf = (line: Cubic, level: Cubic): Cubic => [
  * itself. Where it only comes nearer, to that point: the way there is part of the rise. Half the
  * way, the time the point itself stands for, where the line moves off again, where the line or the
  * level is not known, and where the next point begins another stretch (`shared`), which has the
- * other half.
+ * other half. A point on the level is the crossing itself: the other stretch begins at it.
  */
 function reach(line: Curved, level: Curved, i: number, step: 1 | -1, shared: boolean): number {
   const at = step === 1 ? i : i - 1;
@@ -359,7 +362,7 @@ function reach(line: Curved, level: Curved, i: number, step: 1 | -1, shared: boo
   if (!a || !b) return 0.5;
   const [p, q, r, s] = gapOf(a, b);
   const apart: Cubic = step === 1 ? [p, q, r, s] : [s, r, q, p];
-  if (Math.abs(apart[0]) < NONE) return 0.5;
+  if (Math.abs(apart[0]) < NONE) return shared && Math.abs(apart[3]) >= NONE ? 0 : 0.5;
   const crossing = roots(apart).find((t) => t > 1e-6);
   if (crossing !== undefined || shared) return crossing ?? 0.5;
   return Math.abs(apart[3]) <= Math.abs(valueAt(apart, 0.5)) ? 1 : 0.5;

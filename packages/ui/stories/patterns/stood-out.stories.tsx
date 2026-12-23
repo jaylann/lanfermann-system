@@ -34,7 +34,7 @@ const toneOf = (extra: number, colors: UsualColors) => {
 
 /** How many more or fewer than usual; what was counted where nobody knows what is usual. */
 function figureOf({ counted, usual }: Sums, colors: UsualColors) {
-  if (counted === null) return { text: "nicht gezählt", tone: "text-fg-muted" };
+  if (counted === null) return null;
   if (usual === null) {
     return { text: formatNumber(counted), tone: "text-fg", against: "kein Vergleich" };
   }
@@ -52,7 +52,7 @@ function figureOf({ counted, usual }: Sums, colors: UsualColors) {
  */
 function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
   const sums = sumsOf(entry);
-  const { text, tone, against } = figureOf(sums, colors);
+  const figure = figureOf(sums, colors);
   return (
     <TableRow interactive>
       <TableCell className="w-0">
@@ -74,7 +74,7 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
             href="#"
             variant="row"
             className={cn(
-              "leading-6 text-pretty wrap-anywhere hyphens-auto",
+              "self-start leading-6 text-pretty wrap-anywhere hyphens-auto",
               entry.title === null && "text-fg-muted",
             )}
           >
@@ -82,48 +82,35 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
           </Link>
           <span className="text-sm leading-5 text-pretty text-fg-muted">
             {entry.days}
-            {sums.counted !== null && sums.missing > 0 && `, ${sums.missing} Tage nicht gezählt`}
+            {!figure && ", nicht gezählt"}
+            {figure && sums.missing > 0 && `, ${sums.missing} Tage nicht gezählt`}
             {entry.counting && ", wird noch gezählt"}
           </span>
           {/* A phone has no room for a third column: the figure ends the row's text there. */}
-          <span className="text-sm leading-5 text-fg-muted tabular-nums sm:hidden">
-            <span className={cn("font-medium", tone)}>
-              {text}
-              {sums.counted !== null && " Besuche"}
+          {figure && (
+            <span className="text-sm leading-5 text-fg-muted sm:hidden">
+              <span className={cn("font-medium", figure.tone)}>{figure.text} Besuche</span>
+              {`, ${figure.against}`}
             </span>
-            {against && `, ${against}`}
-          </span>
+          )}
         </span>
       </TableCell>
       <TableCell numeric showFrom="sm">
-        <span className="flex flex-col items-end">
-          <span
-            className={cn(
-              "leading-6",
-              sums.counted === null ? "text-sm" : "text-lg font-medium",
-              tone,
-            )}
-          >
-            {text}
+        {figure && (
+          <span className="flex flex-col items-end">
+            <span className={cn("text-lg leading-6 font-medium", figure.tone)}>{figure.text}</span>
+            <span className="text-sm leading-5 text-fg-muted">{figure.against}</span>
           </span>
-          {against && <span className="text-sm leading-5 text-fg-muted">{against}</span>}
-        </span>
+        )}
       </TableCell>
     </TableRow>
   );
 }
 
-function StoodOut({
-  rows,
-  colors = "status",
-  className,
-}: {
-  rows: readonly Entry[];
-  colors?: UsualColors;
-  className?: string;
-}) {
+function StoodOut({ rows, colors = "status" }: { rows: readonly Entry[]; colors?: UsualColors }) {
   return (
-    <Card className={cn("w-[42rem] max-w-full", className)}>
+    // `lang`: a long title is hyphenated in its own language.
+    <Card lang="de" className="w-[42rem] max-w-full">
       <CardBar>
         <Heading level={3} size="label" id="stood-out">
           Was auf der Website herausstach
@@ -146,7 +133,7 @@ function StoodOut({
         </TableBody>
       </Table>
       <CardFooter className="px-5">
-        Grau ist wie üblich, volle Höhe das Doppelte, volle Tiefe null. Höhere Kurven sind
+        Grau heißt wie üblich, volle Höhe das Doppelte, volle Tiefe null. Höhere Kurven sind
         verkleinert.
       </CardFooter>
     </Card>

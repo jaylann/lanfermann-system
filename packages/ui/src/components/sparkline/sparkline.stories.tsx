@@ -246,7 +246,7 @@ export const Better: Story = {
       <Shape name="Weniger ist gut" course={turned} better="less" />
       <Shape name="Weder noch" course={turned} better="neither" />
       <Shape name="In Indigo" course={turned} colors="accent" />
-      <Shape name="Weniger ist gut" course={turned} colors="accent" better="less" />
+      <Shape name="Indigo, weniger ist gut" course={turned} colors="accent" better="less" />
       <Shape name="Mit dem letzten Tag" course={of("ferien")} colors="accent" end />
     </div>
   ),

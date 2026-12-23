@@ -57,6 +57,9 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
    *
    * What it draws is grey or in the two tones of `colors`, so `tone`, `color`, `variant` and `zero`
    * have no say in it.
+   *
+   * Each day is held against its own, as a share of it: twice as much fills the height, and so
+   * does nothing at all. `reach` says otherwise.
    */
   usual?: number | null | readonly (number | null)[];
   /**
@@ -73,16 +76,21 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
    */
   colors?: UsualColors;
   /**
-   * How far from its usual a day has to be to fill the height, in the unit of `data`. By default
-   * that is as much as the usual itself: twice as much fills it, and so does nothing at all. Give
-   * it where a figure never doubles (a blood pressure, a room's temperature), or give every curve
-   * of a list the same to compare their heights. A day further off is not cut: it fills the height
-   * and its curve is drawn smaller.
+   * How far from its usual a day has to be to fill the height, in the unit of `data` and above
+   * nought. By default that is as much as the usual itself. Give it where a figure never doubles (a
+   * blood pressure, a room's temperature), or give every curve of a list the same to compare their
+   * heights.
+   *
+   * A day further off is not cut: it fills the height and its curve is drawn smaller. So is a curve
+   * that goes both ways, whose rise and fall share the height. Where a stretch has a day that is
+   * usually nought, or a usual is less than that, no share can be taken: the furthest day then fills
+   * the height unless a `reach` is given.
    */
   reach?: number;
   /**
    * Which of the last values are still being counted, drawn in dots: `true` the last one,
-   * `{ last }` the last few.
+   * `{ last }` the last few. With a `usual` that is seen where they leave it: the level itself is
+   * known, and stays a line.
    */
   incomplete?: boolean | { last: number };
   /**
@@ -139,7 +147,8 @@ export function Sparkline({
 }: SparklineProps) {
   const usualDays =
     typeof usual === "object" && usual !== null ? usual : data.map(() => usual ?? null);
-  const against = usualDays.some((one) => one !== null && Number.isFinite(one));
+  const isKnown = (one: number | null | undefined) => one != null && Number.isFinite(one);
+  const against = data.some((value, day) => isKnown(value) && isKnown(usualDays[day]));
   const open = incomplete === true ? 1 : incomplete ? Math.max(0, Math.floor(incomplete.last)) : 0;
   /** The first value still being counted. */
   const counting = data.length - open;
@@ -220,7 +229,7 @@ export function Sparkline({
       {box(
         parted ? (
           <>
-            <path d={parted.quiet} {...line} />
+            <path d={parted.quiet + parted.lone.map((one) => linePath([one])).join("")} {...line} />
             <path d={parted.quietOpen} {...line} strokeDasharray={dotted(1.5)} />
           </>
         ) : (
