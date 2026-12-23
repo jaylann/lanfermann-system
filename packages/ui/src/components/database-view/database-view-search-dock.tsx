@@ -11,6 +11,9 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { Rating } from "@/components/rating/rating";
+import { RatingLabel } from "@/components/rating/rating-label";
+import { starsGiven } from "@/components/rating/rating-value";
 import {
   SearchDock,
   type SearchDockItem,
@@ -18,6 +21,7 @@ import {
   type SearchDockValue,
 } from "@/components/search-dock/search-dock";
 import type { DockPosition } from "@/internal/dock";
+import { formatNumber } from "@/lib/format";
 import { alternatives } from "@/lib/shortcut";
 import { useLocale } from "@/locale/locale";
 
@@ -30,30 +34,81 @@ import {
   useRecordWords,
 } from "./database-view-context";
 import { formatDateValue } from "./database-view-value";
-import { calendarOf, type DatabaseSection, optionById, propertyById, valuesOf } from "./model";
+import {
+  calendarOf,
+  type DatabaseSection,
+  isEmpty,
+  optionById,
+  propertyById,
+  valuesOf,
+} from "./model";
 import { OptionChip } from "./option-chip";
 import type { DatabaseItem, DatabaseOption, DatabaseProperty, DatabaseViewConfig } from "./types";
 
 /** The matches the dock lists at most; the count says how many there are in all. */
 const MATCHES = 5;
 
+/** What stands beside a match: an option's chip, or the stars somebody gave. */
+export type MatchHint =
+  | { type: "option"; option: DatabaseOption }
+  | { type: "rating"; value: number; max: number | undefined };
+
 /**
- * The option a match in the dock shows as its hint: its value of the property the view is
- * grouped by, or else of the first shown status or select that holds one.
+ * What a match in the dock shows as its hint: its value of the property the view is grouped by, or
+ * else of the first shown status, select or rating that holds one. So the order of the view's
+ * properties is the page's say, and a record without stars shows what comes after them.
  */
 export function matchHint(
   item: DatabaseItem,
   properties: readonly DatabaseProperty[],
   view: DatabaseViewConfig,
-): DatabaseOption | undefined {
+): MatchHint | undefined {
   const order = [view.groupBy, ...(view.shown ?? properties.map((property) => property.id))];
   for (const id of order) {
     const property = propertyById(properties, id);
-    if (property?.type !== "status" && property?.type !== "select") continue;
-    const option = optionById(property, valuesOf(item.values[property.id])[0]);
-    if (option) return option;
+    if (property?.type === "rating") {
+      const value = item.values[property.id];
+      if (typeof value === "number" && !isEmpty(value)) {
+        return { type: "rating", value, max: property.max };
+      }
+    } else if (property?.type === "status" || property?.type === "select") {
+      const option = optionById(property, valuesOf(item.values[property.id])[0]);
+      if (option) return { type: "option", option };
+    }
   }
   return undefined;
+}
+
+/** The most stars a match shows as a row; a longer one would leave a phone no room for the title. */
+const ROW_OF_STARS = 5;
+
+/**
+ * The stars beside a match: the row of stars the list behind the dock shows, or, for a property
+ * of more than five, „7 von 10“. How many there are decides and not the room, so one list never
+ * mixes the two. Assistive tech hears the whole sentence either way.
+ */
+function HintStars({ value, max }: { value: number; max: number | undefined }) {
+  const { tag, messages } = useLocale();
+  const stars = starsGiven(value, max);
+  if (stars.max <= ROW_OF_STARS) {
+    return (
+      <Rating
+        value={value}
+        max={max}
+        // On the highlighted row's wash the outline of an empty star is too faint.
+        className="in-data-highlighted:[--rating-empty:var(--lf-text-muted)]"
+      />
+    );
+  }
+  const given = formatNumber(stars.given ?? 0, { locale: tag, maximumFractionDigits: 2 });
+  return (
+    <span data-slot="database-view-hint-stars" className="text-sm text-fg-body tabular-nums">
+      <span aria-hidden>{messages.rating.figure(given, stars.max)}</span>
+      <span className="sr-only">
+        <RatingLabel given={stars.given} max={stars.max} />
+      </span>
+    </span>
+  );
 }
 
 /**
@@ -219,7 +274,10 @@ export type DatabaseViewSearchDockProps = {
  * The view's search as a dock at the foot of the window, for a list too long to scroll back to
  * the toolbar: F (or `/`) raises it from anywhere, and the records filter as it is typed into,
  * the dock counting them. Where the view opens records (`onOpen`), it lists the first matches
- * as a quick finder: the arrows move through them and Enter opens one. In a calendar it lists
+ * as a quick finder: the arrows move through them and Enter opens one. Beside each stands what
+ * the eye knows it by, its option or its stars: of the property the view is grouped by, or else
+ * of the first `status`, `select` or `rating` it shows that the record holds, so the order of
+ * the view's properties (`shown`) decides which. In a calendar it lists
  * them always, each with its date, what lies ahead first: a pick shows the period its day lies
  * in and chooses the record there (and opens it where the view opens records), since most
  * matches of a calendar lie outside the period in sight. Escape clears the search
@@ -385,7 +443,12 @@ export function DatabaseViewSearchDock({
         // The stand-in for no title is the page's word.
         lang: title ? item.titleLang : undefined,
         thumb: thumb?.(item),
-        detail: hint ? <OptionChip option={hint} look={look.chips} /> : undefined,
+        detail:
+          hint?.type === "rating" ? (
+            <HintStars value={hint.value} max={hint.max} />
+          ) : hint ? (
+            <OptionChip option={hint.option} look={look.chips} />
+          ) : undefined,
         action: words.open,
       };
     });

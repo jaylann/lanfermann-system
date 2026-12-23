@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryContext, StoryObj } from "@storybook/react-vite";
 import {
   createRef,
   type Dispatch,
@@ -17,6 +17,7 @@ import type { Locale } from "@/locale/messages";
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
 import { DatabaseViewDetails } from "./database-view-details";
+import { DatabaseViewSearchDock } from "./database-view-search-dock";
 import { DatabaseViewSelectionBar } from "./database-view-selection-bar";
 import { DatabaseViewSwitch } from "./database-view-switch";
 import {
@@ -24,11 +25,14 @@ import {
   DatabaseViewNew,
   DatabaseViewOptions,
   DatabaseViewSearch,
+  DatabaseViewSearchKey,
   DatabaseViewSort,
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
 import {
+  BREAD_REVIEWS,
+  BREAD_REVIEWS_OF_TEN,
   GOODS,
   GOODS_PROPERTIES,
   READ_ONLY_PROPERTIES,
@@ -59,6 +63,8 @@ type DemoProps = {
   view?: string;
   /** The record whose details stand open beside the records. */
   details?: string;
+  /** What is searched for in a dock at the foot, open, in place of the toolbar's field. */
+  dock?: string;
   /** Records another system keeps: nothing is made, renamed or erased here. */
   kept?: boolean;
   /** Hears the records after each change. */
@@ -73,6 +79,7 @@ function Demo({
   views = REVIEW_VIEWS,
   view,
   details: initialDetails,
+  dock,
   kept = false,
   onSaved,
   arrives,
@@ -92,6 +99,7 @@ function Demo({
       }}
       views={views}
       defaultView={view}
+      defaultQuery={dock}
       can={
         kept
           ? { create: false, rename: false, duplicate: false, delete: false, reorder: false }
@@ -105,7 +113,7 @@ function Demo({
         <DatabaseViewFilter />
         <DatabaseViewSort />
         <DatabaseViewOptions />
-        <DatabaseViewSearch />
+        {dock === undefined ? <DatabaseViewSearch /> : <DatabaseViewSearchKey />}
         <DatabaseViewNew />
       </DatabaseViewToolbar>
       {initialDetails === undefined ? (
@@ -123,7 +131,7 @@ function Demo({
           </StickyDetailPane>
         </DetailPaneLayout>
       )}
-      <DatabaseViewSelectionBar />
+      {dock === undefined ? <DatabaseViewSelectionBar /> : <DatabaseViewSearchDock defaultOpen />}
     </DatabaseView>
   );
 }
@@ -1419,5 +1427,111 @@ export const CarryToOtherStars: Story = {
         canvasElement.querySelector('[data-slot="database-view-announcer"]'),
       ).toHaveTextContent("„Kam zerdrückt an“ steht jetzt in „4 Sterne“, an Stelle 1 von 4."),
     );
+  },
+};
+
+/** The reviews as a list that shows the stars before the reply's state. */
+const DOCK_VIEW: DatabaseViewConfig[] = [
+  { id: "liste", label: "Liste", type: "list", shown: ["sterne", "antwort", "von"] },
+];
+
+/** The same shop with stars out of ten. */
+const OF_TEN: DatabaseProperty[] = REVIEW_PROPERTIES.map((property) =>
+  property.type === "rating" ? { ...property, max: 10 } : property,
+);
+
+/**
+ * The stars beside a match in the search dock, since the view shows them first; the review
+ * without any shows what comes after them, its state.
+ */
+export const DockHint: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 640 } } },
+  render: () => <Demo views={DOCK_VIEW} items={BREAD_REVIEWS} dock="brot" />,
+};
+
+/** The same on a phone: the title gives way to the stars. */
+export const DockHintPhone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => <Demo views={DOCK_VIEW} items={BREAD_REVIEWS} dock="brot" />,
+};
+
+/** Of more than five stars the match says them in figures, so the title keeps its room. */
+export const DockHintOfTen: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 844 } } },
+  render: () => (
+    <Demo views={DOCK_VIEW} properties={OF_TEN} items={BREAD_REVIEWS_OF_TEN} dock="brot" />
+  ),
+};
+
+/** Checks what each match says to a screen reader, at rest and while it is the one Enter opens. */
+async function hearMatches(
+  { canvas, userEvent }: Pick<StoryContext, "canvas" | "userEvent">,
+  heard: readonly string[],
+) {
+  const options = () => canvas.getAllByRole("option");
+  const say = async () => {
+    for (const [at, name] of heard.entries()) {
+      await expect(options()[at]).toHaveAccessibleName(name);
+    }
+  };
+  await waitFor(() => expect(options()).toHaveLength(heard.length));
+  await say();
+  const list = canvas.getByRole("listbox");
+  const size = () => [list.scrollWidth - list.clientWidth, list.scrollHeight - list.clientHeight];
+  const atRest = size();
+  await userEvent.click(canvas.getByRole("combobox"));
+  for (const at of heard.keys()) {
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() => expect(options()[at]).toHaveAttribute("data-highlighted"));
+    await say();
+    // What is only heard takes no room.
+    await expect(size()).toEqual(atRest);
+  }
+}
+
+/** As a test: a match says its stars in one sentence, also where the action covers them. */
+export const DockHintHeard: Story = {
+  render: () => <Demo views={DOCK_VIEW} items={BREAD_REVIEWS} dock="brot" />,
+  play: (context) =>
+    hearMatches(context, [
+      "Bestes Brot seit Jahren 5 von 5 Sternen",
+      "Brotkiste lässt sich im Urlaub nicht pausieren und kam trotzdem 1 von 5 Sternen",
+      "Brot kam zerdrückt an 2 von 5 Sternen",
+      // Without stars it says the next value the view shows.
+      "Frage zum glutenfreien Brot Offen",
+      "Dinkelbrot gut, aber klein 4 von 5 Sternen",
+    ]),
+};
+
+/** As a test, in English: ten stars are seen as figures and heard as the sentence. */
+export const DockHintOfTenHeard: Story = {
+  parameters: { locale: "own" },
+  decorators: [
+    (story) => (
+      <LocaleProvider locale="en">
+        <>{story()}</>
+      </LocaleProvider>
+    ),
+  ],
+  render: () => (
+    <Demo views={DOCK_VIEW} properties={OF_TEN} items={BREAD_REVIEWS_OF_TEN} dock="brot" />
+  ),
+  play: async (context) => {
+    await hearMatches(context, [
+      "Bestes Brot seit Jahren 9 out of 10 stars",
+      "Brotkiste lässt sich im Urlaub nicht pausieren und kam trotzdem 1 out of 10 stars",
+      "Brot kam zerdrückt an 4.6 out of 10 stars",
+      "Frage zum glutenfreien Brot Offen",
+      "Dinkelbrot gut, aber klein 7 out of 10 stars",
+    ]);
+    const seen = context.canvasElement.querySelectorAll(
+      '[data-slot="database-view-hint-stars"] > [aria-hidden]',
+    );
+    await expect([...seen].map((figure) => figure.textContent)).toEqual([
+      "9 out of 10",
+      "1 out of 10",
+      "4.6 out of 10",
+      "7 out of 10",
+    ]);
   },
 };

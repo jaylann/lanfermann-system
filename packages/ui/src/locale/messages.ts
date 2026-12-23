@@ -854,6 +854,8 @@ const german = {
   rating: {
     /** What a row of stars says to assistive tech; `value` is written in the page's language. */
     given: (value: string, max: number) => `${value} von ${max} ${max === 1 ? "Stern" : "Sternen"}`,
+    /** The same in figures, where a row of so many stars has no room: beside a match in a dock. */
+    figure: (value: string, max: number) => `${value} von ${max}`,
     none: "Keine Bewertung",
   },
   rank: {
@@ -1707,6 +1709,7 @@ export const en: Messages = {
   },
   rating: {
     given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,
+    figure: (value, max) => `${value} out of ${max}`,
     none: "No rating",
   },
   rank: {
