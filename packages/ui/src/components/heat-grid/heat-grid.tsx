@@ -5,8 +5,6 @@ import {
   type CSSProperties,
   Fragment,
   type KeyboardEvent,
-  type PointerEvent,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,7 +21,14 @@ import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
-import { forcedBox, forcedCurrent } from "@/internal/chart/forced-colors";
+import {
+  cellAfter,
+  cellIn,
+  type CellPlace,
+  cellShape,
+  usePointedCell,
+} from "@/internal/chart/cell-reading";
+import { forcedBox } from "@/internal/chart/forced-colors";
 import { useSaid } from "@/internal/chart/use-details";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
@@ -153,8 +158,6 @@ const ROOM = [
   "@min-[9.5ch]:visible",
 ] as const;
 
-type Place = { row: number; column: number };
-
 /**
  * A grid of amounts by two things the caller names, one hue from the empty trough to its full
  * strength in five steps: visitors by weekday and hour (`weekByHour`), who came back on each
@@ -201,9 +204,8 @@ export function HeatGrid({
   const written = useAmount(unit, format, locale ?? tag);
   const masked = useMasked(maskedProp);
   const grid = useRef<HTMLDivElement>(null);
-  const [pointed, setPointed] = useState<Place | null>(null);
-  const [keyed, setKeyed] = useState<Place | null>(null);
-  const [touched, setTouched] = useState(false);
+  const { pointed, release, handlers } = usePointedCell(grid);
+  const [keyed, setKeyed] = useState<CellPlace | null>(null);
   const [said, setSaid] = useSaid(masked);
 
   const valueAt = (row: number, column: number): number | null => {
@@ -218,7 +220,7 @@ export function HeatGrid({
 
   // The cell with the most, the first of them where several share it.
   const peak = useMemo(() => {
-    let most: (Place & { value: number }) | null = null;
+    let most: (CellPlace & { value: number }) | null = null;
     for (const [row, { values }] of rows.entries()) {
       for (const [column, value] of values.slice(0, columns.length).entries()) {
         if (value == null || !Number.isFinite(value) || value <= 0) continue;
@@ -228,10 +230,9 @@ export function HeatGrid({
     return most;
   }, [rows, columns.length]);
 
-  const inGrid = (place: Place | null) =>
-    place !== null && place.row < rows.length && place.column < columns.length ? place : null;
+  const size = { rows: rows.length, columns: columns.length };
   // The pointer's cell first, so a pointer over the grid is read while the keys rest.
-  const active = inGrid(pointed) ?? inGrid(keyed);
+  const active = cellIn(pointed, size) ?? cellIn(keyed, size);
 
   const rowName = (index: number) => {
     const row = rows[index];
@@ -244,7 +245,7 @@ export function HeatGrid({
     if (value === null) return words.notYet;
     return masked ? messages.masked.hidden : written.amount(value);
   };
-  const sentence = ({ row, column }: Place) =>
+  const sentence = ({ row, column }: CellPlace) =>
     `${rowName(row)}, ${columnName(column)}: ${valueSaid(valueAt(row, column))}`;
 
   // What a cell would write: nothing for nought (the trough says it) or a cell not counted yet.
@@ -264,81 +265,21 @@ export function HeatGrid({
   const room = longest > 0 ? ROOM[longest - 1] : undefined;
   const cellText = (value: number | null) => (room ? textOf(value) : null);
 
-  // A cell read by a touch stays read until the next touch elsewhere.
-  useEffect(() => {
-    if (!touched) return;
-    const away = (event: globalThis.PointerEvent) => {
-      if (event.target instanceof Node && grid.current?.contains(event.target)) return;
-      setPointed(null);
-      setTouched(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [touched]);
-
-  const placeOf = (event: PointerEvent<HTMLElement>): Place | null => {
-    if (!(event.target instanceof Element)) return null;
-    const cell = event.target.closest<HTMLElement>("[data-row][data-column]");
-    if (!cell) return null;
-    const row = Number(cell.dataset.row);
-    const column = Number(cell.dataset.column);
-    return Number.isInteger(row) && Number.isInteger(column) ? { row, column } : null;
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
-    const place = placeOf(event);
-    if (!place || (pointed?.row === place.row && pointed.column === place.column)) return;
-    setPointed(place);
-  };
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse") return;
-    const place = placeOf(event);
-    if (!place) return;
-    setPointed(place);
-    setTouched(true);
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (rows.length === 0 || columns.length === 0) return;
-    const lastRow = rows.length - 1;
-    const lastColumn = columns.length - 1;
-    const from = inGrid(keyed);
-    const row = from?.row ?? 0;
-    const column = from?.column ?? 0;
-    let to: Place;
-    switch (event.key) {
-      // The first key stands on the first cell; after that, each moves one.
-      case "ArrowUp":
-        to = { row: from ? Math.max(0, row - 1) : 0, column };
-        break;
-      case "ArrowDown":
-        to = { row: from ? Math.min(lastRow, row + 1) : 0, column };
-        break;
-      case "ArrowLeft":
-        to = { row, column: from ? Math.max(0, column - 1) : 0 };
-        break;
-      case "ArrowRight":
-        to = { row, column: from ? Math.min(lastColumn, column + 1) : 0 };
-        break;
-      case "Home":
-        to = event.ctrlKey ? { row: 0, column: 0 } : { row, column: 0 };
-        break;
-      case "End":
-        to = event.ctrlKey ? { row: lastRow, column: lastColumn } : { row, column: lastColumn };
-        break;
-      case "Escape":
-        if (!from) return;
-        event.preventDefault();
-        setKeyed(null);
-        // Emptied, so a cell is said again when the reader comes back to it: a line that has
-        // not changed is not announced.
-        setSaid("");
-        return;
-      default:
-        return;
+    const from = cellIn(keyed, size);
+    if (event.key === "Escape") {
+      if (!from) return;
+      event.preventDefault();
+      setKeyed(null);
+      // Emptied, so a cell is said again when the reader comes back to it: a line that has not
+      // changed is not announced.
+      setSaid("");
+      return;
     }
+    const to = cellAfter(event, from, size);
+    if (!to) return;
     event.preventDefault();
-    setPointed(null);
+    release();
     setKeyed(to);
     setSaid(sentence(to));
   };
@@ -411,9 +352,7 @@ export function HeatGrid({
         aria-roledescription={words.chart}
         aria-label={`${label}. ${words.hint}`}
         tabIndex={rows.length > 0 && columns.length > 0 ? 0 : undefined}
-        onPointerMove={onPointerMove}
-        onPointerDown={onPointerDown}
-        onPointerLeave={(event) => event.pointerType === "mouse" && setPointed(null)}
+        {...handlers}
         onKeyDown={onKeyDown}
         onBlur={() => {
           setKeyed(null);
@@ -471,12 +410,11 @@ export function HeatGrid({
                   data-empty={value === null ? "" : undefined}
                   data-current={current ? "" : undefined}
                   className={cn(
-                    "@container flex h-7 min-w-0 items-center justify-center overflow-hidden rounded-[3px] text-xs text-fg tabular-nums",
-                    "outline-offset-1 data-current:outline-2 data-current:outline-fg",
+                    cellShape,
+                    "@container h-7 overflow-hidden text-xs text-fg",
                     // In forced colours a cell keeps its step's colour, and the text chosen
                     // for it, inside an edge; one that cannot be counted keeps its dashes.
                     value === null ? "border border-dashed border-line" : forcedBox.kept,
-                    forcedCurrent,
                     drawIn && "chart-cell-in",
                   )}
                   style={

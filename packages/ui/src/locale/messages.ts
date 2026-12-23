@@ -153,6 +153,13 @@ const german = {
     most: "Am meisten",
     notYet: "Noch offen",
     /**
+     * A grid of zones: what its count means („5 von 8 erreicht“), a place where a row has no entry,
+     * and how many entries have something to do.
+     */
+    reached: "erreicht",
+    notPart: "Nicht dabei",
+    stepsOpen: (count: number) => (count === 1 ? "1 Schritt offen" : `${count} Schritte offen`),
+    /**
      * A world map: what assistive tech calls it, its keys (where a country leads somewhere, too),
      * the heads of its table, what it has no place for, and its two views.
      */
@@ -998,6 +1005,9 @@ export const en: Messages = {
     released: "Released",
     most: "Peak",
     notYet: "Not yet",
+    reached: "reached",
+    notPart: "Not included",
+    stepsOpen: (count: number) => (count === 1 ? "1 step to take" : `${count} steps to take`),
     map: "World map",
     mostCountry: "Most",
     hintCountries: "Use the arrow keys to move through the countries.",

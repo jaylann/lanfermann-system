@@ -1215,6 +1215,17 @@ export {
   WrittenText,
   type WrittenTextProps,
 } from "./components/written-summary/written-summary";
+export {
+  ZoneGrid,
+  type ZoneGridCell,
+  type ZoneGridColumn,
+  type ZoneGridLead,
+  type ZoneGridProps,
+  type ZoneGridRow,
+  type ZoneGridStep,
+  type ZoneGridWords,
+  type ZoneGridZone,
+} from "./components/zone-grid/zone-grid";
 export { type ChartDetail } from "./internal/chart/details";
 export { type ChartFormatBand, type ChartNumberFormat } from "./internal/chart/format";
 export { type SeriesColor } from "./internal/chart/series-color";
