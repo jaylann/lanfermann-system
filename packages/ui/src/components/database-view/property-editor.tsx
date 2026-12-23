@@ -27,16 +27,11 @@ import { useLocale } from "@/locale/locale";
 import { holdsTime, needsTime, type TakesDate, timesTaken } from "./calendar/calendar-rules";
 import { addDays, momentOf, valueOf } from "./calendar/calendar-time";
 import { useDatabaseView } from "./database-view-context";
-import {
-  DatabaseViewValue,
-  DatabaseViewValuePending,
-  durationUnit,
-  formatValueNumber,
-  showsValue,
-} from "./database-view-value";
+import { DatabaseViewValue, DatabaseViewValuePending, showsValue } from "./database-view-value";
 import { readDuration } from "./duration";
 import { type FocusHome, focusHome } from "./focus-home";
 import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
+import { durationUnit, formatDatabaseNumber } from "./number-text";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
 import { RatingEditor } from "./rating-editor";
@@ -690,7 +685,7 @@ function TextEditor({
     property.type === "number"
       ? typeof value === "number"
         ? duration
-          ? formatValueNumber(property, value, tag).replaceAll("\u00a0", " ")
+          ? formatDatabaseNumber(value, { ...property, locale: tag }).replaceAll("\u00a0", " ")
           : value.toLocaleString(tag, { useGrouping: false, maximumFractionDigits: 10 })
         : ""
       : typeof value === "string"

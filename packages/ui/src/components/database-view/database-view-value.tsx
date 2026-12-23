@@ -10,14 +10,7 @@ import { StatChange } from "@/components/stat/stat";
 import { TickGlyph } from "@/internal/glyphs";
 import { type Band, bandOf, type BandTone } from "@/lib/bands";
 import { cn } from "@/lib/cn";
-import {
-  formatDate,
-  formatDuration,
-  formatNumber,
-  formatPercent,
-  neverAsZero,
-  numberFormatter,
-} from "@/lib/format";
+import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { momentOf } from "./calendar/calendar-time";
@@ -32,6 +25,7 @@ import {
   pointDecimals,
   valuesOf,
 } from "./model";
+import { formatDatabaseNumber } from "./number-text";
 import { OptionChip, type OptionChipLook, OptionLine, optionLineBox } from "./option-chip";
 import type { DatabasePerson, DatabaseProperty, DatabaseUnknown, DatabaseValue } from "./types";
 
@@ -115,47 +109,6 @@ export function hostOf(url: string): string {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {
     return url;
-  }
-}
-
-/** The seconds one of a duration property's own unit holds. */
-export function durationUnit(property: Extract<DatabaseProperty, { type: "number" }>): number {
-  return property.unit === "ms" ? 0.001 : 1;
-}
-
-/**
- * A number in its property's format: money in euros unless said otherwise, a share as percent, a
- * length of time in its units. With exactly the property's `decimals`, where it says so. One that
- * rounds to nothing is not written as 0: „< 0,1 %“.
- */
-export function formatValueNumber(
-  property: Extract<DatabaseProperty, { type: "number" }>,
-  value: number,
-  locale: string,
-): string {
-  const { decimals } = property;
-  const exact =
-    decimals === undefined
-      ? {}
-      : { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
-  switch (property.format) {
-    case "money": {
-      const money = { currency: property.currency ?? "EUR", ...exact };
-      return neverAsZero(value, numberFormatter(locale, { style: "currency", ...money }));
-    }
-    case "percent": {
-      // Whole from ten percent on; below, a tenth says what a whole number would round away
-      // („2,7 %“, not „3 %“).
-      const maximumFractionDigits = Math.abs(value) < 0.1 ? 1 : 0;
-      return neverAsZero(
-        value,
-        numberFormatter(locale, { style: "percent", maximumFractionDigits, ...exact }),
-      );
-    }
-    case "duration":
-      return formatDuration(value * durationUnit(property), { locale });
-    default:
-      return neverAsZero(value, numberFormatter(locale, exact));
   }
 }
 
@@ -389,7 +342,7 @@ export function DatabaseViewValue({
                 : "text-fg-body",
             )}
           >
-            {formatValueNumber(property, value, tag)}
+            {formatDatabaseNumber(value, { ...property, locale: tag })}
           </span>
           {/* A colour says nothing to assistive tech: the band's word after the number. */}
           {band && tone !== "neutral" && (

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { formatValueChange, formatValueNumber } from "./database-view-value";
+import { formatValueChange } from "./database-view-value";
 import { changeOf, pointDecimals, sortItems } from "./model";
+import { formatDatabaseNumber } from "./number-text";
 import type { DatabaseItem, DatabaseNumberProperty, DatabaseProperty } from "./types";
 
 const VIEWS: DatabaseProperty = {
@@ -195,15 +196,27 @@ describe("a number in its format", () => {
     ({ id: "n", label: "N", type: "number", format, unit }) as const;
 
   it("keeps a tenth of a small share", () => {
-    expect(plain(formatValueNumber(number("percent"), 0.0268, "de-DE"))).toBe("2,7 %");
-    expect(plain(formatValueNumber(number("percent"), 0.25, "de-DE"))).toBe("25 %");
-    expect(plain(formatValueNumber(number("percent"), 0.254, "de-DE"))).toBe("25 %");
+    expect(plain(formatDatabaseNumber(0.0268, { ...number("percent"), locale: "de-DE" }))).toBe(
+      "2,7 %",
+    );
+    expect(plain(formatDatabaseNumber(0.25, { ...number("percent"), locale: "de-DE" }))).toBe(
+      "25 %",
+    );
+    expect(plain(formatDatabaseNumber(0.254, { ...number("percent"), locale: "de-DE" }))).toBe(
+      "25 %",
+    );
   });
 
   it("writes a length of time from seconds or milliseconds", () => {
-    expect(plain(formatValueNumber(number("duration"), 754, "de-DE"))).toBe("12 min 34 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 1480, "de-DE"))).toBe("1,5 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 820, "en-GB"))).toBe("820 ms");
+    expect(plain(formatDatabaseNumber(754, { ...number("duration"), locale: "de-DE" }))).toBe(
+      "12 min 34 s",
+    );
+    expect(
+      plain(formatDatabaseNumber(1480, { ...number("duration", "ms"), locale: "de-DE" })),
+    ).toBe("1,5 s");
+    expect(plain(formatDatabaseNumber(820, { ...number("duration", "ms"), locale: "en-GB" }))).toBe(
+      "820 ms",
+    );
   });
 });
 

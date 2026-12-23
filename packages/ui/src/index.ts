@@ -337,6 +337,10 @@ export {
 } from "./components/database-view/model";
 export { type DatabaseNewStart } from "./components/database-view/new-record";
 export {
+  type DatabaseNumberOptions,
+  formatDatabaseNumber,
+} from "./components/database-view/number-text";
+export {
   type DatabaseCalendarConfig,
   type DatabaseCalendarSpan,
   type DatabaseChange,
@@ -1274,6 +1278,7 @@ export {
 } from "./lib/color";
 export {
   type DateOptions,
+  type DurationOptions,
   formatClock,
   formatDate,
   formatDuration,

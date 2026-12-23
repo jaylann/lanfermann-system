@@ -262,7 +262,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `ITEMS_TYPE`), consent (`parseConsent`, `consentAllows`, `consentLabels`, `createMemoryJar`), the
   docs navigation (`docsPages`, `docsPageState`, `findDocsPage`, `sameDocsPage`), the records of a
   `DatabaseView` (`applyDatabaseChange`, `reflectsDatabaseChange`, `matchesDatabaseFilters`,
-  `databaseOptionColors`, `databaseViewOf`),
+  `databaseOptionColors`, `databaseViewOf`, `formatDatabaseNumber`),
   `weekByHour`, `firstDayOfWeek`, the heat scale (`heatSteps`, `heatStepBounds`, `heatStepOf`,
   `heatStepColor`, `heatStepTextColor`), `isTypingTarget`, `isOverlayTarget`, `readClipboard`,
   `writeClipboard`, colour (`parseHexColor`, `relativeLuminance`, `contrastRatio`, `colorTone`),

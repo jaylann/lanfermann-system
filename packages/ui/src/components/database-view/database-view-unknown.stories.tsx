@@ -328,9 +328,13 @@ export const ReadOut: Story = {
       await waitFor(() => expect(titles()[0]).toBe("Startseite"));
       await expect(titles().slice(-3)).toEqual(last);
     });
-    await step("the search finds a page by the word", async () => {
-      await userEvent.type(canvas.getByRole("searchbox"), "zu wenige");
-      await waitFor(() => expect(titles()).toHaveLength(2));
+    await step("the search passes over the word, and finds a page by its title", async () => {
+      const search = canvas.getByRole("searchbox");
+      await userEvent.type(search, "zu wenige");
+      await waitFor(() => expect(titles()).toEqual([]));
+      await userEvent.clear(search);
+      await userEvent.type(search, "winter");
+      await waitFor(() => expect(titles()).toEqual(["Obstbaumschnitt im Winter"]));
     });
   },
 };
