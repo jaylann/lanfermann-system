@@ -232,3 +232,89 @@ export const Keyboard: Story = {
     });
   },
 };
+
+/** What a finger does on the page, as events: the browser makes no click of a lift held back. */
+const finger = (type: string, on: Element, identifier = 1, still: Touch[] = []) => {
+  const { left, top } = on.getBoundingClientRect();
+  const touch = new Touch({ identifier, target: on, clientX: left + 12, clientY: top + 8 });
+  const event = new TouchEvent(type, {
+    bubbles: true,
+    cancelable: type !== "touchcancel",
+    touches: type === "touchstart" ? [...still, touch] : still,
+    changedTouches: [touch],
+  });
+  on.dispatchEvent(event);
+  return { touch, heldBack: event.defaultPrevented };
+};
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * As a test: the finger that opened the menu by a long press lifts without a click, which could
+ * choose the row that the menu has put under it. Only that lift is held back: the next tap, a
+ * tap on the row and one after a cancelled touch are clicks as ever.
+ */
+export const LongPress: Story = {
+  render: () => <Quotes />,
+  play: async ({ canvas, userEvent, step }) => {
+    const cell = () => canvas.getByText("Bäckerei Kornprobst");
+    const menu = () => screen.queryByRole("menu", { name: "Angebot 2026-0418" });
+    const tap = (on: Element) => {
+      finger("touchstart", on);
+      return finger("touchend", on).heldBack;
+    };
+    const hold = async (on: Element) => {
+      const { touch } = finger("touchstart", on);
+      await waitFor(() => expect(menu()).not.toBeNull());
+      return touch;
+    };
+    const close = async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(menu()).toBeNull());
+    };
+
+    await step("a tap is a click", async () => {
+      await expect(tap(cell())).toBe(false);
+      await pause(600);
+      await expect(menu()).toBeNull();
+    });
+
+    await step("the lift that ends the long press is none, the tap after it is one", async () => {
+      await hold(cell());
+      await expect(finger("touchend", cell()).heldBack).toBe(true);
+      await expect(menu()).not.toBeNull();
+      await expect(tap(screen.getByRole("menuitem", { name: "Duplizieren" }))).toBe(false);
+      await close();
+      await expect(tap(cell())).toBe(false);
+    });
+
+    await step("a second finger's lift is its own", async () => {
+      const first = await hold(cell());
+      finger("touchstart", cell(), 2, [first]);
+      await expect(finger("touchend", cell(), 2, [first]).heldBack).toBe(false);
+      await expect(finger("touchend", cell()).heldBack).toBe(true);
+      await close();
+    });
+
+    await step("a cancelled touch leaves nothing behind", async () => {
+      await hold(cell());
+      finger("touchcancel", cell());
+      await close();
+      await expect(tap(cell())).toBe(false);
+    });
+
+    await step("closed again before the lift, it is still the opening press", async () => {
+      await hold(cell());
+      await close();
+      await expect(finger("touchend", cell()).heldBack).toBe(true);
+    });
+
+    await step("what was pressed may have left the row by then", async () => {
+      const word = document.createElement("span");
+      cell().append(word);
+      await hold(word);
+      word.remove();
+      await expect(finger("touchend", word).heldBack).toBe(true);
+      await close();
+    });
+  },
+};
