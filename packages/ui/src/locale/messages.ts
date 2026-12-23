@@ -195,6 +195,26 @@ const german = {
     nowhere: "Zu diesen Werten ist kein Land bekannt.",
     wholeMap: "Ganze Welt",
     framedMap: "Vergrößern",
+    /**
+     * A `RateChart`: its answer, which is its legend (after a count: „2 klar höher“), what a stretch
+     * without one says, and the heads of its table.
+     */
+    rate: {
+      above: "klar höher",
+      below: "klar niedriger",
+      within: "im Rahmen des Zufalls",
+      /** After the share the others are held against: „7,8 % üblich“. */
+      usual: "üblich",
+      few: "zu wenige gezählt",
+      unknown: "nicht bekannt",
+      counting: "läuft noch",
+      /** Under the one share there is, with nothing beside it to compare it with. */
+      alone: "Noch nichts zum Vergleichen",
+      period: "Zeitraum",
+      share: "Anteil",
+      counted: "Gezählt",
+      compared: "Gegenüber üblich",
+    },
   },
   /** The verdicts of a `WithinLimits`, and how it says its limits. */
   withinLimits: {
@@ -1205,6 +1225,20 @@ export const en: Messages = {
     nowhere: "No country is known for these values.",
     wholeMap: "Whole world",
     framedMap: "Zoom in",
+    rate: {
+      above: "clearly higher",
+      below: "clearly lower",
+      within: "within chance",
+      usual: "usual",
+      few: "too few counted",
+      unknown: "not known",
+      counting: "still counting",
+      alone: "Nothing to compare with yet",
+      period: "Period",
+      share: "Share",
+      counted: "Counted",
+      compared: "Against the usual",
+    },
   },
   withinLimits: {
     good: "good",

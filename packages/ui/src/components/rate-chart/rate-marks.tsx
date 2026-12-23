@@ -1,0 +1,298 @@
+"use client";
+
+import { memo, useId } from "react";
+
+import type { MaskUnit } from "@/components/masked/mask-unit";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
+import { forcedBetween, forcedBox, forcedRule, forcedStroke } from "@/internal/chart/forced-colors";
+import { SIZE } from "@/internal/chart/path";
+import { share as shareIn } from "@/internal/chart/scale";
+import {
+  type Direction,
+  type UsualBetter,
+  type UsualColors,
+  usualPaint,
+} from "@/internal/chart/usual";
+import { dotted } from "@/internal/chart/usual-marks";
+import { cn } from "@/lib/cn";
+
+import {
+  type Course,
+  directionOf,
+  FIGURE,
+  type FIGURE_TIERS,
+  figuresOf,
+  MANY,
+  OUT,
+  says,
+} from "./rate-reading";
+import { RateRing } from "./rate-ring";
+import type { RateShape } from "./rate-shape";
+
+const pc = (share: number) => `${(share * 100).toFixed(3)}%`;
+const cqw = (share: number) => `${(share * 100).toFixed(3)}cqw`;
+
+/** A height in whole pixels: a hairline stays sharp. */
+const snapped = (share: number) => `round(${pc(share)}, 1px)`;
+
+const box = "absolute inset-0 size-full overflow-visible";
+const view = { viewBox: `0 0 ${SIZE} ${SIZE}`, preserveAspectRatio: "none" } as const;
+
+/** Flat at its ends: a round one would stand out past its stretch, and as a knuckle at each joint. */
+const stroke = {
+  fill: "none",
+  strokeLinejoin: "round",
+  vectorEffect: "non-scaling-stroke",
+} as const;
+
+/** What is clear is heavier too: on Indigo its colour is hardly another one than the quiet line's. */
+const [QUIET, CLEAR] = [1.75, 2.75];
+
+/** The class that lets a figure in from each of `FIGURE_TIERS` on. */
+const TIERS = {
+  0: "",
+  288: "hidden @min-[288px]:block",
+  448: "hidden @min-[448px]:block",
+  640: "hidden @min-[640px]:block",
+  832: "hidden @min-[832px]:block",
+} satisfies Record<(typeof FIGURE_TIERS)[number], string>;
+const tierClasses = Object.values(TIERS);
+
+/** A mark at its value: a disc as measured, a ring where it says nothing or nothing final yet. */
+function Mark({
+  x,
+  at,
+  tone,
+  kind = "solid",
+  small = false,
+}: {
+  x: number;
+  at: number;
+  /** A CSS colour. */
+  tone?: string;
+  kind?: "solid" | "open" | "few";
+  small?: boolean;
+}) {
+  return (
+    <span
+      data-slot="rate-chart-mark"
+      data-kind={kind}
+      className={cn(
+        "absolute -translate-x-1/2 translate-y-1/2",
+        kind === "solid" && cn("rounded-full", small ? "size-1.5" : "size-2", forcedBox.text),
+      )}
+      style={{
+        left: pc(x),
+        bottom: pc(at),
+        ...(kind === "solid" && { backgroundColor: tone }),
+      }}
+    >
+      {kind !== "solid" && (
+        <RateRing
+          tone={tone}
+          dashed={kind === "open"}
+          className="fill-(--surface-below) forced-colors:fill-[Canvas]"
+        />
+      )}
+    </span>
+  );
+}
+
+type Placed = {
+  course: Course;
+  shape: RateShape;
+  /** The room over and under the drawing, for the figures, in px. */
+  inset: { top: number; bottom: number };
+  better: UsualBetter;
+  colors: UsualColors;
+  /** Whether the course draws itself in where the chart first shows. */
+  drawIn: boolean;
+};
+
+/**
+ * What the course is held against: what chance allows around the usual, as one soft ground without
+ * an outline, and the usual itself, a quiet line. Both stand from the first moment on. What lies
+ * between the ground and a course that left it is drawn in with it, and stands here so that the
+ * hairline at the pointer runs over all of it and under the line.
+ */
+export const RateGround = memo(function RateGround({
+  course: { stretches, usual, domain },
+  shape: { grounds, clear },
+  inset,
+  better,
+  colors,
+  drawIn,
+}: Placed) {
+  if (usual === null) return null;
+  return (
+    <div aria-hidden className="absolute inset-0">
+      <div className="absolute inset-x-0" style={inset}>
+        <svg {...view} className={box}>
+          {grounds.map((d) => (
+            <path
+              key={d}
+              data-slot="rate-chart-chance"
+              d={d}
+              className={cn("fill-chance", forcedBetween.quiet)}
+            />
+          ))}
+        </svg>
+        <div
+          data-slot="rate-chart-usual"
+          className={cn("absolute inset-x-0 h-px translate-y-1/2 bg-line", forcedRule)}
+          style={{ bottom: snapped(shareIn(usual, domain)) }}
+        />
+      </div>
+      {/* Among many they are splinters, and the dots tell it. */}
+      {stretches.length <= MANY && (
+        <div className={cn("absolute inset-0", drawIn && "chart-draw")}>
+          <div className="absolute inset-x-0" style={inset}>
+            <svg {...view} className={box}>
+              {clear.map(({ area, direction, start }) => (
+                <path
+                  key={`${direction}${start}`}
+                  d={area}
+                  className={forcedBetween.text}
+                  style={{ fill: usualPaint(direction, better, colors).fill }}
+                />
+              ))}
+            </svg>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+
+export type RateMarksProps = Placed & {
+  /** How high the drawing is, in px: from the lowest to the highest share. */
+  height: number;
+  /** How a share is written. */
+  write: (share: number) => string;
+  /** The figures are hidden: glyphs with this unit stand in their place. */
+  masked: MaskUnit | undefined;
+  /**
+   * The stretches whose figures make room for what is said over them: all while one is read, those of
+   * an open list while it stands there.
+   */
+  hushed: "all" | readonly number[];
+};
+
+/**
+ * The course as one line over the ground of chance (`RateGround`), in colour where it leaves it,
+ * with the shares of the clearest stretches at their marks.
+ */
+export const RateMarks = memo(function RateMarks({
+  course: { stretches, usual, domain },
+  shape: { lines, clear, quiet },
+  height,
+  inset,
+  better,
+  colors,
+  write,
+  masked,
+  hushed,
+  drawIn,
+}: RateMarksProps) {
+  const id = `rate${useId().replace(/[^\w-]/g, "")}`;
+  if (usual === null) return null;
+  const many = stretches.length > MANY;
+  const up = (share: number) => shareIn(share, domain);
+  const paint = (direction: Direction) => usualPaint(direction, better, colors);
+
+  return (
+    // As high as the plot: the figures over the highest mark are drawn in with it.
+    <div aria-hidden className={cn("absolute inset-0", drawIn && "chart-draw")}>
+      <div className="absolute inset-x-0" style={inset}>
+        <svg {...view} className={box}>
+          {quiet && (
+            <defs>
+              <clipPath id={`${id}-quiet`}>
+                {quiet.map(([from, to]) => (
+                  <rect
+                    key={from}
+                    x={from * SIZE}
+                    y={-SIZE}
+                    width={Math.max(0, to - from) * SIZE}
+                    height={3 * SIZE}
+                  />
+                ))}
+              </clipPath>
+            </defs>
+          )}
+          <g className={cn("stroke-fg-muted", forcedStroke.text)} strokeWidth={QUIET}>
+            {lines.map(({ quiet: line, quietOpen }, index) => (
+              <g key={index}>
+                {/* Whole, under the coloured parts: cut to them it would thin out where it is steep. */}
+                <path {...stroke} d={line} />
+                <g clipPath={quiet && `url(#${id}-quiet)`}>
+                  {/* Safari clips to the box of what is drawn as well, which would cut the dots of a
+                      level line in half: unseen, this one is higher than any. */}
+                  {quiet && <path d={`M0,${-SIZE}V${2 * SIZE}`} stroke="transparent" />}
+                  <path
+                    {...stroke}
+                    d={quietOpen}
+                    strokeLinecap="round"
+                    strokeDasharray={dotted(QUIET)}
+                  />
+                </g>
+              </g>
+            ))}
+          </g>
+          {clear.map(({ line, open, direction, start }) => (
+            <g
+              key={`${direction}${start}`}
+              data-slot="rate-chart-clear"
+              className={forcedStroke.text}
+              style={{ stroke: paint(direction).ink }}
+              strokeWidth={CLEAR}
+            >
+              <path {...stroke} d={line} />
+              <path {...stroke} d={open} strokeLinecap="round" strokeDasharray={dotted(CLEAR)} />
+            </g>
+          ))}
+        </svg>
+        {stretches.map((one) => {
+          if (one.verdict === "few")
+            return <Mark key={one.index} x={one.x} at={up(usual)} kind="few" />;
+          const direction = directionOf(one);
+          if (!says(one) || (!direction && !one.open)) return null;
+          return (
+            <Mark
+              key={one.index}
+              x={one.x}
+              at={up(one.share!)}
+              kind={one.open ? "open" : "solid"}
+              small={many}
+              tone={direction ? paint(direction).ink : undefined}
+            />
+          );
+        })}
+        {figuresOf(stretches, up, height).map(({ one, side, tier, free: [before, after] }) => (
+          <span
+            key={one.index}
+            data-slot="rate-chart-figure"
+            className={cn(
+              "absolute left-0 text-xs leading-none font-medium whitespace-nowrap text-fg tabular-nums",
+              tierClasses[tier],
+              // The readout lies over them, and its hairline would run through one.
+              "transition-opacity",
+              hushed === "all" || hushed.includes(one.index)
+                ? "opacity-0 spring-snap"
+                : "spring-leave",
+            )}
+            style={{
+              // Centred on its mark, aside where only one side of it is free (`asideOf`), and inside
+              // the plot at either edge.
+              translate: `clamp(0px, calc(${cqw(one.x)} - 50% + clamp(${FIGURE / 2}px - ${cqw(before)}, 0px, ${cqw(after)} - ${FIGURE / 2}px)), calc(100cqw - 100%)) 0`,
+              [side === "above" ? "bottom" : "top"]:
+                `calc(${pc(side === "above" ? up(one.share!) : 1 - up(one.share!))} + ${OUT}px)`,
+            }}
+          >
+            {masked ? <MaskedValue unit={masked} /> : write(one.share!)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+});

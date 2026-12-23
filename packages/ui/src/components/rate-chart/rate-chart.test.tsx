@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { MaskProvider } from "@/components/masked/mask-context";
+import { LocaleProvider } from "@/locale/locale";
+
+import { RateChart, type RateChartProps } from "./rate-chart";
+import { events, holes, months, shop, sparse } from "./story-data";
+
+const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
+  renderToStaticMarkup(
+    wrap(<RateChart label="Bestellquote" data={shop} of="Besuchen" {...props} />),
+  );
+
+/** The text of some markup, its narrow spaces as plain ones. */
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;|[\u00a0\u202f]/g, " ")
+    .trim();
+const answer = (html: string) =>
+  [
+    ...(/data-slot="rate-chart-answer"[^>]*>(.*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(
+      /<li.*?<\/li>/g,
+    ),
+  ].map(([item]) => plain(item));
+const rows = (html: string) =>
+  [...html.matchAll(/<tr>.*?<\/tr>/g)].map(([row]) =>
+    [...row.matchAll(/<(td|th)[^>]*>(.*?)<\/\1>/g)].map(([, , cell]) => plain(cell!)),
+  );
+const count = (html: string, slot: string) =>
+  html.split(`data-slot="rate-chart-${slot}"`).length - 1;
+
+describe("the answer over a rate", () => {
+  it("counts what stands out, and names what it is held against", () => {
+    expect(answer(draw())).toEqual([
+      "2 klar höher",
+      "2 klar niedriger",
+      "8 im Rahmen des Zufalls",
+      "7,8 % üblich",
+    ]);
+  });
+
+  it("names only what is drawn", () => {
+    expect(answer(draw({ data: holes, incomplete: true }))).toEqual([
+      "1 klar höher",
+      "3 klar niedriger",
+      "4 im Rahmen des Zufalls",
+      "7,5 % üblich",
+      "1 läuft noch",
+      "1 zu wenige gezählt",
+      "2 nicht bekannt",
+    ]);
+    expect(answer(draw({ data: sparse, incomplete: true }))).toEqual([
+      "6,0 % üblich",
+      "6 zu wenige gezählt",
+    ]);
+  });
+
+  it("gives a stretch still being counted no verdict, but the colour it is drawn in", () => {
+    const html = draw({ data: shop.slice(0, 4), usual: 0.078, incomplete: true });
+    expect(answer(html)).toEqual([
+      "1 klar höher",
+      "2 im Rahmen des Zufalls",
+      "7,8 % üblich",
+      "1 läuft noch",
+    ]);
+    expect(html).toMatch(/stroke-dasharray="5\.8 4\.2"[^>]*style="stroke:var\(--lf-success\)"/);
+  });
+
+  it("is said in the provider's language, or in the caller's words", () => {
+    const english = draw({}, (node) => <LocaleProvider locale="en">{node}</LocaleProvider>);
+    expect(answer(english)[0]).toBe("2 clearly higher");
+    expect(answer(english)[3]).toBe("7.8% usual");
+    expect(answer(draw({ words: { usual: "im Vorjahr" }, usual: 0.09 }))[2]).toBe(
+      "9,0 % im Vorjahr",
+    );
+  });
+});
+
+describe("the table behind a rate", () => {
+  it("says of every stretch its share, what it means and what it was counted on", () => {
+    const [head, first, , , fourth] = rows(draw({ markers: events }));
+    expect(head).toEqual(["Zeitraum", "Anteil", "Gegenüber üblich", "Gezählt", "Ereignisse"]);
+    expect(first!.slice(0, 4)).toEqual([
+      "19. Jan. – 15. Feb. 2026",
+      "8,1 %",
+      "im Rahmen des Zufalls",
+      "52 von 640 Besuchen",
+    ]);
+    expect(first![4]).toContain("Presse: Interview im Lokalradio");
+    expect(fourth!.slice(1, 4)).toEqual(["10,6 %", "klar höher", "96 von 905 Besuchen"]);
+  });
+
+  it("keeps nought, not known, too few and still being counted apart", () => {
+    const table = rows(draw({ data: holes, incomplete: true }));
+    expect(table[2]!.slice(1)).toEqual(["–", "nicht bekannt", "–"]);
+    expect(table[5]!.slice(1)).toEqual(["22,2 %", "zu wenige gezählt", "2 von 9 Besuchen"]);
+    expect(table[8]!.slice(1)).toEqual(["0 %", "klar niedriger", "0 von 164 Besuchen"]);
+    expect(table[12]![0]).toBe("23. Nov. – 20. Dez. 2026, läuft noch");
+  });
+
+  it("names whole months by their name", () => {
+    expect(rows(draw({ data: months }))[1]![0]).toBe("April 2026");
+  });
+});
+
+describe("a masked rate", () => {
+  it("writes no share and no count, and keeps the picture", () => {
+    for (const html of [
+      draw({ masked: true, markers: events }),
+      draw({ markers: events }, (node) => <MaskProvider masked>{node}</MaskProvider>),
+    ]) {
+      expect(plain(html)).not.toMatch(/\d,\d %/);
+      expect(plain(html)).not.toMatch(/\d von \d/);
+      expect(answer(html).slice(0, 3)).toEqual(answer(draw()).slice(0, 3));
+      expect(rows(html)[1]!.slice(1, 4)).toEqual([
+        "Ausgeblendet",
+        "im Rahmen des Zufalls",
+        "Ausgeblendet",
+      ]);
+      expect(count(html, "mark")).toBe(count(draw(), "mark"));
+    }
+  });
+});
+
+describe("a rate with little to say", () => {
+  it("writes the one share there is, with nothing to hold it against", () => {
+    const html = draw({ data: shop.slice(0, 1) });
+    expect(plain(html)).toBe("8,1 %Noch nichts zum Vergleichen");
+    expect(html).not.toContain("<table");
+    // Named, there is something.
+    expect(answer(draw({ data: shop.slice(0, 1), usual: 0.05 }))).toEqual([
+      "1 klar höher",
+      "5,0 % üblich",
+    ]);
+  });
+
+  it("says so where nothing was counted", () => {
+    const words = "Für diesen Zeitraum gibt es noch keine Werte.";
+    expect(plain(draw({ data: [] }))).toBe(words);
+    expect(plain(draw({ data: holes.slice(1, 3) }))).toBe(words);
+    expect(plain(draw({ data: [], empty: "Noch keine Bestellung" }))).toBe("Noch keine Bestellung");
+  });
+});
+
+describe("how a rate is drawn", () => {
+  it("breaks the ground and the line where nobody knows, and marks too few on the usual", () => {
+    const html = draw({ data: holes });
+    expect(count(html, "chance")).toBe(3);
+    expect(html.split('data-kind="few"')).toHaveLength(2);
+    expect(html.split('data-kind="open"')).toHaveLength(1);
+    expect(draw({ data: holes, incomplete: true }).split('data-kind="open"')).toHaveLength(2);
+  });
+
+  it("changes places of the two colours where less is better, and of the green for Indigo", () => {
+    const first = (html: string) => /background-color:(var\([^)]+\))/.exec(html)?.[1];
+    expect(first(draw())).toBe("var(--lf-success)");
+    expect(first(draw({ better: "less" }))).toBe("var(--lf-danger)");
+    expect(first(draw({ better: "neither" }))).toBe("var(--lf-text)");
+    expect(first(draw({ colors: "accent" }))).toBe("var(--lf-accent)");
+    expect(first(draw({ colors: "accent", better: "less" }))).toBe("var(--lf-danger)");
+  });
+
+  it("needs more to stand out the surer it has to be", () => {
+    expect(answer(draw({ confidence: 0.99 }))[0]).toBe("1 klar höher");
+    expect(answer(draw({ confidence: 0.9 }))[1]).toBe("3 klar niedriger");
+  });
+
+  it("writes a share in the caller's format", () => {
+    const html = draw({ format: { style: "percent", maximumFractionDigits: 0 } });
+    expect(answer(html).at(-1)).toBe("8 % üblich");
+  });
+});

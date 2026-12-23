@@ -11,6 +11,7 @@ import {
   heatStepColor,
   heatStepOf,
   OfHundred,
+  RateChart,
   Sankey,
   SegmentedBar,
   Sparkline,
@@ -242,6 +243,17 @@ export function Charts({ ground }: { ground: string }) {
         data={[
           { name: "Beratung", from: 95, to: 105 },
           { name: "Wartung", from: 75, to: 75 },
+        ]}
+      />
+      <RateChart
+        label={`Bestellquote (${ground})`}
+        of="Besuchen"
+        height={180}
+        data={[
+          { from: "2026-08-01", part: 41, whole: 610 },
+          { from: "2026-09-01", part: 52, whole: 730 },
+          { from: "2026-10-01", part: 118, whole: 980 },
+          { from: "2026-11-01", part: 38, whole: 560 },
         ]}
       />
       <Sankey

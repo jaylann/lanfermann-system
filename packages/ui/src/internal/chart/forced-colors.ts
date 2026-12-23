@@ -137,6 +137,13 @@ export const forcedSpan = ({
     !endsAfter && "forced-colors:border-r",
   );
 
+/**
+ * The swatch of what chance allows (`bg-chance`) in a legend, as soft as the ground it stands for
+ * (`forcedBetween.quiet`). The browser would paint a mixed background in the system's Canvas.
+ */
+export const forcedChance =
+  "forced-colors:forced-color-adjust-none forced-colors:bg-[color-mix(in_srgb,GrayText_20%,Canvas)]";
+
 /** A line of the value axis, a target, the line that joins two marks: the system's grey. */
 export const forcedRule = "forced-colors:bg-[GrayText]";
 
