@@ -100,7 +100,11 @@ export function RateMark({
         <RateRing
           tone={tone}
           dashed={kind === "open"}
-          className={cn("fill-(--surface-below) forced-colors:fill-[Canvas]", read && "size-3.5")}
+          className={cn(
+            "fill-(--surface-below) forced-colors:fill-[Canvas]",
+            // Clear of the dots that run into it, as the disc of a measured one is.
+            read && "size-3.5 rounded-full bg-(--surface-below) ring-2 ring-(--surface-below)",
+          )}
         />
       )}
     </span>
