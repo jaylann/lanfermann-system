@@ -207,7 +207,7 @@ export const hardest: Entry[] = [
   },
   {
     key: "long",
-    title: "Donaudampfschifffahrtsgesellschaftskapitänsausstellung",
+    title: "Donaudampfschifffahrts\u00ADgesellschafts\u00ADkapitäns\u00ADausstellung",
     days: "2. bis 5. Februar",
     values: flat(60).map((_, day) => (day > 7 && day < 12 ? 900 : 60 + (day % 4) * 3)),
     usual: flat(60),

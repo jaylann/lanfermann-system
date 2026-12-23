@@ -74,7 +74,7 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
             href="#"
             variant="row"
             className={cn(
-              "self-start leading-6 text-pretty wrap-anywhere hyphens-auto",
+              "self-start leading-6 text-pretty wrap-anywhere",
               entry.title === null && "text-fg-muted",
             )}
           >
@@ -109,8 +109,7 @@ function StoodOutRow({ entry, colors }: { entry: Entry; colors: UsualColors }) {
 
 function StoodOut({ rows, colors = "status" }: { rows: readonly Entry[]; colors?: UsualColors }) {
   return (
-    // `lang`: a long title is hyphenated in its own language.
-    <Card lang="de" className="w-[42rem] max-w-full">
+    <Card className="w-[42rem] max-w-full">
       <CardBar>
         <Heading level={3} size="label" id="stood-out">
           Was auf der Website herausstach
