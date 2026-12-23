@@ -240,10 +240,10 @@ export function useCalendarRun({
       // The calendar asked for this step, and no hand has moved the box: wherever the scroll
       // was left (a browser ends it where the box is laid out anew), it belongs there. On a busy
       // page it may not be left but still to come, and then it adds its way to the place set
-      // here: the box is let go only once it is found at rest where it belongs (#578).
+      // here: the box is let go only once it has long been quiet where it belongs (#578).
+      if (!lost) return askIn(GUIDE_MS - REST_MS, true);
       const home = latest.current.beyond * step;
       if (step > 0 && Math.abs(read(node) - home) > 1) {
-        if (!lost) return askIn(GUIDE_MS - REST_MS, true);
         settle(node, home);
         if (Math.abs(at.current - home) <= 1) return;
         window.clearTimeout(timer.current);
@@ -335,7 +335,8 @@ export function useCalendarRun({
       if (frame === 0) frame = requestAnimationFrame(track);
       askIn(REST_MS);
     };
-    // A hand on the box takes it over from a scroll the calendar started.
+    // A hand on the box takes it over from a scroll the calendar started, a finger that lay on
+    // it before as soon as it moves.
     const onHand = () => {
       guided.current = false;
     };
@@ -343,10 +344,12 @@ export function useCalendarRun({
     node.addEventListener("scroll", onScroll, { passive: true });
     node.addEventListener("wheel", onHand, { passive: true });
     node.addEventListener("touchstart", onHand, { passive: true });
+    node.addEventListener("touchmove", onHand, { passive: true });
     return () => {
       node.removeEventListener("scroll", onScroll);
       node.removeEventListener("wheel", onHand);
       node.removeEventListener("touchstart", onHand);
+      node.removeEventListener("touchmove", onHand);
       cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
     };
