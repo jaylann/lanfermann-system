@@ -46,7 +46,7 @@ const stroke = {
 } as const;
 
 /** What is clear is heavier too: on Indigo its colour is hardly another one than the quiet line's. */
-const [QUIET, CLEAR] = [1.75, 2.75];
+const [QUIET, CLEAR] = [1.5, 2.25];
 
 /** The class that lets a figure in from each of `FIGURE_TIERS` on. */
 const TIERS = {
@@ -59,12 +59,13 @@ const TIERS = {
 const tierClasses = Object.values(TIERS);
 
 /** A mark at its value: a disc as measured, a ring where it says nothing or nothing final yet. */
-function Mark({
+export function RateMark({
   x,
   at,
   tone,
   kind = "solid",
   small = false,
+  read = false,
 }: {
   x: number;
   at: number;
@@ -72,6 +73,8 @@ function Mark({
   tone?: string;
   kind?: "solid" | "open" | "few";
   small?: boolean;
+  /** The pointer or the keys are on it: a ring is a little larger then, as a disc is. */
+  read?: boolean;
 }) {
   return (
     <span
@@ -91,7 +94,7 @@ function Mark({
         <RateRing
           tone={tone}
           dashed={kind === "open"}
-          className="fill-(--surface-below) forced-colors:fill-[Canvas]"
+          className={cn("fill-(--surface-below) forced-colors:fill-[Canvas]", read && "size-3.5")}
         />
       )}
     </span>
@@ -128,9 +131,9 @@ export const RateGround = memo(function RateGround({
     <div aria-hidden className="absolute inset-0">
       <div className="absolute inset-x-0" style={inset}>
         <svg {...view} className={box}>
-          {grounds.map((d) => (
+          {grounds.map((d, index) => (
             <path
-              key={d}
+              key={index}
               data-slot="rate-chart-chance"
               d={d}
               className={cn("fill-chance", forcedBetween.quiet)}
@@ -148,9 +151,9 @@ export const RateGround = memo(function RateGround({
         <div className={cn("absolute inset-0", drawIn && "chart-draw")}>
           <div className="absolute inset-x-0" style={inset}>
             <svg {...view} className={box}>
-              {clear.map(({ area, direction, start }) => (
+              {clear.map(({ area, direction }, index) => (
                 <path
-                  key={`${direction}${start}`}
+                  key={index}
                   d={area}
                   className={forcedBetween.text}
                   style={{ fill: usualPaint(direction, better, colors).fill }}
@@ -204,13 +207,14 @@ export const RateMarks = memo(function RateMarks({
     // As high as the plot: the figures over the highest mark are drawn in with it.
     <div aria-hidden className={cn("absolute inset-0", drawIn && "chart-draw")}>
       <div className="absolute inset-x-0" style={inset}>
-        <svg {...view} className={box}>
+        {/* Cut at both ends of the plot: the round dots of what still runs would stand out past it. */}
+        <svg {...view} className={cn(box, "[clip-path:inset(-100px_0)]")}>
           {quiet && (
             <defs>
               <clipPath id={`${id}-quiet`}>
-                {quiet.map(([from, to]) => (
+                {quiet.map(([from, to], index) => (
                   <rect
-                    key={from}
+                    key={index}
                     x={from * SIZE}
                     y={-SIZE}
                     width={Math.max(0, to - from) * SIZE}
@@ -239,9 +243,9 @@ export const RateMarks = memo(function RateMarks({
               </g>
             ))}
           </g>
-          {clear.map(({ line, open, direction, start }) => (
+          {clear.map(({ line, open, direction }, index) => (
             <g
-              key={`${direction}${start}`}
+              key={index}
               data-slot="rate-chart-clear"
               className={forcedStroke.text}
               style={{ stroke: paint(direction).ink }}
@@ -254,11 +258,11 @@ export const RateMarks = memo(function RateMarks({
         </svg>
         {stretches.map((one) => {
           if (one.verdict === "few")
-            return <Mark key={one.index} x={one.x} at={up(usual)} kind="few" />;
+            return <RateMark key={one.index} x={one.x} at={up(usual)} kind="few" />;
           const direction = directionOf(one);
           if (!says(one) || (!direction && !one.open)) return null;
           return (
-            <Mark
+            <RateMark
               key={one.index}
               x={one.x}
               at={up(one.share!)}

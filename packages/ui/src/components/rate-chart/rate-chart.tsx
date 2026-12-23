@@ -53,6 +53,7 @@ import {
   tickLabel,
   type TimeInterval,
   timeTicks,
+  unitStart,
 } from "@/internal/chart/time";
 import { useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
@@ -63,7 +64,7 @@ import { dateFormatter, formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 import { RateAnswer, type RateAnswerWords } from "./rate-answer";
-import { RateGround, RateMarks } from "./rate-marks";
+import { RateGround, RateMark, RateMarks } from "./rate-marks";
 import {
   type Course,
   courseOf,
@@ -104,7 +105,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * The stretches of time, oldest first (they are sorted if not), each with what was counted in it:
    * the two counts, never the rate alone, since how far chance swings it depends on how many it was
    * counted on. A stretch nobody counted stays in the list with `null`, or is left out: either way
-   * the line breaks there.
+   * the line breaks there. Days missing between two that are less than half a stretch are no hole.
    */
   data: readonly RateStretch[];
   /** What the chart shows, in a few words: its accessible name and the caption of its table. */
@@ -116,13 +117,15 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   of: string;
   /**
    * The usual share, 0 to 1, that every stretch is held against: the year before, a promised rate.
-   * Without it, the share all stretches make together.
+   * Without it, or where it is no share, the share all stretches make together.
    */
   usual?: number;
   /**
    * How sure it has to be before a stretch counts as clearly different: how many of a hundred
    * stretches that are as usual lie in their room. With 0.95 about one in twenty stands out by
-   * chance all the same; take 0.99 for a long course (a year of weeks), where that is several.
+   * chance all the same; take 0.99 for a long course (a year of weeks), where that is several. On
+   * few counts it is about right only: where a usual stretch has four to ten of them, up to one in
+   * ten may stand out with 0.95.
    */
   confidence?: Confidence;
   /** Which side is good news: `less` for cancellations or errors, `neither` where it is only different. */
@@ -300,7 +303,10 @@ export function RateChart({
   const marked = places.flags.length + places.spans.length > 0;
   const look = places.flags.length > 0 ? (marksLook(markers, marks) ?? "chips") : undefined;
   const strip = useMemo(
-    () => (look ? planStrip(places, { times: course.times, xs, clock }, look, tag) : undefined),
+    () =>
+      look
+        ? planStrip(places, { times: course.times, xs, clock, before: 0 }, look, tag)
+        : undefined,
     [look, places, course, xs, clock, tag],
   );
 
@@ -410,7 +416,8 @@ export function RateChart({
     if (how.keyboard) setSaid(sentence(stretches[index]!));
   };
   const leave = () => {
-    if (activeIndex !== null) onActiveChange?.(null);
+    // Also where the stretch it was on is gone with the data.
+    if (scrub?.shown) onActiveChange?.(null);
     setScrub((old) => (old?.shown ? { ...old, shown: false, touch: false } : old));
   };
   // The stretches of an open list stay lit, wherever the pointer and the focus go, until it closes.
@@ -658,6 +665,17 @@ export function RateChart({
                     data-shown={active.shown || undefined}
                     className={cn(lane, pointerFade)}
                   >
+                    {(one.open || one.verdict === "few") && (
+                      // Its own ring, a little larger, where a measured one has the dot.
+                      <RateMark
+                        key={one.index}
+                        x={x}
+                        at={up(says(one) ? one.share! : course.usual!)}
+                        kind={one.open ? "open" : "few"}
+                        tone={direction ? usualPaint(direction, better, colors).ink : undefined}
+                        read
+                      />
+                    )}
                     <PointerDot
                       x={x}
                       // One still being counted keeps its ring: a disc says measured.
@@ -681,7 +699,10 @@ export function RateChart({
               {strip && <MarkStripRoom strip={strip} />}
               <RateDates
                 course={course}
-                marked={places.flags.map(({ index }) => index)}
+                first={[
+                  ...places.flags.map(({ index }) => index),
+                  ...stretches.flatMap(({ index, open }) => (open ? [index] : [])),
+                ]}
                 tag={tag}
               />
             </div>
@@ -756,34 +777,39 @@ export function RateChart({
 /** When: the first day of each stretch under its mark, or a time axis where there are many. */
 function RateDates({
   course: { stretches, start, end, clock },
-  marked,
+  first,
   tag,
 }: {
   course: Course;
-  /** The stretches something happened in. */
-  marked: readonly number[];
+  /** The stretches whose days are written before any other: something happened there, or still runs. */
+  first: readonly number[];
   tag: string;
 }) {
   const { interval, zone } = clock;
   const yearOf = (time: number) =>
     dateFormatter(tag, { year: "numeric", timeZone: zone }).format(time);
-  const levels = dateLevels(stretches.length, marked);
+  const levels = dateLevels(stretches.length, first);
   const labels =
     stretches.length > NAMED
       ? timeTicks(start, end, { interval, zone }).map((tick) => ({
           key: tick.time,
           x: (tick.time - start) / (end - start),
           level: tick.level,
+          smallest: true,
           text: tickLabel(tick, tag, zone),
         }))
       : stretches.map(({ index, start: time, x }) => {
           const before = stretches[index - 1];
           const turn = before !== undefined && yearOf(before.start) !== yearOf(time);
-          const unit = interval === "week" ? "day" : interval;
+          // One that begins within its month begins on a day.
+          const whole = interval !== "week" && time === unitStart(time, interval, zone);
+          const unit = whole ? interval : "day";
           return {
-            key: time,
+            key: index,
             x,
-            level: levels[index],
+            // `chart-ticks` has two widths, and the smallest phones are one more.
+            level: Math.max(0, levels[index]! - 1),
+            smallest: levels[index] === 0,
             text:
               turn && unit === "day"
                 ? // „5. Jan. 26“: a stretch begins on no New Year's Day, so the day stays.
@@ -801,11 +827,14 @@ function RateDates({
       aria-hidden
       className="chart-ticks relative mt-3 h-3 text-xs leading-none text-fg-muted tabular-nums"
     >
-      {labels.map(({ key, x, level, text }) => (
+      {labels.map(({ key, x, level, smallest, text }) => (
         <span
           key={key}
           data-level={level}
-          className="absolute top-0 left-0 whitespace-nowrap"
+          className={cn(
+            "absolute top-0 left-0 whitespace-nowrap",
+            !smallest && "@max-[19rem]:hidden",
+          )}
           style={{
             translate: `clamp(0px, calc(${(x * 100).toFixed(3)}cqw - 50%), calc(100cqw - 100%)) 0`,
           }}

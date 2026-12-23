@@ -55,7 +55,10 @@ export type Read = {
   index: number;
   /** The caller's own object. */
   own: RateStretch;
-  /** Its first moment, and its last day where the caller names one, on the course's clock. */
+  /**
+   * Its first moment on the course's clock, and its last day where its unit does not say it: where
+   * the caller names one, or a month is counted from the 12th on.
+   */
   start: number;
   last: number | null;
   /** Where it is over: the first moment that is no longer in it. */
@@ -131,6 +134,13 @@ function evened(stretches: readonly Read[]): Read[] {
 const counted = (count: number | null | undefined) =>
   typeof count === "number" && Number.isFinite(count) ? count : null;
 
+/** More than the hour a day is shorter or longer by when the clocks change, in ms. */
+const CHANGE = 2 * 3_600_000;
+
+/** Whether a number is a share at all. */
+const isShare = (value: number | undefined): value is number =>
+  value !== undefined && value >= 0 && value <= 1;
+
 export function courseOf(
   data: readonly RateStretch[],
   {
@@ -165,10 +175,18 @@ export function courseOf(
     const start = starts[place]!;
     const { to } = data[index]!;
     const until = to === undefined ? Number.NaN : clock.read(to);
-    const last = until >= start ? until : null;
-    const end = last === null ? endOf(place) : stretchEnd(last, unit, 1, clock.zone);
+    const named = until >= start ? until : null;
+    // A month counted from the 12th on reaches as far into the next one.
+    const into = start - unitStart(start, clock.interval, clock.zone);
+    const over =
+      named !== null
+        ? stretchEnd(named, unit, 1, clock.zone)
+        : into > 0
+          ? unitStart(endOf(place) + into + CHANGE, unit, clock.zone)
+          : endOf(place);
     // Two that overlap meet where the later one begins.
-    return { start, last, end: Math.min(end, starts[place + 1] ?? end) };
+    const end = Math.min(over, starts[place + 1] ?? over);
+    return { start, last: named ?? (into > 0 ? unitStart(end - 1, unit, clock.zone) : null), end };
   });
   const [start, end] = [spans[0]?.start ?? 0, spans.at(-1)?.end ?? 0];
   const across = (time: number) => (end > start ? (time - start) / (end - start) : 0);
@@ -179,7 +197,7 @@ export function courseOf(
   });
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null).length > 1;
-  const usual = given ?? (compared ? usualOf(known) : null);
+  const usual = isShare(given) ? given : compared ? usualOf(known) : null;
   const counting = firstIncomplete(incomplete, times, clock) ?? Infinity;
 
   const read = known.map((one, index): Read => {
@@ -240,25 +258,18 @@ export function placesOf<M extends ChartMarker>(
   markers: readonly M[],
   { stretches, times, clock, start, end }: Course,
 ): MarkerPlaces<M> {
-  const holder = (time: number) =>
-    stretches.find((one, index) => {
-      const next = stretches[index + 1];
-      return time >= one.start && time < one.end && !(next && time >= next.start);
-    })?.start ?? time;
-  /** Read once, as the start of what holds it: `placeMarkers` then counts no units. */
-  const read = (marker: M) => {
-    const at = clock.read(marker.at);
-    if (!(at >= start && at < end) && marker.until === undefined) return [];
-    const until = marker.until === undefined ? undefined : clock.read(marker.until);
-    return [
-      {
-        ...marker,
-        at: holder(at),
-        until: until !== undefined && Number.isFinite(until) ? holder(until) : undefined,
-      },
-    ];
+  /** Each moment as the start of the stretch that holds it: `placeMarkers` then counts no units. */
+  const holder = (time: number) => {
+    if (time < start) return -Number.MAX_VALUE;
+    if (time >= end) return Number.MAX_VALUE;
+    return (
+      stretches.find((one, index) => {
+        const next = stretches[index + 1];
+        return time >= one.start && time < one.end && !(next && time >= next.start);
+      })?.start ?? time
+    );
   };
-  return placeMarkers(markers.flatMap(read), times, { ...clock, read: Number });
+  return placeMarkers(markers, times, { ...clock, read: (value) => holder(clock.read(value)) });
 }
 
 /** Whether a stretch has a share that says something. */
@@ -381,21 +392,24 @@ export function figuresOf(
 }
 
 /**
- * Which first days are written under the plot from which width on: 0 at every width, 1 on a narrow
- * card, 2 where there is room for all. A stretch something happened in comes first, or the day beside
- * it would be read as its chip's; the rest stand at an even step.
+ * Which first days are written under the plot from which width on: 0 at every width, 1 on a phone,
+ * 2 on a narrow card, 3 where there is room for all. The stretches of `first` come first, in their
+ * order: what happened in one, or the day beside it would be read as its chip's. The rest stand at
+ * an even step.
  */
-export function dateLevels(count: number, marked: readonly number[] = []): number[] {
+export function dateLevels(count: number, first: readonly number[] = []): number[] {
   const all = Array.from({ length: count }, (_, index) => index);
-  // At most seven on a narrow card, and four or five of those on a phone.
+  // At most seven on a narrow card, four or five of those on a phone and three on the smallest.
   const medium = Math.ceil(count / 7);
-  const levels = all.map(() => 2);
+  const phone = Math.ceil(count / 4 / medium) * medium;
+  const levels = all.map(() => 3);
   const fill = (level: number, apart: number, step: number) => {
-    for (const index of [...marked, ...all.filter((one) => one % step === 0)])
+    for (const index of [...first, ...all.filter((one) => one % step === 0)])
       if (all.every((other) => levels[other]! > level || Math.abs(other - index) >= apart))
         levels[index] = Math.min(levels[index]!, level);
   };
-  fill(0, Math.ceil(count / 4.5), Math.ceil(count / 4 / medium) * medium);
-  fill(1, medium, medium);
+  fill(0, Math.ceil(count / 3.4), phone);
+  fill(1, Math.ceil(count / 4.5), phone);
+  fill(2, medium, medium);
   return levels;
 }

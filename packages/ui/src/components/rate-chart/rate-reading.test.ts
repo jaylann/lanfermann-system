@@ -37,6 +37,14 @@ describe("a course read from its counts", () => {
     expect(stretches.every(({ verdict }) => verdict === "below")).toBe(true);
   });
 
+  it("takes a usual that is no share for none", () => {
+    const own = read(shop).usual;
+    for (const usual of [Number.NaN, Infinity, -Infinity, -0.1, 1.2])
+      expect(read(shop, { usual }).usual).toBe(own);
+    expect(read(shop, { usual: 0 }).usual).toBe(0);
+    expect(read(shop, { usual: 1 }).usual).toBe(1);
+  });
+
   it("has no usual with one stretch, unless it is named", () => {
     expect(read(shop.slice(0, 1)).usual).toBeNull();
     expect(read([...shop.slice(0, 1), holes[1]!]).usual).toBeNull();
@@ -100,6 +108,37 @@ describe("where stretches stand", () => {
     expect(clock.interval).toBe("month");
     const days = stretches.map(({ start, end }) => (end - start) / 86_400_000);
     expect(days).toEqual([30, 31, 30, 31, 31, 30, 31, 30]);
+  });
+
+  it("lets a month counted from the 12th on end with the 11th, also the last", () => {
+    const { stretches } = read(
+      ["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"].map((from) => ({
+        from,
+        part: 5,
+        whole: 90,
+      })),
+    );
+    expect(stretches.map(({ start, end }) => Math.round((end - start) / 86_400_000))).toEqual([
+      31, 28, 31, 30,
+    ]);
+    expect(stretches.map(({ goesOn }) => goesOn)).toEqual([false, true, true, true]);
+    const days = new Intl.DateTimeFormat("de", { dateStyle: "short", timeZone: zone });
+    expect(stretches.map(({ last }) => days.format(last!))).toEqual([
+      "11.02.26",
+      "11.03.26",
+      "11.04.26",
+      "11.05.26",
+    ]);
+  });
+
+  it("ends a first month that is no whole one where the next begins", () => {
+    const { stretches } = read([
+      { from: "2026-05-12", part: 5, whole: 90 },
+      ...months.filter(({ from }) => String(from) > "2026-05-31"),
+    ]);
+    expect(stretches[0]!.end).toBe(stretches[1]!.start);
+    expect(stretches[0]!.last).not.toBeNull();
+    expect(stretches[1]!.last).toBeNull();
   });
 
   it("sorts them, and counts a day the clocks change as a day", () => {
@@ -191,6 +230,11 @@ describe("what happened", () => {
     expect(flags[0]!.markers[0]!.label).toBe("2026-01-19");
   });
 
+  it("keeps the day it happened, which a stretch of weeks is not", () => {
+    const { flags } = placesOf([at("2026-02-03")], read(shop));
+    expect(flags[0]!.markers[0]!.at).toBe("2026-02-03");
+  });
+
   it("covers every stretch a span reaches", () => {
     const { spans } = placesOf([at("2026-02-20", "2026-04-20")], read(shop));
     expect(spans[0]).toMatchObject({ from: 1, to: 3, startsBefore: false, endsAfter: false });
@@ -274,15 +318,16 @@ describe("the first days under a rate", () => {
 
   it("stand at an even step where nothing happened", () => {
     expect(at(dateLevels(12), 0)).toEqual([0, 4, 8]);
-    expect(at(dateLevels(12), 1)).toEqual([0, 2, 4, 6, 8, 10]);
-    expect(at(dateLevels(12), 2)).toHaveLength(12);
+    expect(at(dateLevels(12), 2)).toEqual([0, 2, 4, 6, 8, 10]);
+    expect(at(dateLevels(12), 3)).toHaveLength(12);
     expect(dateLevels(3)).toEqual([0, 0, 0]);
     expect(dateLevels(0)).toEqual([]);
   });
 
   it("name the stretches something happened in first, and never stand closer for it", () => {
     const levels = dateLevels(12, [0, 1, 2, 5, 8, 11]);
-    expect(at(levels, 0)).toEqual([0, 5, 8, 11]);
-    expect(at(levels, 1)).toEqual([0, 2, 5, 8, 11]);
+    expect(at(levels, 0)).toEqual([0, 5, 11]);
+    expect(at(levels, 1)).toEqual([0, 5, 8, 11]);
+    expect(at(levels, 2)).toEqual([0, 2, 5, 8, 11]);
   });
 });
