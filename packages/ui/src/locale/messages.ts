@@ -120,8 +120,17 @@ const german = {
     rateFirst: "vom ersten Schritt",
     /** Said for the dash of a funnel's step that is also entered from elsewhere (`rate: false`). */
     rateNone: "kein Anteil vom Schritt davor",
+    /** What a rate is of where a step without a count stands between: „73 % von „Ausgesucht““. */
+    rateOf: (step: string) => `von „${step}“`,
     /** Said for the dash of a funnel's step whose rate is not known (`rate: null`). */
     rateUnknown: "Anteil nicht bekannt",
+    /** In the place of a count of a `FunnelRiver` that nobody knows (`value: null`). */
+    countUnknown: "nicht bekannt",
+    /** After the share that is a step's width in a `FunnelRiver`: „23 % des Üblichen“. */
+    usual: "des Üblichen",
+    /** Under a `FunnelRiver` whose widths are such shares: all of them, or some beside counts. */
+    widthApart: "Die Breite zeigt den Anteil am Üblichen, nicht die Anzahl.",
+    widthsApart: "Steht ein Anteil am Üblichen dabei, zeigt die Breite ihn und nicht die Anzahl.",
     /** The words of a funnel's marked step, shown and said. */
     marked: "Schwächster Schritt",
     /** Before the name of a door into a funnel (`FunnelDoors`), for assistive tech. */
@@ -969,7 +978,12 @@ export const en: Messages = {
     ratePrevious: "of the previous step",
     rateFirst: "of the first step",
     rateNone: "not a share of the previous step",
+    rateOf: (step) => `of “${step}”`,
     rateUnknown: "share not known",
+    countUnknown: "not known",
+    usual: "of the usual",
+    widthApart: "The width shows the share of the usual, not the count.",
+    widthsApart: "Where a share of the usual is given, the width shows that share, not the count.",
     marked: "Weakest step",
     door: "Entry",
     joined: "Combined",

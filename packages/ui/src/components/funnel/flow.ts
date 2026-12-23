@@ -1,4 +1,4 @@
-import { shareOptions } from "@/internal/chart/format";
+import { neverAsZero, numberFormatter } from "@/lib/format";
 
 /**
  * The arithmetic of a funnel's flow, apart from its markup: what each bar measures, the faint
@@ -65,6 +65,7 @@ export function flowRows(steps: readonly FlowStepInput[], rate: "previous" | "fi
   // The count a full bar stands for, and how far the step before reaches on it.
   let base = 0;
   let reached = 0;
+  const shares = keptShares(steps, rate);
   const capped = (share: number) => Math.min(1, share);
   return steps.map((step, index): FlowRow => {
     const value = amountOf(step.value);
@@ -89,11 +90,53 @@ export function flowRows(steps: readonly FlowStepInput[], rate: "previous" | "fi
     return {
       fraction: capped(reached),
       before: capped(before),
-      kept: against > 0 ? value / against : null,
+      kept: shares[index]!,
       opens: false,
     };
   });
 }
+
+/** What a step needs for its share: its count may be unknown (`null`), or it counts nobody (`false`). */
+export type FlowShareInput = { value: number | null | false; rate?: FlowRate };
+
+/** A step's share, and the step it is a share of: null where there is none. */
+export type FlowShare = { share: number | null; of: number | null };
+
+/**
+ * The share each step keeps of the one before it, or of its stretch's first (`flowRows`). Of a count
+ * nobody knows there is no share, and of the step before it none either. A step that counts nobody
+ * parts the flow: the one after it starts a new count, unless it brings a rate.
+ */
+export function flowShares(
+  steps: readonly FlowShareInput[],
+  rate: "previous" | "first",
+): FlowShare[] {
+  /** What the shares are of: the step before, or the first of its stretch, and what it counts. */
+  let base: { of: number; count: number | null } | null = null;
+  /** Whether the next step starts a new count, unless it brings a rate. */
+  let isParted = false;
+  return steps.map(({ value, rate: given }, index) => {
+    const handed = given === undefined ? undefined : shareOf(given);
+    const against = base;
+    const of = against?.of ?? null;
+    if (value === false) {
+      isParted = true;
+      return { share: index === 0 ? null : (handed ?? null), of };
+    }
+    const count = value === null ? null : amountOf(value);
+    const opens = index === 0 || handed === null || (isParted && handed === undefined);
+    isParted = false;
+    if (opens || rate === "previous") base = { of: index, count };
+    if (opens) return { share: null, of: null };
+    if (handed !== undefined) return { share: handed, of };
+    const whole = against?.count ?? 0;
+    return { share: count !== null && whole > 0 ? count / whole : null, of };
+  });
+}
+
+/** The shares alone. */
+export const keptShares = (steps: readonly FlowShareInput[], rate: "previous" | "first") =>
+  flowShares(steps, rate).map(({ share }) => share);
 
 /** A rate handed in as a share: null where there is none, or no number is given. */
 function shareOf(rate: FlowRate): number | null {
@@ -126,9 +169,14 @@ export function joinCuts(parts: readonly number[], joined: number): number[] {
 }
 
 /**
- * How a rate is written: whole percent („38 %“), and with one decimal under ten percent
- * („3,7 %“), where a step that keeps few would otherwise read „4 %“ or „0 %“.
+ * How a rate is written: whole percent („38 %“), one decimal under ten percent („3,7 %“) and two
+ * under one („0,08 %“), where a step that keeps few would otherwise read „4 %“ or „0,1 %“.
  */
 export function rateOptions(kept: number): Intl.NumberFormatOptions {
-  return kept < 0.1 ? { style: "percent", maximumFractionDigits: 1 } : shareOptions;
+  return { style: "percent", maximumFractionDigits: kept < 0.01 ? 2 : kept < 0.1 ? 1 : 0 };
+}
+
+/** A rate as it is written in `locale`: one that would round to nothing is „< 0,01 %“, not „0 %“. */
+export function rateText(kept: number, locale: string): string {
+  return neverAsZero(kept, numberFormatter(locale, rateOptions(kept)));
 }

@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
-import { Card, CardBar } from "@/components/card/card";
-import { Heading } from "@/components/heading/heading";
 
 import type { FunnelDoor } from "./funnel-doors";
 import { FunnelRiver, type FunnelRiverProps } from "./funnel-river";
@@ -12,6 +10,7 @@ import type { FunnelStep } from "./funnel-steps";
 import {
   ads,
   alone,
+  InCard,
   joined,
   joinedBefore,
   linked,
@@ -33,30 +32,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj;
-
-function InCard({
-  title,
-  className = "w-[27rem] max-w-full",
-  action,
-  children,
-}: {
-  title: string;
-  className?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Card className={className}>
-      <CardBar>
-        <Heading level={2} size="label">
-          {title}
-        </Heading>
-        {action}
-      </CardBar>
-      <div className="px-5 py-5">{children}</div>
-    </Card>
-  );
-}
 
 /** A river with the 28 days before behind a button, so its water moves. */
 function Periods({

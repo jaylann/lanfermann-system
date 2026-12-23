@@ -1,0 +1,40 @@
+/*
+ * What a part stands on: `--surface-below`, the colour of the nearest surface under it. A part whose
+ * colours are mixed with what is behind it, or that has to cover it, reads this one and need not know
+ * every sheet it may be put on (the water of a `FunnelRiver`).
+ *
+ * Every surface says so itself, by the class it is painted with, and what lies in it inherits that:
+ * the page and a `Ground`, a card, its footer, the sheet of a dialog, a drawer or a popover, a well a
+ * page makes with `bg-well`. The nearest one counts, so a card in a drawer is a card. The value is
+ * worked out where it is declared, on the ground and in the mode of that surface.
+ *
+ * A surface painted in another way, a see-through one or one of an app's own colour, sets the property
+ * beside its background.
+ */
+@layer base {
+  /* The page, a region with a ground of its own, which paints itself (`base.css`), and a slide. */
+  :root,
+  [data-theme],
+  [data-slide-ground],
+  .bg-ground {
+    --surface-below: var(--lf-ground);
+  }
+  .bg-surface {
+    --surface-below: var(--lf-surface);
+  }
+  .bg-surface-quiet {
+    --surface-below: var(--lf-surface-quiet);
+  }
+  .bg-sheet {
+    --surface-below: var(--lf-sheet);
+  }
+  .bg-well {
+    --surface-below: var(--lf-well);
+  }
+  .bg-tint {
+    --surface-below: var(--lf-tint);
+  }
+  .bg-floor {
+    --surface-below: var(--lf-floor);
+  }
+}

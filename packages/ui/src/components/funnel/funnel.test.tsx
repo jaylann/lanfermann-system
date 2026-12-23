@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocaleProvider } from "@/locale/locale";
 
-import { flowRows, joinCuts, rateOptions } from "./flow";
+import { flowRows, joinCuts, keptShares, rateOptions, rateText } from "./flow";
 import { Funnel, type FunnelStep } from "./funnel";
 import { FunnelDoors, type FunnelDoorsWords } from "./funnel-doors";
 
@@ -90,6 +90,25 @@ describe("the rates of a funnel", () => {
   it("keep one decimal under ten percent, where whole percent would read „4 %“ or „0 %“", () => {
     expect(rateOptions(0.039).maximumFractionDigits).toBe(1);
     expect(rateOptions(0.1).maximumFractionDigits).toBe(0);
+  });
+
+  it("keep two under one percent, and never read as 0 where they are not", () => {
+    const plain = (kept: number, locale = "de-DE") => readable(rateText(kept, locale));
+    expect(plain(0.0083)).toBe("0,83 %");
+    expect(plain(0.0008)).toBe("0,08 %");
+    expect(plain(0.00004)).toBe("< 0,01 %");
+    expect(plain(0.00004, "en-GB")).toBe("< 0.01%");
+    expect(plain(0)).toBe("0 %");
+    const data = [
+      { name: "Gezeigt", value: 1_000_000 },
+      { name: "Geklickt", value: 20 },
+    ];
+    for (const locale of [undefined, "de-DE"]) {
+      const html = renderToStaticMarkup(
+        <Funnel aria-label="Anzeige" data={data} locale={locale} />,
+      );
+      expect(readable(html)).toContain("&lt; 0,01 %");
+    }
     const html = renderToStaticMarkup(
       <Funnel
         aria-label="Suche"
@@ -241,6 +260,32 @@ describe("a step whose rate is not the one count against the other", () => {
     );
     expect(html).toContain("funnel-step-bar");
     expect(readable(html)).not.toContain("Anteil");
+  });
+
+  it("leaves out what is a share of a count nobody knows, and starts anew after one of nobody", () => {
+    const steps = [{ value: 900 }, { value: null }, { value: 300 }, { value: 60 }];
+    expect(keptShares(steps, "previous")).toEqual([null, null, null, 0.2]);
+    // Of the first step a later one is a share all the same, but where that is the unknown one.
+    expect(keptShares(steps, "first")).toEqual([null, null, 300 / 900, 60 / 900]);
+    expect(keptShares([{ value: null }, { value: 300 }, { value: 60 }], "first")).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    const dry = [{ value: 900 }, { value: false as const }, { value: 300 }, { value: 60 }];
+    expect(keptShares(dry, "previous")).toEqual([null, null, null, 0.2]);
+    expect(keptShares(dry, "first")).toEqual([null, null, null, 0.2]);
+    // One that brings a rate goes on with the stretch before the step that counts nobody.
+    const goesOn = [{ value: 900 }, { value: false as const }, { value: 300, rate: 0.3 }];
+    expect(keptShares([...goesOn, { value: 90 }], "first")).toEqual([null, null, 0.3, 0.1]);
+    // A rate handed in is what is written, whatever stands before it.
+    const given = [{ value: 900 }, { value: null, rate: 0.4 }, { value: false as const }];
+    expect(keptShares([...given, { value: 300, rate: 0.3 }], "previous")).toEqual([
+      null,
+      0.4,
+      null,
+      0.3,
+    ]);
   });
 
   it("says a rate that is not known in its own words, not those of a new count", () => {
@@ -588,7 +633,7 @@ describe("the doors of a funnel", () => {
       expect(readable(html)).toContain("davon 400 Website, · 1.200 App Store");
       expect(html).toContain("mask-image:linear-gradient");
       // Each door keeps its own rates.
-      expect(readable(html)).toContain("Downloads4000,8 %");
+      expect(readable(html)).toContain("Downloads4000,83 %");
       expect(readable(html)).toContain("Downloads1.2002 %");
       // The joined flow's first step has no rate; the step after it does.
       expect(readable(html)).toContain("Downloads1.600davon");

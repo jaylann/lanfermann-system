@@ -1,4 +1,4 @@
-import type { Band, RiverStretch } from "./river";
+import type { Band, RiverBed, RiverStretch } from "./river";
 
 /**
  * The outlines of a `FunnelRiver`'s sections, as CSS `shape()`: real curves in percent of the box
@@ -16,8 +16,16 @@ import type { Band, RiverStretch } from "./river";
  */
 export const riverBox = { over: 2, past: 10 } as const;
 
-/** How much of its way a section keeps its step's width for, beside the step's figures. */
-const HOLD = 0.3;
+/** How much of its way a section keeps its step's width for, beside the step's figures: then it bends. */
+export const HOLD = 0.3;
+/**
+ * How far down its row a bank has come so far (`share`) on its way across. A bend is a curve whose
+ * handles stand halfway down, so it leaves and arrives upright (`sectionShape`).
+ */
+export function bentAt(share: number): number {
+  const along = 0.5 - Math.sin(Math.asin(1 - 2 * Math.min(1, Math.max(0, share))) / 3);
+  return HOLD + (1 - HOLD) * (1.5 * along * (1 - along) + along ** 3);
+}
 /** How far from a corner a circle's handle stands, as a share of its radius. */
 const ROUND = 0.4477;
 const CORNER = 4;
@@ -33,6 +41,9 @@ const fixed = (value: number) => {
   return text === "-0" ? "0" : text;
 };
 
+/** A share of the river's width, in CSS. */
+export const percent = (share: number) => `${fixed(share * 100)}%`;
+
 /** A length: a share of the box, px, and lengths in CSS times a factor. */
 type Length = { share: number; px: number; more: readonly (readonly [string, number])[] };
 const length = (share: number, px = 0): Length => ({ share, px, more: [] });
@@ -46,7 +57,7 @@ const plus = (to: Length, size: Size, factor = 1): Length =>
       : { ...to, more: [...to.more, [size, factor]] };
 const css = ({ share, px, more }: Length) => {
   const terms = [
-    ...(share !== 0 || (px === 0 && more.length === 0) ? [`${fixed(share * 100)}%`] : []),
+    ...(share !== 0 || (px === 0 && more.length === 0) ? [percent(share)] : []),
     ...(px !== 0 ? [`${fixed(px)}px`] : []),
     ...more.map(([size, factor]) => (factor === 1 ? size : `${size} * ${fixed(factor)}`)),
   ];
@@ -75,6 +86,10 @@ const slant = (from: number, to: number) => {
   const steep = Math.atan((2 * Math.abs(to - from) * USUAL.river) / ((1 - HOLD) * USUAL.row));
   return (Math.sign(to - from) * Math.tan(steep / 2)) / 0.75;
 };
+
+/** How far above the box's end a bed ends that reaches so far down its row, `short` of the line. */
+export const bedEnd = ({ until, short }: Pick<RiverBed, "until" | "short">) =>
+  `calc(100% - ${css(down(until, -short))})`;
 
 /** The outline of a section: its edge (`inset` 0), or the face inside it (1). */
 export function sectionShape(
@@ -178,6 +193,5 @@ export function glintShape(to: Band): string {
 
 /** The corners of a section, for a browser without `shape()`: it is cut straight there. */
 export function sectionCorners({ from, to }: Pick<RiverStretch, "from" | "to">): string {
-  const at = (share: number) => `${fixed(share * 100)}%`;
-  return `polygon(${at(from[0])} 0, ${at(from[1])} 0, ${at(to[1])} 100%, ${at(to[0])} 100%)`;
+  return `polygon(${percent(from[0])} 0, ${percent(from[1])} 0, ${percent(to[1])} 100%, ${percent(to[0])} 100%)`;
 }

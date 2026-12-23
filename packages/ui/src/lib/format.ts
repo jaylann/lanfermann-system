@@ -60,6 +60,22 @@ export function numberFormatter(
   return format;
 }
 
+/** Below this a number is what adding floats leaves of a 0 (`0.1 + 0.2 - 0.3`), not an amount. */
+const NOISE = 1e-9;
+
+/**
+ * A number as `format` writes it, except that one too small for its last decimal says so („< 0,01 %“)
+ * and does not read as a 0: a 0 is written for a 0 alone. Internal: the entry does not export it.
+ */
+export function neverAsZero(value: number, format: Intl.NumberFormat): string {
+  const size = Math.abs(value);
+  const text = format.format(value);
+  if (size < NOISE || size >= 1 || text !== format.format(0)) return text;
+  const { maximumFractionDigits = 0, style } = format.resolvedOptions();
+  const least = 10 ** -(maximumFractionDigits + (style === "percent" ? 2 : 0));
+  return value < 0 ? `>\u00a0${format.format(-least)}` : `<\u00a0${format.format(least)}`;
+}
+
 /** The spaces a version of ICU may put into a date or a time where another puts a plain one. */
 const ICU_SPACES = /[\u2009\u202f]/g;
 
