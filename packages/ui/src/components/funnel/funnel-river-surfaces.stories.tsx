@@ -26,6 +26,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/popover/popover";
+import { paintedUnder } from "@/internal/painted-under";
 
 import { FunnelRiver } from "./funnel-river";
 import { alone } from "./river-story-data";
@@ -90,13 +91,7 @@ function beds(within: ParentNode) {
     each.append(probe);
     const bed = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    let under: Element | null = each;
-    let painted = "rgba(0, 0, 0, 0)";
-    while (under && painted === "rgba(0, 0, 0, 0)") {
-      painted = getComputedStyle(under).backgroundColor;
-      under = under.parentElement;
-    }
-    return { on: each.getAttribute("aria-label"), bed, painted };
+    return { on: each.getAttribute("aria-label"), bed, painted: paintedUnder(each) };
   });
 }
 

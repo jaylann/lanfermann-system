@@ -144,7 +144,7 @@ export function Sparkline({
         <span aria-hidden className={lane} style={laneAt(last.x, 1 - last.y)}>
           <span
             className={cn(
-              "absolute right-0 bottom-0 size-1.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-ground in-data-[slot=card]:ring-surface",
+              "absolute right-0 bottom-0 size-1.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-(--surface-below)",
               forcedBox[ink],
             )}
             style={{ backgroundColor: color }}

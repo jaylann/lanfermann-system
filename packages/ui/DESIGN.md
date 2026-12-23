@@ -405,7 +405,8 @@ it changes. The token test checks contrast and completeness on all eight ground 
 - **What a part stands on** is `--surface-below` (`src/styles/surfaces.css`): every surface (a
   ground, a card and its footer, a sheet, a drawer, a dialog, a well) says it to what stands on it.
   A part that has to be opaque and still look thin, such as the water of a `FunnelRiver`, mixes its
-  colours with it, so it need not know where it is put (#547).
+  colours with it, so it need not know where it is put (#547). A chart parts its marks with it: the
+  "ring", "gap" or "halo of the ground" of these pages is the colour of the surface it lies on (#574).
 - The **switch thumb** takes the colour that reads on its track (`thumb`, `thumb-on`): white on
   a light ground, light with its lip in both states on a dark one, Indigo on Indigo's white
   track. A dark knob on the lavender track read as a hole.

@@ -1,7 +1,7 @@
 /*
  * What a part stands on: `--surface-below`, the colour of the nearest surface under it. A part whose
  * colours are mixed with what is behind it, or that has to cover it, reads this one and need not know
- * every sheet it may be put on (the water of a `FunnelRiver`).
+ * every sheet it may be put on (the water of a `FunnelRiver`, the ring round a chart's dot).
  *
  * Every surface says so itself, by the class it is painted with, and what lies in it inherits that:
  * the page and a `Ground`, a card, its footer, the sheet of a dialog, a drawer or a popover, a well a
@@ -14,6 +14,7 @@
 @layer base {
   /* The page, a region with a ground of its own, which paints itself (`base.css`), and a slide. */
   :root,
+  .dark,
   [data-theme],
   [data-slide-ground],
   .bg-ground {

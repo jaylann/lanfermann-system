@@ -1396,7 +1396,7 @@ export function TimeSeriesChart<Row>({
                         >
                           <span
                             className={cn(
-                              "absolute inset-0 rounded-full ring-2 ring-ground transition-opacity in-data-[slot=card]:ring-surface",
+                              "absolute inset-0 rounded-full ring-2 ring-(--surface-below) transition-opacity",
                               // At rest one under a mark keeps its ring, which lifts it off its line.
                               reached || marked
                                 ? "opacity-100 spring-snap"
@@ -1415,7 +1415,7 @@ export function TimeSeriesChart<Row>({
                           {marked && (
                             <span
                               className={cn(
-                                "absolute inset-0 m-auto size-[5px] rounded-full bg-ground transition-[scale] in-data-[slot=card]:bg-surface motion-reduce:transition-none forced-colors:bg-[Canvas]",
+                                "absolute inset-0 m-auto size-[5px] rounded-full bg-(--surface-below) transition-[scale] motion-reduce:transition-none forced-colors:bg-[Canvas]",
                                 reached ? "scale-0 spring-snap" : "scale-100 spring-leave",
                               )}
                             />

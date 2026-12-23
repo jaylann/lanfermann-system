@@ -573,7 +573,7 @@ export function WorldMap({
         "min-w-0",
         // The line between two countries is the ground they stand on; in forced colours it is the
         // system's text colour, so a country without an amount still has its shape.
-        "[--map-edge:var(--lf-ground)] in-data-[slot=card]:[--map-edge:var(--lf-surface)]",
+        "[--map-edge:var(--surface-below)]",
         "forced-colors:[--map-edge:CanvasText]",
         className,
       )}
