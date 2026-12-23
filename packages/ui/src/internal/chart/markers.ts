@@ -14,7 +14,7 @@
  * Pure and server-safe.
  */
 
-import { momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
+import { momentIn, momentOfWallTime, wallTimeOf } from "@/internal/wall-time";
 
 import type { MarkInk } from "./forced-colors";
 import { nearest } from "./scale";
@@ -43,11 +43,21 @@ export type ChartMarker = {
   tone?: SeriesColor;
   /** Drawn fainter: a marker kept for the record that explains nothing (yet). */
   quiet?: boolean;
+  /**
+   * Whether a span has a flag where it begins: every one does unless this is `false`. Then it is
+   * its ground alone, for a stretch that is only set off (the period a page is about) and whose
+   * first day is no event. The readout, the table and the keys name it as any span, after what
+   * happened on the day; its `href` is reached with Enter and in the table. Leave `quiet` off it: a
+   * quiet ground is made to be found by its flag, and is hardly seen without one. Two such spans
+   * that meet are one ground to the eye, unless one is `quiet` or has a `tone`. A moment always has
+   * its flag.
+   */
+  flag?: boolean;
   /** Where more about it is: its flag is a link there. */
   href?: string;
 };
 
-/** The flag of a point: the markers on it, and the spans that start there. */
+/** The flag of a point: the markers on it, and the spans that start there and have a flag. */
 export type MarkerFlag<M> = {
   /** The point it stands on. */
   index: number;
@@ -58,13 +68,23 @@ export type MarkerFlag<M> = {
 };
 
 /** A span over the points from `from` to `to`, both included. */
-export type MarkerSpan<M> = { from: number; to: number; marker: M };
+export type MarkerSpan<M> = {
+  from: number;
+  to: number;
+  marker: M;
+  /** It began before the first point's stretch, or goes on after the last one's. */
+  startsBefore: boolean;
+  endsAfter: boolean;
+};
 
 export type MarkerPlaces<M> = {
   /** One flag per point that has any, from left to right. */
   flags: readonly MarkerFlag<M>[];
   spans: readonly MarkerSpan<M>[];
-  /** The markers of a point: the ones on it and every span over it, in the caller's order. */
+  /**
+   * The markers of a point: the ones on it and every span over it, in the caller's order, but the
+   * spans without a flag last: what happened that day comes first.
+   */
   at: (index: number) => readonly M[];
 };
 
@@ -124,6 +144,13 @@ export function stretchEnds(
 const NONE: readonly never[] = [];
 
 /**
+ * Whether a marker has a flag: every one but a span that goes without. One whose end cannot be read
+ * is a moment, and has one.
+ */
+export const hasFlag = ({ until, flag }: ChartMarker) =>
+  flag !== false || until === undefined || !Number.isFinite(momentIn(until));
+
+/**
  * Where the markers stand among the points at `times` (sorted, oldest first), each of which
  * stands for one unit of the chart's `clock`, which reads the markers as it read the points.
  */
@@ -153,7 +180,8 @@ export function placeMarkers<M extends ChartMarker>(
   const spans: MarkerSpan<M>[] = [];
   const flags = new Map<number, { markers: M[]; moments: M[] }>();
   const byPoint: M[][] = times.map(() => []);
-  for (const marker of markers) {
+  const flagless = markers.filter((marker) => !hasFlag(marker));
+  for (const marker of [...markers.filter(hasFlag), ...flagless]) {
     const at = read(marker.at);
     if (!Number.isFinite(at)) continue;
     const until = marker.until === undefined ? Number.NaN : read(marker.until);
@@ -165,16 +193,17 @@ export function placeMarkers<M extends ChartMarker>(
       if (stop < begin || start >= end) continue;
       from = pointOf(Math.max(start, begin));
       to = pointOf(Math.min(stop, end - 1));
-      spans.push({ from, to, marker });
+      spans.push({ from, to, marker, startsBefore: start < begin, endsAfter: stop >= end });
     } else {
       if (at < begin || at >= end) continue;
       from = to = pointOf(at);
     }
+    for (let index = from; index <= to; index++) byPoint[index]!.push(marker);
+    if (!hasFlag(marker)) continue;
     const flag = flags.get(from) ?? { markers: [], moments: [] };
     flag.markers.push(marker);
     if (!Number.isFinite(until)) flag.moments.push(marker);
     flags.set(from, flag);
-    for (let index = from; index <= to; index++) byPoint[index]!.push(marker);
   }
 
   return {

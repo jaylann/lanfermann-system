@@ -104,6 +104,36 @@ describe("a TimeSeriesChart with markers", () => {
     expect(html).toContain('<a href="https://example.org/bericht" data-marker="1" tabindex="-1">');
   });
 
+  it("draws a span without a flag as its ground alone, and keeps it in the table", () => {
+    const period: TimeSeriesChartMarker = {
+      at: "2026-11-17",
+      until: "2026-11-19",
+      label: "Zeitraum des Berichts",
+      flag: false,
+    };
+    const alone = draw([period]);
+    expect(count(alone, "time-series-chart-span")).toBe(1);
+    expect(count(alone, "time-series-chart-flag")).toBe(0);
+    // Without any flag there is no strip for them.
+    expect(alone).not.toContain("pt-5");
+    const label = "Zeitraum des Berichts";
+    expect(markerCells(alone)).toEqual(["", label, label, label, ""]);
+
+    const among = draw([period, { at: "2026-11-17", label: "Version 2.3" }]);
+    // One disc, not a count of two: the flag is the release's.
+    expect(count(among, "time-series-chart-flag")).toBe(1);
+    expect(among).toMatch(/data-slot="time-series-chart-flag"[^>]*><\/span>/);
+    expect(among).toContain("pt-5");
+    // What happened that day comes before the stretch it lies in.
+    expect(markerCells(among)[1]).toBe("Version 2.3, Zeitraum des Berichts");
+  });
+
+  it("keeps the flag of a moment, which has nothing else", () => {
+    expect(draw([{ at: "2026-11-17", label: "Version 2.3", flag: false }])).toBe(
+      draw([{ at: "2026-11-17", label: "Version 2.3" }]),
+    );
+  });
+
   it("names the column in the provider's language, or the caller's word", () => {
     const english = renderToStaticMarkup(
       <LocaleProvider locale="en">
@@ -152,6 +182,17 @@ describe("a readout with notes", () => {
     expect(notes.indexOf("Version 2.3")).toBeLessThan(notes.indexOf("Sprung"));
     expect(notes).toContain('style="background-color:var(--lf-text-muted)"');
     expect(notes).toContain('style="border-color:var(--lf-series-2)"');
+  });
+
+  it("keys a ground without a flag by a slice of it, not by a disc", () => {
+    const note = { key: "0", label: "Zeitraum", color: "var(--lf-series-2)" };
+    const keyOf = (ground: boolean) =>
+      renderToStaticMarkup(<Readout notes={[{ ...note, forced: "quiet", ground }]} />).split(
+        "<li",
+      )[1]!;
+    expect(keyOf(true)).not.toContain("rounded-full");
+    expect(keyOf(true)).toContain("bg-current/20");
+    expect(keyOf(false)).toContain("rounded-full");
   });
 
   it("has no notes block without notes", () => {

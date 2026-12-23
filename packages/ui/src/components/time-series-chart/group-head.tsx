@@ -1,4 +1,4 @@
-import { Fragment, memo } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { longest } from "@/internal/chart/details";
@@ -136,5 +136,19 @@ export function GroupHead({
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * What a chart's plot stands in where it is `grouped`: a box as high as its row, which the head
+ * beside it may make higher than the plot. A size container, so that the marks that join the plots
+ * of a group can say in CSS how much that is (`--group-rest`, `chart.css`). A chart of its own has
+ * no head and no such box.
+ */
+export function PlotRow({ grouped, children }: { grouped: boolean; children: ReactNode }) {
+  return grouped ? (
+    <div className="[container-type:size] col-start-2 row-start-1">{children}</div>
+  ) : (
+    children
   );
 }

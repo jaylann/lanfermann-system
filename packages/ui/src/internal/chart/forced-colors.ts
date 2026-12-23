@@ -15,6 +15,8 @@
  * System colours only. Server-safe.
  */
 
+import { cn } from "@/lib/cn";
+
 /**
  * What a mark turns into:
  * - `text`: the one series of a chart, or a mark whose length or place says it all. It is the
@@ -101,10 +103,29 @@ export const forcedFlag: Record<MarkInk, string> = {
 };
 
 /**
- * A span marked on a time chart: its wash is gone with every background, so its two ends are
- * lines of the system's grey.
+ * The hairline of a moment marked on a time chart, at its full strength: in the few system colours
+ * a faint one would stand behind the lines of the value axis.
  */
-export const forcedSpan = "forced-colors:border-x forced-colors:border-[GrayText]";
+export const forcedHairline = {
+  text: `${forcedBox.text} forced-colors:opacity-100`,
+  quiet: `${forcedBox.quiet} forced-colors:opacity-100`,
+};
+
+/**
+ * A span marked on a time chart, and the piece of it that keys one without a flag in a readout: its
+ * wash is gone with every background, so its ends are lines of the system's grey. Dashed, as the
+ * lines of the value axis are solid in the same grey, and a moment's hairline is a solid line too.
+ * One that runs past the chart's range has no end there, and no line.
+ */
+export const forcedSpan = ({
+  startsBefore = false,
+  endsAfter = false,
+}: { startsBefore?: boolean; endsAfter?: boolean } = {}) =>
+  cn(
+    "forced-colors:border-dashed forced-colors:border-[GrayText]",
+    !startsBefore && "forced-colors:border-l",
+    !endsAfter && "forced-colors:border-r",
+  );
 
 /** A line of the value axis, a target, the line that joins two marks: the system's grey. */
 export const forcedRule = "forced-colors:bg-[GrayText]";

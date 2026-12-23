@@ -36,7 +36,7 @@ import {
   type ReadoutPlot,
   readoutPlot,
 } from "@/internal/chart/lane";
-import { markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
+import { hasFlag, placeMarkers } from "@/internal/chart/markers";
 import { Readout, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
@@ -55,7 +55,7 @@ import { useLocale } from "@/locale/locale";
 
 import { DateRoom } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
-import { followOnlyLink } from "./marker-layer";
+import { followOnlyLink, noteOf } from "./marker-layer";
 import { TimeLabels } from "./time-labels";
 import type { TimeSeriesChartMarker } from "./time-series-chart";
 
@@ -65,7 +65,7 @@ export type TimeSeriesChartGroupActive = {
   index: number;
   /** The moment, as the first chart that has it names it in its `x`. */
   at: Date | string | number;
-  /** The markers on it: the caller's own objects, in the caller's order. */
+  /** The markers on it: the caller's own objects, in the caller's order, spans without a flag last. */
   markers: readonly TimeSeriesChartMarker[];
 };
 
@@ -73,8 +73,9 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
   /** What the charts show together, in a few words: the accessible name and the table's caption. */
   label: string;
   /**
-   * What happened when, once for all charts: the flags stand over the first one, the rules run
-   * through every one. The forms and the rules are those of a chart's own `markers`.
+   * What happened when, once for all charts: the flags stand over the first one, the rules and the
+   * grounds of spans run through every one, however low it is. The forms and the rules are those of
+   * a chart's own `markers`.
    */
   markers?: readonly TimeSeriesChartMarker[];
   /** Told which linked marker a click or Enter chose, as a chart's own `onMarkerClick` is. */
@@ -120,12 +121,7 @@ const SheetWords = memo(
     <div className={cn(lane, "chart-follow")} style={laneAt(x)}>
       <Readout
         title={title}
-        notes={markers.map((marker) => ({
-          key: String(marker.key),
-          label: marker.label,
-          color: markerPaint(marker.tone).fill,
-          forced: markerInk(marker),
-        }))}
+        notes={markers.map(noteOf)}
         className="absolute top-0 right-0 chart-follow"
         style={aboveAlong(x, place)}
       />
@@ -297,7 +293,8 @@ export function TimeSeriesChartGroup({
     [times, start, end],
   );
   const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
-  const flagged = (markers ?? []).length > 0;
+  const withMarkers = (markers ?? []).length > 0;
+  const flagged = (markers ?? []).some(hasFlag);
   const places = useMemo(
     () =>
       placeMarkers(
@@ -601,7 +598,7 @@ export function TimeSeriesChartGroup({
           ref={table}
           label={label}
           time={words.time}
-          markersHead={flagged ? words.markers : undefined}
+          markersHead={withMarkers ? words.markers : undefined}
           moments={dated}
           charts={charts}
           places={places}

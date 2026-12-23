@@ -1,15 +1,22 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 
-import { forcedBox, forcedDotRing, forcedFlag, forcedSpan } from "@/internal/chart/forced-colors";
+import {
+  forcedDotRing,
+  forcedFlag,
+  forcedHairline,
+  forcedSpan,
+} from "@/internal/chart/forced-colors";
 import type { KeyedMarker } from "@/internal/chart/group";
 import { centredAlong, lane, laneAt } from "@/internal/chart/lane";
 import {
   type ChartMarker,
   flagLook,
+  hasFlag,
   markerInk,
   markerPaint,
   type MarkerPlaces,
 } from "@/internal/chart/markers";
+import type { ReadoutNote } from "@/internal/chart/readout";
 import { cn } from "@/lib/cn";
 
 /** The room above a plot with markers for their flags, in px (`pt-5` on the plot's grid). */
@@ -28,6 +35,15 @@ const follow = (marker: KeyedMarker, onMarkerClick: OnMarkerClick | undefined) =
       return;
     onMarkerClick(marker.own, event);
   });
+
+/** A marker as a readout lists it. */
+export const noteOf = (marker: KeyedMarker): ReadoutNote => ({
+  key: String(marker.key),
+  label: marker.label,
+  color: markerPaint(marker.tone).fill,
+  forced: markerInk(marker),
+  ground: !hasFlag(marker),
+});
 
 /** The markers of a point in the table, each one's link with it. */
 export function MarkerCell({
@@ -116,7 +132,7 @@ export function MarkerLayer({
   const item = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   return (
     <div aria-hidden data-slot="time-series-chart-markers" className={cn(lane, className)}>
-      {(only === "flags" ? [] : places.spans).map(({ from, to, marker }) => {
+      {(only === "flags" ? [] : places.spans).map(({ from, to, marker, ...runs }) => {
         const left = before(from);
         const right = after(to);
         return (
@@ -124,7 +140,7 @@ export function MarkerLayer({
             <div
               data-slot="time-series-chart-span"
               data-quiet={marker.quiet || undefined}
-              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan)}
+              className={cn("absolute inset-y-0 right-0 bg-(--marker-wash)", forcedSpan(runs))}
               style={
                 {
                   width: `${(right - left) * 100}%`,
@@ -170,7 +186,7 @@ export function MarkerLayer({
                   only
                     ? cn("-top-(--group-flag)", line.quiet ? "opacity-15" : "opacity-30")
                     : cn("-top-2.5", line.quiet ? "opacity-25" : "opacity-50"),
-                  forcedBox[line.quiet ? "quiet" : "text"],
+                  forcedHairline[line.quiet ? "quiet" : "text"],
                 )}
                 style={{ backgroundColor: markerPaint(line.tone).fill }}
               />

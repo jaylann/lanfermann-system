@@ -61,6 +61,21 @@ describe("a TimeSeriesChartGroup on a server, which knows no chart's days but it
     for (const day of ["Mo.,", "Di.,", "Mi.,", "Do.,", "Fr.,"]) expect(html).toContain(`>${day}<`);
   });
 
+  it("keeps no room for flags where its markers have none", () => {
+    const until = (end: string) =>
+      renderToStaticMarkup(
+        <TimeSeriesChartGroup
+          label="Website"
+          markers={[{ at: "2026-11-17", until: end, label: "Zeitraum", flag: false }]}
+        >
+          <TimeSeriesChart label="Besuche" data={visits} x="tag" series={[]} />
+        </TimeSeriesChartGroup>,
+      );
+    expect(until("2026-11-19")).not.toContain("data-flagged");
+    // One whose end cannot be read is a moment, and has a flag.
+    expect(until("bald")).toContain("data-flagged");
+  });
+
   it("gives a rank without data its baseline at the foot, as any chart", () => {
     const noData = (reversed: boolean) =>
       renderToStaticMarkup(

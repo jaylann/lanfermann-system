@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type ChartMarker, flagLook, placeMarkers, stretchEnd } from "./markers";
+import { type ChartMarker, flagLook, hasFlag, placeMarkers, stretchEnd } from "./markers";
 import { type ChartClock, type TimeInterval, toTime } from "./time";
 
 /** The clock of a chart read where the test runs. */
@@ -192,10 +192,12 @@ describe("markers outside the data's range", () => {
 });
 
 describe("spans", () => {
+  const whole = { startsBefore: false, endsAfter: false };
+
   it("cover their points, both ends included, and flag where they start", () => {
     const campaign = mark("2026-11-12", { until: "2026-11-15", label: "Herbstkampagne" });
     const places = placeMarkers([campaign], tenDays, local("day"));
-    expect(places.spans).toEqual([{ from: 2, to: 5, marker: campaign }]);
+    expect(places.spans).toEqual([{ from: 2, to: 5, marker: campaign, ...whole }]);
     expect(flagsOf(places)).toEqual([[2, ["Herbstkampagne"]]]);
     expect(places.at(1)).toEqual([]);
     expect(places.at(2)).toEqual([campaign]);
@@ -209,15 +211,15 @@ describe("spans", () => {
     const before = mark("2026-10-01", { until: "2026-11-09", label: "before" });
     const places = placeMarkers([early, late, before], tenDays, local("day"));
     expect(places.spans).toEqual([
-      { from: 0, to: 1, marker: early },
-      { from: 8, to: 9, marker: late },
+      { from: 0, to: 1, marker: early, startsBefore: true, endsAfter: false },
+      { from: 8, to: 9, marker: late, startsBefore: false, endsAfter: true },
     ]);
   });
 
   it("read the same with their ends the wrong way round", () => {
     const backwards = mark("2026-11-15", { until: "2026-11-12" });
     expect(placeMarkers([backwards], tenDays, local("day")).spans).toEqual([
-      { from: 2, to: 5, marker: backwards },
+      { from: 2, to: 5, marker: backwards, ...whole },
     ]);
   });
 
@@ -231,6 +233,32 @@ describe("spans", () => {
       [3, ["Pressebericht"]],
     ]);
     expect(places.at(3)).toEqual([campaign, press]);
+  });
+
+  it("go without a flag where they say so, and still lie over every point", () => {
+    const period = mark("2026-11-12", { until: "2026-11-14", label: "Zeitraum", flag: false });
+    const places = placeMarkers([period], tenDays, local("day"));
+    expect(places.spans).toEqual([{ from: 2, to: 4, marker: period, ...whole }]);
+    expect(places.flags).toEqual([]);
+    expect(places.at(2)).toEqual([period]);
+    expect(places.at(4)).toEqual([period]);
+  });
+
+  it("leave the flag on their first point to what happened there, and are named after it", () => {
+    const period = mark("2026-11-12", { until: "2026-11-14", quiet: true, flag: false });
+    const release = mark("2026-11-12", { label: "Version 2.3", tone: 2 });
+    const places = placeMarkers([period, release], tenDays, local("day"));
+    expect(places.flags).toEqual([{ index: 2, markers: [release], moments: [release] }]);
+    expect(places.at(2)).toEqual([release, period]);
+  });
+
+  it("have a flag with it left out, or true; a moment has one whatever it says", () => {
+    const spans = [mark("2026-11-11", { until: "2026-11-12", flag: true })];
+    const moments = [mark("2026-11-15", { flag: false }), mark("2026-11-17", { flag: false })];
+    const unread = mark("2026-11-18", { until: "bald", flag: false });
+    const places = placeMarkers([...spans, ...moments, unread], tenDays, local("day"));
+    expect(places.flags.map(({ index }) => index)).toEqual([1, 5, 7, 8]);
+    for (const marker of [...spans, ...moments, unread]) expect(hasFlag(marker)).toBe(true);
   });
 
   it("are a moment where their end cannot be read", () => {

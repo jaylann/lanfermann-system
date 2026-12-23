@@ -1350,6 +1350,142 @@ export const Span: Story = {
 };
 
 /**
+ * A span that is only set off, without a flag (`flag: false`): the month the figures above the
+ * chart are about. Its first day is no event, so nothing stands over it among what happened.
+ */
+export const SpanWithoutAFlag: Story = {
+  name: "Span without a flag",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-11-09", until: "2026-11-20", label: "Zeitraum des Berichts", flag: false },
+        { at: "2026-10-27", until: "2026-10-31", label: "Herbstaktion: 15 % auf alle Kurse" },
+        { at: "2026-11-16", label: "Preise angepasst" },
+      ]}
+    />
+  ),
+};
+
+/**
+ * Spans without flags at their edges: one that began before the data and one that goes on after
+ * it, one of a single day, two that overlap, and one that meets the weeks before it, which are
+ * `quiet` so that the two stay apart. The toned one has its flag.
+ */
+export const SpansWithoutFlags: Story = {
+  name: "Spans without flags, at their edges",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        { at: "2026-10-01", until: "2026-10-24", label: "Herbstferien", flag: false },
+        { at: "2026-10-27", until: "2026-10-27", label: "Inventur", flag: false },
+        { at: "2026-10-30", until: "2026-11-03", label: "Messewoche", flag: false },
+        { at: "2026-11-02", until: "2026-11-05", label: "Herbstaktion", tone: 1 },
+        {
+          at: "2026-11-08",
+          until: "2026-11-13",
+          label: "Zeitraum davor",
+          quiet: true,
+          flag: false,
+        },
+        { at: "2026-11-14", until: "2026-12-24", label: "Zeitraum des Berichts", flag: false },
+        { at: "2026-11-18", label: "Preise angepasst" },
+      ]}
+    />
+  ),
+};
+
+/** A span without a flag is read as any other; a chart with nothing else keeps no strip for flags. */
+export const SpanWithoutAFlagRead: Story = {
+  name: "Span without a flag, read",
+  render: () => (
+    <TimeSeriesChart
+      className="w-[42rem] max-w-full"
+      label="Umsatz pro Tag"
+      data={revenue}
+      x="tag"
+      series={[{ key: "umsatz", label: "Umsatz" }]}
+      format={euro}
+      markers={[
+        {
+          at: "2026-11-09",
+          until: "2026-11-18",
+          label: "Zeitraum des Berichts",
+          href: "#bericht",
+          flag: false,
+        },
+      ]}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const plot = canvas.getByRole("group", { name: /Umsatz pro Tag/ });
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = () => canvasElement.querySelector('[aria-live="polite"]');
+
+    await step(
+      "It is a ground without a flag, and the plot begins at the chart's top",
+      async () => {
+        await expect(
+          canvasElement.querySelectorAll('[data-slot="time-series-chart-span"]'),
+        ).toHaveLength(1);
+        await expect(
+          canvasElement.querySelector('[data-slot="time-series-chart-flag"]'),
+        ).toBeNull();
+        const chart = canvasElement.querySelector('[data-slot="time-series-chart"]')!;
+        await expect(plot.getBoundingClientRect().top).toBe(chart.getBoundingClientRect().top);
+      },
+    );
+
+    await step("The pointer reads its name on a day in the middle of it", async () => {
+      // The 14th of November, the 24th of 30 days.
+      await userEvent.pointer({
+        target: plot,
+        coords: {
+          clientX: plot.getBoundingClientRect().left + (23 / 29) * plot.offsetWidth,
+          clientY: plot.getBoundingClientRect().top + 40,
+        },
+      });
+      await waitFor(() => expect(readout()).toHaveTextContent("Sa., 14. Nov."));
+      await expect(
+        canvasElement.querySelector('[data-slot="chart-readout-notes"]'),
+      ).toHaveTextContent("Zeitraum des Berichts");
+    });
+
+    await step(
+      "The keys say it, and Enter follows its link, as it has no flag to click",
+      async () => {
+        const followed = linksFollowed(canvasElement.querySelector("table")!);
+        await userEvent.tab();
+        await userEvent.keyboard("{End}{ArrowLeft}{Enter}");
+        await expect(said()).toHaveTextContent(/^Do\., 19\. Nov\.: Umsatz .+ €$/);
+        await expect(followed).toEqual([]);
+        await userEvent.keyboard("{ArrowLeft}{Enter}");
+        await expect(said()).toHaveTextContent(/Ereignisse: Zeitraum des Berichts$/);
+        await waitFor(() => expect(followed).toEqual(["#bericht"]));
+      },
+    );
+
+    await step("The table names it on each of its days", async () => {
+      const cells = [...canvasElement.querySelectorAll("tbody tr")].map(
+        (row) => row.lastElementChild!.textContent,
+      );
+      await expect(cells.filter((cell) => cell === "Zeitraum des Berichts")).toHaveLength(10);
+    });
+  },
+};
+
+/**
  * A quiet marker beside a plain one: kept for the record, it explains nothing yet. Its flag is
  * hollow and its hairline fainter.
  */

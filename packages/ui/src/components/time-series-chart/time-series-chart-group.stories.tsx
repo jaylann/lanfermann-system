@@ -223,6 +223,68 @@ export const TwoSeries: Story = {
   ),
 };
 
+const reported: TimeSeriesChartMarker = {
+  at: "2026-11-15",
+  until: "2026-11-28",
+  label: "Zeitraum des Berichts",
+  flag: false,
+};
+
+const lowCharts = (
+  <TimeSeriesChartGroup
+    label="Website im November"
+    markers={[reported, ...events.slice(0, 5)]}
+    height={44}
+  >
+    <TimeSeriesChart
+      label="Impressionen in der Suche"
+      data={search}
+      x="tag"
+      series={impressions}
+      format={whole}
+    />
+    <TimeSeriesChart
+      label="Klicks aus der Suche auf eine Seite mit Öffnungszeiten"
+      data={search}
+      x="tag"
+      series={clicks}
+      format={whole}
+    />
+    <TimeSeriesChart
+      label="Position"
+      data={search}
+      x="tag"
+      series={position}
+      format={tenth}
+      zero={false}
+    />
+    {speedChart}
+  </TimeSeriesChartGroup>
+);
+
+/**
+ * Low charts, whose names and values are higher than their plots: a rule and the ground of a span
+ * run through every chart all the same. The report's own weeks are only set off (`flag: false`),
+ * so no flag stands for them among the discs of what happened.
+ */
+export const LowCharts: Story = {
+  name: "Low charts",
+  parameters: {
+    visual: {
+      viewport: { width: 1100, height: 520 },
+      motion: [{ name: "read", hover: GROUP }],
+    },
+  },
+  render: () => <Website>{lowCharts}</Website>,
+};
+
+/** The same on a phone, where each name stands over its plot and the marks stop at it. */
+export const LowChartsOnAPhone: Story = {
+  name: "Low charts, on a phone",
+  parameters: { visual: { viewport: { width: 390, height: 600 }, motion: [] } },
+  render: () => <Website>{lowCharts}</Website>,
+};
+
 // --- as tests ---------------------------------------------------------------------------------
 
 const slot = (root: ParentNode, name: string) => [
@@ -1232,6 +1294,185 @@ export const SheetOverTheHead: Story = {
       await press(lower!, 17, "Di., 17. Nov.");
       await expect(lines(lower!)).toEqual([undefined, events[2]!.label, events[3]!.label]);
       lift(lower!);
+    });
+  },
+};
+
+/** The pieces of one mark, chart by chart, from their first edge to their last. */
+const piecesDown = (root: ParentNode, find: (plot: HTMLElement) => Element | null | undefined) =>
+  plotsOf(root).map((plot) => {
+    const piece = find(plot);
+    if (!piece) throw new Error("A chart lacks its piece of the mark");
+    return piece.getBoundingClientRect();
+  });
+
+/** How far apart the pieces of a mark stand, at the most: above 0 it breaks, below 0 it doubles. */
+const breaks = (pieces: readonly DOMRect[]) =>
+  pieces.slice(1).map((piece, index) => piece.top - pieces[index]!.bottom);
+
+/** How far each number of a plot's value axis stands from the line it names. */
+const labelsOff = (plot: HTMLElement) => {
+  const centre = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  const row = plot.closest('[data-slot="time-series-chart"]')!;
+  const numbers = [...row.querySelectorAll('[data-slot="rolling-number"]')].map((number) =>
+    centre(number.parentElement!),
+  );
+  const lines = [...plot.querySelectorAll(".h-px")].map(centre);
+  // Without data a chart has its baseline and no number.
+  return numbers.map((at, index) => Math.abs(at - lines[index]!));
+};
+
+const headsOf: Record<string, readonly [string, string, string]> = {
+  "one line": ["Klicks", "Anfragen", "Ladezeit"],
+  "two lines": ["Klicks aus der Suche", "Anfragen über das Formular", "Ladezeit der Startseite"],
+  "three lines": [
+    "Klicks aus der Suche auf eine Seite mit Öffnungszeiten",
+    "Anfragen",
+    "Ladezeit der Startseite auf dem Telefon, im Median",
+  ],
+};
+
+const lowMarkers: TimeSeriesChartMarker[] = [
+  { at: "2026-11-05", label: "Neue Startseite online" },
+  { at: "2026-11-12", until: "2026-11-20", label: "Zeitraum des Berichts", flag: false },
+];
+
+/**
+ * A mark is one line and one ground from the first chart to the last, whatever is higher: the plot
+ * or the head beside it. Also through a chart without any data, and at a larger size of the text.
+ */
+export const MarksRunThrough: Story = {
+  name: "Marks run through",
+  render: () => (
+    <div className="flex w-[900px] flex-col gap-8">
+      {[20, 30, 44, 80].flatMap((height) =>
+        Object.entries(headsOf).map(([lines, [first, second, third]]) => (
+          <TimeSeriesChartGroup
+            key={`${height} ${lines}`}
+            label={`${height} px, ${lines}`}
+            markers={lowMarkers}
+            height={height}
+          >
+            <Counts label={first} data={everyDay(30)} />
+            <Counts label={second} data={lines === "one line" ? [] : everyDay(30)} />
+            {lines === "two lines" ? (
+              <TimeSeriesChart
+                label={third}
+                data={twoMonths}
+                x="tag"
+                series={[
+                  { key: "klicks", label: "November" },
+                  { key: "vormonat", label: "Oktober", kind: "comparison" },
+                ]}
+              />
+            ) : (
+              <Counts label={third} data={everyDay(30)} />
+            )}
+          </TimeSeriesChartGroup>
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const root = document.documentElement;
+    const check = async () => {
+      for (const group of groupsOf(canvasElement)) {
+        const name = group.getAttribute("aria-label")!;
+        pointAt(group, 24, { days: 30 });
+        await waitFor(() => expect(dayOf(group)).toBe("Mi., 25. Nov."));
+        const plots = plotsOf(group).map((plot) => plot.getBoundingClientRect());
+        const [first, last] = [plots[0]!, plots.at(-1)!];
+        const marks = {
+          rule: piecesDown(group, (plot) => slot(plot, "time-series-chart-marker")[0]),
+          span: piecesDown(group, (plot) => slot(plot, "time-series-chart-span")[0]),
+          crosshair: piecesDown(group, (plot) => plot.querySelector("[data-shown] .w-px")),
+        };
+        for (const [mark, pieces] of Object.entries(marks)) {
+          for (const gap of breaks(pieces))
+            await expect(Math.abs(gap), `${name}: ${mark}`).toBeLessThan(0.1);
+          // It ends on the last baseline, not under it, where the last head is the higher one.
+          await expect(pieces.at(-1)!.bottom, `${name}: ${mark}`).toBeCloseTo(last.bottom, 1);
+        }
+        for (const plot of plotsOf(group))
+          for (const off of labelsOff(plot)) await expect(off, `${name}: value`).toBeLessThan(0.6);
+        await expect(marks.span[0]!.top).toBeCloseTo(first.top, 1);
+        await expect(marks.rule[0]!.top).toBeCloseTo(first.top - 10, 1);
+        pointAway(group);
+      }
+    };
+
+    await step("At every height, with a head of one to three lines", async () => {
+      const higher = groupsOf(canvasElement).filter((group) => {
+        const heads = slot(group, "time-series-chart-head");
+        return heads.some((head, index) => head.offsetHeight > plotsOf(group)[index]!.offsetHeight);
+      });
+      // The case it is about is among them, and so is the other.
+      await expect(higher.length).toBeGreaterThan(6);
+      await expect(higher.length).toBeLessThan(12);
+      await check();
+    });
+
+    await step("With a larger size of the text", async () => {
+      root.style.fontSize = "20px";
+      try {
+        await check();
+      } finally {
+        root.style.fontSize = "";
+      }
+    });
+  },
+};
+
+/** A span without a flag is read as any other, after what happened on the day. */
+export const SpanWithoutAFlag: Story = {
+  name: "Span without a flag, read",
+  render: () => <Website>{lowCharts}</Website>,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const said = () => canvasElement.querySelector('[aria-live="polite"]')!.textContent;
+
+    await step("No flag stands over its first day, and every other one does", async () => {
+      const [first] = plotsOf(canvasElement);
+      const flags = slot(first!, "time-series-chart-flag").map(middle);
+      await expect(flags).toHaveLength(4);
+      const start = slot(first!, "time-series-chart-span")[0]!.getBoundingClientRect().left;
+      for (const flag of flags) await expect(Math.abs(flag - start)).toBeGreaterThan(20);
+    });
+
+    await step("Pointing at any day it covers names it, and outside it does not", async () => {
+      for (const [day, words] of [
+        [15, "Zeitraum des Berichts"],
+        [28, "Zeitraum des Berichts"],
+      ] as const) {
+        pointAt(canvasElement, day - 1);
+        await waitFor(() => expect(shownSheets(canvasElement)[0]).toHaveTextContent(words));
+      }
+      pointAt(canvasElement, 28);
+      await waitFor(() => expect(shownSheets(canvasElement)).toHaveLength(0));
+      pointAt(canvasElement, 16);
+      await waitFor(() => expect(shownSheets(canvasElement)).toHaveLength(1));
+      const notes = [...shownSheets(canvasElement)[0]!.querySelectorAll("li")];
+      await expect(notes.map((note) => note.textContent)).toEqual([
+        events[2]!.label,
+        events[3]!.label,
+        reported.label,
+      ]);
+      pointAway(canvasElement);
+    });
+
+    await step("The keys say it, and the table holds it on each of its days", async () => {
+      await userEvent.tab();
+      await userEvent.keyboard("{End}{ArrowLeft>2/}");
+      await expect(dayOf(canvasElement)).toBe("Sa., 28. Nov.");
+      await expect(said()).toMatch(/Ereignisse: Zeitraum des Berichts$/);
+      await userEvent.keyboard("{ArrowRight}");
+      await expect(said()).not.toContain("Ereignisse");
+      const days = canvas
+        .getAllByRole("row")
+        .filter((row) => row.lastElementChild!.textContent.includes(reported.label));
+      await expect(days).toHaveLength(14);
     });
   },
 };

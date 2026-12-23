@@ -41,7 +41,7 @@ import { type GroupReading, pointerFade, type Scrub, useChartGroup } from "@/int
 import { type ChartIncomplete, firstIncomplete } from "@/internal/chart/incomplete";
 import { aboveAlong, lane, laneAt } from "@/internal/chart/lane";
 import { ChartLegend, type LegendItem } from "@/internal/chart/legend";
-import { type ChartMarker, markerInk, markerPaint, placeMarkers } from "@/internal/chart/markers";
+import { type ChartMarker, placeMarkers } from "@/internal/chart/markers";
 import { type Shape, useMorph } from "@/internal/chart/morph";
 import {
   areaPath,
@@ -51,12 +51,7 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
-import {
-  Readout,
-  type ReadoutContent,
-  type ReadoutNote,
-  type ReadoutRow,
-} from "@/internal/chart/readout";
+import { Readout, type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, linesFor, nearest, rankAxis, share, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
@@ -76,8 +71,8 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { type GroupFigure, GroupHead, patternsOf } from "./group-head";
-import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer } from "./marker-layer";
+import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
+import { FLAG_STRIP, followOnlyLink, MarkerCell, MarkerLayer, noteOf } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
 import { TimeLabels } from "./time-labels";
 
@@ -125,7 +120,7 @@ export type TimeSeriesChartActive<Row> = {
   row: Row;
   /**
    * The markers on it, as the readout lists them: the caller's own objects, in the caller's
-   * order, a span on every point it covers. Empty where there are none.
+   * order (spans without a flag last), a span on every point it covers. Empty where there are none.
    */
   markers: readonly TimeSeriesChartMarker[];
 };
@@ -141,8 +136,8 @@ export type TimeSeriesChartIncomplete = ChartIncomplete;
  * change, a campaign. `at` and `until` take the forms `x` does. Its `label` is worded already
  * („Version 2.3 im App Store“): the chart writes it in its readout, its table and what it says.
  * `tone` is one of the series colours or `muted` (without it, the muted text colour); `quiet`
- * draws it fainter, for one kept for the record that explains nothing; `href` makes its flag a
- * link.
+ * draws it fainter, for one kept for the record that explains nothing; `flag: false` leaves a span
+ * its ground alone, for a stretch that is only set off; `href` makes its flag a link.
  */
 export type TimeSeriesChartMarker = ChartMarker;
 
@@ -239,7 +234,7 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   target?: { value: number; label: string };
   /**
    * What happened when: a hairline across the plot with a small flag above it, or a quiet band
-   * over a span (`until`). Each belongs to the point whose stretch holds it (the `interval`
+   * over a span (`until`), with a flag where it begins unless `flag: false`. Each belongs to the point whose stretch holds it (the `interval`
    * decides: on a chart of days, the whole day; on one of quarters, the quarter); several on
    * one point share a flag with their
    * count. One outside the data's range is not drawn. The readout, the table and the keyboard's
@@ -332,6 +327,9 @@ const splitAt = (
   const counting = times.length >= 2 ? firstIncomplete(run, times, clock) : null;
   return counting === null ? null : counting > 0 ? xs[counting - 1]! : -1;
 };
+
+/** What runs through a group's charts: from the row before to the end of its own (`chart-group`). */
+const through = "-top-(--group-reach) -bottom-(--group-rest)";
 
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown> | undefined)?.[key];
@@ -598,7 +596,8 @@ export function TimeSeriesChart<Row>({
       ),
     [markers, times, clock],
   );
-  const flagged = !group && places.flags.length > 0;
+  const withMarkers = !group && places.flags.length + places.spans.length > 0;
+  const flagged = withMarkers && places.flags.length > 0;
   const withYear = rows.length > 0 && crossesYear(start, end, clock.zone);
   const momentAt = (index: number, year = withYear) =>
     pointLabel(times[index]!, interval, {
@@ -641,13 +640,6 @@ export function TimeSeriesChart<Row>({
         },
       ];
     });
-  const readoutNotes = (index: number): ReadoutNote[] =>
-    places.at(index).map((marker) => ({
-      key: String(marker.key),
-      label: marker.label,
-      color: markerPaint(marker.tone).fill,
-      forced: markerInk(marker),
-    }));
   const points = useMemo(() => rows.map(({ row }) => row as Row), [rows]);
   const lines = useDetails(points, group ? undefined : details, {
     locale: locale ?? tag,
@@ -659,7 +651,7 @@ export function TimeSeriesChart<Row>({
     title: momentAt(index),
     rows: readoutRows(index),
     details: lines && foldDetails(lines[index]!, messages.charts.others),
-    notes: readoutNotes(index),
+    notes: places.at(index).map(noteOf),
   });
   const reached = active !== null;
   const widest = useMemo(
@@ -942,181 +934,199 @@ export function TimeSeriesChart<Row>({
           <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} masked={masked} />
         )}
 
-        <div
-          ref={plot}
-          data-slot="time-series-chart-plot"
-          data-live={live || undefined}
-          data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
-          // In a group the group is what the pointer and the keys walk.
-          {...(!group && {
-            role: "group",
-            "aria-roledescription": words.chart,
-            // The keys are named only where there is something to walk.
-            "aria-label": rows.length > 0 ? `${label}. ${words.hint}` : label,
-            tabIndex: rows.length > 0 ? 0 : undefined,
-            onPointerDown,
-            onPointerMove,
-            onPointerUp: onPointerEnd,
-            onPointerCancel: onPointerEnd,
-            onPointerLeave: onPointerEnd,
-            onClick,
-            onKeyDown,
-            onBlur: hide,
-          })}
-          className={cn(
-            "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
-            // A plot whose points can be chosen says so under the pointer.
-            !group && onPointClick && "cursor-pointer",
-            // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
-            // readout with lines of the caller's (`aboveAlong`).
-            (flagged || details || group) && "@container",
-            // Browsers in which a size container stacks its content for itself would draw the
-            // marks of time over a readout taller than the plot. Only while it shows, or the
-            // chart stays over a page's sticky bar.
-            !group && details && active?.shown && "z-10",
-            "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
-          )}
-        >
-          {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
-          {(rows.length > 0 || group) && (
-            <AxisLines
-              ticks={scaled ? valueTicks : valueTicks.slice(foot, foot + 1)}
-              line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
-            />
-          )}
-
-          {group?.places && (
-            <>
-              <MarkerLayer
-                places={group.places}
-                xs={xs}
-                onMarkerClick={group.onMarkerClick}
-                only="rules"
-                className="-top-(--group-reach)"
+        <PlotRow grouped={grouped}>
+          <div
+            ref={plot}
+            data-slot="time-series-chart-plot"
+            data-live={live || undefined}
+            data-scrubbing={active?.shown && active.touch ? "touch" : undefined}
+            // In a group the group is what the pointer and the keys walk.
+            {...(!group && {
+              role: "group",
+              "aria-roledescription": words.chart,
+              // The keys are named only where there is something to walk.
+              "aria-label": rows.length > 0 ? `${label}. ${words.hint}` : label,
+              tabIndex: rows.length > 0 ? 0 : undefined,
+              onPointerDown,
+              onPointerMove,
+              onPointerUp: onPointerEnd,
+              onPointerCancel: onPointerEnd,
+              onPointerLeave: onPointerEnd,
+              onClick,
+              onKeyDown,
+              onBlur: hide,
+            })}
+            className={cn(
+              "relative col-start-2 row-start-1 h-(--chart-height) touch-pan-y select-none",
+              // A plot whose points can be chosen says so under the pointer.
+              !group && onPointClick && "cursor-pointer",
+              // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
+              // readout with lines of the caller's (`aboveAlong`).
+              (flagged || details || group) && "@container",
+              // Browsers in which a size container stacks its content for itself would draw the
+              // marks of time over a readout taller than the plot. Only while it shows, or the
+              // chart stays over a page's sticky bar.
+              !group && details && active?.shown && "z-10",
+              "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+            )}
+          >
+            {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
+            {(rows.length > 0 || group) && (
+              <AxisLines
+                ticks={scaled ? valueTicks : valueTicks.slice(foot, foot + 1)}
+                line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
               />
-              {group.first === id && (
+            )}
+
+            {group?.places && (
+              <>
                 <MarkerLayer
                   places={group.places}
                   xs={xs}
                   onMarkerClick={group.onMarkerClick}
-                  only="flags"
+                  only="rules"
+                  className={through}
                 />
-              )}
-            </>
-          )}
-          {flagged && (
-            <MarkerLayer
-              places={places}
-              xs={xs}
-              onMarkerClick={onMarkerClick}
-              className={cn("transition-opacity spring-settle", pending && "opacity-45")}
-            />
-          )}
+                {group.first === id && (
+                  <MarkerLayer
+                    places={group.places}
+                    xs={xs}
+                    onMarkerClick={group.onMarkerClick}
+                    only="flags"
+                  />
+                )}
+              </>
+            )}
+            {withMarkers && (
+              <MarkerLayer
+                places={places}
+                xs={xs}
+                onMarkerClick={onMarkerClick}
+                className={cn("transition-opacity spring-settle", pending && "opacity-45")}
+              />
+            )}
 
-          {(group ? !hasValues : rows.length === 0) ? (
-            <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
-              {empty === undefined && untold ? messages.charts.empty : empty}
-            </p>
-          ) : placed ? (
-            <svg
-              ref={svg}
-              aria-hidden
-              viewBox={`0 0 ${SIZE} ${SIZE}`}
-              preserveAspectRatio="none"
-              className={cn(
-                "absolute inset-0 size-full overflow-visible transition-opacity spring-settle",
-                pending && "opacity-45",
-                drawIn && "chart-draw",
-              )}
-            >
-              {drawn.map((entry, order) => {
-                const shape = shapes[order]!;
-                const color = colorOf(entry);
-                const split =
-                  entry.incomplete === undefined
-                    ? chartSplit
-                    : splitAt(entry.incomplete, own, clock);
-                // By its place, not its key, which may hold a space or a bracket.
-                const run = `${id}-${order}`;
-                // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
-                const spans =
-                  bridge === "faint"
-                    ? bridges(shape.points, rowsOf[order] ?? [], (row) =>
-                        quietAt(rows[row]?.row, entry),
-                      )
-                    : [];
-                const line = {
-                  "data-series": entry.key,
-                  "data-shape": "line",
-                  fill: "none",
-                  strokeWidth: 2,
-                  strokeLinejoin: "round",
-                  strokeLinecap: "round",
-                  vectorEffect: "non-scaling-stroke",
-                  // SVG keeps the colour it was written in: a lone line would vanish on a
-                  // Canvas its colour was not chosen for.
-                  className: forcedStroke[inkOf(entry)],
-                } as const;
-                return (
-                  <g
-                    key={entry.key}
-                    className="transition-opacity spring-settle in-data-live:starting:opacity-0"
-                    style={{ "--series": color } as CSSProperties}
-                  >
-                    {area && entry.kind !== "comparison" && (
-                      <>
-                        <linearGradient
-                          // Without the series' key: a key with a space or a bracket would
-                          // break the `url(#…)` below, and the area would be filled black.
-                          id={`${id}-wash`}
-                          // The wash of the one series follows its line in forced colours.
-                          className="forced-colors:[--series:CanvasText]"
-                          gradientUnits="userSpaceOnUse"
-                          x1={0}
-                          x2={0}
-                          y1={0}
-                          y2={SIZE}
-                        >
-                          <stop
-                            offset={0}
-                            style={{
-                              stopColor: "var(--series)",
-                              stopOpacity: wash === "fade" ? 0.2 : 0.1,
-                            }}
+            {(group ? !hasValues : rows.length === 0) ? (
+              <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
+                {empty === undefined && untold ? messages.charts.empty : empty}
+              </p>
+            ) : placed ? (
+              <svg
+                ref={svg}
+                aria-hidden
+                viewBox={`0 0 ${SIZE} ${SIZE}`}
+                preserveAspectRatio="none"
+                className={cn(
+                  "absolute inset-0 size-full overflow-visible transition-opacity spring-settle",
+                  pending && "opacity-45",
+                  drawIn && "chart-draw",
+                )}
+              >
+                {drawn.map((entry, order) => {
+                  const shape = shapes[order]!;
+                  const color = colorOf(entry);
+                  const split =
+                    entry.incomplete === undefined
+                      ? chartSplit
+                      : splitAt(entry.incomplete, own, clock);
+                  // By its place, not its key, which may hold a space or a bracket.
+                  const run = `${id}-${order}`;
+                  // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
+                  const spans =
+                    bridge === "faint"
+                      ? bridges(shape.points, rowsOf[order] ?? [], (row) =>
+                          quietAt(rows[row]?.row, entry),
+                        )
+                      : [];
+                  const line = {
+                    "data-series": entry.key,
+                    "data-shape": "line",
+                    fill: "none",
+                    strokeWidth: 2,
+                    strokeLinejoin: "round",
+                    strokeLinecap: "round",
+                    vectorEffect: "non-scaling-stroke",
+                    // SVG keeps the colour it was written in: a lone line would vanish on a
+                    // Canvas its colour was not chosen for.
+                    className: forcedStroke[inkOf(entry)],
+                  } as const;
+                  return (
+                    <g
+                      key={entry.key}
+                      className="transition-opacity spring-settle in-data-live:starting:opacity-0"
+                      style={{ "--series": color } as CSSProperties}
+                    >
+                      {area && entry.kind !== "comparison" && (
+                        <>
+                          <linearGradient
+                            // Without the series' key: a key with a space or a bracket would
+                            // break the `url(#…)` below, and the area would be filled black.
+                            id={`${id}-wash`}
+                            // The wash of the one series follows its line in forced colours.
+                            className="forced-colors:[--series:CanvasText]"
+                            gradientUnits="userSpaceOnUse"
+                            x1={0}
+                            x2={0}
+                            y1={0}
+                            y2={SIZE}
+                          >
+                            <stop
+                              offset={0}
+                              style={{
+                                stopColor: "var(--series)",
+                                stopOpacity: wash === "fade" ? 0.2 : 0.1,
+                              }}
+                            />
+                            <stop
+                              offset={1}
+                              style={{
+                                stopColor: "var(--series)",
+                                stopOpacity: wash === "fade" ? 0.01 : 0.1,
+                              }}
+                            />
+                          </linearGradient>
+                          <path
+                            data-series={entry.key}
+                            data-shape="area"
+                            d={morphless(shape, "area")}
+                            style={{ fill: `url(#${id}-wash)` }}
                           />
-                          <stop
-                            offset={1}
-                            style={{
-                              stopColor: "var(--series)",
-                              stopOpacity: wash === "fade" ? 0.01 : 0.1,
-                            }}
-                          />
-                        </linearGradient>
-                        <path
-                          data-series={entry.key}
-                          data-shape="area"
-                          d={morphless(shape, "area")}
-                          style={{ fill: `url(#${id}-wash)` }}
-                        />
-                      </>
-                    )}
-                    {split !== null && (
-                      <defs>
-                        <clipPath id={`${run}-done`}>
-                          <rect x={-SIZE} y={-SIZE} width={SIZE + split * SIZE} height={3 * SIZE} />
-                        </clipPath>
-                        <clipPath id={`${run}-open`}>
-                          <rect x={split * SIZE} y={-SIZE} width={3 * SIZE} height={3 * SIZE} />
-                        </clipPath>
-                      </defs>
-                    )}
-                    {spans.length > 0 && (
-                      <defs>
-                        {/* The line as measured: everything but the bridged stretches. */}
-                        <clipPath id={`${run}-measured`}>
-                          {[-1, ...spans.map(([, to]) => to)].map((from, index) => {
-                            const to = spans[index]?.[0] ?? 2;
-                            return (
+                        </>
+                      )}
+                      {split !== null && (
+                        <defs>
+                          <clipPath id={`${run}-done`}>
+                            <rect
+                              x={-SIZE}
+                              y={-SIZE}
+                              width={SIZE + split * SIZE}
+                              height={3 * SIZE}
+                            />
+                          </clipPath>
+                          <clipPath id={`${run}-open`}>
+                            <rect x={split * SIZE} y={-SIZE} width={3 * SIZE} height={3 * SIZE} />
+                          </clipPath>
+                        </defs>
+                      )}
+                      {spans.length > 0 && (
+                        <defs>
+                          {/* The line as measured: everything but the bridged stretches. */}
+                          <clipPath id={`${run}-measured`}>
+                            {[-1, ...spans.map(([, to]) => to)].map((from, index) => {
+                              const to = spans[index]?.[0] ?? 2;
+                              return (
+                                <rect
+                                  key={index}
+                                  x={from * SIZE}
+                                  y={-SIZE}
+                                  width={(to - from) * SIZE}
+                                  height={3 * SIZE}
+                                />
+                              );
+                            })}
+                          </clipPath>
+                          <clipPath id={`${run}-bridged`}>
+                            {spans.map(([from, to], index) => (
                               <rect
                                 key={index}
                                 x={from * SIZE}
@@ -1124,227 +1134,218 @@ export function TimeSeriesChart<Row>({
                                 width={(to - from) * SIZE}
                                 height={3 * SIZE}
                               />
-                            );
-                          })}
-                        </clipPath>
-                        <clipPath id={`${run}-bridged`}>
-                          {spans.map(([from, to], index) => (
-                            <rect
-                              key={index}
-                              x={from * SIZE}
-                              y={-SIZE}
-                              width={(to - from) * SIZE}
-                              height={3 * SIZE}
-                            />
-                          ))}
-                        </clipPath>
-                      </defs>
-                    )}
-                    {(spans.length > 0 ? (["measured", "bridged"] as const) : [null]).map(
-                      (part) => (
-                        <g
-                          key={part ?? "whole"}
-                          data-bridge={part === "bridged" ? "" : undefined}
-                          clipPath={part ? `url(#${run}-${part})` : undefined}
-                          className={part === "bridged" ? "opacity-40" : undefined}
-                        >
-                          <path
-                            {...line}
-                            d={morphless(shape, "line")}
-                            clipPath={split !== null ? `url(#${run}-done)` : undefined}
-                            style={{ stroke: color }}
-                          />
-                          {split !== null && (
+                            ))}
+                          </clipPath>
+                        </defs>
+                      )}
+                      {(spans.length > 0 ? (["measured", "bridged"] as const) : [null]).map(
+                        (part) => (
+                          <g
+                            key={part ?? "whole"}
+                            data-bridge={part === "bridged" ? "" : undefined}
+                            clipPath={part ? `url(#${run}-${part})` : undefined}
+                            className={part === "bridged" ? "opacity-40" : undefined}
+                          >
                             <path
                               {...line}
                               d={morphless(shape, "line")}
-                              strokeDasharray="1 5"
-                              clipPath={`url(#${run}-open)`}
+                              clipPath={split !== null ? `url(#${run}-done)` : undefined}
                               style={{ stroke: color }}
                             />
-                          )}
-                        </g>
-                      ),
-                    )}
-                  </g>
-                );
-              })}
-            </svg>
-          ) : null}
+                            {split !== null && (
+                              <path
+                                {...line}
+                                d={morphless(shape, "line")}
+                                strokeDasharray="1 5"
+                                clipPath={`url(#${run}-open)`}
+                                style={{ stroke: color }}
+                              />
+                            )}
+                          </g>
+                        ),
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+            ) : null}
 
-          {target && rows.length > 0 && scaled && (
-            <div
-              aria-hidden
-              className={cn(
-                lane,
-                "transition-[translate] spring-settle motion-reduce:transition-none",
-              )}
-              style={laneAt(undefined, up(target.value))}
-            >
+            {target && rows.length > 0 && scaled && (
               <div
+                aria-hidden
                 className={cn(
-                  "absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60",
-                  forcedRule,
+                  lane,
+                  "transition-[translate] spring-settle motion-reduce:transition-none",
                 )}
-              />
-              <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
-                {target.label}
-              </span>
-            </div>
-          )}
+                style={laneAt(undefined, up(target.value))}
+              >
+                <div
+                  className={cn(
+                    "absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60",
+                    forcedRule,
+                  )}
+                />
+                <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
+                  {target.label}
+                </span>
+              </div>
+            )}
 
-          {/* The crosshair, under the discs of the values no line reaches: one it reaches grows
-              into the pointer's dot, which no line may cross. */}
-          {active && (
-            <div
-              key={`crosshair-${active.entry}`}
-              aria-hidden
-              data-shown={active.shown || undefined}
-              className={cn(lane, group && "-top-(--group-reach)", pointerFade)}
-            >
-              {crosshair === "band" ? (
-                <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
-                  <div
-                    className={cn(
-                      "absolute inset-y-0 right-0 translate-x-1/2 rounded-sm bg-hover",
-                      forcedBand,
-                    )}
-                    style={{ width: `${Math.max(step * 100, 0.5)}%` }}
-                  />
-                </div>
-              ) : (
-                <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
-                  <div
-                    className={cn(
-                      "absolute inset-y-0 right-0 w-px translate-x-1/2 bg-line",
-                      forcedPointer,
-                    )}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* The values no line reaches: a small disc of the series' colour, uncovered with the
-              lines, that grows into the pointer's dot where the pointer stands on it (Justin,
-              2026-12-03). The layer stands with the lines, so a disc that joins later fades in
-              rather than drawing in. It lies over the target's line, as the series' lines do. */}
-          {rows.length > 0 && placed && (
-            <div
-              aria-hidden
-              className={cn(
-                lane,
-                "transition-opacity spring-settle",
-                pending && "opacity-45",
-                drawIn && "chart-draw",
-              )}
-            >
-              {lone.map(({ entry, index, point }) => {
-                const reached = activeIndex === index;
-                return (
-                  // Across, a disc stands at once where its moment is, as the line's points and
-                  // the time labels do; only its height glides, as the line re-forms.
-                  <div
-                    // By its moment, so it stays the same disc as the data moves on; two points of one
-                    // moment are told apart by their place.
-                    key={`${entry.key}:${times[index]}${times[index] === times[index - 1] ? `:${index}` : ""}`}
-                    className={cn(
-                      lane,
-                      "transition-opacity spring-settle in-data-live:starting:opacity-0",
-                    )}
-                    style={laneAt(point.x)}
-                  >
+            {/* The crosshair, under the discs of the values no line reaches: one it reaches grows
+                into the pointer's dot, which no line may cross. */}
+            {active && (
+              <div
+                key={`crosshair-${active.entry}`}
+                aria-hidden
+                data-shown={active.shown || undefined}
+                className={cn(lane, group && through, pointerFade)}
+              >
+                {crosshair === "band" ? (
+                  <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
                     <div
                       className={cn(
-                        lane,
-                        "transition-[translate] spring-settle motion-reduce:transition-none",
+                        "absolute inset-y-0 right-0 translate-x-1/2 rounded-sm bg-hover",
+                        forcedBand,
                       )}
-                      style={laneAt(undefined, 1 - point.y)}
-                    >
-                      {/* The pointer's dot, scaled to 6px at rest with its ring faded out. It
-                          grows on the spring the pointer's layer fades in on, and shrinks on
-                          the one it fades out on; under reduced motion it changes size at once. */}
-                      <span
-                        data-series={entry.key}
-                        data-shape="dot"
-                        data-active={reached || undefined}
-                        className={cn(
-                          "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 transition-[scale] motion-reduce:transition-none",
-                          reached ? "scale-100 spring-snap" : "scale-60 spring-leave",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "absolute inset-0 rounded-full ring-2 ring-ground transition-opacity in-data-[slot=card]:ring-surface",
-                            reached ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
-                          )}
-                        />
-                        {/* Grown, it is the pointer's dot, and in forced colours inked as one. */}
-                        <span
-                          className={cn(
-                            "absolute inset-0 rounded-full",
-                            (reached ? forcedPointerDot : forcedBox)[inkOf(entry)],
-                          )}
-                          style={{ backgroundColor: colorOf(entry) }}
-                        />
-                      </span>
-                    </div>
+                      style={{ width: `${Math.max(step * 100, 0.5)}%` }}
+                    />
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ) : (
+                  <div className={cn(lane, "chart-follow")} style={laneAt(activeX)}>
+                    <div
+                      className={cn(
+                        "absolute inset-y-0 right-0 w-px translate-x-1/2 bg-line",
+                        forcedPointer,
+                      )}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
-          {active && (
-            <div
-              key={`point-${active.entry}`}
-              aria-hidden
-              data-shown={active.shown || undefined}
-              // Above the marks of time, which a readout taller than the plot reaches.
-              className={cn(lane, !group && "z-10", pointerFade)}
-            >
-              {shown.map((entry) => {
-                const number = value(rows[active.index]!.row, entry.key);
-                return (
-                  <PointerDot
-                    key={entry.key}
-                    x={activeX}
-                    // A value no line reaches is its own disc, grown into this dot.
-                    up={number === null || isLone(entry, active.index) ? null : up(number)}
-                    color={colorOf(entry)}
-                    forced={inkOf(entry)}
-                  />
-                );
-              })}
-              {readout && !group && (
-                <div
-                  // Of its own in either place: where the first width shows that it stands above,
-                  // it is there at once instead of travelling from beside its point.
-                  key={above ? "above" : "beside"}
-                  className={cn(lane, "chart-follow")}
-                  style={laneAt(activeX)}
-                >
-                  <Readout
-                    {...contentOf(active.index)}
-                    widest={widest}
-                    plot={plot}
-                    onFit={fit}
-                    className={cn(
-                      "absolute top-0 right-0",
-                      above
-                        ? "chart-follow"
-                        : cn(
-                            "transition-[translate] spring-settle motion-reduce:transition-none",
-                            activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
-                          ),
-                    )}
-                    style={above ? aboveAlong(activeX, above, flagged ? FLAG_STRIP : 0) : undefined}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+            {/* The values no line reaches: a small disc of the series' colour, uncovered with the
+                lines, that grows into the pointer's dot where the pointer stands on it (Justin,
+                2026-12-03). The layer stands with the lines, so a disc that joins later fades in
+                rather than drawing in. It lies over the target's line, as the series' lines do. */}
+            {rows.length > 0 && placed && (
+              <div
+                aria-hidden
+                className={cn(
+                  lane,
+                  "transition-opacity spring-settle",
+                  pending && "opacity-45",
+                  drawIn && "chart-draw",
+                )}
+              >
+                {lone.map(({ entry, index, point }) => {
+                  const reached = activeIndex === index;
+                  return (
+                    // Across, a disc stands at once where its moment is, as the line's points and
+                    // the time labels do; only its height glides, as the line re-forms.
+                    <div
+                      // By its moment, so it stays the same disc as the data moves on; two points of one
+                      // moment are told apart by their place.
+                      key={`${entry.key}:${times[index]}${times[index] === times[index - 1] ? `:${index}` : ""}`}
+                      className={cn(
+                        lane,
+                        "transition-opacity spring-settle in-data-live:starting:opacity-0",
+                      )}
+                      style={laneAt(point.x)}
+                    >
+                      <div
+                        className={cn(
+                          lane,
+                          "transition-[translate] spring-settle motion-reduce:transition-none",
+                        )}
+                        style={laneAt(undefined, 1 - point.y)}
+                      >
+                        {/* The pointer's dot, scaled to 6px at rest with its ring faded out. It
+                            grows on the spring the pointer's layer fades in on, and shrinks on
+                            the one it fades out on; under reduced motion it changes size at once. */}
+                        <span
+                          data-series={entry.key}
+                          data-shape="dot"
+                          data-active={reached || undefined}
+                          className={cn(
+                            "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 transition-[scale] motion-reduce:transition-none",
+                            reached ? "scale-100 spring-snap" : "scale-60 spring-leave",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "absolute inset-0 rounded-full ring-2 ring-ground transition-opacity in-data-[slot=card]:ring-surface",
+                              reached ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
+                            )}
+                          />
+                          {/* Grown, it is the pointer's dot, and in forced colours inked as one. */}
+                          <span
+                            className={cn(
+                              "absolute inset-0 rounded-full",
+                              (reached ? forcedPointerDot : forcedBox)[inkOf(entry)],
+                            )}
+                            style={{ backgroundColor: colorOf(entry) }}
+                          />
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {active && (
+              <div
+                key={`point-${active.entry}`}
+                aria-hidden
+                data-shown={active.shown || undefined}
+                // Above the marks of time, which a readout taller than the plot reaches.
+                className={cn(lane, !group && "z-10", pointerFade)}
+              >
+                {shown.map((entry) => {
+                  const number = value(rows[active.index]!.row, entry.key);
+                  return (
+                    <PointerDot
+                      key={entry.key}
+                      x={activeX}
+                      // A value no line reaches is its own disc, grown into this dot.
+                      up={number === null || isLone(entry, active.index) ? null : up(number)}
+                      color={colorOf(entry)}
+                      forced={inkOf(entry)}
+                    />
+                  );
+                })}
+                {readout && !group && (
+                  <div
+                    // Of its own in either place: where the first width shows that it stands above,
+                    // it is there at once instead of travelling from beside its point.
+                    key={above ? "above" : "beside"}
+                    className={cn(lane, "chart-follow")}
+                    style={laneAt(activeX)}
+                  >
+                    <Readout
+                      {...contentOf(active.index)}
+                      widest={widest}
+                      plot={plot}
+                      onFit={fit}
+                      className={cn(
+                        "absolute top-0 right-0",
+                        above
+                          ? "chart-follow"
+                          : cn(
+                              "transition-[translate] spring-settle motion-reduce:transition-none",
+                              activeX > 0.5 ? "-translate-x-3" : "translate-x-[calc(100%+0.75rem)]",
+                            ),
+                      )}
+                      style={
+                        above ? aboveAlong(activeX, above, flagged ? FLAG_STRIP : 0) : undefined
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </PlotRow>
 
         {!group && (
           <TimeLabels
@@ -1373,7 +1374,7 @@ export function TimeSeriesChart<Row>({
                   </th>
                 ))}
                 {details && <th scope="col">{words.details}</th>}
-                {flagged && <th scope="col">{words.markers}</th>}
+                {withMarkers && <th scope="col">{words.markers}</th>}
               </tr>
             </thead>
             <tbody>
@@ -1395,7 +1396,7 @@ export function TimeSeriesChart<Row>({
                     );
                   })}
                   {lines && <td>{sayDetails(lines[index]!)}</td>}
-                  {flagged && (
+                  {withMarkers && (
                     <MarkerCell markers={places.at(index)} onMarkerClick={onMarkerClick} />
                   )}
                 </tr>
