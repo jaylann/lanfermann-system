@@ -791,6 +791,31 @@ export const WeekPhoneOpens: Story = {
       await waitFor(() => expect(told()).toBe("2026-12-24 2026-12-25"), { timeout: 3000 });
       await expect(inSight()).toEqual(["2026-12-25"]);
     });
+
+    await step("a key takes the box over only once it stands", async () => {
+      const box = scroller();
+      await userEvent.click(canvas.getByRole("button", { name: "Zur nächsten Woche" }));
+      const from = box.scrollLeft;
+      await waitFor(() => expect(box.scrollLeft).not.toBe(from), { interval: 10 });
+      await fireEvent.keyDown(box, { key: "Shift" });
+      const day = box.querySelector("[data-calendar-column]")!.getBoundingClientRect().width;
+      await waitFor(
+        async () => {
+          await expect(inSight()).toEqual(["2027-01-01"]);
+          await expect(
+            Math.abs(box.scrollLeft - Math.round(box.scrollLeft / day) * day),
+          ).toBeLessThan(1);
+        },
+        { timeout: 3000, interval: 20 },
+      );
+      // The calendar still watches over the box here, but it stands: a key's scroll is the reader's.
+      await fireEvent.keyDown(box, { key: "ArrowRight" });
+      box.scrollBy({ left: day, behavior: "smooth" });
+      await waitFor(() => expect(told()).toBe("2026-12-24 2026-12-25 2027-01-01 2027-01-02"), {
+        timeout: 3000,
+      });
+      await expect(inSight()).toEqual(["2027-01-02"]);
+    });
   },
 };
 

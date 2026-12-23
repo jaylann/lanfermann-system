@@ -337,22 +337,27 @@ export function useCalendarRun({
       askIn(REST_MS);
     };
     // A hand on the box takes it over from a scroll the calendar started, a finger that lay on
-    // it before as soon as it moves. So does a key: the browser scrolls a box that has the focus.
+    // it before as soon as it moves.
     const onHand = () => {
       guided.current = false;
+    };
+    // So does a key, which scrolls a box that has the focus, but only once the box stands where
+    // it belongs: most keys scroll nothing, and would leave it on its way.
+    const onKey = () => {
+      if (Math.abs(read(node) - latest.current.beyond * fit(node)) <= 1) onHand();
     };
 
     node.addEventListener("scroll", onScroll, { passive: true });
     node.addEventListener("wheel", onHand, { passive: true });
     node.addEventListener("touchstart", onHand, { passive: true });
     node.addEventListener("touchmove", onHand, { passive: true });
-    node.addEventListener("keydown", onHand);
+    node.addEventListener("keydown", onKey);
     return () => {
       node.removeEventListener("scroll", onScroll);
       node.removeEventListener("wheel", onHand);
       node.removeEventListener("touchstart", onHand);
       node.removeEventListener("touchmove", onHand);
-      node.removeEventListener("keydown", onHand);
+      node.removeEventListener("keydown", onKey);
       cancelAnimationFrame(frame);
       window.clearTimeout(timer.current);
     };
