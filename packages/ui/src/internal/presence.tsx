@@ -178,12 +178,30 @@ export function usePresence<Item>(
 }
 
 /**
+ * The property whose transition an event is about. React hands `propertyName` over for
+ * `transitionend` only; for one that was cancelled just the browser's own event names it.
+ */
+export const transitionOf = (event: TransitionEvent<HTMLElement>) => event.nativeEvent.propertyName;
+
+/**
  * What every place carries: its key, whether it is leaving, and the two events that say it has
  * left. What has left the owner's list can no longer be pressed or focused (`inert`).
+ *
+ * A place taken out while it still comes in turns round: its entrance is cancelled, and its way
+ * out runs in the entrance's place. That cancel comes when the place is already leaving and does
+ * not say that it has left. Only the same property is asked, not whether anything runs: a glide
+ * may outlast the fade that says a place has left (`onFaded`).
  */
 export function placeProps(place: Place<unknown>, left: (key: string) => void) {
   const ended = (event: TransitionEvent<HTMLElement>) => {
-    if (place.leaving && event.target === event.currentTarget) left(place.key);
+    if (!place.leaving || event.target !== event.currentTarget) return;
+    const property = transitionOf(event);
+    const turnedRound = event.currentTarget
+      .getAnimations()
+      .some(
+        (running) => "transitionProperty" in running && running.transitionProperty === property,
+      );
+    if (!turnedRound) left(place.key);
   };
   return {
     "data-key": place.key,
