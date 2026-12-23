@@ -164,14 +164,15 @@ describe("decimals", () => {
   const write = (more: Partial<DatabaseNumberProperty>, value: number, locale = "de-DE") =>
     plain(formatValueNumber({ id: "n", label: "N", type: "number", ...more }, value, locale));
 
-  it("writes a small share with as many as asked for", () => {
+  it("writes a share with exactly as many as asked for", () => {
     const two = { format: "percent", decimals: 2 } as const;
     expect(write(two, 0.0008)).toBe("0,08 %");
     expect(write(two, 0.0008, "en-GB")).toBe("0.08%");
     expect(write(two, 0.0004)).toBe("0,04 %");
-    expect(write(two, 0.005)).toBe("0,5 %");
+    expect(write(two, 0.005)).toBe("0,50 %");
     expect(write(two, 0.9995)).toBe("99,95 %");
-    expect(write(two, 0)).toBe("0 %");
+    expect(write(two, 0)).toBe("0,00 %");
+    expect(write(two, 0.12)).toBe("12,00 %");
   });
 
   it("changes nothing where none are given", () => {
@@ -183,9 +184,12 @@ describe("decimals", () => {
 
   it("holds for a plain number and an amount, not for a length of time", () => {
     expect(write({ decimals: 1 }, 8.4371)).toBe("8,4");
+    expect(write({ decimals: 1 }, 6)).toBe("6,0");
+    expect(write({ decimals: 1 }, 1250, "en-GB")).toBe("1,250.0");
+    expect(write({ decimals: 0 }, 6.1)).toBe("6");
     expect(write({ format: "money", decimals: 0 }, 117_074.4)).toBe("117.074 €");
     expect(write({ format: "money", decimals: 4 }, 0.0042)).toBe("0,0042 €");
-    expect(write({ format: "money", decimals: 4 }, 2)).toBe("2,00 €");
+    expect(write({ format: "money", decimals: 4 }, 2)).toBe("2,0000 €");
     expect(write({ format: "duration", decimals: 0 }, 2.4)).toBe("2,4 s");
   });
 
@@ -214,10 +218,10 @@ describe("decimals", () => {
 
   it("writes 0 for what adding floats leaves of one, and never a minus before it", () => {
     for (const format of ["plain", "percent"] as const) {
-      const zero = format === "percent" ? "0 %" : "0";
+      const sign = format === "percent" ? " %" : "";
       for (const none of [0, -0, 0.1 + 0.2 - 0.3, 0.3 - 0.1 - 0.2]) {
-        expect(write({ format }, none)).toBe(zero);
-        expect(write({ format, decimals: 2 }, none)).toBe(zero);
+        expect(write({ format }, none)).toBe(`0${sign}`);
+        expect(write({ format, decimals: 2 }, none)).toBe(`0,00${sign}`);
       }
     }
   });
@@ -237,7 +241,8 @@ describe("decimals", () => {
     };
     expect(change(undefined, 0.0008, 0.0004)).toEqual(["flat", "0 Pkt."]);
     expect(change(2, 0.0008, 0.0004)).toEqual(["up", "+0,04 Pkt."]);
-    expect(change(2, 0.00081, 0.0008)).toEqual(["flat", "0 Pkt."]);
+    expect(change(2, 0.00081, 0.0008)).toEqual(["flat", "0,00 Pkt."]);
+    expect(change(2, 0.012, 0.007)).toEqual(["up", "+0,50 Pkt."]);
     expect(change(0, 0.052, 0.05)).toEqual(["up", "+0,2 Pkt."]);
   });
 });

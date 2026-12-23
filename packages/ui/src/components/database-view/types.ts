@@ -243,11 +243,13 @@ export type DatabaseNumberProperty = PropertyWithDetails &
     format?: "plain" | "money" | "percent" | "duration";
     currency?: string;
     /**
-     * The most decimals its numbers are written with, whatever their size; a zero at the end is
-     * left out, except an amount's cents. Without it a share has one below ten percent and none
-     * from there on, a plain number up to three, and money its currency's two. A share that is
-     * often far below one percent takes `2`: 0.0008 is then „0,08 %“, not „0,1 %“. A share's
-     * change is written with as many, and at least one. Not read with `format: "duration"`.
+     * The decimals its numbers are written with: exactly as many, whatever their size, so 6 is
+     * „6,0“ beside „6,1“ and a column's figures line up. Without it a share has one below ten
+     * percent and none from there on, a plain number up to three, each without a zero at the end,
+     * and money its currency's two. A share that is often far below one percent takes `2`: 0.0008
+     * is then „0,08 %“, not „0,1 %“. A share's change is written with as many, and with one where
+     * that is none. Sorted and filtered is by the number itself. Not read with
+     * `format: "duration"`.
      *
      * With or without it, a share, an amount or a plain number that is not 0 never reads as 0:
      * what rounding would make a 0 is written as less than the last decimal („< 0,01 %“).

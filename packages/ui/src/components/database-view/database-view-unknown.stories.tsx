@@ -311,7 +311,7 @@ export const ReadOut: Story = {
     });
     await step("a real 0 is a 0, and what is simply empty says nothing", async () => {
       await expect(
-        within(row("Boden vorbereiten")).getByRole("gridcell", { name: /Klickrate: 0\s%/ }),
+        within(row("Boden vorbereiten")).getByRole("gridcell", { name: /Klickrate: 0,00\s%/ }),
       ).toBeVisible();
       const cells = within(row("Beerensträucher")).getAllByRole("gridcell");
       await expect(cells[1]).toBeEmptyDOMElement();
@@ -480,7 +480,7 @@ export const HintByPointer: Story = {
     });
     await step("a real 0 has no reason to give", async () => {
       await userEvent.hover(
-        within(recordIn(canvasElement, "hecke")).getByText(/^0\s%$/, { selector: ".truncate" }),
+        within(recordIn(canvasElement, "hecke")).getByText(/^0,00\s%$/, { selector: ".truncate" }),
       );
       await sheetGone();
     });
@@ -822,7 +822,7 @@ export const FocusLeftAlone: Story = {
       drawnAsTheFocusGoes(field, { klickrate: 0.05 });
       await userEvent.click(note);
       await waitFor(() =>
-        expect(card.getByRole("button", { name: /^Klickrate: 5\s%/ })).toBeVisible(),
+        expect(card.getByRole("button", { name: /^Klickrate: 5,00\s%/ })).toBeVisible(),
       );
       await settled();
       await expect(note).toHaveFocus();
@@ -960,7 +960,7 @@ export const LineChangesUnderAField: Story = {
       await userEvent.type(await page.findByRole("textbox", { name: "Anfragequote" }), "0,08");
       changeElsewhere("schnitt", { klickrate: 0.05 });
       await waitFor(() =>
-        expect(card.getByRole("button", { name: /^Klickrate: 5\s%/ })).toBeVisible(),
+        expect(card.getByRole("button", { name: /^Klickrate: 5,00\s%/ })).toBeVisible(),
       );
       await settled();
       await expect(key).toBeInTheDocument();
@@ -969,7 +969,7 @@ export const LineChangesUnderAField: Story = {
     });
     await step("its own value arrives: the field closes, the focus is on the value", async () => {
       changeElsewhere("schnitt", { anfragequote: 0.02 });
-      const key = await card.findByRole("button", { name: /^Anfragequote: 2\s%$/ });
+      const key = await card.findByRole("button", { name: /^Anfragequote: 2,00\s%$/ });
       await waitFor(() => expect(field("Anfragequote")).toBeNull());
       await waitFor(() => expect(key).toHaveFocus());
       await expect(linesIn(canvasElement, "schnitt")).toEqual([]);
