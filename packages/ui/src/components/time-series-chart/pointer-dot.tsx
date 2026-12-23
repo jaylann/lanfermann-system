@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 
-import { forcedDotRing, forcedPointerDot, type MarkInk } from "@/internal/chart/forced-colors";
+import {
+  forcedBox,
+  forcedDotRing,
+  forcedPointerDot,
+  type MarkInk,
+} from "@/internal/chart/forced-colors";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { cn } from "@/lib/cn";
 
@@ -16,11 +21,14 @@ export function PointerDot({
   up,
   color,
   forced,
+  inked = false,
 }: {
   x: number;
   up: number | null;
   color: string;
   forced: MarkInk;
+  /** In forced colours in its line's own ink, where the highlight is the colour of another line. */
+  inked?: boolean;
 }) {
   const [stood, setStood] = useState({ up: up ?? 0, seen: up !== null, glides: false });
   // Compared while rendering, as React asks for state that follows a prop.
@@ -38,7 +46,7 @@ export function PointerDot({
           className={cn(
             "absolute right-0 bottom-0 size-2.5 translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-(--surface-below) transition-opacity",
             stood.seen ? "opacity-100 spring-snap" : "opacity-0 spring-leave",
-            forcedPointerDot[forced],
+            (inked ? forcedBox : forcedPointerDot)[forced],
             forcedDotRing,
           )}
           style={{ backgroundColor: color }}

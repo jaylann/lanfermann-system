@@ -25,13 +25,15 @@ type Place = {
   /** The room the marks take over the plot, in px. */
   strip: number;
   widest: ReadoutWidest | undefined;
+  /** Its names are the caller's phrases: they wrap where the chart ends. */
+  namesWrap?: boolean;
   plot: RefObject<HTMLDivElement | null>;
   onFit: ((width: number) => void) | undefined;
 };
 
 /** The sheet in its place. One that goes keeps what it said and where, while it fades. */
 const Words = memo(
-  ({ saying, above, strip, widest, plot, onFit }: Place & { saying: Saying | null }) => {
+  ({ saying, above, strip, widest, namesWrap, plot, onFit }: Place & { saying: Saying | null }) => {
     if (!saying) return null;
     const { content, x, before, lit } = saying;
     return (
@@ -45,6 +47,7 @@ const Words = memo(
         <Readout
           {...content}
           widest={widest}
+          namesWrap={namesWrap}
           plot={plot}
           onFit={onFit}
           className={cn(

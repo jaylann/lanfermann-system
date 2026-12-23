@@ -16,7 +16,15 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
-import { forcedBox, forcedEmpty, forcedKeyLine, forcedSpan, type MarkInk } from "./forced-colors";
+import {
+  forcedBox,
+  forcedChance,
+  forcedEmpty,
+  forcedKeyLine,
+  forcedPicked,
+  forcedSpan,
+  type MarkInk,
+} from "./forced-colors";
 import { type MarkFigure, MarkValue } from "./mark-value";
 import { MarkWords } from "./mark-words";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
@@ -29,10 +37,11 @@ export type ReadoutRow = {
    */
   color: string;
   /**
-   * A short line for a line, a swatch for what is filled, an empty square for nothing. `none` where
-   * the names alone tell the rows apart (a chart each): then no row has a mark, nor room for one.
+   * A short line for a line, dots for one that is estimated, a swatch for what is filled, one of the
+   * ground of chance for what is possible, an empty square for nothing. `none` where the names alone
+   * tell the rows apart (a chart each): then no row has a mark, nor room for one.
    */
-  mark: "line" | "swatch" | "empty" | "none";
+  mark: "line" | "dots" | "swatch" | "chance" | "empty" | "none";
   value: string;
   /**
    * `value` is words in the place of a figure (a moment known without a value): written after
@@ -53,14 +62,25 @@ export type ReadoutRow = {
    * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
    * colour and an edge (`kept`) unless the chart says more; a `transparent` one stays unseen.
    */
-  forced?: MarkInk;
+  forced?: MarkInk | "picked";
 };
+
+const markLook = {
+  line: "h-0.5 w-3 rounded-full",
+  dots: "h-0.5 w-3 mask-[radial-gradient(circle_closest-side,black_95%,transparent)] mask-size-[4px_2px]",
+  swatch: "size-2.5 rounded-[3px]",
+  chance: "size-2.5 rounded-[3px] bg-chance",
+  empty: "size-2.5 rounded-[3px] inset-ring inset-ring-line",
+} satisfies Record<Exclude<ReadoutRow["mark"], "none">, string>;
 
 /** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */
 function forcedMark(row: ReadoutRow): string | undefined {
   if (row.mark === "empty") return forcedEmpty;
+  if (row.mark === "chance") return forcedChance;
+  if (row.forced === "picked") return forcedPicked.box;
   if (row.color === "transparent") return undefined;
-  return (row.mark === "line" ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
+  const line = row.mark === "line" || row.mark === "dots";
+  return (line ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
 }
 
 /**
@@ -115,9 +135,10 @@ function Body({
   more,
   widest,
   wraps = false,
-}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean }) {
+  namesWrap = false,
+}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean; namesWrap?: boolean }) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
-  const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
+  const words = widest || namesWrap ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
   const alone = !rows && details.length === 0 && notes.length === 0;
   return (
@@ -150,15 +171,12 @@ function Body({
             {row.mark !== "none" && (
               <span
                 aria-hidden
-                className={cn(
-                  row.mark === "line"
-                    ? "h-0.5 w-3 rounded-full"
-                    : row.mark === "empty"
-                      ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
-                      : "size-2.5 rounded-[3px]",
-                  forcedMark(row),
-                )}
-                style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
+                className={cn(markLook[row.mark], forcedMark(row))}
+                style={
+                  row.mark === "empty" || row.mark === "chance"
+                    ? undefined
+                    : { backgroundColor: row.color }
+                }
               />
             )}
             {row.quiet ? (
@@ -283,6 +301,7 @@ export function Readout({
   more,
   widest,
   wraps = false,
+  namesWrap = false,
   plot,
   onFit,
   swap,
@@ -301,6 +320,11 @@ export function Readout({
    * Its rows stay on one line each.
    */
   wraps?: boolean;
+  /**
+   * Whether the names of the rows wrap where the chart (a size container) ends, as they do with a
+   * `widest`. What of the chart stands after its plot is `--readout-after`.
+   */
+  namesWrap?: boolean;
   /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
   plot?: RefObject<HTMLElement | null>;
   /** Told how wide it is before it is painted, and again when it or its `plot` changes size. */
@@ -389,7 +413,10 @@ export function Readout({
           className={cn(
             "relative w-max",
             rows && "min-w-36",
-            (widest || wraps) && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
+            widest || wraps
+              ? "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]"
+              : namesWrap &&
+                  "max-w-[calc(100cqw+var(--readout-before,0px)+var(--readout-after,0px))]",
           )}
         >
           {leaving && (
@@ -407,6 +434,7 @@ export function Readout({
                 more={leaving.more}
                 widest={widest}
                 wraps={wraps}
+                namesWrap={namesWrap}
               />
             </div>
           )}
@@ -428,6 +456,7 @@ export function Readout({
               more={more}
               widest={widest}
               wraps={wraps}
+              namesWrap={namesWrap}
             />
           </div>
         </div>

@@ -156,7 +156,7 @@ export function widestOf(places: readonly ReadoutContent[]): ReadoutWidest {
   const notes = places.flatMap((place) => place.notes ?? []);
   const units = [...rows, ...details].flatMap((line) => line.masked ?? []);
   return {
-    lines: rows.some((row) => row.mark === "line"),
+    lines: rows.some((row) => row.mark === "line" || row.mark === "dots"),
     titles: longest(places.map((place) => place.title)),
     values: longest([
       // A series' value never wraps, as a caller's text does.
