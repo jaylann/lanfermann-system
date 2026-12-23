@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Card, CardBar } from "@/components/card/card";
+import { Heading } from "@/components/heading/heading";
 import { StatChange } from "@/components/stat/stat";
 
 import type { FunnelDoor } from "./funnel-doors";
@@ -7,6 +9,31 @@ import type { FunnelStep } from "./funnel-steps";
 
 // Sample figures of the `FunnelRiver` stories, all of them made up: an app with a website, whose
 // impressions are a thousand times its purchases, and two doors that join at the downloads.
+
+/** The card a river stands in, under its name. */
+export function InCard({
+  title,
+  className = "w-[27rem] max-w-full",
+  action,
+  children,
+}: {
+  title: string;
+  className?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className={className}>
+      <CardBar>
+        <Heading level={2} size="label">
+          {title}
+        </Heading>
+        {action}
+      </CardBar>
+      <div className="px-5 py-5">{children}</div>
+    </Card>
+  );
+}
 
 /** A change against the period before, as the hub writes it. */
 export function change(amount: number, unit = "\u202f%"): ReactNode {

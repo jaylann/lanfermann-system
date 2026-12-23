@@ -13,9 +13,9 @@ import { cn } from "@/lib/cn";
 import {
   formatDate,
   formatDuration,
-  formatMoney,
   formatNumber,
   formatPercent,
+  neverAsZero,
   numberFormatter,
 } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
@@ -122,19 +122,6 @@ export function durationUnit(property: Extract<DatabaseProperty, { type: "number
   return property.unit === "ms" ? 0.001 : 1;
 }
 
-/** Below this a number is what adding floats leaves of a 0 (`0.1 + 0.2 - 0.3`), not an amount. */
-const NOISE = 1e-9;
-
-/**
- * A number as `write` writes it, except that one too small for its last decimal says so („< 0,01 %“)
- * and does not read as a 0: a 0 is written for a 0 alone. `least` is the last decimal's one.
- */
-function neverAsZero(value: number, least: number, write: (value: number) => string): string {
-  const size = Math.abs(value);
-  if (size < NOISE || size >= least || write(value) !== write(0)) return write(value);
-  return value < 0 ? `>\u00a0${write(-least)}` : `<\u00a0${write(least)}`;
-}
-
 /**
  * A number in its property's format: money in euros unless said otherwise, a share as percent, a
  * length of time in its units. With at most the property's `decimals`, where it says so. One that
@@ -150,28 +137,21 @@ export function formatValueNumber(
   switch (property.format) {
     case "money": {
       const money = { currency: property.currency ?? "EUR", ...most };
-      const { maximumFractionDigits = 2 } = numberFormatter(locale, {
-        style: "currency",
-        ...money,
-      }).resolvedOptions();
-      return neverAsZero(value, 10 ** -maximumFractionDigits, (amount) =>
-        formatMoney(amount, { locale, ...money }),
-      );
+      return neverAsZero(value, numberFormatter(locale, { style: "currency", ...money }));
     }
     case "percent": {
       // Whole from ten percent on; below, a tenth says what a whole number would round away
       // („2,7 %“, not „3 %“).
       const maximumFractionDigits = decimals ?? (Math.abs(value) < 0.1 ? 1 : 0);
-      return neverAsZero(value, 10 ** -(maximumFractionDigits + 2), (share) =>
-        formatPercent(share, { locale, maximumFractionDigits }),
+      return neverAsZero(
+        value,
+        numberFormatter(locale, { style: "percent", maximumFractionDigits }),
       );
     }
     case "duration":
       return formatDuration(value * durationUnit(property), { locale });
     default:
-      return neverAsZero(value, 10 ** -(decimals ?? 3), (number) =>
-        formatNumber(number, { locale, ...most }),
-      );
+      return neverAsZero(value, numberFormatter(locale, most));
   }
 }
 

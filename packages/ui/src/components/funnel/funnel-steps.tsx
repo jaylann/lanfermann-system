@@ -11,10 +11,9 @@ import { drawn } from "@/internal/drawn";
 import { renderAs } from "@/internal/render-as";
 import { fillStyle, troughFill } from "@/internal/trough";
 import { cn } from "@/lib/cn";
-import { numberFormatter } from "@/lib/format";
 import { Localized, LocalizedNumber } from "@/locale/localized";
 
-import { amountOf, flowRows, joinCuts, rateOptions } from "./flow";
+import { amountOf, flowRows, joinCuts, rateOptions, rateText } from "./flow";
 
 // The rows of one flow, shared by `Funnel` and `FunnelDoors`. Plain markup: server-safe.
 
@@ -140,7 +139,7 @@ export function stepsColumns(
 }
 
 /** A step's identity, for React and for the mark. */
-export const stepKey = (step: FunnelStep) => step.key ?? step.name;
+export const stepKey = (step: Pick<FunnelStep, "key" | "name">) => step.key ?? step.name;
 
 /** The columns of a funnel's grid. */
 const grids: Record<StepsColumns, string> = {
@@ -260,9 +259,9 @@ export function FunnelSteps({
     numbers ? numbers.value(value) : <LocalizedNumber value={value} options={format} />;
   const share = (kept: number) =>
     locale === undefined ? (
-      <LocalizedNumber value={kept} options={rateOptions(kept)} />
+      <LocalizedNumber value={kept} options={rateOptions(kept)} neverAsZero />
     ) : (
-      numberFormatter(locale, rateOptions(kept)).format(kept)
+      rateText(kept, locale)
     );
 
   return (

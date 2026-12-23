@@ -21,20 +21,85 @@ import { cn } from "@/lib/cn";
 import { numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
-import { flowRows, rateOptions } from "./flow";
-import type { FunnelDoor, FunnelDoorsProps } from "./funnel-doors";
+import { flowShares, rateText } from "./flow";
+import type { FunnelDoor, FunnelDoorsProps, FunnelDoorsWords } from "./funnel-doors";
 import { type FunnelMark, type FunnelStep, markTones, stepKey } from "./funnel-steps";
-import { type RiverLine, riverLines, type RiverStream, unnamedPart } from "./river";
-import { glintShape, sectionCorners, sectionShape } from "./river-shape";
+import { courseOf, type RiverLine, riverLines, type RiverStream, unnamedPart } from "./river";
+import { stepId, Water } from "./river-water";
 
-export type FunnelRiverProps = Omit<FunnelDoorsProps, "doors" | "data" | "layout" | "tone"> & {
+/** A step of a `FunnelRiver`: a funnel's step, and one whose width is not its count. */
+export type FunnelRiverStep = Omit<FunnelStep, "value"> & {
+  /**
+   * How many reached it.
+   * - `null`: nobody knows, because the source is away or counts too few. It is no 0: a word stands
+   *   in the count's place (`words.unknown`, or a `figure` of its own), the river shows that its
+   *   width is not known, and no share is taken of it. Say why in the `remark`.
+   * - `false`: it counts nobody. A page that has loaded says how fast, not how many: its `figure`
+   *   says so. It stands dry between two streams, and the step after it starts a new count (give it
+   *   a `rate` where it is a share all the same).
+   */
+  value: number | null | false;
+  /**
+   * How wide the river is here apart from the count: the share, from 0 to 1, of what is usual at this
+   * step. For steps with no unit in common (impressions, clicks, visitors), where the width says how
+   * well each does and not how many it counts: 1 where as many come as usual, 0.1 where a tenth does,
+   * 0 for none. Over 1 it is drawn as 1; one that is no finite number, as where the usual is 0, is as
+   * if left out. The share stands under the figure, and one sentence under the river says that a
+   * width is that and no amount (`words.usual`, `words.width`).
+   *
+   * It counts whatever `value` is. Best for every step of a flow: the steps with a count alone keep
+   * their one scale, and beside them a tenth of the usual may be wider than a count ten times as large.
+   */
+  width?: number;
+  /**
+   * What stands in the place of the count: „1,8 s“ for a step that counts nobody. For one that is not
+   * known it is the word there, in the same muted italics („zu wenige“).
+   */
+  figure?: ReactNode;
+  /**
+   * How deep the water's tone is here, from 0 (the ground) to 1 (the full tone). Left out, it deepens
+   * from the first step to the last. For a step that has one tone in all of a page's charts, or a pale
+   * one where a width says nothing yet.
+   */
+  deep?: number;
+};
+
+/** A door of a `FunnelRiver`: a `FunnelDoors`' door, its steps with all a river's can say. */
+export type FunnelRiverDoor = Omit<FunnelDoor, "data"> & { data: readonly FunnelRiverStep[] };
+
+export type FunnelRiverWords = FunnelDoorsWords & {
+  /** In the place of a count nobody knows: „nicht bekannt“. */
+  unknown?: string;
+  /** After a step's `width`, as a percent: „des Üblichen“ („23 % des Üblichen“). Empty for none. */
+  usual?: string;
+  /**
+   * What a rate is of, in words, where the step right before counts nobody or is not known: „73 %
+   * von „Ausgesucht““. With `rate="first"` also where the first one listed counts nobody. It is
+   * given the name of the step, which it quotes: a name does not bend to the words before it („von
+   * „Besuche““).
+   */
+  rateOf?: (step: string) => string;
+  /**
+   * The sentence under a river with widths apart from its counts, which says what they mean: „Die
+   * Breite zeigt den Anteil am Üblichen, nicht die Anzahl.“ Put what the reader has to know in place
+   * of it (over which days the steps are held against the usual), rather than leaving it empty.
+   */
+  width?: string;
+};
+
+export type FunnelRiverProps = Omit<
+  FunnelDoorsProps,
+  "doors" | "data" | "layout" | "tone" | "words"
+> & {
   /** The doors, each a stream of its own. Left out, the river is the one flow of `data`. */
-  doors?: readonly FunnelDoor[];
+  doors?: readonly FunnelRiverDoor[];
   /**
    * The flow the doors join, or the only one. Its first step counts all of them; what it counts
    * beyond them widens the river, and `words.rest` names it.
    */
-  data: readonly FunnelStep[];
+  data: readonly FunnelRiverStep[];
+  /** Its own words in place of the locale's. */
+  words?: FunnelRiverWords;
   /** `accent` (the default) is Indigo; `neutral` is the text colour, for a flow among others. */
   tone?: "neutral" | "accent";
 };
@@ -46,12 +111,16 @@ type Flow = {
   /** What assistive tech hears before the name, and after it. */
   lead?: ReactNode;
   after?: ReactNode;
-  steps: readonly FunnelStep[];
+  steps: readonly FunnelRiverStep[];
   mark: FunnelMark | undefined;
 };
 
 /** What is said about a step besides its figures; `mark` for the one to look at. */
 type Note = { key: string; about: string; words: ReactNode; mark?: FunnelMark };
+
+/** How a count is written, and the word in the place of one nobody knows (as in a `DatabaseView`). */
+const countType = "text-lg leading-7 font-medium text-fg tabular-nums";
+const unknownType = "py-1 text-base leading-5 text-fg-muted italic";
 
 /** The look of a mark. */
 const toneOf = (mark: FunnelMark) => markTones[mark.tone ?? "warning"];
@@ -90,52 +159,6 @@ function useLit() {
 }
 
 const JOINED = "joined";
-const stepId = (stream: RiverStream, step: number) => `${stream} ${step}`;
-
-/** The sections of one line's streams, in a box a little higher than the row they stand beside. */
-function Water({ line, lit }: { line: RiverLine; lit: string | null }) {
-  return line.stretches.map((stretch) => {
-    const { stream, step, below } = stretch;
-    const id = stepId(stream, step);
-    const under = below && stepId(below.stream, below.step);
-    const quiet = lit !== null && lit !== id;
-    return (
-      <span
-        key={stream}
-        data-slot="funnel-river-section"
-        data-step={id}
-        data-quiet={quiet || undefined}
-        data-lit={lit === id || undefined}
-        style={
-          {
-            "--deep": `${Math.round(stretch.deep * 100)}%`,
-            "--edge-cut": sectionShape(stretch, 0),
-            "--face-cut": sectionShape(stretch, 1),
-            "--corners": sectionCorners(stretch),
-          } as CSSProperties
-        }
-      >
-        {below && stretch.foot === "tongue" && (
-          <span
-            data-slot="funnel-river-glint"
-            data-quiet={(lit !== null && lit !== under) || undefined}
-            data-lit={lit === under || undefined}
-            style={
-              {
-                "--deep": `${Math.round(below.deep * 100)}%`,
-                "--glint-cut": glintShape(stretch.to),
-              } as CSSProperties
-            }
-          />
-        )}
-        <span data-slot="funnel-river-edge" />
-        <span data-slot="funnel-river-face">
-          {stretch.open && <span data-slot="funnel-river-break" />}
-        </span>
-      </span>
-    );
-  });
-}
 
 /**
  * A flow as a river that runs from top to bottom: each door a stream as wide as its count, all on
@@ -153,6 +176,10 @@ function Water({ line, lit }: { line: RiverLine; lit: string | null }) {
  * times everything after it (impressions before clicks) is too large for the scale: it is as wide
  * as there is room, with two waves across it. A share stands where the water narrows to its step; a
  * step without one (`rate: false` or `null`) has none there, and assistive tech hears why.
+ *
+ * A step may have a width that is not its count (`width`), count nobody (`value: false`) or not be
+ * known (`value: null`): see `FunnelRiverStep`. Leave such a step out of the flow only where it says
+ * nothing: a source that is away is no 0.
  *
  * Pointing at a step, in the figures or in the water, lights it. Name the river with an
  * `aria-label`: it is a group of ordered lists, a door's each and the joined flow's.
@@ -178,7 +205,7 @@ export function FunnelRiver({
   const charts = messages.charts;
   const locale = ownLocale ?? tag;
 
-  const doorKey = (door: FunnelDoor) => door.key ?? door.name;
+  const doorKey = (door: FunnelRiverDoor) => door.key ?? door.name;
   const shown = doors.filter((door) => door.data.length > 0);
   const flows: Flow[] = [
     ...shown.map((door, index) => ({
@@ -202,12 +229,29 @@ export function FunnelRiver({
 
   // --- the water ------------------------------------------------------------------------------------
 
-  const counted = (steps: readonly FunnelStep[]) =>
-    steps.map((step) => ({ key: stepKey(step), value: step.value }));
-  const from = shown.map((door) => ({ steps: counted(door.data), joins: door.joins !== false }));
-  const into = { steps: counted(data) };
+  const read = (steps: readonly FunnelRiverStep[]) =>
+    steps.map((step) => ({ ...step, key: stepKey(step) }));
+  const from = shown.map((door) => ({ steps: read(door.data), joins: door.joins !== false }));
+  const into = { steps: read(data) };
   const lines = riverLines(from, into, beside);
   const unnamed = unnamedPart(from, into);
+  // Which steps say something else than a count by their width.
+  const courses = flows.flatMap((flow) => flow.steps.map(courseOf));
+  const hasShare = courses.includes("share");
+  const isMixed = hasShare && courses.includes("count");
+  /**
+   * A full share needs no words to who sees it where another one shows the bed they are held
+   * against. Beside counts it would read as the largest, and where all are full nothing says it.
+   */
+  const showsFull =
+    !isMixed &&
+    flows.some((flow) => flow.steps.some((step) => courseOf(step) === "share" && step.width! < 1));
+  // Where no step has water and none a share to show (nothing is known yet), there is no river:
+  // the figures have the room. One that has counted nothing so far keeps its place.
+  const isBare =
+    !hasShare &&
+    courses.some((course) => course !== "count") &&
+    lines.every((line) => line.stretches.length === 0);
 
   // --- the rows of the figure -----------------------------------------------------------------------
 
@@ -238,7 +282,11 @@ export function FunnelRiver({
 
   // --- the figures ----------------------------------------------------------------------------------
 
-  const percent = (kept: number) => numberFormatter(locale, rateOptions(kept)).format(kept);
+  /** What a width that is no count says, by its step: „23 % des Üblichen“. */
+  const usual = words?.usual ?? charts.usual;
+  const apart = hasShare
+    ? (words?.width ?? (isMixed ? charts.widthsApart : charts.widthApart))
+    : "";
   /** A note's words: a mark's after its label, and at the foot after the step they are about. */
   const wordsOf = ({ mark, about, words: said }: Note, atFoot: boolean) => {
     const spoken = said !== undefined && said !== null;
@@ -273,7 +321,7 @@ export function FunnelRiver({
     const last = figureRow[lineOf[side]!.get(flow.steps.length - 1)!]!;
     /** A row of the figure as a line of this flow's own grid. */
     const own = (row: number) => row - start + 1;
-    const kept = flowRows(flow.steps, rate);
+    const kept = flowShares(flow.steps, rate);
     // The first door of two stands before the river, its figures set towards the water.
     const before = beside && side === 0;
     return (
@@ -321,11 +369,33 @@ export function FunnelRiver({
             const at = lineOf[side]!.get(index)!;
             const row = figureRow[at]!;
             // Its share stands under the step before it, where the water narrows.
-            const share = index > 0 ? kept[index]!.kept : null;
+            const { share, of } = kept[index]!;
             const top = share !== null ? figureRow[lineOf[side]!.get(index - 1)!]! + 1 : row;
             const marked = flow.mark?.step === stepKey(step) ? flow.mark : undefined;
-            const look = marked && toneOf(marked);
+            const tones = marked && toneOf(marked);
             const ident = stepId(joined ? JOINED : side, index);
+            const ownFigure = drawn(step.figure);
+            const figure = ownFigure
+              ? step.figure
+              : step.value === null && (words?.unknown ?? charts.countUnknown);
+            const course = courseOf(step);
+            const previous = flow.steps[index - 1];
+            /** It counts nobody, or comes after such a step: no share leads into it. */
+            const startsAnew = step.value === false || previous?.value === false;
+            const isBetween =
+              course === "share" && previous !== undefined && courseOf(previous) === "share";
+            // The words say which step a rate is of where a reader would take another one for it:
+            // under a figure it is no share of, or where the first one listed counts nobody.
+            const isApart =
+              share !== null &&
+              (typeof previous?.value !== "number" ||
+                (rate === "first" &&
+                  flow.steps.slice(0, of ?? 0).some(({ value }) => value === false)));
+            const rateWords =
+              isApart && of !== null && (rate === "previous" || of > 0)
+                ? (words?.rateOf ?? charts.rateOf)(flow.steps[of]!.name)
+                : (rateLabels?.[rate] ??
+                  (rate === "first" ? charts.rateFirst : charts.ratePrevious));
             const linked = step.href !== undefined || step.render !== undefined;
             const isJoint = joined && heads && index === 0;
             const about = heads && !joined ? `${step.name} (${flow.name})` : step.name;
@@ -402,7 +472,7 @@ export function FunnelRiver({
                     {name}
                   </span>
                 )}
-                <span
+                <div
                   className={cn(
                     "flex min-w-0 flex-col pt-2",
                     before ? "items-end text-end" : "items-start",
@@ -421,21 +491,32 @@ export function FunnelRiver({
                       {name}
                     </span>
                   )}
-                  <span
+                  <div
                     className={cn(
                       "flex max-w-full flex-wrap items-baseline gap-x-2 leading-7 @xl/river:gap-x-2.5",
                       before && "flex-row-reverse",
                     )}
                   >
-                    <RollingNumber
-                      // Its digits are boxes side by side: a number reads from the left everywhere.
-                      dir="ltr"
-                      data-slot="funnel-river-step-count"
-                      className="text-lg leading-7 font-medium text-fg tabular-nums"
-                      value={step.value}
-                      locale={locale}
-                      format={format}
-                    />
+                    {!ownFigure && typeof step.value === "number" ? (
+                      <RollingNumber
+                        // Its digits are boxes side by side: a number reads from the left everywhere.
+                        dir="ltr"
+                        data-slot="funnel-river-step-count"
+                        className={countType}
+                        value={step.value}
+                        locale={locale}
+                        format={format}
+                      />
+                    ) : (
+                      drawn(figure) && (
+                        <div
+                          data-slot={`funnel-river-step-${step.value === null ? "unknown" : "figure"}`}
+                          className={step.value === null ? unknownType : countType}
+                        >
+                          {figure}
+                        </div>
+                      )
+                    )}
                     {drawn(step.change) && (
                       <span
                         data-slot="funnel-river-step-change"
@@ -452,45 +533,73 @@ export function FunnelRiver({
                         {step.detail}
                       </span>
                     )}
-                  </span>
-                  {index > 0 && share === null && (
+                  </div>
+                  {course === "share" && usual !== "" && (
+                    <span
+                      data-slot="funnel-river-step-width"
+                      className={cn(
+                        "text-sm leading-5 text-fg-muted tabular-nums",
+                        // The river says these itself: a full one, and a count of 0 in its empty bed.
+                        ((step.width === 1 && showsFull) ||
+                          (step.width === 0 && step.value === 0)) &&
+                          "sr-only",
+                      )}
+                    >
+                      {rateText(Math.max(0, step.width ?? 0), locale)} {usual}
+                    </span>
+                  )}
+                  {/* That a count is not known says it of its share as well. */}
+                  {index > 0 && share === null && step.value !== null && (
                     <span className="sr-only">
-                      {step.rate === false
+                      {step.rate === false || (step.rate === undefined && startsAnew)
                         ? (words?.noRate ?? charts.rateNone)
                         : (words?.unknownRate ?? charts.rateUnknown)}
                     </span>
                   )}
                   {remarks.map((note) => (
-                    <span
+                    // A remark may hold a list: what stands around it takes blocks.
+                    <div
                       key={note.key}
                       data-slot={`funnel-river-step-${note.key}`}
                       className={cn("mt-0.5 text-sm leading-5 text-pretty text-fg-muted", inColumn)}
                     >
                       {wordsOf(note, false)}
-                    </span>
+                    </div>
                   ))}
-                </span>
+                </div>
                 {share !== null && (
                   <span
                     data-slot="funnel-river-step-rate"
                     className={cn(
                       "row-start-1 flex flex-wrap items-center gap-x-1.5 self-end pt-1.5 pb-1 text-sm leading-4 text-fg-muted",
-                      before && "flex-row-reverse",
+                      before && "flex-row-reverse text-end",
                       across ? "col-start-3" : "col-start-1",
                     )}
                   >
                     <span
                       className={cn(
-                        "flex items-center gap-x-1 whitespace-nowrap tabular-nums",
-                        look && cn("font-medium", look.text),
+                        "flex max-w-full flex-wrap gap-x-1",
+                        before && "justify-end",
+                        // Between two shares of the usual the river narrows for another reason than
+                        // the rate: its words stand there, where they fit on the line.
+                        isBetween && !isApart && "h-4 overflow-hidden",
                       )}
                     >
-                      <Icon icon={look?.icon ?? ArrowDown02Icon} size={13} />
-                      {percent(share)}
-                      <span className="sr-only">
+                      <span
+                        className={cn(
+                          "flex items-center gap-x-1 whitespace-nowrap tabular-nums",
+                          tones && cn("font-medium", tones.text),
+                        )}
+                      >
+                        <Icon icon={tones?.icon ?? ArrowDown02Icon} size={13} />
+                        {rateText(share, locale)}
+                      </span>
+                      <span
+                        data-slot="funnel-river-step-rate-of"
+                        className={isApart || isBetween ? undefined : "sr-only"}
+                      >
                         {" "}
-                        {rateLabels?.[rate] ??
-                          (rate === "first" ? charts.rateFirst : charts.ratePrevious)}
+                        {rateWords}
                       </span>
                     </span>
                     {drawn(step.rateChange) && (
@@ -534,7 +643,10 @@ export function FunnelRiver({
                 "@xl/river:[--gap:1.5rem] @xl/river:[--river:16rem]",
               ),
         )}
-        style={{ gridTemplateRows: rows.join(" ") }}
+        style={{
+          gridTemplateRows: rows.join(" "),
+          ...(isBare && { "--river": "0px", ...(!beside && { "--gap": "0px" }) }),
+        }}
         {...pointing}
       >
         {/* One list of flows, each a list of its steps. The rows are the whole figure's, so what
@@ -545,38 +657,40 @@ export function FunnelRiver({
         >
           {lists}
         </ol>
-        <div
-          aria-hidden
-          data-slot="funnel-river-course"
-          className={cn(
-            "pointer-events-none row-span-full row-start-1 grid grid-rows-subgrid rtl:-scale-x-100",
-            beside ? "col-start-2" : "col-start-1",
-          )}
-        >
-          {lines.map((line, at) => (
-            <div
-              key={at}
-              data-slot="funnel-river-row"
-              // Every section lies on the one after it.
-              style={{
-                gridRow: `${figureRow[at]} / ${figureRow[at + 1] ?? -1}`,
-                zIndex: lines.length - at,
-              }}
-            >
+        {!isBare && (
+          <div
+            aria-hidden
+            data-slot="funnel-river-course"
+            className={cn(
+              "pointer-events-none row-span-full row-start-1 grid grid-rows-subgrid rtl:-scale-x-100",
+              beside ? "col-start-2" : "col-start-1",
+            )}
+          >
+            {lines.map((line, at) => (
               <div
-                data-slot="funnel-river-water"
-                style={
-                  {
-                    "--pour-from": `${pouredTo(at / lines.length)}ms`,
-                    "--pour-for": `${pouredTo((at + 1) / lines.length) - pouredTo(at / lines.length)}ms`,
-                  } as CSSProperties
-                }
+                key={at}
+                data-slot="funnel-river-row"
+                // Every section lies on the one after it.
+                style={{
+                  gridRow: `${figureRow[at]} / ${figureRow[at + 1] ?? -1}`,
+                  zIndex: lines.length - at,
+                }}
               >
-                <Water line={line} lit={lit} />
+                <div
+                  data-slot="funnel-river-water"
+                  style={
+                    {
+                      "--pour-from": `${pouredTo(at / lines.length)}ms`,
+                      "--pour-for": `${pouredTo((at + 1) / lines.length) - pouredTo(at / lines.length)}ms`,
+                    } as CSSProperties
+                  }
+                >
+                  <Water line={line} lit={lit} />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
       {notes.length > 0 && (
         <ul
@@ -594,10 +708,18 @@ export function FunnelRiver({
                   />
                 </span>
               )}
-              <span className="min-w-0 text-pretty">{wordsOf(note, true)}</span>
+              <div className="min-w-0 text-pretty">{wordsOf(note, true)}</div>
             </li>
           ))}
         </ul>
+      )}
+      {drawn(apart) && (
+        <p
+          data-slot="funnel-river-width"
+          className="mt-4 text-sm leading-5 text-pretty text-fg-muted"
+        >
+          {apart}
+        </p>
       )}
     </div>
   );
@@ -605,6 +727,8 @@ export function FunnelRiver({
 
 /** How far a stream's bank towards the figures is from them, as a share of the river. */
 function bankOf(line: RiverLine | undefined, stream: RiverStream): number {
-  const stretch = line?.stretches.find((each) => each.stream === stream);
-  return stretch ? Math.max(0, Math.round((1 - stretch.from[1]) * 1e4) / 1e4) : 0;
+  const band =
+    line?.stretches.find((each) => each.stream === stream)?.from ??
+    line?.beds.find((each) => each.stream === stream)?.band;
+  return band ? Math.max(0, Math.round((1 - band[1]) * 1e4) / 1e4) : 0;
 }

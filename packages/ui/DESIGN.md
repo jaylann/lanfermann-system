@@ -353,7 +353,7 @@ story `Patterns/Specimen`.
 | Masked figures            | A masked value is a row of six made-up letters, a different row for each figure, and a masked `RollingNumber` turns each digit's column on into them from the left, as Trade Republic hides its balances: "animate them in kinda as if the word is slowly being blacked out by rotating letters", and "dont want them to be all the same". Chosen over five dots that each digit shrank into (#432 as first built). A known day without a value in a `TimeSeriesChart` is bridged by the plain line (#416); `bridge="faint"` draws the bridge at 40 % and stays as a switch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Justin, 2026-12-21                                     |
 | Page's note on a record   | A page may say one thing on a record that is always in sight, a state that asks for something and the button that answers it (`renderNote`, #468: „Anmeldung fällig“, „Neu anmelden“). In a table and a list it is the row's second line, under the name; on a card the last line, under the values. Not taken: the note inside the name's column (a longer one made a row of 176px, and a table that scrolls sideways needed the second line anyway), and a strip under a line of its own (it put the button a table's width away from the words it answers).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | picked overnight 2026-12-22, Justin to confirm         |
 | Prompt row                | A prompt with more to set than files keeps its keys in one row at every width. What is usually not set (a style, a project) waits behind a + key and stands in the row only once it is set, as a flat chip; shape, size and quality are one key beside the model, whose sheet stays open; the price and send stay at the end. In a tight row the price's words go first, then the names on the chips, then the chips into the + key, which counts them, and the model's name is cut last. Chosen over shape and size as keys of their own, which left no room for the chips' names, and over a symbol for each option in place of the +, which grows with every option.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Justin, 2026-12-22                                     |
-| River                     | A funnel as a river (`FunnelRiver`, #535) has its two doors on either side of the water. Chosen over one column of figures beside it, which stays the form for one flow and for three doors, and over a table of the doors' figures. Nothing in the water fades: "i dont really like the weird fading it does. Looks sloppy". Sections meet in the tongue of a website's `Seam`, not at a white line, with no gap before a new count and no amber in the water; pointing at a step lights all of it. Indigo by default (Justin, 2026-12-22).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| River                     | A funnel as a river (`FunnelRiver`, #535) has its two doors on either side of the water. Chosen over one column of figures beside it, which stays the form for one flow and for three doors, and over a table of the doors' figures. Nothing in the water fades: "i dont really like the weird fading it does. Looks sloppy". Sections meet in the tongue of a website's `Seam`, not at a white line, with no gap before a new count and no amber in the water; pointing at a step lights all of it. Indigo by default (Justin, 2026-12-22). A step whose width is a share of the usual stands in a bed as wide as the usual, a step that counts nobody parts the river, one that nobody knows is a blank bed with a dashed edge (#547). Chosen over a measuring line across the water, with dots and dashed banks, which was the darkest thing in it and a thicket with two doors, and over an outline for a share and a grey field for the unknown, where a river of shares lost its tones and the field read as an amount (picked overnight 2026-12-22, Justin to confirm).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Colour
 
@@ -402,6 +402,10 @@ it changes. The token test checks contrast and completeness on all eight ground 
   3:1 (see "Disabled segment").
 - A **sheet** (menu, popover) keeps the ground's text colours, so its face is never white on
   Indigo: there it is a deeper Indigo.
+- **What a part stands on** is `--surface-below` (`src/styles/surfaces.css`): every surface (a
+  ground, a card and its footer, a sheet, a drawer, a dialog, a well) says it to what stands on it.
+  A part that has to be opaque and still look thin, such as the water of a `FunnelRiver`, mixes its
+  colours with it, so it need not know where it is put (#547).
 - The **switch thumb** takes the colour that reads on its track (`thumb`, `thumb-on`): white on
   a light ground, light with its lip in both states on a dark one, Indigo on Indigo's white
   track. A dark knob on the lavender track read as a hole.
@@ -433,7 +437,7 @@ not at all.
 - Labels say what happens ("Angebot senden"), titles are sentences with a full stop.
 - A placeholder is an example in italics ("z. B. Schreinerei Huber"), never a label. Muted italics
   have one more meaning: a word in the place of a value nobody knows („zu wenige“, a
-  `DatabaseView`'s `unknown`). Both say that no value stands here.
+  `DatabaseView`'s `unknown`, a `FunnelRiver`'s step). Both say that no value stands here.
 - `tabular-nums` only where digits change in place or sit in a numeric column.
 - Code is JetBrains Mono at 13px on a 22px line, ligatures off and tabs two wide. Inline `Code`
   is 0.84em of the sentence around it, so it keeps its size and breaks with it.
@@ -1016,8 +1020,34 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     which widens to its count as to any larger one, and the words say the rest (`words.rest`,
     „171 Sonstige“). Drawn as a stream of its own between the two, it was a thorn ("that odd center
     thingy"; Justin, 2026-12-22).
+  - **A width may be a share of the usual** (`width`, #547), where the steps have no unit in common:
+    the water fills that share of a bed as wide as the usual. The bed is the text colour at 7 %, in
+    either tone, so it is a trough and no paler water; it steps back with its water. The reader must
+    not take the width for an amount: the step says it („23 % des Üblichen“), and one sentence under
+    the river („Die Breite zeigt den Anteil am Üblichen, nicht die Anzahl.“). A full width goes
+    without the words only where another one is less and shows the bed: beside counts it would read
+    as the largest of them, and where all are full nothing would say it. Such a river keeps to the
+    light half of its tones: a full one in the deepest would be the loudest thing on the page.
+    Between two shares the rate's words show („↓ 39 % vom Schritt davor“) where they fit, since the
+    water narrows there for another reason.
+  - **A step that counts nobody** (`value: false`, with a `figure`: „48 s“) has neither water nor bed.
+    The stream above it ends flat, where one that comes to nought runs to a point, and another begins
+    below. Nothing stands in the gap: a thread or dots are where a thin stream means very few. A rate
+    after it says what it is of („↓ 73 % von „Ausgesucht““, the name quoted, since it does not bend
+    to the words before it), as it would else be read as one of the figure over it. So does a rate of
+    the first step where the first one listed counts nobody.
+  - **A step nobody knows** (`value: null`) is no 0: a word in muted italics in the count's place, the
+    reason as its remark, and a bed without a fill whose edge is dashed, as a `HeatGrid`'s cell that
+    was not counted. Two in a row are one bed. No share is taken of it, and a door that ends in one
+    brings nothing to where they join. Nothing begins before its own line, or an unknown step would
+    stand beside another door's. **No door lies on another one**: beside a bed, or a stream that ends,
+    a door that widens has only the room that is left, and all counts are drawn as much smaller as
+    that takes. Where nothing is known at all there is no river, and the figures have its room; one
+    that has counted nothing so far keeps its place.
+  - The look of the three, their words and which of them show were picked overnight 2026-12-22,
+    Justin to confirm.
   - It pours in once from the top in about a second, quick at first and then calmer. In forced
-    colours the river is its outline.
+    colours the river is its outline, and a bed has an edge in `GrayText`.
 - `Bullet` is goals and where they stand: a thin bar for the value, a tick across it for the
   goal, quiet bands behind for poor, fair and good, and the figures in words („38.400 € von
   50.000 € · 77 % vom Ziel“). Each row keeps its own scale; narrow, the figures go under the
@@ -1081,8 +1111,10 @@ chart, a `RollingNumber` and a sentence say the same value the same way.
 - **A position in a span of time** (`formatClock`) is written as a clock, without a unit and
   the same in every language: „0:42“, „12:05“, „1:02:03“, in whole seconds counted down. A
   player sets it beside the length („0:42 / 3:10“).
-- **A 0 is a 0** in a `DatabaseView`: what would round to it is „< 0,01 %“. Only there so far; a
-  chart or a sentence still writes „0 %“ for the same number (#534).
+- **A 0 is a 0** in a `DatabaseView` and in a funnel's rates (`Funnel`, `FunnelDoors`, `FunnelRiver`):
+  what would round to it is „< 0,01 %“. Only there so far; another chart or a sentence still writes
+  „0 %“ for the same number (#534, #547). A funnel's rate has the decimals it needs: none from 10 %,
+  one from 1 %, two below („0,08 %“).
 - **A percent is a share**: `formatPercent(0.38)` is „38 %“. A change carries its sign
   (`signDisplay: "exceptZero"`, „+12 %“), as a `StatChange` says it.
 - **Money has cents** where one amount is read (a price, a row of an invoice); a dashboard's

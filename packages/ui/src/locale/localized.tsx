@@ -1,6 +1,6 @@
 "use client";
 
-import { numberFormatter } from "@/lib/format";
+import { neverAsZero, numberFormatter } from "@/lib/format";
 
 import { useLocale } from "./locale";
 import type { Messages } from "./messages";
@@ -71,6 +71,11 @@ export type LocalizedNumberProps = {
   value: number;
   /** How it is written, as `Intl.NumberFormat` options. */
   options?: Intl.NumberFormatOptions;
+  /**
+   * Whether one that would round to nothing is written as less than its last decimal („< 0,01 %“),
+   * so that a 0 is a 0.
+   */
+  neverAsZero?: boolean;
 };
 
 /**
@@ -78,6 +83,11 @@ export type LocalizedNumberProps = {
  * without one). For a server-safe component whose figures should follow the provider when it
  * was given no `locale` of its own (`Bullet`, `Funnel`). Internal.
  */
-export function LocalizedNumber({ value, options }: LocalizedNumberProps): string {
-  return numberFormatter(useLocale().tag, options).format(value);
+export function LocalizedNumber({
+  value,
+  options,
+  neverAsZero: isExact,
+}: LocalizedNumberProps): string {
+  const format = numberFormatter(useLocale().tag, options);
+  return isExact ? neverAsZero(value, format) : format.format(value);
 }
