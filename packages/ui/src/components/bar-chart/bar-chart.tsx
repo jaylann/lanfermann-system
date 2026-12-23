@@ -442,7 +442,7 @@ export function BarChart<Row>({
       aria-label={label}
       aria-busy={pending || undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-4 [--chart-gap:var(--lf-ground)] in-data-[slot=card]:[--chart-gap:var(--lf-surface)]",
+        "flex min-w-0 flex-col gap-4 [--chart-gap:var(--surface-below)]",
         // In forced colours the gap between two parts of a stack is the system's ground.
         "forced-colors:[--chart-gap:Canvas]",
         className,
