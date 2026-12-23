@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { inferInterval, pointLabel, tickLabel, timeTicks, toTime } from "./time";
+import {
+  inferInterval,
+  pointLabel,
+  shortLabel,
+  spanLabel,
+  tickLabel,
+  timeTicks,
+  toTime,
+} from "./time";
 
 const day = (year: number, month: number, date: number, hours = 0) =>
   new Date(year, month - 1, date, hours).getTime();
@@ -45,6 +53,39 @@ describe("reading moments", () => {
       inferInterval([day(2026, 1, 1), day(2026, 4, 1), day(2026, 7, 1), day(2026, 10, 1)]),
     ).toBe("month");
     expect(inferInterval([day(2026, 1, 1), day(2026, 7, 1), day(2027, 1, 1)])).toBe("month");
+  });
+});
+
+describe("a moment in as few words as its place needs", () => {
+  const at = day(2026, 11, 30, 14);
+
+  it("names what the point stands for", () => {
+    const written = (["hour", "day", "week", "month", "year"] as const).map((interval) =>
+      shortLabel(at, interval),
+    );
+    expect(written).toEqual(["30. Nov., 14:00", "30. Nov.", "30. Nov.", "Nov", "2026"]);
+  });
+
+  it("leaves the day out where all points share it, and adds the year where they don't", () => {
+    expect(shortLabel(at, "hour", { withDay: false })).toBe("14:00");
+    expect(shortLabel(at, "day", { withYear: true })).toBe("30. Nov. 2026");
+    expect(shortLabel(at, "month", { withYear: true, locale: "en-US" })).toBe("Nov 2026");
+  });
+});
+
+describe("from when to when something lasted", () => {
+  const from = day(2026, 10, 5, 14);
+
+  it("says once what both ends share, and breaks after the dash only", () => {
+    expect(spanLabel(from, day(2026, 11, 1), "day")).toBe("5.\u00a0Okt.\u00a0– 1.\u00a0Nov.");
+    expect(spanLabel(from, day(2026, 10, 9), "day")).toBe("5.–9.\u00a0Okt.");
+    expect(spanLabel(from, from, "day", { withYear: true })).toBe("5.\u00a0Okt.\u00a02026");
+  });
+
+  it("writes hours, with their day where the points have several", () => {
+    const to = day(2026, 10, 5, 16);
+    expect(spanLabel(from, to, "hour", { withDay: false })).toBe("14:00–16:00\u00a0Uhr");
+    expect(spanLabel(from, to, "hour")).toBe("5.\u00a0Okt.,\u00a014:00–16:00\u00a0Uhr");
   });
 });
 

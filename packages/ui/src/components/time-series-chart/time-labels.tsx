@@ -1,4 +1,4 @@
-import { labelAlong, lane, laneAt } from "@/internal/chart/lane";
+import { heldAlong, labelAlong, lane, laneAt } from "@/internal/chart/lane";
 import { type ChartClock, tickLabel, type TimeTick } from "@/internal/chart/time";
 import { cn } from "@/lib/cn";
 
@@ -9,6 +9,7 @@ export function TimeLabels({
   end,
   locale,
   clock,
+  centred = false,
   className,
 }: {
   ticks: readonly TimeTick[];
@@ -16,6 +17,8 @@ export function TimeLabels({
   end: number;
   locale: string;
   clock: ChartClock;
+  /** Each stands on its very day: under a strip of marks, which say days of their own. */
+  centred?: boolean;
   className?: string;
 }) {
   return (
@@ -32,7 +35,7 @@ export function TimeLabels({
           <div key={tick.time} data-level={tick.level} className={lane} style={laneAt(at)}>
             <span
               className="absolute top-0 right-0 whitespace-nowrap tabular-nums"
-              style={labelAlong(at)}
+              style={centred ? heldAlong(at) : labelAlong(at)}
             >
               {tickLabel(tick, locale, clock.zone)}
             </span>

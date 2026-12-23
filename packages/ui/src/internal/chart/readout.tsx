@@ -17,6 +17,8 @@ import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
 import { forcedBox, forcedEmpty, forcedKeyLine, forcedSpan, type MarkInk } from "./forced-colors";
+import { type MarkFigure, MarkValue } from "./mark-value";
+import { MarkWords } from "./mark-words";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
 
 export type ReadoutRow = {
@@ -63,18 +65,22 @@ function forcedMark(row: ReadoutRow): string | undefined {
 
 /**
  * Something noted where the reader is (a release, a campaign that runs), under the values: the
- * symbol of its mark, or a slice of its `ground`, and its words.
+ * symbol of its mark, or a slice of its `ground`, its words, and what it did (`value`).
  */
-export type ReadoutNote = {
+export type ReadoutNote = MarkFigure & {
   key: string;
   label: string;
   /** What kind of thing it is, written after the label, quieter. */
   kind?: string;
+  /** When it was, where that is not the readout's own day: „5. Okt. – 1. Nov.“. */
+  when?: string;
   icon: IconSvgElement;
   /** Its colour, as a CSS value; it resolves inside the readout, so on Ink. */
   color: string;
   /** Kept for the record, it explains nothing: its ground is fainter. */
   quiet?: boolean;
+  /** It counts for less: where not everything fits, what counts more stays. */
+  minor?: boolean;
   /** Its mark leads somewhere. */
   leads?: boolean;
   /**
@@ -205,10 +211,7 @@ function Body({
                   />
                 )}
                 <span className="min-w-0 text-pretty">
-                  {note.label}
-                  {note.kind !== undefined && (
-                    <span className="whitespace-nowrap text-fg-muted"> · {note.kind}</span>
-                  )}
+                  <MarkWords label={note.label} also={[note.kind, note.when]} />
                   {note.leads && (
                     <Icon
                       icon={ArrowUpRight01Icon}
@@ -217,6 +220,8 @@ function Body({
                     />
                   )}
                 </span>
+                {/* At the sheet's edge: in the words a figure would read as part of them. */}
+                <MarkValue of={note} className="ml-auto pl-1" />
               </li>
             </Fragment>
           ))}

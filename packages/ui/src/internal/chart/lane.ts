@@ -42,6 +42,16 @@ export function centredAlong(x: number): CSSProperties {
 }
 
 /**
+ * The `translate` of a label that stands centred under its mark at `x`, and by either edge no
+ * further out than the plot: for one that is read against marks of the same days, where a label
+ * that slides along itself (`labelAlong`) would stand off its own. Inside a size container.
+ */
+export function heldAlong(x: number): CSSProperties {
+  const [before, after] = [round(x * 100), round((1 - x) * 100)];
+  return { translate: `clamp(100% - ${before}cqw, 50%, ${after}cqw) 0` };
+}
+
+/**
  * The plot a readout with a caller's own lines stands in (`details`), as it was when the pointer
  * or the keys last reached it, in px of the page: how wide it is, what lies before it (the axis'
  * column), and how much there is over it to stand in, up to the window's top or to that of a box

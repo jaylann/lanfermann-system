@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -34,6 +35,52 @@ const group = (
 );
 
 const count = (html: string, part: string) => html.split(part).length - 1;
+
+describe("the marks of a TimeSeriesChartGroup in a strip, on a server", () => {
+  const marked = (marks?: "names" | "chips", minor?: boolean) =>
+    renderToStaticMarkup(
+      <TimeSeriesChartGroup
+        label="Website"
+        marks={marks}
+        markers={[{ at: "2026-11-18", label: "Neue Startseite online", minor }]}
+      >
+        {(group.props as { children: ReactNode }).children}
+      </TimeSeriesChartGroup>,
+    );
+
+  it("is what it was where nobody asks for one", () => {
+    expect(marked()).toBe(renderToStaticMarkup(group));
+    expect(marked()).not.toContain("chart-strip");
+  });
+
+  it("hides what its marks did where one of its charts hides its figures", () => {
+    const listed = (masked?: boolean) =>
+      renderToStaticMarkup(
+        <TimeSeriesChartGroup
+          label="Website"
+          marks="names"
+          markers={[{ at: "2026-11-18", label: "Neue Startseite online", value: "+320" }]}
+        >
+          <TimeSeriesChart label="Besuche" data={visits} x="tag" series={[]} masked={masked} />
+          <TimeSeriesChart label="Tempo" data={speed} x="tag" series={[]} />
+        </TimeSeriesChartGroup>,
+      );
+    expect(listed()).toContain("+320");
+    expect(listed(true)).not.toContain("+320");
+    expect(listed(true)).toContain("Neue Startseite online");
+  });
+
+  it("keeps the room of the strip and of its list before the charts have joined", () => {
+    const html = marked(undefined, false);
+    expect(html).toBe(marked("names", false));
+    // In the group's own head, and in each chart until the first is known.
+    expect(count(html, 'data-slot="chart-strip-room"')).toBe(3);
+    expect(count(html, 'data-slot="chart-strip-names"')).toBe(1);
+    // The widest plot has a row of names, a narrow one its chips: 40px each.
+    expect(html).toMatch(/style="height:40px"/);
+    expect(html).not.toContain("data-flagged");
+  });
+});
 
 describe("a TimeSeriesChartGroup on a server, which knows no chart's days but its own", () => {
   const html = renderToStaticMarkup(group);

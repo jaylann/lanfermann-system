@@ -175,7 +175,9 @@ export function widestOf(places: readonly ReadoutContent[]): ReadoutWidest {
       ...details.map((line) => (standsAcross(line) ? line.label : undefined)),
     ]),
     notes: longest(
-      notes.map(({ label, kind }) => (kind === undefined ? label : `${label} · ${kind}`)),
+      notes.map(({ label, kind, when, value }) =>
+        [label, kind && `· ${kind}`, when && `· ${when}`, value].filter(Boolean).join(" "),
+      ),
     ),
   };
 }

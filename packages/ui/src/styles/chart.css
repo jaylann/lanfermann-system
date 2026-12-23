@@ -312,12 +312,155 @@
 }
 
 /*
+ * The names of the marks in a strip along a plot (`MarkStrip`), laid out for a few widths of it as
+ * the marks are, of which one shows (`NAME_TIERS` in `internal/chart/mark-names.ts`; a test compares
+ * the two). A layer of the strip is hidden where it is not the plot's, and says nothing otherwise, so
+ * the marks within it still show their own (`chart-marks`). What takes room (`data-box`: the strip's
+ * height, the names as a list) is gone there.
+ */
+@utility chart-names {
+  --gone: initial;
+  --box: initial;
+  visibility: var(--gone, inherit);
+  /* Names of a wider plot reach past this one: unseen, they would still make the page scroll. */
+  overflow: var(--gone, visible);
+  &[data-box] {
+    display: var(--box, block);
+  }
+  @container (width < 560px) {
+    &:not([data-tiers~="0"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (560px <= width < 600px) {
+    &:not([data-tiers~="1"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (600px <= width < 640px) {
+    &:not([data-tiers~="2"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (640px <= width < 680px) {
+    &:not([data-tiers~="3"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (680px <= width < 730px) {
+    &:not([data-tiers~="4"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (730px <= width < 780px) {
+    &:not([data-tiers~="5"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (780px <= width < 840px) {
+    &:not([data-tiers~="6"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (840px <= width < 900px) {
+    &:not([data-tiers~="7"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (900px <= width < 960px) {
+    &:not([data-tiers~="8"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (960px <= width < 1000px) {
+    &:not([data-tiers~="9"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1000px <= width < 1060px) {
+    &:not([data-tiers~="10"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1060px <= width < 1120px) {
+    &:not([data-tiers~="11"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1120px <= width < 1200px) {
+    &:not([data-tiers~="12"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1200px <= width < 1300px) {
+    &:not([data-tiers~="13"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1300px <= width < 1400px) {
+    &:not([data-tiers~="14"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (1400px <= width < 1500px) {
+    &:not([data-tiers~="15"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+  @container (width >= 1500px) {
+    &:not([data-tiers~="16"]) {
+      --gone: hidden;
+      --box: none;
+    }
+  }
+}
+
+/* A pixel of the screen, or half of one: the lines of a strip of marks begin on one. */
+:root {
+  --chart-pixel: 1px;
+  @media (resolution >= 2dppx) {
+    --chart-pixel: 0.5px;
+  }
+  @media (resolution >= 3dppx) {
+    --chart-pixel: calc(1px / 3);
+  }
+}
+
+/*
+ * How wide a chart is, for the list of names in its plot's column (`MarkNamesList`): registered, so
+ * that the `cqw` of the box that says it is not read again further in. 0 where the list keeps to the
+ * plot.
+ */
+@property --marks-full {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/*
  * A mark arrives as the line is drawn past its day: `--arrive` is when. It drops onto its place on
- * `seat`, its line and its bracket fade in. Once, with the draw-in, and off where that is off.
+ * `seat`, its line and its bracket fade in. Once, with the draw-in, and off where that is off. In a
+ * strip under the plot it comes from below (`--drop`).
  */
 @keyframes chart-mark-drop {
   from {
-    transform: translateY(-10px) scale(0.7);
+    transform: translateY(var(--drop, -10px)) scale(0.7);
     opacity: 0;
   }
 }
@@ -464,6 +607,7 @@
   --group-flag: 0px;
   --group-lift: 0px;
   --group-axis: 0px;
+  --marks-full: 100cqw;
   grid-template-columns: auto minmax(0, 1fr);
   &[data-flagged] > [data-slot="time-series-chart"] {
     --group-name: 6px;
@@ -480,6 +624,10 @@
     --group-strip: 0px;
     --group-flag: 0px;
     margin-top: var(--group-gap);
+    /* A strip of marks stands over the first one only (`MarkStripRoom`). */
+    & [data-slot="chart-strip-room"] {
+      display: none;
+    }
     &::before {
       content: "";
       position: absolute;
