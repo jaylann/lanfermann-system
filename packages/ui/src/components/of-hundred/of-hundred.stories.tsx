@@ -316,7 +316,8 @@ export const Placing: Story = {
       // The first row stands on the middle of the first line, and the words of all on one line.
       if (beside) {
         const line = parseFloat(getComputedStyle(sentence).lineHeight);
-        const row = drawn.top + 4.5;
+        // A disc is a line without length, so its box is the middle of the first row.
+        const row = picture.querySelector("path[data-mark=lit]")!.getBoundingClientRect().top;
         await expect(Math.abs(row - (said.top + line / 2))).toBeLessThanOrEqual(3);
         start ??= said.left - boxed.left;
         await expect(said.left - boxed.left).toBe(start);

@@ -163,8 +163,9 @@ export function Picture({
       aria-hidden
       viewBox={`0 ${-above} ${wide} ${tall + above}`}
       style={{ width: rem(wide) }}
-      // As high as its marks make it, and smaller where the place is narrower than the picture.
-      className={cn("block h-auto max-w-full shrink-0 overflow-visible", margins[size])}
+      // As high as its marks make it, not as the words beside it, and smaller where the place is
+      // narrower than the picture.
+      className={cn("block h-auto max-w-full shrink-0 self-start overflow-visible", margins[size])}
     >
       {runs.map(({ kind, count: many, trace }, index) => {
         const from = countOf(runs.slice(0, index));
