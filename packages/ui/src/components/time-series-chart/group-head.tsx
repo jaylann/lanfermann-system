@@ -19,6 +19,13 @@ export type GroupFigure = {
   /** What the column keeps room for (`patternsOf`), so the plots keep their width. */
   figures: readonly string[];
   notes: readonly string[];
+  /** Said after the figure, quieter: its share of the whole, or what is usual. */
+  aside?: string;
+  /** The figure's colour, a class, where it is beyond the usual, and its sign where it is masked. */
+  tone?: string;
+  sign?: string;
+  /** Figures with something after them, for the room they take. */
+  pairs?: readonly { figure: string; aside: string }[];
 };
 
 const digits = /\p{Decimal_Number}/gu;
@@ -29,6 +36,14 @@ export const patternsOf = (texts: readonly string[]): readonly string[] =>
 
 /** The widest thing it may hold, unseen and without height, in the place of what it holds. */
 const room = "invisible col-start-1 row-start-1 h-0 whitespace-pre";
+
+/** Room for the longest of `texts`, whatever is said in their place. */
+export const TextRoom = ({ texts }: { texts: readonly string[] }) =>
+  longest([...texts]).map((text) => (
+    <span key={text} className={room}>
+      {text}
+    </span>
+  ));
 
 /**
  * Room for the widest of `labels`, dates of one form: the widest weekday, day and month together,
@@ -56,8 +71,10 @@ export const DateRoom = memo(function DateRoom({ labels }: { labels: readonly st
   );
 });
 
+const asideText = "ml-2 text-sm font-normal text-fg-muted";
+
 function Figure({ figure, className }: { figure: GroupFigure; className?: string }) {
-  const { text, words, masked, figures, notes } = figure;
+  const { text, words, masked, figures, notes, aside, tone = "text-fg", sign, pairs = [] } = figure;
   return (
     <span className={cn("grid justify-items-end tabular-nums", className)}>
       <span className="col-start-1 row-start-1 whitespace-nowrap">
@@ -66,15 +83,29 @@ function Figure({ figure, className }: { figure: GroupFigure; className?: string
             {text}
           </span>
         ) : (
-          <span className="font-medium text-fg">
-            {masked && text !== undefined ? <MaskedValue unit={masked} /> : text}
+          <span className={cn("font-medium", tone)}>
+            {masked && text !== undefined ? (
+              <>
+                {sign}
+                <MaskedValue unit={masked} />
+              </>
+            ) : (
+              text
+            )}
           </span>
         )}
+        {aside && <span className={asideText}>{aside}</span>}
       </span>
       {masked && <MaskedValue unit={masked} className={cn(room, "font-medium")} />}
       {figures.map((pattern) => (
         <span key={pattern} className={cn(room, "font-medium")}>
           {pattern}
+        </span>
+      ))}
+      {pairs.map((pair) => (
+        <span key={pair.figure + pair.aside} className={cn(room, "font-medium")}>
+          {pair.figure}
+          <span className={asideText}>{pair.aside}</span>
         </span>
       ))}
       {notes.map((note) => (

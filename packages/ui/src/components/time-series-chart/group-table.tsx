@@ -70,7 +70,10 @@ export const GroupTable = memo(function GroupTable({
             <tr key={index}>
               <th scope="row">{moment}</th>
               {rowsOf(charts, index).map((row) => (
-                <td key={row.key}>{row.value}</td>
+                <td key={row.key}>
+                  {row.value}
+                  {row.usual && ` (${row.usual})`}
+                </td>
               ))}
               {markersHead && (
                 <MarkerCell markers={places?.at(index) ?? []} onMarkerClick={onMarkerClick} />

@@ -53,9 +53,11 @@ import {
   SIZE,
 } from "@/internal/chart/path";
 import { type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
-import { extent, linesFor, nearest, rankAxis, share, valueAxis } from "@/internal/chart/scale";
+import { extent, linesFor, nearest, rankAxis, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
+import { placeOn, type SpikeAxis, spikeAxis } from "@/internal/chart/spike-axis";
+import { type HeldPoint, pointFrame, unusualRuns } from "@/internal/chart/stretches";
 import {
   type ChartClock,
   chartClock,
@@ -67,6 +69,7 @@ import {
   type TimeValue,
 } from "@/internal/chart/time";
 import { useDetails, useReadoutPlace, useSaid } from "@/internal/chart/use-details";
+import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
 import { useLive } from "@/internal/presence";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
@@ -74,6 +77,7 @@ import { useLocale } from "@/locale/locale";
 
 import { ChartSheet, type Saying } from "./chart-sheet";
 import { type GroupFigure, GroupHead, patternsOf, PlotRow } from "./group-head";
+import { beyondIn, type BeyondStyle, laneFigure, laneRoom, sumOf } from "./lane-figure";
 import { type Lit, MarkLight } from "./mark-light";
 import {
   FLAG_STRIP,
@@ -87,8 +91,10 @@ import {
   sameMark,
 } from "./marker-layer";
 import { PointerDot } from "./pointer-dot";
+import { StretchMarks, StretchOutline } from "./stretch-marks";
 import { TimeLabels } from "./time-labels";
 import { useKeptMark } from "./use-kept-mark";
+import { UsualCuts, UsualLines, usualPieces } from "./usual-lines";
 
 export type TimeSeriesChartSeries<Row> = {
   /**
@@ -107,6 +113,20 @@ export type TimeSeriesChartSeries<Row> = {
   quiet?: keyof Row & string;
   /** Its name, in the legend, the readout and the table. */
   label: string;
+  /**
+   * The field of a row that holds what would have been usual at that moment: the line is then held
+   * against it. It is grey where it is as usual, and in colour where the row says it is not
+   * (`unusual`), with the usual level under it there and what lies between the two filled. A missing
+   * value says that nobody knows it yet, never that it is 0. The value axis then marks nought and one
+   * round number, and gives way for a spike many times the rest, which stands whole at the plot's
+   * head with its own number. For the one series of a chart, not of a ranking (`reversed`).
+   */
+  usual?: keyof Row & string;
+  /**
+   * The field of a row that says its value lies beyond what chance explains, more or less than its
+   * `usual`. The caller judges it; a chart draws no conclusion from a distance alone.
+   */
+  unusual?: keyof Row & string;
   /**
    * `comparison` is context, not news: the same measure for the period before. It is drawn in
    * the de-emphasis grey, under the others and without an area.
@@ -245,6 +265,23 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * amount, and a line of amounts that rises says "more".
    */
   reversed?: boolean;
+  /**
+   * The two colours of what lies beyond the usual (a series' `usual`): `status`, green for what is
+   * good news and red for what is not, or `accent`, with Indigo in place of the green. A group's
+   * where it is left out, else `status`.
+   */
+  colors?: UsualColors;
+  /**
+   * Which side of the usual is good news: `more` (orders, visits; the default), `less` (cancelled
+   * orders), or `neither`, which takes the text colour for both.
+   */
+  better?: UsualBetter;
+  /**
+   * In a group with `stretches`, this chart holds the sum of all the others: it stands higher than
+   * they do, the share each of them has is of it, and the list of stretches names only them. Put it
+   * first.
+   */
+  total?: boolean;
   /** A level to reach or stay under, drawn as a quiet line with its name. */
   target?: { value: number; label: string };
   /**
@@ -351,6 +388,9 @@ const splitAt = (
 /** What runs through a group's charts: from the row before to the end of its own (`chart-group`). */
 const through = "-top-(--group-reach) -bottom-(--group-rest)";
 
+/** How much higher the plot of the sum of a group's charts is than theirs. */
+const TOTAL = 1.625;
+
 const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown> | undefined)?.[key];
   if (raw === null || raw === undefined || raw === "") return null;
@@ -363,6 +403,18 @@ const quietAt = (row: unknown, entry: { key: string; quiet?: string }): boolean 
   entry.quiet !== undefined &&
   Boolean((row as Record<string, unknown> | undefined)?.[entry.quiet]) &&
   value(row, entry.key) === null;
+
+/** A row's value for a series, and what it is held against; a series without a usual has none. */
+const pointOf = (
+  row: unknown,
+  entry: { key: string; usual?: string; unusual?: string } | undefined,
+): HeldPoint => ({
+  value: entry ? value(row, entry.key) : null,
+  usual: entry?.usual === undefined ? null : value(row, entry.usual),
+  unusual:
+    entry?.unusual !== undefined &&
+    Boolean((row as Record<string, unknown> | undefined)?.[entry.unusual]),
+});
 
 /**
  * The stretches a line bridges, as shares of the width: from the point before a run of quiet
@@ -427,6 +479,9 @@ export function TimeSeriesChart<Row>({
   interval: intervalProp,
   height: heightProp,
   zero = true,
+  colors: colorsProp,
+  better: betterProp,
+  total = false,
   target,
   markers,
   incomplete = false,
@@ -462,7 +517,11 @@ export function TimeSeriesChart<Row>({
   // A server does not know the days of a group's other charts: the marks wait for them, rather than
   // standing on this chart's own range first and jumping.
   const placed = !group || group.time !== undefined;
-  const height = heightProp ?? group?.height ?? 240;
+  const lanes = group?.stretches;
+  const height =
+    heightProp ?? (group ? Math.round(group.height * (lanes && total ? TOTAL : 1)) : 240);
+  const colors = colorsProp ?? group?.colors;
+  const better = betterProp ?? group?.better;
   const { grid: axisGridRef, sizer: axisSizerRef } = useAxisColumn<
     HTMLDivElement,
     HTMLDivElement
@@ -503,10 +562,7 @@ export function TimeSeriesChart<Row>({
   const times = useMemo(() => rows.map((entry) => entry.time), [rows]);
   const start = times[0] ?? 0;
   const end = times.at(-1) ?? 0;
-  const xs = useMemo(
-    () => times.map((time) => (end > start ? (time - start) / (end - start) : 0.5)),
-    [times, start, end],
-  );
+  const xs = useMemo(() => shared?.xs ?? pointFrame(times).xs, [shared, times]);
 
   // The points the chart has rows for: in a group, not every moment.
   const own = useMemo(() => {
@@ -527,6 +583,9 @@ export function TimeSeriesChart<Row>({
   // colour, and several keep their own.
   const inkOf = (entry: TimeSeriesChartSeries<Row>): MarkInk =>
     entry.kind === "comparison" ? "quiet" : markInkOf(main.length > 1);
+  // The one series that is held against what is usual for it.
+  const against = main.length === 1 && main[0]!.usual && !reversed ? main[0] : undefined;
+  const heldAt = (row: unknown): HeldPoint => pointOf(row, against);
   // A single series has no legend to bring it back with: it shows, whatever was hidden before.
   const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
   // Comparison first, so the news is drawn over the context.
@@ -539,10 +598,21 @@ export function TimeSeriesChart<Row>({
     [held, series],
   );
 
-  const axis = useMemo(() => {
+  const axis = useMemo((): SpikeAxis => {
     const values: (number | null)[] = [];
     for (const entry of shown) for (const { row } of held) values.push(value(row, entry.key));
     if (target) values.push(target.value);
+    if (against && zero) {
+      const points = held.map(({ row }) => heldAt(row));
+      const spiked = spikeAxis(
+        values.filter((each) => each !== null),
+        points.flatMap(({ value, usual }) =>
+          usual === null ? [] : value === null ? [usual] : [value, usual],
+        ),
+        { integer },
+      );
+      if (spiked) return spiked;
+    }
     const axisOf = (count: number) =>
       (reversed ? rankAxis : valueAxis)(extent(values), {
         zero: zero || area,
@@ -562,8 +632,8 @@ export function TimeSeriesChart<Row>({
   // What a chart without any row says; in a group the column does, and the first chart for all of
   // them where none has one.
   const untold = !group || (group.first === id && group.time?.times.length === 0);
-  const up = (number: number) => share(number, axis.domain);
-  const valueTicks = useAxisTicks(axis.ticks, axis.domain);
+  const up = (number: number) => placeOn(axis, number);
+  const valueTicks = useAxisTicks(axis.ticks, axis.domain, axis.bend);
   // The line at the plot's foot: the lowest value, or the last place of a ranking.
   const foot = reversed ? axis.ticks.length - 1 : 0;
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -591,7 +661,41 @@ export function TimeSeriesChart<Row>({
     return { shapes, rowsOf };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, xs, series, hidden, axis, curve, missing]);
-  useMorph(svg, shapes, passing);
+  // The line held against its usual level: its runs beyond it, and the pieces it is drawn in.
+  const heldLine = useMemo(() => {
+    const order = against ? drawn.indexOf(against) : -1;
+    if (!against || order === -1) return undefined;
+    const [shape, rowOf] = [shapes[order]!, rowsOf[order]!];
+    const points = rowOf.map((index) => heldAt(rows[index]?.row));
+    const first = firstIncomplete(against.incomplete ?? incomplete, own.times, clock);
+    const counting =
+      first === null ? -1 : rowOf.findIndex((row) => times[row]! >= own.times[first]!);
+    const runs = unusualRuns(points);
+    const draw = usualPieces({
+      xs: rowOf.map((index) => xs[index]!),
+      runs,
+      curve,
+      counting: counting === -1 ? rowOf.length : counting,
+      height,
+    });
+    const levels = points.map(({ usual }, place): MaybePoint =>
+      usual === null ? null : { x: xs[rowOf[place]!]!, y: 1 - up(usual) },
+    );
+    const level: Shape = { key: `${against.key} usual`, curve, base, points: levels };
+    return {
+      order,
+      runs,
+      rowOf,
+      known: points.some(({ usual }) => usual !== null),
+      pieces: draw(shape.points, levels),
+      moving: shapes.flatMap((each) =>
+        each === shape ? [level, { ...shape, pieces: { beside: level.key, draw } }] : [each],
+      ),
+    };
+    // `drawn`, `against` and `up` are derived from these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shapes, rowsOf, rows, xs, own, clock, incomplete, curve, axis, height]);
+  useMorph(svg, heldLine?.moving ?? shapes, passing);
   const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
 
   // Each marker keeps its place in the caller's list as its key, and the caller's own object.
@@ -627,6 +731,21 @@ export function TimeSeriesChart<Row>({
     if (active?.mark) return active.mark;
     return places.flags.some(({ index }) => index === activeIndex) ? [activeIndex] : [];
   }, [active?.mark, activeIndex, flagged, places]);
+
+  /** What a value held against its usual is, at one of the moments. */
+  const heldPoints = useMemo(
+    () => (against ? rows.map(({ row }) => heldAt(row)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, series],
+  );
+  /** A series' colour at a moment: of one held against its usual, that of the piece it is on there. */
+  const colorAt = (entry: TimeSeriesChartSeries<Row>, index: number) => {
+    const point = entry === against ? heldPoints[index] : undefined;
+    if (!point || !heldLine?.known) return colorOf(entry);
+    if (!point.unusual || point.value === null || point.usual === null)
+      return "var(--lf-text-muted)";
+    return usualPaint(point.value < point.usual ? "less" : "more", better, colors).ink;
+  };
 
   // The one line a mark points at: with several, a disc on each would be more marks than days.
   const leading = drawn.filter((entry) => entry.kind !== "comparison");
@@ -671,6 +790,25 @@ export function TimeSeriesChart<Row>({
           }),
         };
 
+  // The points of the stretch being read, which may lie between two of the chart's own.
+  const litPoints = useMemo((): readonly [number, number] | undefined => {
+    const lit = lanes?.lit;
+    if (!lit || !heldLine) return undefined;
+    const inside = heldLine.rowOf.flatMap((row, at) =>
+      row >= lit.from && row <= lit.to ? [at] : [],
+    );
+    return [inside[0] ?? -1, inside.at(-1) ?? -1];
+  }, [lanes?.lit, heldLine]);
+
+  /** What is usual at a moment, in words, and whether the value there is beyond it. */
+  const usualAt = (index: number): Pick<ReadoutRow, "usual" | "beyond"> => {
+    const point = heldPoints[index];
+    if (!point || point.usual === null || point.value === null || masked) return {};
+    return {
+      usual: messages.charts.usualAt(numbers.value(point.usual)),
+      beyond: point.unusual,
+    };
+  };
   const readoutRows = (index: number): ReadoutRow[] =>
     shown.flatMap((entry): ReadoutRow[] => {
       const { row } = rows[index]!;
@@ -682,8 +820,9 @@ export function TimeSeriesChart<Row>({
       return [
         {
           key: entry.key,
-          color: colorOf(entry),
+          color: colorAt(entry, index),
           mark: "line",
+          ...(entry === against && usualAt(index)),
           value:
             number === null
               ? quiet
@@ -880,6 +1019,16 @@ export function TimeSeriesChart<Row>({
     [join, id, moments, timeZone, plot],
   );
   useLayoutEffect(() => () => leave?.(id), [leave, id]);
+  const beyondStyle: BeyondStyle = {
+    signed: chartFormat(locale ?? tag, { ...format, signDisplay: "exceptZero" }),
+    colors,
+    better,
+    masked: masked ? unit : undefined,
+  };
+  const laneWords = messages.charts;
+  const inLanes = lanes !== undefined;
+  const sumIn = (entry: { key: string } | undefined) =>
+    entry ? sumOf(held.map(({ row }) => value(row, entry.key))) : null;
   const reading = useMemo((): GroupReading => {
     const runs = main.map((entry) =>
       firstIncomplete(entry.incomplete ?? incomplete, own.times, clock),
@@ -899,10 +1048,28 @@ export function TimeSeriesChart<Row>({
       counting: Number.isFinite(counting) && !furtherApart(own.times, times) ? counting : undefined,
       empty: !hasValues,
       masked,
+      total,
+      sum: sumIn(main[0]),
+      beyond: (from, to) => beyondIn(heldPoints, from, to, beyondStyle),
+      usualFrom: heldLine?.known ? heldPoints.findIndex(({ usual }) => usual !== null) : null,
     };
     // Every text it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shared, rows, series, incomplete, tone, label, numbers, masked, words.quiet, messages]);
+  }, [
+    shared,
+    rows,
+    series,
+    incomplete,
+    tone,
+    label,
+    numbers,
+    masked,
+    words.quiet,
+    messages,
+    total,
+    colors,
+    better,
+  ]);
   useLayoutEffect(() => tell?.(id, reading), [tell, id, reading]);
 
   // The words a series may need in the place of a figure, and the figures it has: what the column
@@ -920,11 +1087,25 @@ export function TimeSeriesChart<Row>({
                 notes.add(quietAt(row, entry) ? words.quiet : messages.charts.missing);
               else if (!masked) texts.push(numbers.value(number));
             }
-            return { figures: patternsOf(texts), notes: [...notes] };
+            const own = { figures: patternsOf(texts), notes: [...notes] };
+            if (!inLanes) return own;
+            const wide = laneRoom({
+              points: rows.map(({ row }) => pointOf(row, entry)),
+              sum: sumIn(entry),
+              total,
+              numbers,
+              words: laneWords,
+              style: beyondStyle,
+            });
+            return {
+              figures: [...own.figures, ...wide.figures],
+              notes: [...own.notes, ...wide.notes],
+              pairs: wide.pairs,
+            };
           }),
     // `numbers` is one per locale and format.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [grouped, series, rows, locale, tag, format, masked, words.quiet, messages],
+    [grouped, series, rows, locale, tag, format, masked, words.quiet, messages, inLanes, total],
   );
   const figuresAt = (day: number | undefined): GroupFigure[] => {
     const read = day === undefined || !rows[day] ? [] : readoutRows(day);
@@ -938,7 +1119,20 @@ export function TimeSeriesChart<Row>({
         text: hasValues ? row?.value : messages.charts.missing,
         words: !hasValues || row?.quiet === true,
         masked: masked && hasValues ? unit : undefined,
+        aside: lanes ? row?.usual : undefined,
         ...room[order]!,
+        ...(lanes &&
+          day === undefined &&
+          laneFigure({
+            points: rows.map((each) => pointOf(each.row, entry)),
+            sum: sumIn(entry),
+            total,
+            lanes,
+            numbers,
+            locale: locale ?? tag,
+            words: laneWords,
+            style: beyondStyle,
+          })),
       };
     });
   };
@@ -1037,7 +1231,13 @@ export function TimeSeriesChart<Row>({
           )}
         </div>
         {rows.length > 0 && scaled && (
-          <AxisLabels ticks={valueTicks} locale={locale ?? tag} format={format} masked={masked} />
+          <AxisLabels
+            ticks={valueTicks}
+            locale={locale ?? tag}
+            format={format}
+            masked={masked}
+            marked={against !== undefined}
+          />
         )}
 
         <PlotRow grouped={grouped}>
@@ -1081,7 +1281,8 @@ export function TimeSeriesChart<Row>({
             {/* The lines of the value axis: hairlines, zero below the axis a step stronger. */}
             {(rows.length > 0 || group) && (
               <AxisLines
-                ticks={scaled ? valueTicks : valueTicks.slice(foot, foot + 1)}
+                // A line held against its usual has that to be read by, and no other line across it.
+                ticks={scaled && !against ? valueTicks : valueTicks.slice(foot, foot + 1)}
                 line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
               />
             )}
@@ -1109,6 +1310,12 @@ export function TimeSeriesChart<Row>({
                     only="marks"
                   />
                 )}
+              </>
+            )}
+            {lanes && placed && (
+              <>
+                <StretchOutline stretches={lanes} first={group.first === id} className={through} />
+                {group.first === id && <StretchMarks stretches={lanes} />}
               </>
             )}
             {flagged && <MarkLight lit={light} glow={crosshair === "line"} />}
@@ -1143,6 +1350,19 @@ export function TimeSeriesChart<Row>({
                 )}
               >
                 {drawn.map((entry, order) => {
+                  if (entry === against && heldLine)
+                    return (
+                      <UsualLines
+                        key={entry.key}
+                        name={entry.key}
+                        pieces={heldLine.pieces}
+                        runs={heldLine.runs}
+                        known={heldLine.known}
+                        lit={litPoints}
+                        colors={colors}
+                        better={better}
+                      />
+                    );
                   const shape = shapes[order]!;
                   const color = colorOf(entry);
                   const split =
@@ -1290,6 +1510,15 @@ export function TimeSeriesChart<Row>({
               </svg>
             ) : null}
 
+            {heldLine && placed && axis.bend && (
+              <div
+                aria-hidden
+                className={cn(lane, drawIn && "chart-draw", pending && "opacity-45")}
+              >
+                <UsualCuts points={shapes[heldLine.order]!.points} axis={axis} curve={curve} />
+              </div>
+            )}
+
             {target && rows.length > 0 && scaled && (
               <div
                 aria-hidden
@@ -1409,7 +1638,7 @@ export function TimeSeriesChart<Row>({
                               "absolute inset-0 rounded-full",
                               (reached ? forcedPointerDot : forcedBox)[inkOf(entry)],
                             )}
-                            style={{ backgroundColor: colorOf(entry) }}
+                            style={{ backgroundColor: colorAt(entry, index) }}
                           />
                           {/* Hollow at rest: a place on the line, not a value of its own. */}
                           {marked && (
@@ -1451,7 +1680,7 @@ export function TimeSeriesChart<Row>({
                           ? null
                           : up(number)
                       }
-                      color={colorOf(entry)}
+                      color={colorAt(entry, active.index)}
                       forced={inkOf(entry)}
                     />
                   );

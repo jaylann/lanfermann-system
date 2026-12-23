@@ -1,0 +1,162 @@
+import type { ReactNode } from "react";
+
+import { Icon } from "@/components/icon/icon";
+import { forcedMark } from "@/internal/chart/forced-colors";
+import type { GroupStretch, GroupStretches } from "@/internal/chart/group";
+import { lane, laneAt } from "@/internal/chart/lane";
+import { MARK, MARK_TIERS } from "@/internal/chart/mark-layout";
+import type { ChartStretch } from "@/internal/chart/stretches";
+import { cn } from "@/lib/cn";
+
+/** The room the chips and their brackets take over the first plot, in px (`--group-strip`). */
+export const STRETCH_STRIP = 38;
+
+/** The least a chip takes with the day it begins on, and with its symbol alone, in px. */
+const DATED = 84;
+const BARE = MARK.side + 1;
+
+/** The symbol of what happened; a plain question mark where nobody knows. */
+export const StretchFace = ({ stretch }: { stretch: ChartStretch }) =>
+  stretch.icon ? (
+    <Icon icon={stretch.icon} size={MARK.symbol} />
+  ) : (
+    <span aria-hidden className="w-3.25 text-center text-fg-muted">
+      ?
+    </span>
+  );
+
+/** The look of a stretch's chip, the raised fitting of a chart's marks: over the plots and in the list. */
+export const stretchChip = (lit: boolean) =>
+  cn(
+    "pointer-events-auto relative flex h-6 min-w-6 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1.25 text-xs leading-none font-medium whitespace-nowrap tabular-nums",
+    "bg-raised depth-raised text-fg-body depth-tone-tile",
+    // The light a mark over a chart has while it is read (`MarkerLayer`).
+    "before:absolute before:inset-0 before:rounded-full before:opacity-0 before:shadow-[0_3px_14px_1px_color-mix(in_oklab,var(--lf-accent)_38%,transparent)] before:transition-opacity before:spring-settle data-lit:before:opacity-100 forced-colors:before:hidden",
+    "transition-[scale,color,box-shadow] spring-seat hover:spring-snap active:spring-snap motion-safe:active:scale-94",
+    lit && "depth-raised-hover text-accent spring-snap motion-safe:not-active:scale-106",
+    "touch-target",
+    forcedMark.chip,
+  );
+
+/** The narrowest plot, by its place in the tiers, in which the chips stand `room` px apart. */
+function tierFor(placed: readonly GroupStretch[], room: number): number {
+  const middles = placed.map(({ start, end }) => (start + end) / 2);
+  const nearest = Math.min(1, ...middles.slice(1).map((x, index) => x - middles[index]!));
+  const tier = MARK_TIERS.findIndex((width) => width * nearest >= room);
+  return tier === -1 ? MARK_TIERS.length : tier;
+}
+
+/**
+ * The stretches over the first plot: a bracket as wide as its days for each, and a chip on it that
+ * reads it in every lane. A chip says the day it begins on where all of them have the room, else its
+ * symbol alone; in a plot too narrow for that the brackets stand by themselves, and the list under
+ * the charts has the chips.
+ */
+export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupStretches }) {
+  const dated = tierFor(placed, DATED);
+  const bare = tierFor(placed, BARE);
+  const tiers = MARK_TIERS.map((_, tier) => tier);
+  const joins = "transition-opacity spring-settle in-data-live:starting:opacity-0";
+  return (
+    <div
+      aria-hidden
+      data-slot="time-series-chart-stretch-marks"
+      className={cn(lane, joins, "touch-row")}
+    >
+      {placed.map(({ index, start, end }) => (
+        <div key={index} className={lane} style={laneAt(end)}>
+          {/* From the chip down to the plot, so nothing goes dark on the way from one to the other. */}
+          <span
+            data-stretch={index}
+            className="pointer-events-auto absolute right-0 bottom-full cursor-pointer"
+            style={{ width: `${(end - start) * 100}%`, height: STRETCH_STRIP }}
+          >
+            <span
+              data-slot="time-series-chart-bracket"
+              className={cn(
+                "absolute inset-x-0 bottom-0 h-1.5 rounded-t-sm border-x border-t border-line transition-opacity spring-snap",
+                lit?.index === index && "opacity-0",
+                "forced-colors:border-[CanvasText]",
+              )}
+            />
+          </span>
+        </div>
+      ))}
+      {[
+        { on: tiers.slice(dated), written: true },
+        { on: tiers.slice(bare, dated), written: false },
+      ].map(({ on, written }) => (
+        <div key={String(written)} data-tiers={on.join(" ")} className={cn(lane, "chart-marks")}>
+          {placed.map(({ index, own, start, end, day }) => {
+            const middle = (start + end) / 2;
+            return (
+              <div key={index} className={lane} style={laneAt(middle)}>
+                <span
+                  className="absolute right-0 bottom-full mb-3.5 flex"
+                  style={{ translate: alongTheEdge(middle) }}
+                >
+                  <span
+                    data-slot="time-series-chart-stretch"
+                    data-stretch={index}
+                    data-lit={lit?.index === index || undefined}
+                    className={stretchChip(lit?.index === index)}
+                  >
+                    <StretchFace stretch={own} />
+                    {written && <span className="pr-1">{day}</span>}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Centred on its days, and by an edge no further out than a chip with a symbol centred on it. */
+const alongTheEdge = (x: number) =>
+  `clamp(calc(100% - ${MARK.over}px - ${round(x * 100)}cqw), 50%, calc(${round((1 - x) * 100)}cqw + ${MARK.over}px))`;
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/**
+ * The outline of the stretch being read, one for all lanes: the bracket with legs that run on
+ * through the room between the plots (`className`). Each stretch has its own, which comes and goes,
+ * so moving on to another one is no jump.
+ */
+export function StretchOutline({
+  stretches: { placed, lit },
+  first,
+  className,
+}: {
+  stretches: GroupStretches;
+  /** Over the first plot it has the bracket's head. */
+  first: boolean;
+  className: string;
+}): ReactNode {
+  return placed.map(({ index, start, end }) => (
+    <div
+      key={index}
+      aria-hidden
+      data-slot="time-series-chart-outline"
+      data-lit={lit?.index === index || undefined}
+      className={cn(
+        lane,
+        className,
+        first && "-top-1.5",
+        "opacity-0 transition-opacity spring-leave data-lit:opacity-100 data-lit:spring-snap",
+      )}
+    >
+      <div className={lane} style={laneAt(end)}>
+        <span
+          className={cn(
+            "absolute inset-y-0 right-0 border-x border-accent/70 forced-colors:border-[Highlight]",
+            first && "rounded-t-sm border-t border-t-accent",
+          )}
+          style={{ width: `${(end - start) * 100}%` }}
+        />
+      </div>
+    </div>
+  ));
+}

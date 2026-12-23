@@ -464,6 +464,11 @@
     --group-strip: 32px;
     --group-flag: 6px;
   }
+  /* The chips of stretches and the brackets under them (`STRETCH_STRIP`). */
+  &[data-stretched] > [data-slot="time-series-chart"] {
+    --group-name: 8px;
+    --group-strip: 38px;
+  }
   & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
     --group-name: 14px;
     --group-strip: 0px;
@@ -481,11 +486,44 @@
       }
     }
   }
+  /*
+   * With stretches a list stands under the charts, and in a narrow group right under the first one,
+   * whose chips it explains, after dates of its own. A single chart has its dates over the list.
+   */
+  &[data-stretched] {
+    & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {
+      order: 3;
+    }
+    & > .chart-group-foot {
+      order: 4;
+    }
+    & > .chart-group-dates {
+      order: 1;
+    }
+    & > .chart-group-list {
+      order: 2;
+      margin-top: 24px;
+    }
+    &:not(:has(> [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"])) {
+      & > .chart-group-foot {
+        order: 1;
+      }
+      & > .chart-group-dates {
+        display: none;
+      }
+    }
+  }
   @container group (width >= 42rem) {
     --group-gap: 40px;
     grid-template-columns: auto minmax(0, 1fr) auto;
+    &[data-stretched] > .chart-group-dates {
+      display: none;
+    }
+    &[data-stretched] > .chart-group-list {
+      order: 5;
+    }
     /* The marks stand beside the day, at the head of the column, whose row is as high as they are. */
-    &[data-flagged] > [data-slot="time-series-chart"] {
+    &:is([data-flagged], [data-stretched]) > [data-slot="time-series-chart"] {
       --group-strip: 0px;
     }
     & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"] {

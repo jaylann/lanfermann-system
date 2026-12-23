@@ -112,6 +112,19 @@ const german = {
     quiet: "Kein Wert",
     /** For a chart of a group at a moment only the others have. */
     missing: "Keine Daten",
+    /**
+     * A line against its usual level: the key of the grey line, with the day it is known from; what is
+     * usual beside a value; and a chart that did as ever while others stood out.
+     */
+    usualLevel: (from?: string) => (from ? `üblich, ab ${from}` : "üblich"),
+    usualAt: (value: string) => `üblich ${value}`,
+    asUsual: "wie sonst",
+    /** The list of the stretches something was unusual in, and one nobody has an explanation for. */
+    stretches: "Ungewöhnliche Zeiträume",
+    nothingNoted: "Nichts vermerkt",
+    /** Between the first and the last day of one, and after the charts a row of it names. */
+    until: "bis",
+    andOthers: (count: number) => `und ${count} weitere`,
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -1035,6 +1048,13 @@ export const en: Messages = {
     details: "More details",
     quiet: "No value",
     missing: "No data",
+    usualLevel: (from) => (from ? `usual, from ${from}` : "usual"),
+    usualAt: (value) => `usually ${value}`,
+    asUsual: "as usual",
+    stretches: "Unusual periods",
+    nothingNoted: "Nothing noted",
+    until: "to",
+    andOthers: (count) => `and ${count} more`,
     category: "Category",
     step: "Step",
     row: "Row",

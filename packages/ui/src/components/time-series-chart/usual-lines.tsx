@@ -1,0 +1,204 @@
+import { forcedKeyLine, forcedStroke } from "@/internal/chart/forced-colors";
+import type { Curve, MaybePoint } from "@/internal/chart/path";
+import { cutsOf, type SpikeAxis } from "@/internal/chart/spike-axis";
+import {
+  type Stretch,
+  type UsualBetter,
+  type UsualColors,
+  usualPaint,
+  usualShape,
+} from "@/internal/chart/usual";
+import { cn } from "@/lib/cn";
+
+const STROKE = 2;
+
+const line = {
+  fill: "none",
+  strokeWidth: STROKE,
+  strokeLinejoin: "round",
+  strokeLinecap: "round",
+  vectorEffect: "non-scaling-stroke",
+} as const;
+
+/** Still being counted: dots as long as the gaps between them, their round caps included. */
+const dotted = { strokeDasharray: `${STROKE / 2} ${STROKE * 2.5}` };
+
+/** The ground of what chance allows, which exists as a colour inside utilities only. */
+const chance = "color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below))";
+
+/** A line held against its usual level, as the chart's points give it. */
+export type UsualLine = {
+  xs: readonly number[];
+  /** The runs of its points that are beyond chance. */
+  runs: readonly Stretch[];
+  curve: Curve;
+  /** The first point still being counted. */
+  counting: number;
+  /** The height of the plot, in px. */
+  height: number;
+};
+
+/**
+ * The pieces such a line is drawn in, by the `data-shape` of their paths. From points as they stand
+ * at one moment, so a line that goes to other values stays cut where it crosses its level.
+ */
+export const usualPieces =
+  ({ xs, runs, curve, counting, height }: UsualLine) =>
+  (points: readonly MaybePoint[], levels: readonly MaybePoint[]): ReadonlyMap<string, string> => {
+    const shape = usualShape(
+      xs.map((x, index) => ({
+        x,
+        y: points[index]?.y ?? null,
+        usual: levels[index]?.y ?? null,
+      })),
+      runs,
+      curve,
+      counting,
+      // Nearer than two strokes the level and the line beside a stretch would be one thick one.
+      (2 * STROKE) / height,
+    );
+    return new Map([
+      ["ground", shape.ground],
+      ["base", shape.base],
+      ["quiet", shape.quiet],
+      ["quiet-open", shape.quietOpen],
+      ...shape.stretches.flatMap(({ index, area, line: solid, open }): [string, string][] => [
+        [`area-${index}`, area],
+        [`line-${index}`, solid],
+        [`open-${index}`, open],
+      ]),
+    ]);
+  };
+
+/**
+ * A line against its usual level: grey where it is as usual or chance explains it, in colour where
+ * it is not, with the level under it only there. The same grey says „as usual“ throughout; a line
+ * nobody knows the usual of is in the text colour, since it says no such thing.
+ *
+ * While one stretch is read the others step back towards the grey, and stay what they are.
+ */
+export function UsualLines({
+  name,
+  pieces,
+  runs,
+  known,
+  lit,
+  colors,
+  better,
+}: {
+  /** The series, for the motion that writes these paths (`useMorph`). */
+  name: string;
+  pieces: ReadonlyMap<string, string>;
+  runs: readonly Stretch[];
+  /** Somebody knows what is usual for at least one of its points. */
+  known: boolean;
+  /** The points of the stretch being read. */
+  lit: readonly [from: number, to: number] | undefined;
+  colors: UsualColors | undefined;
+  better: UsualBetter | undefined;
+}) {
+  const at = (shape: string) => ({
+    "data-series": name,
+    "data-shape": shape,
+    d: pieces.get(shape) ?? "",
+  });
+  const quiet = cn(known ? "stroke-line" : "stroke-fg", forcedStroke[known ? "quiet" : "text"]);
+  const drawn = runs.map(({ from, to, direction = "more" }, index) => {
+    const { ink, fill } = usualPaint(direction, better, colors);
+    const back = lit !== undefined && (to < lit[0] || from > lit[1]);
+    return {
+      index,
+      ink: back ? `color-mix(in oklab, ${ink} 45%, var(--lf-line))` : ink,
+      fill: back ? `color-mix(in oklab, ${fill} 30%, ${chance})` : fill,
+    };
+  });
+  return (
+    <g className="transition-opacity spring-settle in-data-live:starting:opacity-0">
+      <path
+        {...at("ground")}
+        className="fill-chance forced-colors:fill-[color-mix(in_srgb,GrayText_20%,Canvas)]!"
+      />
+      {drawn.map(({ index, fill }) => (
+        <path
+          key={index}
+          {...at(`area-${index}`)}
+          className="transition-[fill] spring-settle forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!"
+          style={{ fill }}
+        />
+      ))}
+      <path {...at("base")} {...line} className={cn("stroke-line", forcedStroke.quiet)} />
+      <path {...at("quiet")} {...line} className={quiet} />
+      <path {...at("quiet-open")} {...line} {...dotted} className={quiet} />
+      {drawn.map(({ index, ink }) =>
+        [`line-${index}`, `open-${index}`].map((shape, open) => (
+          <path
+            key={shape}
+            {...at(shape)}
+            {...line}
+            {...(open ? dotted : {})}
+            className={cn("transition-[stroke] spring-settle", forcedStroke.text)}
+            style={{ stroke: ink }}
+          />
+        )),
+      )}
+    </g>
+  );
+}
+
+/**
+ * The line is cut where its axis gives way for a spike: two short strokes, and nothing between them.
+ * Placed in the plot, as a drawing of its own that no width stretches.
+ */
+export function UsualCuts({
+  points,
+  axis,
+  curve,
+}: {
+  points: readonly MaybePoint[];
+  axis: SpikeAxis;
+  curve: Curve;
+}) {
+  const { bend } = axis;
+  if (!bend) return null;
+  return cutsOf(points, bend.at, curve).map((x, index) => (
+    <svg
+      key={index}
+      aria-hidden
+      data-slot="time-series-chart-cut"
+      width={13}
+      height={11}
+      className="absolute -translate-x-1/2 translate-y-1/2"
+      style={{ left: `${x * 100}%`, bottom: `${bend.at * 100}%` }}
+    >
+      <path
+        d="M0.5 5.5L12.5 1.5V5.5L0.5 9.5Z"
+        className="forced-colors:fill-[Canvas]!"
+        style={{ fill: "var(--surface-below)" }}
+      />
+      <path
+        d="M1.5 5.2L11.5 1.8M1.5 9.2L11.5 5.8"
+        fill="none"
+        strokeLinecap="round"
+        strokeWidth={1.25}
+        className={cn("stroke-line", forcedStroke.quiet)}
+      />
+    </svg>
+  ));
+}
+
+/** The one mark that needs a word: the grey level, and since when anybody knows it. */
+export function UsualKey({ text, className }: { text: string | undefined; className?: string }) {
+  if (text === undefined) return null;
+  return (
+    <span
+      data-slot="time-series-chart-usual-key"
+      className={cn(
+        "inline-flex items-center gap-2 text-xs whitespace-nowrap text-fg-muted",
+        className,
+      )}
+    >
+      <span className={cn("h-0.5 w-3 rounded-full bg-line", forcedKeyLine.quiet)} />
+      {text}
+    </span>
+  );
+}

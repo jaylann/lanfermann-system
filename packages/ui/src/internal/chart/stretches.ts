@@ -1,0 +1,156 @@
+/**
+ * The stretches of time something was unusual in (`TimeSeriesChartGroup`): where they stand among
+ * the points, how a plot is spread so that they begin and end where their days do, and how much of a
+ * line lies beyond its usual level in one of them.
+ *
+ * Which points are unusual is the caller's to say; nothing here judges it. Pure and server-safe.
+ */
+
+import type { IconSvgElement } from "@/components/icon/icon";
+import { dateFormatter } from "@/lib/format";
+
+import { placeMarkers, stretchEnds } from "./markers";
+import { type ChartClock, type TimeValue, unitStart } from "./time";
+import type { Stretch } from "./usual";
+
+/** A stretch of time in which something was unusual, as a caller names it. */
+export type ChartStretch = {
+  /** Its first and its last day, both included, in the forms `x` takes. */
+  from: TimeValue;
+  to: TimeValue;
+  /**
+   * What happened then, worded for the reader („Bericht im Heft eines Vereins“). Written whole in the
+   * list under the charts, never cut. Left out, the list says that nothing is noted: a stretch nobody
+   * can explain is a finding too, and is not to be hidden.
+   */
+  label?: string;
+  /** The kind's symbol, on its chip over the plots and in the list; a question mark without it. */
+  icon?: IconSvgElement;
+  /** Where more about it is: its words in the list are a link there. */
+  href?: string;
+};
+
+/** Where the points of a plot stand across it, and the times of its two edges. */
+export type Frame = { xs: readonly number[]; start: number; end: number };
+
+/** A plot from its first point to its last one, as a time chart is drawn. */
+export function pointFrame(times: readonly number[]): Frame {
+  const [start, end] = [times[0] ?? 0, times.at(-1) ?? 0];
+  return {
+    start,
+    end,
+    xs: times.map((time) => (end > start ? (time - start) / (end - start) : 0.5)),
+  };
+}
+
+/** A plot of whole weeks (days, months), with the edges of each of its points' own time. */
+export type WholeFrame = Frame & {
+  /** Where the time from one point to another begins and ends across the plot, both included. */
+  edges: (from: number, to: number) => readonly [number, number];
+};
+
+/**
+ * A plot as wide as the time its points stand for, from the first Monday to the last Sunday, each
+ * point in the middle of its own: a stretch then covers its days on the time axis, and the line
+ * leaves its usual level inside it. With a week's point on its Monday, every stretch began half a
+ * week before the days it names.
+ */
+export function wholeFrame(times: readonly number[], clock: ChartClock): WholeFrame {
+  const begins = times.map((time) => unitStart(time, clock.interval, clock.zone));
+  const endOf = stretchEnds(times, clock);
+  const start = begins[0] ?? 0;
+  const end = times.length > 0 ? endOf(times.length - 1) : 0;
+  const at = (time: number) => (end > start ? (time - start) / (end - start) : 0.5);
+  return {
+    start,
+    end,
+    xs: begins.map((begin, index) => at((begin + endOf(index)) / 2)),
+    edges: (from, to) => [at(begins[from]!), at(endOf(to))],
+  };
+}
+
+/** A stretch among the points of a chart: its first and its last one, and its place in the list. */
+export type PlacedStretch = { index: number; from: number; to: number };
+
+/** The stretches that lie in the range of the points at `times`, from left to right. */
+export function placeStretches(
+  stretches: readonly { from: TimeValue; to: TimeValue }[],
+  times: readonly number[],
+  clock: ChartClock,
+): PlacedStretch[] {
+  const spans = placeMarkers(
+    stretches.map(({ from, to }, index) => ({
+      at: from,
+      until: to,
+      label: "",
+      flag: false,
+      index,
+    })),
+    times,
+    clock,
+  ).spans;
+  return spans
+    .map(({ from, to, marker }) => ({ index: marker.index, from, to }))
+    .toSorted((a, b) => a.from - b.from || a.index - b.index);
+}
+
+/** What a point is held against: null where nobody measured, or knows what is usual. */
+export type HeldPoint = { value: number | null; usual: number | null; unusual: boolean };
+
+/** How far a point the caller calls unusual lies from its usual; nothing where it is not known. */
+const beyond = (point: HeldPoint | undefined): number =>
+  point?.unusual && point.value !== null && point.usual !== null ? point.value - point.usual : 0;
+
+/** The runs of unusual points, each on one side of the usual level: what a line is coloured over. */
+export function unusualRuns(points: readonly HeldPoint[]): Stretch[] {
+  const runs: Stretch[] = [];
+  points.forEach((point, index) => {
+    const off = beyond(point);
+    if (off === 0) return;
+    const direction = off > 0 ? "more" : "less";
+    const last = runs.at(-1);
+    if (last?.to === index - 1 && last.direction === direction) last.to = index;
+    else runs.push({ from: index, to: index, direction });
+  });
+  return runs;
+}
+
+/** How much a line lies beyond its usual level from one point to another; null where none does. */
+export function beyondUsual(points: readonly HeldPoint[], from: number, to: number): number | null {
+  const parts = points.slice(from, to + 1).filter((point) => beyond(point) !== 0);
+  return parts.length === 0 ? null : parts.reduce((sum, point) => sum + beyond(point), 0);
+}
+
+/**
+ * The days of a stretch in words, „4. bis 19. März“, „15. Dez. bis 3. Jan.“: the month once where
+ * both share it. Written with the language's own order, and `until` („bis“) for its dash.
+ */
+export function daysText(
+  from: number,
+  to: number,
+  {
+    locale,
+    zone,
+    until,
+    withYear,
+  }: { locale: string; zone?: string; until: string; withYear?: boolean },
+): string {
+  const format = dateFormatter(locale, {
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+    timeZone: zone,
+  });
+  const [first, last] = [new Date(from), new Date(to)];
+  const month = dateFormatter(locale, { month: "numeric", year: "numeric", timeZone: zone });
+  if (month.format(first) !== month.format(last))
+    return `${format.format(first)} ${until} ${format.format(last)}`;
+  return format
+    .formatRangeToParts(first, last)
+    .map(({ type, source, value }) =>
+      type === "literal" && source === "shared"
+        ? value.replace(/\s*[-–—]\s*/, ` ${until} `)
+        : value,
+    )
+    .join("");
+}

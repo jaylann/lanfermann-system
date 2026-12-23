@@ -15,6 +15,18 @@ export type Shape = {
   /** Where zero stands, as a share of the height from the top. */
   base: number;
   curve: Curve;
+  /**
+   * Where it is drawn in other pieces than a line and an area (a line against its usual level): the
+   * path of each `data-shape`, from its own points and those of the shape `beside` it as both stand
+   * at that moment. That one comes before it in the list and has no elements of its own.
+   */
+  pieces?: {
+    beside: string;
+    draw: (
+      points: readonly MaybePoint[],
+      beside: readonly MaybePoint[],
+    ) => ReadonlyMap<string, string>;
+  };
 };
 
 type Drawn = {
@@ -33,20 +45,23 @@ function pointsOf(drawn: Drawn): MaybePoint[] {
 }
 
 /** Writes a shape straight onto its elements: `[data-series][data-shape]` inside the box. */
-function paint(
-  box: SVGSVGElement,
-  key: string,
-  points: readonly MaybePoint[],
-  base: number,
-  curve: Curve,
-) {
-  const line = linePath(points, curve);
-  const area = areaPath(points, base, curve);
-  for (const element of box.querySelectorAll<SVGPathElement>(
-    `[data-series="${CSS.escape(key)}"]`,
-  )) {
-    element.setAttribute("d", element.dataset.shape === "area" ? area : line);
+function paint(box: SVGSVGElement, key: string, all: ReadonlyMap<string, Drawn>) {
+  const drawn = all.get(key)!;
+  const { curve, pieces } = drawn.target;
+  const elements = box.querySelectorAll<SVGPathElement>(`[data-series="${CSS.escape(key)}"]`);
+  if (elements.length === 0) return;
+  const points = pointsOf(drawn);
+  if (pieces) {
+    const beside = all.get(pieces.beside);
+    const paths = pieces.draw(points, beside ? pointsOf(beside) : []);
+    for (const element of elements)
+      element.setAttribute("d", paths.get(element.dataset.shape ?? "") ?? "");
+    return;
   }
+  const line = linePath(points, curve);
+  const area = areaPath(points, drawn.base.value, curve);
+  for (const element of elements)
+    element.setAttribute("d", element.dataset.shape === "area" ? area : line);
 }
 
 /**
@@ -121,8 +136,7 @@ export function useMorph(
     if (!moving) return;
 
     // The first picture before the browser paints: the old line, where React drew the new one.
-    for (const [key, state] of next)
-      paint(svg, key, pointsOf(state), state.base.value, state.target.curve);
+    for (const key of next.keys()) paint(svg, key, next);
 
     let last = performance.now();
     const step = (now: number) => {
@@ -140,13 +154,13 @@ export function useMorph(
         });
         state.base = stepSpring(state.base, target.base, force, seconds);
         if (!atRest(state.base, target.base, 0.0005)) resting = false;
-        paint(svg, key, pointsOf(state), state.base.value, target.curve);
+        paint(svg, key, drawn.current);
       }
       if (resting) {
         for (const [key, state] of drawn.current) {
           state.ys = state.target.points.map((point) => ({ value: point?.y ?? 0, velocity: 0 }));
           state.base = { value: state.target.base, velocity: 0 };
-          paint(svg, key, state.target.points, state.target.base, state.target.curve);
+          paint(svg, key, drawn.current);
         }
         return;
       }
