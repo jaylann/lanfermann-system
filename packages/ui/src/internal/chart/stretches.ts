@@ -9,7 +9,7 @@
 import type { IconSvgElement } from "@/components/icon/icon";
 import { dateFormatter } from "@/lib/format";
 
-import { placeMarkers, stretchEnd, stretchEnds } from "./markers";
+import { stretchEnd, stretchEnds } from "./markers";
 import { type ChartClock, type TimeValue, unitStart } from "./time";
 import type { Stretch } from "./usual";
 
@@ -43,10 +43,10 @@ export function pointFrame(times: readonly number[]): Frame {
   };
 }
 
-/** A plot of whole weeks (days, months), with the edges of each of its points' own time. */
+/** A plot of whole weeks (days, months). */
 export type WholeFrame = Frame & {
-  /** Where the time from one point to another begins and ends across the plot, both included. */
-  edges: (from: number, to: number) => readonly [number, number];
+  /** The time each of its points stands for: its first moment, and the first one after it. */
+  spans: readonly (readonly [begin: number, end: number])[];
   /** Where a moment stands across it. */
   at: (time: number) => number;
 };
@@ -56,20 +56,23 @@ export type WholeFrame = Frame & {
  * point in the middle of its own: a stretch then covers its days on the time axis, and the line
  * leaves its usual level inside it. With a week's point on its Monday, every stretch began half a
  * week before the days it names.
+ *
+ * A week runs from the day its point names, whichever that is: „Woche ab 12. März“ is seven days from
+ * that Thursday on, and weeks that a source counts back from today are as true as the calendar's.
  */
 export function wholeFrame(times: readonly number[], clock: ChartClock): WholeFrame {
-  const begins = times.map((time) => unitStart(time, clock.interval, clock.zone));
-  const endOf = stretchEnds(times, clock);
-  const start = begins[0] ?? 0;
-  const end = times.length > 0 ? endOf(times.length - 1) : 0;
+  const { interval, zone } = clock;
+  const weekly = interval === "week";
+  const unit = weekly ? "day" : interval;
+  const endOf =
+    weekly && times.length === 1
+      ? () => stretchEnd(times[0]!, "day", 7, zone)
+      : stretchEnds(times, { ...clock, interval: unit });
+  const spans = times.map((time, index) => [unitStart(time, unit, zone), endOf(index)] as const);
+  const start = spans[0]?.[0] ?? 0;
+  const end = spans.at(-1)?.[1] ?? 0;
   const at = (time: number) => (end > start ? (time - start) / (end - start) : 0.5);
-  return {
-    start,
-    end,
-    xs: begins.map((begin, index) => at((begin + endOf(index)) / 2)),
-    edges: (from, to) => [at(begins[from]!), at(endOf(to))],
-    at,
-  };
+  return { start, end, xs: spans.map(([from, to]) => at((from + to) / 2)), spans, at };
 }
 
 /** Whether a plot shows a day of the calendar twice, so that a day in it needs its year. */
@@ -85,9 +88,11 @@ export function daysOf(
   return [Math.min(...days), Math.max(...days)];
 }
 
-/** A stretch among the points of a chart: its place in the list, and its first and last point. */
+/** A stretch among the points of a chart. */
 export type PlacedStretch = {
+  /** Its place in the list. */
   index: number;
+  /** Its first and its last point; the first lies after the last where no point stands for its days. */
   from: number;
   to: number;
   /** Its edges across the plot. */
@@ -105,40 +110,30 @@ export function placeStretches(
   times: readonly number[],
   clock: ChartClock,
 ): PlacedStretch[] {
-  if (times.length === 0) return [];
-  const { edges, at } = wholeFrame(times, clock);
-  // Whole days, also where the points are hours: the last one has 24 of them.
-  const days = stretches.map((stretch) => {
-    const [first, last] = daysOf(stretch, clock);
-    return Number.isFinite(first)
-      ? {
-          first: unitStart(first, "day", clock.zone),
-          last: stretchEnd(last, "day", 1, clock.zone) - 1,
-        }
-      : { first, last };
-  });
-  const placed = placeMarkers(
-    days.map(({ first, last }, index) => ({
-      ...{ at: first, until: last, label: "", flag: false },
-      index,
-    })),
-    times,
-    // They are read.
-    { ...clock, read: Number },
-  )
-    .spans.map(({ from, to, marker: { index } }) => {
-      const [start, end] = edges(from, to);
-      return { index, from, to, start, end };
+  const { spans, start: begin, end, at } = wholeFrame(times, clock);
+  const placed = stretches
+    .map((stretch, index) => {
+      const [from, to] = daysOf(stretch, clock);
+      if (!Number.isFinite(from)) return { index, first: Number.NaN, last: Number.NaN };
+      // Whole days, also where the points are hours: the last one has 24 of them.
+      const first = unitStart(from, "day", clock.zone);
+      return { index, first, last: stretchEnd(to, "day", 1, clock.zone) };
     })
-    .toSorted((a, b) => days[a.index]!.first - days[b.index]!.first || a.index - b.index);
-  placed.forEach((stretch, order) => {
-    const before = placed[order - 1];
-    if (!before || before.to < stretch.from) return;
-    const day = at(days[stretch.index]!.first);
-    stretch.start = Math.max(stretch.start, day);
-    before.end = Math.max(before.start, Math.min(before.end, stretch.start));
+    .filter(({ first, last }) => first < end && last > begin)
+    .toSorted((a, b) => a.first - b.first || a.index - b.index)
+    .map(({ index, first, last }) => {
+      const from = spans.findIndex(([, after]) => after > first);
+      const to = spans.findLastIndex(([before]) => before < last);
+      const [left, right] = from <= to ? [spans[from]![0], spans[to]![1]] : [first, last];
+      return { index, from, to, start: at(left), end: at(right), day: at(first) };
+    });
+  return placed.map(({ day, ...stretch }, order) => {
+    const [before, after] = [placed[order - 1], placed[order + 1]];
+    const start =
+      before && before.to >= stretch.from ? Math.max(stretch.start, day) : stretch.start;
+    const end = after && stretch.to >= after.from ? Math.min(stretch.end, after.day) : stretch.end;
+    return { ...stretch, start, end: Math.max(start, end) };
   });
-  return placed;
 }
 
 /** What a point is held against: null where nobody measured, or knows what is usual. */

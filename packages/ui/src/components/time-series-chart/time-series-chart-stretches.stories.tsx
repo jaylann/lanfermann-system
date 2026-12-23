@@ -514,6 +514,38 @@ export const Others: Story = {
   },
 };
 
+/** The page keeps which one is pressed, and may press another one by itself or refuse one. */
+export const KeptByThePage: Story = {
+  name: "Kept by the page",
+  render: function KeptByThePage() {
+    const [stretch, setStretch] = useState<number | null>(null);
+    return (
+      <div className="grid justify-items-start gap-3">
+        <Button size="sm" onClick={() => setStretch(2)}>
+          März
+        </Button>
+        <div className="w-full">
+          <Orders>
+            <Lanes stretch={stretch} onStretchChange={(next) => next !== 0 && setStretch(next)} />
+          </Orders>
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const key = (index: number) => within(rowsOf(canvasElement)[index]!).getByRole("button");
+    await userEvent.click(canvas.getByRole("button", { name: "März" }));
+    await waitFor(() => expect(saidOf(canvasElement)).toEqual(MARCH));
+    await userEvent.click(key(3));
+    away(canvasElement);
+    await waitFor(() => expect(saidOf(canvasElement)).toEqual(APRIL));
+    await userEvent.click(key(0));
+    away(canvasElement);
+    await waitFor(() => expect(saidOf(canvasElement)).toEqual(APRIL));
+    await expect(key(0)).toHaveAttribute("aria-pressed", "false");
+  },
+};
+
 /** The first half of the year, then the whole: the pressed stretch stays, wherever it stands now. */
 export const MoreWeeks: Story = {
   name: "More weeks",

@@ -34,23 +34,43 @@ describe("the frame of a plot", () => {
   });
 
   it("runs from the first Monday to the last Sunday with stretches, a point mid-week", () => {
-    const { xs, edges, end } = wholeFrame(weeks, clock);
+    const { xs, spans, end } = wholeFrame(weeks, clock);
     expect(end).toBe(MONDAY + 70 * DAY);
     expect(xs[0]).toBeCloseTo(0.05);
     expect(xs.at(-1)).toBeCloseTo(0.95);
-    expect(edges(2, 3)).toEqual([expect.closeTo(0.2), expect.closeTo(0.4)]);
+    expect(spans[2]).toEqual([MONDAY + 14 * DAY, MONDAY + 21 * DAY]);
+  });
+
+  it("takes a week from the day its point names, also where that is no Monday", () => {
+    const thursdays = weeks.map((time) => time + 3 * DAY);
+    const { start, end, spans } = wholeFrame(thursdays, clock);
+    expect([start, end]).toEqual([thursdays[0], thursdays[0]! + 70 * DAY]);
+    expect(spans[1]).toEqual([thursdays[1], thursdays[2]]);
+    // 19 February is the Thursday the third of them begins on, the 18th still lies in the second.
+    const place = (from: string, to: string) => placeStretches([{ from, to }], thursdays, clock)[0];
+    expect(place("2026-02-19", "2026-02-19")).toMatchObject({ from: 2, to: 2 });
+    expect(place("2026-02-18", "2026-02-19")).toMatchObject({ from: 1, to: 2 });
   });
 
   it("holds one single week, and none", () => {
     expect(wholeFrame([MONDAY], clock).xs).toEqual([0.5]);
+    expect(placeStretches([{ from: "2026-02-05", to: "2026-02-06" }], [MONDAY], clock)).toEqual([
+      { index: 0, from: 0, to: 0, start: 0, end: 1 },
+    ]);
     expect(wholeFrame([], clock).xs).toEqual([]);
   });
 
   it("covers a month from its first day to its last", () => {
     const months = [1, 2, 3].map((month) => Date.UTC(2026, month - 1, 1));
-    const { edges } = wholeFrame(months, chartClock([], { interval: "month", zone: "UTC" }));
+    const monthly = chartClock([], { interval: "month", zone: "UTC" });
     const days = 31 + 28 + 31;
-    expect(edges(1, 1)).toEqual([expect.closeTo(31 / days), expect.closeTo(59 / days)]);
+    expect(placeStretches([{ from: "2026-02-10", to: "2026-02-12" }], months, monthly)).toEqual([
+      {
+        ...{ index: 0, from: 1, to: 1 },
+        start: expect.closeTo(31 / days) as number,
+        end: expect.closeTo(59 / days) as number,
+      },
+    ]);
   });
 });
 
@@ -77,6 +97,14 @@ describe("where the stretches stand", () => {
     expect(back).toEqual(there);
     expect(placeStretches([{ from: "bald", to: "2026-03-04" }], weeks, clock)).toEqual([]);
     expect(placeStretches([{ from: "2026-03-04", to: "2026-03-19" }], [], clock)).toEqual([]);
+  });
+
+  it("covers its own days, and no point, where none stands for them", () => {
+    const gap = weeks.filter((_, index) => index < 4 || index > 6);
+    const [stretch] = placeStretches([{ from: "2026-03-04", to: "2026-03-10" }], gap, clock);
+    expect(stretch).toMatchObject({ from: 4, to: 3 });
+    expect(stretch!.start).toBeCloseTo(30 / 70);
+    expect(stretch!.end).toBeCloseTo(37 / 70);
   });
 
   it("holds the last day whole where the points are hours", () => {

@@ -120,7 +120,12 @@ export type TimeSeriesChartGroupProps = ComponentProps<"figure"> & {
    * is named by its stretch, and the marks are not drawn.
    */
   stretches?: readonly TimeSeriesChartStretch[];
-  /** The stretch that is pressed at first, by its place in `stretches`. */
+  /**
+   * The stretch that is pressed, by its place in `stretches`, or `null` for none, where the page keeps
+   * it (what stands beside the charts is about the same days). It changes with `onStretchChange` then.
+   */
+  stretch?: number | null;
+  /** The stretch that is pressed at first, where the group keeps it. */
   defaultStretch?: number;
   /** Told when a stretch is pressed, by its place in `stretches`, and `null` when it is let go. */
   onStretchChange?: (stretch: number | null) => void;
@@ -284,6 +289,7 @@ export function TimeSeriesChartGroup({
   markers: markersProp,
   onMarkerClick,
   stretches,
+  stretch,
   defaultStretch,
   onStretchChange,
   onStretchClick,
@@ -425,6 +431,7 @@ export function TimeSeriesChartGroup({
   const activeIndex = active?.shown ? active.index : null;
   const stretched = useStretches({
     stretches,
+    stretch,
     defaultStretch,
     onStretchChange,
     time,

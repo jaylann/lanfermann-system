@@ -32,6 +32,7 @@ export function stretchUnder({ target }: { target: EventTarget }): number | unde
  */
 export function useStretches({
   stretches,
+  stretch,
   defaultStretch,
   onStretchChange,
   time,
@@ -42,6 +43,8 @@ export function useStretches({
   until,
 }: {
   stretches: readonly ChartStretch[] | undefined;
+  /** The one that is pressed, where the caller keeps it. */
+  stretch: number | null | undefined;
   defaultStretch: number | undefined;
   onStretchChange: ((index: number | null) => void) | undefined;
   time: (GroupTime & Pick<Frame, "start" | "end">) | undefined;
@@ -58,8 +61,8 @@ export function useStretches({
     const first = defaultStretch === undefined ? undefined : stretches?.[defaultStretch];
     return first ? keyOf(first) : null;
   });
-  const keptAt = stretches?.findIndex((stretch) => keyOf(stretch) === kept) ?? -1;
-  const pressed = keptAt === -1 ? null : keptAt;
+  const keptAt = stretches?.findIndex((each) => keyOf(each) === kept) ?? -1;
+  const pressed = stretch === undefined ? (keptAt === -1 ? null : keptAt) : stretch;
 
   // Its days are days of the calendar, whatever the points of the charts stand for.
   const { written, long } = useMemo(() => {
