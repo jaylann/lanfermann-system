@@ -32,7 +32,13 @@ export function MenuTrigger(props: MenuPrimitive.Trigger.Props) {
 export type MenuContentProps = MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
-    "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance" | "anchor"
+    | "side"
+    | "align"
+    | "sideOffset"
+    | "alignOffset"
+    | "collisionAvoidance"
+    | "collisionPadding"
+    | "anchor"
   >;
 
 /**
@@ -51,6 +57,7 @@ export function MenuContent({
   sideOffset = 6,
   alignOffset,
   collisionAvoidance,
+  collisionPadding,
   anchor,
   ...props
 }: MenuContentProps) {
@@ -65,6 +72,7 @@ export function MenuContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionAvoidance={collisionAvoidance}
+        collisionPadding={collisionPadding}
         // Where the sheet should hang from something other than its trigger (a menu opened from
         // a part inside another control).
         anchor={anchor}
@@ -344,39 +352,48 @@ export function MenuRowKey({ className, label, icon, tone, remove, ...props }: M
   );
 }
 
+type WithDetail = {
+  /**
+   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
+   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
+   * mark, which would be a third column after it.
+   */
+  detail?: ReactNode;
+};
+
 /**
  * An option that is on or off. The menu stays open, so several can be set in one go. Its words
- * start at the row's edge like every other row's; when it is on, the tick stands at the right.
+ * start at the row's edge like every other row's; when it is on, the tick stands at the right, or the
+ * row stands on the tint where it has a `detail`.
  */
 export function MenuCheckboxItem({
   className,
   icon,
+  detail,
   children,
   ...props
-}: MenuPrimitive.CheckboxItem.Props & WithIcon) {
+}: MenuPrimitive.CheckboxItem.Props & WithIcon & WithDetail) {
+  const detailed = drawn(detail);
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="menu-checkbox-item"
-      className={mergeClassName(["group", listItem], className)}
+      className={mergeClassName(["group", listItem, detailed && listTint], className)}
       {...props}
     >
       <RowIcon icon={icon} />
       {children}
-      <ListMark kind="multiple" className="ml-auto" />
+      {detailed ? (
+        <span data-slot="menu-checkbox-item-detail" className={listItemDetail}>
+          {detail}
+        </span>
+      ) : (
+        <ListMark kind="multiple" className="ml-auto" />
+      )}
     </MenuPrimitive.CheckboxItem>
   );
 }
 
 export const MenuRadioGroup = MenuPrimitive.RadioGroup;
-
-type WithDetail = {
-  /**
-   * A second, quieter fact at the row's right end, muted with tabular digits, as a `SelectItem`'s
-   * detail („neu“, „vor 2 Tagen“, „148“). The chosen row then stands on the tint in place of the
-   * disc, which would be a third column after it.
-   */
-  detail?: ReactNode;
-};
 
 /**
  * One of several: the chosen one carries the disc at the right, or stands on the tint where the

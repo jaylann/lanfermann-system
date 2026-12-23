@@ -53,6 +53,7 @@ import {
   type MaybePoint,
   SIZE,
 } from "@/internal/chart/path";
+import { usePlotAside, valuesGiveWay } from "@/internal/chart/plot-aside";
 import { type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
 import { extent, linesFor, nearest, rankAxis, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
@@ -507,6 +508,9 @@ export function TimeSeriesChart<Row>({
   const { messages, tag: provided } = useLocale();
   const group = useChartGroup();
   const tag = group?.locale ?? provided;
+  // What stands beside the plot, on its scale (a `Shortfall` around the chart); in a group, nothing.
+  const neighbour = usePlotAside();
+  const aside = group ? null : neighbour;
   const words: TimeSeriesChartWords = {
     chart: messages.charts.chart,
     hint: messages.charts.hintValues,
@@ -611,9 +615,11 @@ export function TimeSeriesChart<Row>({
     [held, series],
   );
 
+  const besides = aside?.values;
   const axis = useMemo((): SpikeAxis => {
     // What stands beside the line that is held against its usual, or everything without one.
     const values: (number | null)[] = target ? [target.value] : [];
+    if (besides) values.push(...besides);
     for (const entry of shown)
       if (entry !== against) for (const { row } of held) values.push(value(row, entry.key));
     const points = against ? held.map(({ row }) => heldAt(row)) : [];
@@ -651,6 +657,7 @@ export function TimeSeriesChart<Row>({
     series,
     hidden,
     target,
+    besides,
     zero,
     reversed,
     area,
@@ -672,6 +679,16 @@ export function TimeSeriesChart<Row>({
   const valueTicks = axis.marked
     ? ticksAt.map((tick) => ({ ...tick, at: Math.round(tick.at * height) / height }))
     : ticksAt;
+  const values = (
+    <AxisLabels
+      ticks={valueTicks}
+      locale={locale ?? tag}
+      format={format}
+      masked={masked}
+      marked={axis.marked}
+      className={cn(lanes && "top-(--group-axis)")}
+    />
+  );
   // The line at the plot's foot: the lowest value, or the last place of a ranking.
   const foot = reversed ? axis.ticks.length - 1 : 0;
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -1216,6 +1233,7 @@ export function TimeSeriesChart<Row>({
           // Room above the plot for the markers' flags.
           flagged && "pt-9",
           !group && axisGrid,
+          aside && valuesGiveWay.grid,
         )}
       >
         {/* The axis' column is as wide as its widest label: every label once, unseen. */}
@@ -1225,6 +1243,7 @@ export function TimeSeriesChart<Row>({
           className={cn(
             "invisible col-start-1 row-start-1 grid h-(--chart-height) text-xs tabular-nums",
             axisSizer,
+            aside && valuesGiveWay.values,
           )}
         >
           {masked && scaled ? (
@@ -1239,16 +1258,9 @@ export function TimeSeriesChart<Row>({
             ))
           )}
         </div>
-        {rows.length > 0 && scaled && (
-          <AxisLabels
-            ticks={valueTicks}
-            locale={locale ?? tag}
-            format={format}
-            masked={masked}
-            marked={axis.marked}
-            className={cn(lanes && "top-(--group-axis)")}
-          />
-        )}
+        {rows.length > 0 &&
+          scaled &&
+          (aside ? <div className={cn("contents", valuesGiveWay.values)}>{values}</div> : values)}
 
         <PlotRow grouped={grouped}>
           <div
@@ -1713,6 +1725,11 @@ export function TimeSeriesChart<Row>({
             )}
           </div>
         </PlotRow>
+        {aside && (
+          <div data-slot="time-series-chart-aside" className="col-start-3 row-start-1">
+            {aside.render({ domain: axis.domain, height })}
+          </div>
+        )}
 
         {!group && (
           <TimeLabels

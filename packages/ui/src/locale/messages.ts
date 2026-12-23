@@ -216,6 +216,88 @@ const german = {
     /** Under a value that is not final yet. */
     counting: "läuft noch",
   },
+  /** What is missing to a goal, and what the open steps would fill of it (`Shortfall`). */
+  shortfall: {
+    /** Before the goal's amount: „Ziel 8.400 €“. */
+    goal: "Ziel",
+    /** Before what a step brings at most: „bis 148 €“. */
+    upTo: "bis",
+    /** In the place of a value nobody knows, and after how many of them there are. */
+    unknown: "unbekannt",
+    /** Between what the known steps bring and how many are unknown: „bis 288 € und 2 unbekannt“. */
+    and: "und",
+    /** After how many steps there are: „1 Schritt“, „10 Schritte“, „7 weitere Schritte“. */
+    step: "Schritt",
+    steps: "Schritte",
+    more: "weitere",
+    /** The same after a single one: „Gutscheine setzen und 1 weiterer“. */
+    moreOne: "weiterer",
+    /** Before what several bring: „zusammen bis 106 €“. */
+    together: "zusammen",
+    /** After how many of the steps behind one chip are picked: „2 davon gewählt“. */
+    ofThem: "davon gewählt",
+    /** After the count of steps of which none has a known value. */
+    noneKnown: "Wirkung unbekannt",
+    /** After where it ends without a step, and with what is picked: „4.528 € mit dem gewählten Schritt“. */
+    without: "ohne Schritte",
+    withOne: "mit dem gewählten Schritt",
+    withMany: "mit den gewählten Schritten",
+    withKnown: "ohne die unbekannten",
+    /** The same for a step or steps that are only looked at. */
+    withThis: "mit diesem Schritt",
+    withThese: "mit diesen Schritten",
+    /** Before where it ends with what is picked, after what that brings: „bis 148 €, dann 4.528 €“. */
+    then: "dann",
+    /** Between what stays open and all that is missing: „3.609 € von 4.020 €“. */
+    of: "von",
+    /** After all that is missing: „4.020 € bis zum Ziel“. */
+    toGoal: "bis zum Ziel",
+    /**
+     * Around what stays missing with every step: under the figure, the same in a narrow column, and
+     * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
+     * step brings „bis zu“ its amount, so it is at least that much: only the shortest leaves that out.
+     */
+    missingAll: {
+      under: "fehlen mindestens, auch mit allen Schritten",
+      brief: "fehlen mit allen Schritten",
+      before: "mit allen Schritten fehlen mindestens",
+      short: "mit allen fehlen mindestens",
+      least: "mit allen fehlen",
+    },
+    /** With a single step. */
+    missingOne: {
+      under: "fehlen mindestens, auch mit diesem Schritt",
+      brief: "fehlen mit diesem Schritt",
+      before: "danach fehlen mindestens",
+      short: "danach fehlen mindestens",
+      least: "danach fehlen",
+    },
+    /** With some steps whose value nobody knows. */
+    missingKnown: {
+      under: "fehlen ohne die unbekannten",
+      brief: "fehlen ohne die unbekannten",
+      before: "mit den bekannten fehlen",
+      short: "mit den bekannten fehlen",
+      least: "mit den bekannten fehlen",
+    },
+    /** Without any step, or with none that brings something known. */
+    missing: {
+      under: "fehlen",
+      brief: "fehlen",
+      before: "bis zum Ziel fehlen",
+      short: "es fehlen",
+      least: "es fehlen",
+    },
+    /** In the figure's place and after it, where the steps bring just what is missing. */
+    enough: "Kann reichen",
+    enoughFor: "genau bis zum Ziel",
+    /** After what the steps bring too much, alone and before the goal's amount („… von 8.400 €“). */
+    above: "mehr als nötig",
+    aboveGoal: "über dem Ziel",
+    /** In the figure's place and after it, where nothing is missing. */
+    reached: "Ziel erreicht",
+    reachedBy: "auch ohne Schritte",
+  },
   sources: {
     title: "Quellen",
     newTab: "öffnet in einem neuen Tab",
@@ -1133,6 +1215,62 @@ export const en: Messages = {
     noLimit: "no limit",
     noLimits: "no limits",
     counting: "still counting",
+  },
+  shortfall: {
+    goal: "Goal",
+    upTo: "up to",
+    unknown: "unknown",
+    and: "and",
+    step: "step",
+    steps: "steps",
+    more: "more",
+    moreOne: "more",
+    together: "together",
+    ofThem: "of them chosen",
+    noneKnown: "effect unknown",
+    without: "without steps",
+    withOne: "with the chosen step",
+    withMany: "with the chosen steps",
+    withKnown: "without the unknown ones",
+    withThis: "with this step",
+    withThese: "with these steps",
+    then: "then",
+    of: "of",
+    toGoal: "to the goal",
+    missingAll: {
+      under: "or more missing, even with every step",
+      brief: "missing with every step",
+      before: "still missing with all steps: at least",
+      short: "missing with all: at least",
+      least: "missing with all:",
+    },
+    missingOne: {
+      under: "or more missing, even with this step",
+      brief: "missing with this step",
+      before: "missing after it: at least",
+      short: "missing after it: at least",
+      least: "missing after it:",
+    },
+    missingKnown: {
+      under: "missing without the unknown ones",
+      brief: "missing without the unknown ones",
+      before: "missing with the known ones:",
+      short: "missing with the known:",
+      least: "missing with the known:",
+    },
+    missing: {
+      under: "missing",
+      brief: "missing",
+      before: "missing to the goal:",
+      short: "missing:",
+      least: "missing:",
+    },
+    enough: "Can be enough",
+    enoughFor: "exactly up to the goal",
+    above: "more than needed",
+    aboveGoal: "above the goal",
+    reached: "Goal reached",
+    reachedBy: "even without steps",
   },
   sources: {
     title: "Sources",
