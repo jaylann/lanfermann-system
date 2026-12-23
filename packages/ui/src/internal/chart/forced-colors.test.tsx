@@ -16,6 +16,9 @@ import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { Heatmap } from "@/components/heatmap/heatmap";
 import { Meter } from "@/components/meter/meter";
 import { OfHundred } from "@/components/of-hundred/of-hundred";
+import { OutlierList } from "@/components/outliers/outlier-list";
+import { OutlierPlot } from "@/components/outliers/outlier-plot";
+import type { OutlierPart } from "@/components/outliers/outliers";
 import { RateChart } from "@/components/rate-chart/rate-chart";
 import { Sankey } from "@/components/sankey/sankey";
 import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
@@ -387,6 +390,16 @@ const charts: [name: string, ink: MarkInk, draw: ReactNode][] = [
   ["a HeatLegend beside a figure of one's own", "kept", <HeatLegend key="legend" />],
 ];
 
+/** Parts of each kind an outlier may be of: more, less, not final, within chance, not judged. */
+const courses: OutlierPart[] = [
+  { name: "Töpfern", of: 420, rate: 0.62, others: 0.46, chance: [0.41, 0.52] },
+  { name: "Gitarre", of: 300, rate: 0.33, others: 0.47, chance: [0.41, 0.53], href: "#gitarre" },
+  { name: "Yoga", of: 160, rate: 0.65, others: 0.46, chance: [0.38, 0.55], incomplete: true },
+  { name: "Nähen", of: 210, rate: 0.48, others: 0.46, chance: [0.4, 0.53] },
+  { name: "Imkern", of: 9, rate: 0.4, others: 0.46, chance: null },
+  { name: "Schach", of: 0, rate: null, others: null, chance: null },
+];
+
 /** Every chart as a page shows it before the pointer comes. */
 const sources: [name: string, draw: ReactNode][] = [
   ...charts.map(([name, , draw]): [string, ReactNode] => [name, draw]),
@@ -502,6 +515,8 @@ const sources: [name: string, draw: ReactNode][] = [
       end
     />,
   ],
+  ["an OutlierPlot", <OutlierPlot key="outliers-plot" label="Belegte Plätze" data={courses} />],
+  ["an OutlierList", <OutlierList key="outliers-list" label="Belegte Plätze" data={courses} />],
   [
     "a Dumbbell",
     <Dumbbell

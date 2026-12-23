@@ -321,6 +321,47 @@ const german = {
     reached: "Ziel erreicht",
     reachedBy: "auch ohne Schritte",
   },
+  /** Parts held against all the others together (`OutlierPlot`, `OutlierList`). */
+  outliers: {
+    /** The line every part is held against. */
+    others: "Die anderen",
+    chance: "Was der Zufall hergibt",
+    /** The two sides of that line. */
+    lower: "niedriger",
+    higher: "höher",
+    /** The heads of a part's rate and of what its distance to the others is worth. */
+    rate: "Anteil",
+    worth: "Unterschied",
+    /** What the thickness of a bar and the size of a disc say, by the word for `worth`. */
+    thickness: (worth: string) => `Dicke: ${worth}`,
+    size: (worth: string) => `Größe: ${worth}`,
+    /** After a part's own rate: „31,0 % statt 48,5 %“. */
+    instead: (others: string) => `statt ${others}`,
+    /** The two ends of the plot's height: „viele Plätze, bis 1.180“, or either without the other. */
+    many: (count?: string, unit?: string) =>
+      `viele${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, bis ${count}`}`,
+    few: (count?: string, unit?: string) =>
+      `wenige${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, ab ${count}`}`,
+    /** In the place of a judgement, and of a rate nobody knows. */
+    tooFew: (unit?: string) => (unit === undefined ? "zu wenige" : `zu wenige ${unit}`),
+    unknown: "nicht bekannt",
+    /** After the name of a part whose figures are still being counted. */
+    incomplete: "vorläufig",
+    /** Over those that don't differ and those nobody can judge, and how many they are. */
+    within: "Im Rahmen des Zufalls",
+    unjudged: "Nicht zu beurteilen",
+    withinCount: (count: number) => `${count} im Rahmen des Zufalls`,
+    unjudgedCount: (count: number) => `${count} nicht zu beurteilen`,
+    /** Where no part differs, and where there is only one. */
+    nobody: "Nichts weicht mehr ab, als der Zufall hergibt.",
+    alone: "Es gibt nichts anderes zum Vergleich.",
+    /** The key that unfolds the rest: beside some that stand, or where none does. */
+    more: (count: number) => `${count} weitere anzeigen`,
+    all: (count: number) => `Alle ${count} anzeigen`,
+    fewer: "Weniger anzeigen",
+    /** After a distance between two percentages: „+10 Pkt.“. */
+    points: "Pkt.",
+  },
   sources: {
     title: "Quellen",
     newTab: "öffnet in einem neuen Tab",
@@ -1317,6 +1358,34 @@ export const en: Messages = {
     aboveGoal: "above the goal",
     reached: "Goal reached",
     reachedBy: "even without steps",
+  },
+  outliers: {
+    others: "The others",
+    chance: "What chance allows",
+    lower: "lower",
+    higher: "higher",
+    rate: "Rate",
+    worth: "Difference",
+    thickness: (worth) => `Thickness: ${worth}`,
+    size: (worth) => `Size: ${worth}`,
+    instead: (others) => `vs ${others}`,
+    many: (count, unit) =>
+      `many${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, up to ${count}`}`,
+    few: (count, unit) =>
+      `few${unit === undefined ? "" : ` ${unit}`}${count === undefined ? "" : `, from ${count}`}`,
+    tooFew: (unit) => (unit === undefined ? "too few" : `too few ${unit}`),
+    unknown: "not known",
+    incomplete: "not final",
+    within: "Within chance",
+    unjudged: "Can’t be judged",
+    withinCount: (count) => `${count} within chance`,
+    unjudgedCount: (count) => `${count} can’t be judged`,
+    nobody: "Nothing differs more than chance allows.",
+    alone: "There is nothing else to compare it with.",
+    more: (count) => `Show ${count} more`,
+    all: (count) => `Show all ${count}`,
+    fewer: "Show fewer",
+    points: "pts",
   },
   sources: {
     title: "Sources",

@@ -114,7 +114,8 @@ function Body({
   notes = [],
   more,
   widest,
-}: ReadoutContent & { widest?: ReadoutWidest }) {
+  wraps = false,
+}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean }) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
   const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
@@ -122,7 +123,13 @@ function Body({
   return (
     <div className="px-2.5 pt-1.5 pb-2">
       {title !== undefined && (
-        <p className={cn(alone ? "text-fg" : "text-xs text-fg-muted", rows && "mb-1", words)}>
+        <p
+          className={cn(
+            alone ? "text-fg" : "text-xs text-fg-muted",
+            rows && "mb-1",
+            wraps ? "wrap-break-word" : words,
+          )}
+        >
           {title}
         </p>
       )}
@@ -275,6 +282,7 @@ export function Readout({
   notes,
   more,
   widest,
+  wraps = false,
   plot,
   onFit,
   swap,
@@ -288,6 +296,11 @@ export function Readout({
    * 20rem or the chart (a size container, with `--readout-before` of room before it) end.
    */
   widest?: ReadoutWidest;
+  /**
+   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end.
+   * Its rows stay on one line each.
+   */
+  wraps?: boolean;
   /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
   plot?: RefObject<HTMLElement | null>;
   /** Told how wide it is before it is painted, and again when it or its `plot` changes size. */
@@ -376,7 +389,7 @@ export function Readout({
           className={cn(
             "relative w-max",
             rows && "min-w-36",
-            widest && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
+            (widest || wraps) && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
           )}
         >
           {leaving && (
@@ -393,6 +406,7 @@ export function Readout({
                 notes={leaving.notes}
                 more={leaving.more}
                 widest={widest}
+                wraps={wraps}
               />
             </div>
           )}
@@ -413,6 +427,7 @@ export function Readout({
               notes={notes}
               more={more}
               widest={widest}
+              wraps={wraps}
             />
           </div>
         </div>

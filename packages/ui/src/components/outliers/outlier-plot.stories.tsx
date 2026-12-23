@@ -1,0 +1,136 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { OutlierPlot, type OutlierPlotProps } from "./outlier-plot";
+import {
+  alikeArgs,
+  argTypes,
+  atLeastAQuarter,
+  branchArgs,
+  courseArgs,
+  kinds,
+  longNames,
+  machineArgs,
+  many,
+  manyArgs,
+  pair,
+  single,
+  tooEarly,
+} from "./outlier-story-data";
+import { StoryCard } from "./story-card";
+
+type Args = Omit<OutlierPlotProps, "label"> & { title: string; period?: string };
+
+const Shown = ({ title, period, ...props }: Args) => (
+  <StoryCard title={title} period={period}>
+    <OutlierPlot label={title} {...props} />
+  </StoryCard>
+);
+
+const meta = {
+  title: "Components/OutlierPlot",
+  component: Shown,
+  args: courseArgs,
+  argTypes,
+  parameters: { layout: "padded", visual: { viewport: { width: 900, height: 740 } } },
+} satisfies Meta<Args>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Seven of 54 courses stand outside of what chance allows; the others are dots on it. */
+export const Default: Story = {
+  parameters: {
+    visual: {
+      target: '[data-slot="outlier-plot-names"] a:visible',
+      motion: [
+        { name: "read", hover: '[data-slot="outlier-plot-names"] li:nth-child(5) a:visible' },
+        { name: "unfold", click: "button[aria-expanded]" },
+      ],
+    },
+  },
+};
+
+/** A few of each kind, the rest unfolded: not final, nought, too few to judge, not known. */
+export const Kinds: Story = {
+  args: { data: kinds, defaultOpen: true },
+  parameters: { visual: { viewport: { width: 900, height: 940 } } },
+};
+
+/** Parcels sent back: less is the good news, so the two colours change places. */
+export const LessIsBetter: Story = {
+  name: "Less is better",
+  args: branchArgs,
+};
+
+/** Indigo in the place of the green, for a page that keeps to one hue. */
+export const Accent: Story = { args: { colors: "accent" } };
+
+/** No share but stops per shift, worth hours, and nowhere to go. */
+export const OwnUnits: Story = {
+  name: "Own units",
+  args: machineArgs,
+};
+
+/** Long names, a course worth far more than the rest, and two on nearly the same spot. */
+export const LongNames: Story = {
+  name: "Long names",
+  args: { data: longNames },
+  parameters: { visual: { viewport: { width: 900, height: 1080 } } },
+};
+
+/** Nothing stands out: a sentence says so, over a smaller plot. */
+export const NothingDiffers: Story = {
+  name: "Nothing differs",
+  args: alikeArgs,
+  parameters: { visual: { viewport: { width: 900, height: 620 } } },
+};
+
+/** The first days of a term: nobody can be judged, so there is no plot. */
+export const TooEarly: Story = {
+  name: "Too early",
+  args: { data: tooEarly },
+  parameters: { visual: { viewport: { width: 900, height: 320 } } },
+};
+
+/** Two parts, each held against the other. */
+export const TwoParts: Story = { name: "Two parts", args: { data: pair } };
+
+/** One part has nothing to be held against, and none at all is the caller's to word. */
+export const OneAndNone: Story = {
+  name: "One and none",
+  render: (args) => (
+    <div className="flex flex-col gap-6">
+      <Shown {...args} data={single} />
+      <Shown
+        {...args}
+        data={[]}
+        empty={<p className="text-sm text-fg-muted">Noch keine Kurse.</p>}
+      />
+    </div>
+  ),
+  parameters: { visual: { viewport: { width: 900, height: 340 } } },
+};
+
+/** Two hundred parts at a rate of two in a hundred, one of them a giant; not every name has room. */
+export const Many: Story = {
+  args: manyArgs,
+  parameters: { visual: { viewport: { width: 900, height: 1600 } } },
+};
+
+/**
+ * Chance is not all that is asked for: a part has to be off by a quarter of the others' rate as well.
+ * So the ground goes straight up where chance alone would be narrower than that.
+ */
+export const LeastDistance: Story = {
+  name: "Least distance",
+  args: { ...manyArgs, data: many.map(atLeastAQuarter) },
+  parameters: { visual: { viewport: { width: 900, height: 1500 } } },
+};
+
+/** Hidden amounts: the rates stay, and so does who differs. */
+export const Masked: Story = { args: { masked: true } };
+
+/** On a phone the names are small, and the list under the plot has all of it. */
+export const Phone: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1200 } } },
+};
