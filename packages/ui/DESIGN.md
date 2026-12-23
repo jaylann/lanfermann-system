@@ -1022,7 +1022,11 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   except where a hairline meets it: there it is square, so columns and hairlines read as one
   staircase. The hairline lies on the side of the column it leads to, its edge on the sum, and
   where it passes the column it leaves on the far side, that column reaches its other edge, so
-  it is flush with both (Justin, 2026-11-21).
+  it is flush with both (Justin, 2026-11-21). What changed from one sum to another opens with a
+  `start`: a sum with its own value, drawn and written as a total is, without a sign, in the
+  readout and the table as well. A second one opens the sum anew, and no hairline leads to it.
+  A start nobody knows is never zero: it and the sums after it say „Keine Daten“ and stand
+  nowhere, up to the next start (#536; Justin, 2026-12-22).
 - Where a chart reads separate things one after another (the columns of a `BarChart`, the
   steps of a `Waterfall`, a change of status along a `Tracker`), its readout swaps its content
   as the `Tracker`'s does; a line read point by point changes its words in place.

@@ -41,7 +41,10 @@ export type WaterfallWords = {
 };
 
 export type WaterfallProps = Omit<ComponentProps<"figure">, "children"> & {
-  /** The steps in the order they add up; a `total` stands from zero and shows the sum so far. */
+  /**
+   * The steps in the order they add up. A `total` stands from zero and shows the sum so far; a
+   * `start` stands from zero with a value of its own, and the steps after it go on from there.
+   */
   data: readonly WaterfallStep[];
   /** What the chart shows, in a few words: its accessible name and its table's caption. */
   label: string;
@@ -88,6 +91,11 @@ export type WaterfallProps = Omit<ComponentProps<"figure">, "children"> & {
  * equals the result. Each step floats from the sum before it to the sum after it, a hairline
  * carries the sum from its edge to the edge of the next step (one staircase), and a total
  * stands from zero.
+ *
+ * What changed from one sum to another opens with a `start`: enquiries in October, more by
+ * recommendation, fewer by the website, enquiries in November (a `total`). Without it the first
+ * sum would be read as a gain. A second `start` opens the sum anew; no hairline leads to it. A
+ * start whose value is not known (`NaN`) and the sums after it say so in words and stand nowhere.
  *
  * Every step writes its change with its sign under its name („−14.800 €“); the colour of a gain
  * and a loss only repeats it. For amounts that do not add up to one result use a `BarChart`.
@@ -148,6 +156,8 @@ export function Waterfall({
       }),
     [bars, height, integer],
   );
+  // With no sum known there is nothing to measure, so no scale either.
+  const drawn = bars.some((bar) => bar.running !== null);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
@@ -155,11 +165,14 @@ export function Waterfall({
   const centre = (index: number) => (index + 0.5) / bars.length;
   // A column's side, from its centre: half the column, as wide as its band and at most 1.5rem.
   const side = (index: number) => `min(${pct(slots[index]!.width)}, 1.5rem) / 2`;
+  /** Whether the sum is carried from this column to the next one: not to a `start`. */
+  const joined = (index: number) => bars[index + 1]?.carried ?? false;
   // The join after a column lies on the side of the column it leads to, its edge on the sum: it
   // runs on in that column's edge and never stands proud of a top (Justin, 2026-11-21).
   const joinsBelow = (index: number) => {
     const next = bars[index + 1];
-    return next !== undefined && Math.min(next.start, next.end) < bars[index]!.running;
+    if (!next || next.start === null || next.end === null) return false;
+    return Math.min(next.start, next.end) < (bars[index]!.running ?? 0);
   };
 
   const colorOf = (bar: WaterfallBar) => {
@@ -167,8 +180,11 @@ export function Waterfall({
     if (colors === "quiet") return bar.change >= 0 ? "var(--lf-text)" : "var(--lf-series-muted)";
     return bar.change >= 0 ? "var(--lf-success-solid)" : "var(--lf-danger-solid)";
   };
-  /** What stands under a step: its change with its sign, or a total's sum. */
-  const amountOf = (bar: WaterfallBar) => (bar.total ? numbers.value(bar.end) : signed(bar.change));
+  /** The sum after a step, in words where a start before it is not known. */
+  const sumOf = (bar: WaterfallBar) =>
+    bar.running === null ? messages.charts.missing : numbers.value(bar.running);
+  /** What stands under a step: its change with its sign, or the sum of a total or a start. */
+  const amountOf = (bar: WaterfallBar) => (bar.total ? sumOf(bar) : signed(bar.change));
 
   // --- the step under the pointer -------------------------------------------------------------
 
@@ -177,13 +193,16 @@ export function Waterfall({
 
   const rowsOf = (index: number): ReadoutRow[] => {
     const bar = bars[index]!;
+    // Words in the place of a figure stand after the name, beside an empty square.
+    const known = bar.running !== null;
     if (bar.total) {
       return [
         {
           key: "total",
           color: colorOf(bar),
-          mark: "swatch",
-          value: numbers.value(bar.end),
+          mark: known ? "swatch" : "empty",
+          value: sumOf(bar),
+          quiet: !known,
           label: words.total,
           forced: "text",
         },
@@ -193,7 +212,7 @@ export function Waterfall({
       {
         key: "change",
         color: colorOf(bar),
-        mark: "swatch",
+        mark: known ? "swatch" : "empty",
         value: signed(bar.change),
         label: words.change,
         forced: "text",
@@ -202,7 +221,8 @@ export function Waterfall({
         key: "running",
         color: "transparent",
         mark: "swatch",
-        value: numbers.value(bar.running),
+        value: sumOf(bar),
+        quiet: !known,
         label: words.running,
       },
     ];
@@ -296,7 +316,7 @@ export function Waterfall({
             </span>
           ))}
         </div>
-        {bars.length > 0 && <AxisLabels ticks={ticks} locale={locale ?? tag} format={format} />}
+        {drawn && <AxisLabels ticks={ticks} locale={locale ?? tag} format={format} />}
 
         <div
           data-slot="waterfall-plot"
@@ -318,7 +338,7 @@ export function Waterfall({
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
-          {bars.length > 0 && (
+          {drawn && (
             <AxisLines
               ticks={ticks}
               line={(value) => (value === 0 ? "bg-line/50" : "bg-hairline")}
@@ -359,51 +379,49 @@ export function Waterfall({
             {/* The running sum carried from the side of one column to the side of the next: a
                 hairline that meets both at square corners, so the steps read as one staircase
                 (Justin, 2026-11-21). */}
-            {bars.slice(0, -1).map((bar, index) => (
-              <div
-                key={`join-${index}`}
-                className={cn(
-                  lane,
-                  "transition-[translate] spring-glide motion-reduce:transition-none",
-                )}
-                style={laneAt(undefined, up(bar.running))}
-              >
-                <div
-                  className={cn(
-                    "absolute bottom-0 h-px bg-line/70",
-                    joinsBelow(index) ? "translate-y-full" : "translate-y-0",
-                    forcedRule,
-                  )}
-                  style={{
-                    left: `calc(${pct(centre(index))} + ${side(index)})`,
-                    right: `calc(${pct(1 - centre(index + 1))} + ${side(index + 1)})`,
-                  }}
-                />
-              </div>
-            ))}
+            {bars.slice(0, -1).map(
+              (bar, index) =>
+                bar.running !== null &&
+                joined(index) && (
+                  <div
+                    key={`join-${index}`}
+                    className={cn(
+                      lane,
+                      "transition-[translate] spring-glide motion-reduce:transition-none",
+                    )}
+                    style={laneAt(undefined, up(bar.running))}
+                  >
+                    <div
+                      className={cn(
+                        "absolute bottom-0 h-px bg-line/70",
+                        joinsBelow(index) ? "translate-y-full" : "translate-y-0",
+                        forcedRule,
+                      )}
+                      style={{
+                        left: `calc(${pct(centre(index))} + ${side(index)})`,
+                        right: `calc(${pct(1 - centre(index + 1))} + ${side(index + 1)})`,
+                      }}
+                    />
+                  </div>
+                ),
+            )}
 
             {bars.map((bar, index) => {
+              if (bar.start === null || bar.end === null) return null;
               const slot = slots[index]!;
               const low = Math.min(bar.start, bar.end);
               const high = Math.max(bar.start, bar.end);
               // A column that stands on zero (the first gain, a total) is square there and round
               // at its other end, as every column of a bar chart. One that floats on the
               // running sum stands on nothing: it is round at both ends (Justin, 2026-11-21).
-              const grounded =
-                bar.total ||
-                Math.min(bar.start, bar.end) === 0 ||
-                Math.max(bar.start, bar.end) === 0;
+              const grounded = bar.total || low === 0 || high === 0;
               // Corners as top-left, top-right, bottom-right, bottom-left.
-              const corners = !grounded
-                ? [5, 5, 5, 5]
-                : Math.max(bar.start, bar.end) > 0
-                  ? [5, 5, 0, 0]
-                  : [0, 0, 5, 5];
+              const corners = !grounded ? [5, 5, 5, 5] : high > 0 ? [5, 5, 0, 0] : [0, 0, 5, 5];
               // Where a join meets a side, that corner is square, so the two run into one.
-              const before = index > 0 ? bars[index - 1]!.running : undefined;
+              const before = joined(index - 1) ? bars[index - 1]!.running : undefined;
               if (before === high) corners[0] = 0;
               else if (before === low) corners[3] = 0;
-              const after = index < bars.length - 1;
+              const after = joined(index);
               if (after && bar.running === high) corners[1] = 0;
               else if (after && bar.running === low) corners[2] = 0;
               const radius = corners.map((corner) => `${corner}px`).join(" ");
@@ -496,7 +514,9 @@ export function Waterfall({
               </span>
               <span
                 className={cn(
-                  "whitespace-nowrap tabular-nums",
+                  "tabular-nums",
+                  // A figure stays whole; the words for an unknown one may break.
+                  bar.total && bar.running === null ? "text-balance" : "whitespace-nowrap",
                   bar.total ? "font-medium text-fg-body" : "text-fg-muted",
                 )}
               >
@@ -524,7 +544,7 @@ export function Waterfall({
                 <tr key={`${data[index]!.name}-${index}`}>
                   <th scope="row">{data[index]!.name}</th>
                   <td>{bar.total ? words.total : signed(bar.change)}</td>
-                  <td>{numbers.value(bar.running)}</td>
+                  <td>{sumOf(bar)}</td>
                 </tr>
               ))}
             </tbody>
