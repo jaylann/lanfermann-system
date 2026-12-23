@@ -6,7 +6,7 @@ import { signedFormat } from "@/internal/chart/steps";
 import type { HeldPoint } from "@/internal/chart/stretches";
 import { usualPaint } from "@/internal/chart/usual";
 
-import { type BeyondStyle, laneFigure } from "./lane-figure";
+import { type BeyondStyle, type Lane, laneFigure, sumOf } from "./lane-figure";
 
 const held = (value: number | null, usual: number | null, unusual = false): HeldPoint => ({
   value,
@@ -27,28 +27,36 @@ const words = {
   usualAt: (value: string) => `üblich ${value}`,
 };
 const stretch = (from: number, to: number): GroupStretch => ({
-  ...{ index: 0, own: { from: "", to: "" }, from, to, start: 0, end: 1, day: "" },
+  index: 0,
+  own: { from: "", to: "" },
+  from,
+  to,
+  start: 0,
+  end: 1,
+  day: "",
 });
-const atRest: GroupStretches = { placed: [], lit: null, told: false, beyond: null, whole: 400 };
+const atRest: GroupStretches = { placed: [], lit: null, beyond: null, totalSum: 400 };
 const read = (from: number, to: number, amount?: number, masked = false): GroupStretches => ({
-  ...{ placed: [], lit: stretch(from, to), told: true, whole: 400 },
+  placed: [],
+  lit: stretch(from, to),
+  totalSum: 400,
   beyond: amount === undefined ? null : { amount, masked },
 });
 
-const say = (
-  points: readonly HeldPoint[],
-  lanes: GroupStretches,
-  more: Partial<Parameters<typeof laneFigure>[0]> = {},
-) =>
-  laneFigure({
-    ...{ points, lanes, words, style, locale: "de-DE", total: false },
-    sum: points.reduce<number | null>(
-      (sum, { value }) => (value === null ? sum : (sum ?? 0) + value),
-      null,
-    ),
-    numbers: chartFormat("de-DE"),
-    ...more,
-  });
+const say = (points: readonly HeldPoint[], lanes: GroupStretches, more: Partial<Lane> = {}) =>
+  laneFigure(
+    {
+      points,
+      sum: sumOf(points.map(({ value }) => value)),
+      total: false,
+      numbers: chartFormat("de-DE"),
+      locale: "de-DE",
+      words,
+      style,
+      ...more,
+    },
+    lanes,
+  );
 
 const points = [
   held(40, null),
@@ -64,9 +72,9 @@ describe("what stands beside a lane", () => {
     const { text, aside } = say(points, atRest);
     expect([text, aside?.replace(/\s/, " ")]).toEqual(["130", "33 %"]);
     expect(say(points, atRest, { total: true }).aside).toBeUndefined();
-    expect(say(points, { ...atRest, whole: null }).aside).toBeUndefined();
+    expect(say(points, { ...atRest, totalSum: null }).aside).toBeUndefined();
     // A share that rounds to nought and is not says so.
-    expect(say(points, { ...atRest, whole: 40_000 }).aside?.replace(/\s/g, " ")).toBe("< 1 %");
+    expect(say(points, { ...atRest, totalSum: 40_000 }).aside?.replace(/\s/g, " ")).toBe("< 1 %");
     expect(say([held(0, 0)], atRest).aside?.replace(/\s/, " ")).toBe("0 %");
   });
 

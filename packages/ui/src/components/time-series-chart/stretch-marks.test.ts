@@ -7,8 +7,13 @@ import { chipTiers } from "./stretch-marks";
 
 const at = (...middles: readonly number[]): GroupStretch[] =>
   middles.map((middle, index) => ({
-    ...{ index, own: { from: "", to: "" }, from: index, to: index, day: "" },
-    ...{ start: middle - 0.005, end: middle + 0.005 },
+    index,
+    own: { from: "", to: "" },
+    from: index,
+    to: index,
+    day: "",
+    start: middle - 0.005,
+    end: middle + 0.005,
   }));
 /** Which chips stand in a plot of `width`, and whether they say their day. */
 const standing = (placed: readonly GroupStretch[], width: number) => {

@@ -1,6 +1,8 @@
+import { memo, useMemo } from "react";
+
 import { forcedBetween, forcedKeyLine, forcedStroke } from "@/internal/chart/forced-colors";
 import type { Curve, MaybePoint } from "@/internal/chart/path";
-import { cutsOf, type SpikeAxis } from "@/internal/chart/spike-axis";
+import { cutsOf } from "@/internal/chart/spike-axis";
 import {
   type Stretch,
   type UsualBetter,
@@ -28,7 +30,7 @@ const open = { strokeDasharray: dotted(STROKE) };
 const chance = "color-mix(in oklab, var(--lf-text) var(--lf-chance), var(--surface-below))";
 
 /** A line held against its usual level, as the chart's points give it. */
-export type UsualLine = {
+type UsualLine = {
   xs: readonly number[];
   /** The runs of its points that are beyond chance. */
   runs: readonly Stretch[];
@@ -67,6 +69,8 @@ export const usualPieces =
     ]);
   };
 
+type Pieces = ReturnType<typeof usualPieces>;
+
 /**
  * A line against its usual level: grey where it is as usual or chance explains it, in colour where
  * it is not, with the level under it only there. The same grey says „as usual“ throughout; a line
@@ -74,9 +78,11 @@ export const usualPieces =
  *
  * While one stretch is read the others step back towards the grey, and stay what they are.
  */
-export function UsualLines({
+export const UsualLines = memo(function UsualLines({
   name,
-  pieces,
+  points,
+  levels,
+  draw,
   runs,
   known,
   lit,
@@ -85,7 +91,9 @@ export function UsualLines({
 }: {
   /** The series, for the motion that writes these paths (`useMorph`). */
   name: string;
-  pieces: ReadonlyMap<string, string>;
+  points: readonly MaybePoint[];
+  levels: readonly MaybePoint[];
+  draw: Pieces;
   runs: readonly Stretch[];
   /** Somebody knows what is usual for at least one of its points. */
   known: boolean;
@@ -94,6 +102,7 @@ export function UsualLines({
   colors: UsualColors | undefined;
   better: UsualBetter | undefined;
 }) {
+  const pieces = useMemo(() => draw(points, levels), [draw, points, levels]);
   const at = (shape: string) => ({
     "data-series": name,
     "data-shape": shape,
@@ -137,7 +146,7 @@ export function UsualLines({
       )}
     </g>
   );
-}
+});
 
 /** A line that rises or falls less than this, in heights of the plot per width, looks flat there. */
 const FLAT = 9;
@@ -149,21 +158,20 @@ const turnOf = (slope: number) => {
 };
 
 /**
- * The line is cut where its axis gives way for a spike: two short strokes, and nothing between them.
- * Placed in the plot, as a drawing of its own that no width stretches.
+ * The line is cut where its axis gives way for a spike (`at`, a share of the height): two short
+ * strokes, and nothing between them. Placed in the plot, as a drawing of its own that no width
+ * stretches.
  */
 export function UsualCuts({
   points,
-  axis,
+  at,
   curve,
 }: {
   points: readonly MaybePoint[];
-  axis: SpikeAxis;
+  at: number;
   curve: Curve;
 }) {
-  const { bend } = axis;
-  if (!bend) return null;
-  return cutsOf(points, bend.at, curve).map(({ x, slope }, index) => (
+  return cutsOf(points, at, curve).map(({ x, slope }, index) => (
     <svg
       key={index}
       aria-hidden
@@ -171,7 +179,7 @@ export function UsualCuts({
       width={13}
       height={11}
       className="absolute -translate-x-1/2 translate-y-1/2"
-      style={{ left: `${x * 100}%`, bottom: `${bend.at * 100}%`, transform: turnOf(slope) }}
+      style={{ left: `${x * 100}%`, bottom: `${at * 100}%`, transform: turnOf(slope) }}
     >
       <path
         d="M0.5 5.5L12.5 1.5V5.5L0.5 9.5Z"

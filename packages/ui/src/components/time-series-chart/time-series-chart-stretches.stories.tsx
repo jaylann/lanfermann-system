@@ -283,7 +283,10 @@ function pointAt(
   const plot = slot(root, "time-series-chart-plot")[lane]!;
   const box = plot.getBoundingClientRect();
   const at = {
-    ...{ bubbles: true, isPrimary: true, pointerType: by, pointerId: by === "mouse" ? 1 : 7 },
+    bubbles: true,
+    isPrimary: true,
+    pointerType: by,
+    pointerId: by === "mouse" ? 1 : 7,
     clientX: box.left + ((week + 0.5) / weeks) * box.width,
     clientY: box.top + box.height / 2,
   };

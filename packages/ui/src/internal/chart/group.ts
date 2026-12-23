@@ -2,6 +2,7 @@
 
 import { createContext, type MouseEvent, useContext } from "react";
 
+import type { Frame } from "./frame";
 import type { MarkLayout } from "./mark-layout";
 import type { ChartMarker, MarkerPlaces } from "./markers";
 import type { ReadoutRow } from "./readout";
@@ -26,12 +27,11 @@ export const pointerFade =
   "opacity-0 transition-opacity spring-leave data-shown:opacity-100 data-shown:spring-snap data-shown:starting:opacity-0";
 
 /** The moments of all charts of a group, on one clock: each is a stop of the pointer. */
-export type GroupTime = SharedTime & {
-  /** Each chart's moments as they were read, by its id. */
-  moments: ReadonlyMap<string, readonly TimeValue[]>;
-  /** Where the stops stand across the plots, as shares. */
-  xs: readonly number[];
-};
+export type GroupTime = SharedTime &
+  Frame & {
+    /** Each chart's moments as they were read, by its id. */
+    moments: ReadonlyMap<string, readonly TimeValue[]>;
+  };
 
 /** What a chart brings to its group: its plot, its moments and the zone it names for them. */
 export type GroupMember = {
@@ -48,6 +48,8 @@ export type KeyedMarker = ChartMarker & { key: number; own: ChartMarker };
 export type Beyond = {
   amount: number;
   text: string;
+  /** What is left of it where its digits are hidden: its sign. */
+  sign: string;
   /** Its colour, a class. */
   tone: string;
   masked: { before: string; after: string } | undefined;
@@ -73,12 +75,10 @@ export type GroupStretches = {
   placed: readonly GroupStretch[];
   /** The one being read, in every chart: under the pointer, or pressed. */
   lit: GroupStretch | null;
-  /** It is what the column says: no single moment is being read. */
-  told: boolean;
   /** What all the charts that are a part have beyond their usual in it, and whether one is masked. */
   beyond: { amount: number; masked: boolean } | null;
-  /** The sum of the chart that holds all the others (`total`), which their shares are of. */
-  whole: number | null;
+  /** The sum over the whole time of the chart that holds all the others, which their shares are of. */
+  totalSum: number | null;
 };
 
 /** What a chart of a group says for itself in the group's table, its keys and its day at rest. */

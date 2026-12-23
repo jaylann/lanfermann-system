@@ -95,8 +95,10 @@ describe("a TimeSeriesChartGroup on a server, which knows no chart's days but it
 
 describe("a TimeSeriesChartGroup with stretches on a server", () => {
   const weeks = [2, 9, 16, 23].map((date, index) => ({
-    ...{ woche: `2026-11-${String(date).padStart(2, "0")}`, bestellungen: 100 + index },
-    ...{ ueblich: 90, auffaellig: index === 2 },
+    woche: `2026-11-${String(date).padStart(2, "0")}`,
+    bestellungen: 100 + index,
+    ueblich: 90,
+    auffaellig: index === 2,
   }));
   const lanes = (props: Partial<Parameters<typeof TimeSeriesChartGroup>[0]> = {}) =>
     renderToStaticMarkup(

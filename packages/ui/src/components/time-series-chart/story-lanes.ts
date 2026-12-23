@@ -78,7 +78,10 @@ function wayOf(plan: Plan, size = 1): OrderWay {
 
 const plans: readonly Plan[] = [
   {
-    ...{ name: "Suche", seed: 7, noise: 0.085, launch: [2310, 640, 236, 208] },
+    name: "Suche",
+    seed: 7,
+    noise: 0.085,
+    launch: [2310, 640, 236, 208],
     usual: [
       [0, 210],
       [9, 240],
@@ -96,7 +99,10 @@ const plans: readonly Plan[] = [
     ],
   },
   {
-    ...{ name: "Partnerläden", seed: 31, noise: 0.15, launch: [3920, 1180, 262, 171] },
+    name: "Partnerläden",
+    seed: 31,
+    noise: 0.15,
+    launch: [3920, 1180, 262, 171],
     usual: [
       [0, 120],
       [12, 128],
@@ -111,7 +117,10 @@ const plans: readonly Plan[] = [
     ],
   },
   {
-    ...{ name: "Newsletter", seed: 53, noise: 0.13, launch: [1240, 390, 92, 64] },
+    name: "Newsletter",
+    seed: 53,
+    noise: 0.13,
+    launch: [1240, 390, 92, 64],
     usual: [
       [0, 58],
       [16, 74],
@@ -124,7 +133,10 @@ const plans: readonly Plan[] = [
     ],
   },
   {
-    ...{ name: "Empfehlungen", seed: 71, noise: 0.3, launch: [1410, 402, 118, 74] },
+    name: "Empfehlungen",
+    seed: 71,
+    noise: 0.3,
+    launch: [1410, 402, 118, 74],
     usual: [
       [0, 38],
       [10, 24],
@@ -197,25 +209,38 @@ export const manyWays = [
 
 export const happened: readonly TimeSeriesChartStretch[] = [
   {
-    ...{ from: "2025-12-15", to: "2026-01-03", icon: Rocket01Icon },
+    from: "2025-12-15",
+    to: "2026-01-03",
+    icon: Rocket01Icon,
     label: "Versand am selben Tag bis Heiligabend",
   },
   {
-    ...{ from: "2026-01-21", to: "2026-02-20", icon: File02Icon, href: "#anleitungen" },
+    from: "2026-01-21",
+    to: "2026-02-20",
+    icon: File02Icon,
+    href: "#anleitungen",
     label: "Acht neue Anleitungen: Ketten, Ritzel und Schaltungen einstellen",
   },
   {
-    ...{ from: "2026-03-04", to: "2026-03-19", icon: News01Icon, href: "#vereinsheft" },
+    from: "2026-03-04",
+    to: "2026-03-19",
+    icon: News01Icon,
+    href: "#vereinsheft",
     label: "Bericht im Heft eines Radwandervereins",
   },
   { from: "2026-04-08", to: "2026-05-02" },
   {
-    ...{ from: "2026-05-11", to: "2026-06-12", icon: DiscountTag01Icon, href: "#versand" },
+    from: "2026-05-11",
+    to: "2026-06-12",
+    icon: DiscountTag01Icon,
+    href: "#versand",
     label: "Versandkosten auf 5,90\u202f€ angehoben, Abholung bleibt kostenlos",
   },
   { from: "2026-07-01", to: "2026-07-25" },
   {
-    ...{ from: "2026-08-12", to: "2026-09-10", icon: RefreshIcon },
+    from: "2026-08-12",
+    to: "2026-09-10",
+    icon: RefreshIcon,
     label: "Newsletter jetzt jede Woche statt jeden Monat",
   },
 ];
@@ -223,7 +248,10 @@ export const happened: readonly TimeSeriesChartStretch[] = [
 /** What came back, by where it was bought: more of it is bad news. */
 export const returns: readonly OrderWay[] = [
   {
-    ...{ name: "Onlineshop", seed: 19, noise: 0.1, launch: [] },
+    name: "Onlineshop",
+    seed: 19,
+    noise: 0.1,
+    launch: [],
     usual: [
       [0, 64],
       [24, 82],
@@ -235,7 +263,10 @@ export const returns: readonly OrderWay[] = [
     ] as const,
   },
   {
-    ...{ name: "Partnerläden", seed: 43, noise: 0.16, launch: [] },
+    name: "Partnerläden",
+    seed: 43,
+    noise: 0.16,
+    launch: [],
     usual: [
       [0, 21],
       [46, 26],
@@ -246,11 +277,16 @@ export const returns: readonly OrderWay[] = [
 
 export const cameBack: readonly TimeSeriesChartStretch[] = [
   {
-    ...{ from: "2026-02-03", to: "2026-02-28", icon: File02Icon, href: "#masse" },
+    from: "2026-02-03",
+    to: "2026-02-28",
+    icon: File02Icon,
+    href: "#masse",
     label: "Falsche Maße in der Tabelle für Ritzel",
   },
   {
-    ...{ from: "2026-06-08", to: "2026-07-04", icon: RefreshIcon },
+    from: "2026-06-08",
+    to: "2026-07-04",
+    icon: RefreshIcon,
     label: "Zeichnung mit Maßen bei jedem Ritzel",
   },
 ];

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { Icon } from "@/components/icon/icon";
 import { forcedMark } from "@/internal/chart/forced-colors";
@@ -80,7 +80,11 @@ export function chipTiers(placed: readonly GroupStretch[]): Chips[] {
  * reads it in every lane (`chipTiers`). A bracket without one is read and pressed as well, and the
  * list under the charts has them all.
  */
-export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupStretches }) {
+export const StretchMarks = memo(function StretchMarks({
+  stretches: { placed, lit },
+}: {
+  stretches: GroupStretches;
+}) {
   const joins = "transition-opacity spring-settle in-data-live:starting:opacity-0";
   return (
     <div
@@ -133,7 +137,7 @@ export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupS
       ))}
     </div>
   );
-}
+});
 
 /** Centred on its days, and by an edge no further out than a chip with a symbol centred on it. */
 const alongTheEdge = (x: number) =>
@@ -158,7 +162,7 @@ const over = (start: number, end: number) => ({
  * the room between the plots (`className`). Each stretch has its own, which comes and goes, so moving
  * on to another one is no jump.
  */
-export function StretchOutline({
+export const StretchOutline = memo(function StretchOutline({
   stretches: { placed, lit },
   first,
   className,
@@ -186,4 +190,4 @@ export function StretchOutline({
       </span>
     </div>
   ));
-}
+});

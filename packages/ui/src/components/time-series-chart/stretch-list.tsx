@@ -1,6 +1,7 @@
-import type { MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 
 import { Link } from "@/components/link/link";
+import { linkVariants } from "@/components/link/link-variants";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/popover/popover";
 import type { Beyond } from "@/internal/chart/group";
@@ -9,7 +10,6 @@ import { plainPress } from "@/internal/link-click";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { signOf } from "./lane-figure";
 import { stretchChip, StretchFace } from "./stretch-marks";
 
 /** A chart that has a part in a stretch, by its name, and how much. */
@@ -40,12 +40,12 @@ const NAMED = 3;
 /** How much is beyond the usual, always with its sign. */
 export function BeyondFigure({ beyond, className }: { beyond: Beyond; className?: string }) {
   const { messages } = useLocale();
-  const { amount, text, tone, masked } = beyond;
+  const { sign, text, tone, masked } = beyond;
   return (
     <span className={cn("whitespace-nowrap tabular-nums", tone, className)}>
       {masked ? (
         <>
-          {signOf(amount)}
+          {sign}
           <MaskedValue unit={masked} />
           <span className="sr-only">{messages.masked.hidden}</span>
         </>
@@ -91,7 +91,12 @@ function Parts({
       ))}
       {rest.length > 0 && (
         <Popover>
-          <PopoverTrigger className="touch-target relative cursor-pointer rounded-xs whitespace-nowrap text-fg-muted underline decoration-line underline-offset-[0.25em] transition-colors spring-snap hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <PopoverTrigger
+            className={cn(
+              linkVariants({ variant: "quiet" }),
+              "touch-target relative cursor-pointer whitespace-nowrap text-fg-muted decoration-line",
+            )}
+          >
             {messages.charts.andOthers(rest.length)}
           </PopoverTrigger>
           <PopoverContent align="start" className="w-auto min-w-48 p-3">
@@ -134,7 +139,7 @@ function Words({ stretch, onClick }: { stretch: ChartStretch; onClick?: OnStretc
  * charts moved and by how much, and what happened. Pointing at a row, or at its key, reads the
  * stretch in every lane; pressing the key keeps it.
  */
-export function StretchList({
+export const StretchList = memo(function StretchList({
   stretches,
   lit,
   pressed,
@@ -209,4 +214,4 @@ export function StretchList({
       })}
     </ol>
   );
-}
+});

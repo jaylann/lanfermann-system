@@ -21,6 +21,7 @@ export function beyondOf(amount: number, { signed, colors, better, masked }: Bey
   return {
     amount,
     text: signed(amount),
+    sign: amount < 0 ? "−" : amount > 0 ? "+" : "",
     tone: amount === 0 ? "text-fg" : usualPaint(amount < 0 ? "less" : "more", better, colors).text,
     masked,
   };
@@ -54,39 +55,35 @@ type LaneWords = {
   usualAt: (value: string) => string;
 };
 
-type Said = Pick<GroupFigure, "text" | "words" | "masked"> &
-  Pick<GroupFigure, "aside" | "tone" | "sign">;
+type Said = Pick<GroupFigure, "text" | "words" | "masked" | "aside" | "tone" | "sign">;
 
-/**
- * What stands beside a chart of a group with `stretches` while no single moment is read: at rest its
- * sum over the whole time and its share of all of them, while a stretch is read how much it was
- * beyond its usual, or that it did as ever.
- */
-export function laneFigure({
-  points,
-  sum,
-  total,
-  lanes: { told, lit, beyond, whole },
-  numbers,
-  locale,
-  words,
-  style,
-}: {
+/** A chart of a group with `stretches`, for what the column says beside it. */
+export type Lane = {
   /** What each of the group's moments is held against; all unknown for a chart without a usual. */
   points: readonly HeldPoint[];
+  /** The sum of its values, or null without any. */
   sum: number | null;
   total: boolean;
-  lanes: GroupStretches;
   numbers: ChartFormat;
   locale: string;
   words: LaneWords;
   style: BeyondStyle;
-}): Said {
+};
+
+/**
+ * What stands beside such a chart while no single moment is read: at rest its sum over the whole time
+ * and its share of all of them, while a stretch is read how much it was beyond its usual, or that it
+ * did as ever.
+ */
+export function laneFigure(
+  { points, sum, total, numbers, locale, words, style }: Lane,
+  { lit, beyond, totalSum }: GroupStretches,
+): Said {
   const say = (text: string): Said => ({ text, words: true, masked: undefined });
   if (sum === null) return say(words.missing);
   const { masked } = style;
-  if (!told || !lit) {
-    const share = total || masked || !whole ? undefined : sum / whole;
+  if (!lit) {
+    const share = total || masked || !totalSum ? undefined : sum / totalSum;
     return {
       text: numbers.value(sum),
       words: false,
@@ -106,15 +103,12 @@ export function laneFigure({
       // It may be more over the whole stretch while only a week of less stands out in the sum's own
       // line: the colour is that of the line, or none.
       tone: own?.tone === part.tone ? part.tone : undefined,
-      sign: signOf(part.amount),
+      sign: part.sign,
     };
   if (part === null) return say(words.asUsual);
   const missing = points.slice(lit.from, lit.to + 1).every(({ value }) => value === null);
   return say(missing ? words.missing : words.countUnknown);
 }
-
-/** The sign of an amount whose digits are hidden. */
-export const signOf = (amount: number) => (amount < 0 ? "−" : amount > 0 ? "+" : "");
 
 /** „54 %“, and „< 1 %“ where it would be rounded to nought and is not. */
 const shareText = (share: number, locale: string) =>
@@ -128,14 +122,7 @@ export function laneRoom({
   numbers,
   words,
   style,
-}: {
-  points: readonly HeldPoint[];
-  sum: number | null;
-  total: boolean;
-  numbers: ChartFormat;
-  words: LaneWords;
-  style: BeyondStyle;
-}): Required<Pick<GroupFigure, "figures" | "notes" | "pairs">> {
+}: Lane): Required<Pick<GroupFigure, "figures" | "notes" | "pairs">> {
   const notes = [words.asUsual];
   if (sum === null) notes.push(words.missing);
   if (points.some(({ usual }) => usual === null)) notes.push(words.countUnknown);
@@ -147,7 +134,7 @@ export function laneRoom({
     points.flatMap(({ usual }) => (usual === null ? [] : numbers.value(usual))),
   );
   const whole = patternsOf([numbers.value(sum)])[0]!;
-  const pairs = total ? [] : [{ figure: whole, aside: patternsOf([shareText(0.99, "de-DE")])[0]! }];
+  const pairs = total ? [] : [{ figure: whole, aside: patternsOf([numbers.share(0.99)])[0]! }];
   if (value !== undefined && usual !== undefined)
     pairs.push({ figure: value, aside: words.usualAt(usual) });
   return { figures: patternsOf([whole, style.signed(sum)]), notes, pairs };

@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import { sayParts } from "@/internal/chart/details";
+import { pointFrame, weekHeads, wholeFrame } from "@/internal/chart/frame";
 import {
   type ChartGroup,
   ChartGroupContext,
@@ -42,13 +43,7 @@ import { hasFlag, placeMarkers, spokenOf } from "@/internal/chart/markers";
 import { Readout, type ReadoutContent, untitledSize } from "@/internal/chart/readout";
 import { nearest } from "@/internal/chart/scale";
 import { sameMoments, shareTime } from "@/internal/chart/shared-time";
-import {
-  type ChartStretch,
-  dayText,
-  overAYear,
-  pointFrame,
-  wholeFrame,
-} from "@/internal/chart/stretches";
+import type { ChartStretch } from "@/internal/chart/stretches";
 import {
   chartClock,
   crossesYear,
@@ -356,7 +351,7 @@ export function TimeSeriesChartGroup({
 
   const named = timeZone ?? joined.find((chart) => chart.timeZone)?.timeZone;
   const zone = useZone(named);
-  const time = useMemo((): (GroupTime & { start: number; end: number }) | undefined => {
+  const time = useMemo((): GroupTime | undefined => {
     if (joined.length === 0) return undefined;
     const shared = shareTime(
       joined.map((chart) => chart.moments),
@@ -401,8 +396,6 @@ export function TimeSeriesChartGroup({
     [markers, times, clock],
   );
   const layouts = useMemo(() => layMarks(places.flags, xs), [places, xs]);
-  // Over more than a year a day comes twice.
-  const long = whole && time !== undefined && overAYear(time);
   // Each moment as the column writes it, and with its year for the table.
   const { moments, dated } = useMemo(() => {
     const written = (withYear: boolean) =>
@@ -410,14 +403,13 @@ export function TimeSeriesChartGroup({
         pointLabel(at, clock.interval, { locale: language, withYear, zone: clock.zone }),
       );
     const dated = written(true);
-    // Beside stretches, which are days, a week that is written as its Monday would read as one day.
     if (whole && clock.interval === "week")
       return {
         dated,
-        moments: times.map((at) => words.weekFrom(dayText(at, language, clock.zone, long))),
+        moments: weekHeads(times, clock, { locale: language, weekFrom: words.weekFrom }),
       };
     return { dated, moments: crossesYear(start, end, clock.zone) ? dated : written(false) };
-  }, [times, clock, language, start, end, whole, long, words]);
+  }, [times, clock, language, start, end, whole, words]);
 
   // --- the day being read ---------------------------------------------------------------------
 
@@ -521,7 +513,7 @@ export function TimeSeriesChartGroup({
       (row) =>
         `${row.label}${row.quiet ? ":" : ""} ${row.value}${row.beyond && row.usual ? ` (${row.usual})` : ""}`,
     );
-    const inIt = lanes?.placed.find(({ from, to }) => from <= index && index <= to)?.index;
+    const inIt = stretched.at(index);
     const read = listed.find((stretch) => stretch.index === inIt);
     setSaid(
       sayParts([
@@ -567,9 +559,12 @@ export function TimeSeriesChartGroup({
     !(target instanceof Element) ||
     !currentTarget.contains(target) ||
     target.closest('[data-slot="time-series-chart-stretches"]') !== null;
+  /** Whether what is pointed at is a stretch, or nothing of the plots, and so no moment. */
+  const noMoment = (event: PointerEvent<HTMLDivElement>) =>
+    lanes !== undefined && (stretched.point(event) || beside(event));
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" || finger.current !== null) return;
-    if (lanes && (stretched.point(event) || beside(event))) return;
+    if (noMoment(event)) return;
     const at = placeAt(event);
     if (at === null) return;
     finger.current = event.pointerId;
@@ -578,7 +573,7 @@ export function TimeSeriesChartGroup({
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
-    if (lanes && (stretched.point(event) || beside(event))) return hide();
+    if (noMoment(event)) return hide();
     const at = placeAt(event);
     if (at === null) return hide();
     if (at.index !== activeIndex || !sameMark(active?.mark, at.mark))
@@ -596,20 +591,18 @@ export function TimeSeriesChartGroup({
     if (!keptMark.stays(event)) hide();
   };
   // A press on a chip or its bracket, or on the plots over the days of a stretch, keeps it.
-  const stretchAt = (index: number | undefined) =>
-    lanes?.placed.find(({ from, to }) => index !== undefined && from <= index && index <= to)
-      ?.index;
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!lanes || beside(event)) return;
     const plots = (event.target as Element).closest('[data-slot="time-series-chart-plot"]');
-    const pressed = stretchUnder(event) ?? (plots ? stretchAt(placeAt(event)?.index) : undefined);
+    const pressed =
+      stretchUnder(event) ?? (plots ? stretched.at(placeAt(event)?.index) : undefined);
     if (pressed !== undefined) stretched.press(pressed);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && activeIndex === null && stretched.pressed !== null) {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      stretched.release();
+      stretched.press(stretched.pressed);
       return;
     }
     // Not from inside a chart: what stands in one without data (`empty`) has keys of its own.
@@ -629,7 +622,7 @@ export function TimeSeriesChartGroup({
       event.preventDefault();
       hide();
     } else if (event.key === "Enter" && activeIndex !== null) {
-      const inIt = stretchAt(activeIndex);
+      const inIt = stretched.at(activeIndex);
       if (inIt !== undefined) stretched.press(inIt);
       if (inIt !== undefined || followOnlyLink(places.at(activeIndex), table.current, event))
         event.preventDefault();
@@ -687,7 +680,8 @@ export function TimeSeriesChartGroup({
   const day = activeIndex ?? (whole ? undefined : dayAtRest(charts, times));
   const since = charts.flatMap(({ usualFrom }) => (usualFrom === null ? [] : [usualFrom]));
   const usualFrom = since.length > 0 ? Math.min(...since) : null;
-  const dayOf = (at: number) => dayText(at, language, clock.zone, long);
+  const dayOf = (at: number) =>
+    pointLabel(at, "week", { locale: language, withYear: stretched.long, zone: clock.zone });
   // The key names the one grey there is: the level under what stood out, else the lines themselves.
   const levelWords = charts.some((chart) => chart.stoodOut) ? words.usualLevel : words.allAsUsual;
   const usualText =
@@ -787,7 +781,7 @@ export function TimeSeriesChartGroup({
         }}
         className={cn(
           "chart-group relative grid touch-pan-y gap-x-3 rounded-xs select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
-          stretchAt(activeIndex ?? undefined) !== undefined && "cursor-pointer",
+          stretched.at(activeIndex) !== undefined && "cursor-pointer",
         )}
       >
         <span

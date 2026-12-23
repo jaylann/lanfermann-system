@@ -1,7 +1,6 @@
 /**
  * The stretches of time something was unusual in (`TimeSeriesChartGroup`): where they stand among
- * the points, how a plot is spread so that they begin and end where their days do, and how much of a
- * line lies beyond its usual level in one of them.
+ * the points, how their days are written, and how much of a line lies beyond its usual level in one.
  *
  * Which points are unusual is the caller's to say; nothing here judges it. Pure and server-safe.
  */
@@ -9,7 +8,8 @@
 import type { IconSvgElement } from "@/components/icon/icon";
 import { dateFormatter } from "@/lib/format";
 
-import { stretchEnd, stretchEnds } from "./markers";
+import { wholeFrame } from "./frame";
+import { stretchEnd } from "./markers";
 import { type ChartClock, type TimeValue, unitStart } from "./time";
 import type { Stretch } from "./usual";
 
@@ -29,55 +29,6 @@ export type ChartStretch = {
   /** Where more about it is: its words in the list are a link there. */
   href?: string;
 };
-
-/** Where the points of a plot stand across it, and the times of its two edges. */
-export type Frame = { xs: readonly number[]; start: number; end: number };
-
-/** A plot from its first point to its last one, as a time chart is drawn. */
-export function pointFrame(times: readonly number[]): Frame {
-  const [start, end] = [times[0] ?? 0, times.at(-1) ?? 0];
-  return {
-    start,
-    end,
-    xs: times.map((time) => (end > start ? (time - start) / (end - start) : 0.5)),
-  };
-}
-
-/** A plot of whole weeks (days, months). */
-export type WholeFrame = Frame & {
-  /** The time each of its points stands for: its first moment, and the first one after it. */
-  spans: readonly (readonly [begin: number, end: number])[];
-  /** Where a moment stands across it. */
-  at: (time: number) => number;
-};
-
-/**
- * A plot as wide as the time its points stand for, from the first Monday to the last Sunday, each
- * point in the middle of its own: a stretch then covers its days on the time axis, and the line
- * leaves its usual level inside it. With a week's point on its Monday, every stretch began half a
- * week before the days it names.
- *
- * A week runs from the day its point names, whichever that is: „Woche ab 12. März“ is seven days from
- * that Thursday on, and weeks that a source counts back from today are as true as the calendar's.
- */
-export function wholeFrame(times: readonly number[], clock: ChartClock): WholeFrame {
-  const { interval, zone } = clock;
-  const weekly = interval === "week";
-  const unit = weekly ? "day" : interval;
-  const endOf =
-    weekly && times.length === 1
-      ? () => stretchEnd(times[0]!, "day", 7, zone)
-      : stretchEnds(times, { ...clock, interval: unit });
-  const spans = times.map((time, index) => [unitStart(time, unit, zone), endOf(index)] as const);
-  const start = spans[0]?.[0] ?? 0;
-  const end = spans.at(-1)?.[1] ?? 0;
-  const at = (time: number) => (end > start ? (time - start) / (end - start) : 0.5);
-  return { start, end, xs: spans.map(([from, to]) => at((from + to) / 2)), spans, at };
-}
-
-/** Whether a plot shows a day of the calendar twice, so that a day in it needs its year. */
-export const overAYear = ({ start, end }: Pick<Frame, "start" | "end">) => end - start > YEAR;
-const YEAR = 365 * 86_400_000;
 
 /** A stretch's first and last day as `read` reads them, the earlier one first; `NaN` for what is none. */
 export function daysOf(
@@ -110,6 +61,7 @@ export function placeStretches(
   times: readonly number[],
   clock: ChartClock,
 ): PlacedStretch[] {
+  if (stretches.length === 0) return [];
   const { spans, start: begin, end, at } = wholeFrame(times, clock);
   const placed = stretches
     .map((stretch, index) => {
@@ -172,18 +124,6 @@ export function beyondUsual(
   return parts.length === 0 ? null : { sum: parts.reduce((sum, off) => sum + off, 0) };
 }
 
-const dayFormat = (locale: string, zone?: string, withYear?: boolean) =>
-  dateFormatter(locale, {
-    day: "numeric",
-    month: "short",
-    ...(withYear && { year: "numeric" }),
-    timeZone: zone,
-  });
-
-/** A day in words, „8. Dez.“. */
-export const dayText = (at: number, locale: string, zone?: string, withYear?: boolean): string =>
-  dayFormat(locale, zone, withYear).format(at);
-
 /**
  * The days of a stretch in words, „4. bis 19. März“, „15. Dez. bis 3. Jan.“: the month once where
  * both share it. Written with the language's own order, and `until` („bis“) for its dash.
@@ -198,10 +138,14 @@ export function daysText(
     withYear,
   }: { locale: string; zone?: string; until: string; withYear?: boolean },
 ): string {
-  const format = dayFormat(locale, zone, withYear);
+  const format = dateFormatter(locale, {
+    day: "numeric",
+    month: "short",
+    ...(withYear && { year: "numeric" }),
+    timeZone: zone,
+  });
   const [first, last] = [new Date(from), new Date(to)];
-  const month = dateFormatter(locale, { month: "numeric", year: "numeric", timeZone: zone });
-  if (month.format(first) !== month.format(last))
+  if (unitStart(from, "month", zone) !== unitStart(to, "month", zone))
     return `${format.format(first)} ${until} ${format.format(last)}`;
   return format
     .formatRangeToParts(first, last)
