@@ -69,6 +69,13 @@ export type DatabaseViewCalendarProps = {
    * its focus and its menu around it, and names the entry by the words the face holds, so let it
    * say the title. Where the record has an address (`href`) the face stands in its link: put no
    * link and no key into it.
+   *
+   * In the hours a card stands on the wash of its state. A face that means „nothing is here yet“
+   * (a slot held for someone) leaves it out with `data-bare` on its element: the card has the
+   * page's ground then, words in the page's colours, and the edge the face draws
+   * (`border border-line rounded-md`, or none). Its focus ring, its highlight and its chosen look
+   * stay the view's, so paint no ground of your own over them. In a line there is no wash, and
+   * the attribute changes nothing.
    */
   renderEntry?: (item: DatabaseItem, context: DatabaseCalendarEntryContext) => ReactNode;
   /**
