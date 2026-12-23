@@ -10,6 +10,7 @@ import {
   heatStepBounds,
   heatStepColor,
   heatStepOf,
+  OfHundred,
   Sankey,
   SegmentedBar,
   Sparkline,
@@ -106,6 +107,12 @@ export function Charts({ ground }: { ground: string }) {
           { name: "Offen", value: 12_940, color: 3 },
           { name: "Überfällig", value: 3_120, color: "muted" },
         ]}
+      />
+      <OfHundred
+        value={11}
+        of={860}
+        noun="Karten"
+        says={{ one: "wurde nicht abgeholt", other: "wurden nicht abgeholt" }}
       />
       <Tracker
         label={`Verfügbarkeit, letzte 30 Tage (${ground})`}
