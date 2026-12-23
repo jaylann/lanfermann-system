@@ -210,8 +210,7 @@
    * so the dots of that one end with it, and the line would come out under them.
    */
   &:is(
-      :last-child,
-      :has(+ [data-slot="timeline-run"]),
+      :not(:has(+ [data-slot="timeline-item"])),
       :has(
         > * > [data-slot="timeline-run-panel"]:not([hidden]) > ol > :last-child [data-incomplete]
       )
