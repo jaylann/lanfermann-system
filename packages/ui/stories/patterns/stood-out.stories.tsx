@@ -35,6 +35,10 @@ const toneOf = (extra: number, colors: UsualColors) => {
   return colors === "accent" ? "text-accent" : "text-success";
 };
 
+/** With the typographic minus, and never a bare nought, which would read as nobody at all. */
+const signed = (extra: number) =>
+  extra === 0 ? "±0" : formatNumber(extra, { signDisplay: "exceptZero" }).replace("-", "−");
+
 /** How many more or fewer than usual; what was counted where nobody knows what is usual. */
 function figureOf({ counted, usual }: Sums, colors: UsualColors) {
   if (counted === null) return { text: "", tone: "", against: "nicht gezählt" };
@@ -42,7 +46,7 @@ function figureOf({ counted, usual }: Sums, colors: UsualColors) {
     return { text: formatNumber(counted), tone: "text-fg", against: "kein Vergleich" };
   }
   return {
-    text: formatNumber(counted - usual, { signDisplay: "exceptZero" }),
+    text: signed(counted - usual),
     tone: toneOf(counted - usual, colors),
     against: `üblich ${formatNumber(usual)}`,
   };
