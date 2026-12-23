@@ -169,6 +169,23 @@ describe("searching for stars", () => {
     expect(found("2 star", en)).toEqual(["zwei"]);
   });
 
+  it("takes only the last word typed for one that is not finished", () => {
+    const item: DatabaseItem = {
+      id: "a",
+      title: "Kuchen von Sankt Martin",
+      values: { sterne: 5, service: 3 },
+    };
+    const both = [stars, { ...stars, id: "service" }];
+    const finds = (query: string) => found(query, de, [item], both).length === 1;
+    expect(finds("martin 5 st")).toBe(true);
+    expect(finds("5 sterne martin")).toBe(true);
+    expect(finds("5 st martin")).toBe(false);
+    expect(finds("5 s kuchen")).toBe(false);
+    // The last word that is left once a rating has taken its own is not the last one typed.
+    expect(finds("5 sterne 3 st")).toBe(true);
+    expect(finds("3 st 5 sterne")).toBe(false);
+  });
+
   it("takes neither the number nor the word alone", () => {
     expect(found("5")).toEqual([]);
     expect(found("Sterne")).toEqual([]);

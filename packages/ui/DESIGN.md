@@ -2792,7 +2792,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   meanwhile; where the value goes and its key with it, the focus stays on its record, unless one has
   gone on to something else: #549),
   „Neu“ writes a record where it will stand and Enter starts
-  the next. „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
+  the next. Given up with the keyboard before a record is made, the page is back where it was
+  scrolled and the focus on the key that was pressed (#608). „Öffnen“ stands at the end of a row's title cell, at the same place in every row, and
   shows under the pointer or while the row has the keyboard's focus, never on a touch screen; a
   long title ends in an ellipsis before it and has the whole cell again when it goes (Claude,
   2026-12-14, #252; kept by Justin, 2026-12-15). Alt and the arrows move a record, also into the next group or
@@ -2899,11 +2900,15 @@ Every component belongs to one of the four matters, and takes its treatment from
   somebody; the view's sort goes before the property. The group without a rating stands last either
   way, as what is empty does in a sort, also as a board's column (before #608 it stood first, as the
   empty group of every other type still does). The menu that moves a record lists the groups as they
-  stand. The filter's list keeps the most stars first: it is a list of values, not of groups.
+  stand. When a sort turns the groups round, they stand in their new order at once with their rows
+  in them and the page does not scroll: a row that goes with its group has nowhere of its own to
+  glide to. The head's menu fades where it stood, and the focus goes to the same head in the group
+  that stands there now; only where the heads do not stick (a table that scrolls sideways) the page
+  moves up to that head (picked overnight 2026-12-24, Justin to confirm; #608). The filter's list keeps the most stars first: it is a list of values, not of groups.
   „Neu“ outside the groups starts in the one without a rating, also where none is in it yet: the
   first group is a number of stars, which nobody has given. The search finds a rating as the page
   says it, „5 Sterne“ or “5 stars” in its language, and by the group's stars for an average. Number
-  and word count only together and the number whole: „5“ alone would find what is no rating, „Sterne“
+  and word count only together, the number whole and the word too unless it is the last one typed: „5“ alone would find what is no rating, „Sterne“
   every review, and „1 Stern“ those of ten. The filter's chip says
   its stars in words („Sterne: 1 Stern, 2 Sterne“), since rows of stars in a line of text would have
   to be counted. At 14px 4,7 and 4,95 look the same: a column of averages has the number in a column

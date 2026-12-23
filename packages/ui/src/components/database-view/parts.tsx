@@ -1,6 +1,14 @@
 "use client";
 
-import { type ReactNode, useId, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 
 import { Avatar, AvatarImage } from "@/components/avatar/avatar";
 import { EditableName } from "@/components/editable-name/editable-name";
@@ -328,10 +336,47 @@ export function useNextDraft(group: DatabaseGroup | null): (next: DatabaseDraft 
   return (next) => setDraft(next && mayCreate(latest.current, group) ? next : null);
 }
 
+/** A box around a field, and how far it was scrolled. */
+type Scrolled = { box: Element; left: number; top: number };
+
+/**
+ * Takes the reader back where they were when a new record is given up from the keyboard: „Neu“ may
+ * open its field a long way off (in a view by a rating, in the last group), and the focus would be
+ * left on nothing down there. The page goes back to where it was scrolled, and the focus to the key
+ * that was pressed.
+ *
+ * It stands before the field, whose focus scrolls what is around it: its effect runs first.
+ */
+function DraftHome({ givenUp }: { givenUp: RefObject<boolean> }) {
+  const place = useRef<HTMLSpanElement>(null);
+  const start = useRef<{ key: Element | null; around: Scrolled[] } | null>(null);
+  useLayoutEffect(() => {
+    if (start.current) return;
+    const around: Scrolled[] = [];
+    for (let box = place.current?.parentElement; box; box = box.parentElement) {
+      around.push({ box, left: box.scrollLeft, top: box.scrollTop });
+    }
+    start.current = { key: document.activeElement, around };
+  }, []);
+  // As an effect, whose end comes once the field has left the page.
+  useEffect(
+    () => () => {
+      if (!givenUp.current || !start.current) return;
+      const { key, around } = start.current;
+      for (const { box, left, top } of around) box.scrollTo({ left, top, behavior: "instant" });
+      if (key instanceof HTMLElement && document.activeElement === document.body) {
+        key.focus({ preventScroll: true });
+      }
+    },
+    [givenUp],
+  );
+  return <span ref={place} hidden />;
+}
+
 /**
  * The title field of a record that is being written into a group. Enter makes it and opens the
  * next field right under it; Escape, or leaving it empty, drops it; leaving it with a title makes
- * it.
+ * it. Dropped from the keyboard, the reader is back at the key that was pressed (`DraftHome`).
  */
 export function DraftField({
   section,
@@ -344,18 +389,21 @@ export function DraftField({
   const { create } = useDatabaseView("DraftField");
   const goOn = useNextDraft(group);
   const words = useRecordWords();
-  // Whether the field closes by Enter (the next one opens) and whether it made a record.
-  const byEnter = useRef(false);
+  // The key the field closes by, if any (after Enter the next one opens), and whether it made a
+  // record.
+  const closedBy = useRef<"Enter" | "Escape" | null>(null);
   const made = useRef(false);
+  const givenUp = useRef(false);
   return (
     <div
       data-slot="database-view-draft"
       className={className}
       onKeyDownCapture={(event) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) byEnter.current = true;
-        else if (event.key === "Escape") byEnter.current = false;
+        if (event.nativeEvent.isComposing) return;
+        closedBy.current = event.key === "Enter" || event.key === "Escape" ? event.key : null;
       }}
     >
+      <DraftHome givenUp={givenUp} />
       <EditableName
         value=""
         editing
@@ -365,8 +413,9 @@ export function DraftField({
         placeholder={words.titlePlaceholder}
         onEditingChange={(editing) => {
           if (editing) return;
-          const next = byEnter.current && made.current;
-          byEnter.current = false;
+          const next = closedBy.current === "Enter" && made.current;
+          givenUp.current = closedBy.current !== null && !made.current;
+          closedBy.current = null;
           made.current = false;
           goOn(next ? { section, index: index + 1 } : null);
         }}

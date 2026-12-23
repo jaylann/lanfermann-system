@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { laidWidth, movesBetween, placesChange } from "./glide";
+import { laidWidth, movesBetween, placesChange, turnedRound } from "./glide";
 
 const at = (entries: [string, number, number][]) =>
   new Map(entries.map(([key, x, y]) => [key, { x, y }]));
@@ -51,6 +51,24 @@ describe("movesBetween", () => {
     expect(movesBetween(at([["a", 0, 0.5]]), at([["a", 0, 0]]))).toEqual([
       { key: "a", x: 0, y: 0.5 },
     ]);
+  });
+});
+
+describe("turnedRound", () => {
+  it("sees groups that change places", () => {
+    expect(turnedRound(["5", "4", "1", "none"], ["1", "4", "5", "none"])).toBe(true);
+    expect(turnedRound(["5", "4"], ["4", "5"])).toBe(true);
+  });
+
+  it("sees none where a group only comes or goes", () => {
+    expect(turnedRound(["5", "4", "1"], ["5", "4", "1"])).toBe(false);
+    expect(turnedRound(["5", "1"], ["5", "4", "1"])).toBe(false);
+    expect(turnedRound(["5", "4", "1"], ["5", "1"])).toBe(false);
+    expect(turnedRound([], ["5", "4"])).toBe(false);
+  });
+
+  it("sees it past one that comes at the same time", () => {
+    expect(turnedRound(["5", "1"], ["0", "1", "5"])).toBe(true);
   });
 });
 

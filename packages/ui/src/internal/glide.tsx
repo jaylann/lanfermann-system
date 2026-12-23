@@ -34,6 +34,15 @@ export function movesBetween(before: Positions, after: Positions): Move[] {
   return moves;
 }
 
+/**
+ * Whether the groups of a box turned round: of those that stand before and after, some stand in
+ * another order. A group that comes or goes turns nothing round.
+ */
+export function turnedRound(before: readonly string[], after: readonly string[]): boolean {
+  const now = after.filter((group) => before.includes(group));
+  return before.filter((group) => after.includes(group)).some((group, at) => group !== now[at]);
+}
+
 /** How a part glides, and how it fades on `leave` where it goes. */
 const glideAndLeave = [
   "[transition:opacity_var(--transition-duration-spring-settle)_var(--ease-spring-settle),translate_var(--glide-duration,var(--transition-duration-spring-glide))_var(--glide-ease,var(--ease-spring-glide))]",
@@ -196,12 +205,30 @@ export class Glide {
   }
 
   /**
+   * Keeps the page where it is scrolled while the groups of the box turn round, until `unpin`. A
+   * browser that anchors its scroll holds on to a part it saw and scrolls after it, here to
+   * wherever the one group went that React left in its place, thousands of pixels off.
+   */
+  pin(): void {
+    this.box.current?.style.setProperty("overflow-anchor", "none");
+  }
+
+  /** Once the box is laid out in its new order, the browser may look for a new hold. */
+  unpin(): void {
+    const box = this.box.current;
+    if (!box) return;
+    void box.offsetWidth;
+    box.style.removeProperty("overflow-anchor");
+  }
+
+  /**
    * After the change: every part that was seen elsewhere is put back there at once and let go,
    * so it glides to its new place. A part that is leaving keeps its fade and does not move (with
    * `leaving: "free"` it is taken out of the flow where it was seen); one that is new fades in
-   * where it belongs.
+   * where it belongs. With `still` nothing glides: every part stands in its new place at once,
+   * also one whose last glide was still running.
    */
-  play(before: Positions): void {
+  play(before: Positions, { still = false }: { still?: boolean } = {}): void {
     if (before !== this.taken) return;
     this.taken = null;
     const all = this.parts();
@@ -215,7 +242,7 @@ export class Glide {
         ? all.filter((part) => leaves(part) && !this.freed.has(part) && seen(part))
         : [];
     const parts = all.filter((part) => seen(part) && !leaves(part));
-    const glides = !window.matchMedia(REDUCED).matches;
+    const glides = !still && !window.matchMedia(REDUCED).matches;
     if (parts.length === 0 && freeing.length === 0) {
       this.hold();
       return;
@@ -249,6 +276,9 @@ export class Glide {
         if (this.wraps && Math.abs(move.y) >= 0.5) this.raise(part);
       }
     }
+    // Standing still, a part has the translate of its own back (a board's `--room`) before its
+    // transition is, or it would run one from nowhere to the same place.
+    if (still) for (const part of parts) part.style.translate = "";
     // The page has to stand there for a frame's style, or there is nothing to glide from.
     void this.box.current?.offsetWidth;
     for (const part of [...parts, ...freeing]) {
@@ -377,7 +407,19 @@ type GlideFrameProps = {
   glide: Glide;
   /** What the box holds, as one string that changes when a part joins, leaves or moves. */
   change: string;
+  /**
+   * The groups the parts stand in, in order, where the box has several. When they turn round
+   * (`turnedRound`) nothing glides: the parts change place with their group, whose head stands in
+   * its new place at once, and would travel across the other groups to get back under it. The page
+   * does not scroll after any of them either.
+   */
+  groups?: readonly string[];
 };
+
+const NO_GROUPS: readonly string[] = [];
+
+/** What a frame sees before a change: where the parts are, and whether their groups turn round. */
+type Told = { before: Positions | null; turned: boolean };
 
 /**
  * Tells a `Glide` about a change of what a box holds: it reads the parts before React writes
@@ -386,16 +428,23 @@ type GlideFrameProps = {
  * anywhere inside the part of the tree that re-renders with the change; it draws nothing.
  */
 export class GlideFrame extends Component<GlideFrameProps> {
-  override getSnapshotBeforeUpdate(previous: GlideFrameProps): Positions | null {
-    return previous.change === this.props.change ? null : this.props.glide.read();
+  override getSnapshotBeforeUpdate(previous: GlideFrameProps): Told | null {
+    const { glide, change, groups = NO_GROUPS } = this.props;
+    if (previous.change === change) return null;
+    const turned = turnedRound(previous.groups ?? NO_GROUPS, groups);
+    if (turned) glide.pin();
+    return { before: glide.read(), turned };
   }
 
   override componentDidUpdate(
     _previous: GlideFrameProps,
     _state: unknown,
-    before: Positions | null,
+    told: Told | null,
   ): void {
-    if (before) this.props.glide.play(before);
+    if (!told) return;
+    const { glide } = this.props;
+    if (told.before) glide.play(told.before, { still: told.turned });
+    if (told.turned) glide.unpin();
   }
 
   override render(): null {

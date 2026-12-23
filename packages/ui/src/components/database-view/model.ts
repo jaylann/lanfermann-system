@@ -402,7 +402,8 @@ const termsOf = (text: string): string[] => folded(text).split(/\s+/).filter(Boo
 
 /**
  * What is left to look for once the words of a record's ratings are found: „5 Sterne“ typed as it
- * is said, with the last word perhaps not finished („5 Ste“). The words count only side by side
+ * is said. Only the last word typed may be unfinished („5 Ste“): in „5 st martin“ the „st“ is a
+ * word of its own, to be found in the record's. The words count only side by side
  * and the number whole, so „5“ alone finds no rating, „Sterne“ alone not every one, and „1 Stern“
  * neither „10 Sterne“ nor a review of four whose text has a 1. An average is said as its group is:
  * 4.6 is „4 Sterne“. What has no rating has no words.
@@ -414,6 +415,8 @@ function withoutStars(
   stars: StarWords,
 ): readonly string[] {
   let left = terms;
+  // Whether the last word typed is still to be found: a rating may have taken it.
+  let typing = true;
   for (const property of properties) {
     if (property.type !== "rating") continue;
     for (const count of heldKeys(property, item.values[property.id])) {
@@ -423,11 +426,14 @@ function withoutStars(
           const term = left[start + index];
           if (term === word) return true;
           // Only a word is found while it is being typed: a 1 is not the start of 10.
+          const unfinished = typing && start + index === left.length - 1;
           const last = index > 0 && index === said.length - 1 && !/\d/.test(word);
-          return last && term !== undefined && word.startsWith(term);
+          return unfinished && last && term !== undefined && word.startsWith(term);
         }),
       );
-      if (at !== -1) left = left.toSpliced(at, said.length);
+      if (at === -1) continue;
+      typing &&= at + said.length < left.length;
+      left = left.toSpliced(at, said.length);
     }
   }
   return left;
@@ -688,6 +694,14 @@ export function starsOrder(
   sort: DatabaseSort | null | undefined,
 ): DatabaseSort["direction"] {
   return sort?.property === property.id ? sort.direction : (property.groupOrder ?? "desc");
+}
+
+/**
+ * What a `GlideFrame` takes as its groups: each by its property and key, in order, so that the
+ * groups of another property are others, also where both are ratings.
+ */
+export function groupsInOrder(sections: readonly DatabaseSection[]): string[] {
+  return sections.map(({ key, group }) => `${group?.property ?? ""}\n${key}`);
 }
 
 /**
