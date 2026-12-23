@@ -195,6 +195,9 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   words?: Partial<RateChartWords>;
 };
 
+/** Nothing being read: one value, so that the strip is not drawn anew. */
+const NO_STRETCHES: readonly number[] = [];
+
 /**
  * Did a rate really change, or is that chance? The share of orders among visits, of cancellations
  * among bookings, of failures among calls, stretch by stretch: a line against its usual share, on
@@ -336,13 +339,16 @@ export function RateChart({
 
   const [scrub, setScrub] = useState<Scrub | null>(null);
   const active = scrub && stretches[scrub.index] ? scrub : null;
+  const mark = active?.mark;
   const activeIndex = active?.shown ? active.index : null;
   const { plot, reach, fit, above } = useReadoutPlace(true);
   const lit: readonly number[] = useMemo(() => {
-    if (activeIndex === null) return [];
-    if (active?.mark) return active.mark;
-    return places.flags.some(({ index }) => index === activeIndex) ? [activeIndex] : [];
-  }, [active?.mark, activeIndex, places]);
+    if (activeIndex === null) return NO_STRETCHES;
+    const flagged = (day: number) => places.flags.some(({ index }) => index === day);
+    // Other data may have taken what the pointer is on.
+    if (mark) return mark.every(flagged) ? mark : NO_STRETCHES;
+    return flagged(activeIndex) ? [activeIndex] : NO_STRETCHES;
+  }, [mark, activeIndex, places]);
 
   const count = (value: number) => formatNumber(value, { locale: tag });
   const rowsOf = (one: Read): ReadoutRow[] => {
@@ -531,7 +537,7 @@ export function RateChart({
     activeIndex === null || list.opened
       ? null
       : {
-          content: contentOf(activeIndex, active?.mark),
+          content: contentOf(activeIndex, mark),
           before,
           x: above ? (from + to) / 2 : before ? from : to,
           lit: lit.length > 0,
