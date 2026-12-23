@@ -63,6 +63,9 @@ export const DateRoom = memo(function DateRoom({ labels }: { labels: readonly st
   );
 });
 
+/** The head of a column of lanes: as large as the key that stands there at rest. */
+export const laneDay = "text-xs proportional-nums";
+
 const asideText = "ml-2 text-sm font-normal text-fg-muted";
 
 function Figure({ figure, className }: { figure: GroupFigure; className?: string }) {
@@ -133,7 +136,15 @@ export function GroupHead({
       data-slot="time-series-chart-head"
       className="col-span-full mb-(--group-name) flex items-baseline justify-between gap-3 text-sm @2xl/group:col-span-1 @2xl/group:col-start-3 @2xl/group:row-start-1 @2xl/group:mb-0 @2xl/group:flex-col @2xl/group:items-start @2xl/group:justify-center @2xl/group:gap-0.5 @2xl/group:pl-3"
     >
-      <span className="text-balance text-fg-muted @2xl/group:max-w-36">{name}</span>
+      <span
+        className={cn(
+          "text-balance text-fg-muted @2xl/group:max-w-36",
+          // Beside words as quiet as „wie sonst“ a quiet name would be one label with them.
+          lane && "text-fg-body",
+        )}
+      >
+        {name}
+      </span>
       {figures.length === 1 ? (
         <Figure
           figure={figures[0]!}
@@ -157,7 +168,7 @@ export function GroupHead({
         </span>
       )}
       {dates && (
-        <span className="hidden tabular-nums @2xl/group:grid">
+        <span className={cn("hidden tabular-nums @2xl/group:grid", lane && laneDay)}>
           <DateRoom labels={dates} />
         </span>
       )}

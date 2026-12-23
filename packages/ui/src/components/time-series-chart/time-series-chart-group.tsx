@@ -63,7 +63,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { DateRoom } from "./group-head";
+import { DateRoom, laneDay } from "./group-head";
 import { type ChartReading, GroupTable, rowsOf } from "./group-table";
 import {
   FLAG_STRIP,
@@ -801,7 +801,7 @@ export function TimeSeriesChartGroup({
             // As high as the chips over the plot, on one line with their words.
             listed.length > 0 && "@2xl/group:h-9.5 @2xl/group:items-start @2xl/group:pt-0.5",
             // Narrow, it would be an empty line at rest: the key's place under the first chart is it.
-            whole && "proportional-nums @max-2xl/group:hidden",
+            whole && cn(laneDay, "@max-2xl/group:hidden"),
           )}
         >
           {headWords}
@@ -832,7 +832,10 @@ export function TimeSeriesChartGroup({
           <div
             ref={foot}
             aria-hidden
-            className="chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start text-sm whitespace-nowrap text-fg-muted @2xl/group:hidden"
+            className={cn(
+              "chart-group-key col-start-2 mt-2.5 grid h-5 items-center justify-start whitespace-nowrap text-fg-muted @2xl/group:hidden",
+              laneDay,
+            )}
           >
             {headWords}
           </div>

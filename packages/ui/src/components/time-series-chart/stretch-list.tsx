@@ -85,7 +85,8 @@ function Parts({
       {named.map(({ id, name, beyond }, order) => (
         <span key={id} className={order === 0 ? "font-medium text-fg" : "text-fg-muted"}>
           {!bare && `${name} `}
-          <BeyondFigure beyond={beyond} />
+          {/* In a line of words its digits stand as theirs do; in a column they are aligned. */}
+          <BeyondFigure beyond={beyond} className={cn(!bare && "proportional-nums")} />
         </span>
       ))}
       {rest.length > 0 && (

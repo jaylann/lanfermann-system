@@ -89,23 +89,22 @@ export function StretchMarks({ stretches: { placed, lit } }: { stretches: GroupS
       className={cn(lane, joins, "touch-row")}
     >
       {placed.map(({ index, start, end }) => (
-        <div key={index} className={lane} style={laneAt(end)}>
-          {/* From the chip down to the plot, so nothing goes dark on the way from one to the other. */}
+        // From the chip down to the plot, so nothing goes dark on the way from one to the other.
+        <span
+          key={index}
+          data-stretch={index}
+          className="pointer-events-auto absolute bottom-full cursor-pointer"
+          style={{ ...over(start, end), height: STRETCH_STRIP }}
+        >
           <span
-            data-stretch={index}
-            className="pointer-events-auto absolute right-0 bottom-full cursor-pointer"
-            style={{ width: `${(end - start) * 100}%`, height: STRETCH_STRIP }}
-          >
-            <span
-              data-slot="time-series-chart-bracket"
-              className={cn(
-                "absolute inset-x-0 bottom-0 h-1.5 rounded-t-sm border-x border-t border-line transition-opacity spring-snap",
-                lit?.index === index && "opacity-0",
-                "forced-colors:border-[CanvasText]",
-              )}
-            />
-          </span>
-        </div>
+            data-slot="time-series-chart-bracket"
+            className={cn(
+              bracket,
+              "bottom-0 border-line transition-opacity spring-snap forced-colors:border-[CanvasText]",
+              lit?.index === index && "opacity-0",
+            )}
+          />
+        </span>
       ))}
       {chipTiers(placed).map(({ tiers, dated, chips }) => (
         <div key={tiers[0]} data-tiers={tiers.join(" ")} className={cn(lane, "chart-marks")}>
@@ -142,11 +141,22 @@ const alongTheEdge = (x: number) =>
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
+const bracket = "absolute inset-x-0 h-1.5 rounded-t-sm border-x border-t";
+
+/**
+ * As wide as its days. Laid out there and not moved by a `translate`, as what stands on a point is: a
+ * browser puts the edges of a box it lays out on whole pixels, the same ones in every plot, so the
+ * bracket and the lines under it are one line.
+ */
+const over = (start: number, end: number) => ({
+  left: `${round(start * 100)}%`,
+  width: `${round((end - start) * 100)}%`,
+});
+
 /**
  * The outline of the stretch being read, one for all lanes: the bracket, and legs that run on through
  * the room between the plots (`className`). Each stretch has its own, which comes and goes, so moving
- * on to another one is no jump. The bracket is a piece of its own: a box with round corners stands
- * between two pixels where a plain one is put on one, and the legs would step from lane to lane.
+ * on to another one is no jump.
  */
 export function StretchOutline({
   stretches: { placed, lit },
@@ -158,31 +168,22 @@ export function StretchOutline({
   first: boolean;
   className: string;
 }): ReactNode {
-  return placed.map(({ index, start, end }) => {
-    const width = `${(end - start) * 100}%`;
-    const edge = "absolute right-0 border-x forced-colors:border-[Highlight]";
-    return (
-      <div
-        key={index}
-        aria-hidden
-        data-slot="time-series-chart-outline"
-        data-lit={lit?.index === index || undefined}
-        className={cn(
-          lane,
-          className,
-          "opacity-0 transition-opacity spring-leave data-lit:opacity-100 data-lit:spring-snap",
-        )}
-      >
-        <div className={lane} style={laneAt(end)}>
-          {first && (
-            <span
-              className={cn(edge, "bottom-full h-1.5 rounded-t-sm border-t border-accent")}
-              style={{ width }}
-            />
-          )}
-          <span className={cn(edge, "inset-y-0 border-accent/70")} style={{ width }} />
-        </div>
-      </div>
-    );
-  });
+  const ink = "border-accent forced-colors:border-[Highlight]";
+  return placed.map(({ index, start, end }) => (
+    <div
+      key={index}
+      aria-hidden
+      data-slot="time-series-chart-outline"
+      data-lit={lit?.index === index || undefined}
+      className={cn(
+        lane,
+        className,
+        "opacity-0 transition-opacity spring-leave data-lit:opacity-100 data-lit:spring-snap",
+      )}
+    >
+      <span className={cn("absolute inset-y-0 border-x", ink)} style={over(start, end)}>
+        {first && <span className={cn(bracket, "-inset-x-px bottom-full", ink)} />}
+      </span>
+    </div>
+  ));
 }
