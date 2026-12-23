@@ -152,7 +152,8 @@ export function EntryFace({
  * A page's face that says `data-bare` (`renderEntry`) has the page's ground in place of the
  * wash, and words in the page's colours as on a cell. The entry reads it off the face with
  * `:has()`, so it is there with the server's first paint. In forced colours, which drop a wash,
- * a card is outlined; a bare one has the edge its face draws, which an outline would double.
+ * a card is outlined. A bare one has a faint edge there under its face instead, just where the
+ * face draws its own: a dashed one stays dashed, and a face without any still ends somewhere.
  */
 export function entryCut(room: DatabaseCalendarRoom): string {
   if (room === "week" || room === "day") {
@@ -162,6 +163,9 @@ export function entryCut(room: DatabaseCalendarRoom): string {
       "forced-colors:not-focus-visible:not-has-[[data-bare]:not([data-bare=false])]:outline",
       "bg-(--option-soft) text-(--option-ink) [--option-mark:var(--option-ink)]",
       "has-[[data-bare]:not([data-bare=false])]:bg-ground has-[[data-bare]:not([data-bare=false])]:text-fg",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:relative forced-colors:has-[[data-bare]:not([data-bare=false])]:isolate",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:absolute forced-colors:has-[[data-bare]:not([data-bare=false])]:before:inset-0 forced-colors:has-[[data-bare]:not([data-bare=false])]:before:-z-1",
+      "forced-colors:has-[[data-bare]:not([data-bare=false])]:before:rounded-[inherit] forced-colors:has-[[data-bare]:not([data-bare=false])]:before:border forced-colors:has-[[data-bare]:not([data-bare=false])]:before:opacity-45",
       // A hairline of the ground between cards that stand side by side or under each other.
       "ring-1 ring-ground",
     );
@@ -325,10 +329,12 @@ export function CalendarEntryItem({ entry, room, className }: CalendarEntryItemP
             className={cn(
               "flex min-w-0 flex-1 items-stretch",
               // A bare card's face draws an edge of its own, which lies over the entry's ring: the
-              // chosen edge is an outline here, drawn over what stands in it. In forced colours,
-              // which drop the ring, it is every chosen card's.
-              hours &&
-                "rounded-md -outline-offset-2 outline-accent group-data-selected/card:group-has-[[data-bare]:not([data-bare=false])]/card:outline-2 forced-colors:group-data-selected/card:outline-2",
+              // chosen edge is a layer over the face here, whatever the face is (faint, placed).
+              // In forced colours, which drop the ring, it is every chosen card's.
+              hours && [
+                "relative isolate rounded-[inherit] after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-[inherit] after:border-accent",
+                "group-data-selected/card:group-has-[[data-bare]:not([data-bare=false])]/card:after:border-2 forced-colors:group-data-selected/card:after:border-2",
+              ],
             )}
           >
             {item.href !== undefined && (!renaming || scope.renderEntry) ? (

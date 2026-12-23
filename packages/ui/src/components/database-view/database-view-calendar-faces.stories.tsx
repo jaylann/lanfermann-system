@@ -68,10 +68,14 @@ const ITEMS: DatabaseItem[] = ROWS.map(([id, title, stand, termin]) => ({
 }));
 
 const isHeld = (item: DatabaseItem) => item.values.stand === "gehalten";
+/** Held for a band that never came, and one whose request is being answered. */
+const MISSED = "p7";
+const ASKING = "p15";
 
 /**
  * The page's face: its time and who plays. What is only held is hollow, with an edge of the
- * page's own in place of the wash.
+ * page's own in place of the wash; none any more once it was missed, and faint as a whole while
+ * the request is being answered.
  */
 function Face({ item, room, time }: { item: DatabaseItem } & DatabaseCalendarEntryContext) {
   const card = room === "week" || room === "day";
@@ -82,7 +86,9 @@ function Face({ item, room, time }: { item: DatabaseItem } & DatabaseCalendarEnt
       className={cn(
         "flex min-w-0 flex-1 overflow-hidden text-sm",
         card ? "flex-col rounded-md px-1.5 py-0.5" : "items-center gap-1.5 rounded-sm px-1",
-        held ? "border border-dashed border-line" : "m-px",
+        held && item.id !== MISSED ? "border border-dashed border-line" : "m-px",
+        item.id === MISSED && "line-through",
+        item.id === ASKING && "opacity-75",
       )}
     >
       {time !== null && <span className="shrink-0 text-xs tabular-nums">{time}</span>}
@@ -150,9 +156,12 @@ export const HeldWeek: Story = {
   render: () => <Studio />,
 };
 
-/** Held and booked ones chosen together, in the hours and in the strip of days alone. */
+/**
+ * Held and booked ones chosen together, in the hours and in the strip of days alone: the edge is
+ * whole on each, whatever the face draws.
+ */
 export const HeldChosen: Story = {
-  render: () => <Studio chosen={["p7", "p9", "p10", "p12", "p13", "p16"]} />,
+  render: () => <Studio chosen={["p7", "p9", "p10", "p12", "p13", "p15", "p16"]} />,
 };
 
 /** One day, two at the same hour. */
@@ -208,8 +217,11 @@ export const HeldRead: Story = {
       await userEvent.click(entry("p12"));
       await waitFor(() => expect(entry("p12")).toHaveAttribute("data-selected"));
       await expect(fill("p12")).toBe(drawn("var(--lf-tint)"));
-      await expect(getComputedStyle(cell("p12")).outlineWidth).toBe("2px");
-      await expect(getComputedStyle(cell("p14")).outlineStyle).toBe("none");
+      // The edge is a layer of the calendar's over the face, whatever the face is.
+      const edge = (id: string) => getComputedStyle(cell(id), "::after");
+      await expect(edge("p12").borderTopWidth).toBe("2px");
+      await expect(edge("p12").zIndex).toBe("1");
+      await expect(edge("p14").borderTopWidth).toBe("0px");
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(entry("p12")).not.toHaveAttribute("data-selected"));
       await expect(fill("p12")).toBe(ground);
