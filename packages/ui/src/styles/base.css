@@ -41,11 +41,21 @@
    * not blink away under a menu still fading in, and it is back the moment the menu starts to
    * close (`data-open` goes first). Everything in the body but the menu's portal is hidden.
    */
-  html:has(> body [data-slot="site-header-menu-sheet"][data-open])
-    body
-    > :not(:has([data-slot="site-header-menu-sheet"])) {
-    visibility: hidden;
-    transition: visibility 0s linear calc(var(--transition-duration-spring-sheet) / 2);
+  html:has(> body [data-slot="site-header-menu-sheet"][data-open]) {
+    --page-under-menu: hidden;
+    --page-under-menu-leaves: visibility 0s linear calc(var(--transition-duration-spring-sheet) / 2);
+  }
+
+  /*
+   * The answer comes as properties and not as `html:has(…) body > :not(…)`: a rule that styles an
+   * element it does not name, by asking `:has()` about another, makes Chromium style the whole
+   * page again on every insert (#566, has-rules.test.ts). With no menu open neither is set, and
+   * `revert-layer` leaves both to whatever stood there without this rule; `:where()`, so that
+   * whatever an app says about what stands in its body wins over them while one is open.
+   */
+  :where(body > :not(:has([data-slot="site-header-menu-sheet"]))) {
+    visibility: var(--page-under-menu, revert-layer);
+    transition: var(--page-under-menu-leaves, revert-layer);
   }
 
   /*
