@@ -74,8 +74,9 @@ export type WaterfallProps = Omit<ComponentProps<"figure">, "children"> & {
   drawIn?: boolean;
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`. In the readout
-   * and the table: what a step adds (`change`), the sum after it (`running`) and a total
-   * (`total`). For assistive tech: what the plot is called (`chart`), how its keyboard is
+   * and the table: what a step adds (`change`), the sum after it (`running`) and a sum that
+   * stands by itself (`total`), a `start` as well as a `total`, so a word that fits both („Summe“,
+   * not „Ergebnis“ where the chart opens with a `start`). For assistive tech: what the plot is called (`chart`), how its keyboard is
    * explained after the name (`hint`) and the head of the table's first column (`step`). Each
    * one left out is the provider's.
    */
