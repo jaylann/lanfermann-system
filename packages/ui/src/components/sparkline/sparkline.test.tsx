@@ -87,6 +87,14 @@ describe("a Sparkline against its usual", () => {
     expect(html({ ...rise, stretch: { from: 3, to: 8 }, end: true })).toContain(
       "background-color:var(--lf-success)",
     );
+    // A last day as usual, though the line comes back to its level just there.
+    const back = html({
+      data: [10, 20, 20, 10],
+      usual: 10,
+      stretch: { from: 1, to: 2 },
+      end: true,
+    });
+    expect(back).not.toContain("background-color");
   });
 
   it("marks a day alone between two gaps with a dot, in its colour", () => {

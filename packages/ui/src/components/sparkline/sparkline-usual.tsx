@@ -51,8 +51,9 @@ export function SparklineUsual({
   const room = height - stroke;
   const away = usualDepartures(data, usual, stretches, { reach, room, stroke });
   const shape = usualShape(away.points, away.stretches, curve, counting);
-  const last = end ? away.points.findLast(({ y }) => y !== null) : undefined;
-  const over = last && shape.stretches.find(({ start, end: stop }) => within(last.x, start, stop));
+  const latest = end ? away.points.findLastIndex(({ y }) => y !== null) : -1;
+  const last = away.points[latest];
+  const over = away.stretches.find(({ from, to }) => latest >= from && latest <= to);
 
   const dot = (x: number, y: number, direction: Direction | null, size: string) => (
     <span key={x} className={lane} style={laneAt(x, 1 - y)}>
@@ -92,5 +93,3 @@ export function SparklineUsual({
     </span>
   );
 }
-
-const within = (x: number, from: number, to: number) => x >= from && x <= to;

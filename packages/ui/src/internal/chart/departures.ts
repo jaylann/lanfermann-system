@@ -25,8 +25,8 @@ export type DepartureOptions = {
 export type Departures = {
   points: UsualPoint[];
   /**
-   * The stretches that leave the level, each with its direction: the one it was told, else its
-   * larger side.
+   * The stretches that leave the level, each with its direction: the one it was told, else whether
+   * its days together were more or less than usual.
    */
   stretches: Stretch[];
 };
@@ -85,7 +85,11 @@ export function usualDepartures(
   const level = off.map((one) => (one === null ? null : 0));
   const away: (number | null)[] = [...level];
   const told = stretches.map((stretch): Stretch => {
-    const sum = days(stretch).reduce<number>((all, one) => all + (one ?? 0), 0);
+    // In amounts and not in shares: the sum of these is the figure that stands beside the curve.
+    let sum = 0;
+    for (let day = stretch.from; day <= stretch.to; day++) {
+      if (off[day] !== null) sum += values[day]! - usual[day]!;
+    }
     const direction: Direction = stretch.direction ?? (sum < 0 ? "less" : "more");
     return { ...stretch, direction };
   });
@@ -103,6 +107,8 @@ export function usualDepartures(
       [from, -1],
       [to, 1],
     ] as const) {
+      // One that ends on its level leads nowhere: what comes after it is another matter.
+      if ((away[edge] ?? 0) * side <= 0) continue;
       for (
         let day = edge + step;
         !beyond(day) && (off[day] ?? 0) * side * px >= stroke;

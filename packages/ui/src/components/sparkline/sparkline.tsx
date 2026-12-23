@@ -20,7 +20,8 @@ import { SparklineUsual } from "./sparkline-usual";
 
 /**
  * Days that stand out: the first and the last of them, as places in `data`, both included.
- * `direction` is the side of the usual they are on; left out, the side they are further off on.
+ * `direction` is the side of the usual they are on; left out, whether they were more or less than
+ * usual all together, as the figure beside the curve says it.
  */
 export type SparklineStretch = Stretch;
 

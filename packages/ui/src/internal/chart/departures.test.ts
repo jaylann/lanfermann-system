@@ -199,6 +199,17 @@ describe("the direction of a stretch", () => {
     expect(draw(days, 10, [{ from: 1, to: 2, direction: "more" }]).told[0]!.direction).toBe("more");
   });
 
+  it("is that of the figure beside it, where a busy day outweighs a quiet one", () => {
+    // Twice as many on a day of ten, and 40 fewer on a day of a hundred.
+    const { told } = draw([10, 20, 60, 10], [10, 10, 100, 10], [{ from: 1, to: 2 }]);
+    expect(told[0]!.direction).toBe("less");
+  });
+
+  it("leads no further from a stretch that ends on its level", () => {
+    const { px } = draw([10, 20, 20, 10, 14, 15, 10], 10, [{ from: 1, to: 3 }]);
+    expect(px.slice(3)).toEqual([0, 0, 0, 0]);
+  });
+
   it("leaves the days of another stretch to it", () => {
     const { px } = draw([10, 20, 15, 20, 10], 10, [
       { from: 1, to: 1 },
