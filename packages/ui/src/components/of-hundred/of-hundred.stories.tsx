@@ -299,7 +299,7 @@ export const Placing: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const starts = new Map<string, number>();
+    let start: number | undefined;
     for (const box of canvasElement.querySelectorAll<HTMLElement>("[data-width]")) {
       const width = Number(box.dataset.width);
       const part = box.querySelector<HTMLElement>("[data-slot=of-hundred]")!;
@@ -318,9 +318,8 @@ export const Placing: Story = {
         const line = parseFloat(getComputedStyle(sentence).lineHeight);
         const row = drawn.top + 4.5;
         await expect(Math.abs(row - (said.top + line / 2))).toBeLessThanOrEqual(3);
-        const start = starts.get("words") ?? said.left - boxed.left;
+        start ??= said.left - boxed.left;
         await expect(said.left - boxed.left).toBe(start);
-        starts.set("words", start);
       }
     }
   },

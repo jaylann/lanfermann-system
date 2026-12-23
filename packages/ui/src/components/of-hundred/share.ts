@@ -78,13 +78,13 @@ export const things = (amount: number) =>
 export function shareOf({
   value,
   of,
-  parts = [],
+  parts = [0, 0],
   open = 0,
 }: {
   value: number;
   of: number;
-  /** What `value` is made of, two at most. Left out where they do not add up to it. */
-  parts?: readonly number[];
+  /** What `value` is made of. Left out where they do not add up to it. */
+  parts?: readonly [number, number];
   open?: number;
 }): Share {
   const whole = things(of);
@@ -99,9 +99,8 @@ export function shareOf({
     under: false,
     divided: false,
   };
-  if (whole === 0) return { ...said, runs: [] };
-
-  const little = lit > 0 && lit / whole < 1 / HUNDRED;
+  const tiny = (amount: number) => amount > 0 && amount / whole < 1 / HUNDRED;
+  const little = tiny(lit);
   if (little && undecided === 0) {
     const many = lit === 1 ? whole : oneIn(lit, whole);
     return {
@@ -127,21 +126,18 @@ export function shareOf({
     [lit, undecided, rest],
     rate ? HUNDRED : whole,
   );
-  const kinds = parts.slice(0, 2).map(things);
-  const several = kinds.filter((part) => part > 0).length;
-  const divided =
-    several > 0 && several <= marks && kinds.reduce((all, part) => all + part, 0) === lit;
-  const [first = 0, second = 0] = divided ? apportion(kinds, marks) : [marks];
-  const [firstAmount = 0, secondAmount = 0] = divided ? kinds : [lit];
-  const run = (kind: MarkKind, count: number, amount: number): MarkRun[] => {
+  const [one, other] = [things(parts[0]), things(parts[1])];
+  const several = Number(one > 0) + Number(other > 0);
+  const divided = several > 0 && several <= marks && one + other === lit;
+  const amounts = divided ? [one, other] : [lit, 0];
+  const [first = 0, second = 0] = apportion(amounts, marks);
+  const run = (kind: MarkKind, count: number, amount = 0): MarkRun[] => {
     if (count === 0) return [];
-    return rate && amount / whole < 1 / HUNDRED
-      ? [{ kind, count, trace: true }]
-      : [{ kind, count }];
+    return [rate && tiny(amount) ? { kind, count, trace: true } : { kind, count }];
   };
   const runs = [
-    ...run("lit", first, firstAmount),
-    ...run("later", second, secondAmount),
+    ...run("lit", first, amounts[0]),
+    ...run("later", second, amounts[1]),
     ...run("open", openMarks, undecided),
     ...run("rest", restMarks, rest),
   ];

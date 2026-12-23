@@ -54,7 +54,7 @@ describe("shareOf", () => {
 
   it("draws more than a hundred as a hundred, and the parts add up to the figure", () => {
     for (let value = 12; value < 1177; value += 7) {
-      const parts = [Math.floor(value / 3), value - Math.floor(value / 3)];
+      const parts = [Math.floor(value / 3), value - Math.floor(value / 3)] as const;
       const open = Math.min(1177 - value, 90);
       const share = shareOf({ value, of: 1177, parts, open });
       expect(drawn(share)).toBe(100);
@@ -140,7 +140,7 @@ describe("shareOf", () => {
     for (const parts of [
       [100, 50],
       [200, 200],
-    ]) {
+    ] as const) {
       const share = shareOf({ value: 301, of: 860, parts });
       expect(share.divided).toBe(false);
       expect(marks(share, "lit")).toBe(35);

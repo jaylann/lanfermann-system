@@ -13,12 +13,17 @@ type Scale = {
   small: number;
 };
 
+type Radii = Omit<Scale, "pitch">;
+
 export type PictureSize = "md" | "lg";
 
 const scales: Record<PictureSize, Scale> = {
   md: { pitch: 14, r: 4.5, rest: 1.5, small: 3 },
   lg: { pitch: 20, r: 6.5, rest: 2, small: 4.5 },
 };
+
+/** What sets the first row on the middle of the line beside it, by the radius of a full mark. */
+const margins: Record<PictureSize, string> = { md: "my-2.5", lg: "my-3.5" };
 
 const ACROSS = 10;
 
@@ -68,7 +73,7 @@ function Marks({
   few,
   places,
   scale,
-}: MarksProps & { places: readonly Place[]; scale: Scale }) {
+}: MarksProps & { places: readonly Place[]; scale: Radii }) {
   if (kind === "open") {
     // A dashed ring on the disc's edge: the place is there, and what goes into it is not decided.
     const r = scale.r - 0.5;
@@ -108,15 +113,14 @@ export function gridOf(count: number, size: PictureSize) {
   // Rows of ten, so a row is ten and the square a hundred. One or two more than ten move a little
   // closer: a row of its own for one of them looked like a slip.
   const across = count === 11 || count === 12 ? count : ACROSS;
-  const pitch = across === ACROSS ? scale.pitch : Math.floor((wide - 2 * scale.r) / (across - 1));
-  return { across, pitch, start: scale.r };
+  return { across, pitch: Math.floor((wide - 2 * scale.r) / (across - 1)), start: scale.r };
 }
 
 /**
  * The marks as these are drawn, in the picture and as its keys: finer where they are more than a
  * hundred, and none ever larger than one of a hundred.
  */
-function drawnScale(runs: readonly MarkRun[], size: PictureSize): Scale {
+function radiiOf(runs: readonly MarkRun[], size: PictureSize): Radii {
   const scale = scales[size];
   const count = countOf(runs);
   if (count <= ACROSS * ACROSS) return scale;
@@ -125,7 +129,6 @@ function drawnScale(runs: readonly MarkRun[], size: PictureSize): Scale {
   const alone = runs.every((run) => run.kind === "rest" || run.count === 1);
   const r = Math.min(scale.r, alone ? pitch / 2 : pitch / 3);
   return {
-    pitch,
     r,
     small: Math.min(scale.small, r),
     // Never under 2px across, or a point is gone on a screen of single pixels.
@@ -133,24 +136,22 @@ function drawnScale(runs: readonly MarkRun[], size: PictureSize): Scale {
   };
 }
 
-/** The marks, in rows of ten: decoration, as the sentence beside them says what they show. */
+/** The marks: decoration, as the sentence beside them says what they show. */
 export function Picture({
   runs,
   size,
   few,
-  className,
 }: {
   runs: readonly MarkRun[];
   size: PictureSize;
   few: boolean;
-  className?: string;
 }) {
-  const scale = drawnScale(runs, size);
+  const scale = radiiOf(runs, size);
   const count = countOf(runs);
   const { across, pitch, start } = gridOf(count, size);
   const wide = wideOf(scales[size]);
   const tall = (Math.ceil(count / across) - 1) * pitch + 2 * start;
-  // The first row stands on the middle of the sentence's first line, whatever its marks.
+  // Finer marks begin where full ones would, with their first row on the middle of the first line.
   const above = Math.floor(scales[size].r - start);
   const places = Array.from({ length: count }, (_, at): Place => [
     (at % across) * pitch + start,
@@ -163,7 +164,7 @@ export function Picture({
       viewBox={`0 ${-above} ${wide} ${tall + above}`}
       style={{ width: rem(wide) }}
       // As high as its marks make it, and smaller where the place is narrower than the picture.
-      className={cn("block h-auto max-w-full shrink-0 overflow-visible", className)}
+      className={cn("block h-auto max-w-full shrink-0 overflow-visible", margins[size])}
     >
       {runs.map(({ kind, count: many, trace }, index) => {
         const from = countOf(runs.slice(0, index));
@@ -196,7 +197,7 @@ export function MarkKey({
       style={{ width: rem(2 * r), height: rem(2 * r) }}
       className="block shrink-0 overflow-visible"
     >
-      <Marks {...mark} places={[[r, r]]} scale={drawnScale(runs, size)} />
+      <Marks {...mark} places={[[r, r]]} scale={radiiOf(runs, size)} />
     </svg>
   );
 }

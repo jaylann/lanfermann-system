@@ -3,8 +3,9 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { useMasked } from "@/components/masked/mask-context";
-import { MaskedGlyphs } from "@/components/masked/masked-glyphs";
+import { Masked } from "@/components/masked/masked";
 import { Muted, Text } from "@/components/text/text";
+import { drawn } from "@/internal/drawn";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
@@ -54,7 +55,7 @@ export type OfHundredProps = Omit<ComponentProps<"div">, "children"> &
      */
     says: string | { one: string; other: string };
     /**
-     * What `value` is made of, two at most. For three or more parts use a `SegmentedBar`. Left out
+     * What `value` is made of, in two parts. For three or more parts use a `SegmentedBar`. Left out
      * where they do not add up to `value`, where a single mark counts, which cannot be divided,
      * where there are too few, and where there are too many to draw.
      */
@@ -85,12 +86,10 @@ export type OfHundredProps = Omit<ComponentProps<"div">, "children"> &
 const layouts = {
   md: {
     box: "flex flex-col gap-3 @min-[18rem]:flex-row @min-[18rem]:gap-6",
-    picture: "my-2.5",
     words: "gap-3",
   },
   lg: {
     box: "flex flex-col gap-4 @min-[26rem]:flex-row @min-[26rem]:gap-8",
-    picture: "my-3.5",
     words: "gap-4",
   },
 } as const;
@@ -158,7 +157,7 @@ export function OfHundred({
   const masked = useMasked(maskedProp);
   const number = (amount: number) =>
     formatNumber(amount, { locale: tag, maximumFractionDigits: 0 });
-  const several = typeof says === "string" ? says : says.other;
+  const verb = typeof says === "string" ? { one: says, other: says } : says;
   const whole = of !== null && Number.isFinite(of) ? things(of) : undefined;
   const known = whole !== undefined && value !== null && Number.isFinite(value);
 
@@ -168,33 +167,27 @@ export function OfHundred({
     const share = shareOf({
       value,
       of: whole,
-      parts: few === undefined ? parts?.map((part) => part.value) : undefined,
+      parts: few === undefined && parts ? [parts[0].value, parts[1].value] : undefined,
       open: open?.value,
     });
     const figure = share.under ? words.under : number(share.figure);
     const outOf = (share.rate ? words.ofEvery : words.of)(number(share.whole));
-    const one = !share.under && new Intl.PluralRules(tag).select(share.figure) === "one";
-    const told = one && typeof says !== "string" ? says.one : several;
+    const single = !share.under && new Intl.PluralRules(tag).select(share.figure) === "one";
+    const told = single ? verb.one : verb.other;
     const exact = share.rate ? words.exact(number(things(value)), number(whole)) : undefined;
     const names: Record<MarkKind, string | undefined> = {
       lit: share.divided ? parts?.[0].name : undefined,
       later: parts?.[1].name,
       open: open?.name,
-      rest,
+      // None, all and the one in so many are what the sentence says already.
+      rest: share.rare || share.runs.length === 1 ? undefined : rest,
     };
-    // None and all are what the sentence says already, and so is the one in so many: only a part of
-    // them or those who are still open have a name of their own.
-    const [first, ...others] = share.runs;
-    const said = others.length === 0 && !share.divided && first?.kind !== "open";
-    const legend =
-      share.rare || said
+    const legend = share.runs.flatMap(({ kind, count, trace }) => {
+      const name = names[kind];
+      return name === undefined
         ? []
-        : share.runs.flatMap(({ kind, count, trace }) => {
-            const name = names[kind];
-            return name === undefined
-              ? []
-              : [{ kind, trace, count: trace ? words.lessThanOne : number(count), name }];
-          });
+        : [{ kind, trace, count: trace ? words.lessThanOne : number(count), name }];
+    });
     // As one string, which is read in one go. The parts stand right after the figure they are of,
     // and before the real one.
     const listed = legend.map(({ count, name }) => `${count} ${name}`).join(", ");
@@ -202,19 +195,10 @@ export function OfHundred({
       `${figure} ${outOf} ${noun} ${told}`,
       listed && `: ${listed}`,
       exact && `${listed ? ";" : ","} ${exact}`,
-    ]
-      .filter(Boolean)
-      .join("");
+    ].join("");
     shown = (
       <div className={share.runs.length > 0 ? layouts[size].box : undefined}>
-        {share.runs.length > 0 && (
-          <Picture
-            runs={share.runs}
-            size={size}
-            few={few !== undefined}
-            className={layouts[size].picture}
-          />
-        )}
+        {share.runs.length > 0 && <Picture runs={share.runs} size={size} few={few !== undefined} />}
         <Words
           size={size}
           note={note}
@@ -287,17 +271,10 @@ export function OfHundred({
               data-slot="of-hundred-unknown"
               className={cn("text-fg-muted", type[size].figure, known || "italic")}
             >
-              {known ? (
-                <>
-                  <span className="sr-only">{messages.masked.hidden}</span>
-                  <MaskedGlyphs />
-                </>
-              ) : (
-                (unknown ?? words.unknown)
-              )}
+              {known ? <Masked masked /> : (unknown ?? words.unknown)}
             </span>
           </span>
-          {`${howMany} ${noun} ${several}?`}
+          {`${howMany} ${noun} ${verb.other}?`}
         </Text>
       </Words>
     );
@@ -331,14 +308,14 @@ function Words({
   return (
     <div className={cn("relative flex min-w-0 flex-1 flex-col", layouts[size].words)}>
       {children}
-      {(quiet || note) && (
+      {(quiet || drawn(note)) && (
         <div className="flex flex-col gap-1">
           {quiet && (
             <div aria-hidden className="contents">
               {quiet}
             </div>
           )}
-          {note && (
+          {drawn(note) && (
             <div data-slot="of-hundred-note" className="text-sm text-fg-muted">
               {note}
             </div>
