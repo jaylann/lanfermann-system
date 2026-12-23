@@ -96,6 +96,9 @@ const german = {
     chart: "Diagramm",
     calendar: "Kalender",
     hintValues: "Mit den Pfeiltasten durch die Werte gehen.",
+    /** After it, for a time chart whose events stand in a strip. */
+    hintMarkers:
+      "Mit Bild auf und Bild ab von Ereignis zu Ereignis gehen, mit der Leertaste alle eines Tages öffnen.",
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
@@ -1042,6 +1045,8 @@ export const en: Messages = {
     chart: "Chart",
     calendar: "Calendar",
     hintValues: "Use the arrow keys to move through the values.",
+    hintMarkers:
+      "Use Page Up and Page Down to move between events, and Space to open all of a day.",
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",

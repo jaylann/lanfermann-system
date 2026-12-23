@@ -150,6 +150,135 @@ describe("the marks over a plot", () => {
   });
 });
 
+describe("marks of a year in which some things count for less", () => {
+  const note: ChartMarker = { ...plain, minor: true };
+  /** Eight that count among sixty, three of them close together, and nine things on one day. */
+  const { flags: all, xs } = flagsOn(355, {
+    13: [note],
+    27: [launch, note],
+    33: [note, note],
+    59: [note],
+    61: [press],
+    90: [note, note],
+    127: [release, ...Array.from({ length: 8 }, () => note)],
+    160: [note],
+    191: [plain, note],
+    230: [note],
+    256: [launch],
+    260: [note, note],
+    310: [note],
+    333: [press],
+    335: [note],
+    338: [plain],
+    345: [note, note],
+    352: [release],
+    354: [note],
+  });
+  const told = all.flatMap((flag) => {
+    const markers = flag.markers.filter(({ minor }) => !minor);
+    return markers.length > 0 ? [{ ...flag, markers, moments: markers }] : [];
+  });
+  const layouts = layMarks(told, xs, all);
+  const drawn = ({ x, shift, markers }: ReturnType<typeof at>[number], width: number) => {
+    const half = markWidth(markers) / 2;
+    const inset = half - MARK.over;
+    return { half, middle: Math.min(width - inset, Math.max(inset, x * width)) + shift };
+  };
+
+  it("never leaves out a count: a mark says how much there is on and between its days", () => {
+    MARK_TIERS.forEach((_, tier) => {
+      for (const { days, markers } of at(layouts, tier)) {
+        const [first, last] = [days[0]!.index, days.at(-1)!.index];
+        const there = all
+          .filter(({ index }) => index >= first && index <= last)
+          .reduce((sum, flag) => sum + flag.markers.length, 0);
+        const faces = facesOf(markers);
+        const count = countOf(faces);
+        // The number beside one symbol of a kind is all of them, else it is what comes on top.
+        const said =
+          count?.startsWith("+") === false ? faces.more : faces.shown.length + faces.more;
+        expect(said).toBe(there);
+        if (there > 1) expect(count !== undefined || faces.shown.length === there).toBe(true);
+      }
+    });
+  });
+
+  it("gives way a few px for a count, with its line still under it, and never touches", () => {
+    let aside = 0;
+    MARK_TIERS.forEach((from, tier) => {
+      const to = MARK_TIERS[tier + 1] ?? 2000;
+      for (let width = from; width < to; width += 7) {
+        const marks = at(layouts, tier).map((mark) => ({ mark, ...drawn(mark, width) }));
+        for (const { mark, half, middle } of marks) {
+          expect(Math.abs(mark.shift)).toBeLessThanOrEqual(MARK.aside);
+          expect(middle - half).toBeGreaterThanOrEqual(-MARK.over - 0.001);
+          expect(middle + half).toBeLessThanOrEqual(width + MARK.over + 0.001);
+          if (mark.shift !== 0) aside++;
+          if (mark.days.length === 1)
+            expect(Math.abs(middle - mark.x * width)).toBeLessThanOrEqual(
+              half - MARK.round + 0.001,
+            );
+        }
+        marks.slice(1).forEach(({ half, middle }, index) => {
+          const before = marks[index]!;
+          expect(middle - half - before.middle - before.half).toBeGreaterThanOrEqual(
+            MARK.apart - 0.001,
+          );
+        });
+      }
+    });
+    expect(aside).toBeGreaterThan(0);
+  });
+
+  it("never touches where the caller's order is not that of the days, and marks say what they did", () => {
+    const icons = [release, press, launch];
+    let state = 7;
+    const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+    for (let round = 0; round < 200; round++) {
+      const keys = Array.from({ length: 8 }, (_, key) => key).toSorted(() => random() - 0.5);
+      const flags = keys
+        .map((key): MarkerFlag<Listed> => {
+          const value = random() < 0.6 ? "+1.620 €".slice(Math.floor(random() * 6)) : undefined;
+          const marker = { ...icons[Math.floor(random() * 3)]!, key, minor: false, value };
+          return { index: Math.floor(random() * 355), markers: [marker], moments: [marker] };
+        })
+        .filter((flag, at, every) => every.findIndex(({ index }) => index === flag.index) === at)
+        .toSorted((a, b) => a.index - b.index);
+      const laid = layMarks(flags, xs, flags);
+      MARK_TIERS.forEach((width, tier) => {
+        const boxes = at(laid, tier).map((mark) => drawn(mark, width));
+        boxes.slice(1).forEach(({ half, middle }, index) => {
+          const before = boxes[index]!;
+          expect(middle - half - before.middle - before.half).toBeGreaterThanOrEqual(
+            MARK.apart - 0.001,
+          );
+        });
+      });
+    }
+  });
+
+  it("joins the two nearest where giving way is not enough", () => {
+    const near = flagsOn(101, { 30: [release, note], 45: [press, note], 57: [launch, note] });
+    const some = near.flags.map((flag) => ({ ...flag, markers: flag.markers.slice(0, 1) }));
+    // At 280px: 42px and 34px apart, and each is 45px wide with its count.
+    expect(daysOf(layMarks(some, near.xs, near.flags), MARK_TIERS.indexOf(280))).toEqual([
+      [30],
+      [45, 57],
+    ]);
+  });
+
+  it("has a bracket over every mark of several days, at every width", () => {
+    MARK_TIERS.forEach((_, tier) => {
+      for (const { days, bracket } of at(layouts, tier)) expect(bracket).toBe(days.length > 1);
+    });
+  });
+
+  it("stands every mark on its day where nothing counts for less", () => {
+    for (const { marks } of layMarks(told, xs))
+      for (const { shift } of marks) expect(shift).toBe(0);
+  });
+});
+
 it("has the same tiers in the styles, each shown at its own widths", () => {
   const css = readFileSync(join(import.meta.dirname, "../../styles/chart.css"), "utf8");
   const block = css.slice(

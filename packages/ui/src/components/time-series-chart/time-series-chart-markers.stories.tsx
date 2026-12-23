@@ -165,7 +165,7 @@ export const Read: Story = {
     await step("A mark of one day lights it and names what happened", async () => {
       await userEvent.hover(markOf(67));
       await waitFor(() => expect(sheet()).toContain("Mo., 30. Nov."));
-      await expect(sheet()).toContain("Fast alles in die Wallet legen · Presse");
+      await expect(sheet()).toContain("Fast alles in die Wallet legen\u00a0· Presse");
       await expect(markOf(67)).toHaveAttribute("data-lit");
       await waitFor(() => expect(litDays()).toBe(1));
     });

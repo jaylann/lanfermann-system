@@ -96,5 +96,7 @@ seeked = "seeked"
 # German month names a field of months writes and reads („Juli“, „März“ typed as „marz“).
 juli = "juli"
 marz = "marz"
+# How a chart with many marks is read by keys („alle eines Tages öffnen“).
+tages = "tages"
 # A funnel's steps in its tests („Klicks aus der Suche“).
 klicks = "klicks"

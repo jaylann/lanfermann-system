@@ -4,6 +4,7 @@ import { createContext, type MouseEvent, useContext } from "react";
 
 import type { Frame } from "./frame";
 import type { MarkLayout } from "./mark-layout";
+import type { MarkStrip } from "./mark-strip-plan";
 import type { ChartMarker, MarkerPlaces } from "./markers";
 import type { ReadoutRow } from "./readout";
 import type { SharedTime } from "./shared-time";
@@ -44,7 +45,32 @@ export type GroupMember = {
 };
 
 /** A marker with its place in the caller's list as its key, and the caller's own object. */
-export type KeyedMarker = ChartMarker & { key: number; own: ChartMarker };
+export type KeyedMarker = ChartMarker & {
+  key: number;
+  own: ChartMarker;
+  /**
+   * The day it happened on as it is written, for a chart whose points stand for longer and whose
+   * markers don't say their day in `at`. Else a strip reads it from there, where it is another one
+   * than the point's.
+   */
+  on?: string;
+  /** Its `value` is hidden: it holds the words assistive tech hears, and glyphs are drawn. */
+  masked?: boolean;
+};
+
+/** The caller's markers with their places; `hidden` stands for each `value` of a masked chart. */
+export const keyMarkers = (
+  markers: readonly ChartMarker[] | undefined,
+  hidden?: string,
+): KeyedMarker[] =>
+  (markers ?? []).map((marker, key) => ({
+    ...marker,
+    key,
+    own: marker,
+    // Its tone would say which way the hidden figure goes.
+    ...(hidden !== undefined &&
+      marker.value !== undefined && { value: hidden, valueTone: undefined, masked: true }),
+  }));
 
 /** What a chart has beyond its usual level in a stretch: with its sign, or as glyphs. */
 export type Beyond = {
@@ -124,8 +150,11 @@ export type ChartGroup = {
   places: MarkerPlaces<KeyedMarker> | undefined;
   /** Its marks over the first chart, for each width of the plots. */
   layouts: readonly MarkLayout<KeyedMarker>[];
-  /** The chart that stands first on the page. */
+  /** They stand in a strip instead, over the first chart; planned for `time`, or before it is known. */
+  strip: MarkStrip<KeyedMarker> | undefined;
+  /** The charts that stand first and last on the page. */
   first: string | undefined;
+  last: string | undefined;
   onMarkerClick: ((marker: ChartMarker, event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   /** The zone all are read in: its own, or the first one a chart names. */
   timeZone: string | undefined;
