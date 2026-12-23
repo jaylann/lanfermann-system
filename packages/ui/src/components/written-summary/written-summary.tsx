@@ -26,7 +26,7 @@ import { cn } from "@/lib/cn";
 import { Localized, LocalizedSentence } from "@/locale/localized";
 
 import { useSheetPlace } from "./use-sheet-place";
-import { unitDelays, unitsOf, type WrittenUnit } from "./written-units";
+import { unitDelays, unitsOf, washEnd, type WrittenUnit } from "./written-units";
 
 /**
  * What stands before a callout's words. One of: a symbol, a picture (an avatar, a logo, a
@@ -331,7 +331,12 @@ export function WrittenText({
   const word = (unit: Extract<WrittenUnit, { kind: "word" }>) => {
     const style = { "--at": delays[place++] ?? 0 } as CSSProperties;
     return (
-      <span key={unit.key} data-unit="word" style={style}>
+      <span
+        key={unit.key}
+        data-slot={unit.tied === "closing" ? "written-callout-closing" : undefined}
+        data-unit="word"
+        style={style}
+      >
         {unit.text}
       </span>
     );
@@ -346,12 +351,18 @@ export function WrittenText({
     const part = parts[unit.part];
     if (part === undefined || typeof part === "string") return null;
     const at = (unit.words ?? [""]).map(() => delays[place++] ?? 0);
+    const tied = after?.kind === "word" && after.tied ? after : undefined;
+    const end = tied?.tied === "closing" ? washEnd(tied.text) : undefined;
     // Around every callout: in a text that is still arriving the comma comes after it, and must not
     // draw it anew, or an open detail closes and the focus is lost.
     return (
-      <span key={unit.key} data-slot="written-callout-tied">
+      <span
+        key={unit.key}
+        data-slot="written-callout-tied"
+        style={end === undefined ? undefined : ({ "--wc-end": `${end}em` } as CSSProperties)}
+      >
         <Callout part={part} words={unit.words} at={at} />
-        {after?.kind === "word" && after.tied && word(after)}
+        {tied && word(tied)}
       </span>
     );
   };

@@ -193,6 +193,57 @@ export const Combinations: Story = {
   ),
 };
 
+/** Callouts with what may stand right behind one: `press` makes each of them open or act. */
+const closed = (press: boolean): WrittenPart[][] => {
+  const does = press ? { detail: typical } : {};
+  return [
+    [
+      "Die Aufrufe fielen um ",
+      { text: "16.882", numeric: true, ...does },
+      ", fast ganz auf der ",
+      { text: "Startseite", color: "accent", ...does },
+      ". Dort blieb vor allem eines aus: ",
+      { text: "Besuche über die Suche nach dem Namen", color: "danger", ...does },
+      ", am deutlichsten am ",
+      { text: "Sonntag", mark: { icon: Clock01Icon }, color: "warning", ...does },
+      ".",
+    ],
+    [
+      "Gehalten hat sich ein Beitrag (",
+      { text: "1,05× üblich", mark: { trend: "flat" }, numeric: true, ...does },
+      "). Seine Frage war: „Was kostet ein ",
+      { text: "Umbau", color: "info", ...does },
+      "?“ Und die Antwort: „Weniger als ein ",
+      { text: "Neubau", color: 3, ...does },
+      "“; mehr dazu bei ",
+      { text: "Mara Lindqvist", mark: { image: avatar }, ...does },
+      "…",
+    ],
+  ];
+};
+
+/**
+ * A comma, a full stop, any closing mark right behind a callout stands as close to its last
+ * letter as in a plain sentence, on the end of its wash. Above, callouts that only stand; in the
+ * middle, ones that open; below, at running text's size.
+ */
+export const ClosingMarks: Story = {
+  args: { title: "Was sich verändert hat" },
+  parameters: {
+    visual: {
+      viewport: { width: 640, height: 720 },
+      target: 'button[data-slot="written-callout"]',
+    },
+  },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      <WrittenText writeIn={false} paragraphs={closed(false)} />
+      <WrittenText writeIn={false} paragraphs={closed(true)} />
+      <WrittenText writeIn={false} size="body" paragraphs={closed(false)} />
+    </div>
+  ),
+};
+
 /** At running text's size the callouts keep their proportions: everything is cut in `em`. */
 export const Body: Story = {
   args: { title: "Was funktioniert" },
@@ -612,6 +663,34 @@ const partsOf = (root: HTMLElement, selector: string) => [
   ...root.querySelectorAll<HTMLElement>(selector),
 ];
 
+/** Where the letter before a closing mark stands, and the mark: their boxes in the line. */
+const ending = (closing: HTMLElement) => {
+  const boxOf = (text: Text, from: number, to: number) => {
+    const range = document.createRange();
+    range.setStart(text, from);
+    range.setEnd(text, to);
+    return range.getBoundingClientRect();
+  };
+  const words = document.createTreeWalker(
+    closing.previousElementSibling ?? closing,
+    NodeFilter.SHOW_TEXT,
+  );
+  let last = words.nextNode() as Text;
+  while (words.nextNode()) last = words.currentNode as Text;
+  const mark = closing.firstChild as Text;
+  return {
+    letter: boxOf(last, last.length - 1, last.length),
+    mark: boxOf(mark, 0, mark.length),
+  };
+};
+
+/** Whether a closing mark stands on a line its callout does not end on. */
+const alone = (closing: HTMLElement) => {
+  const { letter, mark } = ending(closing);
+  const middle = (mark.top + mark.bottom) / 2;
+  return middle < letter.top || middle > letter.bottom;
+};
+
 function Arriving() {
   const [parts, setParts] = useState<WrittenPart[]>([
     "Am besten lief es ",
@@ -641,6 +720,131 @@ export const TextArrives: Story = {
   },
 };
 
+/** Regression check (#559): at every size and width a closing mark stands as in a plain sentence. */
+export const ClosingMarksStandClose: Story = {
+  args: { title: "Was sich verändert hat" },
+  render: () => (
+    <div className="flex flex-col gap-8">
+      {(["lead", "body"] as const).map((size) =>
+        [undefined, "text-sm", "text-3xl"].map((className) => (
+          <div key={`${size}-${className}`} data-testid="column" className="overflow-x-auto">
+            <WrittenText
+              lang="de"
+              size={size}
+              className={className}
+              writeIn={false}
+              paragraphs={[...closed(false), ...closed(true)]}
+            />
+          </div>
+        )),
+      )}
+      <div data-testid="joined">
+        <WrittenText
+          writeIn={false}
+          paragraphs={[["Die Aufrufe fielen um ", { text: "16" }, ",5 Prozent."]]}
+        />
+      </div>
+      <p data-testid="plain" className="text-lg tracking-[-0.006em]">
+        16.882,
+      </p>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const columns = canvas.getAllByTestId("column");
+    // The wash is cut for the library's font: measure once it is there.
+    await document.fonts.ready;
+    const closings = partsOf(canvasElement, '[data-slot="written-callout-closing"]');
+    await expect(closings).toHaveLength(6 * 2 * 8);
+
+    await step("as close to the last letter as in a plain sentence, at every size", async () => {
+      const plain = canvas.getByTestId("plain").firstChild as Text;
+      const [letter, comma] = [5, 6].map((at) => {
+        const range = document.createRange();
+        range.setStart(plain, at);
+        range.setEnd(plain, at + 1);
+        return range.getBoundingClientRect();
+      });
+      const usual = (comma?.left ?? 0) - (letter?.right ?? 0);
+      for (const closing of closings) {
+        const { letter: before, mark } = ending(closing);
+        await expect(Math.abs(mark.left - before.right - usual)).toBeLessThan(0.5);
+      }
+    });
+
+    await step("on the wash, which ends a little behind it", async () => {
+      for (const closing of closings) {
+        const wash = [...(closing.previousElementSibling?.getClientRects() ?? [])].at(-1);
+        const em = Number.parseFloat(getComputedStyle(closing).fontSize);
+        const room = (wash?.right ?? 0) - ending(closing).mark.right;
+        await expect(room).toBeGreaterThan(0.07 * em);
+        // And the pixel a long one keeps for its edge.
+        await expect(room).toBeLessThan(0.19 * em + 1.5);
+      }
+    });
+
+    await step("part of the sentence: copied with it once, and in no button's name", async () => {
+      await expect(canvas.getAllByRole("button", { name: "16.882" })).toHaveLength(6);
+      const [still, , opens] = partsOf(canvasElement, "p");
+      for (const sentence of [still, opens]) {
+        getSelection()?.selectAllChildren(sentence ?? canvasElement);
+        await expect(getSelection()?.toString()).toContain(
+          "um 16.882, fast ganz auf der Startseite. ",
+        );
+      }
+      getSelection()?.removeAllRanges();
+    });
+
+    await step("a press on it is a press on what it stands on", async () => {
+      const closing = closings.find((mark) => mark.previousElementSibling?.matches("button"));
+      if (!closing) throw new Error("no callout that opens");
+      closing.scrollIntoView({ block: "center" });
+      const { mark } = ending(closing);
+      const hit = document.elementFromPoint(mark.left + mark.width / 2, mark.top + mark.height / 2);
+      await expect(hit?.closest("button")).toBe(closing.previousElementSibling);
+    });
+
+    await step("a mark the word goes on behind is no closing one, and stays in it", async () => {
+      const joined = canvas.getByTestId("joined");
+      await expect(partsOf(joined, '[data-slot="written-callout-closing"]')).toHaveLength(0);
+      const [mark, rest] = partsOf(joined, "[data-unit=word]").filter((unit) =>
+        [",", "5"].includes(unit.textContent),
+      );
+      const apart =
+        (rest?.getBoundingClientRect().left ?? 0) - (mark?.getBoundingClientRect().right ?? 0);
+      await expect(Math.abs(apart)).toBeLessThan(0.5);
+    });
+
+    await step("an open detail moves no mark", async () => {
+      const places = () => closings.map((mark) => mark.getBoundingClientRect().left);
+      const before = places();
+      const [long] = partsOf(canvasElement, '[role="button"][data-run]');
+      if (!long) throw new Error("no long callout that opens");
+      await userEvent.click(long);
+      const page = within(canvasElement.ownerDocument.body);
+      await waitFor(() => expect(page.getByText(typical)).toBeVisible());
+      await expect(places()).toEqual(before);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(page.queryByText(typical)).toBeNull());
+    });
+
+    await step("never alone on a line, and nothing scrolls sideways", async () => {
+      const loose: number[] = [];
+      const sideways: number[] = [];
+      // In em, since a large text has words wider than a small column.
+      for (const width of Array.from({ length: 45 }, (_, n) => 9 + 0.55 * n)) {
+        for (const column of columns) {
+          const { fontSize } = getComputedStyle(column.firstElementChild ?? column);
+          column.style.width = `${width * Number.parseFloat(fontSize)}px`;
+        }
+        if (closings.some(alone)) loose.push(width);
+        if (columns.some((column) => column.scrollWidth > column.clientWidth)) sideways.push(width);
+      }
+      await expect(loose).toEqual([]);
+      await expect(sideways).toEqual([]);
+    });
+  },
+};
+
 /** Regression check (#453): a long callout never pushes its column sideways, however wide it is. */
 export const LongInAnyColumn: Story = {
   args: { title: "Was funktioniert" },
@@ -660,19 +864,14 @@ export const LongInAnyColumn: Story = {
     const grid = canvas.getByTestId("grid");
     const widths = Array.from({ length: 60 }, (_, n) => 230 + 7 * n);
     const callouts = partsOf(column, '[data-slot="written-callout"]');
-    const tied = partsOf(column, '[data-slot="written-callout-tied"]:has(> [data-unit="word"])');
+    const closings = partsOf(column, '[data-slot="written-callout-closing"]');
     const sideways: number[] = [];
     const loose: number[] = [];
     const broken: number[] = [];
     for (const width of widths) {
       column.style.width = `${width}px`;
       if (column.scrollWidth > column.clientWidth) sideways.push(width);
-      for (const pair of tied) {
-        const [callout, mark] = pair.children;
-        const end = [...(callout?.getClientRects() ?? [])].at(-1);
-        const point = mark?.getBoundingClientRect();
-        if (!end || !point || point.top > end.bottom) loose.push(width);
-      }
+      if (closings.some(alone)) loose.push(width);
       const line = 31;
       if (width >= 280 && callouts.some((c) => !("run" in c.dataset) && c.offsetHeight > line)) {
         broken.push(width);
@@ -693,7 +892,7 @@ export const LongInAnyColumn: Story = {
       },
     );
     await step("no comma or full stop begins a line", async () => {
-      await expect(tied.length).toBeGreaterThan(3);
+      await expect(closings.length).toBeGreaterThan(3);
       await expect(loose).toEqual([]);
     });
     await step("a short callout stays whole", async () => {
