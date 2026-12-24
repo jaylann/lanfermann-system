@@ -209,7 +209,8 @@ function hiding(shown: readonly Drawn[], count: number, unit: boolean): Drawn[] 
  * It does not count up on page load: what shows first is the plain number, and it rolls only
  * when the value changes afterwards. Assistive tech reads the formatted value, not the columns;
  * announce a change with a live region around it where the change is the news. Under reduced
- * motion the digits change at once.
+ * motion the digits change at once. It is never narrower than its text: in a row of tabs without
+ * room the row scrolls, and the figure stays whole.
  *
  * Masked (`masked`, or a `MaskProvider` above it), its digits turn into a row of made-up letters from the
  * left and roll back out when it is shown again; the glyphs are always as many, so their width
@@ -368,12 +369,13 @@ export function RollingNumber({
 
   const digits = digitsOf(formatter);
   return (
+    // `min-w-max`: its places can close to nothing, so in a row without room they would.
     <span
       ref={mergeRefs(root, ref)}
       data-slot="rolling-number"
       data-live={live ? "" : undefined}
       data-masked={model.mask === "open" ? undefined : ""}
-      className={cn("inline-flex tabular-nums", className)}
+      className={cn("inline-flex min-w-max tabular-nums", className)}
       style={digits ? ({ "--rolling-digits": digits, ...style } as CSSProperties) : style}
       {...props}
     >
