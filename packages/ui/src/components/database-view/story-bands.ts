@@ -140,5 +140,13 @@ const ALL = ["feuchte", "temperatur", "fuehler", "etage"];
 export const ROOM_VIEWS: DatabaseViewConfig[] = [
   { id: "raeume", label: "Räume", type: "table", shown: ALL },
   { id: "liste", label: "Liste", type: "list", shown: ALL },
+  { id: "nach-feuchte", label: "Nach Feuchte", type: "table", groupBy: "feuchte", shown: ALL },
+  {
+    id: "feuchtetafel",
+    label: "Feuchte als Tafel",
+    type: "board",
+    groupBy: "feuchte",
+    shown: ["feuchte", "temperatur", "fuehler"],
+  },
   { id: "tafel", label: "Nach Fühler", type: "board", groupBy: "fuehler", shown: ALL.slice(0, 2) },
 ];

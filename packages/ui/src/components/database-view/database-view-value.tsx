@@ -186,6 +186,17 @@ const bandDot: Record<BandTone, string> = {
   neutral: "bg-fg-muted",
 };
 
+/** The dot of a band, as it stands before a number, in the filter and at a group's head. */
+export function BandDot({ tone }: { tone: BandTone }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-band"
+      className={cn("size-1.5 shrink-0 rounded-full forced-colors:bg-[CanvasText]", bandDot[tone])}
+    />
+  );
+}
+
 /**
  * The placeholder of a value that is still on its way, about a figure wide and one line of the
  * cell's text high, so the row is as tall while it waits as when the value has come. It shows
@@ -332,16 +343,7 @@ export function DatabaseViewValue({
           data-band={band ? tone : undefined}
           className="inline-flex min-w-0 items-center gap-1.5"
         >
-          {band && bandLook === "dot" && tone !== "neutral" && (
-            <span
-              aria-hidden
-              data-slot="database-view-band"
-              className={cn(
-                "size-1.5 shrink-0 rounded-full forced-colors:bg-[CanvasText]",
-                bandDot[tone],
-              )}
-            />
-          )}
+          {band && bandLook === "dot" && tone !== "neutral" && <BandDot tone={tone} />}
           <span
             className={cn(
               "truncate text-sm tabular-nums",

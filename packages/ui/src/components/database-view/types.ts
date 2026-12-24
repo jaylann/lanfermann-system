@@ -174,7 +174,8 @@ type PropertyWithUnknown = {
    *
    * Every layout that shows values (a calendar does not) and the details show the word. Everything
    * else, the search too, takes the value as the empty one it is: it sorts last in both directions
-   * and passes a filter on `null`. A value that can be changed is changed by a press on the word,
+   * and passes a filter on `null`. A number can be filtered and grouped by the word as well
+   * (`DatabaseFilter`), so keep it the same for the same reason. A value that can be changed is changed by a press on the word,
    * on a card by one on the property's name, since a card says a word once for all the values it
    * is said of.
    *
@@ -275,7 +276,14 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * What the number means by the range it falls in (`Band`, `bandOf`): a score that is good
      * from 90 and poor under 50, a load time that is good up to 2500 ms. The cell shows the band's
      * tone beside the number (`DatabaseViewLook`'s `bands`: a dot before it, or the number in the
-     * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
+     * tone), and assistive tech hears the band's word. Sorting stays on the number.
+     *
+     * A view can be filtered and grouped by the bands, each with its dot and its word (the tone's
+     * own, „Gut“, without a `label`), in the order they have here. The numbers in none of them are
+     * „Andere Werte“, there only while there are any, then come the words of `unknown` and last what
+     * is empty. A property with `unknown` alone has „Mit Wert“ in the bands' place. A record is not
+     * carried into another band, and none is made in one: a band says no number to write. The
+     * search does not read their words.
      */
     bands?: readonly Band[];
     /**
@@ -588,6 +596,11 @@ export type DatabaseSort = {
 /**
  * Records whose property holds any of these values: option or person ids, `true` or `false` for
  * a checkbox, a rating's whole stars as text (`"4"`), and `null` for the empty ones.
+ *
+ * Of a number with `bands` or `unknown`: a band's `id` (or its tone, see `Band`), `"__value__"` for
+ * a number in no band, and `"unknown:"` with its word for one nobody knows (`"unknown:k. A."`).
+ * `null` finds every empty one, whether it has such a word or not. A page that filters on its server
+ * reads these as well; `matchesDatabaseFilters` answers them for a record.
  */
 export type DatabaseFilter = {
   property: string;
@@ -604,11 +617,13 @@ export type DatabaseViewConfig = {
   icon?: ReactNode;
   /**
    * The property its groups (a board's columns) are made of: a status, select, multi-select,
-   * person or rating. A board needs one; a list or a table without it is one run of rows.
+   * person or rating, or a number with `bands` or `unknown`. A board needs one; a list or a table
+   * without it is one run of rows.
    */
   groupBy?: string | null;
   /**
-   * The properties a row or a card shows, in order. All but `groupBy` when not given. An id that
+   * The properties a row or a card shows, in order. All but `groupBy` when not given (a number
+   * stays, since its group says only the band). An id that
    * names none of the page's properties draws nothing and keeps its place through every change,
    * so a property that is left out for a while (its source did not answer) comes back where it
    * stood.
@@ -652,7 +667,8 @@ export function databaseViewOf(
 
 /**
  * A group of a grouped view: a property and one of its values, `null` for the empty ones. A
- * rating's is its whole stars as text, `"4"`.
+ * rating's is its whole stars as text, `"4"`, and a number's what a filter asks for
+ * (`DatabaseFilter`), but with only those under `null` that have no word of their own.
  */
 export type DatabaseGroup = { property: string; value: string | null };
 

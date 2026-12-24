@@ -799,6 +799,12 @@ const german = {
      * search finds a rating by these words.
      */
     stars: (count: number) => (count === 1 ? "1 Stern" : `${count} Sterne`),
+    /**
+     * The numbers in no band, in the filter and as a group's name, beside the bands' own words. The
+     * second where the property has no bands, only words for the numbers nobody knows.
+     */
+    noBand: "Andere Werte",
+    known: "Mit Wert",
     add: (property: string) => `${property} hinzufügen`,
     open: "Öffnen",
     /** Said before the title of a record that has not been seen yet. */
@@ -1172,10 +1178,14 @@ const german = {
     default: "Standard:",
   },
   bands: {
-    /** What a band's tone means where the page gave it no word, for assistive tech. */
+    /**
+     * What a band's tone means where the page gave it no word: for assistive tech, and in the
+     * filter and the groups of a `DatabaseView`.
+     */
     success: "Gut",
     warning: "Mittel",
     danger: "Schlecht",
+    neutral: "Neutral",
   },
   rating: {
     /** What a row of stars says to assistive tech; `value` is written in the page's language. */
@@ -1958,6 +1968,8 @@ export const en: Messages = {
     untitled: "Untitled",
     noValue: "Not set",
     stars: (count) => (count === 1 ? "1 star" : `${count} stars`),
+    noBand: "Other values",
+    known: "With a value",
     add: (property) => `Add ${String(property).toLowerCase()}`,
     open: "Open",
     unread: "Unread",
@@ -2244,6 +2256,7 @@ export const en: Messages = {
     success: "Good",
     warning: "Fair",
     danger: "Poor",
+    neutral: "Neutral",
   },
   rating: {
     given: (value, max) => `${value} out of ${max} ${max === 1 ? "star" : "stars"}`,

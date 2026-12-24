@@ -32,6 +32,17 @@ import type {
 /** The key of the group of records whose property is empty („Ohne Status“). */
 export const NO_VALUE = "__none__";
 
+/** The key of the numbers that are there and in no band, in a filter and as a group. */
+export const NO_BAND = "__value__";
+
+/** What the key of a number nobody knows begins with, before its word: `"unknown:k. A."`. */
+const UNKNOWN = "unknown:";
+
+/** The word of a number nobody knows that a key stands for, `undefined` for any other key. */
+export function unknownWordOf(key: string): string | undefined {
+  return key.startsWith(UNKNOWN) ? key.slice(UNKNOWN.length) : undefined;
+}
+
 /** A group's key: the value it stands for, or `NO_VALUE`. */
 export function groupKey(value: string | null): string {
   return value ?? NO_VALUE;
@@ -73,10 +84,21 @@ export function starsOf(property: DatabaseRatingProperty): number {
 }
 
 /**
- * The keys of the groups a value stands in, and what a filter asks for: the ids it holds, or a
- * rating's whole stars as text (`"4"` for 4.6, the row of stars that looks like its own).
+ * The keys of the groups a record stands in, and what a filter asks for: the ids its value holds,
+ * a rating's whole stars as text (`"4"` for 4.6, the row of stars that looks like its own), or a
+ * number's band. A number in no band has a key of its own (`NO_BAND`), as it is not empty, and one
+ * nobody knows the key of its word (`unknown`).
  */
-export function heldKeys(property: DatabaseProperty, value: DatabaseValue | undefined): string[] {
+export function heldKeys(property: DatabaseProperty, item: DatabaseItem): string[] {
+  const value = item.values[property.id];
+  if (property.type === "number") {
+    if (!canGroupBy(property)) return [];
+    if (!isEmpty(value)) {
+      return [bandShown(property, value, ownBand(property, item))?.key ?? NO_BAND];
+    }
+    const unknown = unknownOf(property, item);
+    return unknown ? [UNKNOWN + unknown.word] : [];
+  }
   if (property.type !== "rating") return valuesOf(value);
   if (typeof value !== "number" || isEmpty(value)) return [];
   return [String(starsGiven(value, property.max).whole)];
@@ -184,15 +206,35 @@ export function holdsSeveral(property: DatabaseProperty): boolean {
   return property.type === "multiSelect" || (property.type === "person" && !!property.multiple);
 }
 
-/** Whether a view can be grouped by a property: its values are options, people or stars. */
+/**
+ * Whether a view can be grouped by a property: its values are options, people or stars, or numbers
+ * with bands or with words for those nobody knows.
+ */
 export function canGroupBy(property: DatabaseProperty | undefined): boolean {
   return (
     property?.type === "status" ||
     property?.type === "select" ||
     property?.type === "multiSelect" ||
     property?.type === "person" ||
-    property?.type === "rating"
+    property?.type === "rating" ||
+    (property?.type === "number" && (bandsOf(property).length > 0 || Boolean(property.unknown)))
   );
+}
+
+/**
+ * The property a view is grouped by where nobody chose one: the first whose values a record can be
+ * moved between, and a number's bands only where there is no other.
+ */
+function firstToGroupBy(properties: readonly DatabaseProperty[]): DatabaseProperty | undefined {
+  return (
+    properties.find((property) => property.type !== "number" && canGroupBy(property)) ??
+    properties.find(canGroupBy)
+  );
+}
+
+/** Whether a group says all of its records' value: not of a number, of which it says the band. */
+function saidByGroup(property: DatabaseProperty | undefined): boolean {
+  return property?.type !== "number";
 }
 
 /**
@@ -204,7 +246,10 @@ export function propertyNotes(property: DatabaseProperty): string[] {
   return [...new Set([property.hint, context])].filter((note): note is string => Boolean(note));
 }
 
-/** The properties a view shows on its rows or cards, in order. */
+/**
+ * The properties a view shows on its rows or cards, in order: all but what its groups say already,
+ * where the view does not name them.
+ */
 export function shownProperties(
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "shown" | "groupBy">,
@@ -215,7 +260,7 @@ export function shownProperties(
       return property ? [property] : [];
     });
   }
-  return properties.filter((property) => property.id !== view.groupBy);
+  return properties.filter((property) => property.id !== view.groupBy || !saidByGroup(property));
 }
 
 /**
@@ -313,18 +358,21 @@ export function layoutPatch(
   }
   if (type !== "board") return { type };
   const kept = view.groupBy;
-  if (canGroupBy(propertyById(properties, kept))) {
-    return view.shown?.includes(kept ?? "")
+  const grouping = propertyById(properties, kept);
+  if (canGroupBy(grouping)) {
+    return view.shown?.includes(kept ?? "") && saidByGroup(grouping)
       ? { type, shown: view.shown.filter((id) => id !== kept) }
       : { type };
   }
-  const first = properties.find(canGroupBy);
+  const first = firstToGroupBy(properties);
   if (!first) return null;
   return {
     type,
     groupBy: first.id,
     hiddenGroups: [],
-    ...(view.shown ? { shown: view.shown.filter((id) => id !== first.id) } : {}),
+    ...(view.shown && saidByGroup(first)
+      ? { shown: view.shown.filter((id) => id !== first.id) }
+      : {}),
   };
 }
 
@@ -472,7 +520,7 @@ function withoutStars(
   let typing = true;
   for (const property of properties) {
     if (property.type !== "rating") continue;
-    for (const count of heldKeys(property, item.values[property.id])) {
+    for (const count of heldKeys(property, item)) {
       const said = termsOf(stars(Number(count)));
       const at = left.findIndex((_, start) =>
         said.every((word, index) => {
@@ -513,7 +561,8 @@ export function matchesQuery(
 /**
  * Whether a record passes a view's filters (`view.filters`), as the view itself asks before it
  * draws one: its value of each filter's property is among the filter's `values`, where `null`
- * stands for none, and `"4"` for a rating of four whole stars (4.6 as well). A property with
+ * stands for none, `"4"` for a rating of four whole stars (4.6 as well), and the key of a band for
+ * a number in it (`DatabaseFilter`). A property with
  * several values passes with any of them; a filter without values, or on a property that is gone,
  * lets every record pass. What is searched for is not asked. For a page that counts beside the
  * view what the filters leave.
@@ -529,8 +578,8 @@ export function matchesFilters(
     if (!property) return true;
     const value = item.values[property.id];
     if (property.type === "checkbox") return filter.values.includes(value === true);
-    if (isEmpty(value)) return filter.values.includes(null);
-    const held = heldKeys(property, value);
+    if (isEmpty(value) && filter.values.includes(null)) return true;
+    const held = heldKeys(property, item);
     return filter.values.some((wanted) => typeof wanted === "string" && held.includes(wanted));
   });
 }
@@ -735,6 +784,10 @@ export type DatabaseSection = {
   person?: DatabasePerson;
   /** Of a rating: how many whole stars its records have, and of how many. */
   stars?: { count: number; max: number };
+  /** Of a number: the band its records are in, by its key. */
+  band?: KeyedBand;
+  /** Of a number: what its records have in place of one („k. A.“). */
+  unknown?: string;
   items: DatabaseItem[];
 };
 
@@ -760,11 +813,14 @@ export function groupsInOrder(sections: readonly DatabaseSection[]): string[] {
 /**
  * The groups a property makes, in order: the empty one first, then each option or person. A
  * rating's go by its stars (`starsOrder`, which reads the view's `sort`), and there the empty one
- * stands last either way, as what has no value does in a sort.
+ * stands last either way, as what has no value does in a sort. So it does after a number's bands,
+ * which go in the order the property has them; before it stand the numbers in no band and the
+ * `unknown` words, which only the records can tell.
  */
 export function groupsOf(
   property: DatabaseProperty,
   sort?: DatabaseSort | null,
+  unknown: readonly string[] = [],
 ): Omit<DatabaseSection, "items">[] {
   const none = { key: NO_VALUE, group: { property: property.id, value: null } };
   if ("options" in property) {
@@ -803,14 +859,52 @@ export function groupsOf(
       none,
     ];
   }
+  if (property.type === "number") {
+    const group = (key: string) => ({ key, group: { property: property.id, value: key } });
+    // Two ranges of one band: its first says where it stands and what it is called.
+    const bands = bandsOf(property).filter(
+      ({ key }, index, all) => all.findIndex((other) => other.key === key) === index,
+    );
+    return [
+      ...bands.map((band) => ({ ...group(band.key), band })),
+      group(NO_BAND),
+      ...unknown.map((word) => ({ ...group(UNKNOWN + word), unknown: word })),
+      none,
+    ];
+  }
   return [];
+}
+
+/**
+ * The words that stand for a number nobody knows in some of the records, and those that `asked`
+ * for keys name (a filter's, the hidden groups'), each once and in the order of the alphabet, so
+ * that they keep their places whatever the records' order is.
+ */
+export function unknownWords(
+  property: DatabaseProperty,
+  items: readonly DatabaseItem[],
+  asked: readonly unknown[] = [],
+): string[] {
+  if (property.type !== "number") return [];
+  const words = new Set<string>();
+  for (const key of asked) {
+    const word = typeof key === "string" ? unknownWordOf(key) : undefined;
+    if (word !== undefined) words.add(word);
+  }
+  if (property.unknown) {
+    for (const item of items) {
+      const said = unknownOf(property, item);
+      if (said) words.add(said.word);
+    }
+  }
+  return [...words].toSorted(collator("de").compare);
 }
 
 /**
  * The groups of a view, each with its records in the view's order. A record that holds several
  * values stands in each of their groups. The group of empty records shows only while it holds
  * any, or with `keepNoValue`, and a rating's group of no whole star only while it holds any: no
- * star is no choice. `keepEmpty` keeps the other empty groups (a board's columns), else they are
+ * star is no choice; so do a number's of no band and of a word. `keepEmpty` keeps the other empty groups (a board's columns), else they are
  * left out (a list). Hidden groups are left out and given apart, for the menu that shows them again.
  */
 export function sectionsOf(
@@ -823,20 +917,22 @@ export function sectionsOf(
   if (!property || !canGroupBy(property)) {
     return { sections: [{ key: "all", group: null, items: [...visible] }], hidden: [] };
   }
-  const all = groupsOf(property, view.sort).map((section) => ({
+  const words = unknownWords(property, visible, view.hiddenGroups ?? []);
+  const all = groupsOf(property, view.sort, words).map((section) => ({
     ...section,
     items: [] as DatabaseItem[],
   }));
   const byKey = new Map(all.map((section) => [section.key, section]));
   for (const item of visible) {
-    const held = heldKeys(property, item.values[property.id]);
+    const held = heldKeys(property, item);
     const keys = held.length === 0 ? [NO_VALUE] : held.map(groupKey);
     for (const key of new Set(keys)) byKey.get(key)?.items.push(item);
   }
   const hiddenKeys = new Set(view.hiddenGroups ?? []);
-  const shown = all.filter(({ key, stars, items }) => {
+  const shown = all.filter(({ key, stars, unknown, items }) => {
     if (items.length > 0) return true;
-    return key === NO_VALUE ? keepNoValue : keepEmpty && stars?.count !== 0;
+    if (key === NO_VALUE) return keepNoValue;
+    return keepEmpty && stars?.count !== 0 && key !== NO_BAND && unknown === undefined;
   });
   return {
     sections: shown.filter((section) => !hiddenKeys.has(section.key)),
@@ -848,7 +944,8 @@ export function sectionsOf(
  * A record with a group's value written into it. One value is replaced; of several, the one it
  * came `from` (if any) gives way to the new one, and the empty group (`null`) takes `from` away,
  * or all of them where it came from no group. A rating becomes the group's number of stars, and
- * one that stands in the group already (4.6 in that of four) stays as it is.
+ * one that stands in the group already (4.6 in that of four) stays as it is. A number stays as it is
+ * in every group: a band is no number.
  */
 export function withGroupValue(
   item: DatabaseItem,
@@ -856,6 +953,7 @@ export function withGroupValue(
   from: string | null | undefined,
   to: string | null,
 ): DatabaseItem {
+  if (property.type === "number") return item;
   let value: DatabaseValue;
   if (holdsSeveral(property)) {
     const held = valuesOf(item.values[property.id]);
@@ -870,7 +968,7 @@ export function withGroupValue(
     }
   } else if (property.type === "rating" && to !== null) {
     const now = item.values[property.id] ?? null;
-    value = heldKeys(property, now).includes(to) ? now : Number(to);
+    value = heldKeys(property, item).includes(to) ? now : Number(to);
   } else {
     value = to;
   }
@@ -1070,7 +1168,7 @@ export function reflects(
       const property = change.group ? propertyById(properties, change.group.property) : undefined;
       const inGroup = (item: DatabaseItem) => {
         if (!property || !change.group) return true;
-        const held = heldKeys(property, item.values[property.id]);
+        const held = heldKeys(property, item);
         return change.group.value === null ? held.length === 0 : held.includes(change.group.value);
       };
       if (!change.ids.every((id) => inGroup(byId.get(id)!))) return false;

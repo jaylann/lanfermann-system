@@ -387,7 +387,7 @@ function RecordRows({
   } = state;
   const pins = scrolls && (pinTitle ?? renderNote !== null);
   const words = useRecordWords();
-  const { tag } = useLocale();
+  const { tag, messages } = useLocale();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const grouped = sections.some((section) => section.group !== null);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
@@ -540,7 +540,7 @@ function RecordRows({
         ? words.movedHere(title, place.index + 1, others.length + moving.length)
         : words.moved(
             title,
-            sectionName(to, words),
+            sectionName(to, groupProperty, messages),
             place.index + 1,
             others.length + moving.length,
           ),
@@ -741,10 +741,10 @@ function ListGroup({
   pins,
   defaultOpenHeader,
 }: ListGroupProps) {
-  const { draft, startNew, newLabel, can } = useDatabaseView("DatabaseViewList");
+  const { draft, startNew, newLabel, can, groupProperty } = useDatabaseView("DatabaseViewList");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const name = sectionName(section, words);
+  const name = sectionName(section, groupProperty, messages);
   const ids = section.items.map((item) => item.id);
   const drafting = draft?.section === section.key ? draft : null;
   const more = section.items.length - limit;

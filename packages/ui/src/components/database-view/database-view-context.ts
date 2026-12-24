@@ -264,9 +264,12 @@ export function ordersByHand(view: DatabaseViewConfig, can: Required<DatabaseVie
   return !view.sort && can.reorder;
 }
 
-/** Whether records may move between the groups of a view: not where its property is read only. */
+/**
+ * Whether records may move between the groups of a view: not where its property is read only, and
+ * not between a number's bands, since a band says no number to write.
+ */
 export function movesBetweenGroups(groupProperty: DatabaseProperty | undefined): boolean {
-  return groupProperty !== undefined && !groupProperty.readOnly;
+  return groupProperty !== undefined && !groupProperty.readOnly && groupProperty.type !== "number";
 }
 
 export const DatabaseViewContext = createContext<DatabaseViewState | null>(null);

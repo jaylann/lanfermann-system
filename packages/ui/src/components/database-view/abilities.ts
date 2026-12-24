@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import { type DatabaseSection, NO_VALUE, sectionsOf } from "./model";
+import { canGroupBy, type DatabaseSection, NO_VALUE, sectionsOf } from "./model";
 import type {
   DatabaseGroup,
   DatabaseItem,
@@ -58,6 +58,25 @@ export function firstToCreate(
 ): DatabaseSection | undefined {
   const taking = sections.filter((section) => mayCreate(can, section.group));
   return taking.find(preferred) ?? taking[0];
+}
+
+/**
+ * The abilities in a view grouped by `groupProperty`. In a number's band no record is made, nor
+ * under a word for one nobody knows: neither says a number to begin with. It begins in the group
+ * without one.
+ */
+export function abilitiesIn(
+  can: DatabaseAbilities,
+  groupProperty: DatabaseProperty | undefined,
+): DatabaseAbilities {
+  if (can.create === false || groupProperty?.type !== "number" || !canGroupBy(groupProperty)) {
+    return can;
+  }
+  return {
+    ...can,
+    create: (group) =>
+      !(group?.property === groupProperty.id && group.value !== null) && mayCreate(can, group),
+  };
 }
 
 /**
