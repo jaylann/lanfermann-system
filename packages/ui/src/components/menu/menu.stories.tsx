@@ -607,6 +607,137 @@ export const Shortcuts: Story = {
   ),
 };
 
+const reloaded = fn();
+
+/** Rows that act, each with a fact at its end, alone and beside everything a row can be. */
+function DetailedRows() {
+  return (
+    <ShortcutProvider platform="apple">
+      <Menu defaultOpen modal={false}>
+        <MenuTrigger
+          render={
+            <Button>
+              Kundenliste
+              <ChevronDownGlyph className="text-fg-muted" />
+            </Button>
+          }
+        />
+        <MenuContent className="w-80">
+          <MenuItem icon={Clock01Icon} detail="Stand 14:20" onClick={reloaded}>
+            Neu laden
+          </MenuItem>
+          <MenuItem icon={Download01Icon} detail="2,4 MB" shortcut="mod+s">
+            Herunterladen
+          </MenuItem>
+          <MenuItem icon={Copy01Icon} shortcut="mod+c">
+            Adresse kopieren
+          </MenuItem>
+          <MenuItem icon={Csv01Icon} detail="148 Zeilen">
+            Mit allen Ansprechpartnern und Notizen als Tabelle ausgeben
+          </MenuItem>
+          <MenuItem icon={Upload04Icon} detail="kein Platz" shortcut="mod+u" disabled>
+            Hochladen
+          </MenuItem>
+          <MenuSeparator />
+          <MenuLinkItem href="#kunden" icon={UserIcon} detail="148" current>
+            Alle Kunden
+          </MenuLinkItem>
+          <MenuLinkItem href="#termine" icon={Calendar03Icon} detail="12">
+            Termine
+          </MenuLinkItem>
+          <MenuRow>
+            <MenuLinkItem href="#mitteilungen" detail="vor 2 Tagen">
+              Rechnung bezahlt
+            </MenuLinkItem>
+            <MenuRowKey icon={MailOpen01Icon} label="Als gelesen markieren" closeOnClick={false} />
+          </MenuRow>
+          <MenuSeparator />
+          <MenuItem remove detail="3 Kunden" shortcut="mod+backspace">
+            Löschen
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+    </ShortcutProvider>
+  );
+}
+
+/**
+ * A fact at the end of a row that acts (`detail`), drawn as a checkbox row's and a submenu's: before
+ * the keys where the row shows some, grey with a disabled row, and beside words that wrap.
+ */
+export const Details: Story = {
+  parameters: {
+    visual: {
+      viewport: { width: 420, height: 440 },
+      clip: "viewport",
+      target: '[data-slot="menu-item"]',
+    },
+  },
+  render: () => <DetailedRows />,
+};
+
+/** As a test: where the detail stands, what gives way to it, and that it is read with the words. */
+export const DetailsKeyboard: Story = {
+  beforeEach: () => {
+    reloaded.mockClear();
+  },
+  render: () => <DetailedRows />,
+  play: async ({ canvas, userEvent, step }) => {
+    const menu = await screen.findByRole("menu");
+    // The sheet grows as it opens: measured once it has its size.
+    await waitFor(() => expect(menu).not.toHaveAttribute("data-starting-style"));
+    await waitFor(() => expect(menu.getAnimations()).toHaveLength(0));
+    const row = (name: RegExp) => within(menu).getByRole("menuitem", { name });
+    const detailOf = (item: HTMLElement) =>
+      item.querySelector<HTMLElement>('[data-slot="menu-item-detail"]')!;
+    const right = (element: Element) => element.getBoundingClientRect().right;
+
+    await step("it is read after the row's words", async () => {
+      await expect(row(/^Neu laden Stand 14:20$/)).toBeInTheDocument();
+      await expect(row(/^Alle Kunden 148$/)).toHaveAttribute("aria-current", "page");
+    });
+    await step("alone it ends the row, with keys it stands before them", async () => {
+      const alone = row(/^Neu laden/);
+      const end = right(alone) - parseFloat(getComputedStyle(alone).paddingRight);
+      await expect(right(detailOf(alone))).toBeCloseTo(end, 0);
+      const both = row(/^Herunterladen/);
+      const keys = detailOf(both).nextElementSibling!;
+      await expect(right(keys)).toBeCloseTo(end, 0);
+      // Next to the keys, with no share of the free room between them.
+      const gap = parseFloat(getComputedStyle(both).columnGap);
+      await expect(keys.getBoundingClientRect().left - right(detailOf(both))).toBeCloseTo(gap, 0);
+    });
+    await step("long words wrap beside it", async () => {
+      const long = row(/^Mit allen Ansprechpartnern/);
+      await expect(long.offsetHeight).toBeGreaterThan(row(/^Neu laden/).offsetHeight);
+      await expect(detailOf(long).offsetHeight).toBe(detailOf(row(/^Neu laden/)).offsetHeight);
+      await expect(long.scrollWidth).toBeLessThanOrEqual(long.clientWidth);
+    });
+    await step("the row is still found by its words, and acts", async () => {
+      menu.focus();
+      await userEvent.keyboard("ne");
+      await waitFor(() => expect(row(/^Neu laden/)).toHaveAttribute("data-highlighted"));
+      await userEvent.keyboard("{Enter}");
+      await expect(reloaded).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    });
+    // Left open on that row, so its contrast is checked in its highlight too.
+    await step("in a danger row it does not take the danger colour", async () => {
+      canvas.getByRole("button", { name: "Kundenliste" }).focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() =>
+        expect(screen.getByRole("menuitem", { name: /^Neu laden/ })).toHaveFocus(),
+      );
+      await userEvent.keyboard("{End}");
+      const remove = screen.getByRole("menuitem", { name: /^Löschen 3 Kunden/ });
+      await waitFor(() => expect(remove).toHaveAttribute("data-highlighted"));
+      await expect(getComputedStyle(detailOf(remove)).color).not.toBe(
+        getComputedStyle(remove).color,
+      );
+    });
+  },
+};
+
 const MESSAGES = [
   { id: "rechnung", subject: "Rechnung 2026-0412", text: "Rechnung 2026-0412 wurde bezahlt" },
   {

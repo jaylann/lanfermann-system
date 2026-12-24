@@ -3058,6 +3058,12 @@ Every component belongs to one of the four matters, and takes its treatment from
   `remove` key brings the trash symbol and takes the danger colour and wash when reached. In
   forced colours the row is the system's highlight and the reached key is ringed in its text
   colour. For one or two keys that are used often; what is rare stays a row or a submenu.
+- **Menu** rows may say a second fact at their end (`detail`): „Stand 14:20“ beside „Neu laden“.
+  A `MenuItem` and a `MenuLinkItem` draw it as the checkbox, radio and submenu rows do, muted and on
+  one line, and long words wrap beside it. A row with keys (`shortcut`) shows it before them, so on a
+  touch screen, which hides the keys, it ends the row. It stays muted in a danger row, since it is
+  a fact and not what the row does, turns grey with a disabled row and takes the body's colour on
+  the tint of the current place and on the wash of a danger row that is reached. It is read after the row's words (Claude, 2026-12-24, #736).
 - **Menu** of places: the row of the place the reader is in is `current` (`MenuLinkItem`). It
   stands on the tint, its name in medium weight and its symbol in the text colour, with nothing
   added at either end (see "Places in a menu"). It says `aria-current="page"`, or `"true"` where
