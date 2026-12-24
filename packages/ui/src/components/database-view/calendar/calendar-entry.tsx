@@ -140,6 +140,26 @@ export function EntryMark({
 }
 
 /**
+ * What a week's card leaves out by its own width, where two stand side by side in a narrow
+ * column: a time is whole or not seen. `first` where the mark and the time don't both fit: the
+ * mark goes, which the card's wash repeats, or the time under a mark that warns. `head` and
+ * `title` where the time alone doesn't: it goes as well, and the title takes its line. It stays
+ * in the markup, since the entry's name is its title alone. `long` is a time in twelve hours.
+ */
+const NARROW = {
+  short: {
+    first: "@max-[4.25rem]/entry:sr-only",
+    head: "@max-[3rem]/entry:sr-only",
+    title: "@max-[3rem]/entry:line-clamp-2 @max-[3rem]/entry:whitespace-normal",
+  },
+  long: {
+    first: "@max-[5.5rem]/entry:sr-only",
+    head: "@max-[4.25rem]/entry:sr-only",
+    title: "@max-[4.25rem]/entry:line-clamp-2 @max-[4.25rem]/entry:whitespace-normal",
+  },
+};
+
+/**
  * What an entry shows, without its keys: its mark in its option's hue, its time where it has
  * one, its title. One line in a month's cell, in the strip of days alone and in a list; in a
  * grid of hours the time stands over the title, which takes the lines the card has. The copy a
@@ -158,24 +178,47 @@ export function EntryFace({
   title: ReactNode;
 }) {
   const { tag } = useLocale();
-  const { renderEntry } = useCalendarScope();
+  const { renderEntry, markWarns } = useCalendarScope();
   const option = useMarkOption(item);
   if (renderEntry) return <>{renderEntry(item, { room, time })}</>;
   const clock = time === null ? null : clockTime(time, tag);
   if (room === "week" || room === "day") {
+    const warns = markWarns({ item });
+    const narrow =
+      room === "week" && clock !== null ? NARROW[clock.length > 5 ? "long" : "short"] : null;
     return (
-      <span className="flex min-h-0 min-w-0 flex-1 flex-col px-2 py-1">
-        <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-(--entry-quiet) tabular-nums">
-          <EntryMark item={item} option={option} />
-          <span className="truncate">{clock}</span>
-        </span>
+      <span className="@container/entry relative flex min-w-0 flex-1">
         <span
           className={cn(
-            "min-w-0 text-sm leading-5 font-medium break-words",
-            room === "day" ? "line-clamp-2" : "truncate",
+            "flex min-h-0 min-w-0 flex-1 flex-col px-2 py-1",
+            narrow && "@max-[6rem]/entry:px-1.5",
           )}
         >
-          {title}
+          <span
+            className={cn(
+              "flex h-4 min-w-0 items-center gap-1.5 text-xs leading-4 text-(--entry-quiet) tabular-nums",
+              !warns && narrow?.head,
+            )}
+          >
+            <span className={cn("flex shrink-0", !warns && narrow?.first)}>
+              <EntryMark item={item} option={option} />
+            </span>
+            <span
+              data-slot="database-view-calendar-time"
+              className={cn("truncate", warns && narrow?.first)}
+            >
+              {clock}
+            </span>
+          </span>
+          <span
+            className={cn(
+              "min-w-0 text-sm leading-5 font-medium break-words",
+              room === "day" ? "line-clamp-2" : "truncate",
+              !warns && narrow?.title,
+            )}
+          >
+            {title}
+          </span>
         </span>
       </span>
     );

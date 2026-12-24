@@ -3365,11 +3365,20 @@ Every component belongs to one of the four matters, and takes its treatment from
   lane at the far right (an entry would change sides as it is opened, and „+n“ would lose its
   place), and over the others as the draft lies (what stands at the same time, and „+n“, would be
   covered) (picked overnight 2026-12-24, Justin to confirm; #617).
+  In a week whose days are narrow, two cards side by side never cut a time: the mark goes first,
+  which the wash repeats, then the time as a whole, and the title takes both lines. A mark that
+  warns stays and the time goes in its place. It goes by the card's own width, so by the box the
+  calendar stands in: in German no mark under about 1070px and no time under about 790, with
+  twelve hours under about 1350 and 1070; the hours at the edge say it roughly, and assistive tech
+  hears the time as ever. In forced colours such a card shows no kind, as its wash is gone too.
+  Not taken: the time first (it was dropped where it still fits, for a mark that says what the
+  wash does), and cards that overlap as lines over the whole column (a 10:00 stood at 10:22, and in
+  a calendar the place is the time) (picked overnight 2026-12-24, Justin to confirm; #653).
   A page says whose mark warns (`calendarMarkWarns`, a yes or no per record), since the option does
-  not tell a slot that nobody confirmed from the others held. It is for a phone's month alone,
-  which keeps that mark in sight on a full day, in its place by its time, as it does a red one and
-  a kept one. The order: a kept one, one that warns, a red one, one of another option. Only one
-  of the two marks is held for a warning, or a second would hide what fell through on a day that
+  not tell a slot that nobody confirmed from the others held. Beside a week's narrow cards (above)
+  it is for a phone's month, which keeps that mark in sight on a full day, in its place by its
+  time, as it does a red one and a kept one. The order: a kept one, one that warns, a red one, one
+  of another option. Only one of the two marks is held for a warning, or a second would hide what fell through on a day that
   warns already. With „+10“ and more one mark is left, the first of that order. The price: a red
   one is counted behind „+11“ where a warning stands, and a warning where the composer is open on
   that day. A yes or no and not a weight: a weight would need a place for red and for a kept one on
