@@ -1,5 +1,7 @@
 import { fireEvent, fn } from "storybook/test";
 
+import { PLACES } from "./world";
+
 /** What the stories of the `WorldMap` that are tests find in it, and the hands they have on it. */
 
 /** A part of the map by its slot. */
@@ -32,6 +34,16 @@ export function pointOn(root: ParentNode, code: string) {
     }
   }
   throw new Error(`${code} is nowhere on top.`);
+}
+
+/** Where the middle of a country lies on the screen, whatever is drawn over it. */
+export function middleOf(root: ParentNode, code: string) {
+  const at = PLACES.get(code)?.at;
+  const drawing = root.querySelector<SVGGElement>('[data-slot="world-map-countries"]');
+  const screen = drawing?.getScreenCTM();
+  if (!at || !screen) throw new Error(`The map has no place for ${code}.`);
+  const { x, y } = new DOMPoint(...at).matrixTransform(screen);
+  return { clientX: x, clientY: y };
 }
 
 /** The mouse to a point, as a browser reports it: to what lies there. */

@@ -1,7 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useRef } from "react";
-import { hydrateRoot, type Root } from "react-dom/client";
-import { renderToString } from "react-dom/server";
 import { expect, fireEvent, fn, spyOn, waitFor } from "storybook/test";
 
 import { LocaleProvider } from "@/locale/locale";
@@ -25,6 +22,7 @@ import {
   tap,
   tapOn,
 } from "./story-hands";
+import { FromTheServer } from "./story-server";
 import { WorldMap } from "./world-map";
 import { WorldMapSkeleton } from "./world-map-skeleton";
 
@@ -492,7 +490,7 @@ export const NarrowLine: Story = {
 };
 
 /** From the narrowest phone to a wide card, on both sides of every width where the head breaks. */
-const WIDTHS = [240, 264, 278, 280, 310, 360, 440, 514, 600, 671, 673, 816, 900];
+const WIDTHS = [240, 264, 278, 280, 310, 360, 440, 511, 512, 514, 600, 671, 673, 816, 900];
 
 /**
  * The skeleton, the map and a map without amounts are equally tall at every width, so nothing below
@@ -643,39 +641,20 @@ function writeFalklandsAs(name: string): () => void {
   };
 }
 
-/** A map as a server's page brings it: markup first, which React then takes over. */
-function FromTheServer() {
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = host.current;
-    if (!element) return;
-    const map = <Visitors data={islands} />;
-    const leaveServer = writeFalklandsAs("Falklandinseln");
-    element.innerHTML = renderToString(map);
-    leaveServer();
-    let root: Root | undefined;
-    let leaveBrowser: (() => void) | undefined;
-    const waking = setTimeout(() => {
-      leaveBrowser = writeFalklandsAs("Falklandinseln (Malwinen)");
-      root = hydrateRoot(element, map, { onRecoverableError: failed });
-      element.dataset.awake = "";
-    }, 0);
-    return () => {
-      clearTimeout(waking);
-      leaveBrowser?.();
-      // Not while React is still rendering the story that goes.
-      queueMicrotask(() => root?.unmount());
-    };
-  }, []);
-  return <div ref={host} />;
-}
-
 /**
  * A server and a browser with different lists of names („Falklandinseln“, „Falklandinseln
  * (Malwinen)“) draw one page: React takes the server's over as it is, and the map works.
  */
 export const Hydrated: Story = {
-  render: () => <FromTheServer />,
+  render: () => (
+    <FromTheServer
+      onServer={() => writeFalklandsAs("Falklandinseln")}
+      onBrowser={() => writeFalklandsAs("Falklandinseln (Malwinen)")}
+      onError={failed}
+    >
+      <Visitors data={islands} />
+    </FromTheServer>
+  ),
   play: async ({ canvasElement, userEvent, step }) => {
     failed.mockClear();
     await waitFor(() => expect(canvasElement.querySelector("[data-awake]")).not.toBeNull());

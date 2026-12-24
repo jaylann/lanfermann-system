@@ -79,8 +79,8 @@ export function roomOf(code: string, valueOf: (code: string) => number): number 
 
 // --- the amounts --------------------------------------------------------------------------------
 
-/** The least a figure by country says of one: its code and how much. */
-type Amount = { code: string; value: number | null };
+/** The least a figure by country says of one: its code, and how much or a text in its place. */
+type Amount = { code: string; value: number | null; text?: string };
 
 /** A code as the map reads it: „de“ and „ DE“ are Germany as „DE“ is. */
 export const codeOf = (code: string): string => code.trim().toUpperCase();
@@ -97,9 +97,24 @@ export type Tally<Row> = {
   rows: ReadonlyMap<string, { row: Row; value: number; several?: true }>;
   /** The countries on the map with an amount, the one with the most first. */
   ranked: readonly string[];
-  /** The codes with an amount that the map has no place for, the one with the most first. */
+  /**
+   * The countries on the map that have a text and no amount, by code. One given twice is none: what
+   * a row says of its own part is not true of the whole.
+   */
+  worded: readonly string[];
+  /**
+   * The codes the map has no place for: those with an amount, the one with the most first, then
+   * those with a text alone.
+   */
   elsewhere: readonly string[];
 };
+
+/**
+ * Whether a country says something in words alone: a text and no value, as an amount in a currency
+ * nobody has a rate for. Nought is a value: nothing, however it is worded.
+ */
+export const isWorded = ({ row, several }: { row: Amount; several?: true }): boolean =>
+  !several && Boolean(row.text) && (row.value == null || !Number.isFinite(row.value));
 
 export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
   const rows = new Map<string, { row: Row; value: number; several?: true }>();
@@ -115,10 +130,15 @@ export function tallyOf<Row extends Amount>(data: readonly Row[]): Tally<Row> {
     .filter(([, { value }]) => value !== 0)
     .sort(([a, one], [b, other]) => other.value - one.value || (a < b ? -1 : 1))
     .map(([code]) => code);
+  const worded = [...rows]
+    .filter(([, found]) => isWorded(found))
+    .map(([code]) => code)
+    .sort();
   return {
     rows,
     ranked: counted.filter((code) => PLACES.has(code)),
-    elsewhere: counted.filter((code) => !PLACES.has(code)),
+    worded: worded.filter((code) => PLACES.has(code)),
+    elsewhere: [...counted, ...worded].filter((code) => !PLACES.has(code)),
   };
 }
 
@@ -221,8 +241,43 @@ export const zoomOf = (frame: Box): number => WIDTH / (frame[2] - frame[0]);
 export function transformOf(frame: Box): string {
   const [left, top] = frame;
   const zoom = zoomOf(frame);
-  const round = (value: number) => Math.round(value * 1000) / 1000;
   return `translate(${round(-left * zoom)}px, ${round(-top * zoom)}px) scale(${round(zoom)})`;
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** How the map stands, for CSS: how close, which sides are cut (1) or end (0), and where it lies. */
+export type View = {
+  zoom: number | string;
+  cut: Readonly<Record<"left" | "top" | "right" | "bottom", number | string>>;
+  transform: string;
+};
+
+/**
+ * The view of a frame; the whole world for `null`. `byWidth` is one that shows the frame or the
+ * whole world by the map's own width: every number then follows `--map-whole` (`whole-from.ts`), so
+ * the page a server sends stands right at any width, before a script has run.
+ */
+export function viewOf(frame: Box | null, byWidth = false): View {
+  const box = frame ?? ([0, 0, WIDTH, HEIGHT] as const);
+  const [left, top, right, bottom] = box;
+  const of = (framed: number, world: number) =>
+    byWidth ? `calc(${world} + ${round(framed - world)} * (1 - var(--map-whole)))` : framed;
+  const zoom = zoomOf(box);
+  const away = (value: number) => `calc(${round(value)}px * (1 - var(--map-whole)))`;
+  return {
+    zoom: of(zoom, 1),
+    cut: {
+      left: of(left > 0 ? 1 : 0, 0),
+      top: of(top > 0 ? 1 : 0, 0),
+      right: of(right < WIDTH ? 1 : 0, 0),
+      bottom: of(bottom < HEIGHT ? 1 : 0, 0),
+    },
+    // Both forms are a way and then a scale, so a press moves straight from one to the other.
+    transform: byWidth
+      ? `translate(${away(-left * zoom)}, ${away(-top * zoom)}) scale(${of(zoom, 1)})`
+      : transformOf(box),
+  };
 }
 
 // --- the pointer --------------------------------------------------------------------------------
@@ -252,14 +307,61 @@ export function countryAt(
   return nearest;
 }
 
+/** The widest a mark is with the gap around it, in px (`--map-mark`, `world-map.css`). */
+const MARK = 10.4;
+
+/**
+ * Whether a country is drawn no larger than a mark, `scale` px to a unit. One that lies on it may
+ * then cover all of it, so where both are they share the place (`countryAt`): Liechtenstein's lies
+ * on Switzerland, and on a map of the whole world nothing else was left of Switzerland to point at.
+ */
+export const underAMark = ({ box }: Place, scale: number): boolean => sizeOf(box) * scale < MARK;
+
 /** How far from a small country a finger may land and still mean it, in px: a target of 44px. */
 const REACH = 22;
+/** The same where it lands on another country, one large enough to be meant itself. */
+const REACH_ON_LAND = 8;
+/** From what size a finger on a country can mean it, in px: a mark is as large on a phone. */
+const TO_HIT = 6;
+
+/** How large the part of a country is that holds a point, in units: nothing where none does. */
+function partAt({ d = "" }: Place, [x, y]: readonly [number, number]): number {
+  for (const ring of d.split("z")) {
+    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    const corners: (readonly [number, number])[] = [];
+    let [cornerX, cornerY] = [0, 0];
+    // The first corner is where it lies, each after it the way from the one before.
+    for (const [, right, down] of ring.matchAll(/(-?\d*\.?\d+) ?(-?\d*\.?\d+)/g)) {
+      cornerX += Number(right);
+      cornerY += Number(down);
+      corners.push([cornerX, cornerY]);
+      box[0] = Math.min(box[0], cornerX);
+      box[1] = Math.min(box[1], cornerY);
+      box[2] = Math.max(box[2], cornerX);
+      box[3] = Math.max(box[3], cornerY);
+    }
+    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue;
+    let holds = false;
+    let [fromX, fromY] = corners.at(-1) ?? [0, 0];
+    for (const [toX, toY] of corners) {
+      if (toY > y !== fromY > y && x < ((fromX - toX) * (y - toY)) / (fromY - toY) + toX) {
+        holds = !holds;
+      }
+      [fromX, fromY] = [toX, toY];
+    }
+    if (holds) return sizeOf(box);
+  }
+  return 0;
+}
 
 /**
  * The country a finger meant where `drawn` is drawn under it (`countryAt`). A country with an
- * amount is what it says it is. In the sea and on a country without one, it is the nearest with an
- * amount that is smaller than a finger: nobody hits Malta, and a finger beside it means it. `scale`
- * is how many px a unit is, and `counted` the countries with an amount.
+ * amount is what it says it is. In the sea it is the nearest with an amount that is smaller than a
+ * finger: nobody hits Malta, and a finger beside it means it. So it is on a country without an
+ * amount that is itself too small to hit. On one that is not (France, 26px wide on a phone), the
+ * finger means that country, unless it is right beside a small one that has a mark (Luxembourg), and
+ * no farther from its middle than a quarter of the land it is on. `scale` is how many px a unit is,
+ * and `counted` the countries that say something.
  */
 export function countryNear(
   at: readonly [x: number, y: number],
@@ -268,11 +370,16 @@ export function countryNear(
   counted: readonly string[],
 ): string | null {
   if (drawn !== null && counted.includes(drawn)) return drawn;
+  const on = drawn === null ? undefined : PLACES.get(drawn);
+  const land = on ? partAt(on, at) * scale : 0;
+  const onLand = land >= TO_HIT;
   let nearest = drawn;
-  let least = REACH;
+  let least = onLand ? Math.min(REACH_ON_LAND, land / 4) : REACH;
   for (const code of counted) {
     const place = PLACES.get(code);
-    if (!place || !(place.small || sizeOf(place.box) * scale < REACH)) continue;
+    if (!place) continue;
+    const size = sizeOf(place.box) * scale;
+    if (onLand ? !place.small || size >= REACH_ON_LAND : !place.small && size >= REACH) continue;
     if (away(place, at) * scale > least) continue;
     least = away(place, at) * scale;
     nearest = code;

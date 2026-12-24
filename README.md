@@ -319,7 +319,8 @@ import { WorldMap } from "@lanfermann/ui/world-map";
 
 - A country is named by its ISO 3166-1 alpha-2 code; Kosovo is `XK`. A code the map has no place
   for is named with its amount in a line under it.
-- It opens on the part of the world that brings most of the amount, and a key shows the rest. The
+- It opens on the part of the world that brings most of the amount, and a key shows the rest;
+  `defaultWhole` opens it on the whole world, always or from a width of its own on (`"@lg"`). The
   line above names the country with the most until another is read; `summary` puts a sentence of
   yours there.
 - A country with an `href` or a `render` (a router's link) leads there; `onCountryPress` is told of

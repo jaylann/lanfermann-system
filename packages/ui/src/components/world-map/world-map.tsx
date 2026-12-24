@@ -1,6 +1,5 @@
 "use client";
 
-import { Globe02Icon, SearchAddIcon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -14,21 +13,19 @@ import {
   useState,
 } from "react";
 
-import { Button } from "@/components/button/button";
 import { HeatLegend } from "@/components/heatmap/heat-legend";
 import { heatStepColor, type HeatTone } from "@/components/heatmap/heat-scale";
-import { Icon } from "@/components/icon/icon";
 import { linkVariants } from "@/components/link/link-variants";
 import { useMasked } from "@/components/masked/mask-context";
-import { maskUnit } from "@/components/masked/mask-unit";
 import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useAmount } from "@/internal/chart/amount";
 import { forcedBox } from "@/internal/chart/forced-colors";
-import { axisFormat, type ChartNumberFormat } from "@/internal/chart/format";
+import type { ChartNumberFormat } from "@/internal/chart/format";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
-import { CountryTable, useCountryWords } from "./country-words";
+import { type CountryNames, CountryTable, useCountryWords } from "./country-words";
+import { MapKey } from "./map-key";
 import {
   type Counted,
   MapCountries,
@@ -39,6 +36,7 @@ import {
   ReadOutline,
 } from "./map-shapes";
 import type { WorldMapCountry } from "./types";
+import { wholeFromClasses, type WorldMapWholeFrom } from "./whole-from";
 import {
   countryAt,
   countryNear,
@@ -50,9 +48,9 @@ import {
   standsIn,
   stepsOf,
   tallyOf,
-  transformOf,
+  underAMark,
+  viewOf,
   WIDTH,
-  zoomOf,
 } from "./world";
 
 /** The words a `WorldMap` says on its own (`words`). */
@@ -82,9 +80,11 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   label: string;
   /**
    * What the line above says while no country is read: „Vier von fünf kommen aus dem Inland.“ It is
-   * one line, with room for about 40 letters on a phone; what is longer is cut there, and only
-   * assistive tech hears all of it. Left out, the country with the most („Am meisten: Deutschland ·
-   * 412 Besucher“), and nothing where no amount is above zero.
+   * one line, with room for about 40 letters on a narrow phone, and for hardly more in a card where
+   * the map is just over 512px wide (293px, about 45 letters), since the scale and the key stand
+   * beside it from there on. What is longer is cut, and only assistive tech hears all of it. Left
+   * out, the country with the most („Am meisten: Deutschland · 412 Besucher“), and nothing where no
+   * amount is above zero.
    */
   summary?: string;
   /** What is counted: `{ one: "Besucher", other: "Besucher" }`. */
@@ -97,11 +97,34 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   /** The language of the names and the numbers; the `LocaleProvider`'s when left out. */
   locale?: string;
   /**
+   * The page's own names for the countries, also for the ones `data` leaves out, which a pointer
+   * reads too: a table by code (`{ BA: "Bosnien und Herzegowina" }`, which a Server Component can
+   * pass), or a function of the code. A row's own `name` comes before it; a country it has no name
+   * for keeps the everyday one of the map's language. A function outside the component, or one that
+   * stays the same, keeps the table from being written again.
+   */
+  names?: CountryNames;
+  /**
    * The hue the steps run to. `accent` (the default) runs from the trough to Indigo; `neutral`
    * runs to the text colour, for a page where Indigo is spent.
    */
   tone?: HeatTone;
-  /** The words at the two ends of the scale. */
+  /**
+   * Whether the map opens on the whole world, and not on the countries that bring most of the
+   * amount: always, or from a width of its own on (`WorldMapWholeFrom`). `"@lg"` shows the world at
+   * a glance on a wide card, and a phone, where Germany would be 7px wide, still opens close up.
+   * With a width the view follows the map's width until the key or the arrow keys change it; from
+   * then on it stays as the reader left it. It is right in the server's page, so nothing zooms on
+   * load, nor on the whole world when the amounts arrive. The key says the way back from the start.
+   * Without effect where the amounts come from far apart, as the map then shows the whole world
+   * anyway.
+   */
+  defaultWhole?: boolean | WorldMapWholeFrom;
+  /**
+   * The words at the two ends of the scale, „Weniger“ and „Mehr“ when left out. Where the map is
+   * between 32 and 42rem wide (512 to 671px) no words are shown there, also when they are the
+   * page's own: the line above needs their room. So nothing may be said by them alone.
+   */
   scaleLabels?: [less: string, more: string];
   /**
    * Whether the countries come in from west to east where the map first shows (the default, as
@@ -111,19 +134,22 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
   /**
    * Whether the amounts are hidden: glyphs stand in their place and assistive tech hears
    * „Ausgeblendet“, while the countries keep their colours. So the map still tells where, and
-   * nothing tells how much. A `summary` is the caller's sentence and stays as it is. Left out, it
+   * nothing tells how much; a country without an amount says so („Frankreich · 0 Besucher“), as it
+   * does while they are shown. A `summary` is the caller's sentence and stays as it is. Left out, it
    * follows the nearest `MaskProvider`.
    */
   masked?: boolean;
   /**
-   * Told which country with an amount was pressed: by a click, by Enter on the one the keys are
-   * on, or on a touch screen by its name in the readout, since a tap on the map only reads. The
-   * country is the caller's own object. One with an `href` or a `render` is a link instead.
+   * Told which country with an amount or a `text` was pressed: by a click, by Enter on the one the
+   * keys are on, or on a touch screen by its name in the readout, since a tap on the map only
+   * reads. The country is the caller's own object. One with an `href` or a `render` is a link
+   * instead.
    */
   onCountryPress?: (country: WorldMapCountry) => void;
   /**
-   * What stands in the place of the readout while there is no amount at all. (Where there are some,
-   * but none from a known country, the map says that: `words.nowhere`.)
+   * What stands in the place of the readout while there is no amount at all, and no `text` in the
+   * place of one. (Where there are some, but none from a known country, the map says that:
+   * `words.nowhere`.)
    */
   empty?: ReactNode;
   /**
@@ -141,6 +167,8 @@ const nameLink = cn(linkVariants({ variant: "row" }), "pointer-coarse:decoration
 
 /** As many letters as the glyphs of a hidden amount take. */
 const GLYPHS = "000000";
+/** How many letters of a name have to fit after „Am meisten“, or that goes and the name stays. */
+const LEAST_NAME = 3;
 
 /**
  * A part of the line above that shows only where the line has room for it whole, told from how
@@ -153,7 +181,7 @@ function WhereRoom({ letters, children }: { letters: number; children: ReactNode
   return (
     <span
       suppressHydrationWarning
-      className="overflow-hidden whitespace-pre"
+      className="shrink-0 overflow-hidden whitespace-pre"
       style={{ maxWidth: `calc((100cqw - ${width}em) * 999)` }}
     >
       {children}
@@ -163,8 +191,6 @@ function WhereRoom({ letters, children }: { letters: number; children: ReactNode
 
 /** A mark of a small country that a pointer can be on. */
 const MARK = '[data-slot="world-map-mark"][data-code]';
-/** The frame of the whole world, so that the zoom goes from one to the other. */
-const WORLD = [0, 0, WIDTH, HEIGHT] as const;
 
 /** How many countries without a place on the map are named before the rest is counted. */
 const MOST_OFF_MAP = 3;
@@ -176,7 +202,9 @@ export function WorldMap({
   unit,
   format,
   locale,
+  names,
   tone = "accent",
+  defaultWhole = false,
   scaleLabels,
   drawIn = true,
   masked: maskedProp,
@@ -195,6 +223,8 @@ export function WorldMap({
   const table = useRef<HTMLDivElement>(null);
   /** Whether the press under way came from a finger: a tap reads and never leads away. */
   const finger = useRef(false);
+  /** The country a mouse pressed, until its click: where marks meet, not always the one on top. */
+  const meant = useRef<string | null>(null);
   /**
    * Whether that press began on the key. Its room for a finger lies over the map, and Chromium hands
    * the click of a tap there to the country underneath.
@@ -203,38 +233,47 @@ export function WorldMap({
   const [pointed, setPointed] = useState<string | null>(null);
   const [keyed, setKeyed] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [whole, setWhole] = useState(false);
+  /** The view the key or the arrows went to; until then the map stands as `defaultWhole` says. */
+  const [chosen, setChosen] = useState<boolean>();
   /** Whether the countries have come in: what is drawn anew from then on stands there at once. */
   const [arrived, setArrived] = useState(false);
 
-  const { rows, ranked, elsewhere } = useMemo(() => tallyOf(data), [data]);
+  const { rows, ranked, worded, elsewhere } = useMemo(() => tallyOf(data), [data]);
+  /** The countries on the map that say something, in the order of the keys and the table. */
+  const listed = useMemo(() => [...ranked, ...worded], [ranked, worded]);
   const counted = useMemo(() => {
     const valueOf = (code: string) => rows.get(code)?.value ?? 0;
+    // One with a text alone comes after every amount, so it has no step.
     const steps = stepsOf(ranked.map(valueOf));
     return new Map(
-      ranked.flatMap((code, rank): [string, Counted][] => {
+      listed.flatMap((code, rank): [string, Counted][] => {
         const row = rows.get(code)?.row;
         return row ? [[code, { row, step: steps[rank] ?? 0, room: roomOf(code, valueOf) }]] : [];
       }),
     );
-  }, [ranked, rows]);
+  }, [ranked, listed, rows]);
   const frame = useMemo(
     () => frameOf(ranked, (code) => rows.get(code)?.value ?? 0),
     [ranked, rows],
   );
-  const framed = frame !== null && !whole;
+  const whole = chosen ?? defaultWhole;
+  const byWidth = frame !== null && typeof whole === "string";
+  const view = viewOf(whole === true ? null : frame, byWidth);
 
-  const codes = useMemo(() => [...ranked, ...elsewhere], [ranked, elsewhere]);
+  const codes = useMemo(() => [...listed, ...elsewhere], [listed, elsewhere]);
   const told = useCountryWords({
     rows,
     counts: counted,
+    names,
+    unit,
+    format,
     written,
     language,
     masked,
     onCountryPress,
   });
-  const pressable = ranked.some(told.opens);
-  /** The country the keys are on, while it has an amount, and the one that is read. */
+  const pressable = listed.some(told.opens);
+  /** The country the keys are on, while it says something, and the one that is read. */
   const onKeys = keyed !== null && counted.has(keyed) ? keyed : null;
   const active = pointed ?? onKeys;
 
@@ -250,15 +289,16 @@ export function WorldMap({
   };
 
   /** The amount as it is drawn: hidden, the glyphs, with the unit in a form that gives no hint. */
-  const amountDrawn = (code: string): ReactNode =>
-    masked ? (
+  const amountDrawn = (code: string): ReactNode => {
+    const hidden = told.hidden(code);
+    if (!hidden) return told.amount(code);
+    return (
       <>
-        <MaskedValue unit={maskUnit(language, axisFormat(format))} />
-        {unit && ` ${unit.other}`}
+        <MaskedValue unit={hidden.sign} />
+        {hidden.word && ` ${hidden.word}`}
       </>
-    ) : (
-      told.amount(code)
     );
+  };
   const colorOf = (code: string) => heatStepColor(counted.get(code)?.step ?? 0, tone);
 
   // --- the pointer --------------------------------------------------------------------------------
@@ -307,13 +347,26 @@ export function WorldMap({
     const marks = top?.matches(MARK)
       ? under.filter((node) => node.matches(MARK)).flatMap((node) => codeOn(node) ?? [])
       : [];
-    return { at, scale: px * a, drawn: countryAt(at, marks, codeOn(top ?? null)) };
+    const scale = px * a;
+    if (marks.length > 0) {
+      // Nor is a country they may cover whole: with an amount, it is one of those to choose from.
+      const below = under.find((node) => node.matches("path[data-code]") && !node.matches(MARK));
+      const place = PLACES.get(codeOn(below ?? null) ?? "");
+      if (place && counted.has(place.code) && underAMark(place, scale)) marks.push(place.code);
+    }
+    return { at, scale, drawn: countryAt(at, marks, codeOn(top ?? null)) };
   };
 
+  /** Whether the whole world is shown. Where the map goes by its width, only the page knows. */
+  const showsWhole = () => {
+    if (typeof whole === "boolean") return whole;
+    if (map.current === null) return false;
+    return Number(getComputedStyle(map.current).getPropertyValue("--map-whole")) === 1;
+  };
   /** From the frame to the whole world, or back. */
   const turn = () => {
     onKey.current = false;
-    setWhole(!whole);
+    setChosen(!showsWhole());
   };
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
@@ -323,17 +376,24 @@ export function WorldMap({
   const onPointerDown = (event: PointerEvent) => {
     onKey.current = false;
     finger.current = event.pointerType !== "mouse";
-    if (!finger.current) return;
     const place = placeOf(event);
-    setPointed(place && countryNear(place.at, place.drawn, place.scale, ranked));
+    meant.current = finger.current ? null : (place?.drawn ?? null);
+    if (!finger.current) return;
+    setPointed(place && countryNear(place.at, place.drawn, place.scale, listed));
     setTouched(true);
   };
-  // Before the links: a tap names the country, and its name in the readout leads on.
+  // Before the links: a tap names the country, and its name in the readout leads on. A click is on
+  // the country the line names, also where another one's mark lies over it.
   const onClickCapture = (event: MouseEvent) => {
-    if (!finger.current && !onKey.current) return;
+    const pressed = meant.current;
+    meant.current = null;
+    const top = codeOn(event.target);
+    const covered = pressed !== null && top !== null && top !== pressed;
+    if (!finger.current && !onKey.current && !covered) return;
     event.preventDefault();
     event.stopPropagation();
     if (onKey.current) turn();
+    else if (covered) open(pressed, event);
   };
   const onClick = (event: MouseEvent) => {
     const row = counted.get(codeOn(event.target) ?? "")?.row;
@@ -344,7 +404,10 @@ export function WorldMap({
   // --- the keyboard -------------------------------------------------------------------------------
 
   /** Follows a country's link as a click on it would, with the keys held: its row in the table. */
-  const open = (code: string, { ctrlKey, metaKey, shiftKey, altKey }: KeyboardEvent) => {
+  const open = (
+    code: string,
+    { ctrlKey, metaKey, shiftKey, altKey }: KeyboardEvent | MouseEvent,
+  ) => {
     if (!told.opens(code)) return false;
     table.current?.querySelector(`[data-country="${code}"]`)?.dispatchEvent(
       new window.MouseEvent("click", {
@@ -361,14 +424,15 @@ export function WorldMap({
     return true;
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (ranked.length === 0) return;
+    if (listed.length === 0) return;
     // Alt with an arrow goes back a page and Ctrl with Home to its top: the browser's, not the map's.
     if (event.key !== "Enter" && (event.altKey || event.ctrlKey || event.metaKey)) return;
-    const last = ranked.length - 1;
-    const from = onKeys === null ? -1 : ranked.indexOf(onKeys);
+    const last = listed.length - 1;
+    const from = onKeys === null ? -1 : listed.indexOf(onKeys);
     let to: number;
     switch (event.key) {
-      // From the country with the most to the one with the least, whichever way they lie.
+      // From the country with the most to the one with the least, whichever way they lie, then
+      // those with a text alone.
       case "ArrowRight":
       case "ArrowDown":
         to = Math.min(last, from + 1);
@@ -396,13 +460,14 @@ export function WorldMap({
         return;
     }
     event.preventDefault();
-    const code = ranked[to];
+    const code = listed[to];
     if (code === undefined) return;
     setPointed(null);
     setKeyed(code);
     // The keys go to every country, so the map shows the whole world once one is cut by its frame.
+    // Where it does already, nothing is chosen, and the view still follows the width.
     const place = PLACES.get(code);
-    if (frame && place && !standsIn(place, frame)) setWhole(true);
+    if (frame && place && !standsIn(place, frame) && !showsWhole()) setChosen(true);
   };
 
   // --- drawing in ---------------------------------------------------------------------------------
@@ -422,19 +487,23 @@ export function WorldMap({
   const read = active ?? named;
 
   /**
-   * What the line above says, in its parts. Where it is too short for all of them the unit goes
-   * first (the figure's title mostly says it too), then the second fact, and only then is the name
-   * cut, never the amount.
+   * What the line above says, in its parts. Where it is too short for all of them, also without the
+   * words of the scale beside it, the unit goes first (the figure's title mostly says it too), then
+   * the second fact, and only then is the name cut, never the amount. Beside a long `text`, where
+   * nothing would be left of the name, „Am meisten“ goes as well.
    */
   const line = (code: string) => {
     const first = active === null && ranked.length > 1 ? `${words.most}: ` : "";
     const found = rows.get(code);
     const text = told.text(code);
     const value = text ?? written.value(found?.value ?? 0);
-    const counts = masked ? unit?.other : text === undefined && written.unit(found?.value ?? 0);
+    const hidden = told.hidden(code);
+    const counts = hidden ? hidden.word : text === undefined && written.unit(found?.value ?? 0);
     const detail = told.detail(code);
-    const least =
-      `${first}${told.name(code)}${masked ? GLYPHS : value}`.length + (detail?.length ?? 0);
+    const name = told.name(code);
+    const amount = hidden ? GLYPHS : value;
+    const least = `${first}${name}${amount}`.length + (detail?.length ?? 0);
+    const cut = `${first}${name.slice(0, LEAST_NAME)}${amount}`.length;
     return (
       <>
         <span
@@ -444,13 +513,11 @@ export function WorldMap({
         />
         {/* The name is cut by itself: a box around both would cut a link's room for a finger, too. */}
         <span className="flex min-w-0 text-fg">
-          {first && <span className="shrink-0 whitespace-pre">{first}</span>}
+          {first && <WhereRoom letters={cut}>{first}</WhereRoom>}
           {told.linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
-          <span>
-            · {masked ? <MaskedValue unit={maskUnit(language, axisFormat(format))} /> : value}
-          </span>
+          <span>· {hidden ? <MaskedValue unit={hidden.sign} /> : value}</span>
           {counts && <WhereRoom letters={least + counts.length}> {counts}</WhereRoom>}
           {detail !== undefined && <WhereRoom letters={least}> · {detail}</WhereRoom>}
         </span>
@@ -468,17 +535,15 @@ export function WorldMap({
   };
   const reading = shapeOf(active);
   const naming = shapeOf(named);
-  const shown = framed ? frame : WORLD;
-  const [left, top, right, bottom] = shown;
   const plot = (
     <div
       ref={map}
       data-slot="world-map-map"
-      data-framed={framed || undefined}
+      data-framed={(frame !== null && whole === false) || undefined}
       role="group"
       aria-roledescription={words.chart}
       aria-label={`${label}. ${words.hint}`}
-      tabIndex={ranked.length > 0 ? 0 : undefined}
+      tabIndex={listed.length > 0 ? 0 : undefined}
       onKeyDown={onKeyDown}
       onPointerMove={onPointerMove}
       onPointerDown={onPointerDown}
@@ -495,17 +560,20 @@ export function WorldMap({
         if (event.currentTarget.contains(event.relatedTarget)) return;
         setKeyed(null);
       }}
-      className="min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      style={{ "--map-zoom": zoomOf(shown) } as CSSProperties}
+      className={cn(
+        "min-w-0 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+        byWidth && wholeFromClasses[whole].map,
+      )}
+      style={{ "--map-zoom": view.zoom } as CSSProperties}
     >
       <div
         data-slot="world-map-view"
         style={
           {
-            "--cut-left": left > 0 ? 1 : 0,
-            "--cut-top": top > 0 ? 1 : 0,
-            "--cut-right": right < WIDTH ? 1 : 0,
-            "--cut-bottom": bottom < HEIGHT ? 1 : 0,
+            "--cut-left": view.cut.left,
+            "--cut-top": view.cut.top,
+            "--cut-right": view.cut.right,
+            "--cut-bottom": view.cut.bottom,
           } as CSSProperties
         }
       >
@@ -517,7 +585,7 @@ export function WorldMap({
           <g
             ref={layer}
             className="transition-[transform] spring-glide motion-reduce:transition-none"
-            style={{ transform: transformOf(shown) }}
+            style={{ transform: view.transform }}
             onAnimationEnd={onArrival}
           >
             <MapCountries {...shapes} />
@@ -529,7 +597,7 @@ export function WorldMap({
                 hidden={active !== null && active !== named}
               />
             )}
-            <MapMarks {...shapes} order={ranked} />
+            <MapMarks {...shapes} order={listed} />
             {reading && <ReadOutline place={reading.place} />}
             {naming?.counted && (
               <NamedMark
@@ -579,11 +647,11 @@ export function WorldMap({
       )}
       {...props}
     >
-      <div className="@container isolate flex min-w-0 flex-col gap-3">
+      <div className="@container/map isolate flex min-w-0 flex-col gap-3">
         <div
           data-slot="world-map-head"
           // By width alone, never by whether there is a key, so nothing moves when amounts arrive.
-          className="flex flex-col gap-x-4 gap-y-1 @2xl:flex-row @2xl:items-center"
+          className="flex flex-col gap-x-4 gap-y-1 @lg:flex-row @lg:items-center"
         >
           <div className="@container min-w-0 flex-1">
             <p
@@ -592,7 +660,7 @@ export function WorldMap({
               data-slot="world-map-readout"
               className="flex h-5 min-w-0 items-center gap-x-2 text-sm whitespace-nowrap"
             >
-              {ranked.length === 0 && active === null ? (
+              {listed.length === 0 && active === null ? (
                 <span className="min-w-0 truncate text-fg-muted">{nothing}</span>
               ) : read !== null ? (
                 line(read)
@@ -604,38 +672,27 @@ export function WorldMap({
             </p>
           </div>
           {/* The scale takes no press, so the room for a finger under a name in the line above it is
-              the name's. */}
-          <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3">
-            <HeatLegend className="shrink-0" labels={scaleLabels} tone={tone} />
+              the name's. In one row it stands at the end, after the key, and so keeps its place when
+              the key arrives with the amounts. */}
+          <div className="pointer-events-none flex min-h-5 flex-wrap items-center justify-between gap-x-3 @lg:flex-row-reverse @2xl:gap-x-5">
+            <HeatLegend
+              // In one row its words go before anything of the line does.
+              className="shrink-0 @lg/map:@max-2xl/map:*:data-[slot=heat-legend-label]:hidden"
+              labels={scaleLabels}
+              tone={tone}
+            />
             {frame && (
-              <Button
-                variant="quiet"
-                size="sm"
+              <MapKey
+                whole={whole}
+                words={words}
                 // At the line's end also where it has to wrap (long words at the scale's ends). Its
                 // room for a finger lies over the map, which would take the lower part of it.
-                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1]"
+                className="pointer-events-auto -my-1 -mr-(--control-pad-sm) ml-auto max-w-full [--touch-target-z:1] @lg:mx-0"
                 onPointerDown={() => {
                   onKey.current = true;
                 }}
                 onClick={turn}
-              >
-                <Icon icon={whole ? SearchAddIcon : Globe02Icon} size={14} />
-                {/* As wide as the longer word, so nothing around it moves when it changes. Beside
-                    the scale there is room for it from a phone of 360px on; below, its icon. */}
-                <span className="sr-only @[17.4rem]:not-sr-only @[17.4rem]:grid">
-                  {[words.wholeMap, words.framedMap].map((word, index) => (
-                    <span
-                      key={index}
-                      className={cn(
-                        "col-start-1 row-start-1 text-start",
-                        index === (whole ? 0 : 1) && "invisible",
-                      )}
-                    >
-                      {word}
-                    </span>
-                  ))}
-                </span>
-              </Button>
+              />
             )}
           </div>
         </div>

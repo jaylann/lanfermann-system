@@ -99,6 +99,21 @@ export const smallCountries: readonly WorldMapCountry[] = [
   { code: "JM", value: 9 },
 ];
 
+/**
+ * Revenue of which a part came in other currencies: some with a rate, so its amount has a colour,
+ * and some without one, which only its text can say.
+ */
+export const revenueInCurrencies: readonly WorldMapCountry[] = [
+  { code: "GB", value: 2140, text: "1.830,00 £", currency: "GBP" },
+  { code: "DE", value: 1284.5 },
+  { code: "AT", value: 236 },
+  { code: "NL", value: 74 },
+  { code: "BE", value: 22 },
+  { code: "CH", value: null, text: "512,50 CHF", currency: "CHF" },
+  { code: "LI", value: null, text: "48,00 CHF", currency: "CHF" },
+  { code: "", value: 61, text: "71,00 $", currency: "USD" },
+];
+
 /** Some of it from no country the map knows: no code at all, and one that is no country's. */
 export const partlyUnknown: readonly WorldMapCountry[] = [
   ...visitors.slice(0, 8),
