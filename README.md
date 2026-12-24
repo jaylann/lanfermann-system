@@ -232,7 +232,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
-  `Sparkline`, `SegmentedBar`, `SeriesSwatch`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`, `ImpactStairs`,
+  `Sparkline`, `SegmentedBar`, `SeriesSwatch`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`, `ImpactStairs`, `ImpactFan`,
   `Shortfall`, `Bullet`, `WithinLimits`, `TrackRecord`, `Expectation`, `ExpectationRow`, `Waterfall`, `Dumbbell`, `OutlierPlot`, `OutlierList`, `RateChart`, `Sankey`, and `WorldMap`, from
   [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,

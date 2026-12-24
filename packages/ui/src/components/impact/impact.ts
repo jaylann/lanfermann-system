@@ -1,6 +1,6 @@
 /**
  * What moved a figure, and what did not: the days of a figure against their usual level, and what
- * happened on them, read once for every drawing of it (`ImpactStairs`).
+ * happened on them, read once for every drawing of it (`ImpactStairs`, `ImpactFan`).
  *
  * What an event brought is worked out from the days themselves, their values less what is usual, and
  * a day belongs to one event only. So the steps of a stair, the figures beside them and their sum are

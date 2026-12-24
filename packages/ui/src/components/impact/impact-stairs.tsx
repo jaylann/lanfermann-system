@@ -85,8 +85,9 @@ const pixel = (x: number, off = 0.5) => `round(${percentOf(x)}cqw - ${off}px, va
  * how many moved nothing, which is mostly the longer list. They have a notch each on the line of the
  * usual, and open under it.
  *
- * Use it for a year or a quarter of what was done against one figure. For the figure day by day there
- * is a `TimeSeriesChart` with `markers`.
+ * Use it for a year or a quarter of what was done against one figure. For the same events held against
+ * each other from one start, and against chance, there is the `ImpactFan`; for the figure day by day a
+ * `TimeSeriesChart` with `markers`.
  *
  * It judges nothing: `result` says which event moved the figure, by the rule the page has for that
  * everywhere. What an event brought it works out itself, so steps, amounts and their sum agree.

@@ -9,7 +9,7 @@ import type { ImpactResult, PlacedEvent } from "./impact";
 import { KindList, type View } from "./impact-parts";
 
 /** The face of a count that opens what it counts: raised, and pressed in while that is open. */
-const countFace = [
+export const countFace = [
   "relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs leading-none font-medium",
   "bg-raised depth-raised text-fg-body transition-[scale,color,box-shadow] spring-seat",
 ].join(" ");

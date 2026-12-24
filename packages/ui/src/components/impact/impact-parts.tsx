@@ -36,7 +36,7 @@ import {
   readImpact,
 } from "./impact";
 
-/** What every drawing of what moved a figure takes (`ImpactStairs`). */
+/** What an `ImpactStairs` and an `ImpactFan` take alike. */
 export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
   /** The days of the figure, oldest first, each with what was counted and what is usual. */
   data: readonly ImpactDay[];

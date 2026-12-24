@@ -14,6 +14,30 @@ export type Locale = "de" | "en";
 /** The BCP 47 tag each language formats numbers and dates with. */
 export const localeTags: Record<Locale, string> = { de: "de-DE", en: "en-US" };
 
+/** „in 7 Tagen“, „nach einem Jahr“: a span of time after a word, by the unit it is counted in. */
+const germanSpans = (word: string) => {
+  const of = (one: string, other: string) => (count: number) =>
+    `${word} ${count === 1 ? one : `${count} ${other}`}`;
+  return {
+    hour: of("einer Stunde", "Stunden"),
+    day: of("einem Tag", "Tagen"),
+    week: of("einer Woche", "Wochen"),
+    month: of("einem Monat", "Monaten"),
+    year: of("einem Jahr", "Jahren"),
+  };
+};
+const englishSpans = (word: string) => {
+  const of = (unit: string) => (count: number) =>
+    `${word} ${count} ${count === 1 ? unit : `${unit}s`}`;
+  return {
+    hour: of("hour"),
+    day: of("day"),
+    week: of("week"),
+    month: of("month"),
+    year: of("year"),
+  };
+};
+
 const german = {
   message: {
     good: "Gute Antwort",
@@ -1053,6 +1077,15 @@ const german = {
     },
     /** The heading of those without a kind, in a list by kinds. */
     noKind: "Ohne Art",
+    /**
+     * After a count of more that moved it, up to the largest of them: „15 weitere, bis +272 €“. Without
+     * that one where the figures are hidden.
+     */
+    more: (most?: string) => (most === undefined ? "weitere" : `weitere, bis ${most}`),
+    /** The start all lines share, a while after it, and over how long an event brought its figure. */
+    start: "Beginn",
+    after: germanSpans("nach"),
+    within: germanSpans("in"),
     hint: "Mit den Pfeiltasten durch die Ereignisse gehen.",
   },
   otpField: {
@@ -2138,6 +2171,10 @@ export const en: Messages = {
       unknown: "too little data",
     },
     noKind: "No kind",
+    more: (most) => (most === undefined ? "more" : `more, up to ${most}`),
+    start: "Start",
+    after: englishSpans("after"),
+    within: englishSpans("in"),
     hint: "Use the arrow keys to move through the events.",
   },
   otpField: {

@@ -6,6 +6,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import type { ImpactEvent } from "./impact";
+import { ImpactFan } from "./impact-fan";
 import { ImpactStairs } from "./impact-stairs";
 import { years } from "./story-data";
 
@@ -19,9 +20,12 @@ const text = (element: ReactElement) =>
 
 const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
 const args = { label: "Einnahmen pro Tag", format: euro, timeZone: "UTC" };
-const drawings = [["ImpactStairs", ImpactStairs]] as const;
+const both = [
+  ["ImpactStairs", ImpactStairs],
+  ["ImpactFan", ImpactFan],
+] as const;
 
-describe.each(drawings)("%s", (_, Impact) => {
+describe.each(both)("%s", (_, Impact) => {
   it("comes from the server whole: the answer, every amount and their sum", () => {
     const said = text(<Impact {...years.year} {...args} />);
     expect(said).toContain("6 von 42 Ereignissen haben etwas bewegt, einmal ist nichts vermerkt.");
