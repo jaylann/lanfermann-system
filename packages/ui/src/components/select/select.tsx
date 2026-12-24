@@ -24,6 +24,15 @@ import {
 } from "@/internal/popup";
 import { cn, mergeClassName } from "@/lib/cn";
 
+import {
+  searchSheet,
+  SelectSearchRoot,
+  SelectSearchSheet,
+  useIsSearched,
+  useSearchPlacement,
+  useTriggerKeys,
+} from "./select-search";
+
 /** One entry of a select's `items`. */
 export type SelectOption<Value = string> = {
   value: Value;
@@ -129,22 +138,42 @@ export type SelectProps<Value, Multiple extends boolean | undefined = false> = O
    * („vor 2 Tagen“, a count), or a trigger too narrow for both.
    */
   details?: "both" | "list";
+  /**
+   * Puts a search into the sheet, for a list too long to scan behind a key that says what is
+   * chosen: a model out of eighty in the row of a prompt. The caret stands in it as the sheet
+   * opens, it finds any part of a label, whatever its case and accents, and Enter takes the
+   * first match. A letter typed on the closed trigger opens the sheet with that letter, where a
+   * plain select would choose by it. On a touch screen the sheet opens without the keyboard, the
+   * list first; a tap on the search brings it.
+   *
+   * The search stands at the trigger: over the list in a sheet that opens downwards, under it in
+   * one that opens upwards. `alignItemWithTrigger` has no effect with it.
+   *
+   * Give the options as `items`, with labels that are text. Where the choice is one field among
+   * others in a form, a `Combobox` is typed into directly.
+   *
+   * Settle it before the first render. A select that is given a search later, or loses it, starts
+   * afresh: it closes, and forgets a choice the page does not hold as `value`.
+   */
+  search?: boolean;
 };
 
 /**
  * One value out of a list that is too long for radios (more than five or so). Pass `items` to the
  * root so the trigger can show the label of the chosen value; a `SelectContent` left empty then
- * lists them by itself. For very long lists, or when people know what they are looking for, a
- * combobox is the better tool.
+ * lists them by itself. For very long lists, or when people know what they are looking for, give
+ * it a `search`; as a field of a form, a `Combobox` is the better tool.
  */
 export function Select<Value, Multiple extends boolean | undefined = false>({
   items,
   marks = "bare",
   details = "both",
+  search = false,
   ...props
 }: SelectProps<Value, Multiple>) {
   const options = useMemo(() => flattenOptions(items), [items]);
   const column = useMemo(() => pictureColumn(options ?? []), [options]);
+  const Root = search ? SelectSearchRoot : SelectPrimitive.Root;
   return (
     <OptionsContext value={options}>
       <ItemsContext value={items}>
@@ -152,7 +181,7 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
           <ColumnContext value={column}>
             <TileMarksContext value={marks === "tile"}>
               <TriggerDetailContext value={details === "both"}>
-                <SelectPrimitive.Root items={items} {...props} />
+                <Root items={items} {...props} />
               </TriggerDetailContext>
             </TileMarksContext>
           </ColumnContext>
@@ -264,6 +293,7 @@ export function SelectTrigger({
   size,
   placeholder,
   children,
+  onKeyDown,
   ...props
 }: SelectTriggerProps) {
   const options = useContext(OptionsContext);
@@ -271,6 +301,7 @@ export function SelectTrigger({
   const tile = useContext(TileMarksContext);
   const detailed = useContext(TriggerDetailContext);
   const group = useButtonGroup();
+  const triggerKeys = useTriggerKeys(onKeyDown);
   const resolvedSize = group?.size ?? size ?? "md";
   // For plain options Base UI renders the label itself. Once options carry a picture or a detail
   // we lay the value out ourselves: the pictures' column, label, and the detail at the right edge.
@@ -286,6 +317,7 @@ export function SelectTrigger({
       data-group-key={group ? "" : undefined}
       data-size={resolvedSize}
       disabled={group?.disabled || undefined}
+      onKeyDown={triggerKeys}
       className={mergeClassName(
         group
           ? // A key of the group's fitting. The value is still set like typed text.
@@ -322,7 +354,17 @@ export type SelectContentProps = SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
     "side" | "align" | "sideOffset" | "alignOffset" | "alignItemWithTrigger"
-  >;
+  > & {
+    /**
+     * What the search is for („Modell suchen“), for assistive tech. This and the next two belong
+     * to a `Select` with `search`.
+     */
+    searchLabel?: string;
+    /** An example of what is typed („z. B. Ahorn“). „Suchen“ unless given. */
+    searchPlaceholder?: string;
+    /** Said when nothing matches. Name what was looked for („Kein Modell gefunden.“). */
+    empty?: ReactNode;
+  };
 
 /**
  * The list, as a sheet that grows out of the trigger and is at least as wide. It opens below the
@@ -339,22 +381,29 @@ export function SelectContent({
   sideOffset = 6,
   alignOffset,
   alignItemWithTrigger = false,
+  searchLabel,
+  searchPlaceholder,
+  empty,
   children,
   ...props
 }: SelectContentProps) {
   const items = useContext(ItemsContext);
+  const searched = useIsSearched();
+  const placement = useSearchPlacement(side);
+  const rows = children ?? (items === undefined ? null : listedRows(items));
   const ground = useGround();
   const groundMode = useGroundMode();
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
         data-slot="select-positioner"
-        side={side}
+        side={placement.side}
+        collisionAvoidance={placement.collisionAvoidance}
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        className="z-50 outline-none"
+        className={cn("z-50 outline-none", placement.className)}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
@@ -364,7 +413,9 @@ export function SelectContent({
             [
               listSheet,
               popupMotion,
-              "max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto",
+              searched
+                ? searchSheet
+                : "max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto",
               // Laid over the trigger there is nothing to grow out of: appear in place.
               "data-[side=none]:transition-none",
             ],
@@ -372,7 +423,13 @@ export function SelectContent({
           )}
           {...props}
         >
-          {children ?? (items === undefined ? null : listedRows(items))}
+          {searched ? (
+            <SelectSearchSheet label={searchLabel} placeholder={searchPlaceholder} empty={empty}>
+              {rows}
+            </SelectSearchSheet>
+          ) : (
+            rows
+          )}
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
@@ -464,10 +521,14 @@ export function SelectItem({
   const resolvedMark = mark ?? option?.mark;
   const resolvedDetail = detail ?? option?.detail;
   const tinted = resolvedDetail !== undefined;
+  // What a search finds is the label alone, not the detail beside it.
+  const text = typeof children === "string" ? children : option?.label;
+  const searched = useIsSearched();
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       disabled={disabled ?? option?.disabled}
+      label={searched && typeof text === "string" ? text : undefined}
       className={mergeClassName(["group", listItem, tinted && listTint], className)}
       {...props}
     >

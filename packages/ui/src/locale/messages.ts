@@ -711,6 +711,15 @@ const german = {
     chipsHint: (count: number) =>
       `${count} ausgewählt. Am Anfang des Felds führt die Pfeiltaste nach links zu den gewählten Einträgen.`,
   },
+  select: {
+    /** The name of the search in the sheet of a `Select search`, for assistive tech. */
+    search: "Liste durchsuchen",
+    /** In that search while nothing is typed. */
+    searchPlaceholder: "Suchen",
+    empty: "Nichts gefunden.",
+    /** The name of the list under or over that search, for assistive tech. */
+    list: "Auswahl",
+  },
   codeBlock: {
     wrap: "Zeilen umbrechen",
     download: "Herunterladen",
@@ -1910,6 +1919,12 @@ export const en: Messages = {
     remove: (name) => `Remove ${name}`,
     chipsHint: (count) =>
       `${count} selected. At the start of the field, the left arrow key leads to the chosen entries.`,
+  },
+  select: {
+    search: "Search the list",
+    searchPlaceholder: "Search",
+    empty: "Nothing found.",
+    list: "Options",
   },
   codeBlock: {
     wrap: "Wrap lines",

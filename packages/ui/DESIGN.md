@@ -1792,6 +1792,27 @@ Every component belongs to one of the four matters, and takes its treatment from
   option marked `disabled` stands in the list in the disabled text colour. `value` and
   `onValueChange` take the type of the `items` values, with `null` for nothing chosen in a
   select of one value.
+  With `search` its sheet is typed into: for a list too long to scan (a model out of two hundred)
+  behind a key that says what is chosen, as in the row of a prompt, where a field would be in the
+  way. **The search stands at the key.** In a sheet that opens downwards it is the first line, in
+  one that opens upwards the last, so the typed words stay beside the key that was pressed and
+  keep their pixel, while the list grows and shrinks on the far side of them (`Grow`, `settle`).
+  The sheet holds only what was found, as a `Command` does, and keeps the side it opened on until
+  it has faded out: the few rows that are left would fit on the other side too, and the sheet
+  would jump across the key. Only where a phone's keyboard or a smaller window leaves less than the
+  search and three rows there does it take its side anew. A row is always marked, so Enter always
+  has something to take: the chosen one as the sheet opens and again once the text is deleted, the
+  first match that can be chosen while something is typed. A letter on the closed key opens the sheet with that letter typed, and
+  chooses nothing; a plain select chooses by it, which in a long list is a choice nobody has seen,
+  made by whoever chose and went on writing. The placeholder is an example of what is typed or
+  „Suchen“, never the chosen name, which stands in the key and in its row already. On a touch
+  screen the list comes first, and the keyboard with a tap on the search. Not taken: the search
+  always as the first line, over a sheet that keeps its height (in a sheet that opens upwards
+  nearly every search ends in an empty block, one match over 290px of nothing, though the first
+  match would always stand right under the text), and a field with its halo at the top that says
+  the chosen option (a second frame inside the sheet and the loudest thing there, and the chosen
+  row, taken out of its order, jumps back into the list with the first letter) (picked overnight
+  2026-12-24, Justin to confirm; #675).
   **SelectField** is the select of a form: label, select, hint and error as one part that a
   server page can place. The label is not a native one (it would press the trigger); a press
   on it puts the focus on the trigger. A required one that is left empty says so in the kit's
@@ -2185,7 +2206,7 @@ Every component belongs to one of the four matters, and takes its treatment from
 - **Grow** is a block whose height follows what it holds: when a step joins, an answer arrives
   or a panel is swapped, it eases to the new height and what stands below moves with it. It
   goes around the part that changes, one per part and never one inside another; at rest it is
-  a plain block that clips nothing.
+  a plain block that clips nothing. What was hidden and is shown stands at its height at once.
 - **HoverCard** shows what stands behind a link before it is followed: a sheet that grows out
   of the link and hangs from its start. It opens under a pointer that rests on the link, or
   with the keyboard on it, never on a touch screen, and assistive tech does not go through it:
