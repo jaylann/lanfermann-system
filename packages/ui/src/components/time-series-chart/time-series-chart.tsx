@@ -396,6 +396,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * In a stretch it says what its parts had beyond their usual, added up, so that the figures beside
    * the lanes agree. `own` says what its own line had instead, where the page names that figure
    * elsewhere: a part that did as ever counts for nothing in the sum, though the whole it is in moved.
+   * It keeps to that also where a part is told by its `beyond` that it did as ever: give the whole one
+   * too, or it says a change that no part has.
    */
   total?: boolean | "own";
   /**
@@ -403,7 +405,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * in that list, where the caller knows it better than the points tell: a stretch that began before
    * the first of them is added up for the rest of it only. A number is written as it is, with its sign,
    * beside the lane and in the list; `null` says that it did as ever, and `undefined`, or a list that
-   * ends before, leaves it to the points. On the `total` it is the total's own figure.
+   * ends before, leaves it to the points. On the `total` it is the total's own figure. It is for a chart
+   * of one line, as nobody could tell which of two it is about: beside another it does nothing.
    */
   beyond?: readonly (number | null | undefined)[];
   /**
@@ -1408,17 +1411,18 @@ export function TimeSeriesChart<Row>({
   const sumIn = (entry: { key: string } | undefined) =>
     entry ? sumOf(held.map(({ row }) => numberIn(row, entry.key))) : null;
   // Before the charts have joined, the moments the group reads from its children stand for its own, but
-  // only where they are all this chart has: figures of fewer would be others a moment later.
+  // only where they are all this chart has: figures of fewer would be others a moment later. One that
+  // has others keeps its own rows, and what it had in a stretch it cannot say yet.
   const { early } = group ?? {};
-  const laneRows = useMemo(() => {
-    const own = pointTimes(moments, clock, zone);
-    if (!shared && early && inLanes) {
-      const at = early.rowsAt(pointTimes(moments, early.clock, zone));
-      if (at.filter((index) => index !== undefined).length === own.length)
-        return at.map((index) => (index === undefined ? undefined : data[index]));
-    }
-    return rows.map(({ row }) => row);
-  }, [shared, early, inLanes, rows, moments, clock, zone, data]);
+  const { laneRows, isUnplaced } = useMemo(() => {
+    const own = { laneRows: rows.map(({ row }) => row), isUnplaced: false };
+    if (shared || !early || !inLanes) return own;
+    const at = early.rowsAt(pointTimes(moments, early.clock, zone));
+    if (at.filter((index) => index !== undefined).length !== held.length)
+      return { ...own, isUnplaced: true };
+    const laneRows = at.map((index) => (index === undefined ? undefined : data[index]));
+    return { laneRows, isUnplaced: false };
+  }, [shared, early, inLanes, rows, held, moments, zone, data]);
   /**
    * What the column says of a series; only the one held against its usual has one to be beyond, and
    * only a chart's one line is a part of the whole, or the whole.
@@ -1434,6 +1438,7 @@ export function TimeSeriesChart<Row>({
         role: total === "own" ? undefined : total ? "total" : "part",
         given: beyond,
       }),
+    isUnplaced,
     numbers,
     locale: locale ?? tag,
     words: messages.charts,
@@ -1457,7 +1462,8 @@ export function TimeSeriesChart<Row>({
       masked,
       total: Boolean(total),
       sum: main.length === 1 ? sumIn(main[0]) : null,
-      beyond: (stretch) => beyondInStretch(heldPoints, stretch, beyond, beyondStyle),
+      beyond: (stretch) =>
+        beyondInStretch(heldPoints, stretch, main.length === 1 ? beyond : undefined, beyondStyle),
       usualFrom: heldLine?.known ? heldPoints.findIndex(({ usual }) => usual !== null) : null,
       stoodOut: (heldLine?.runs.length ?? 0) > 0,
     };

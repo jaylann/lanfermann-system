@@ -686,6 +686,8 @@
    * has its dates over the list.
    */
   &[data-stretched] {
+    /* The keyboard follows the order on the page too, where the browser knows how. */
+    reading-flow: grid-order;
     & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart"],
     /* A row of the caller's own (`TimeSeriesChartRow`) comes after the last chart, wherever that is. */
     & > [data-slot="time-series-chart"] ~ [data-slot="time-series-chart-row"] {

@@ -106,6 +106,8 @@ export type Lane = {
   role?: "total" | "part" | undefined;
   /** What the caller says it had in each stretch. */
   given?: GivenBeyond;
+  /** Its points are its own and not the group's moments: which of them are in a stretch is not known yet. */
+  isUnplaced?: boolean;
   numbers: ChartFormat;
   locale: string;
   words: LaneWords;
@@ -118,14 +120,15 @@ export type Lane = {
  * did as ever.
  */
 export function laneFigure(
-  { points, sum, role, given, numbers, locale, words, style }: Lane,
+  { points, sum, role, given, isUnplaced, numbers, locale, words, style }: Lane,
   { lit, beyond, totalSum, waits }: GroupStretches,
 ): Said {
   const say = (text: string): Said => ({ text, words: true, masked: undefined });
   const { masked } = style;
-  const adds = role === "total" && lit !== null && given?.[lit.index] === undefined;
+  const counts = lit !== null && given?.[lit.index] === undefined;
+  const adds = role === "total" && counts;
   // Nothing rather than a figure that is another one a moment later.
-  if (waits === "all" || (waits === "sum" && adds))
+  if (waits === "all" || (waits === "sum" && adds) || (counts && isUnplaced))
     return { text: undefined, words: true, masked: undefined };
   if (!lit) {
     if (sum === null) return say(words.missing);

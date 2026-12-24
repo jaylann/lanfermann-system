@@ -992,7 +992,7 @@ export function TimeSeriesChartGroup({
             stretches={listed}
             lit={lanes?.lit?.index ?? null}
             pressed={stretched.pressed}
-            bare={(seen ? seen.charts : joined).length === 1}
+            bare={seen ? !seen.more && seen.charts.length === 1 : joined.length === 1}
             long={stretched.long}
             onPress={stretched.press}
             onStretchClick={onStretchClick}

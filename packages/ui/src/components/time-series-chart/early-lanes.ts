@@ -32,7 +32,13 @@ export type SeenChildren = {
   more: boolean;
 };
 
-type SeenProps = { children?: ReactNode; data?: unknown; x?: unknown; series?: unknown };
+type SeenProps = {
+  children?: ReactNode;
+  data?: unknown;
+  x?: unknown;
+  series?: unknown;
+  groupRow?: unknown;
+};
 
 /** The charts among `children`, as deep as fragments go: a component of the caller's is not looked into. */
 export function seenIn(children: ReactNode): SeenChildren {
@@ -40,7 +46,7 @@ export function seenIn(children: ReactNode): SeenChildren {
   let [rows, more] = [false, false];
   for (const child of Children.toArray(children)) {
     if (!isValidElement<SeenProps>(child)) continue;
-    const { data, x, series } = child.props;
+    const { data, x, series, groupRow } = child.props;
     if (child.type === Fragment) {
       const inside = seenIn(child.props.children);
       charts.push(...inside.charts);
@@ -50,7 +56,7 @@ export function seenIn(children: ReactNode): SeenChildren {
       charts.push(child.props as unknown as SeenChart);
       // A component of the caller's may take its days and leave the rest to what it renders.
       more ||= !Array.isArray(series);
-    } else if (child.type === TimeSeriesChartRow) rows = true;
+    } else if (child.type === TimeSeriesChartRow || groupRow === true) rows = true;
     else if (typeof child.type !== "string") more = true;
   }
   return { charts, rows, more };
@@ -105,7 +111,8 @@ export function earlyLanes(
       counting:
         Number.isFinite(counting) && !furtherApart(times, time.times) ? counting : undefined,
       sum: own.length === 1 ? sumOf(rows.map((row) => numberIn(row, own[0]!.key))) : null,
-      beyond: (stretch) => beyondInStretch(points, stretch, beyond, style),
+      beyond: (stretch) =>
+        beyondInStretch(points, stretch, own.length === 1 ? beyond : undefined, style),
       usualFrom: known === -1 ? null : known,
       stoodOut: points.some((point) => beyondAt(point) !== 0),
     };

@@ -135,11 +135,11 @@ export function useStretches({
         counting: parts.some(
           ({ counting }) => counting !== undefined && time.times[to]! >= counting,
         ),
-        // That none of them had anything is not said while one is still to come.
-        parts:
-          had.length > 0 || allRead
-            ? had.toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount))
-            : undefined,
+        // Nothing is said while one is still to come: it may have moved more than those that are known,
+        // and until then the whole would pass for a part.
+        parts: allRead
+          ? had.toSorted((a, b) => Math.abs(b.beyond.amount) - Math.abs(a.beyond.amount))
+          : undefined,
       };
     });
   }, [written, placed, parts, time, allRead]);

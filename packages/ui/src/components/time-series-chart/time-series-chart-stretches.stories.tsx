@@ -286,23 +286,22 @@ const letters = [
   ["2026-09-02", "Lichter für den Herbst"],
 ] as const;
 
-function Letters() {
-  return (
-    <TimeSeriesChartRow label="Rundbriefe">
-      {letters.map(([day, title]) => (
-        <TimeSeriesChartRowItem key={day} at={day}>
-          <a
-            href={`#rundbrief-${day}`}
-            aria-label={`Rundbrief „${title}“`}
-            className="touch-target relative grid size-6 place-items-center rounded-full text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <Icon icon={Mail01Icon} size={16} />
-          </a>
-        </TimeSeriesChartRowItem>
-      ))}
-    </TimeSeriesChartRow>
-  );
-}
+/** Written among the charts themselves, not in a component: so a server knows that it is a row. */
+const letterRow = (
+  <TimeSeriesChartRow label="Rundbriefe">
+    {letters.map(([day, title]) => (
+      <TimeSeriesChartRowItem key={day} at={day}>
+        <a
+          href={`#rundbrief-${day}`}
+          aria-label={`Rundbrief „${title}“`}
+          className="touch-target relative grid size-6 place-items-center rounded-full text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <Icon icon={Mail01Icon} size={16} />
+        </a>
+      </TimeSeriesChartRowItem>
+    ))}
+  </TimeSeriesChartRow>
+);
 
 /** A row of the caller's own under the lanes: each sign stands on the week its day is in. */
 export const RowOfYourOwn: Story = {
@@ -310,9 +309,7 @@ export const RowOfYourOwn: Story = {
   parameters: { visual: { viewport: { width: 1240, height: 1020 } } },
   render: () => (
     <Orders>
-      <Lanes defaultStretch={2}>
-        <Letters />
-      </Lanes>
+      <Lanes defaultStretch={2}>{letterRow}</Lanes>
     </Orders>
   ),
 };
@@ -323,9 +320,7 @@ export const RowOnAPhone: Story = {
   parameters: { visual: { viewport: { width: 390, height: 1620 } } },
   render: () => (
     <Orders>
-      <Lanes>
-        <Letters />
-      </Lanes>
+      <Lanes>{letterRow}</Lanes>
     </Orders>
   ),
 };
@@ -939,9 +934,7 @@ export const RowInUse: Story = {
       {["w-full", "w-[358px]"].map((width) => (
         <div key={width} data-host className={width}>
           <Orders>
-            <Lanes>
-              <Letters />
-            </Lanes>
+            <Lanes>{letterRow}</Lanes>
           </Orders>
         </div>
       ))}
@@ -988,7 +981,7 @@ const many = (
     defaultStretch={2}
     given={{ "Alle Wege": [undefined, undefined, 1200] }}
   >
-    <Letters />
+    {letterRow}
   </Lanes>
 );
 
@@ -1032,5 +1025,49 @@ export const FromTheServer: Story = {
         root.unmount();
         host.innerHTML = "";
       }
+  },
+};
+
+/** The ways as a component of the page's own draws them, which a group does not look into. */
+const Behind = ({ of }: { of: readonly OrderWay[] }) =>
+  of.map(({ name, weeks }) => (
+    <TimeSeriesChart key={name} label={name} data={weeks} x="woche" series={orders} />
+  ));
+
+/**
+ * Of lanes behind a component a server knows nothing. It leaves empty what it is not sure of, the sum of
+ * a stretch and the lanes its list names, and says nothing that is another figure a moment later.
+ */
+export const FromTheServerBehind: Story = {
+  name: "From the server behind a component",
+  render: () => (
+    <div className="grid justify-items-start gap-6">
+      <div data-host className="w-full" />
+      <div data-host className="w-[358px]" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const host of canvasElement.querySelectorAll<HTMLElement>("[data-host]")) {
+      const page = (
+        <Orders>
+          <Lanes of={[]} stretch={2}>
+            <TimeSeriesChart
+              total
+              label="Alle Wege"
+              data={allOf(ways).weeks}
+              {...{ x: "woche", series: orders }}
+            />
+            <Behind of={ways} />
+          </Lanes>
+        </Orders>
+      );
+      host.innerHTML = renderToString(page);
+      await expect(saidOf(host)).toEqual(["", ...MARCH.slice(1)]);
+      for (const row of rowsOf(host)) await expect(row.textContent).not.toMatch(/[+−]\d/);
+      const root = hydrateRoot(host, page);
+      await waitFor(() => expect(saidOf(host)).toEqual(MARCH));
+      await expect(rowsOf(host)[2]!.textContent).toContain("Partnerläden +488");
+      root.unmount();
+    }
   },
 };
