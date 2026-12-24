@@ -381,11 +381,16 @@ export function PromptInputTextarea({
       {/*
         The copy the field is measured by: the same text in the same look, unseen. Its height,
         up to the limit, is the field's; a last empty line needs a character to have a height.
+        Standing for the placeholder it is in italics as well: those break elsewhere than upright words.
       */}
       <div
         aria-hidden
         data-slot="prompt-input-measure"
-        className={cn(textLook, "invisible max-h-60 overflow-hidden text-fg")}
+        className={cn(
+          textLook,
+          "invisible max-h-60 overflow-hidden text-fg",
+          prompt.value === "" && "italic",
+        )}
       >
         {prompt.value || placeholder || " "}
         {"​"}

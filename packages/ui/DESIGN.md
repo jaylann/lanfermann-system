@@ -3114,7 +3114,8 @@ Every component belongs to one of the four matters, and takes its treatment from
   its text up to about ten lines and then scrolls with a fade at its top; its height follows on
   `settle` with the text held at its foot, so the line being typed is readable from its first
   frame and only the top edge moves. It is measured from a copy of the text, so it grows the
-  same in every browser. Files come by the paper clip, a drop (the field wears the halo while
+  same in every browser; standing for the placeholder the copy is in italics as that is, since
+  italics break elsewhere than upright words. Files come by the paper clip, a drop (the field wears the halo while
   one hangs over it) and a paste; Backspace in the empty field takes the last one away.
   `surface="dock"` cuts it as one raised surface that floats at the foot of a page, like an
   `ActionBar` (`depth-dock`); with the caret in it or a file over it, it takes the accent's
