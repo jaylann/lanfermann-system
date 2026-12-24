@@ -14,6 +14,7 @@ import {
   many,
   manyArgs,
   pair,
+  seedArgs,
   single,
   tooEarly,
 } from "./outlier-story-data";
@@ -78,6 +79,12 @@ export const LongNames: Story = {
   args: { data: longNames },
   parameters: { visual: { viewport: { width: 900, height: 1080 } } },
 };
+
+/**
+ * Discs beside each other at one height: the outermost has its name beside it, the others' names stand
+ * over or under theirs, on a thread.
+ */
+export const NamesOnThreads: Story = { name: "Names on threads", args: seedArgs };
 
 /** Nothing stands out: a sentence says so, over a smaller plot. */
 export const NothingDiffers: Story = {

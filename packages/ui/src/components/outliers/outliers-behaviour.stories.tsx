@@ -13,6 +13,7 @@ import {
   manyArgs,
   onTheEdge,
   seats,
+  seedArgs,
 } from "./outlier-story-data";
 import type { OutlierPart } from "./outliers";
 
@@ -52,6 +53,10 @@ const litMarks = (root: HTMLElement) =>
   );
 const markOf = (root: HTMLElement, name: string) =>
   root.querySelector<HTMLElement>(`[data-mark="${name}"]`)!;
+const shownBoxes = (root: HTMLElement, selector: string) =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter(
+    (element) => element.checkVisibility({ visibilityProperty: true }) && element.offsetWidth > 0,
+  );
 const middleOf = (element: HTMLElement) => {
   const box = element.getBoundingClientRect();
   return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
@@ -201,6 +206,83 @@ export const Touch: Story = {
   },
 };
 
+const { title: seedLabel, period: _spring, ...seedsShared } = seedArgs;
+/** Whether two boxes share more than an edge. */
+const meet = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right - 0.5 &&
+  b.left < a.right - 0.5 &&
+  a.top < b.bottom - 0.5 &&
+  b.top < a.bottom - 0.5;
+
+/**
+ * A name that stands off its disc on a thread is a stop like any other, in the order of what they are
+ * worth, and what is read of it lies on neither the name nor its disc.
+ */
+export const Threads: Story = {
+  render: () => (
+    <div className="w-[52rem] pt-40">
+      <OutlierPlot {...seedsShared} label={seedLabel} data={linked(seedArgs.data)} drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const names = shownBoxes(canvasElement, '[data-slot="outlier-plot-names"] a');
+    await expect(names).toHaveLength(5);
+    // All of them have a name in the plot, so no list says it again.
+    await expect(shownBoxes(canvasElement, '[data-slot="outlier-plot-list"]')).toHaveLength(0);
+    await expect(canvas.getAllByRole("list", { name: seedLabel })).toHaveLength(1);
+    const threads = names.filter((name) => name.parentElement!.querySelector("svg"));
+    await expect(threads).toHaveLength(3);
+    for (const name of names) {
+      await userEvent.tab();
+      await expect(name).toHaveFocus();
+      const part = name.dataset.part!;
+      await waitFor(() => expect(litMarks(canvasElement)).toEqual([part]));
+      const readout = slot(canvasElement, "chart-readout");
+      await expect(readout).toHaveTextContent(part);
+      const path = name.parentElement!.querySelector("path");
+      for (const other of [name, markOf(canvasElement, part), ...(path ? [path] : [])]) {
+        // It glides there from the one that was read before.
+        await waitFor(() =>
+          expect(meet(readout.getBoundingClientRect(), other.getBoundingClientRect())).toBe(false),
+        );
+      }
+    }
+  },
+};
+
+/**
+ * On a tablet the part that is worth the most has no place for its large name. It is written like the
+ * others, without its rates: all are named in the plot, and the list under it stays, which has them.
+ */
+export const FirstLikeTheOthers: Story = {
+  render: () => (
+    <div className="w-[700px]">
+      <OutlierPlot {...shared} data={linked(courses)} drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const named = shownBoxes(canvasElement, '[data-slot="outlier-plot-names"] li');
+    await expect(named).toHaveLength(7);
+    await expect(named[0]).toHaveTextContent("Yoga am Morgen");
+    await expect(shownBoxes(named[0]!, ".text-lg")).toHaveLength(0);
+
+    // Read out and reached by Tab once: in the list, and not in the plot as well.
+    const lists = canvas.getAllByRole("list", { name: shared.label });
+    await expect(lists).toEqual([slot(canvasElement, "outlier-plot-list")]);
+    await expect(lists[0]).toBeVisible();
+    const rows = within(lists[0]!).getAllByRole("link");
+    await expect(rows).toHaveLength(7);
+    await expect(canvas.getAllByRole("link")).toEqual(rows);
+    await expect(rows[0]).toHaveTextContent(/Yoga am Morgen.*31,0\s% statt 48,5\s%/);
+    for (const row of rows) {
+      await userEvent.tab();
+      await expect(row).toHaveFocus();
+    }
+  },
+};
+
 /**
  * What the page calls unusual is so in both forms, also right on the edge of its range: a disc in the
  * plot, and in the list a bar of which something is seen past the ground.
@@ -300,27 +382,31 @@ export const OneOfMany: Story = {
   },
 };
 
-const shownBoxes = (root: HTMLElement, selector: string) =>
-  [...root.querySelectorAll<HTMLElement>(selector)].filter(
-    (element) => element.checkVisibility({ visibilityProperty: true }) && element.offsetWidth > 0,
-  );
+/** The first course by a name that is one word, wider than the room beside its disc. */
+const oneWord = courses.map((part) =>
+  part.name === "Yoga am Morgen"
+    ? { ...part, name: "Selbstverteidigungsfortgeschrittenenlehrgang" }
+    : part,
+);
 
 /** No name lies on another one, on a disc or outside the figure, at any width, and nothing widens it. */
 export const Room: Story = {
   render: () => (
     <div className="flex flex-col gap-10">
       {[288, 318, 420, 607, 608, 700, 752, 900].flatMap((width) =>
-        [courses, longNames, many].map((data, at) => (
-          <div key={`${width}-${at}`} data-room={`${width}, ${at}`} style={{ width }}>
-            <OutlierPlot
-              {...shared}
-              label={`${width}, ${at}`}
-              unit={at === 2 ? manyArgs.unit : seats}
-              data={data}
-              drawIn={false}
-            />
-          </div>
-        )),
+        [courses, longNames, many, oneWord, ...(width >= 608 ? [seedArgs.data] : [])].map(
+          (data, at) => (
+            <div key={`${width}-${at}`} data-room={`${width}, ${at}`} style={{ width }}>
+              <OutlierPlot
+                {...shared}
+                label={`${width}, ${at}`}
+                unit={at === 2 ? manyArgs.unit : seats}
+                data={data}
+                drawIn={false}
+              />
+            </div>
+          ),
+        ),
       )}
     </div>
   ),
@@ -332,6 +418,7 @@ export const Room: Story = {
       const figure = area.getBoundingClientRect();
       const labels = shownBoxes(area, "[data-part]").map((element) => ({
         name: element.dataset.part!,
+        element,
         // Its wash reaches 4px past the words of one that is a link.
         box: element.getBoundingClientRect(),
         air: element.tagName === "A" ? 4 : 0,
@@ -344,7 +431,7 @@ export const Room: Story = {
         .filter(({ offsetWidth }) => offsetWidth >= 8)
         .map((element) => ({ name: element.dataset.mark!, box: element.getBoundingClientRect() }));
       const wrong: string[] = [];
-      labels.forEach(({ name, box, air }, at) => {
+      labels.forEach(({ name, element, box, air }, at) => {
         const [left, right] = [box.left + air, box.right - air];
         // A line of a name is 4px higher than its letters, above and below them.
         const meets = (other: DOMRect, more = 0, leading = 0) =>
@@ -359,7 +446,14 @@ export const Room: Story = {
           if (disc.name !== name && meets(disc.box, 0, 4))
             wrong.push(`${name} on the disc ${disc.name}`);
         }
-        if (left < figure.left - 1 || right > figure.right + 1) wrong.push(`${name} outside`);
+        // The words themselves, which may be wider than the box they are laid out in.
+        const words = [...element.children].map((child) => child.getBoundingClientRect());
+        if (
+          [{ left, right }, ...words].some(
+            (box) => box.left < figure.left - 2 || box.right > figure.right + 2,
+          )
+        )
+          wrong.push(`${name} outside`);
         if (box.top < figure.top || box.bottom > figure.bottom) wrong.push(`${name} over the end`);
       });
       await expect(wrong, where).toEqual([]);

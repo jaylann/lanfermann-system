@@ -170,6 +170,28 @@ const landings = against([
   ["Alter Hafen", 610, 73],
 ]).map((part) => atLeast(1 / 3, part));
 
+/**
+ * Seeds that came up, by variety. Most were sown in trays of 400, so those that differ stand beside each
+ * other at one height of the plot, where only the outermost has room for its name.
+ */
+const seeds = against([
+  ["Moneymaker", 1200, 861],
+  ["Rheinlands Ruhm", 810, 590],
+  ["Goldene Königin", 640, 452],
+  ["Ochsenherz", 400, 366],
+  ["Gelbe Birne", 400, 349],
+  ["Schwarze Krim, zweite Aussaat", 390, 331],
+  ["Berner Rose", 400, 214],
+  ["Harzfeuer", 380, 233],
+  ["Tigerella", 400, 296],
+  ["Matina", 400, 281],
+  ["Ruthje", 360, 263],
+  ["Zuckertraube", 300, 209],
+  ["Sibirisches Birnchen", 240, 178],
+  ["Weißer Pfirsich", 120, 88],
+  ["Andenhorn", 90, 63],
+]);
+
 /** Parcels that came back: here less is the good news. */
 const branches = against([
   ["Lindenplatz", 640, 176],
@@ -229,6 +251,15 @@ export const branchArgs = {
   worthUnit: parcels,
   words: { rate: "Zurück", worth: "Unterschied in Paketen" },
   better: "less",
+} satisfies Subject;
+
+export const seedArgs = {
+  title: "Gekeimte Samen nach Sorte",
+  period: "Frühjahr 2026",
+  data: seeds,
+  unit: { one: "Samen", other: "Samen" },
+  worthUnit: { one: "Keimling", other: "Keimlinge" },
+  words: { rate: "Gekeimt", worth: "Unterschied in Keimlingen" },
 } satisfies Subject;
 
 const departures = { one: "Abfahrt", other: "Abfahrten" };

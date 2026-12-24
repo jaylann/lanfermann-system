@@ -1660,9 +1660,15 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     letters take is an upper bound told from the letters (`internal/text-width.ts`), and a
     container query takes the right layout. A name stands beside its disc, no further than 6px above or
     below it, nearer to it than to any other one, and on nothing: no line, no ground, no other name.
-    One that has no such place is left out, and the list under the plot has it. That list stands under
-    every narrow plot, whose names have no figures, and under a wide one as soon as a single name is
-    missing. A disc that lies on another one's spot gives way by up to 6px in height.
+    In a wide plot one that has no such place stands over or under its disc, up to 64px off, on the
+    thread the marks of a `Slider` have (`internal/thread.ts`), which ends under the amount. It is as
+    short as it can be, leans only where it has to, and crosses no disc, no name and no ground. The
+    first one, large and over its rate, is written like the others where there is no place for so much:
+    the disc that is worth the most is the last that should have no name (#678).
+    One that has no place at all is left out, and the list under the plot has it. That list stands
+    wherever the names say less than all of it: under every narrow plot, whose names have no figures,
+    and under a wide one as soon as a single name is missing or the first one is written like the
+    others, without its rates. A disc that lies on another one's spot gives way by up to 6px in height.
   - The list shares one scale and one line (`internal/chart/row-axis.ts`), also with the rows that are
     folded away, so nothing moves when they open. A phone gives each row two lines, the drawing under
     its words.

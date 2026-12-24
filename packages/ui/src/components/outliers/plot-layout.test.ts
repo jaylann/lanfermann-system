@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { linesIn, textWidthAtMost } from "@/internal/text-width";
+import { threadPoints } from "@/internal/thread";
 
+import { courses, seedArgs } from "./outlier-story-data";
 import { isJudged, isOutside, type Judged, type OutlierPart, ranked } from "./outliers";
 import {
   discSizes,
@@ -15,6 +17,7 @@ import {
   plotLayout,
   TIERS,
 } from "./plot-layout";
+import { fallOf, TIE } from "./plot-threads";
 
 /** The same numbers in every run. */
 function dice(seed: number) {
@@ -54,12 +57,12 @@ function sample(seed: number, count: number, outliers: number, base = 0.4): Judg
 }
 
 const HEIGHT = 440;
-const layoutOf = (parts: readonly Judged[], height = HEIGHT) =>
+const layoutOf = (parts: readonly Judged[], height = HEIGHT, unit = "Plätze") =>
   plotLayout(parts, {
     height,
     wordsOf: (held) => ({
       amount: `+${Math.round(Math.abs(held.worth ?? 0))}`,
-      unit: "Plätze",
+      unit,
       name: held.part.name,
       rate: "31,0 % statt 48,5 %",
     }),
@@ -91,27 +94,35 @@ const meet = (a: Box, b: Box) =>
 function labelBoxes(layout: PlotLayout, tierAt: number, plot: number) {
   const { large } = TIERS[tierAt]!;
   const { labels, left, right } = layout.tiers[tierAt]!;
-  return layout.discs.flatMap((disc, at) => {
+  return layout.discs.flatMap((disc) => {
     const label = labels.get(disc.key);
     if (!label) return [];
     const more = disc.held.stand === "more";
-    const room = (more ? 1 - disc.x : disc.x) * plot + (more ? right : left) - disc.size / 2 - GAP;
+    const { thread, first } = label;
+    const begins = thread ? thread.lean - TIE : disc.size / 2 + GAP;
+    const room = (more ? 1 - disc.x : disc.x) * plot + (more ? right : left) - begins;
     const { name } = disc.held.part;
     const amount = `+${Math.round(Math.abs(disc.held.worth ?? 0))}`;
     const [size, line] = large ? [13.5, 20] : [12, 16];
-    const before = large && at > 0 ? textWidthAtMost(amount, 13.5) + 8 : 0;
+    const before = large && !first ? textWidthAtMost(amount, 13.5) + 8 : 0;
     const lines = Math.min(MOST_LINES, linesIn(name, size, room - before));
-    const height = lines * line + (at === 0 ? (large ? 48 : 20) : 0);
+    const height = lines * line + (first ? (large ? 48 : 20) : 0);
     const width = Math.min(room, before + textWidthAtMost(name, size));
-    const start = disc.x * plot + (more ? 1 : -1) * (disc.size / 2 + GAP);
+    const start = disc.x * plot + (more ? 1 : -1) * begins;
+    const top = label.y - (thread ? (thread.up ? height : 0) : height / 2);
     return [
       {
         key: disc.key,
         name,
         left: more ? start : start - width,
         right: more ? start + width : start,
-        top: label.y - height / 2,
-        bottom: label.y + height / 2,
+        top,
+        bottom: top + height,
+        thread:
+          thread &&
+          threadPoints(0, thread.lean, fallOf(thread, disc.size / 2)).map(
+            ([x, y]) => [disc.x * plot + (more ? x : -x), disc.y + y] as const,
+          ),
       },
     ];
   });
@@ -175,6 +186,22 @@ describe("the plot's marks", () => {
   });
 });
 
+/** Where one side of the outline is at a height: `ground` runs down its low side and up its high one. */
+const edgeAt = (points: PlotLayout["ground"], y: number) => {
+  const next = Math.max(
+    1,
+    points.findIndex((point) => point[1] >= y),
+  );
+  const [[x0, y0], [x1, y1]] = [points[next - 1]!, points[next]!];
+  return y1 === y0 ? x1 : x0 + ((x1 - x0) * (y - y0)) / (y1 - y0);
+};
+
+/** Both sides of the outline, each from the top down. */
+const sidesOf = ({ ground }: Pick<PlotLayout, "ground">) => ({
+  lows: ground.slice(0, ground.length / 2),
+  highs: ground.slice(ground.length / 2).toReversed(),
+});
+
 describe("the ground of chance", () => {
   it.each(samples)("holds who is within chance, and nobody else (%o)", (one) => {
     const parts = sample(one.seed, one.count, one.outliers, one.base);
@@ -194,16 +221,6 @@ describe("the ground of chance", () => {
     }
   });
 
-  /** Where one side of the outline is at a height: `ground` runs down its low side and up its high one. */
-  const edgeAt = (points: PlotLayout["ground"], y: number) => {
-    const next = Math.max(
-      1,
-      points.findIndex((point) => point[1] >= y),
-    );
-    const [[x0, y0], [x1, y1]] = [points[next - 1]!, points[next]!];
-    return y1 === y0 ? x1 : x0 + ((x1 - x0) * (y - y0)) / (y1 - y0);
-  };
-
   it.each(samples)("is drawn as it is worked out, also between its steps (%o)", (one) => {
     const parts = sample(one.seed, one.count, one.outliers, one.base);
     const { ground, axis } = layoutOf(parts);
@@ -211,8 +228,7 @@ describe("the ground of chance", () => {
       parts.map(({ part }) => part.of),
       HEIGHT,
     );
-    const [lows, highs] = [ground.slice(0, ground.length / 2), ground.slice(ground.length / 2)];
-    highs.reverse();
+    const { lows, highs } = sidesOf({ ground });
     for (const { gap, stand, part } of parts) {
       const [x, y] = [axis.at(gap), down(part.of)];
       if (stand === "more") expect(x).toBeGreaterThan(edgeAt(highs, y));
@@ -437,7 +453,7 @@ describe("the ground of chance", () => {
         judged.map(({ part }) => part.of),
         HEIGHT,
       ).down(of);
-      const highs = ground.slice(ground.length / 2).toReversed();
+      const { highs } = sidesOf({ ground });
       return {
         isDisc: "meets" in mark,
         inside: axis.at(chance![1] - others!) <= edgeAt(highs, down),
@@ -552,10 +568,10 @@ describe("the names beside the discs", () => {
     const layout = layoutOf(sample(one.seed, one.count, one.outliers, one.base));
     TIERS.forEach((_, tier) => {
       const [plot] = plotWidths(layout, tier);
-      for (const { key, top, bottom } of labelBoxes(layout, tier, plot)) {
+      for (const { key, top, bottom, thread } of labelBoxes(layout, tier, plot)) {
         const own = layout.discs.find((disc) => disc.key === key)!;
-        // The first one's lines are of three heights.
-        if (own === layout.discs[0]) continue;
+        // The first one's lines are of three heights, and one on a thread is tied to its disc.
+        if (own === layout.discs[0] || thread) continue;
         for (const other of layout.discs) {
           const isOver = Math.abs(other.x - own.x) * plot < 24;
           const isApart = Math.abs(other.y - own.y) >= (other.size + own.size) / 2;
@@ -575,6 +591,166 @@ describe("the names beside the discs", () => {
       if (!first) continue;
       for (const { labels } of layout.tiers) expect(labels.has(first.key)).toBe(true);
     }
+  });
+});
+
+describe("the names that hang on a thread", () => {
+  /** Discs beside each other at one height, more of them than have room for a name beside them. */
+  const beside = Array.from({ length: 40 }, (_, seed) => {
+    const next = dice((seed + 1) * 104_729);
+    const parts = Array.from({ length: 18 }, (_, at): OutlierPart => {
+      const of = at < 6 ? Math.round(380 + next() * 60) : Math.round(90 * 10 ** (next() * 1.4));
+      const others = 0.5;
+      const swing = 2.58 * Math.sqrt(0.25 / of);
+      const off = at < 6 ? (1.1 + next() * 3) * (next() > 0.3 ? 1 : -1) : next() * 1.8 - 0.9;
+      return {
+        name: NAMES[at % NAMES.length]!,
+        key: String(at),
+        of,
+        rate: Math.min(1, Math.max(0, others + off * swing)),
+        others,
+        chance: [others - swing, others + swing],
+      };
+    });
+    return { seed, layout: layoutOf(ranked(parts).filter(isJudged)) };
+  });
+  const everywhere = [
+    ...beside,
+    ...samples.map((one) => ({
+      seed: 100 + one.seed,
+      layout: layoutOf(sample(one.seed, one.count, one.outliers, one.base)),
+    })),
+  ];
+
+  it("are those that have no place beside their disc, in a wide plot only", () => {
+    const judged = ranked(seedArgs.data).filter(isJudged);
+    const { discs, tiers } = layoutOf(judged);
+    tiers.forEach(({ labels }, at) => {
+      const hung = [...labels].filter(([, { thread }]) => thread).map(([key]) => key);
+      if (!TIERS[at]!.large) expect(hung).toEqual([]);
+      else {
+        expect(labels.size).toBe(discs.length);
+        expect(hung).toEqual(["Gelbe Birne", "Schwarze Krim, zweite Aussaat", "Harzfeuer"]);
+      }
+    });
+  });
+
+  it("write the first one like the others where it is too large for any place", () => {
+    const judged = ranked(courses).filter(isJudged);
+    const { discs, tiers } = layoutOf(judged, HEIGHT, "Buchungen");
+    const firsts = tiers.map(({ labels }) => labels.get(discs[0]!.key));
+    expect(firsts.map((label) => label?.first)).toEqual([true, true, true, false, true]);
+    expect(tiers[3]!.labels.size).toBe(discs.length);
+  });
+
+  it("stand off the ground where a part of its own verdict cuts a notch into it", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      // Ranges of 99 in 100, and a page that already calls unusual what 95 of 100 would leave out.
+      const parts = sample(seed, 40, 4).map(({ part }) => {
+        const [low, high] = part.chance!;
+        const off = part.rate! - part.others!;
+        const allowed = (off > 0 ? high - part.others! : part.others! - low) * (1.96 / 2.58);
+        return { ...part, unusual: Math.abs(off) > allowed };
+      });
+      const layout = layoutOf(ranked(parts).filter(isJudged));
+      const { lows, highs } = sidesOf(layout);
+      TIERS.forEach((_, tier) => {
+        for (const plot of plotWidths(layout, tier))
+          for (const { name, left, right, top, bottom } of labelBoxes(layout, tier, plot))
+            for (let y = top + 4; y <= bottom - 4; y += 4) {
+              const isOn = right > edgeAt(lows, y) * plot + 1 && left < edgeAt(highs, y) * plot - 1;
+              expect(isOn, `${name} of ${seed}, ${plot}px`).toBe(false);
+            }
+      });
+    }
+  });
+
+  it("take with them a name that stands right under their disc and would read as its own", () => {
+    // Hidden amounts: beside its disc „Harzfeuer“ has room for its name alone, right under the disc of
+    // „Berner Rose“, whose own hangs over it on a thread.
+    const parts = ranked(seedArgs.data).filter(isJudged);
+    const { labels } = plotLayout(parts, {
+      height: HEIGHT,
+      wordsOf: ({ part: { name } }, first) => ({
+        amount: first ? "8888888" : "",
+        unit: "Keimlinge",
+        name,
+        rate: "53,5 % statt 74,4 %",
+      }),
+      middle: "Die anderen",
+      measure: "Gekeimt",
+      tick: String,
+    }).tiers[3]!;
+    expect(labels.get("Berner Rose")!.thread?.up).toBe(true);
+    expect(labels.get("Harzfeuer")!.thread?.up).toBe(false);
+  });
+
+  it("bend gently: a short thread that leans is a hook", () => {
+    for (const { layout } of everywhere)
+      for (const { labels } of layout.tiers)
+        for (const { thread } of labels.values())
+          if (thread?.lean)
+            expect(thread.length - Math.abs(thread.lean)).toBeGreaterThanOrEqual(12);
+  });
+
+  it("lie on nothing, and neither does their thread, at any width", () => {
+    let hung = 0;
+    let bent = 0;
+    for (const { seed, layout } of everywhere) {
+      const { lows, highs } = sidesOf(layout);
+      TIERS.forEach((_, tier) => {
+        for (const plot of plotWidths(layout, tier)) {
+          const boxes = labelBoxes(layout, tier, plot);
+          for (const { key, name, thread, ...box } of boxes) {
+            if (!thread) continue;
+            hung++;
+            if (thread[0]![0] !== thread.at(-1)![0]) bent++;
+            const where = `${name} of ${seed}, ${plot}px`;
+            // It ties the two together: from the disc's edge to the words, a little inside of them.
+            const own = layout.discs.find((disc) => disc.key === key)!;
+            const [from, to] = [thread[0]!, thread.at(-1)!];
+            expect(Math.hypot(from[0] - own.x * plot, from[1] - own.y)).toBeCloseTo(own.size / 2);
+            expect(Math.min(Math.abs(to[1] - box.top), Math.abs(to[1] - box.bottom))).toBeLessThan(
+              1,
+            );
+            expect(to[0], where).toBeGreaterThan(box.left);
+            expect(to[0], where).toBeLessThan(box.right);
+
+            for (const other of boxes) {
+              if (other.key === key) continue;
+              expect(meet(box, other), `${where} on ${other.name}`).toBe(false);
+              for (const [x, y] of thread) {
+                const at = { left: x - 1, right: x + 1, top: y - 1, bottom: y + 1 };
+                expect(meet(at, other), `the thread of ${where} on ${other.name}`).toBe(false);
+              }
+            }
+            for (const disc of layout.discs) {
+              if (disc.key === key) continue;
+              const away = (x: number, y: number) =>
+                Math.hypot(disc.x * plot - x, disc.y - y) - disc.size / 2;
+              const nearest = away(
+                Math.min(box.right, Math.max(box.left, disc.x * plot)),
+                Math.min(box.bottom, Math.max(box.top, disc.y)),
+              );
+              expect(nearest, `${where} on a disc`).toBeGreaterThan(4);
+              for (const [x, y] of thread)
+                expect(away(x, y), `the thread of ${where} on a disc`).toBeGreaterThan(2);
+            }
+            for (const [x, y] of [
+              ...thread,
+              [box.left, box.top],
+              [box.right, box.bottom],
+            ] as const) {
+              const isOn = x > edgeAt(lows, y) * plot && x < edgeAt(highs, y) * plot;
+              expect(isOn, `${where} on the ground`).toBe(false);
+            }
+          }
+        }
+      });
+    }
+    // There are enough of both kinds for this to say something.
+    expect(hung).toBeGreaterThan(200);
+    expect(bent).toBeGreaterThan(20);
   });
 });
 
