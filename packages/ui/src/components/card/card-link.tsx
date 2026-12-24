@@ -26,7 +26,8 @@ export type CardLinkProps = ComponentProps<"a"> & {
  * inside the heading: they are the link's name, and its area is the whole card, so a press anywhere
  * follows it, and a new tab, copying the address and a screen reader's list of links work as at any
  * link. Any other key or link in the card lies over that area and keeps its own hover, press and
- * focus.
+ * focus. A box in it that scrolls or is dragged needs a `tabIndex` for that, or the pointer goes
+ * through it to the link.
  *
  * One card, one `CardLink`. A card whose rows open, or which holds cards that open, is no key: a
  * `CardLink` in its own title is there an underlined link.

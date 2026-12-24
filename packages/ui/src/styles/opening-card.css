@@ -142,11 +142,12 @@
 }
 @layer base {
   /* The one box under a drawing. No `card-picture + *`: a sibling rule has the browser look at
-     everything that follows whenever anything is put into a page. */
+     everything that follows whenever anything is put into a page. It weighs nothing: where there is
+     no drawing it would else undo what the layer says of such a box. */
   [data-slot="card"]:has(> [data-slot="card-picture"]) {
     --card-body-corner: var(--radius-xl);
   }
-  [data-slot="card"] > :last-child:not(:first-child) {
+  :where([data-slot="card"] > :last-child:not(:first-child)) {
     --card-body-face: inherit;
     --card-body-corner: inherit;
     background-image: var(--card-body-face, revert-layer);
@@ -283,7 +284,8 @@
       video[controls],
       [contenteditable],
       [role="button"],
-      [tabindex]
+      [tabindex],
+      [data-slot="slider-control"]
     ) {
     pointer-events: var(--opening-key, revert-layer);
   }
@@ -300,13 +302,16 @@
 
 /* A key that is disabled or busy lets the pointer through by its own class: here that would press
    the card, which nobody meant (twice on „Nicht mehr vorschlagen“, and the page opens). It takes
-   the press, and a quiet key answers with nothing. */
-:where(.opening-card, .opening-row)
-  :is(a, button, input, select, textarea, [role], [tabindex]):is(
-    :disabled,
-    [data-disabled],
-    [aria-disabled="true"]
-  ) {
+   the press, and a quiet key answers with nothing. Outside the layers it beats that class, and with
+   no weight it gives way to what an app writes there itself. */
+:where(
+  :is(.opening-card, .opening-row)
+    :is(a, button, input, select, textarea, [role], [tabindex]):is(
+      :disabled,
+      [data-disabled],
+      [aria-disabled="true"]
+    )
+) {
   pointer-events: var(--opening-key, revert-layer);
   --lf-hover: var(--opening-still-wash, revert-layer);
   --motion-press-scale: var(--opening-still-scale, revert-layer);
