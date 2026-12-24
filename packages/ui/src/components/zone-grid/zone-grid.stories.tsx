@@ -7,9 +7,12 @@ import { Heading } from "@/components/heading/heading";
 import { LocaleProvider } from "@/locale/locale";
 
 import {
+  approvals,
   at,
   atTheBottom,
   countries,
+  deliveries,
+  eightPlants,
   grades,
   inTitle,
   manyRows,
@@ -190,6 +193,34 @@ export const ManyColumnsPhone: Story = {
   render: () => (
     <ZoneGrid className="w-full" rows={twentyWide} {...search} columns={twentyCountries} />
   ),
+};
+
+/** Suppliers by plant: long names in rows, columns and zones, every zone, and some nobody knows. */
+const delivery = {
+  label: "Zulassung der Lieferanten nach Werk",
+  zones: approvals,
+  columns: eightPlants,
+  rows: deliveries,
+  rowsLabel: "Lieferant",
+  detailLabel: "Bestellt",
+  valueLabel: "Note",
+  words: { reached: "zugelassen" },
+} satisfies ZoneGridProps;
+
+/**
+ * Where the legend and the longest cell to be read do not fit on one line, the legend stands on a
+ * line of its own, whether a cell is read or not.
+ */
+export const LongNames: Story = {
+  parameters: { visual: { viewport: { width: 860, height: 420 } } },
+  render: () => <ZoneGrid className="w-full" {...delivery} />,
+};
+
+/** On a phone a figure stays with what it counts where the line above breaks. */
+export const LongNamesPhone: Story = {
+  name: "Long names, phone",
+  parameters: { visual: { viewport: { width: 360, height: 660 } } },
+  render: () => <ZoneGrid className="w-full" {...delivery} />,
 };
 
 /** A long list: the shades still show at a glance which rows are good. */
@@ -376,6 +407,84 @@ export const KeysScroll: Story = {
       const [cell, name] = [document.activeElement!, names].map((it) => it.getBoundingClientRect());
       await expect(cell!.left).toBeGreaterThanOrEqual(name!.right);
     }
+  },
+};
+
+/**
+ * The sample above, a ninth plant and two rows with the longest names. Counted by their letters
+ * these two come out in the wrong order, so the line has to keep room for more than one.
+ */
+const abroad = {
+  ...delivery,
+  columns: [...eightPlants, { key: "CB2", label: "ČB", name: "České Budějovice" }],
+  rows: [
+    ...deliveries,
+    { key: "prize", label: "Gurtbänder Příze Žďárský", cells: { CB2: { zone: "barred" } } },
+    { key: "ohlendorf", label: "Reißverschlüsse Ohlendorf", cells: { CB2: { zone: "barred" } } },
+  ],
+} satisfies ZoneGridProps;
+
+/**
+ * As a test: reading a cell moves neither the legend nor the grid and cuts no name, a count stays
+ * with its words, and no cell takes more room to read than the line keeps for it.
+ */
+export const RoomToRead: Story = {
+  name: "Room to read",
+  render: () => <ZoneGrid drawIn={false} {...abroad} />,
+  play: async ({ canvasElement, step }) => {
+    await document.fonts.ready;
+    const slot = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-slot="zone-grid-${name}"]`)!;
+    const figure = canvasElement.querySelector<HTMLElement>('[data-slot="zone-grid"]')!;
+    /** Reads a cell by the keys while `look` looks. */
+    const reading = async (cell: HTMLElement, look: () => Promise<void>) => {
+      cell.focus({ preventScroll: true });
+      await waitFor(() => expect(slot("readout")).toBeVisible());
+      await look();
+      cell.blur();
+      await waitFor(() => expect(slot("readout")).toBeNull());
+    };
+    const cellAt = (row: number, column: number) =>
+      slot("grid").querySelector<HTMLElement>(
+        `[data-stop][data-row="${row}"][data-column="${column}"]`,
+      )!;
+
+    await step("At any width nothing moves and no name is cut", async () => {
+      const places = () =>
+        ["legend", "grid"].flatMap((name) => {
+          const { left, top } = slot(name).getBoundingClientRect();
+          return [left, top];
+        });
+      // From a wide page over some where the legend has just no room beside it to a small phone.
+      for (const width of [1376, 896, 860, 760, 680, 660, 358, 328, 288]) {
+        figure.style.width = `${width}px`;
+        const atRest = places();
+        // The longest there is to read, a middling one and one of the shortest.
+        for (const cell of [cellAt(7, 8), cellAt(0, 1), cellAt(4, 2)])
+          await reading(cell, async () => {
+            for (const part of slot("readout").children)
+              await expect(part.scrollWidth, `${width}`).toBeLessThanOrEqual(part.clientWidth);
+            await expect(places(), `${width}`).toEqual(atRest);
+          });
+      }
+    });
+
+    await step("Where the count takes two lines, it breaks before what nobody knows", async () => {
+      figure.style.width = "328px";
+      await expect(slot("count").offsetHeight).toBeGreaterThan(28);
+      const unknown = within(slot("count")).getByText("3 nicht bekannt");
+      await expect(unknown.offsetHeight).toBeLessThanOrEqual(28);
+    });
+
+    await step("No cell is longer to read than the room the line keeps", async () => {
+      figure.style.width = "1376px";
+      const long = (line: Element) =>
+        [...line.children].reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+      const line = slot("count").closest("p")!;
+      const room = Math.max(...[...line.children].slice(1).map(long));
+      for (const cell of slot("grid").querySelectorAll<HTMLElement>("[data-stop]"))
+        await reading(cell, () => expect(long(slot("readout"))).toBeLessThanOrEqual(room));
+    });
   },
 };
 

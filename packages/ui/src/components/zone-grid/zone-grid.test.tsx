@@ -5,15 +5,18 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import {
+  approvals,
   atTheBottom,
   countries,
+  deliveries,
+  eightPlants,
   partlyKnown,
   searchZones,
   spread,
   twentyCountries,
 } from "./story-data";
 import { ZoneGrid, type ZoneGridProps, type ZoneGridZone } from "./zone-grid";
-import { standingAt, tallyZones, zoneLooks } from "./zones";
+import { longestReadings, type Standing, standingAt, tallyZones, zoneLooks } from "./zones";
 
 const looks = zoneLooks(searchZones);
 
@@ -76,6 +79,30 @@ describe("what stands where a row and a column cross", () => {
       tallyZones(rows, countries, looks).drawn.map(({ zone }) => zone.key);
     expect(drawn(spread)).toEqual(["top", "first", "below", "none"]);
     expect(drawn(atTheBottom)).toEqual(["none"]);
+  });
+});
+
+describe("the longest there is to read", () => {
+  it("is told by row, column and what stands there together, the longest first", () => {
+    const rows = [
+      { key: "a", label: "Lenkertasche", cells: { DE: { zone: "none" } } },
+      { key: "b", label: "Rucksack", cells: { DE: { zone: "top" }, AT: { zone: "none" } } },
+    ];
+    const said = (standing: Standing) =>
+      standing.kind === "placed" ? standing.look.zone.label : "–";
+    const longest = longestReadings(rows, countries.slice(0, 3), looks, said);
+    expect(longest.map(({ row, column, said: place }) => row + column + place)).toEqual([
+      "Lenkertasche,\u00a0Deutschland · Nicht gelistet",
+      "Rucksack,\u00a0Deutschland · Platz 1 bis 3",
+      "Rucksack,\u00a0Österreich · Nicht gelistet",
+      "Lenkertasche,\u00a0Österreich · –",
+      "Lenkertasche,\u00a0Schweiz · –",
+      "Rucksack,\u00a0Schweiz · –",
+    ]);
+    // A handful of a large grid, whichever way they are counted.
+    expect(
+      longestReadings(deliveries, eightPlants, zoneLooks(approvals), said).length,
+    ).toBeLessThanOrEqual(16);
   });
 });
 
@@ -195,9 +222,18 @@ describe("what a zone grid draws", () => {
 
   it("counts, or says the summary, or nothing where every zone is a good one", () => {
     expect(html()).toContain("</span> von 19 erreicht");
-    expect(html({ rows: partlyKnown })).toContain("</span> von 8 erreicht, 3 nicht bekannt");
+    expect(html({ rows: partlyKnown })).toMatch(/<\/span> von 8 erreicht, .*>3 nicht bekannt</);
     expect(html({ summary: "Zwei neue Plätze." })).not.toContain("von 19");
     expect(html({ zones: searchZones.slice(0, 3) })).not.toContain("erreicht");
+  });
+
+  it("keeps room for the longest there is to read, unseen, in a server's html", () => {
+    const text = html({ columns: eightPlants, zones: approvals, rows: deliveries });
+    expect(text).toContain('data-text="Reißverschlüsse Kern,\u00a0"');
+    expect(text).toContain('data-text="Kaiserslautern · Nicht zugelassen"');
+    // Written by CSS: no text a reader or a test could find.
+    expect(text).not.toContain(">Kaiserslautern · ");
+    expect(text).not.toContain('data-slot="zone-grid-readout"');
   });
 
   it("says that it is empty, and draws no head", () => {

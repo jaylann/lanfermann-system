@@ -3,6 +3,8 @@
  * stand where, and which marks its legend has to explain. Pure and server-safe.
  */
 
+import { textWidth, textWidthAtMost } from "@/internal/text-width";
+
 import type { ZoneGridCell, ZoneGridColumn, ZoneGridRow, ZoneGridZone } from "./zone-grid";
 
 /** The heaviest edge of a zone in forced colours, in px: more would close a square of the legend. */
@@ -114,3 +116,50 @@ export function tallyZones(
 /** A column's name wherever a cell is read. */
 export const columnName = (column: ZoneGridColumn | undefined) =>
   column?.name ?? column?.label ?? "";
+
+/** What the line above says about a cell, in its three parts as they follow each other. */
+export type Reading = { row: string; column: string; said: string };
+
+/** The words that read a cell; `placeSaid` says what stands in it. */
+export const readingAt = (
+  row: ZoneGridRow | undefined,
+  column: ZoneGridColumn | undefined,
+  looks: ReadonlyMap<string, ZoneLook>,
+  placeSaid: (standing: Standing) => string,
+): Reading => ({
+  row: `${row?.label ?? ""},\u00a0`,
+  column: columnName(column),
+  said: ` · ${placeSaid(standingAt(row, column, looks))}`,
+});
+
+/** How many of the longest readings size the line: letters differ in width, so one is not enough. */
+const LONGEST = 8;
+const digits = /\d/g;
+
+/**
+ * The longest there is to read in a grid, by its letters: the first few as the typeface has them,
+ * and the first few by the count that also knows letters the typeface's table does not.
+ */
+export function longestReadings(
+  rows: readonly ZoneGridRow[],
+  columns: readonly ZoneGridColumn[],
+  looks: ReadonlyMap<string, ZoneLook>,
+  placeSaid: (standing: Standing) => string,
+): Reading[] {
+  const readings = rows.flatMap((row) =>
+    columns.map((column) => {
+      const reading = readingAt(row, column, looks, placeSaid);
+      // The line's digits are all of one width.
+      const text = (reading.row + reading.column + reading.said).replace(digits, "0");
+      return { reading, text };
+    }),
+  );
+  const longestBy = (width: (text: string, size: number) => number) =>
+    readings
+      // In thousandths of the font's size, so that a part of a px still tells two apart.
+      .map(({ reading, text }) => ({ reading, width: width(text, 1000) }))
+      .toSorted((a, b) => b.width - a.width)
+      .slice(0, LONGEST)
+      .map(({ reading }) => reading);
+  return [...new Set([...longestBy(textWidth), ...longestBy(textWidthAtMost)])];
+}
