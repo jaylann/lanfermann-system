@@ -319,8 +319,11 @@ export type DatabaseNumberChange = {
  * there is no rating, which draws nothing. It is shown as a `Rating`, without a chip or a dot, in
  * a column as wide as its stars, and sorted by the number.
  *
- * It is filtered and grouped by its whole stars, most first: 4.6 fills four and has only begun
- * the fifth, so it stands under four, the row of stars that looks like its own. In a filter, a
+ * It is filtered and grouped by its whole stars: 4.6 fills four and has only begun the fifth, so
+ * it stands under four, the row of stars that looks like its own. Its groups go from the most
+ * stars down, or from the fewest up where the view sorts by it that way or `groupOrder` says so;
+ * the records without a rating stand last either way. The search finds it by the same whole stars,
+ * in the page's words: „4 Sterne“. In a filter, a
  * group and `hiddenGroups` they are written as text, `"4"`; a record dropped into another group
  * takes its number, `4`. Under one star is a group of its own, there only while it holds records.
  * „Neu“ outside the groups starts a record without a rating, in a group one with that group's.
@@ -332,6 +335,13 @@ export type DatabaseRatingProperty = PropertyBase &
     type: "rating";
     /** How many stars there are; 5 unless given. */
     max?: number;
+    /**
+     * Which way its groups go (a board's columns, too): `desc` (the default) from the most stars
+     * down, `asc` from the fewest up, where the bad reviews are the ones that need somebody. It
+     * orders the groups only, not the records in them. A view that sorts by the rating goes
+     * before it: its groups then run the way its records do.
+     */
+    groupOrder?: DatabaseSort["direction"];
   };
 
 /** One column of the records: what kind of value it holds decides how it is shown and edited. */

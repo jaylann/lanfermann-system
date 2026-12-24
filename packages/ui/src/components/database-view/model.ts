@@ -4,6 +4,7 @@
  * on its own (`model.test.ts`).
  */
 import { starsGiven, starsWidth } from "@/components/rating/rating-value";
+import type { Messages } from "@/locale/messages";
 
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -365,7 +366,8 @@ function folded(text: string): string {
 
 /**
  * The words a record can be found by: its title, its texts, the names of its options and people,
- * and what stands in place of a value nobody knows.
+ * and what stands in place of a value nobody knows. A rating's are not among them: they count
+ * only together (`withoutStars`).
  */
 function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
   const words = [item.title];
@@ -393,13 +395,63 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
   return folded(words.join("\n"));
 }
 
-/** Whether a record is found by what was typed into the search: every word of it, anywhere. */
+/** How the page says a number of stars: „1 Stern“, „5 Sterne“. */
+export type StarWords = Messages["databaseView"]["stars"];
+
+const termsOf = (text: string): string[] => folded(text).split(/\s+/).filter(Boolean);
+
+/**
+ * What is left to look for once the words of a record's ratings are found: „5 Sterne“ typed as it
+ * is said. Only the last word typed may be unfinished („5 Ste“): in „5 st martin“ the „st“ is a
+ * word of its own, to be found in the record's. The words count only side by side
+ * and the number whole, so „5“ alone finds no rating, „Sterne“ alone not every one, and „1 Stern“
+ * neither „10 Sterne“ nor a review of four whose text has a 1. An average is said as its group is:
+ * 4.6 is „4 Sterne“. What has no rating has no words.
+ */
+function withoutStars(
+  terms: readonly string[],
+  item: DatabaseItem,
+  properties: readonly DatabaseProperty[],
+  stars: StarWords,
+): readonly string[] {
+  let left = terms;
+  // Whether the last word typed is still to be found: a rating may have taken it.
+  let typing = true;
+  for (const property of properties) {
+    if (property.type !== "rating") continue;
+    for (const count of heldKeys(property, item.values[property.id])) {
+      const said = termsOf(stars(Number(count)));
+      const at = left.findIndex((_, start) =>
+        said.every((word, index) => {
+          const term = left[start + index];
+          if (term === word) return true;
+          // Only a word is found while it is being typed: a 1 is not the start of 10.
+          const unfinished = typing && start + index === left.length - 1;
+          const last = index > 0 && index === said.length - 1 && !/\d/.test(word);
+          return unfinished && last && term !== undefined && word.startsWith(term);
+        }),
+      );
+      if (at === -1) continue;
+      typing &&= at + said.length < left.length;
+      left = left.toSpliced(at, said.length);
+    }
+  }
+  return left;
+}
+
+/**
+ * Whether a record is found by what was typed into the search: every word of it, anywhere, and a
+ * rating by its number of stars as the page says it (`stars`, in the page's language).
+ */
 export function matchesQuery(
   item: DatabaseItem,
   properties: readonly DatabaseProperty[],
   query: string,
+  stars?: StarWords,
 ): boolean {
-  const terms = folded(query).split(/\s+/).filter(Boolean);
+  const typed = termsOf(query);
+  if (typed.length === 0) return true;
+  const terms = stars ? withoutStars(typed, item, properties, stars) : typed;
   if (terms.length === 0) return true;
   const words = wordsOf(item, properties);
   return terms.every((term) => words.includes(term));
@@ -600,7 +652,8 @@ export function sortItems(
 /**
  * The records a view shows, in its order: those that pass its filters and the search. `kept`
  * names records that stay whatever the filters say: one just made in a filtered view does not
- * vanish under the hand that made it.
+ * vanish under the hand that made it. `stars` is how the page says a rating, which the search
+ * then finds.
  */
 export function visibleItems(
   items: readonly DatabaseItem[],
@@ -609,12 +662,13 @@ export function visibleItems(
   query = "",
   kept: ReadonlySet<string> = new Set(),
   locale = "de",
+  stars?: StarWords,
 ): DatabaseItem[] {
   const filters = view.filters ?? [];
   const passing = items.filter(
     (item) =>
       kept.has(item.id) ||
-      (matchesFilters(item, properties, filters) && matchesQuery(item, properties, query)),
+      (matchesFilters(item, properties, filters) && matchesQuery(item, properties, query, stars)),
   );
   return sortItems(passing, properties, view.sort, locale);
 }
@@ -632,10 +686,33 @@ export type DatabaseSection = {
 };
 
 /**
- * The groups a property makes, in order: the empty one first, then each option or person, or a
- * rating's stars from the most down to none.
+ * Which way the groups of a rating go: as the view sorts by it, so its groups and the records in
+ * them run the same way, else as the property says (`groupOrder`), else from the most stars down.
  */
-export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "items">[] {
+export function starsOrder(
+  property: DatabaseRatingProperty,
+  sort: DatabaseSort | null | undefined,
+): DatabaseSort["direction"] {
+  return sort?.property === property.id ? sort.direction : (property.groupOrder ?? "desc");
+}
+
+/**
+ * What a `GlideFrame` takes as its groups: each by its property and key, in order, so that the
+ * groups of another property are others, also where both are ratings.
+ */
+export function groupsInOrder(sections: readonly DatabaseSection[]): string[] {
+  return sections.map(({ key, group }) => `${group?.property ?? ""}\n${key}`);
+}
+
+/**
+ * The groups a property makes, in order: the empty one first, then each option or person. A
+ * rating's go by its stars (`starsOrder`, which reads the view's `sort`), and there the empty one
+ * stands last either way, as what has no value does in a sort.
+ */
+export function groupsOf(
+  property: DatabaseProperty,
+  sort?: DatabaseSort | null,
+): Omit<DatabaseSection, "items">[] {
   const none = { key: NO_VALUE, group: { property: property.id, value: null } };
   if ("options" in property) {
     return [
@@ -659,10 +736,10 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
   }
   if (property.type === "rating") {
     const max = starsOf(property);
+    const up = starsOrder(property, sort) === "asc";
     return [
-      none,
       ...Array.from({ length: max + 1 }, (_, index) => {
-        const count = max - index;
+        const count = up ? index : max - index;
         const value = String(count);
         return {
           key: groupKey(value),
@@ -670,6 +747,7 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
           stars: { count, max },
         };
       }),
+      none,
     ];
   }
   return [];
@@ -685,14 +763,17 @@ export function groupsOf(property: DatabaseProperty): Omit<DatabaseSection, "ite
 export function sectionsOf(
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
-  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   { keepEmpty = false, keepNoValue = false }: { keepEmpty?: boolean; keepNoValue?: boolean } = {},
 ): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
   const property = propertyById(properties, view.groupBy);
   if (!property || !canGroupBy(property)) {
     return { sections: [{ key: "all", group: null, items: [...visible] }], hidden: [] };
   }
-  const all = groupsOf(property).map((section) => ({ ...section, items: [] as DatabaseItem[] }));
+  const all = groupsOf(property, view.sort).map((section) => ({
+    ...section,
+    items: [] as DatabaseItem[],
+  }));
   const byKey = new Map(all.map((section) => [section.key, section]));
   for (const item of visible) {
     const held = heldKeys(property, item.values[property.id]);

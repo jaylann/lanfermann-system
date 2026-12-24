@@ -112,7 +112,7 @@ export type ItemMenuEntriesProps = {
  * view's own: open, rename, its group, duplicate, delete.
  */
 export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps) {
-  const { open, groupProperty, items, look, commit, can, rowActions, itemMenu } =
+  const { open, groupProperty, items, look, commit, can, rowActions, itemMenu, view } =
     useDatabaseView("ItemMenu");
   const { messages } = useLocale();
   const words = messages.databaseView;
@@ -121,7 +121,7 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
   const item = items.find((entry) => entry.id === id);
   const choices =
     groupProperty && movesBetweenGroups(groupProperty)
-      ? groupChoices(groupProperty, look.chips)
+      ? groupChoices(groupProperty, look.chips, view.sort)
       : [];
   const held = item && groupProperty ? heldKeys(groupProperty, item.values[groupProperty.id]) : [];
   const pageActions = item ? rowActions(item) : [];

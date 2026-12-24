@@ -21,7 +21,7 @@ const scrollsItself = (table: HTMLElement) => table.scrollHeight > table.clientH
  * Whether a script keeps this table's headers in sight: one that scrolls sideways and was asked to
  * (`scroll-stuck`). One that also scrolls up and down is what its headers stick to.
  */
-const movedByScript = (table: HTMLElement) =>
+export const movedByScript = (table: HTMLElement) =>
   table.dataset.narrow === "scroll-stuck" &&
   table.hasAttribute("data-overflow") &&
   !scrollsItself(table);
@@ -116,8 +116,10 @@ export function useStuckHeaders(
     sized.observe(document.body);
     // The table starts or stops scrolling sideways (`useScrollEdges` says so on the box), or
     // stands in a box of its own (`useHeadersOwnScroller`), which changes where its headers stick.
+    // Or its groups turn round, which leaves the table as high as it was and moves each header.
     const told = new MutationObserver(schedule);
     told.observe(box, {
+      childList: true,
       attributes: true,
       attributeFilter: ["data-overflow", "data-own-scroller"],
     });

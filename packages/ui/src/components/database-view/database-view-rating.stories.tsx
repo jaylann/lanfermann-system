@@ -11,6 +11,8 @@ import { flushSync } from "react-dom";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
+import { LocaleProvider } from "@/locale/locale";
+import type { Locale } from "@/locale/messages";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -143,10 +145,30 @@ export const Table: Story = {
   render: () => <Demo />,
 };
 
-/** Grouped by the stars, the most first; the row of stars is the group's name. */
+/**
+ * Grouped by the stars, the most first and what has none last; the row of stars is the group's
+ * name.
+ */
 export const Grouped: Story = {
-  parameters: { visual: { viewport: { width: 1290, height: 1000 } } },
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
   render: () => <Demo view="sterne" />,
+};
+
+/** The shop's reviews with the groups from the fewest stars up: the ones that need an answer. */
+const FEWEST_FIRST: DatabaseProperty[] = REVIEW_PROPERTIES.map((property) =>
+  property.type === "rating" ? { ...property, groupOrder: "asc" } : property,
+);
+
+/** The fewest stars first (`groupOrder`); what has none stands last here as well. */
+export const FewestFirst: Story = {
+  parameters: { visual: { viewport: { width: 1290, height: 1240 } } },
+  render: () => <Demo properties={FEWEST_FIRST} view="sterne" />,
+};
+
+/** The same as a board's columns. */
+export const BoardFewestFirst: Story = {
+  parameters: { visual: { viewport: { width: 1890, height: 760 } } },
+  render: () => <Demo properties={FEWEST_FIRST} view="tafel" />,
 };
 
 /** One and two stars asked for; the filter's chip says them in words. */
@@ -157,7 +179,7 @@ export const Filtered: Story = {
 
 /** A column for each number of stars. A card carried into another one takes its stars. */
 export const Board: Story = {
-  parameters: { visual: { viewport: { width: 1590, height: 760 } } },
+  parameters: { visual: { viewport: { width: 1890, height: 760 } } },
   render: () => <Demo view="tafel" />,
 };
 
@@ -266,6 +288,23 @@ const titlesIn = (root: ParentNode) =>
   [...root.querySelectorAll('[data-slot="database-view-title"]')].map((title) => title.textContent);
 /** The stars of the open sheet, by their names. */
 const sheetOf = (root: HTMLElement) => within(root.ownerDocument.body);
+
+/**
+ * Sorts by the stars from their column's head (the first group's), and waits for the menu to be
+ * gone: while it closes the page takes no press.
+ */
+const sortByStars = async (
+  root: HTMLElement,
+  user: { click: (element: Element) => Promise<void> },
+  name: "Aufsteigend sortieren" | "Absteigend sortieren",
+) => {
+  const page = sheetOf(root);
+  const [head] = within(root).getAllByRole("button", { name: "Sterne" });
+  if (!head) throw new Error("The column of the stars has no head.");
+  await user.click(head);
+  await user.click(await page.findByRole("menuitemradio", { name }));
+  await waitFor(() => expect(page.queryByRole("menu")).toBeNull());
+};
 
 const ONE_COLUMN: DatabaseViewConfig[] = [
   { id: "t", label: "Alle", type: "table", shown: ["sterne"] },
@@ -892,14 +931,354 @@ export const NewOnABoard: Story = {
   },
 };
 
-/** The same in a table by stars: its first group holds five, and nobody gave them. */
+/**
+ * The same in a table by stars: its first group holds five, and nobody gave them. The group it
+ * starts in stands last, and the field is in sight all the same.
+ */
 export const NewInATableByStars: Story = {
   render: () => <Demo view="sterne" items={RATED} onSaved={saved} />,
   play: async ({ canvas, userEvent }) => {
     saved.mockClear();
     const [toolbar] = canvas.getAllByRole("button", { name: "Neu" });
+    if (!toolbar) throw new Error("There is no key for a new record.");
+    await userEvent.click(toolbar);
+    await waitFor(() =>
+      expect(focused()?.closest('[data-slot="database-view-draft"]')).not.toBeNull(),
+    );
+    await waitFor(() => {
+      const field = focused()?.getBoundingClientRect();
+      void expect(field?.top).toBeGreaterThanOrEqual(0);
+      void expect(field?.bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+    await userEvent.keyboard("{Escape}");
     await expect(await writeNew(userEvent, toolbar, "Noch nicht bewertet")).toBeNull();
     await expect(canvas.getByRole("rowgroup", { name: "Ohne Angabe" })).toBeVisible();
+    await expect(groupNames(canvas).at(-1)).toBe("Ohne Angabe");
+  },
+};
+
+/** The view's groups by name, in the order they stand. */
+const groupNames = (canvas: { getAllByRole: (role: string) => HTMLElement[] }) =>
+  canvas
+    .getAllByRole("rowgroup")
+    .map((group) => group.getAttribute("aria-label"))
+    .filter((name) => name !== null);
+
+const RISING = ["1 Stern", "2 Sterne", "3 Sterne", "4 Sterne", "5 Sterne", "Ohne Angabe"];
+const FALLING = [...RISING.slice(0, 5).toReversed(), "Ohne Angabe"];
+
+/** The groups run as the view sorts by the stars, else as the property says; none is last. */
+export const GroupOrder: Story = {
+  render: () => <Demo properties={FEWEST_FIRST} view="sterne" />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    await step("the property says from the fewest up", async () => {
+      await expect(groupNames(canvas)).toEqual(RISING);
+      await expect(titlesIn(canvasElement)[0]).toBe("Falsche Sorte geliefert");
+    });
+    await step("a sort by the stars goes before it", async () => {
+      await sortByStars(canvasElement, userEvent, "Absteigend sortieren");
+      await waitFor(() => expect(groupNames(canvas)).toEqual(FALLING));
+      await sortByStars(canvasElement, userEvent, "Aufsteigend sortieren");
+      await waitFor(() => expect(groupNames(canvas)).toEqual(RISING));
+    });
+  },
+};
+
+/** Many reviews, more good than bad, as a shop has them: the groups are of all sizes. */
+const MANY: DatabaseItem[] = (
+  [
+    [5, 40],
+    [4, 18],
+    [3, 7],
+    [2, 3],
+    [1, 5],
+    [null, 12],
+  ] as const
+).flatMap(([sterne, count]) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `${sterne ?? "ohne"}-${index}`,
+    // Titles that do not stand in their order, so that a sort by them moves the rows.
+    title: `Bewertung ${String(((index * 7) % count) + 1).padStart(2, "0")}`,
+    values: { sterne },
+  })),
+);
+
+const BY_STARS: DatabaseViewConfig[] = (["table", "list", "board"] as const).map((type) => ({
+  id: type,
+  label: type,
+  type,
+  groupBy: "sterne",
+  shown: ["sterne"],
+}));
+
+/** The rows or cards that are on their way to another place. */
+const travelling = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>("[data-glide]")].filter((part) =>
+    part
+      .getAnimations()
+      .some(
+        (animation) =>
+          animation instanceof CSSTransition && animation.transitionProperty === "translate",
+      ),
+  );
+
+/** Every place the open menu stands at, frame by frame, until it is gone. */
+const placesOfMenu = async () => {
+  const places = new Set<number>();
+  for (;;) {
+    const menu = document.querySelector('[data-slot="menu-content"]');
+    if (!menu) return [...places];
+    // Its middle: the sheet grows and shrinks about its own corner.
+    places.add(Math.round(menu.parentElement?.getBoundingClientRect().top ?? 0));
+    await new Promise(requestAnimationFrame);
+  }
+};
+
+const inSight = (element: Element | null | undefined) => {
+  const box = element?.getBoundingClientRect();
+  return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
+};
+
+/**
+ * Sorted by the stars from a column's head, the groups turn round at once with their rows in
+ * them: nothing travels, the menu closes where it stood, and the focus goes to the same head in the
+ * group that stands there now.
+ */
+export const SortTurnsTheGroups: Story = {
+  render: () => <Demo views={BY_STARS} view="table" items={MANY} />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    const page = sheetOf(canvasElement);
+    const heads = () => canvas.getAllByRole("button", { name: "Sterne" });
+    const choose = async (head: HTMLElement | undefined, name: string) => {
+      if (!head) throw new Error("The column of the stars has no head.");
+      await userEvent.click(head);
+      const choice = await page.findByRole("menuitemradio", { name });
+      // It has grown to its size and place before anything is chosen.
+      await waitFor(() =>
+        expect(choice.closest('[data-slot="menu-content"]')?.getAnimations()).toEqual([]),
+      );
+      const stood = Math.round(
+        choice.closest('[data-slot="menu-positioner"]')?.getBoundingClientRect().top ?? 0,
+      );
+      const places = [stood];
+      const watched = placesOfMenu().then((seen) => places.push(...seen));
+      await userEvent.click(choice);
+      const moving = travelling(canvasElement).length;
+      await watched;
+      return { moving, places: [...new Set(places)] };
+    };
+    await step("no row travels and the menu closes where it stood", async () => {
+      const { moving, places } = await choose(heads()[0], "Aufsteigend sortieren");
+      await expect(groupNames(canvas)).toEqual(RISING);
+      await expect(moving).toBe(0);
+      await expect(places).toHaveLength(1);
+    });
+    await step("the first group's head has the focus, and Tab scrolls nothing", async () => {
+      await expect(focused()).toBe(heads()[0]);
+      const scrolled = window.scrollY;
+      await userEvent.tab();
+      await expect(window.scrollY).toBe(scrolled);
+    });
+    await step("scrolled far down, the focus stays in sight as well", async () => {
+      heads()[4]?.scrollIntoView({ block: "center" });
+      const scrolled = window.scrollY;
+      const { moving, places } = await choose(heads()[4], "Absteigend sortieren");
+      await expect(moving).toBe(0);
+      await expect(places).toHaveLength(1);
+      await expect(window.scrollY).toBe(scrolled);
+      await expect(heads()).toContain(focused());
+      await expect(inSight(focused())).toBe(true);
+    });
+    await step("a sort inside the groups still moves the rows", async () => {
+      window.scrollTo(0, 0);
+      const [title] = canvas.getAllByRole("button", { name: "Titel" });
+      const { moving } = await choose(title, "Aufsteigend sortieren");
+      await expect(moving).toBeGreaterThan(0);
+      await expect(focused()).toBe(title);
+    });
+  },
+};
+
+/** The same from the toolbar, in the views that have no heads: nothing travels there either. */
+const sortFromTheToolbar: Story["play"] = async ({ canvas, canvasElement, userEvent }) => {
+  const page = sheetOf(canvasElement);
+  await userEvent.click(canvas.getByRole("button", { name: "Sortieren" }));
+  await userEvent.click(await page.findByRole("menuitemradio", { name: "Sterne" }));
+  await expect(travelling(canvasElement)).toEqual([]);
+  await expect(groupNames(canvas)).toEqual(RISING);
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Titel" }));
+  await expect(groupNames(canvas)).toEqual(FALLING);
+  await expect(travelling(canvasElement)).toEqual([]);
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Eigene Reihenfolge" }));
+  await expect(travelling(canvasElement).length).toBeGreaterThan(0);
+};
+
+export const SortTurnsAList: Story = {
+  render: () => <Demo views={BY_STARS} view="list" items={MANY} />,
+  play: sortFromTheToolbar,
+};
+
+export const SortTurnsABoard: Story = {
+  parameters: { visual: { viewport: { width: 1890, height: 760 } } },
+  render: () => <Demo views={BY_STARS} view="board" items={MANY} />,
+  play: sortFromTheToolbar,
+};
+
+/**
+ * „Neu“ in the toolbar opens its field in the last group, a long way down. Given up with Escape,
+ * the page stands where it was and the key that was pressed has the focus again.
+ */
+export const NewGivenUp: Story = {
+  render: () => <Demo views={BY_STARS} view="table" items={MANY} />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    const [toolbar] = canvas.getAllByRole("button", { name: "Neu" });
+    if (!toolbar) throw new Error("There is no key for a new record.");
+    const opened = async (key: HTMLElement) => {
+      await userEvent.click(key);
+      await waitFor(() =>
+        expect(focused()?.closest('[data-slot="database-view-draft"]')).not.toBeNull(),
+      );
+    };
+    await step("from the toolbar", async () => {
+      window.scrollTo(0, 24);
+      // Pressed, a key that is partly out of sight is scrolled into it.
+      toolbar.focus();
+      const stood = window.scrollY;
+      await opened(toolbar);
+      await expect(window.scrollY).toBeGreaterThan(stood + 400);
+      await userEvent.keyboard("Doch nicht{Escape}");
+      await waitFor(() => expect(focused()).toBe(toolbar));
+      await expect(window.scrollY).toBe(stood);
+    });
+    await step("from the foot of a group, and with an empty field left by Enter", async () => {
+      const foot = canvasElement.querySelector<HTMLElement>('[data-slot="database-view-add"]');
+      if (!foot) throw new Error("The first group has no key for a new record.");
+      foot.focus();
+      const stood = window.scrollY;
+      await opened(foot);
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(focused()).toBe(foot));
+      await expect(window.scrollY).toBe(stood);
+    });
+    await step("once a record is made the page stays with it", async () => {
+      window.scrollTo(0, 0);
+      await opened(toolbar);
+      await userEvent.keyboard("Noch nicht bewertet{Enter}{Escape}");
+      const made = await canvas.findByRole("row", { name: "Noch nicht bewertet" });
+      await expect(inSight(made)).toBe(true);
+    });
+  },
+};
+
+/** On a board from the fewest up, Alt and an arrow and the menu go the way the columns stand. */
+export const MoveFewestFirst: Story = {
+  parameters: { visual: { viewport: { width: 1890, height: 760 } } },
+  render: () => <Demo properties={FEWEST_FIRST} view="tafel" onSaved={saved} />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    saved.mockClear();
+    const page = sheetOf(canvasElement);
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-selection-item="${id}"]`) ?? canvasElement;
+    await step("one column on is a star more", async () => {
+      card("druck").focus();
+      await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+      await waitFor(() => expect(starsSaved("druck")).toBe(3));
+    });
+    await step("after five comes the column without a rating, the last", async () => {
+      await expect(groupNames(canvas).slice(-2)).toEqual(["5 Sterne", "Ohne Angabe"]);
+      card("beste").focus();
+      await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
+      await waitFor(() => expect(starsSaved("beste")).toBeNull());
+    });
+    await step("the menu lists them in the same order", async () => {
+      await userEvent.pointer({ keys: "[MouseRight]", target: card("druck") });
+      await enter(
+        userEvent.keyboard,
+        await page.findByRole("menuitem", { name: "Verschieben nach" }),
+      );
+      await page.findByRole("menuitemradio", { name: "1 Stern" });
+      const names = page.getAllByRole("menuitemradio").map((entry) => entry.textContent);
+      await expect(names).toEqual(["1 Stern", "2 Sterne", "3 Sterne", "4 Sterne", "5 Sterne"]);
+    });
+  },
+};
+
+/** The same reviews on a page whose language can be changed while a search stands. */
+function InALanguage({ start }: { start: Locale }) {
+  const [locale, setLocale] = useState(start);
+  return (
+    <LocaleProvider locale={locale}>
+      <button type="button" className="mb-4" onClick={() => setLocale("de")}>
+        Deutsch
+      </button>{" "}
+      <button type="button" className="mb-4" onClick={() => setLocale("en")}>
+        English
+      </button>
+      <Demo views={ONE_COLUMN} />
+    </LocaleProvider>
+  );
+}
+
+const FIVE_STARS = [
+  "Kruste wie früher",
+  "Seit einem Jahr zufrieden",
+  "Hält eine Woche frisch",
+  "Bester Kuchen der Stadt",
+];
+
+/** Types a search into the view under `root` and expects these records, by title. */
+const searchIn =
+  (
+    root: HTMLElement,
+    user: {
+      clear: (field: Element) => Promise<void>;
+      type: (field: Element, text: string) => Promise<void>;
+    },
+  ) =>
+  async (query: string, titles: string[]) => {
+    const field = within(root).getByRole("searchbox");
+    await user.clear(field);
+    await user.type(field, query);
+    await waitFor(() => expect(titlesIn(root)).toEqual(titles));
+  };
+
+/** The search finds a review by its stars as the page says them, and by them only together. */
+export const SearchByStars: Story = {
+  render: () => <InALanguage start="de" />,
+  play: async ({ canvas, canvasElement, step, userEvent }) => {
+    const finds = searchIn(canvasElement, userEvent);
+    await step("in German", async () => {
+      await finds("5 Sterne", FIVE_STARS);
+      await finds("1 Stern", ["Falsche Sorte geliefert"]);
+    });
+    await step("with another word", async () => {
+      await finds("kuchen 5 sterne", ["Bester Kuchen der Stadt"]);
+    });
+    await step("not by the word alone, but for the title that has it", async () => {
+      await finds("Sterne", ["Ohne Sterne, nur Text"]);
+    });
+    await step("the page changes its language, and the search goes with it", async () => {
+      await finds("5 Sterne", FIVE_STARS);
+      await userEvent.click(canvas.getByRole("button", { name: "English" }));
+      await waitFor(() => expect(titlesIn(canvasElement)).toEqual([]));
+      await userEvent.click(canvas.getByRole("button", { name: "Deutsch" }));
+      await waitFor(() => expect(titlesIn(canvasElement)).toEqual(FIVE_STARS));
+    });
+  },
+};
+
+/** The same on an English page. */
+export const SearchByStarsInEnglish: Story = {
+  render: () => <InALanguage start="en" />,
+  play: async ({ canvasElement, step, userEvent }) => {
+    const finds = searchIn(canvasElement, userEvent);
+    await step("one star and five", async () => {
+      await finds("1 star", ["Falsche Sorte geliefert"]);
+      await finds("5 stars", FIVE_STARS);
+    });
+    await step("the German words find nothing here", async () => {
+      await finds("5 Sterne", []);
+    });
   },
 };
 
@@ -956,20 +1335,15 @@ export const FilterByStars: Story = {
 /** Sorted by the number; what has no stars, and what nobody knows, last either way. */
 export const SortByStars: Story = {
   render: () => <Demo views={ONE_COLUMN} />,
-  play: async ({ canvas, canvasElement, step, userEvent }) => {
-    const page = sheetOf(canvasElement);
-    const sort = async (name: string) => {
-      await userEvent.click(canvas.getByRole("button", { name: "Sterne" }));
-      await userEvent.click(await page.findByRole("menuitemradio", { name }));
-    };
+  play: async ({ canvasElement, step, userEvent }) => {
     const last = ["Ohne Sterne, nur Text", "Seit der Eröffnung dabei"];
     await step("from one star up", async () => {
-      await sort("Aufsteigend sortieren");
+      await sortByStars(canvasElement, userEvent, "Aufsteigend sortieren");
       await waitFor(() => expect(titlesIn(canvasElement)[0]).toBe("Falsche Sorte geliefert"));
       await expect(titlesIn(canvasElement).slice(-2)).toEqual(last);
     });
     await step("from five down", async () => {
-      await sort("Absteigend sortieren");
+      await sortByStars(canvasElement, userEvent, "Absteigend sortieren");
       await waitFor(() => expect(titlesIn(canvasElement)[0]).toBe("Kruste wie früher"));
       await expect(titlesIn(canvasElement).slice(-2)).toEqual(last);
     });

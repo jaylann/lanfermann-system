@@ -46,6 +46,7 @@ import { ItemMenuEntries } from "./item-menu";
 import {
   type DatabaseSection,
   gatherUnknown,
+  groupsInOrder,
   holdsSeveral,
   type KeyStep,
   placeAt,
@@ -582,6 +583,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
         <GlideFrame
           glide={glide}
           change={`${columns.map((section) => section.key).join(",")}\n${placesWithNotes(places, notes)}`}
+          groups={groupsInOrder(columns)}
         />
       </div>
       {drag.layer}

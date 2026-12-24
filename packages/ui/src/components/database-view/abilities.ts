@@ -63,7 +63,7 @@ export function firstToCreate(
 /**
  * The key of the group a „Neu“ outside the groups starts in: the first that takes a new record,
  * one that is `preferred` before the rest (`firstToCreate`). In a view by a rating it is the group
- * without one, also before that holds a record: the first would be five stars, which nobody gave.
+ * without one, also before that holds a record: the first is a number of stars, which nobody gave.
  * Where the page's test refuses that group it is the first that takes one after all, and while the
  * reader has hidden it, none.
  */
@@ -92,7 +92,7 @@ export function sectionsToCreateIn(
   can: Pick<DatabaseAbilities, "create">,
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
-  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups">,
+  view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   started?: string,
 ): ReturnType<typeof sectionsOf> {
   if (started === NO_VALUE) {

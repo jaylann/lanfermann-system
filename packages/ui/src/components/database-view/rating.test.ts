@@ -26,7 +26,7 @@ import {
   visibleItems,
   withGroupValue,
 } from "./model";
-import { keyName, sectionName } from "./parts";
+import { groupChoices, keyName, sectionName } from "./parts";
 import type {
   DatabaseChange,
   DatabaseFilter,
@@ -34,6 +34,7 @@ import type {
   DatabaseItem,
   DatabaseProperty,
   DatabaseRatingProperty,
+  DatabaseSort,
   DatabaseValue,
 } from "./types";
 
@@ -142,6 +143,85 @@ describe("filtering by stars", () => {
   });
 });
 
+describe("searching for stars", () => {
+  const found = (query: string, words = de, items = reviews, properties = [stars]) =>
+    ids(visibleItems(items, properties, {}, query, undefined, undefined, words.databaseView.stars));
+
+  it("finds them as the page says them", () => {
+    expect(found("5 Sterne")).toEqual(["fuenf"]);
+    expect(found("1 stern")).toEqual(["eins"]);
+    expect(found("5 stars", en)).toEqual(["fuenf"]);
+    expect(found("1 star", en)).toEqual(["eins"]);
+  });
+
+  it("goes by the page's language alone", () => {
+    expect(found("5 Sterne", en)).toEqual([]);
+    expect(found("5 stars")).toEqual([]);
+  });
+
+  it("finds an average under its group's name", () => {
+    expect(found("4 Sterne")).toEqual(["fast", "vier"]);
+    expect(found("0 Sterne", de, [review("halb", 0.5)])).toEqual(["halb"]);
+  });
+
+  it("finds them while the word is being typed", () => {
+    expect(found("5 St")).toEqual(["fuenf"]);
+    expect(found("2 star", en)).toEqual(["zwei"]);
+  });
+
+  it("takes only the last word typed for one that is not finished", () => {
+    const item: DatabaseItem = {
+      id: "a",
+      title: "Kuchen von Sankt Martin",
+      values: { sterne: 5, service: 3 },
+    };
+    const both = [stars, { ...stars, id: "service" }];
+    const finds = (query: string) => found(query, de, [item], both).length === 1;
+    expect(finds("martin 5 st")).toBe(true);
+    expect(finds("5 sterne martin")).toBe(true);
+    expect(finds("5 st martin")).toBe(false);
+    expect(finds("5 s kuchen")).toBe(false);
+    // The last word that is left once a rating has taken its own is not the last one typed.
+    expect(finds("5 sterne 3 st")).toBe(true);
+    expect(finds("3 st 5 sterne")).toBe(false);
+  });
+
+  it("takes neither the number nor the word alone", () => {
+    expect(found("5")).toEqual([]);
+    expect(found("Sterne")).toEqual([]);
+    expect(found("Sterne 5")).toEqual([]);
+  });
+
+  it("does not take one star for ten", () => {
+    const ten = { ...stars, max: 12 };
+    const items = [review("a", 1), review("b", 10), review("c", 11), review("d", 12)];
+    expect(found("1 star", en, items, [ten])).toEqual(["a"]);
+    expect(found("1 Stern", de, items, [ten])).toEqual(["a"]);
+    expect(found("11 stars", en, items, [ten])).toEqual(["c"]);
+  });
+
+  it("goes with other words, before or after", () => {
+    expect(found("vier 4 Sterne")).toEqual(["vier"]);
+    expect(found("4 Sterne fast")).toEqual(["fast"]);
+    expect(found("4 Sterne zwei")).toEqual([]);
+    const both = [stars, { ...stars, id: "service" }];
+    const item = { ...review("a", 5), values: { sterne: 5, service: 3 } };
+    expect(found("3 Sterne 5 Sterne", de, [item], both)).toEqual(["a"]);
+    expect(found("3 Sterne 4 Sterne", de, [item], both)).toEqual([]);
+  });
+
+  it("still finds a title that has the words", () => {
+    const item: DatabaseItem = { id: "a", title: "Gern 5 Sterne", values: { sterne: 2 } };
+    expect(found("5 Sterne", de, [item])).toEqual(["a"]);
+  });
+
+  it("does not find a record without a rating by the word for none", () => {
+    expect(found("Ohne Angabe")).toEqual([]);
+    expect(found("0 Sterne")).toEqual([]);
+    expect(found("Not set", en)).toEqual([]);
+  });
+});
+
 describe("grouping by stars", () => {
   const view = { groupBy: "sterne" };
   const keys = (options?: Parameters<typeof sectionsOf>[3], items = reviews) =>
@@ -152,21 +232,71 @@ describe("grouping by stars", () => {
     expect(layoutPatch([stars], {}, "board")).toMatchObject({ type: "board", groupBy: "sterne" });
   });
 
-  it("puts the empty ones first, then the most stars", () => {
-    expect(keys()).toEqual([NO_VALUE, "5", "4", "2", "1"]);
+  it("goes from the most stars down, the empty ones last", () => {
+    expect(keys()).toEqual(["5", "4", "2", "1", NO_VALUE]);
     const { sections } = sectionsOf(reviews, [stars], view);
     expect(sections.map(({ items }) => ids(items))).toEqual([
-      ["leer", "alt"],
       ["fuenf"],
       ["fast", "vier"],
       ["zwei"],
       ["eins"],
+      ["leer", "alt"],
     ]);
   });
 
   it("keeps a board's empty columns, but none for no star", () => {
     expect(keys({ keepEmpty: true }, [])).toEqual(["5", "4", "3", "2", "1"]);
     expect(keys({ keepEmpty: true }, [review("a", 0.5)])).toEqual(["5", "4", "3", "2", "1", "0"]);
+  });
+
+  describe("in an order", () => {
+    const up: DatabaseRatingProperty = { ...stars, groupOrder: "asc" };
+    const all = { keepEmpty: true, keepNoValue: true };
+    const inOrder = (
+      property: DatabaseRatingProperty,
+      sort?: DatabaseSort | null,
+      items = [...reviews, review("halb", 0.5)],
+      hiddenGroups?: string[],
+    ) => sectionsOf(items, [property], { ...view, sort, hiddenGroups }, all);
+    const order = (...given: Parameters<typeof inOrder>) =>
+      inOrder(...given).sections.map(({ key }) => key);
+    const RISING = ["0", "1", "2", "3", "4", "5", NO_VALUE];
+    const FALLING = ["5", "4", "3", "2", "1", "0", NO_VALUE];
+
+    it("goes the way the property says, the empty ones last either way", () => {
+      expect(order(up)).toEqual(RISING);
+      expect(order({ ...stars, groupOrder: "desc" })).toEqual(FALLING);
+      expect(order(stars)).toEqual(FALLING);
+    });
+
+    it("goes the way the view sorts by it, whatever the property says", () => {
+      expect(order(stars, { property: "sterne", direction: "asc" })).toEqual(RISING);
+      expect(order(up, { property: "sterne", direction: "desc" })).toEqual(FALLING);
+    });
+
+    it("takes no order from a sort by something else", () => {
+      expect(order(stars, { property: "title", direction: "asc" })).toEqual(FALLING);
+      expect(order(up, { property: "title", direction: "desc" })).toEqual(RISING);
+      expect(order(up, null)).toEqual(RISING);
+    });
+
+    it("keeps its empty groups in the same order, also a board's", () => {
+      expect(order(up, null, [])).toEqual(["1", "2", "3", "4", "5", NO_VALUE]);
+      expect(order(stars, null, [])).toEqual(["5", "4", "3", "2", "1", NO_VALUE]);
+    });
+
+    it("lists the hidden ones in it as well", () => {
+      const { hidden } = inOrder(up, null, undefined, [NO_VALUE, "5", "1"]);
+      expect(hidden.map(({ key }) => key)).toEqual(["1", "5", NO_VALUE]);
+    });
+
+    it("offers a move the groups as the view has them", () => {
+      const choices = (...[property, sort]: Parameters<typeof order>) =>
+        groupChoices(property, "filled", sort).map(({ id }) => id);
+      expect(choices(stars)).toEqual(["5", "4", "3", "2", "1"]);
+      expect(choices(up)).toEqual(["1", "2", "3", "4", "5"]);
+      expect(choices(stars, { property: "sterne", direction: "asc" })).toEqual(choices(up));
+    });
   });
 
   it("loses no record, whatever its number", () => {
@@ -183,11 +313,11 @@ describe("grouping by stars", () => {
 
   it("has as many groups as stars", () => {
     expect(groupsOf({ ...stars, max: 3 }).map(({ key }) => key)).toEqual([
-      NO_VALUE,
       "3",
       "2",
       "1",
       "0",
+      NO_VALUE,
     ]);
   });
 
@@ -195,13 +325,13 @@ describe("grouping by stars", () => {
     const words = de.databaseView;
     const names = groupsOf(stars).map((group) => sectionName({ ...group, items: [] }, words));
     expect(names).toEqual([
-      "Ohne Angabe",
       "5 Sterne",
       "4 Sterne",
       "3 Sterne",
       "2 Sterne",
       "1 Stern",
       "0 Sterne",
+      "Ohne Angabe",
     ]);
     expect(keyName(stars, "1", en.databaseView)).toBe("1 star");
     expect(keyName(stars, "ohne", words)).toBe("ohne");
@@ -339,6 +469,6 @@ describe("a new record outside the groups", () => {
       );
     expect(keys()).not.toContain(NO_VALUE);
     expect(keys("5")).not.toContain(NO_VALUE);
-    expect(keys(NO_VALUE)[0]).toBe(NO_VALUE);
+    expect(keys(NO_VALUE).at(-1)).toBe(NO_VALUE);
   });
 });
