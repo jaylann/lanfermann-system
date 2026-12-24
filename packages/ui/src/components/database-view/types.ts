@@ -328,6 +328,10 @@ export type DatabaseNumberChange = {
  * takes its number, `4`. Under one star is a group of its own, there only while it holds records.
  * „Neu“ outside the groups starts a record without a rating, in a group one with that group's.
  *
+ * In a `DatabaseViewSearchDock` the stars stand beside a match where the view is grouped by them
+ * or shows them before any `status` and `select`: the order of the view's properties decides. Of
+ * more than five they stand there in figures, „7 von 10“.
+ *
  * At a row's size 4,7 and 4,95 are drawn alike, so averages need a number property beside it.
  */
 export type DatabaseRatingProperty = PropertyBase &
