@@ -92,6 +92,8 @@ const german = {
     /** Between a value and its goal: „12 von 20“, „60 % vom Ziel“. */
     of: "von",
     ofTarget: "vom Ziel",
+    /** After a part's name, for a share that is there and would round to 0 %: „unter 1 %“. */
+    underShare: (least: string) => `unter ${least}`,
     /** What assistive tech calls the plot, and how its keyboard is explained after the name. */
     chart: "Diagramm",
     calendar: "Kalender",
@@ -1305,6 +1307,7 @@ export const en: Messages = {
     more: "More",
     of: "of",
     ofTarget: "of target",
+    underShare: (least) => `under ${least}`,
     chart: "Chart",
     calendar: "Calendar",
     hintValues: "Use the arrow keys to move through the values.",

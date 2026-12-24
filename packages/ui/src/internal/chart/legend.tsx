@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 
 import { forcedBox, forcedEmpty, forcedKeyLine, type MarkInk } from "./forced-colors";
+import { swatchShape } from "./swatch";
 
 export type LegendItem = {
   key: string;
@@ -53,7 +54,7 @@ export function ChartLegend({
             aria-hidden
             className={cn(
               "shrink-0 transition-[background-color,box-shadow] spring-settle",
-              item.mark === "line" ? "h-0.5 w-3 rounded-full" : "size-2.5 rounded-[3px]",
+              item.mark === "line" ? "h-0.5 w-3 rounded-full" : swatchShape,
               item.hidden && "bg-transparent! inset-ring inset-ring-line",
               forced,
             )}

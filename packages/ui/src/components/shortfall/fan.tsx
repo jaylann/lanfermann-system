@@ -5,6 +5,7 @@ import type { ComponentProps, CSSProperties } from "react";
 
 import { fixed } from "@/internal/chart/fixed";
 import type { PlotScale } from "@/internal/chart/plot-aside";
+import { swatchShape } from "@/internal/chart/swatch";
 import { textLines, textWidth } from "@/internal/chart/text-width";
 import { cn } from "@/lib/cn";
 
@@ -61,7 +62,6 @@ import {
   saysMissing,
   slimWidth,
   spoken,
-  swatch,
   travels,
   useEntrance,
   useReading,
@@ -716,13 +716,13 @@ export function StandingFan({
 /** What stands for a step before its name: its piece as it is lit, or its dashes where it has none. */
 function Swatch({ steps, own }: { steps: readonly Step[]; own: boolean }) {
   if (isDrawn(steps))
-    return <span aria-hidden className={cn(swatch, own ? quietPaint(true, "") : litPaint)} />;
+    return <span aria-hidden className={cn(swatchShape, own ? quietPaint(true, "") : litPaint)} />;
   return (
     <svg
       aria-hidden
       viewBox="0 0 10 10"
       className={cn(
-        swatch,
+        swatchShape,
         own
           ? "text-fg-muted forced-colors:text-[GrayText]"
           : "text-accent forced-colors:text-[Highlight]",

@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 
 import { Button } from "@/components/button/button";
 import type { PlotScale } from "@/internal/chart/plot-aside";
+import { swatchShape } from "@/internal/chart/swatch";
 import { textLines, textWidth } from "@/internal/chart/text-width";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
@@ -42,7 +43,6 @@ import {
   RestText,
   saysMissing,
   slimWidth,
-  swatch,
   travels,
   useEntrance,
   useReading,
@@ -207,7 +207,7 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
       data-slot="shortfall-name"
       className="flex max-w-full min-w-0 items-baseline gap-2 text-fg"
     >
-      {drawn && <span aria-hidden className={cn(swatch, piecePaint(lit, true))} />}
+      {drawn && <span aria-hidden className={cn(swatchShape, piecePaint(lit, true))} />}
       <span className="min-w-0">
         <span className={cn(tight && "block truncate")}>{namesOf(view, steps, 1)}</span>
         <span className="text-fg-muted">

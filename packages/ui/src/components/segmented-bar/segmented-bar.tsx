@@ -2,10 +2,12 @@
 
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 
+import { SeriesSwatch } from "@/components/series-swatch/series-swatch";
 import { forcedBox } from "@/internal/chart/forced-colors";
-import { chartFormat, type ChartNumberFormat } from "@/internal/chart/format";
-import { type SeriesColor, seriesPaintOf } from "@/internal/chart/series-color";
+import { chartFormat, type ChartNumberFormat, shareOptions } from "@/internal/chart/format";
+import { type SeriesColor, seriesColorAt, seriesPaint } from "@/internal/chart/series-color";
 import { cn } from "@/lib/cn";
+import { neverAsZero, numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
 export type SegmentedBarItem = {
@@ -52,7 +54,10 @@ export type SegmentedBarProps = Omit<ComponentProps<"div">, "children"> & {
  * harder to read than a length).
  *
  * Pointing at a part, or its name in the legend, quiets the others. The whole split is its
- * accessible name, in words.
+ * accessible name, in words; a part too small to round to a percent is „unter 1 %“ there.
+ *
+ * Beside a list the page writes itself (`legend={false}`), a `SeriesSwatch` before each name is
+ * the legend's own square.
  */
 export function SegmentedBar({
   data,
@@ -66,8 +71,9 @@ export function SegmentedBar({
   onPointerLeave,
   ...props
 }: SegmentedBarProps) {
-  const { tag } = useLocale();
+  const { tag, messages } = useLocale();
   const numbers = chartFormat(locale ?? tag, format);
+  const percents = numberFormatter(locale ?? tag, shareOptions);
   const [active, setActive] = useState<string | null>(null);
   const bar = useRef<HTMLDivElement>(null);
 
@@ -94,7 +100,8 @@ export function SegmentedBar({
   const firstDrawn = drawn[0]?.key;
   const lastDrawn = drawn.at(-1)?.key;
   const radius = size === "tall" ? 5 : 4;
-  const paintOf = (part: Part) => seriesPaintOf(part.item.color, part.index);
+  const colorOf = (part: Part) => part.item.color ?? seriesColorAt(part.index);
+  const paintOf = (part: Part) => seriesPaint(colorOf(part));
   const percent = (value: number) => `${Math.round(value * 100000) / 1000}%`;
 
   // A share printed in a part shows only where it fits with room on both sides; it is never
@@ -113,11 +120,15 @@ export function SegmentedBar({
     return () => watch.disconnect();
   }, [size, data]);
 
+  // A part that is there is never said to be „0 %“. In words: a „<“ is not always read out.
+  const shareSaid = (share: number) => {
+    const text = numbers.share(share);
+    return neverAsZero(share, percents) === text
+      ? text
+      : messages.charts.underShare(numbers.share(0.01));
+  };
   const said = parts
-    .map(
-      (part) =>
-        `${part.item.name} ${numbers.share(part.share)} (${numbers.value(part.item.value)})`,
-    )
+    .map((part) => `${part.item.name} ${shareSaid(part.share)} (${numbers.value(part.item.value)})`)
     .join(", ");
 
   return (
@@ -191,10 +202,7 @@ export function SegmentedBar({
                 active !== null && active !== part.key && "opacity-50",
               )}
             >
-              <span
-                className={cn("size-2.5 shrink-0 rounded-[3px]", forcedBox.kept)}
-                style={{ backgroundColor: paintOf(part).fill }}
-              />
+              <SeriesSwatch color={colorOf(part)} />
               {part.item.name}
               <span className="text-fg-muted tabular-nums">{numbers.share(part.share)}</span>
             </li>
