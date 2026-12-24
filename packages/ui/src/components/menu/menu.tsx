@@ -199,8 +199,43 @@ const rowShortcut = [
   "group-data-disabled:[&_kbd]:bg-transparent group-data-disabled:[&_kbd]:depth-flat group-data-disabled:[&_kbd]:text-on-disabled",
 ].join(" ");
 
-function RowShortcut({ shortcut }: WithShortcut) {
-  return shortcut === undefined ? null : <Shortcut keys={shortcut} className={rowShortcut} />;
+function RowShortcut({ shortcut, after = false }: WithShortcut & { after?: boolean }) {
+  return shortcut === undefined ? null : (
+    // After a detail, which has taken the free room of the row, the keys follow as closely as it
+    // follows the words.
+    <Shortcut keys={shortcut} className={cn(rowShortcut, after && "ml-0 pl-3")} />
+  );
+}
+
+type WithRowDetail = {
+  /**
+   * A second, quieter fact at the row's right end, muted, as the other rows of a menu carry one
+   * („Stand 14:20“ beside „Neu laden“, a count, a size). It is read with the row's words, so it
+   * makes sense after them. It keeps to one line and to its width, and the words wrap beside it.
+   * With a `shortcut` it stands before the keys, and at the end where a touch screen hides them.
+   */
+  detail?: ReactNode;
+};
+
+/**
+ * The detail of a row that acts. It stays muted in a danger row, since it is a fact and not what the
+ * row does. Muted reads below 4.5:1 on the wash of that row in its highlight and on the tint of the
+ * current place, so there it takes the body's colour, as a chosen row's does.
+ */
+function RowDetail({ detail, current = false }: WithRowDetail & { current?: boolean }) {
+  return drawn(detail) ? (
+    <span
+      data-slot="menu-item-detail"
+      className={cn(
+        listItemDetail,
+        "group-data-disabled:text-on-disabled",
+        "group-data-[tone=danger]:not-group-data-disabled:group-data-highlighted:text-fg-body",
+        current && "text-fg-body",
+      )}
+    >
+      {detail}
+    </span>
+  ) : null;
 }
 
 function RowIcon({ icon, current = false }: WithIcon & { current?: boolean }) {
@@ -217,18 +252,20 @@ function RowIcon({ icon, current = false }: WithIcon & { current?: boolean }) {
 }
 
 /**
- * An action. A row that does what keys on the page do shows them at its end (`shortcut`); a row
- * that removes something is a `remove` row.
+ * An action. A row that does what keys on the page do shows them at its end (`shortcut`), one that
+ * has a fact to go with it shows that there (`detail`); a row that removes something is a `remove`
+ * row.
  */
 export function MenuItem({
   className,
   icon,
   tone,
   remove,
+  detail,
   shortcut,
   children,
   ...props
-}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithRemove & WithShortcut) {
+}: MenuPrimitive.Item.Props & WithIcon & WithTone & WithRemove & WithRowDetail & WithShortcut) {
   const look = rowLook({ icon, tone, remove });
   const inRow = useContext(RowContext);
   return (
@@ -240,7 +277,8 @@ export function MenuItem({
     >
       <RowIcon icon={look.icon} />
       {children}
-      <RowShortcut shortcut={shortcut} />
+      <RowDetail detail={detail} />
+      <RowShortcut shortcut={shortcut} after={drawn(detail)} />
     </MenuPrimitive.Item>
   );
 }
@@ -262,12 +300,18 @@ export function MenuLinkItem({
   className,
   icon,
   tone,
+  detail,
   shortcut,
   current = false,
   "aria-current": ariaCurrent = current ? "page" : undefined,
   children,
   ...props
-}: MenuPrimitive.LinkItem.Props & WithIcon & WithTone & WithShortcut & WithCurrent) {
+}: MenuPrimitive.LinkItem.Props &
+  WithIcon &
+  WithTone &
+  WithRowDetail &
+  WithShortcut &
+  WithCurrent) {
   const inRow = useContext(RowContext);
   return (
     <MenuPrimitive.LinkItem
@@ -283,7 +327,8 @@ export function MenuLinkItem({
     >
       <RowIcon icon={icon} current={current} />
       {children}
-      <RowShortcut shortcut={shortcut} />
+      <RowDetail detail={detail} current={current} />
+      <RowShortcut shortcut={shortcut} after={drawn(detail)} />
     </MenuPrimitive.LinkItem>
   );
 }
