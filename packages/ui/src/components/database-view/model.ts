@@ -4,6 +4,7 @@
  * on its own (`model.test.ts`).
  */
 import { starsGiven, starsWidth } from "@/components/rating/rating-value";
+import { type Band, bandOf } from "@/lib/bands";
 import type { Messages } from "@/locale/messages";
 
 import type { OptionChipLook } from "./option-chip";
@@ -14,6 +15,7 @@ import type {
   DatabaseFilter,
   DatabaseGroup,
   DatabaseItem,
+  DatabaseNumberProperty,
   DatabaseOption,
   DatabasePerson,
   DatabasePlace,
@@ -101,6 +103,53 @@ export function unknownOf(
   return property.unknown(item) ?? undefined;
 }
 
+/** A band and what it is named by: its `id`, or its tone (`Band`). */
+export type KeyedBand = { key: string; band: Band };
+
+const keyed = new WeakMap<readonly Band[], KeyedBand[]>();
+
+/** The bands of a number property in their order, each with its key. */
+export function bandsOf({ bands }: Pick<DatabaseNumberProperty, "bands">): readonly KeyedBand[] {
+  if (!bands) return [];
+  let found = keyed.get(bands);
+  if (!found) {
+    const taken = new Set(bands.map(({ id }) => id));
+    found = bands.map((band) => {
+      if (band.id !== undefined) return { key: band.id, band };
+      let key: string = band.tone;
+      for (let count = 2; taken.has(key); count += 1) key = `${band.tone}-${count}`;
+      taken.add(key);
+      return { key, band };
+    });
+    keyed.set(bands, found);
+  }
+  return found;
+}
+
+/**
+ * The band a number is shown in. `own` is what the record says of itself (`band(item)`); where the
+ * property asks the record and nobody handed its answer over, there is none: the range alone could
+ * say the opposite. The one reader of `bands` and `band`: whatever shows a band or asks for one
+ * goes through here.
+ */
+export function bandShown(
+  property: DatabaseNumberProperty,
+  value: DatabaseValue | undefined,
+  own?: string | null,
+): KeyedBand | undefined {
+  if (typeof value !== "number" || isEmpty(value)) return undefined;
+  const bands = bandsOf(property);
+  if (own !== undefined || property.band) return bands.find(({ key }) => key === own);
+  const held = bandOf(value, property.bands);
+  return bands.find(({ band }) => band === held);
+}
+
+/** What a record says its band is, for `bandShown`: `undefined` where the number decides. */
+export function ownBand(property: DatabaseProperty, item: DatabaseItem): string | null | undefined {
+  if (property.type !== "number" || !property.band) return undefined;
+  return isEmpty(item.values[property.id]) ? null : property.band(item);
+}
+
 /** Values of one record that are unknown for the same reason, and the word they share. */
 export type UnknownGroup = { unknown: DatabaseUnknown; properties: DatabaseProperty[] };
 
@@ -123,6 +172,11 @@ export function gatherUnknown(
     else groups.push({ unknown, properties: [property] });
   }
   return groups;
+}
+
+/** Whether the page says that every record has a value here (`required`). */
+export function alwaysSet(property: DatabaseProperty): boolean {
+  return "options" in property && property.required === true;
 }
 
 /** Whether a property holds several values at once. */

@@ -12,6 +12,12 @@ export type BandTone = "success" | "warning" | "danger" | "neutral";
  * highest, both counted in; a band with neither takes whatever the ones before it left.
  */
 export type Band = {
+  /**
+   * What a record names the band by (a number property's `band` in a `DatabaseView`). Without it
+   * its tone does: `"success"`, and `"success-2"` for the next of that tone. Two ranges with the
+   * same `id` are one band.
+   */
+  id?: string;
   /** The lowest number in the band („ab 90“). Without it, the band has no lower end. */
   from?: number;
   /** The highest number in the band („bis 2500“). Without it, the band has no upper end. */

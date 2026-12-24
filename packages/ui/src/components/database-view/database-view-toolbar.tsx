@@ -70,6 +70,7 @@ import {
   ViewMenuEntries,
 } from "./database-view-switch";
 import {
+  alwaysSet,
   calendarOf,
   canDateBy,
   canGroupBy,
@@ -438,7 +439,8 @@ function choicesOf(
         value: option.id,
         label: <OptionChip option={option} look={look} />,
       })),
-      empty,
+      // Asked for already (a view kept from before), it stays, to be taken away.
+      ...(alwaysSet(property) && !held.includes(null) ? [] : [empty]),
     ];
   }
   if (property.type === "person") {

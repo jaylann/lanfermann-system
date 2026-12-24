@@ -198,6 +198,14 @@ export type DatabaseChoiceProperty = PropertyBase & {
   type: "status" | "select" | "multiSelect";
   /** In the order they are offered, and the order a board shows its columns in. */
   options: readonly DatabaseOption[];
+  /**
+   * Every record has a value here (a sensor is of some kind): „Ohne Angabe“, which would list
+   * nothing, is left out of the filter, and of the menu that changes a `status` or a `select`, so
+   * that a value is changed and never taken away. A filter that asks for the empty ones already
+   * keeps its entry, to be ticked off. A record without a value all the same is shown as ever,
+   * and a group of such records too. Of a `multiSelect` only the filter reads it.
+   */
+  required?: boolean;
 };
 
 /** A property that names people: one, or several with `multiple`. */
@@ -270,6 +278,24 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
      */
     bands?: readonly Band[];
+    /**
+     * Which of the `bands` a record is in, where that takes more than the number its cell shows:
+     * the first of three measurements stands there, and the worst of them decides. The band's `id`
+     * (its tone, where it has none: `Band`), or `null` for none; an id `bands` does not hold is
+     * none as well. The ranges of `bands` are then not read, so `{ id: "gut", tone: "success",
+     * label: "Gut" }` is enough.
+     *
+     * Called with the record, and only where it has a number. Keep it quick, and use no hooks in
+     * it. While somebody types a new number the cell keeps the old one and its band; once it is
+     * taken the function is asked again with the record as it then stands. What it reads from another value (a rating
+     * the server keeps) is therefore the old one until the page hands over the record with the new
+     * one: write both in `onItemsChange`, or work the band out from the measurements themselves.
+     *
+     * ```tsx
+     * band: ({ values }) => (typeof values.urteil === "string" ? values.urteil : null)
+     * ```
+     */
+    band?: (item: DatabaseItem) => string | null;
     /**
      * The number is shown with how it changed: „1.317 ↘ −39,9 %“. See `DatabaseNumberChange`.
      */
