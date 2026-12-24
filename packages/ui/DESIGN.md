@@ -2147,6 +2147,18 @@ Every component belongs to one of the four matters, and takes its treatment from
   (`sm`, a phone folds it away) or by the table's own box (`@xl`), which is a size container, so
   the column follows the card or pane the table stands in and the page wraps nothing. Its value
   then stands in another column too, so nothing is lost on a phone.
+  Where the columns all matter, `density="pane"` sets them closer while the table's box is under
+  28rem, beside a page and on a phone alike: 6px beside a cell and above it in place of 12px and
+  8px, a row at least a control high, and headings that wrap and end on one line right over their
+  figures. Four columns then stand in 340px, where the regular rhythm scrolls. The text keeps its
+  15px, and the outer cells in a card its 20px, so the first column still stands under the title of
+  the `CardBar`. The arrow of a sortable column stands in the cell's own room and keeps its place
+  while another column sorts, so no width changes with the order. A word of 14 letters or more is
+  hyphenated, where the page names its language and the browser knows that limit (Safari does not). Not taken: 12px or 16px at the card's edge (the
+  names leave the title's line, for 16px at the most), 13.5px text (no row of the sample had a line
+  less), 8px beside a cell (a word breaks that 6px keeps whole), and a rhythm that changes by
+  itself, since tables on phones today are laid out for the regular one (picked
+  overnight 2026-12-24, Justin to confirm; #709).
 - **Dates and times** are typed the German way and read when the field is left ("30.11.",
   "301126", "14.–30.11.", "9 Uhr", "930"); they show text and submit ISO values. Text that cannot
   be read stays to be corrected, and the field says why at once. `DateField` and

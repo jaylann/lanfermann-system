@@ -207,6 +207,42 @@ describe("a heading without visible words", () => {
   });
 });
 
+describe("the rhythm of a pane", () => {
+  const tableTag = (html: string) => /<table\b[^>]*>/.exec(html)![0];
+
+  it("is asked for, of a table and of its shape while it loads", () => {
+    const rows = <TableBody />;
+    expect(tableTag(renderToStaticMarkup(<Table aria-label="Seiten">{rows}</Table>))).not.toContain(
+      "data-rhythm",
+    );
+    for (const html of [
+      renderToStaticMarkup(
+        <Table aria-label="Seiten" density="pane">
+          {rows}
+        </Table>,
+      ),
+      renderToStaticMarkup(<TableSkeleton density="pane">{rows}</TableSkeleton>),
+    ]) {
+      expect(tableTag(html)).toContain('data-rhythm="pane"');
+    }
+  });
+
+  it("leaves a caller's own room beside a cell", () => {
+    const html = renderToStaticMarkup(
+      <Table aria-label="Seiten">
+        <TableBody>
+          <TableRow>
+            <TableCell className="px-0">Kontakt</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const classes = classesOf(html, "table-cell");
+    expect(classes).toContain("px-0");
+    expect(classes.filter((name) => name.startsWith("px-["))).toEqual([]);
+  });
+});
+
 describe("a stacked table", () => {
   // Below `sm` a stacked cell is a block; that `block` comes after `max-sm:hidden` in the
   // stylesheet and would show the column again on the phone that was to fold it away.
