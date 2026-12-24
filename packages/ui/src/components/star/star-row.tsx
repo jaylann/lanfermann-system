@@ -39,7 +39,8 @@ export type StarRowProps = Omit<StarProps, "fill" | "label"> & {
  * always drawn, the given ones first, so it reads by shape and not by colour.
  *
  * A rating is a `Rating`, which is drawn from this and has its words. A row does not wrap by
- * itself: more stars than its place holds need `columns`. Plain markup and server-safe.
+ * itself: more stars than its place holds need `columns`. Plain markup and server-safe; for a
+ * page with several React roots, see `Star`.
  */
 export function StarRow({ value, count, ...props }: StarRowProps) {
   return <StarDrawing data-slot="star-row" stars={countGiven(value, count)} {...props} />;

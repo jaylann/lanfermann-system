@@ -39,6 +39,9 @@ export type StarProps = OwnSVGProps & {
  * Several stars in one drawing are a `StarRow`, a rating with its words a `Rating`. It is looked
  * at, not pressed: what switches a favourite on and off is a `Toggle`. Plain markup and
  * server-safe.
+ *
+ * A page with several React roots rendered on the server gives each its own `identifierPrefix`, as
+ * React asks wherever ids are made. Without it the stars of one root wear the colours of another's.
  */
 export function Star({ fill = 1, ...props }: StarProps) {
   return <StarDrawing data-slot="star" stars={countGiven(fill, 1)} {...props} />;

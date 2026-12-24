@@ -231,9 +231,10 @@ type StarDrawingProps = Omit<
 /**
  * The stars, however many, as one drawing. A given star and an empty one are each drawn once and
  * stamped at every place, so a long row is not long markup. Internal: `Star` and `StarRow` are the
- * parts, server-safe as this is their client leaf: it needs ids that no other star on the page
- * has, and a Server Component's begin again with every request, so a layout that stayed and the
- * page that came would share them.
+ * parts, server-safe as this is their client leaf: it needs ids of its own, and a Server
+ * Component's begin again with every request, so a layout that stayed and the page that came would
+ * share them. On the client React keeps them apart within one root. Several roots rendered on the
+ * server need an `identifierPrefix` each (`Star` says so to its callers).
  */
 export function StarDrawing({
   stars: { max, given, whole, begun },
