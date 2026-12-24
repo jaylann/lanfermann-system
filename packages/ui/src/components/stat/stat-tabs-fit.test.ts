@@ -23,6 +23,11 @@ describe("whether a row of stat tabs has room", () => {
     expect(overflows([room(66, 66.6)])).toBe(true);
   });
 
+  it("has none on a card whose longest word is wider than its column", () => {
+    expect(overflows([{ ...room(120, 70, 40), word: 118 }])).toBe(false);
+    expect(overflows([room(120, 70), { ...room(120, 70, 40), word: 131 }])).toBe(true);
+  });
+
   it("has room without tabs, and for tabs that are not drawn", () => {
     expect(overflows([])).toBe(false);
     expect(overflows([room(0, 0, 0)])).toBe(false);
