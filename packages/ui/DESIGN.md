@@ -1099,6 +1099,25 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   keyboard's announcement says the same. Side by side every series is named, nought too: its
   column is a place that stays (Justin, 2026-12-15). The legend and the table behind the chart
   keep every series and every value.
+  The end of a column is round, whichever part it is: a part of nought, or one no higher than the
+  gap, opens none, neither under the column's end nor in the line at the foot. Not taken: every
+  part round, which leaves two horns beside each gap and reads as columns pushed into one another,
+  and none, which would set a stack apart from every other column.
+  - **A value nobody counted is no 0.** Under a 0 the line at the foot runs on; where nobody counted
+    (`null`) it breaks into dots, as a gap breaks the line of a `TimeSeriesChart`, and the readout,
+    the keys and the table say the same „Kein Wert“ (`words.quiet`). The mark has no height, since
+    any height is read as an amount, and nine days in a row are one quiet line. Over the counted
+    parts of a stack the dots say that a part is missing; such a stack is read without its sum, which
+    nobody knows. In a stack a field left out beside other parts stays nought, as rows made from a
+    list lack the parts that were not there. Drawn in, those dots come up once the columns have
+    risen under them. Where nobody counted anything at all, the plot holds its sentence alone: an
+    axis would be made up, and there is nothing to read or to walk.
+    Not taken: a dashed bed, as high as the plot or a stub on the foot (it reads as an estimate of
+    that height, and nine in a row are a fence), only its two sides, a hatched and a washed column
+    (louder than the data, and the wash is what the pointer lies on), and a „?“ over the dots.
+  - **The legend can be left out** (`legend={false}`) where the page names every series in its colour
+    right over the chart, with its sum, and nowhere else: it is the only key to the colours at rest.
+    (picked overnight 2026-12-24, Justin to confirm; #709)
 - `Sparkline` is the trend under a `Stat`'s figure or in a table cell: no axes, no readout, the
   latest value a dot. Plain markup; its wash is a mask, so it needs no id.
   With a `usual` it shows what shape a rise or a fall had, 37px high beside its figure in a row (an
@@ -2130,6 +2149,24 @@ Every component belongs to one of the four matters, and takes its treatment from
   (`sm`, a phone folds it away) or by the table's own box (`@xl`), which is a size container, so
   the column follows the card or pane the table stands in and the page wraps nothing. Its value
   then stands in another column too, so nothing is lost on a phone.
+  Where the columns all matter, `density="pane"` sets them closer while the table's box is under
+  36rem, beside a page and on a phone alike: 6px beside a cell and above it in place of 12px and
+  8px, a row at least a control high, and headings that wrap and end on one line right over their
+  figures. Four columns then stand in 340px, where the regular rhythm scrolls; that one needs up to
+  36rem for them, so a lower limit would let the table scroll again as it gets wider. The text keeps
+  its 15px, and the outer cells in a card its 20px, so the first column still stands under the title
+  of the `CardBar`. The arrow of a sortable column stands in the cell's own room and keeps its place
+  while another column sorts, so no width changes with the order; in a column of figures it stands
+  before the words, which end right over the figures whatever sorts. A word of 14 letters or more is
+  hyphenated where the browser can: the page has to name its language, Safari does not know that
+  limit, and Chromium leaves an English word with a capital whole; a soft hyphen in it helps.
+  Not taken: 12px or 16px at the card's edge (the names leave the title's line, for
+  16px at the most), 13.5px text (no row of the sample had a line less), 8px beside a cell (a word
+  breaks that 6px keeps whole), headings that break anywhere (over short figures they become a
+  column of single letters), an arrow after the words of a figure's heading (it stands past the
+  figures, or the words end before them), and a rhythm that changes by itself, since tables on
+  phones today are laid out for the regular one (picked overnight 2026-12-24, Justin to confirm;
+  #709).
 - **Dates and times** are typed the German way and read when the field is left ("30.11.",
   "301126", "14.–30.11.", "9 Uhr", "930"); they show text and submit ISO values. Text that cannot
   be read stays to be corrected, and the field says why at once. `DateField` and

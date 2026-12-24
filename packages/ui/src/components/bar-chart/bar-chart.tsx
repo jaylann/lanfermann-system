@@ -23,7 +23,7 @@ import {
   sayParts,
   widestOf,
 } from "@/internal/chart/details";
-import { forcedBand, forcedColumn, markInkOf } from "@/internal/chart/forced-colors";
+import { forcedBand, forcedColumn, forcedRule, markInkOf } from "@/internal/chart/forced-colors";
 import {
   axisFormat,
   chartFormat,
@@ -56,7 +56,13 @@ export type BarChartSeries<Row> = {
 export type BarChartActive<Row> = { index: number; row: Row };
 
 export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
-  /** One row per category, in the order they stand. */
+  /**
+   * One row per category, in the order they stand. A value nobody counted is `null` (or no field,
+   * or no number): it is no 0, has a mark in its column's place and is said in words
+   * (`words.quiet`, „Kein Wert“). In a stack a field left out beside parts that have a value is a
+   * part that was not there, nought, since rows put together from a list of parts lack it; say
+   * `null` where nobody counted that part. Its stack is then read without a sum.
+   */
   data: readonly Row[];
   /** The field that names a row's category. */
   x: keyof Row & string;
@@ -67,6 +73,13 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
   categoryLabel?: (row: Row) => string;
   /** Several series side by side (`grouped`) or on each other as parts of a whole (`stacked`). */
   layout?: "grouped" | "stacked";
+  /**
+   * Whether the names of several series stand over the plot, each a key that hides its series.
+   * Leave them out (`false`) only where the page names every series in its colour right beside the
+   * chart (a `SeriesSwatch`, with its sum): the reader has no other key to the colours at rest. No
+   * series can be hidden then, and the readout and the table still name each.
+   */
+  legend?: boolean;
   /**
    * The colour of a single series: the text colour, or Indigo for the one chart a view is
    * about. A series that names its own `color` wears that instead.
@@ -130,14 +143,17 @@ export type BarChartProps<Row> = Omit<ComponentProps<"figure">, "children"> & {
    * chart is masked.
    */
   masked?: boolean;
-  /** What stands in the plot without any data. */
+  /**
+   * What stands in the plot where it has no value to draw: no data, or categories nobody counted
+   * anything in. No axis is drawn behind it, and there is nothing to read or to walk.
+   */
   empty?: ReactNode;
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: what assistive
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
-   * sum of a stack in the readout (`total`) and the heads of the table's first column
-   * (`category`) and of its last, for your own lines (`details`). Each one left out is the
-   * provider's.
+   * sum of a stack in the readout (`total`), what stands in the place of a value nobody counted
+   * (`quiet`) and the heads of the table's first column (`category`) and of its last, for your
+   * own lines (`details`). Each one left out is the provider's.
    */
   words?: Partial<BarChartWords>;
 };
@@ -147,15 +163,107 @@ export type BarChartWords = {
   chart: string;
   hint: string;
   total: string;
+  /** What stands for a value nobody counted; the provider's („Kein Wert“) where it is left out. */
+  quiet?: string;
   category: string;
   details: string;
 };
 
-const value = (row: unknown, key: string): number => {
+/** A row's value, or `null` where it holds no number, as a time chart reads its gaps. */
+const value = (row: unknown, key: string): number | null => {
   const raw = (row as Record<string, unknown>)[key];
+  if (raw === null || raw === undefined || raw === "") return null;
   const number = typeof raw === "number" ? raw : Number(raw);
-  return Number.isFinite(number) ? number : 0;
+  return Number.isFinite(number) ? number : null;
 };
+
+/**
+ * In the place of a value nobody counted: the line at the foot breaks into dots, as a gap breaks
+ * the line of a time chart, and runs on solid under a 0. It has no height, which would be read as an
+ * amount, and stays quiet where many categories in a row have none. `over` the counted parts of a
+ * stack the dots stand by themselves: one more belongs there, nobody knows how high.
+ */
+function NoValue({
+  at,
+  over = false,
+  queue,
+}: {
+  at: number;
+  over?: boolean;
+  /** The place in the draw-in of the column it stands over, which it waits for. */
+  queue?: number;
+}) {
+  return (
+    <span
+      data-slot="bar-chart-no-value"
+      aria-hidden
+      className={cn(
+        "absolute inset-x-0 h-1",
+        over ? "-translate-y-px" : "translate-y-1/2 bg-(--chart-gap)",
+        queue !== undefined && "chart-risen",
+      )}
+      style={{ bottom: `${at * 100}%`, "--chart-grow-index": queue } as CSSProperties}
+    >
+      <span
+        className={cn(
+          "absolute inset-x-0 top-px h-0.5 bg-line",
+          "mask-round mask-[radial-gradient(circle_closest-side,black_95%,transparent)] mask-size-[5px_2px]",
+          forcedRule,
+        )}
+      />
+    </span>
+  );
+}
+
+/** Whether nobody counted anything in a category. */
+const isGap = (amounts: readonly (number | null)[]) => amounts.every((part) => part === null);
+
+/** The runs of categories in a row that are marked: where each begins and how many it is long. */
+function runsOf(marked: readonly boolean[]) {
+  const runs: { from: number; count: number }[] = [];
+  marked.forEach((own, index) => {
+    if (!own) return;
+    if (marked[index - 1]) runs.at(-1)!.count += 1;
+    else runs.push({ from: index, count: 1 });
+  });
+  return runs;
+}
+
+/** The corner of a column in px (`rounded-t-xs`), or a little more: from here on down it is square. */
+const CORNER = 5;
+
+/** The gap between two parts of a stack in px. */
+const GAP = 2;
+
+/** The amounts of a stack that are drawn, on each other: nothing below nought, nor what is none. */
+const heights = (amounts: readonly (number | null)[]) =>
+  amounts.map((part) => Math.max(0, part ?? 0));
+
+const sumOf = (amounts: readonly (number | null)[]) =>
+  heights(amounts).reduce((sum, part) => sum + part, 0);
+
+/**
+ * The columns of a stack, lowest part first. Each reaches down to the foot and up to the sum at its
+ * top, a lower one in front of the higher (`order`). The highest part that holds something ends the
+ * column, `under` is how far below that a part ends, and every lower one opens a gap at its own top.
+ * Only a part that is higher than its gap has one (`unit` is how many px one of the axis is): that of
+ * a thinner one, or of nought, would cut the line at the foot, or widen the gap below it.
+ */
+function stackColumns(amounts: readonly (number | null)[], unit: number) {
+  const parts = heights(amounts);
+  const total = sumOf(amounts);
+  const last = parts.findLastIndex((part) => part > 0);
+  let sum = 0;
+  return parts.map((part, place) => {
+    sum += part;
+    return {
+      height: part > 0 ? sum : 0,
+      under: total - sum,
+      gap: part * unit > GAP && place < last,
+      order: parts.length - place,
+    };
+  });
+}
 
 /**
  * Amounts by category: revenue by month, quotes by state, hours by person. A column per
@@ -173,6 +281,7 @@ export function BarChart<Row>({
   label,
   categoryLabel,
   layout = "grouped",
+  legend = true,
   tone = "neutral",
   format,
   integer = writesWhole(format),
@@ -192,10 +301,11 @@ export function BarChart<Row>({
   ...props
 }: BarChartProps<Row>) {
   const { messages, tag } = useLocale();
-  const words: BarChartWords = {
+  const words: Required<BarChartWords> = {
     chart: messages.charts.chart,
     hint: messages.charts.hintValues,
     total: messages.charts.total,
+    quiet: messages.charts.quiet,
     category: messages.charts.category,
     details: messages.charts.details,
     ...wordsProp,
@@ -209,7 +319,8 @@ export function BarChart<Row>({
   const masked = useMasked(maskedProp);
   const unit = maskUnit(locale ?? tag, axisFormat(format));
   /** A figure as it is said and written: not at all while the chart is masked. */
-  const written = (number: number) => (masked ? messages.masked.hidden : numbers.value(number));
+  const written = (number: number | null) =>
+    number === null ? words.quiet : masked ? messages.masked.hidden : numbers.value(number);
   const lines = useDetails(data, details, { locale: locale ?? tag, format, masked });
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [active, setActive] = useState<{
@@ -222,8 +333,9 @@ export function BarChart<Row>({
   const [said, setSaid] = useSaid(masked);
   const finger = useRef<number | null>(null);
 
-  // A single series has no legend to bring it back with: it shows, whatever was hidden before.
-  const shown = series.filter((entry) => series.length === 1 || !hidden.has(entry.key));
+  // Without a legend there is no way to bring a series back: all show, whatever was hidden before.
+  const keyed = legend && series.length > 1;
+  const shown = series.filter((entry) => !keyed || !hidden.has(entry.key));
   const stacked = layout === "stacked" && shown.length > 1;
   const colorOf = (entry: BarChartSeries<Row>) =>
     entry.color === undefined && series.length === 1
@@ -240,12 +352,21 @@ export function BarChart<Row>({
     return typeof raw === "string" || typeof raw === "number" ? String(raw) : "";
   };
 
+  /** What a series counted in a row, `null` where nobody did; see `data` for a stack's parts. */
+  const amount = (row: Row, { key }: BarChartSeries<Row>): number | null => {
+    const own = value(row, key);
+    if (own !== null || layout !== "stacked" || row[key] !== undefined) return own;
+    return series.some((entry) => value(row, entry.key) !== null) ? 0 : null;
+  };
+  const counted = data.some((row) => series.some((entry) => amount(row, entry) !== null));
+
   const axis = useMemo(() => {
-    const values: number[] = [];
+    const values: (number | null)[] = [];
     for (const row of data) {
+      const amounts = shown.map((entry) => amount(row, entry));
       if (stacked)
-        values.push(shown.reduce((sum, entry) => sum + Math.max(0, value(row, entry.key)), 0));
-      else for (const entry of shown) values.push(value(row, entry.key));
+        values.push(amounts.reduce<number>((sum, part) => sum + Math.max(0, part ?? 0), 0));
+      else values.push(...amounts);
     }
     return valueAxis(extent(values), {
       zero: true,
@@ -255,16 +376,20 @@ export function BarChart<Row>({
       maxLines: linesFor(height),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, series, hidden, stacked, height, integer, step]);
+  }, [data, series, hidden, keyed, layout, height, integer, step]);
   const up = (number: number) => share(number, axis.domain);
   const ticks = useAxisTicks(axis.ticks, axis.domain);
   const axisLabel = numbers.axisFor(axis.ticks);
   const zero = up(0);
+  /** How many px of the plot one of the axis is. */
+  const unitHeight = height / (axis.domain[1] - axis.domain[0]);
+  const gaps = runsOf(data.map((row) => isGap(shown.map((entry) => amount(row, entry)))));
   const slots = bands(data.length, data.length > 16 ? 0.25 : 0.35);
 
   // --- the category under the pointer ---------------------------------------------------------
 
-  const current = active && data[active.index] ? active : null;
+  // Where nobody counted anything there is no category to read: the plot holds a sentence.
+  const current = counted && active && data[active.index] ? active : null;
   const activeIndex = current?.shown ? current.index : null;
 
   const rowsOf = (index: number): ReadoutRow[] => {
@@ -272,14 +397,19 @@ export function BarChart<Row>({
     // Of a stack only the parts that are not written as nought are named, and the sum unless
     // one part alone is left. Side by side every series is named: its column is a place.
     const stack = stacked
-      ? stackReading(shown, (entry) => value(row, entry.key), numbers.value)
+      ? stackReading(shown, (entry) => amount(row, entry), numbers.value)
       : null;
+    /** What stands for a figure, or the words where there is none. */
+    const said = (number: number | null) => ({
+      value: written(number),
+      quiet: number === null,
+      masked: masked && number !== null ? unit : undefined,
+    });
     const rows: ReadoutRow[] = (stack?.parts ?? shown).map((entry) => ({
       key: entry.key,
       color: colorOf(entry),
       mark: "swatch",
-      value: written(value(row, entry.key)),
-      masked: masked ? unit : undefined,
+      ...said(amount(row, entry)),
       label: entry.label,
       forced: ink,
     }));
@@ -288,8 +418,7 @@ export function BarChart<Row>({
         key: "__summe",
         color: "transparent",
         mark: "swatch",
-        value: written(stack.total),
-        masked: masked ? unit : undefined,
+        ...said(stack.total),
         label: words.total,
       });
     }
@@ -307,7 +436,19 @@ export function BarChart<Row>({
     () => (lines && reached ? widestOf(data.map((_, index) => contentOf(index))) : undefined),
     // Every text it reads; `lines` changes with the rows, the format, the language and `masked`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [reached, lines, series, hidden, layout, x, categoryLabel, messages, words.total],
+    [
+      reached,
+      lines,
+      series,
+      hidden,
+      keyed,
+      layout,
+      x,
+      categoryLabel,
+      messages,
+      words.total,
+      words.quiet,
+    ],
   );
   // The band in the middle of an odd number leaves the least room, the bands after it.
   const { plot, reach, fit, above } = useReadoutPlace(
@@ -325,7 +466,8 @@ export function BarChart<Row>({
       way: old?.shown && index < old.index ? -1 : 1,
     }));
     if (keyboard) {
-      const values = rowsOf(index).map((row) => `${row.label} ${row.value}`);
+      // Words in the place of a figure stand after a colon.
+      const values = rowsOf(index).map((row) => `${row.label}${row.quiet ? ":" : ""} ${row.value}`);
       const own = sayDetails(lines?.[index] ?? []);
       setSaid(sayParts([`${nameOf(data[index]!)}: ${values.join(", ")}`, own]));
     }
@@ -341,12 +483,12 @@ export function BarChart<Row>({
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse" || data.length === 0 || finger.current !== null) return;
+    if (event.pointerType === "mouse" || !counted || finger.current !== null) return;
     finger.current = event.pointerId;
     show(indexAt(event));
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (data.length === 0) return;
+    if (!counted) return;
     if (event.pointerType !== "mouse" && event.pointerId !== finger.current) return;
     const index = indexAt(event);
     if (activeIndex !== index) show(index);
@@ -361,7 +503,7 @@ export function BarChart<Row>({
     hide();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (data.length === 0) return;
+    if (!counted) return;
     const last = data.length - 1;
     const from = activeIndex;
     const keys: Record<string, number> = {
@@ -401,24 +543,36 @@ export function BarChart<Row>({
   // `translate` so only its value's share shows: it rises and falls without being laid out.
   const column = (
     entry: BarChartSeries<Row>,
-    amount: number,
-    { top, order, gap, queue }: { top: boolean; order: number; gap: boolean; queue: number },
+    end: number,
+    {
+      under = 0,
+      order,
+      gap,
+      queue,
+    }: { under?: number; order: number; gap: boolean; queue: number },
   ) => {
-    const negative = amount < 0;
+    const negative = end < 0;
     const reach = negative
       ? axis.domain[0] < 0
-        ? amount / axis.domain[0]
+        ? end / axis.domain[0]
         : 0
       : axis.domain[1] > 0
-        ? amount / axis.domain[1]
+        ? end / axis.domain[1]
         : 0;
+    // The end of a column is round, whichever part it is. One a hair under it keeps what is left of
+    // the corner, or a part too thin to be seen would leave the column with a square end.
+    const below = under * unitHeight;
     return (
       <span
         key={entry.key}
         aria-hidden
         className={cn(
           "absolute inset-0 block transition-[translate] spring-glide motion-reduce:transition-none",
-          negative ? "rounded-b-xs" : top && "rounded-t-xs",
+          negative
+            ? "rounded-b-xs"
+            : below === 0
+              ? "rounded-t-xs"
+              : below < CORNER && "rounded-t-[calc(var(--radius-xs)-var(--chart-below))]",
           drawIn && !negative && "chart-rise",
           // Parts of a stack are divided by a gap of the ground, not an outline.
           gap && "shadow-[0_-2px_0_0_var(--chart-gap)]",
@@ -429,6 +583,7 @@ export function BarChart<Row>({
             backgroundColor: colorOf(entry),
             translate: `0 ${(negative ? -1 : 1) * (1 - Math.min(1, reach)) * 100}%`,
             zIndex: order,
+            "--chart-below": below > 0 && below < CORNER ? `${below}px` : undefined,
             "--chart-grow-index": queue,
           } as CSSProperties
         }
@@ -450,7 +605,7 @@ export function BarChart<Row>({
       style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
       {...props}
     >
-      {series.length > 1 && <ChartLegend items={legendItems} onToggle={toggle} />}
+      {keyed && <ChartLegend items={legendItems} onToggle={toggle} />}
 
       <div
         ref={axisGridRef}
@@ -475,7 +630,7 @@ export function BarChart<Row>({
             ))
           )}
         </div>
-        {data.length > 0 && (
+        {counted && (
           <AxisLabels
             ticks={ticks}
             locale={locale ?? tag}
@@ -491,8 +646,8 @@ export function BarChart<Row>({
           role="group"
           aria-roledescription={words.chart}
           // The keys are named only where there is something to walk.
-          aria-label={data.length > 0 ? `${label}. ${words.hint}` : label}
-          tabIndex={data.length > 0 ? 0 : undefined}
+          aria-label={counted ? `${label}. ${words.hint}` : label}
+          tabIndex={counted ? 0 : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -511,14 +666,14 @@ export function BarChart<Row>({
             "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
           )}
         >
-          {data.length > 0 && (
+          {counted && (
             <AxisLines
               ticks={ticks}
               line={(value) => (value === 0 ? "bg-line/50" : "bg-hairline")}
             />
           )}
 
-          {data.length === 0 && (
+          {!counted && (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-fg-muted">
               {empty === undefined ? messages.charts.empty : empty}
             </p>
@@ -547,66 +702,81 @@ export function BarChart<Row>({
               pending && "opacity-45",
             )}
           >
+            {counted &&
+              gaps.map(({ from, count }) => (
+                <div
+                  key={from}
+                  className="absolute inset-y-0"
+                  style={{
+                    left: `${(from / data.length) * 100}%`,
+                    width: `${(count / data.length) * 100}%`,
+                  }}
+                >
+                  <NoValue at={zero} />
+                </div>
+              ))}
             {data.map((row, index) => {
               const slot = slots[index]!;
+              const amounts = shown.map((entry) => amount(row, entry));
               return (
                 <div
                   key={index}
                   className="absolute inset-y-0 flex justify-center gap-0.5"
                   style={{ left: `${slot.start * 100}%`, width: `${slot.width * 100}%` }}
                 >
-                  {(stacked ? [null] : shown).map((entry, place) => (
-                    <div
-                      key={entry?.key ?? "stack"}
-                      className="relative h-full max-w-6 min-w-0 flex-1"
-                    >
-                      {/* Above zero, and below it: each a region its columns are clipped to. */}
+                  {(stacked ? [null] : shown).map((entry, place) => {
+                    // What nobody counted has no column: one of no height is a hairline of its
+                    // colour, seen where the line of zero lies between two pixels.
+                    const own = entry ? amounts[place]! : null;
+                    return (
                       <div
-                        className="absolute inset-x-0 top-0 overflow-hidden"
-                        style={{ bottom: `${zero * 100}%` }}
+                        key={entry?.key ?? "stack"}
+                        className="relative h-full max-w-6 min-w-0 flex-1"
                       >
-                        {entry
-                          ? value(row, entry.key) >= 0 &&
-                            column(entry, value(row, entry.key), {
-                              top: true,
+                        {/* Above zero, and below it: each a region its columns are clipped to. */}
+                        <div
+                          className="absolute inset-x-0 top-0 overflow-hidden"
+                          style={{ bottom: `${zero * 100}%` }}
+                        >
+                          {entry
+                            ? own !== null &&
+                              own >= 0 &&
+                              column(entry, own, {
+                                order: 1,
+                                gap: false,
+                                queue: index * Math.max(1, shown.length) + place,
+                              })
+                            : stackColumns(amounts, unitHeight).map(
+                                ({ height, ...looks }, part) =>
+                                  amounts[part] !== null &&
+                                  column(shown[part]!, height, { ...looks, queue: index }),
+                              )}
+                        </div>
+                        {!isGap(amounts) &&
+                          (entry
+                            ? own === null && <NoValue at={zero} />
+                            : amounts.includes(null) && (
+                                <NoValue
+                                  at={up(sumOf(amounts))}
+                                  over
+                                  queue={drawIn ? index : undefined}
+                                />
+                              ))}
+                        {zero > 0 && entry && own !== null && own < 0 && (
+                          <div
+                            className="absolute inset-x-0 bottom-0 overflow-hidden"
+                            style={{ top: `${(1 - zero) * 100}%` }}
+                          >
+                            {column(entry, own, {
                               order: 1,
                               gap: false,
-                              queue: index * Math.max(1, shown.length) + place,
-                            })
-                          : (() => {
-                              // A stack: the top of each part is the sum up to it. The highest
-                              // part is drawn first and the lower ones in front of it.
-                              let sum = 0;
-                              const parts = shown.map((part) => {
-                                sum += Math.max(0, value(row, part.key));
-                                return { part, sum };
-                              });
-                              return parts.map(({ part, sum: top }, place) =>
-                                column(part, top, {
-                                  top: place === parts.length - 1,
-                                  order: parts.length - place,
-                                  // Every part with another above it opens a gap at its top.
-                                  gap: place < parts.length - 1,
-                                  queue: index,
-                                }),
-                              );
-                            })()}
+                              queue: index,
+                            })}
+                          </div>
+                        )}
                       </div>
-                      {zero > 0 && entry && value(row, entry.key) < 0 && (
-                        <div
-                          className="absolute inset-x-0 bottom-0 overflow-hidden"
-                          style={{ top: `${(1 - zero) * 100}%` }}
-                        >
-                          {column(entry, value(row, entry.key), {
-                            top: false,
-                            order: 1,
-                            gap: false,
-                            queue: index,
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })}
@@ -705,7 +875,7 @@ export function BarChart<Row>({
                 <tr key={index}>
                   <th scope="row">{nameOf(row)}</th>
                   {series.map((entry) => (
-                    <td key={entry.key}>{written(value(row, entry.key))}</td>
+                    <td key={entry.key}>{written(amount(row, entry))}</td>
                   ))}
                   {lines && <td>{sayDetails(lines[index]!)}</td>}
                 </tr>

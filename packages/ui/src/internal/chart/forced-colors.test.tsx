@@ -457,6 +457,20 @@ const sources: [name: string, draw: ReactNode][] = [
     <BarChart key="stack" data={months} x="month" series={two} layout="stacked" label="Summe" />,
   ],
   [
+    "a BarChart with a month nobody counted, and one in a part of it",
+    <BarChart
+      key="gaps"
+      data={[
+        { month: "2026-10-01", revenue: null, costs: null },
+        { month: "2026-11-01", revenue: 18, costs: null },
+      ]}
+      x="month"
+      series={two}
+      layout="stacked"
+      label="Summe"
+    />,
+  ],
+  [
     "a TimeSeriesChart of one series, as an area",
     <TimeSeriesChart
       key="area"
@@ -861,6 +875,20 @@ describe("a bar chart in forced colours", () => {
     expect(parts).toHaveLength(6);
     for (const part of parts) expect(wears(part, forcedColumn("kept", false))).toBe(true);
     expect(html).toContain("forced-colors:[--chart-gap:Canvas]");
+  });
+
+  it("breaks the line at the foot into dots of the system's grey where nobody counted", () => {
+    const html = renderToStaticMarkup(
+      <BarChart
+        data={[...months, { month: "2027-02-01", revenue: null }]}
+        x="month"
+        series={one}
+        label="Umsatz"
+      />,
+    );
+    const dots = tags(html).filter((tag) => tag.classes.includes("mask-round"));
+    expect(dots).toHaveLength(1);
+    expect(wears(dots[0]!, forcedRule)).toBe(true);
   });
 });
 
