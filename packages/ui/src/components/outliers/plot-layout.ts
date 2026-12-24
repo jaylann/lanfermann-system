@@ -190,11 +190,15 @@ const NONE = 1e-9;
  * something else: who asks for a least distance as well has a ground that goes straight up where
  * chance would be narrower than that.
  */
-export function groundOf(parts: readonly Judged[], { down, sizeAt, fall }: Heights): Ground {
+export function groundOf(
+  parts: readonly Judged[],
+  { down, sizeAt, fall }: Heights,
+  stops = true,
+): Ground {
   const sorted = [...parts].sort((a, b) => b.part.of - a.part.of);
   // A rate that can't be below nought has no ground there either: where the caller's ranges stop at
-  // nought, so does it.
-  const isShare = parts.every(({ rate, others, low }) => rate >= 0 && others + low >= 0);
+  // nought, so does it. Not where nothing may be measured (`stops`): that edge is a known rate.
+  const isShare = stops && parts.every(({ rate, others, low }) => rate >= 0 && others + low >= 0);
   const floor = isShare ? -Math.max(...parts.map(({ others }) => others)) : -Infinity;
 
   /** By their logarithms, as a width is never below nought. */
@@ -388,6 +392,7 @@ type LayoutOptions = {
   /**
    * Left out, nothing may tell how far it is from one place to another, so there are no marks either:
    * they stand at round distances. The words of the two `sides` stand there instead, beside the middle.
+   * The ground then stops nowhere, and the parts are to come with ranges that don't (`unstopped`).
    */
   tick?: (value: number) => string;
   sides?: readonly [lower: string, higher: string];
@@ -405,7 +410,7 @@ export function plotLayout(
     parts.map(({ part }) => part.of),
     height,
   );
-  const { at: groundAt, bends } = groundOf(parts, heights);
+  const { at: groundAt, bends } = groundOf(parts, heights, tick !== undefined);
   const ends = [groundAt(0), groundAt(height)].flatMap(({ low, high }) => [
     low * 1.12,
     high * 1.12,

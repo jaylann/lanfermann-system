@@ -153,6 +153,16 @@ export const MaskedScale: Story = {
   args: { masked: true, maskScale: true },
 };
 
+/**
+ * Of something rare. The ground would stop at a rate of nought, and that place alone is a scale: with
+ * `maskScale` it goes on there as on the other side. The parts without any case still stand there, one
+ * under the other, so of rare things the counts are not safe.
+ */
+export const MaskedScaleRare: Story = {
+  name: "Masked scale, rare",
+  args: { ...manyArgs, masked: true, maskScale: true },
+};
+
 /** The same on a phone, with some of each kind unfolded. */
 export const MaskedScalePhone: Story = {
   name: "Masked scale, phone",

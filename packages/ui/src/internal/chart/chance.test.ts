@@ -197,6 +197,31 @@ describe("a usual that was counted itself", () => {
           }
   });
 
+  it("goes on saying it where the counting out would begin again", () => {
+    // Beside 20 % of nine, 355 of 700 are clear by the room alone, since half of both together are
+    // enough of either kind. Beyond half there are fewer of the other kind again.
+    for (const against of [
+      { usual: 0.2, on: 9, about: true },
+      { usual: 2 / 9, on: 9 },
+      { usual: 0.3, on: 10 },
+      { usual: 0.67, on: 11, about: true },
+      { usual: 0.7, on: 25, about: true },
+      { usual: 0.246, on: 30, about: true },
+    ])
+      for (const whole of [40, 200, 450, 700])
+        for (const confidence of [0.9, 0.95, 0.99] as const) {
+          const told = Array.from({ length: whole + 1 }, (_, part) =>
+            verdictOf({ part, whole }, against.usual, confidence, against),
+          );
+          const [below, above] = [told.lastIndexOf("below"), told.indexOf("above")];
+          expect(told.slice(0, below + 1).filter((one) => one !== "below")).toEqual([]);
+          expect(above < 0 ? [] : told.slice(above).filter((one) => one !== "above")).toEqual([]);
+        }
+    const nine = { on: 9, about: true };
+    expect(verdictOf({ part: 355, whole: 700 }, 0.2, 0.95, nine)).toBe("above");
+    expect(verdictOf({ part: 394, whole: 700 }, 0.2, 0.95, nine)).toBe("above");
+  });
+
   it("counts whole cases, also of a share that does not multiply back to them", () => {
     // 4 / 49 * 49 is a hair less than 4, which would be too few of them to say anything. That all four
     // fall to the smaller one is 49 * 48 * 47 * 46 of 294 * 293 * 292 * 291: 0.0007.

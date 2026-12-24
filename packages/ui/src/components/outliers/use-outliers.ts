@@ -18,6 +18,7 @@ import {
   type OutlierPart,
   ranked,
   rateDigits,
+  unstopped,
 } from "./outliers";
 
 /** The words an `OutlierPlot` and an `OutlierList` say on their own (`words`). */
@@ -114,10 +115,16 @@ export type OutlierProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   masked?: boolean;
   /**
-   * Hides with the amounts all that the drawing could be measured by: the marks of the plot's scale and
-   * every rate. In their place stands on which side of the others a part is („niedriger“, „höher“). The
-   * drawing stays as it is: who differs, who by more, and who was counted on more. Without `masked` it
-   * does nothing.
+   * Hides with the amounts what the drawing can be measured by: the marks of the plot's scale and every
+   * rate. In their place stands on which side of the others a part is („niedriger“, „höher“). Who
+   * differs, who by more, and who was counted on more can still be seen. A range that stops at a rate
+   * of nought or of all would be a scale as well, so its ground goes on there as far as on the other
+   * side. Without `masked` it does nothing.
+   *
+   * It is a screen, no lock: a part still stands where its cases put it. **Of something rare the counts
+   * can be found all the same.** Parts with no case at all stand in one line, which is a rate of nought,
+   * and a ruler does the rest; and small parts lie on a grid of whole cases, for whoever takes their
+   * places from the page's source. Where nobody may find the counts, don't show the figure.
    */
   maskScale?: boolean;
   /** Whether the marks come in where the figure first shows (the default). Off under reduced motion. */
@@ -188,7 +195,10 @@ export function useOutliers({
   const language = locale ?? tag;
   const masked = useMasked(maskedProp);
   const scaleless = masked && maskScale;
-  const rows = useMemo(() => ranked(data), [data]);
+  const rows = useMemo(() => {
+    const held = ranked(data);
+    return scaleless ? unstopped(held) : held;
+  }, [data, scaleless]);
   const words = useMemo(
     (): OutlierWords => ({ ...messages.outliers, ...wordsProp }),
     [messages, wordsProp],

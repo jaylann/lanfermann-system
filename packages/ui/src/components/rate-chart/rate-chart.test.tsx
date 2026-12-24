@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
+import { de } from "@/locale/messages";
 
-import { RateChart, type RateChartProps } from "./rate-chart";
+import { RateChart, type RateChartProps, type RateChartWords } from "./rate-chart";
 import { events, holes, months, parcels, parcelsBefore, repairs, shop, sparse } from "./story-data";
 
 const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
@@ -287,6 +288,22 @@ describe("a usual known on about how many", () => {
         expect(said).not.toMatch(/(?<!etwa |about )1[.,]200/);
       }
     }
+  });
+
+  it("is written in whole cases, as they come", () => {
+    const some = (about: number) => plain(draw({ data: sparse, usual: { rate: 0.078, about } }));
+    expect(some(1200.5)).toContain("von etwa 1.201 üblich");
+    expect(some(1200.4)).toContain("von etwa 1.200 üblich");
+    // On none there is no such rate: the usual is what the stretches make together.
+    expect(some(0)).not.toMatch(/etwa|7,8/);
+  });
+
+  it("needs no word of its own from a page that words the whole chart", () => {
+    // As it was written before there was one: this has to go on being all of them.
+    const { rate, chart, hintValues: hint, details, markers } = de.charts;
+    const { tooFew } = de.ofHundred;
+    const words: RateChartWords = { ...rate, tooFew, chart, hint, details, markers };
+    expect(plain(draw({ data: sparse, usual, words }))).toContain("7,8 % von etwa 1.200 üblich");
   });
 
   it("is hidden with the other figures", () => {

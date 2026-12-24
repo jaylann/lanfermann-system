@@ -4,7 +4,7 @@ import { linesIn, textWidthAtMost } from "@/internal/text-width";
 import { threadPoints } from "@/internal/thread";
 
 import { courses, seedArgs } from "./outlier-story-data";
-import { isJudged, isOutside, type Judged, type OutlierPart, ranked } from "./outliers";
+import { isJudged, isOutside, type Judged, type OutlierPart, ranked, unstopped } from "./outliers";
 import {
   discSizes,
   GAP,
@@ -74,7 +74,7 @@ const layoutOf = (parts: readonly Judged[], height = HEIGHT, unit = "Plätze") =
 const SIDES = ["niedriger", "höher"] as const;
 /** The same without a scale: the two sides are named in its place. */
 const unscaled = (parts: readonly Judged[]) =>
-  plotLayout(parts, {
+  plotLayout(unstopped(parts).filter(isJudged), {
     height: HEIGHT,
     wordsOf: ({ part: { name } }) => ({ amount: "000000", unit: "Plätze", name, rate: "höher" }),
     middle: "Die anderen",
@@ -766,12 +766,33 @@ describe("the names that hang on a thread", () => {
 });
 
 describe("the scale under the plot", () => {
-  it.each(samples)("names the two sides without it, and moves no mark (%o)", (one) => {
+  // The ranges of these samples stop at nought, and those near one at all.
+  it.each(samples)("draws no end of the ground without it, and else the same (%o)", (one) => {
     const parts = sample(one.seed, one.count, one.outliers, one.base);
     const [layout, scaled] = [unscaled(parts), layoutOf(parts)];
-    expect([layout.ground, layout.dots, layout.discs]).toEqual([
-      ...[scaled.ground, scaled.dots, scaled.discs],
-    ]);
+    const isStopped = ({ ground }: PlotLayout) =>
+      sidesOf({ ground }).lows.some(([x, y], at, all) => {
+        const before = all[at - 1];
+        return before && x === before[0] && y > before[1];
+      });
+    expect(isStopped(layout)).toBe(false);
+    const isOpen = unstopped(parts).every(
+      ({ low, high }, at) => low === parts[at]!.low && high === parts[at]!.high,
+    );
+    if (isOpen && !isStopped(scaled)) {
+      expect([layout.ground, layout.dots, layout.discs]).toEqual([
+        ...[scaled.ground, scaled.dots, scaled.discs],
+      ]);
+    }
+    const { lows, highs } = sidesOf(layout);
+    for (const { held, x, y } of layout.dots) {
+      expect(x, held.key).toBeGreaterThan(edgeAt(lows, y) - 0.01);
+      expect(x, held.key).toBeLessThan(edgeAt(highs, y) + 0.01);
+    }
+  });
+
+  it.each(samples)("names the two sides without it (%o)", (one) => {
+    const layout = unscaled(sample(one.seed, one.count, one.outliers, one.base));
     // One of them may have no room beside the middle, in no tier: then it is left out.
     expect([0, -1, 1]).toEqual(expect.arrayContaining(layout.ticks.map(({ value }) => value)));
     expect(layout.ticks.every(({ x }) => x === layout.axis.at(0))).toBe(true);

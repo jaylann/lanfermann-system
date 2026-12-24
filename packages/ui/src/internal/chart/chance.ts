@@ -158,7 +158,8 @@ export function verdictOf(
 ): Verdict {
   if (part === null || whole === null) return "unknown";
   if (whole <= 0) return "few";
-  const side = sideOf(part / whole, roomOf(usual, whole, confidence, { on, share }));
+  const room = roomOf(usual, whole, confidence, { on, share });
+  const side = sideOf(part / whole, room);
   // What to expect if the two were alike: of an exact usual its share, else that of both together.
   const exact = on === Infinity;
   const cases = exact ? 0 : countOf(usual, on);
@@ -196,5 +197,23 @@ export function verdictOf(
   const orMore = atLeast(seen, chance);
   const half = (orMore + atLeast(seen + 1, chance)) / 2;
   const luck = exact ? orMore : many ? half : 1 - half;
-  return luck < (1 - confidence) / 2 ? side : "few";
+  if (luck < (1 - confidence) / 2) return side;
+  if (exact) return "few";
+  // Where the room alone has judged a pair that lies less far apart, this one is not less clear. Of
+  // those out of the room it is the one with the most of the rarer kind, so the nearest to half and half.
+  const above = side === "above";
+  const past = ({ low, high }: Room, of: number, up: boolean) =>
+    up ? Math.floor(high * of) + 1 : Math.ceil(low * of) - 1;
+  const ends = [
+    past(room, whole, above) + cases,
+    // About so many are the ones they are: only the stretch could have been another.
+    part +
+      (about
+        ? cases
+        : past(roomOf(part / whole, on, confidence, { on: whole, share }), on, !above)),
+  ];
+  const [least, most] = [Math.min(...ends), Math.max(...ends)];
+  const nearest = least + Math.min(most - least, Math.max(0, Math.round(all / 2 - least)));
+  const enough = (Math.min(whole, on) * (share ? Math.min(nearest, all - nearest) : most)) / all;
+  return enough >= LEAST_EXPECTED ? side : "few";
 }

@@ -85,7 +85,8 @@ export type RateChartWords = RateAnswerWords &
   RateTableWords & {
     alone: string;
     per: string;
-    about: string;
+    /** Before how many a usual rests on where that is an estimate; the provider's when left out. */
+    about?: string;
     tooFew: string;
     chart: string;
     hint: string;
@@ -142,12 +143,15 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * Where only the rate is known and about how many it rests on (a report's „8 %, rund 1.200 Befragte“),
    * give those, `{ rate: 0.08, about: 1200 }`: the ground is as wide as with so many counts, and they
    * are never said to be counted. Where the chart writes them, with too few in every stretch, it says
-   * „8,0 % von etwa 1.200 üblich“, with the number as it is given: round it.
+   * „8,0 % von etwa 1.200 üblich“. Give the number as round as it is known; a fraction of a case is
+   * never written.
    *
-   * Without it, or where it can be no share, the share all stretches make together. Each of them is part
-   * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
-   * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it rather says chance than clear;
-   * with only a few stretches, name the usual.
+   * Without it the usual is the share all stretches make together, and so it is where what is given can
+   * be none: a rate that can be no share, or a `whole` or an `about` that is 0, less or no number. The
+   * rate beside such an `about` is dropped with it; by itself it would be taken as exact.
+   * Each stretch is part of the share of all, which pulls that a little towards every one, and the
+   * ground is a little wider than it has to be: 4 % with twelve stretches, 15 % with four, 41 % with
+   * two. So it rather says chance than clear; with only a few stretches, name the usual.
    */
   usual?: number | { part: number; whole: number } | { rate: number; about: number };
   /**
@@ -320,7 +324,7 @@ export function RateChart({
   const { messages, tag: provided } = useLocale();
   const tag = locale ?? provided;
   const words = useMemo(
-    (): RateChartWords => ({
+    (): Required<RateChartWords> => ({
       ...messages.charts.rate,
       tooFew: messages.ofHundred.tooFew,
       about: messages.charts.way.about,
@@ -633,7 +637,7 @@ export function RateChart({
   const usualFigures =
     usualOn &&
     ("about" in usualOn
-      ? `${write(usualOn.rate)} ${joined} ${words.about}\u00a0${count(usualOn.about)}`
+      ? `${write(usualOn.rate)} ${joined} ${words.about}\u00a0${count(Math.round(usualOn.about))}`
       : `${count(usualOn.part)} ${joined} ${count(usualOn.whole)}`);
   const fewCounted =
     !few || masked
