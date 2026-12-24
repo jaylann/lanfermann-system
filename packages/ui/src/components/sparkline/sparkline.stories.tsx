@@ -21,9 +21,12 @@ import { Sparkline, type SparklineProps } from "./sparkline";
 import {
   type AgainstUsual,
   bloodPressure,
+  closed,
   cutOut,
   entries,
+  handful,
   hardest,
+  nothing,
   room,
   turned,
 } from "./story-data";
@@ -234,6 +237,24 @@ export const Reach: Story = {
       <Shape name="5 füllen die Höhe" {...room} reach={5} />
       <Shape name="Fernsehbeitrag, höchstens 580 mehr" {...of("turmuhr")} reach={600} />
       <Shape name="Lange Nacht, 155 mehr" {...of("nacht")} reach={600} />
+    </div>
+  ),
+};
+
+/**
+ * A handful a day: one day usually has one and the next three, and as shares of them an even rise is
+ * all peaks. `reach={{ share: 1 }}` holds it against the busiest usual day. Where a day usually has
+ * none, the curve does so by itself.
+ */
+export const Handful: Story = {
+  name: "A handful a day",
+  parameters: { visual: { viewport: { width: 600, height: 230 } } },
+  render: () => (
+    <div className="grid w-[34rem] max-w-full grid-cols-2 gap-x-8 gap-y-6">
+      <Shape name="Fünf am Tag, üblich eine bis drei" {...handful} />
+      <Shape name="Am stärksten üblichen Tag gemessen" {...handful} reach={{ share: 1 }} />
+      <Shape name="Am Wochenende sonst keine" {...closed} />
+      <Shape name="Fünf Tage ohne, dann eine" {...nothing} />
     </div>
   ),
 };

@@ -1054,6 +1054,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   stretch lies on the level, but for those that lead into one or out of it, which are grey. A day
   without a value or without a usual is a gap, in the level as well; days still being counted are
   dots; where no usual is known the plain line stands from nought in the text colour.
+  A day is a share of its own usual (#590). Of a handful a day such shares lie far apart though the
+  amounts do not: `reach={{ share: 1 }}` then holds a rise against the busiest usual day of the
+  stretches (#666), and the curve does so by itself where one of their days is usually nought. A fall
+  keeps its own usual even there, so nothing at all is always at full depth.
 - **A line against its usual** is drawn from one place (`internal/chart/usual.ts`), whatever the
   size: the line is one curve, cut where a stretch begins and ends and never drawn twice, so grey
   and colour meet without a kink. All that is as usual is one grey (`--lf-line`, 3:1): the level,
