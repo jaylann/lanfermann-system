@@ -14,6 +14,7 @@ import { forcedBetween, forcedPicked, forcedStroke } from "@/internal/chart/forc
 import { pointerFade } from "@/internal/chart/group";
 import { arrival } from "@/internal/chart/mark-chip";
 import { fixed as placeOf } from "@/internal/chart/path";
+import { Readout } from "@/internal/chart/readout";
 import { pct } from "@/internal/chart/row-axis";
 import { usualPaint } from "@/internal/chart/usual";
 import { dotted, line, usualInk } from "@/internal/chart/usual-marks";
@@ -53,7 +54,6 @@ import {
   Total,
   useImpact,
   type View,
-  WholeName,
 } from "./impact-parts";
 import { eventsOf, useReading } from "./impact-reading";
 
@@ -257,7 +257,7 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
                     strokeDasharray={alone.own.incomplete ? dotted(2) : undefined}
                     data-slot="impact-lit"
                     className={cn("stroke-accent", fade, forcedPicked.stroke)}
-                    style={{ opacity: pale() }}
+                    style={{ opacity: pale(alone.key) }}
                   />
                 )}
                 {/* A line is thin: what reaches it is wider. */}
@@ -308,6 +308,7 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
                           <Sheet
                             view={view}
                             events={row.events}
+                            wraps
                             title={view.daysOf(row.events[0]!)}
                           />
                         </Shown>
@@ -468,7 +469,7 @@ function EventRow({
       <Chip view={view} event={event} {...light} />
       {shown && name !== view.nameOf(event) && (
         <Shown>
-          <WholeName view={view} event={event} />
+          <Readout title={view.nameOf(event)} wraps />
         </Shown>
       )}
       <span className="text-end">
@@ -484,13 +485,14 @@ function EventRow({
   );
 }
 
-/** What is said of the one that is read: beside its chip, over the end of its line. */
+/** What is said of the one that is read: beside its chip, over the end of its line, within the drawing. */
 const Shown = ({ children }: { children: ReactNode }) => (
   <span
     aria-hidden
     data-shown
     className={cn(
-      "pointer-events-none absolute end-full bottom-1/2 z-10 me-3 mb-(--lift) w-max",
+      "pointer-events-none absolute end-full bottom-1/2 z-10 me-3 mb-(--lift) w-max wrap-anywhere whitespace-normal",
+      "[--readout-before:-2.25rem] impact-wide:[--readout-before:calc(-0.75rem-var(--rows))]",
       pointerFade,
     )}
   >

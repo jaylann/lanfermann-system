@@ -372,10 +372,13 @@ export function Sheet({
   view,
   events,
   title,
+  wraps,
 }: {
   view: View;
   events: readonly PlacedEvent[];
   title: string;
+  /** It keeps to the room of `--readout-before`. */
+  wraps?: boolean;
 }) {
   const notes = events.map((event) => ({
     key: String(event.key),
@@ -389,7 +392,8 @@ export function Sheet({
       masked: view.masked && { before: view.sign(event.amount), after: "" },
     }),
   }));
-  return <Readout title={title} {...listNotes(notes, false, view.messages.charts.others)} />;
+  const listed = listNotes(notes, false, view.messages.charts.others);
+  return <Readout title={title} wraps={wraps} {...listed} />;
 }
 
 /** How long a name is written in one line, in px. */

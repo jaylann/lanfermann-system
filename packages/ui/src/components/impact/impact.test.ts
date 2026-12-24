@@ -42,6 +42,28 @@ describe("readImpact", () => {
     expect(others).toMatchObject([{ key: 2, result: "shared" }]);
   });
 
+  it("doesn't count to one that moved nothing what another brought on its days", () => {
+    const { others } = read(days(1, -2, 300, 400, 3), [
+      { at: at(1), from: at(1), to: at(5), result: "chance", label: "Beitrag" },
+      moved(3, 4),
+    ]);
+    expect(others).toMatchObject([{ amount: 2, sums: [0, 1, -1, -1, -1, 2] }]);
+  });
+
+  it("names each event by its key, else by its day and its words, and none like another", () => {
+    const { others } = read(days(1, 2), [
+      ...[{}, {}, { key: "own" }].map((more) => ({
+        ...{ at: at(1), result: "chance" as const, label: "Post" },
+        ...more,
+      })),
+      { at: at(2), result: "chance", label: "Post" },
+    ]);
+    const ids = others.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids[2]).toBe("own");
+    expect(ids[1]).toBe(`${ids[0]} 1`);
+  });
+
   it("says that nobody knows where nothing was counted, and never nought", () => {
     const { moved: own, others } = read(days(1, null, null, 4), [moved(2, 3)]);
     expect(own).toEqual([]);

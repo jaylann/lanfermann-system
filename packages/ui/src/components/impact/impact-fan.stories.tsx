@@ -342,6 +342,12 @@ export const LongNames: Story = {
             `${event.label}, und was die Kundinnen und Kunden im Laden und im Netz danach davon erzählt haben`,
     })),
   },
+  render: (args) => (
+    // As narrow as a figure with words is.
+    <div style={{ width: 800 }}>
+      <ImpactFan {...args} />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
     const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="impact-row"]')].map(
@@ -359,6 +365,17 @@ export const LongNames: Story = {
       await expect(name.scrollHeight).toBeLessThanOrEqual(name.clientHeight + 1);
       await expect(name.clientHeight).toBeLessThanOrEqual(37);
       await expect(name.lastElementChild).toHaveTextContent(/^\d+\. \p{L}+\.?$/u);
+    }
+    // Pointed at, the whole name is said beside the rows and within the figure.
+    const { left } = canvasElement
+      .querySelector('[data-slot="impact-fan"]')!
+      .getBoundingClientRect();
+    for (const row of canvasElement.querySelectorAll('[data-slot="impact-row"][data-event]')) {
+      await userEvent.hover(row);
+      const sheet = [...row.querySelectorAll('[data-slot="chart-readout"]')][0];
+      if (!sheet) continue;
+      await expect(sheet.getBoundingClientRect().left).toBeGreaterThanOrEqual(left - 0.5);
+      await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
     }
   },
 };

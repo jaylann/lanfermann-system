@@ -111,12 +111,18 @@ describe("rowsOf", () => {
 
   it("stand in the order of what each brought, the falls under chance", () => {
     const own = rows([event(0, 90), event(1, -60), event(2, 30)], [event(3, 4)]);
-    expect(own.map(({ id }) => id)).toEqual(["e0", "e2", "chance", "e1"]);
+    expect(own.map(({ id }) => id)).toEqual(["event e0", "event e2", "chance", "event e1"]);
   });
 
   it("names the usual only where no ground lies around it", () => {
-    expect(rows([event(0, 90)], []).map(({ id }) => id)).toEqual(["e0", "usual"]);
+    expect(rows([event(0, 90)], []).map(({ id }) => id)).toEqual(["event e0", "usual"]);
     expect(rows([], [])).toEqual([]);
+  });
+
+  it("have names of their own, whatever the caller calls an event", () => {
+    const called = ["more", "chance", "usual"].map((id, at) => ({ ...event(at, 90 - at), id }));
+    const ids = rows(called, [event(3, 4)]).map(({ id }) => id);
+    expect(new Set(ids).size).toBe(4);
   });
 
   it("take the room they need over and under the drawing", () => {

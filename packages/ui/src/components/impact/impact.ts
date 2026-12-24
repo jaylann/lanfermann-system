@@ -50,7 +50,8 @@ export type ImpactEvent = {
   at: TimeValue;
   /**
    * The first and the last day its effect is counted over, both included; each is its own day where
-   * it is left out. What these days brought beyond their usual is what it brought.
+   * it is left out. What these days brought beyond their usual is what it brought, but for those that
+   * belong to another one that moved the figure: a day counts for one event only.
    */
   from?: TimeValue;
   to?: TimeValue;
@@ -159,10 +160,15 @@ export function readImpact(
     return [{ ...added(from, to), key, id, own, time, on, result: own.result }];
   });
 
-  /** The sums over a run of days. */
-  function added(from: number, to: number): Pick<PlacedEvent, "from" | "to" | "sums" | "amount"> {
+  /** The sums over a run of days; those that are `taken` bring nothing. */
+  function added(
+    from: number,
+    to: number,
+    taken?: ReadonlySet<number>,
+  ): Pick<PlacedEvent, "from" | "to" | "sums" | "amount"> {
     const sums = [0];
-    for (let day = from; day <= to; day++) sums.push(sums.at(-1)! + (beyond[day] ?? 0));
+    for (let day = from; day <= to; day++)
+      sums.push(sums.at(-1)! + (taken?.has(day) ? 0 : (beyond[day] ?? 0)));
     return { from, to, sums, amount: sums.at(-1)! };
   }
 
@@ -194,7 +200,10 @@ export function readImpact(
   const told = moved.filter(({ own }) => own.label !== undefined).length;
   return {
     ...{ clock, frame, moved, sums, total, told },
-    others: noted.toSorted((a, b) => a.time - b.time || a.key - b.key),
+    // What a day of theirs brought that belongs to another is not their doing.
+    others: noted
+      .map((event) => ({ ...event, ...added(event.from, event.to, own) }))
+      .toSorted((a, b) => a.time - b.time || a.key - b.key),
     events: told + noted.length,
     unnoted: moved.length - told,
   };

@@ -67,6 +67,7 @@ const NAMED = 9;
 
 /** What stands at the ends of lines: an event, a count of those that share a place, or the usual. */
 export type Row = {
+  /** Its own among them, whatever the caller calls an event. */
   id: string;
   kind: "event" | "more" | "chance" | "usual";
   /** The event, or those that are counted. */
@@ -88,9 +89,12 @@ export function rowsOf(
   const rest = moved.slice(NAMED);
   const mean = rest.reduce((sum, { amount }) => sum + amount, 0) / rest.length;
   const longest = rest.reduce((most, event) => Math.max(most, daysOf(event)), 0);
-  const rows = moved
-    .slice(0, NAMED)
-    .map((event): Row => ({ id: event.id, kind: "event", events: [event], ...endOf(event) }));
+  const rows = moved.slice(0, NAMED).map((event): Row => ({
+    id: `event ${event.id}`,
+    kind: "event",
+    events: [event],
+    ...endOf(event),
+  }));
   if (rest.length > 0)
     rows.push({ id: "more", kind: "more", events: rest, x: longest / days, y: at(mean) });
   if (chance.length > 0)
