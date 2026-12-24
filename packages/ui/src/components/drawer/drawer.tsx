@@ -6,6 +6,7 @@ import { type ComponentProps, createContext, useContext } from "react";
 import { Button } from "@/components/button/button";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { CloseGlyph } from "@/internal/glyphs";
 import { overlayDescription, overlayFooter, overlayHeader, overlayTitle } from "@/internal/overlay";
 import { OverlayBody, type OverlayBodyProps } from "@/internal/overlay-body";
@@ -128,6 +129,7 @@ export function DrawerContent({
   const ground = useGround();
   const groundMode = useGroundMode();
   const side = useContext(DrawerSideContext);
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <DrawerPrimitive.Portal>
       <DrawerPrimitive.Backdrop
@@ -158,6 +160,7 @@ export function DrawerContent({
             className,
           )}
           {...props}
+          ref={popupRef}
         >
           {side === "bottom" && (
             <div

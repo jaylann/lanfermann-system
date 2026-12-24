@@ -11,6 +11,7 @@ import {
 } from "@/components/button-group/button-group-variants";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import type { IconSvgElement } from "@/components/icon/icon";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { ChevronDownGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
 import { pictureColumn, Pictures } from "@/internal/list-pictures";
@@ -393,6 +394,7 @@ export function SelectContent({
   const rows = children ?? (items === undefined ? null : listedRows(items));
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -422,6 +424,7 @@ export function SelectContent({
             className,
           )}
           {...props}
+          ref={popupRef}
         >
           {searched ? (
             <SelectSearchSheet label={searchLabel} placeholder={searchPlaceholder} empty={empty}>

@@ -4,6 +4,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { ButtonGroupContext } from "@/components/button-group/button-group-context";
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { popupMotion } from "@/internal/popup";
 import { mergeClassName } from "@/lib/cn";
 
@@ -45,6 +46,7 @@ export function PopoverContent({
 }: PopoverContentProps) {
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <PopoverPrimitive.Portal>
       {/* A sheet opened from a key of a ButtonGroup is not part of the group: its buttons and
@@ -77,6 +79,7 @@ export function PopoverContent({
               className,
             )}
             {...props}
+            ref={popupRef}
           />
         </PopoverPrimitive.Positioner>
       </ButtonGroupContext>

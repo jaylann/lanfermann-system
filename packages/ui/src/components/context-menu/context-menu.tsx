@@ -4,6 +4,7 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { useRef } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { listSheet, listSheetFits } from "@/internal/popup";
 import { swallowClickOfOpening } from "@/internal/swallow-click";
 import { mergeClassName } from "@/lib/cn";
@@ -54,6 +55,7 @@ export type ContextMenuContentProps = ContextMenuPrimitive.Popup.Props;
 export function ContextMenuContent({ className, ...props }: ContextMenuContentProps) {
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <ContextMenuPrimitive.Portal>
       {/* No side and no offsets: they would move the sheet away from the pointer. */}
@@ -77,6 +79,7 @@ export function ContextMenuContent({ className, ...props }: ContextMenuContentPr
             className,
           )}
           {...props}
+          ref={popupRef}
         />
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPrimitive.Portal>

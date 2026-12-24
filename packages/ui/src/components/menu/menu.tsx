@@ -7,6 +7,7 @@ import { type ComponentProps, createContext, type ReactNode, useContext } from "
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon, type IconSvgElement } from "@/components/icon/icon";
 import { Shortcut } from "@/components/shortcut/shortcut";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { drawn } from "@/internal/drawn";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { ListMark, listTint } from "@/internal/list-mark";
@@ -63,6 +64,7 @@ export function MenuContent({
 }: MenuContentProps) {
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -84,6 +86,7 @@ export function MenuContent({
           data-mode={groundMode}
           className={mergeClassName([listSheet, listSheetFits, popupMotion, "min-w-48"], className)}
           {...props}
+          ref={popupRef}
         />
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
@@ -538,6 +541,7 @@ export function MenuSubContent({
 }: MenuContentProps) {
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -555,6 +559,7 @@ export function MenuSubContent({
           data-mode={groundMode}
           className={mergeClassName([listSheet, listSheetFits, popupMotion, "min-w-40"], className)}
           {...props}
+          ref={popupRef}
         />
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
