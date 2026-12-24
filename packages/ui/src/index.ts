@@ -660,6 +660,8 @@ export {
   type IconTileImageProps,
   type IconTileProps,
 } from "./components/icon-tile/icon-tile";
+export { type ImpactDay, type ImpactEvent, type ImpactResult } from "./components/impact/impact";
+export { ImpactStairs, type ImpactStairsProps } from "./components/impact/impact-stairs";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,

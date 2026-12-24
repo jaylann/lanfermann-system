@@ -1,0 +1,185 @@
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { MaskProvider } from "@/components/masked/mask-context";
+import { LocaleProvider } from "@/locale/locale";
+
+import type { ImpactEvent } from "./impact";
+import { ImpactStairs } from "./impact-stairs";
+import { years } from "./story-data";
+
+const html = (element: ReactElement) => renderToStaticMarkup(element);
+/** What is read: a narrow space before a unit is written as a plain one here. */
+const text = (element: ReactElement) =>
+  html(element)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/\s+/g, " ");
+
+const euro = { style: "currency", currency: "EUR", maximumFractionDigits: 0 } as const;
+const args = { label: "Einnahmen pro Tag", format: euro, timeZone: "UTC" };
+const drawings = [["ImpactStairs", ImpactStairs]] as const;
+
+describe.each(drawings)("%s", (_, Impact) => {
+  it("comes from the server whole: the answer, every amount and their sum", () => {
+    const said = text(<Impact {...years.year} {...args} />);
+    expect(said).toContain("6 von 42 Ereignissen haben etwas bewegt, einmal ist nichts vermerkt.");
+    for (const amount of ["+2.016 €", "+607 €", "+633 €", "+781 €", "−381 €", "+172 €", "+472 €"])
+      expect(said).toContain(amount);
+    expect(said).toContain("+4.300 € zusammen mehr als üblich");
+    expect(said).toContain("Verbrauchermagazin: Testsieger unter zwölf Hofröstereien");
+  });
+
+  it("keeps every amount out of the page where it is hidden, and its sign in it", () => {
+    const plain = text(<Impact {...years.many} {...args} />);
+    const amounts = [...plain.matchAll(/[+−][\d.]+ €/g)].map(([amount]) => amount);
+    for (const element of [
+      <Impact key="own" {...years.many} {...args} masked />,
+      <MaskProvider key="provided" masked>
+        <Impact {...years.many} {...args} />
+      </MaskProvider>,
+    ]) {
+      const markup = html(element).replace(/[\u00a0\u202f]/g, " ");
+      expect(amounts.length).toBeGreaterThan(20);
+      // With its unit: the drawing has numbers of its own, places in its box.
+      for (const amount of amounts) expect(markup).not.toContain(amount.slice(1));
+      expect(markup).toContain('−<span data-slot="masked-value"');
+      expect(markup).toContain("Ausgeblendet");
+    }
+  });
+
+  it("speaks English", () => {
+    const said = text(
+      <LocaleProvider locale="en">
+        <Impact {...years.falls} {...args} />
+      </LocaleProvider>,
+    );
+    expect(said).toContain("6 of 42 events moved something, and one change has no note.");
+    expect(said).toContain("Nothing noted");
+    expect(said).toContain("less than usual in total");
+    expect(said).toMatch(/−€\d/);
+  });
+
+  it("writes the same days wherever they are read", () => {
+    const days = text(<Impact {...years.year} {...args} />);
+    expect(days).toContain("12. bis 18. Mai");
+    for (const timeZone of ["Europe/Berlin", "America/New_York", "Pacific/Auckland"])
+      expect(text(<Impact {...years.year} {...args} timeZone={timeZone} />)).toBe(days);
+  });
+
+  it("says that nothing came of any of them, and that nothing was done", () => {
+    expect(text(<Impact {...years.still} {...args} />)).toContain(
+      "Bei keinem von 42 Ereignissen ist eine Wirkung zu sehen.",
+    );
+    expect(text(<Impact {...years.none} {...args} />)).toContain("Nichts eingetragen.");
+  });
+
+  it("takes the caller's answer, or none", () => {
+    const own = text(<Impact {...years.year} {...args} summary="Sechs haben es bewegt." />);
+    expect(own).toContain("Sechs haben es bewegt.");
+    expect(own).not.toContain("6 von 42");
+    expect(html(<Impact {...years.year} {...args} summary={null} />)).not.toContain("figcaption");
+  });
+
+  it("says „bisher“ of what is still growing", () => {
+    const said = text(<Impact {...years.growing} {...args} />);
+    expect(said).toContain("bisher +731 €");
+    // And so does the sum it is a part of, beside the stair and under the list.
+    expect(said.match(/bisher \+3\.987 €/g)).toHaveLength(2);
+    expect(html(<Impact {...years.growing} {...args} />)).toContain("stroke-dasharray");
+  });
+
+  it("turns the colours round where less is good news", () => {
+    const markup = html(<Impact {...years.one} {...args} better="less" />);
+    expect(markup).toContain("text-danger");
+    expect(markup).not.toContain("text-success");
+    const accent = html(<Impact {...years.one} {...args} colors="accent" />);
+    expect(accent).toContain("text-accent");
+  });
+});
+
+describe("ImpactStairs", () => {
+  it("has every month of a whole year under it, and none of the next", () => {
+    const start = Date.UTC(2026, 0, 1);
+    const data = Array.from({ length: 365 }, (_, day) => ({
+      at: new Date(start + day * 86_400_000).toISOString().slice(0, 10),
+      ...{ value: day === 40 ? 9 : 5, usual: 5 },
+    }));
+    const events = [{ at: "2026-02-10", result: "moved", label: "Tag der offenen Tür" }] as const;
+    const axis = text(<ImpactStairs {...args} {...{ data, events }} />);
+    for (const month of ["Feb", "Mär", "Apr", "Mai", "Jun", "Aug", "Sep", "Okt", "Nov", "Dez"])
+      expect(axis).toContain(month);
+    expect(axis).not.toContain("2027");
+  });
+
+  it("keeps the marks of time clear of the first, which is held at the start", () => {
+    const data = Array.from({ length: 30 }, (_, day) => ({
+      at: `2026-01-${String(day + 1).padStart(2, "0")}`,
+      ...{ value: 5, usual: 5 },
+    }));
+    const markup = html(<ImpactStairs {...args} data={data} events={[]} />);
+    // „2026“ and „5. Jan.“ have room for both on a wide plot only.
+    expect(markup).toMatch(/data-level="0"[^>]*><span[^>]*>2026</);
+    expect(markup).toMatch(/data-level="2"[^>]*><span[^>]*>5\. Jan\.</);
+    expect(markup).toMatch(/data-level="1"[^>]*><span[^>]*>10\. Jan\.</);
+  });
+
+  it("keeps the marks of time clear of the last, which is held at the end", () => {
+    const start = Date.UTC(2026, 2, 18);
+    const data = Array.from({ length: 182 }, (_, day) => ({
+      at: new Date(start + day * 86_400_000).toISOString().slice(0, 10),
+      ...{ value: 5, usual: 5 },
+    }));
+    const markup = html(<ImpactStairs {...args} data={data} events={[]} />);
+    expect(markup).toContain(">1. Sept.<");
+    expect(markup).not.toContain(">15. Sept.<");
+  });
+
+  it("says the year of what happened in another one", () => {
+    const { data } = years.none;
+    const events = [
+      { at: "2025-11-04", result: "unknown", label: "Neues Schild" },
+      { at: "2026-03-04", result: "chance", label: "Neue Fotos" },
+    ] as const;
+    const said = text(<ImpactStairs {...args} {...{ data, events }} />);
+    expect(said).toContain("4. Nov. 2025 Neues Schild");
+    expect(said).toContain("4. März Neue Fotos");
+    // Also where the days of the figure have both years in them.
+    const across = [
+      { at: "2025-12-01", value: 5, usual: 5 },
+      { at: "2026-01-31", value: 5, usual: 5 },
+    ];
+    const early = [{ at: "2025-06-15", result: "unknown", label: "Neues Schild" }] as const;
+    expect(text(<ImpactStairs {...args} interval="day" data={across} events={early} />)).toContain(
+      "15. Juni 2025 Neues Schild",
+    );
+  });
+
+  it("takes events before there is a day of the figure", () => {
+    const events = [{ at: "2026-03-04", result: "unknown", label: "Neue Fotos" }] as const;
+    expect(text(<ImpactStairs {...args} data={[]} events={events} />)).toContain("Neue Fotos");
+  });
+
+  it("finds new places where the amounts are written longer", () => {
+    const places = (format: Intl.NumberFormatOptions) =>
+      [
+        ...html(<ImpactStairs {...years.year} {...args} format={format} />).matchAll(
+          /data-named="[^"]*"/g,
+        ),
+      ]
+        .map(([tiers]) => tiers)
+        .join();
+    expect(places({ ...euro, minimumFractionDigits: 6, maximumFractionDigits: 6 })).not.toBe(
+      places(euro),
+    );
+  });
+
+  it("has a notch for each day something happened without an effect", () => {
+    const markup = html(<ImpactStairs {...years.still} {...args} />);
+    const days = new Set(years.still.events.map(({ at }: ImpactEvent) => at)).size;
+    // Drawn for each width; the widest has one for every day.
+    const widest = markup.split('data-tiers="').at(-1)!;
+    expect(widest.match(/data-slot="impact-notch"/g)).toHaveLength(days);
+  });
+});
