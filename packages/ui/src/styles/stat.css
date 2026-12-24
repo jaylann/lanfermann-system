@@ -1,8 +1,9 @@
 /*
  * The figures of a `StatGroup`: how many stand side by side, and how far in from the edge.
  *
- * A row goes by the group's own width, not by the window's, and the group is no size container for
- * it: it has to keep taking its figures' width beside something else. `auto-fit` alone puts as
+ * A row goes by the group's own width, not by the window's. The group is no size container for it
+ * (it has to keep taking its figures' width beside something else), but for a compact one with a
+ * `max`, which is new and as wide as its place. `auto-fit` alone puts as
  * many into a row as fit and leaves what is over in the last one, so eight figures stand six and
  * two. Here a row takes no more than an even division needs. The rows are as many as `auto-fit`
  * would make, so the group never grows taller for it: eight where six would fit stand four and
@@ -212,11 +213,7 @@
       top: -1px;
       left: 100%;
       width: 100vw;
-      height: 1px;
-      background-color: var(--lf-hairline);
-      @media (forced-colors: active) {
-        background-color: CanvasText;
-      }
+      border-top: 1px solid var(--lf-hairline);
     }
   }
 }
