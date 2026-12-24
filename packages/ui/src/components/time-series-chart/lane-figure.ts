@@ -12,6 +12,8 @@ import { type GroupFigure, patternsOf } from "./group-head";
 export type BeyondStyle = {
   /** An amount in its own format, with its sign (`signedFormat`). */
   signed: (amount: number) => string;
+  /** What a value is read as once it is written (`ChartFormat`). */
+  written: (value: number) => number;
   colors: UsualColors | undefined;
   better: UsualBetter | undefined;
   /** What stands beside the glyphs, where the chart is masked. */
@@ -39,7 +41,7 @@ export function beyondIn(
   to: number,
   style: BeyondStyle,
 ) {
-  const amount = beyondUsual(points, from, to);
+  const amount = beyondUsual(points, from, to, style.written);
   return amount && beyondOf(amount.sum, style);
 }
 

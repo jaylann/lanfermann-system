@@ -154,6 +154,8 @@ const german = {
      */
     usualLevel: (from?: string) => (from ? `üblich, ab ${from}` : "üblich"),
     usualAt: (value: string) => `üblich ${value}`,
+    /** After how far a value lies beyond it: „+392 gegenüber üblich“. */
+    againstUsual: "gegenüber üblich",
     asUsual: "wie sonst",
     allAsUsual: (from?: string) => (from ? `wie sonst, ab ${from}` : "wie sonst"),
     /** Before the figures of a stretch whose last days are still being counted. */
@@ -1566,6 +1568,7 @@ export const en: Messages = {
     missing: "No data",
     usualLevel: (from) => (from ? `usual, from ${from}` : "usual"),
     usualAt: (value) => `usually ${value}`,
+    againstUsual: "against the usual",
     asUsual: "as usual",
     allAsUsual: (from) => (from ? `as usual, from ${from}` : "as usual"),
     soFar: "so far",

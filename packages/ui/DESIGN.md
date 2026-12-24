@@ -986,7 +986,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   side has 336px it stands over or under the chip, never on it. It begins with what the readout said,
   the day and its figures, then a hairline and the events; not in a group, whose column says the
   figures, and not for several days at once. From four events on they are counted at its head. A
-  period without a flag stands 12px under them, as it is none of them. The readout holds for 100ms,
+  period without a flag stands 12px under them, as it is none of them. Where several days are listed
+  and all of them lie in it, it is said once, at the head of the list and over the first day, and not
+  again under each (picked overnight 2026-12-24, Justin to confirm; #713). The readout holds for 100ms,
   until the sheet covers it: leaving at once, both were nearly gone for a moment and the change read
   as a blink. After a tap there was no readout, and so nothing to hold.
   **It closes the way it opened.** The same press again closes it, as do Escape and a press
@@ -1015,6 +1017,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   Nearer to the level than to today's figure was not enough: a rise that closes fast is that by tomorrow,
   and its line climbed from the level and fell again.
   (picked overnight 2026-12-24, Justin to confirm; #707)
+  With no estimate and nothing measured the last point is named by its own day („27. September 344“):
+  the chart knows no clock, and a course that ended weeks ago is not today's. A chart that knows better
+  says so (`words.way.today`). (picked overnight 2026-12-24, Justin to confirm; #713)
   **For a place in a ranking (`reversed`) it is the same picture.** 1 stands on top, so the way to a
   better place goes up and the measure opens upwards. What is a place is written as it is („Heute 7,5“);
   what lies between two places is counted in them („4,5 Plätze“, „+1,6 Plätze“), since a number alone
@@ -1066,6 +1071,22 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   A server knows no chart's days but its own, so the lines wait for the others' and are drawn in
   once, where they stay. The column keeps room for the longest figure and the widest date of the
   range, so no plot changes its width as the days pass (Claude, 2026-12-22).
+- **One figure against its usual** (#713) is one lane by itself: a `TimeSeriesChart` whose series has
+  a `usual` and an `unusual`, with its own `markers`. It is drawn as a lane of a group is (below),
+  grey where it is as usual and in colour where it is not, and says no sum, since one figure's days
+  are read for their course. The key of the grey stands over the plot, from the first day that has
+  both a value and a usual; without one nothing was held against anything, so it has no key and no
+  grey, and never reads „wie sonst“. A day read says three lines: what it had, what is usual on it,
+  and, only where the caller calls it unusual, the difference with its sign and in its colour. The
+  difference is that of the two figures over it as they are written, 520 less 128 and not 520 less
+  127.6, or a reader who checks it finds the page wrong by one; the lanes and their list work theirs
+  out the same way. A short form („1,3 Mio.“) drops too much to be worked with: there it is the
+  difference of the values, and need not add up. Its axis is a lane's too, nought and one round
+  number with no line across: the lines of a full axis ran through the usual level and beside it, and
+  the level is what the line is read against. A pane that is read for its values asks for them
+  (`step`). A line on its way to a target is held against nothing: two levels under one line would be
+  two meanings for one grey.
+  (picked overnight 2026-12-24, Justin to confirm)
 - **Lanes against their usual** (#589). With `stretches` such a group asks another question: which of
   several ways something came in was unusual, when, and what happened then. Nothing in it judges what
   is unusual; the caller says it, for each point (`usual`, `unusual`) and as a list of stretches.

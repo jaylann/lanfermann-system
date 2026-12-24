@@ -15,6 +15,11 @@ export type ChartFormat = {
   axisFor: (ticks: readonly number[]) => (value: number) => string;
   /** A share of a whole, „38 %“. */
   share: (value: number) => string;
+  /**
+   * The number a value is read as once it is written: 127.6 in whole numbers is 128. For a figure
+   * that stands beside the two it comes from, so that a reader who works it out gets the same.
+   */
+  written: (value: number) => number;
 };
 
 /**
@@ -173,6 +178,26 @@ export const shareOptions: Intl.NumberFormatOptions = {
   maximumFractionDigits: 0,
 };
 
+/** The parts of a written number that are its digits and its sign. */
+const NUMERAL = new Set(["minusSign", "integer", "decimal", "fraction"]);
+
+/** Reads back what `options` leave of a value. Of a short form („1,2 Mio.“) it is the value itself. */
+function readBack(options: Intl.NumberFormatOptions): (value: number) => number {
+  if (options.notation !== undefined && options.notation !== "standard") return (value) => value;
+  // The options decide what is rounded, and not the language: written in one that can be read.
+  const plain = numberFormat("en-US", {
+    ...options,
+    ...{ numberingSystem: "latn", useGrouping: false, signDisplay: "auto" },
+    ...(options.style === "currency" && { currencySign: "standard" }),
+  });
+  const whole = options.style === "percent" ? 100 : 1;
+  return (value) => {
+    if (!Number.isFinite(value)) return value;
+    const digits = plain.formatToParts(value).filter(({ type }) => NUMERAL.has(type));
+    return Number(digits.map((part) => part.value).join("")) / whole;
+  };
+}
+
 const cache = new Map<string, ChartFormat>();
 
 /**
@@ -191,6 +216,7 @@ export function chartFormat(
   const bands = bandsOf(format).map(({ below, options }) => ({
     below,
     writer: numberFormat(locale, options),
+    read: readBack(options),
   }));
   const chart: ChartFormat = {
     value: (value) => bandFor(bands, value)?.writer.format(value) ?? String(value),
@@ -200,6 +226,7 @@ export function chartFormat(
       return (value) => axis.format(value);
     },
     share: (value) => percent.format(value),
+    written: (value) => bandFor(bands, value)?.read(value) ?? value,
   };
   cache.set(key, chart);
   return chart;

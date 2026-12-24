@@ -129,6 +129,15 @@ describe("what is beyond the usual", () => {
     expect(beyondUsual(points, 2, 4)).toEqual({ sum: 11 });
   });
 
+  it("is worked out from what the two are written as", () => {
+    const uneven = [held(520, 127.6, true), held(480, 127.6, true), held(40, 127.6)];
+    // 392.4 by itself would be written the same, 520.4 against 127.5 would not.
+    expect(beyondUsual(uneven, 0, 0, Math.round)).toEqual({ sum: 392 });
+    expect(beyondUsual([held(520.4, 127.5, true)], 0, 0, Math.round)).toEqual({ sum: 392 });
+    // Over several days it is of what they came to: 1,000 against 255, not twice a rounded day.
+    expect(beyondUsual(uneven, 0, 2, Math.round)).toEqual({ sum: 745 });
+  });
+
   it("is nothing where a point the caller calls unusual is as usual, or nobody knows", () => {
     expect([0, 1, 2, 4, 5, 7].map((index) => beyondAt(points[index]))).toEqual([
       ...[0, 0, 10, -6, 0, 0],
