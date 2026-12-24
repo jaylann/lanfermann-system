@@ -354,6 +354,38 @@ export const NarrowIsAList: Story = {
 };
 
 /**
+ * Beside a list or an open pane the figure is narrower than any column's step, and the plot is still
+ * there from 18rem on: at 310px with a name for every part that differs.
+ */
+export const SmallStep: Story = {
+  render: () => (
+    <div data-room="plot" style={{ width: 310 }}>
+      <OutlierPlot {...shared} data={linked(courses)} plotFrom="@2xs" drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const room = canvasElement.querySelector<HTMLElement>('[data-room="plot"]')!;
+    const hasPlot = () => shownBoxes(room, '[data-slot="outlier-plot-area"]').length > 0;
+    await expect(hasPlot()).toBe(true);
+    const names = shownBoxes(slot(room, "outlier-plot-area"), "[data-part]");
+    await expect(new Set(names.map(({ dataset }) => dataset.part))).toEqual(
+      new Set(
+        shownBoxes(room, '[data-slot="outlier-plot-list"] [data-part]').map(
+          ({ dataset }) => dataset.part,
+        ),
+      ),
+    );
+    await expect(names).toHaveLength(7);
+    room.style.width = "288px";
+    await waitFor(() => expect(hasPlot()).toBe(true));
+    room.style.width = "287px";
+    await waitFor(() => expect(hasPlot()).toBe(false));
+    await expect(within(room).getAllByRole("listitem")).toHaveLength(7);
+  },
+};
+
+/**
  * What the page calls unusual is so in both forms, also right on the edge of its range: a disc in the
  * plot, and in the list a bar of which something is seen past the ground.
  */
@@ -434,6 +466,51 @@ export const Hidden: Story = {
   },
 };
 
+/**
+ * With `maskScale` nobody finds a figure, wherever they look: not on the scale, not at a mark they point
+ * at or a name the keyboard is on, not in what is read out.
+ */
+export const NothingToMeasure: Story = {
+  render: () => (
+    <div className="w-[52rem]">
+      <OutlierPlot {...shared} data={kinds} masked maskScale defaultOpen drawIn={false} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const figure = canvas.getByRole("figure", { name: shared.label });
+    const area = slot(canvasElement, "outlier-plot-area");
+    const readout = () => slot(canvasElement, "chart-readout");
+    // How many parts are within chance is no figure of theirs: they can be counted.
+    const isBare = async () =>
+      expect(figure.textContent.replace("1 im Rahmen des Zufalls", "")).not.toMatch(/\d/);
+    await isBare();
+    for (const [name, says] of [
+      ["Yoga am Morgen", /Belegt ?niedriger/],
+      ["Töpfern", /Belegt ?höher/],
+      ["Gitarre", /Ausgeblendet|Belegt/],
+    ] as const) {
+      const at = middleOf(markOf(canvasElement, name));
+      await fireEvent.pointerMove(area, { ...at, pointerType: "mouse" });
+      await waitFor(() => expect(readout()).toHaveTextContent(name));
+      await expect(readout()).toHaveTextContent(says);
+      await isBare();
+    }
+    await fireEvent.pointerOut(area, { pointerType: "mouse", relatedTarget: document.body });
+    await waitFor(() => expect(readout()).toBeNull());
+    const [first] = within(canvas.getByRole("list", { name: shared.label })).getAllByRole("link");
+    await userEvent.tab();
+    await expect(first).toHaveFocus();
+    await expect(first).toHaveAccessibleName(
+      /^Yoga am Morgen ?, Unterschied in Buchungen: Ausgeblendet Buchungen ?, Belegt: niedriger$/,
+    );
+    await waitFor(() => expect(readout()).toHaveTextContent("Yoga am Morgen"));
+    await isBare();
+    for (const one of figure.querySelectorAll("[title], [aria-label], [alt]"))
+      for (const name of ["title", "aria-label", "alt"])
+        await expect(one.getAttribute(name) ?? "").not.toMatch(/\d/);
+  },
+};
+
 /** One part of many that a page filtered down to is still held against the others it was. */
 export const OneOfMany: Story = {
   render: () => (
@@ -463,7 +540,7 @@ const oneWord = courses.map((part) =>
 export const Room: Story = {
   render: () => (
     <div className="flex flex-col gap-10">
-      {[288, 318, 420, 607, 608, 700, 752, 900].flatMap((width) =>
+      {[288, 300, 310, 318, 420, 607, 608, 700, 752, 900].flatMap((width) =>
         [courses, longNames, many, oneWord, ...(width >= 608 ? [seedArgs.data] : [])].map(
           (data, at) => (
             <div key={`${width}-${at}`} data-room={`${width}, ${at}`} style={{ width }}>

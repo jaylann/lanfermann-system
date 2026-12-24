@@ -325,9 +325,10 @@ export type PlotLayout = {
   discs: readonly PlotDisc[];
   /**
    * The marks of the scale: round distances from the others, which are nought. `x` is a share of the
-   * width, also past its ends.
+   * width, also past its ends, and `aside` how many px beside it the words stand. Where there is no
+   * scale they are the two sides, -1 and 1.
    */
-  ticks: readonly { value: number; x: number }[];
+  ticks: readonly { value: number; x: number; aside: number }[];
   tiers: readonly TierLayout[];
 };
 
@@ -384,7 +385,12 @@ type LayoutOptions = {
   /** The word under the line in the middle, the one at the scale's end, and how a tick is written. */
   middle: string;
   measure: string;
-  tick: (value: number) => string;
+  /**
+   * Left out, nothing may tell how far it is from one place to another, so there are no marks either:
+   * they stand at round distances. The words of the two `sides` stand there instead, beside the middle.
+   */
+  tick?: (value: number) => string;
+  sides?: readonly [lower: string, higher: string];
 };
 
 /** The font size of the scale's words. */
@@ -393,7 +399,7 @@ const SCALE = 12;
 /** The plot of the parts that can be judged: one at the least. In the order they are ranked in. */
 export function plotLayout(
   parts: readonly Judged[],
-  { height, wordsOf, middle, measure: what, tick }: LayoutOptions,
+  { height, wordsOf, middle, measure: what, tick, sides }: LayoutOptions,
 ): PlotLayout {
   const heights = heightsOf(
     parts.map(({ part }) => part.of),
@@ -450,15 +456,23 @@ export function plotLayout(
     .map((held) => ({ ...place(held), size: parts.length > 100 ? 5 : 6 }));
 
   const step = niceStep(axis.domain[1] - axis.domain[0], 4);
-  const ticks = (isFlat ? [0] : Array.from({ length: 21 }, (_, at) => (at - 10) / 2))
+  const marks = (isFlat || !tick ? [0] : Array.from({ length: 21 }, (_, at) => (at - 10) / 2))
     .map((steps) => ({ steps, value: steps * step, x: share(steps * step, axis.domain) }))
     .map(({ steps, value, x }) => ({
       value,
       x,
+      aside: 0,
       // Past the plot's ends, and between two whole steps, only where a phone needs one (`scaleIn`).
       spare: !Number.isInteger(steps) || x < 0 || x > 1,
-      width: textWidthAtMost(value === 0 ? middle : tick(value), SCALE),
+      width: textWidthAtMost(value === 0 || !tick ? middle : tick(value), SCALE),
     }));
+  // Without a scale the two sides are named right beside the middle, as over an `OutlierList`.
+  const named = (tick || isFlat ? [] : (sides ?? [])).map((word, at) => {
+    const [way, width] = [at === 0 ? -1 : 1, textWidthAtMost(word, SCALE)];
+    const aside = way * (marks[0]!.width / 2 + 2 * GAP + width / 2);
+    return { value: way, x: axis.at(0), aside, spare: false, width };
+  });
+  const ticks = [...marks, ...named];
   const labelsFor = (large: boolean) =>
     outside.map((held, at) => measure(wordsOf(held, at === 0), at === 0, large));
   const labelsOf = { large: labelsFor(true), small: labelsFor(false) };
@@ -739,7 +753,7 @@ function standFor(
  */
 function scaleIn(
   { left, right, plot, widest }: { left: number; right: number; plot: number; widest: number },
-  ticks: readonly { value: number; x: number; spare: boolean; width: number }[],
+  ticks: readonly { value: number; x: number; aside: number; spare: boolean; width: number }[],
   what: number,
 ): Pick<TierLayout, "ticks" | "measure"> {
   // Everything moves in a straight line as the plot grows: what is clear at both ends of the tier's
@@ -757,8 +771,9 @@ function scaleIn(
     return fits;
   };
   const shown = new Set<number>();
-  const show = ({ value, x, width }: (typeof ticks)[number]) => {
-    if (take((plot) => ({ from: x * plot - width / 2, to: x * plot + width / 2 })))
+  const show = ({ value, x, aside, width }: (typeof ticks)[number]) => {
+    const middle = (plot: number) => x * plot + aside;
+    if (take((plot) => ({ from: middle(plot) - width / 2, to: middle(plot) + width / 2 })))
       shown.add(value);
   };
   const outwards = ticks.toSorted((a, b) => Math.abs(a.value) - Math.abs(b.value));

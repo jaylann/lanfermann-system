@@ -128,6 +128,13 @@ export const Many: Story = {
 /** Hidden amounts: the rates stay, and so does who differs. */
 export const Masked: Story = { args: { masked: true } };
 
+/** With `maskScale` the rates go as well: beside the drawing they would still give a count away. */
+export const MaskedScale: Story = {
+  name: "Masked scale",
+  args: { data: kinds, masked: true, maskScale: true, defaultOpen: true },
+  parameters: { visual: { viewport: { width: 900, height: 680 } } },
+};
+
 /** On a phone the rate stands under the name, and the drawing has a strip of its own. */
 export const Phone: Story = {
   args: { data: kinds },

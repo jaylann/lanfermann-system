@@ -71,6 +71,17 @@ const layoutOf = (parts: readonly Judged[], height = HEIGHT, unit = "Plätze") =
     tick: (value) => `${Math.round(value * 100)} Pkt.`,
   });
 
+const SIDES = ["niedriger", "höher"] as const;
+/** The same without a scale: the two sides are named in its place. */
+const unscaled = (parts: readonly Judged[]) =>
+  plotLayout(parts, {
+    height: HEIGHT,
+    wordsOf: ({ part: { name } }) => ({ amount: "000000", unit: "Plätze", name, rate: "höher" }),
+    middle: "Die anderen",
+    measure: "Belegt",
+    sides: SIDES,
+  });
+
 const samples = Array.from({ length: 40 }, (_, at) => ({
   seed: at + 1,
   count: [2, 3, 8, 25, 54, 200][at % 6]!,
@@ -755,6 +766,35 @@ describe("the names that hang on a thread", () => {
 });
 
 describe("the scale under the plot", () => {
+  it.each(samples)("names the two sides without it, and moves no mark (%o)", (one) => {
+    const parts = sample(one.seed, one.count, one.outliers, one.base);
+    const [layout, scaled] = [unscaled(parts), layoutOf(parts)];
+    expect([layout.ground, layout.dots, layout.discs]).toEqual([
+      ...[scaled.ground, scaled.dots, scaled.discs],
+    ]);
+    // One of them may have no room beside the middle, in no tier: then it is left out.
+    expect([0, -1, 1]).toEqual(expect.arrayContaining(layout.ticks.map(({ value }) => value)));
+    expect(layout.ticks.every(({ x }) => x === layout.axis.at(0))).toBe(true);
+    expect(layout.ticks.length).toBeGreaterThan(1);
+    const width = (value: number) =>
+      textWidthAtMost(value === 0 ? "Die anderen" : SIDES[value < 0 ? 0 : 1], 12);
+    TIERS.forEach((_, tier) => {
+      const { ticks, left, right } = layout.tiers[tier]!;
+      for (const plot of plotWidths(layout, tier)) {
+        const words = layout.ticks
+          .filter(({ value }) => ticks.has(value))
+          .map(({ value, x, aside }) => ({
+            from: x * plot + aside - width(value) / 2,
+            to: x * plot + aside + width(value) / 2,
+          }))
+          .sort((a, b) => a.from - b.from);
+        expect(words[0]!.from).toBeGreaterThanOrEqual(-left);
+        expect(words.at(-1)!.to).toBeLessThanOrEqual(plot + right);
+        words.slice(1).forEach(({ from }, at) => expect(from - words[at]!.to).toBeGreaterThan(8));
+      }
+    });
+  });
+
   it.each(samples)("has room for each word it shows, and a measure (%o)", (one) => {
     const layout = layoutOf(sample(one.seed, one.count, one.outliers, one.base));
     TIERS.forEach((_, tier) => {

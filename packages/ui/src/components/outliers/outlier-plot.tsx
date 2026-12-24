@@ -18,7 +18,7 @@ import {
 } from "react";
 
 import type { MaskUnit } from "@/components/masked/mask-unit";
-import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
+import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { useTouchElsewhere } from "@/internal/chart/cell-reading";
 import { forcedBetween, forcedBox, forcedRule } from "@/internal/chart/forced-colors";
 import { Readout, type ReadoutRow } from "@/internal/chart/readout";
@@ -44,6 +44,8 @@ import {
   chanceBox,
   FoldKey,
   FoldPanel,
+  HIDDEN,
+  HiddenRate,
   keyPair,
   Name,
   OutlierFrame,
@@ -77,7 +79,8 @@ export type OutlierPlotProps = OutlierProps & {
    * From what width of its own on the plot is drawn (`OutlierPlotFrom`): narrower, the figure is an
    * `OutlierList`, with the rows that differ and the rest folded away as under the plot. Left out, the
    * plot is there at every width, and a narrow one has its list under it, which says the same names
-   * again. `"@md"` (28rem) leaves a phone the list alone; from `"@2xl"` (42rem) on the names in the
+   * again. `"@md"` (28rem) leaves a phone the list alone, `"@2xs"` (18rem) keeps the plot in a narrow
+   * column, beside a list or an open pane; from `"@2xl"` (42rem) on the names in the
    * plot have room for their figures, so mostly there is no list under it. It is right in the server's
    * page, and only what is seen is read out or reached by Tab.
    */
@@ -88,8 +91,6 @@ export type OutlierPlotProps = OutlierProps & {
 const REACH = { mouse: 8, touch: 22 };
 /** How long a mark stays lit while the pointer crosses the ground to the next one (ms). */
 const GRACE = 140;
-/** Glyphs in the place of a hidden amount are as wide as this. */
-const HIDDEN = "0".repeat(MASK_LENGTH);
 /** Stands in a sentence for an amount that is drawn as glyphs. */
 const PLACE = "\u0000";
 
@@ -131,6 +132,7 @@ export function OutlierPlot({
   colors,
   better,
   masked,
+  maskScale,
   drawIn = true,
   defaultOpen = false,
   height = 440,
@@ -149,6 +151,7 @@ export function OutlierPlot({
     rateFormat,
     locale,
     masked,
+    maskScale,
     words: wordsProp,
   });
   const { rows, words } = figures;
@@ -163,7 +166,8 @@ export function OutlierPlot({
             wordsOf: (held, first) => labelWords(held, first, figures),
             middle: figures.words.others,
             measure: figures.words.rate,
-            tick: figures.distance,
+            tick: figures.scaleless ? undefined : figures.distance,
+            sides: [figures.words.lower, figures.words.higher],
           }),
     [judged, height, figures],
   );
@@ -254,7 +258,7 @@ export function OutlierPlot({
  * one length: they stand once, on the first one. So hiding them takes no name its room.
  */
 function labelWords(held: Outside, first: boolean, figures: OutlierFigures): LabelWords {
-  const { words, masked, mask, worth, worthUnit, rates, named } = figures;
+  const { words, masked, scaleless, side, mask, worth, worthUnit, rates, named } = figures;
   const amount =
     held.worth === null
       ? words.unknown
@@ -267,7 +271,7 @@ function labelWords(held: Outside, first: boolean, figures: OutlierFigures): Lab
     amount,
     unit: held.worth === null ? "" : worthUnit(held.worth),
     name: named(held.part),
-    rate: rates(held),
+    rate: (scaleless && side(held)) || rates(held),
   };
 }
 
@@ -462,7 +466,7 @@ function Plot({
   drawIn,
   lighting: { lit, area },
 }: Drawn & { label: string; drawIn: boolean; lighting: Lighting }) {
-  const { rows, words, count, masked, hidden, units, distance } = figures;
+  const { rows, words, count, masked, scaleless, hidden, units, distance } = figures;
   const { axis, height, ground, dots, discs, ticks, tiers } = layout;
   const sizes = rows.filter(isJudged).map(({ part }) => part.of);
   const nought = pct(axis.at(0));
@@ -574,7 +578,7 @@ function Plot({
       <div className="border-t border-hairline text-xs leading-4 text-fg-muted">
         <div aria-hidden className="relative h-6">
           <div className={PLOT}>
-            {ticks.map(({ value, x }) => (
+            {ticks.map(({ value, x, aside }) => (
               <span
                 key={value}
                 className={cn(
@@ -583,13 +587,25 @@ function Plot({
                   value === 0 ? "text-fg-body" : "tabular-nums",
                 )}
                 style={{
-                  left: pct(x),
+                  left: aside === 0 ? pct(x) : `calc(${pct(x)} + ${rem(aside)})`,
                   // Not only unseen: one past the figure's edge would widen the page.
                   ...thereIn((tier) => tiers[tier]!.ticks.has(value)),
                 }}
               >
-                <span className={cn("mx-auto mb-1 block h-1 w-px bg-line", forcedRule)} />
-                {value === 0 ? words.others : distance(value)}
+                {/* A side is no place on the scale that a mark could stand at. */}
+                <span
+                  className={cn(
+                    "mx-auto mb-1 block h-1 w-px",
+                    (value === 0 || !scaleless) && cn("bg-line", forcedRule),
+                  )}
+                />
+                {value === 0
+                  ? words.others
+                  : !scaleless
+                    ? distance(value)
+                    : value > 0
+                      ? words.higher
+                      : words.lower}
               </span>
             ))}
           </div>
@@ -847,7 +863,7 @@ const Names = memo(function Names({
               : "sr-only"
           }
         >
-          {figures.rates(held)}
+          {figures.scaleless ? <HiddenRate held={held} figures={figures} /> : figures.rates(held)}
         </span>
       </PartBox>
     );
@@ -884,13 +900,14 @@ function PlotReadout({
   mark: { key, x, y, size, held },
   tiers,
   first,
-  figures: { words, rate, named, worth, count, units, masked, mask, hidden },
+  figures,
 }: {
   mark: PlotDot | PlotDisc;
   tiers: PlotLayout["tiers"];
   first: boolean;
   figures: OutlierFigures;
 }) {
+  const { words, rate, named, worth, count, units, masked, scaleless, mask, hidden } = figures;
   /** With a `unit` for its glyphs it is an amount, which may be hidden. */
   const row = (key: string, label: string, value: string, unit?: MaskUnit): ReadoutRow => ({
     key,
@@ -899,9 +916,12 @@ function PlotReadout({
     mark: "none",
     ...(masked && unit ? { value: hidden, masked: unit } : { value }),
   });
+  const side = figures.side(held);
   const rows = [
-    row("rate", words.rate, rate(held.rate)),
-    row("others", words.others, rate(held.others)),
+    scaleless && side !== undefined
+      ? { ...row("rate", words.rate, side), quiet: true }
+      : row("rate", words.rate, rate(held.rate), scaleless ? figures.rateMask : undefined),
+    !scaleless && row("others", words.others, rate(held.others)),
     units !== undefined && row("of", units, count(held.part.of), { before: "", after: "" }),
     held.worth !== null && row("worth", words.worth, worth(held.worth), mask),
   ].filter((line) => line !== false);
@@ -1069,7 +1089,11 @@ function Rest({
               <span className="text-right text-fg-muted tabular-nums">
                 {held.stand === "few" && held.rate !== null ? (
                   <>
-                    {rate(held.rate)}
+                    {figures.scaleless ? (
+                      <HiddenRate held={held} figures={figures} />
+                    ) : (
+                      rate(held.rate)
+                    )}
                     {held.others !== null && (
                       <>
                         , <span className="italic">{words.tooFew(units)}</span>

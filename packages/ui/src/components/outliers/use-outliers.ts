@@ -11,7 +11,14 @@ import type { UsualBetter, UsualColors } from "@/internal/chart/usual";
 import { numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
 
-import { type Held, type Judged, type OutlierPart, ranked, rateDigits } from "./outliers";
+import {
+  type Held,
+  isOutside,
+  type Judged,
+  type OutlierPart,
+  ranked,
+  rateDigits,
+} from "./outliers";
 
 /** The words an `OutlierPlot` and an `OutlierList` say on their own (`words`). */
 export type OutlierWords = {
@@ -101,8 +108,18 @@ export type OutlierProps = Omit<ComponentProps<"figure">, "children"> & {
    * Whether the amounts are hidden: glyphs stand in the place of what the parts are worth and of how
    * many they were counted on, and assistive tech hears „Ausgeblendet“. The rates stay, and so do the
    * marks: who differs is what the figure says. Left out, it follows the nearest `MaskProvider`.
+   *
+   * The rates and the plot's scale still give a count away to whoever works it out, since chance has
+   * the less room the more was counted: `maskScale` hides those as well.
    */
   masked?: boolean;
+  /**
+   * Hides with the amounts all that the drawing could be measured by: the marks of the plot's scale and
+   * every rate. In their place stands on which side of the others a part is („niedriger“, „höher“). The
+   * drawing stays as it is: who differs, who by more, and who was counted on more. Without `masked` it
+   * does nothing.
+   */
+  maskScale?: boolean;
   /** Whether the marks come in where the figure first shows (the default). Off under reduced motion. */
   drawIn?: boolean;
   /** Whether the parts that don't differ are unfolded from the start. */
@@ -118,6 +135,8 @@ export type OutlierFigures = {
   rows: readonly Held[];
   words: OutlierWords;
   masked: boolean;
+  /** Whether the rates and the scale are hidden as well (`maskScale`). */
+  scaleless: boolean;
   /** „Ausgeblendet“, in the place of an amount that is hidden. */
   hidden: string;
   /** A rate as it is written; a nought is a nought, without decimals that say it was nearly one. */
@@ -130,8 +149,11 @@ export type OutlierFigures = {
   worth: (value: number) => string;
   /** The word that goes with it, in the singular or the plural; empty where `format` has a unit. */
   worthUnit: (value: number) => string;
-  /** What stands beside the glyphs of a hidden worth. */
+  /** On which side of the others one that really differs is; undefined for any other. */
+  side: (held: Held) => string | undefined;
+  /** What stands beside the glyphs of a hidden worth, and of a hidden rate. */
   mask: MaskUnit;
+  rateMask: MaskUnit;
   count: (value: number) => string;
   /** The unit's word in the plural. */
   units: string | undefined;
@@ -148,14 +170,24 @@ export function useOutliers({
   rateFormat,
   locale,
   masked: maskedProp,
+  maskScale = false,
   words: wordsProp,
 }: Pick<
   OutlierProps,
-  "data" | "unit" | "worthUnit" | "format" | "rateFormat" | "locale" | "masked" | "words"
+  | "data"
+  | "unit"
+  | "worthUnit"
+  | "format"
+  | "rateFormat"
+  | "locale"
+  | "masked"
+  | "maskScale"
+  | "words"
 >): OutlierFigures {
   const { messages, tag } = useLocale();
   const language = locale ?? tag;
   const masked = useMasked(maskedProp);
+  const scaleless = masked && maskScale;
   const rows = useMemo(() => ranked(data), [data]);
   const words = useMemo(
     (): OutlierWords => ({ ...messages.outliers, ...wordsProp }),
@@ -186,6 +218,7 @@ export function useOutliers({
       rows,
       words,
       masked,
+      scaleless,
       hidden,
       rate: written,
       rates: (held) => `${written(held.rate)} ${words.instead(written(held.others))}`,
@@ -197,7 +230,10 @@ export function useOutliers({
         const one = !masked && plural.select(Math.abs(value)) === "one";
         return one ? worthUnit.one : worthUnit.other;
       },
+      side: (held) =>
+        isOutside(held) ? (held.stand === "more" ? words.higher : words.lower) : undefined,
       mask: maskUnit(language, amounts),
+      rateMask: maskUnit(language, rates),
       count: (value) => count.format(value),
       units: unit?.other,
       distance: (value) => {
@@ -211,5 +247,5 @@ export function useOutliers({
         return percent ? `${written}\u00a0${words.points}` : written;
       },
     };
-  }, [rows, words, masked, hidden, unit, worthUnit, format, rateFormat, language]);
+  }, [rows, words, masked, scaleless, hidden, unit, worthUnit, format, rateFormat, language]);
 }
