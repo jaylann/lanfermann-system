@@ -214,6 +214,7 @@ export function WorldMap({
   empty,
   words: wordsProp,
   className,
+  onClickCapture: onFigureClick,
   ...props
 }: WorldMapProps) {
   const { messages, tag } = useLocale();
@@ -401,12 +402,16 @@ export function WorldMap({
     meant.current = null;
     const top = codeOn(event.target);
     const covered = pressed !== null && top !== null && top !== pressed;
-    if (!onKey.current && (finger.current ? pointed : (pressed ?? top)) !== null) keepWhole();
+    if (!onKey.current && (finger.current ? pointed : top) !== null) keepWhole();
     if (!finger.current && !onKey.current && !covered) return;
     event.preventDefault();
     event.stopPropagation();
     if (onKey.current) turn();
     else if (covered) open(pressed, event);
+  };
+  /** A press on a country's name, in the line above or in the table, where Enter ends up as well. */
+  const onNameClick = (event: MouseEvent) => {
+    if (event.target instanceof Element && event.target.closest("[data-country]")) keepWhole();
   };
   const onClick = (event: MouseEvent) => {
     const row = counted.get(codeOn(event.target) ?? "")?.row;
@@ -659,6 +664,10 @@ export function WorldMap({
         className,
       )}
       {...props}
+      onClickCapture={(event) => {
+        onFigureClick?.(event);
+        onNameClick(event);
+      }}
     >
       <div className="@container/map isolate flex min-w-0 flex-col gap-3">
         <div

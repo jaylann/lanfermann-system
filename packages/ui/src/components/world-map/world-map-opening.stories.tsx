@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
 import { Button } from "@/components/button/button";
 
@@ -195,7 +195,7 @@ const pressedOnes = visitorsWithShare.map((row) => ({
 }));
 
 /** A map in a page that opens a pane beside it, and so makes it narrower, once a country is pressed. */
-function BesideAPane() {
+function BesideAPane({ label }: { label?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div
@@ -205,17 +205,18 @@ function BesideAPane() {
       <div className="min-w-0 flex-1" data-box="">
         <Visitors
           data={pressedOnes}
+          {...(label && { label })}
           defaultWhole="@lg"
           onCountryPress={(country) => setOpen(country.code)}
         />
       </div>
       {open !== null && (
-        <aside aria-label="Land" className="w-50 shrink-0">
+        <div data-pane="" className="w-50 shrink-0">
           <p>{open}</p>
           <Button size="sm" onClick={() => setOpen(null)}>
             Schließen
           </Button>
-        </aside>
+        </div>
       )}
     </div>
   );
@@ -236,7 +237,7 @@ export const KeepsWhatWasPressed: Story = {
       await nextFrame();
       await settled(box);
     };
-    const usa = () => canvasElement.querySelector<HTMLElement>("aside");
+    const usa = () => canvasElement.querySelector<HTMLElement>("[data-pane]");
     await step("a pointer that only reads leaves the view to the width", async () => {
       await pointAt(pointOn(box, "US"));
       await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
@@ -255,6 +256,23 @@ export const KeepsWhatWasPressed: Story = {
           keys: "[MouseLeft]",
         },
       ]);
+      await goTo(380);
+      await expect(zoomNow(box)).toBeGreaterThan(2);
+      await goTo(600);
+    });
+    await step("and one let go beside the country", async () => {
+      const at = pointOn(box, "US");
+      const map = part(box, "map");
+      await userEvent.pointer([
+        {
+          target: document.elementFromPoint(at.clientX, at.clientY)!,
+          coords: at,
+          keys: "[MouseLeft>]",
+        },
+        { target: map, keys: "[/MouseLeft]" },
+      ]);
+      await fireEvent.click(map);
+      await expect(usa()).toBeNull();
       await goTo(380);
       await expect(zoomNow(box)).toBeGreaterThan(2);
       await goTo(600);
@@ -290,19 +308,81 @@ export const KeepsWhatWasPressed: Story = {
   },
 };
 
-/** The same by a finger: the tap reads the country, and its name in the line leads on. */
-export const KeepsWhatWasTapped: Story = {
-  name: "Keeps what was tapped",
-  render: () => <BesideAPane />,
-  play: async ({ canvasElement }) => {
-    const box = canvasElement.querySelector<HTMLElement>("[data-box]")!;
-    await tapOn(pointOn(box, "US"));
-    await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
-    box.parentElement!.style.width = "380px";
-    await nextFrame();
-    await settled(box);
-    await expect(zoomNow(box)).toBe(1);
-    await expect(lineOf(box)).toHaveTextContent(/USA/);
+/** Every other way a country is pressed, each in a page of its own. */
+const WAYS = ["a tap", "its name in the line", "Enter where the mouse is", "its row in the table"];
+
+/**
+ * The same however a country is pressed. A tap only reads it; its name in the line, Enter while the
+ * mouse is on it and its row in the table for assistive tech open the pane.
+ */
+export const KeepsItHoweverPressed: Story = {
+  name: "Keeps it however it is pressed",
+  parameters: { visual: { viewport: { width: 640, height: 1700 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {WAYS.map((way) => (
+        <div key={way} data-way={way}>
+          <BesideAPane label={`Besucher nach Land, ${way}`} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, step, userEvent }) => {
+    const pages = WAYS.map((way) =>
+      canvasElement.querySelector<HTMLElement>(`[data-way="${way}"]`)!,
+    );
+    const boxes = pages.map((page) => page.querySelector<HTMLElement>("[data-box]")!);
+    const [tapped, named, hovered, listed] = boxes as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const staysWhole = async (box: HTMLElement) => {
+      await waitFor(() =>
+        expect(box.parentElement!.querySelector("[data-pane]")).toHaveTextContent("US"),
+      );
+      await expect(box.offsetWidth).toBeLessThan(FROM);
+      await nextFrame();
+      await settled(box);
+      await expect(zoomNow(box)).toBe(1);
+    };
+    /** A finger that lands on a country and then scrolls the page: it reads, and no click comes. */
+    const brush = async (box: HTMLElement) => {
+      const at = pointOn(box, "US");
+      const finger = { ...at, pointerId: 3, pointerType: "touch", isPrimary: true };
+      const target = document.elementFromPoint(at.clientX, at.clientY)!;
+      await fireEvent.pointerDown(target, finger);
+      await fireEvent.pointerCancel(target, finger);
+      await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
+    };
+    await step(WAYS[0]!, async () => {
+      tapped.scrollIntoView({ block: "center" });
+      await tapOn(pointOn(tapped, "US"));
+      await waitFor(() => expect(lineOf(tapped)).toHaveTextContent(/USA/));
+      tapped.parentElement!.style.width = "380px";
+      await nextFrame();
+      await settled(tapped);
+      await expect(zoomNow(tapped)).toBe(1);
+    });
+    await step(WAYS[1]!, async () => {
+      named.scrollIntoView({ block: "center" });
+      await brush(named);
+      await userEvent.click(lineOf(named).querySelector("[data-country]")!);
+      await staysWhole(named);
+    });
+    await step(WAYS[2]!, async () => {
+      hovered.scrollIntoView({ block: "center" });
+      part(hovered, "map").focus();
+      await pointAt(pointOn(hovered, "US"));
+      await waitFor(() => expect(lineOf(hovered)).toHaveTextContent(/USA/));
+      await userEvent.keyboard("{Enter}");
+      await staysWhole(hovered);
+    });
+    await step(WAYS[3]!, async () => {
+      await userEvent.click(listed.querySelector('table [data-country="US"]')!);
+      await staysWhole(listed);
+    });
   },
 };
 
