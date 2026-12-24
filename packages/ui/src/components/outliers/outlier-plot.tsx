@@ -132,6 +132,7 @@ export function OutlierPlot({
   colors,
   better,
   masked,
+  maskCount,
   maskScale,
   drawIn = true,
   defaultOpen = false,
@@ -151,6 +152,7 @@ export function OutlierPlot({
     rateFormat,
     locale,
     masked,
+    maskCount,
     maskScale,
     words: wordsProp,
   });
@@ -466,7 +468,7 @@ function Plot({
   drawIn,
   lighting: { lit, area },
 }: Drawn & { label: string; drawIn: boolean; lighting: Lighting }) {
-  const { rows, words, count, masked, scaleless, hidden, units, distance } = figures;
+  const { rows, words, count, countless, scaleless, hidden, units, distance } = figures;
   const { axis, height, ground, dots, discs, ticks, tiers } = layout;
   const sizes = rows.filter(isJudged).map(({ part }) => part.of);
   const nought = pct(axis.at(0));
@@ -477,7 +479,7 @@ function Plot({
   const end = (word: "many" | "few") => {
     if (isLoose(sizes)) return words[word](undefined, units);
     const size = word === "many" ? Math.max(...sizes) : Math.min(...sizes);
-    if (!masked) return words[word](count(size), units);
+    if (!countless) return words[word](count(size), units);
     const [before, after] = words[word](PLACE, units).split(PLACE);
     return (
       <>
@@ -907,7 +909,8 @@ function PlotReadout({
   first: boolean;
   figures: OutlierFigures;
 }) {
-  const { words, rate, named, worth, count, units, masked, scaleless, mask, hidden } = figures;
+  const { words, rate, named, worth, count, units, masked, countless, scaleless, mask, hidden } =
+    figures;
   /** With a `unit` for its glyphs it is an amount, which may be hidden. */
   const row = (key: string, label: string, value: string, unit?: MaskUnit): ReadoutRow => ({
     key,
@@ -922,7 +925,8 @@ function PlotReadout({
       ? { ...row("rate", words.rate, side), quiet: true }
       : row("rate", words.rate, rate(held.rate), scaleless ? figures.rateMask : undefined),
     !scaleless && row("others", words.others, rate(held.others)),
-    units !== undefined && row("of", units, count(held.part.of), { before: "", after: "" }),
+    units !== undefined &&
+      row("of", units, count(held.part.of), countless ? { before: "", after: "" } : undefined),
     held.worth !== null && row("worth", words.worth, worth(held.worth), mask),
   ].filter((line) => line !== false);
   // Clear of the disc and of its name: beside it that may be three lines high, on a thread it reaches

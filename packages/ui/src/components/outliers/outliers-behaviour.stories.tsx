@@ -1,12 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
+import { MaskProvider } from "@/components/masked/mask-context";
+
 import { OutlierList } from "./outlier-list";
 import { OutlierPlot } from "./outlier-plot";
 import {
   alikeArgs,
   courseArgs,
   courses,
+  feeArgs,
   kinds,
   longNames,
   many,
@@ -463,6 +466,63 @@ export const Hidden: Story = {
     // Nobody stands out there, so there is no list of who does.
     await expect(canvas.queryByRole("list", { name: "Niemand" })).toBeNull();
     await expect(canvasElement.querySelector("ul:empty")).toBeNull();
+  },
+};
+
+const { title: _title, period: _year, ...fee } = feeArgs;
+
+/**
+ * Under one `MaskProvider` the money is hidden everywhere, and the seats only where nobody said that they
+ * may be seen: at the ends of the plot, as they are read out as well, and at a mark, by pointer and by
+ * keyboard. The list beside them says the same as it always does.
+ */
+export const CountsStay: Story = {
+  render: () => (
+    <MaskProvider masked>
+      <div className="flex w-[52rem] flex-col gap-8">
+        <OutlierPlot {...fee} label="Plätze offen" maskCount={false} drawIn={false} />
+        <OutlierPlot {...fee} label="Alles verborgen" drawIn={false} />
+        <OutlierList {...fee} label="Liste" maskCount={false} drawIn={false} />
+      </div>
+    </MaskProvider>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const figure = (name: string) => canvas.getByRole("figure", { name });
+    const readout = (name: string) => slot(figure(name), "chart-readout");
+    for (const [name, count, many, few] of [
+      ["Plätze offen", /1\.180 ?Plätze/, "viele Plätze, bis 1.180", "wenige Plätze, ab 71"],
+      [
+        "Alles verborgen",
+        /Yoga am Morgen(?!.*1\.180).*Plätze/,
+        "viele Plätze, bis Ausgeblendet",
+        "wenige Plätze, ab Ausgeblendet",
+      ],
+    ] as const) {
+      // The two ends are plain text, so what stands there is what is heard.
+      const heard = [...figure(name).querySelectorAll("p")].map((end) => end.textContent.trim());
+      await expect(heard).toEqual(expect.arrayContaining([many, few]));
+      const area = slot(figure(name), "outlier-plot-area");
+      const isHidden = async () => {
+        await waitFor(() => expect(readout(name)).toHaveTextContent("Yoga am Morgen"));
+        await expect(readout(name)).toHaveTextContent(count);
+        await expect(readout(name)).toHaveTextContent("Unterschied in Einnahmen");
+        await expect(figure(name)).not.toHaveTextContent(/\d ?€/);
+      };
+      const at = middleOf(markOf(figure(name), "Yoga am Morgen"));
+      await fireEvent.pointerMove(area, { ...at, pointerType: "mouse" });
+      await isHidden();
+      await fireEvent.pointerOut(area, { pointerType: "mouse", relatedTarget: document.body });
+      await waitFor(() => expect(readout(name)).toBeNull());
+      const links = within(within(figure(name)).getByRole("list", { name })).getAllByRole("link");
+      const first = links.find((link) => link.textContent.includes("Yoga am Morgen"))!;
+      for (let step = 0; step < 60 && document.activeElement !== first; step++)
+        await userEvent.tab();
+      await expect(first).toHaveFocus();
+      await expect(first).toHaveAccessibleName(/Unterschied in Einnahmen: Ausgeblendet ?,/);
+      await isHidden();
+    }
+    await expect(figure("Liste")).not.toHaveTextContent(/1\.180|\d ?€/);
+    await expect(figure("Liste")).toHaveTextContent("31,0 % statt 48,5 %");
   },
 };
 
