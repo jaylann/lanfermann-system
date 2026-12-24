@@ -172,11 +172,11 @@ type PropertyWithUnknown = {
    * has no value: a 0 is never replaced. While the value is on its way (`pending`) the
    * placeholder stands and nothing is asked.
    *
-   * Every layout that shows values (a calendar does not) and the details show the word, and the
-   * search finds a record by it. Everything
-   * else takes the value as the empty one it is: it sorts last in both directions and passes a
-   * filter on `null`. A value that can be changed is changed by a press on the word, on a card by
-   * one on the property's name, since a card says a word once for all the values it is said of.
+   * Every layout that shows values (a calendar does not) and the details show the word. Everything
+   * else, the search too, takes the value as the empty one it is: it sorts last in both directions
+   * and passes a filter on `null`. A value that can be changed is changed by a press on the word,
+   * on a card by one on the property's name, since a card says a word once for all the values it
+   * is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
@@ -248,8 +248,11 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * percent and none from there on, a plain number up to three, each without a zero at the end,
      * and money its currency's two. A share that is often far below one percent takes `2`: 0.0008
      * is then „0,08 %“, not „0,1 %“. A share's change is written with as many, and with one where
-     * that is none. Sorted and filtered is by the number itself. Not read with
-     * `format: "duration"`.
+     * that is none. Sorted and filtered is by the number itself.
+     *
+     * A length of time under a minute is written in seconds with as many, so 950 ms is „0,95 s“ with
+     * `2` and 2 s is „2,0 s“ with `1`; from a minute on its two units stay whole („12 min 34 s“).
+     * A page writes a number of its own the same way with `formatDatabaseNumber`.
      *
      * With or without it, a share, an amount or a plain number that is not 0 never reads as 0:
      * what rounding would make a 0 is written as less than the last decimal („< 0,01 %“).

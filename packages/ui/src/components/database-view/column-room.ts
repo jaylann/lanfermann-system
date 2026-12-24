@@ -1,12 +1,7 @@
 import { starsWidth } from "@/components/rating/rating-value";
 import { avatarGeometry, avatarOverlap } from "@/internal/avatar-cut";
 
-import {
-  formatDateValue,
-  formatValueChange,
-  formatValueNumber,
-  hostOf,
-} from "./database-view-value";
+import { formatDateValue, formatValueChange, hostOf } from "./database-view-value";
 import {
   changeOf,
   isEmpty,
@@ -17,6 +12,7 @@ import {
   unknownOf,
   valuesOf,
 } from "./model";
+import { formatDatabaseNumber } from "./number-text";
 import type { OptionChipLook } from "./option-chip";
 import type { DatabaseItem, DatabaseProperty } from "./types";
 
@@ -106,7 +102,7 @@ function valueRoom(
       const change = changeOf(property, item.values);
       return (
         KEY +
-        textRoom(formatValueNumber(property, value, locale), true) +
+        textRoom(formatDatabaseNumber(value, { ...property, locale }), true) +
         (property.bands ? 12 : 0) +
         // The gap before a change, and its arrow.
         (change

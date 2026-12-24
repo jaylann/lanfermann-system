@@ -365,9 +365,10 @@ function folded(text: string): string {
 }
 
 /**
- * The words a record can be found by: its title, its texts, the names of its options and people,
- * and what stands in place of a value nobody knows. A rating's are not among them: they count
- * only together (`withoutStars`).
+ * The words a record can be found by: its title, its texts and the names of its options and people.
+ * The word for a value nobody knows is not one: it says that something is missing, and „/a“ typed
+ * for a path would find every "n/a". A rating's are not among them: they count only together
+ * (`withoutStars`).
  */
 function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): string {
   const words = [item.title];
@@ -389,8 +390,6 @@ function wordsOf(item: DatabaseItem, properties: readonly DatabaseProperty[]): s
       default:
         break;
     }
-    // Whatever the type: a word that is seen is found.
-    words.push(unknownOf(property, item)?.word ?? "");
   }
   return folded(words.join("\n"));
 }

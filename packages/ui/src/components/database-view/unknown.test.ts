@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { columnRooms, textRoom } from "./column-room";
-import { formatValueChange, formatValueNumber } from "./database-view-value";
+import { formatValueChange } from "./database-view-value";
 import {
   changeOf,
   gatherUnknown,
@@ -11,6 +11,7 @@ import {
   unknownOf,
   visibleItems,
 } from "./model";
+import { formatDatabaseNumber } from "./number-text";
 import { readNumber } from "./property-editor";
 import type { DatabaseItem, DatabaseNumberProperty, DatabaseValue } from "./types";
 
@@ -138,13 +139,20 @@ describe("a view with unknown numbers", () => {
     );
   });
 
-  it("finds them by their word, not by their reason", () => {
+  it("passes over their word and their reason in the search", () => {
     const found = (query: string) =>
       visibleItems([few("a"), page("b", 0), page("c", null)], [rate], {}, query).map(
         ({ id }) => id,
       );
-    expect(found("zu wenige")).toEqual(["a"]);
+    expect(found("a")).toEqual(["a"]);
+    expect(found("zu wenige")).toEqual([]);
     expect(found("zeitraum")).toEqual([]);
+  });
+
+  it("finds a path by „/a“, and not every n/a", () => {
+    const none = { ...rate, unknown: () => ({ word: "n/a", reason: "Not measured" }) };
+    const items = [page("home", null), page("/about", null), page("/team", 0.1)];
+    expect(visibleItems(items, [none], {}, "/a").map(({ id }) => id)).toEqual(["/about"]);
   });
 
   it("keeps its column as wide as the word", () => {
@@ -162,7 +170,7 @@ describe("a view with unknown numbers", () => {
 
 describe("decimals", () => {
   const write = (more: Partial<DatabaseNumberProperty>, value: number, locale = "de-DE") =>
-    plain(formatValueNumber({ id: "n", label: "N", type: "number", ...more }, value, locale));
+    plain(formatDatabaseNumber(value, { ...more, locale }));
 
   it("writes a share with exactly as many as asked for", () => {
     const two = { format: "percent", decimals: 2 } as const;
@@ -182,7 +190,7 @@ describe("decimals", () => {
     expect(write({}, 8.4371)).toBe("8,437");
   });
 
-  it("holds for a plain number and an amount, not for a length of time", () => {
+  it("holds for a plain number and an amount", () => {
     expect(write({ decimals: 1 }, 8.4371)).toBe("8,4");
     expect(write({ decimals: 1 }, 6)).toBe("6,0");
     expect(write({ decimals: 1 }, 1250, "en-GB")).toBe("1,250.0");
@@ -190,7 +198,19 @@ describe("decimals", () => {
     expect(write({ format: "money", decimals: 0 }, 117_074.4)).toBe("117.074 €");
     expect(write({ format: "money", decimals: 4 }, 0.0042)).toBe("0,0042 €");
     expect(write({ format: "money", decimals: 4 }, 2)).toBe("2,0000 €");
-    expect(write({ format: "duration", decimals: 0 }, 2.4)).toBe("2,4 s");
+  });
+
+  it("holds for the seconds of a length of time under a minute", () => {
+    const load = { format: "duration", unit: "ms", decimals: 1 } as const;
+    expect(write(load, 2000)).toBe("2,0 s");
+    expect(write(load, 1230)).toBe("1,2 s");
+    expect(write(load, 1230, "en-GB")).toBe("1.2 s");
+    expect(write(load, 940)).toBe("0,9 s");
+    expect(write(load, 20)).toBe("< 0,1 s");
+    expect(write(load, 0)).toBe("0,0 s");
+    expect(write(load, 754_000)).toBe("12 min 34 s");
+    expect(write({ format: "duration", decimals: 0 }, 2.4)).toBe("2 s");
+    expect(write({ format: "duration" }, 2)).toBe("2 s");
   });
 
   it("writes a 0 for a 0 alone: what is too small for its last decimal says so", () => {

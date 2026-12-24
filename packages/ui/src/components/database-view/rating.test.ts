@@ -136,8 +136,8 @@ describe("filtering by stars", () => {
     expect(ids(visibleItems(reviews, [stars], view, "fa"))).toEqual(["fast"]);
   });
 
-  it("is searched by the word for what nobody knows, as a number is", () => {
-    expect(matchesQuery(old, [stars], "k. A.")).toBe(true);
+  it("is not found by the word for what nobody knows, as a number is not", () => {
+    expect(matchesQuery(old, [stars], "k. A.")).toBe(false);
     expect(unknownOf(stars, old)).toEqual(OLD);
     expect(unknownOf(stars, review("a", 0))).toBeUndefined();
   });

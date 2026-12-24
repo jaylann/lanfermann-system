@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { DetailPaneLayout, StickyDetailPane } from "@/components/detail-pane/detail-pane";
-import { LocaleProvider } from "@/locale/locale";
+import { LocaleProvider, useLocale } from "@/locale/locale";
 
 import { DatabaseView } from "./database-view";
 import { DatabaseViewContent } from "./database-view-content";
@@ -19,6 +19,7 @@ import {
   DatabaseViewToolbar,
   DatabaseViewToolbarSpacer,
 } from "./database-view-toolbar";
+import { formatDatabaseNumber } from "./number-text";
 import {
   CHANNEL_ITEMS,
   CHANNEL_PROPERTIES,
@@ -27,7 +28,12 @@ import {
   PAGE_PROPERTIES,
   PAGE_VIEWS,
 } from "./numbers-story-data";
-import type { DatabaseItem, DatabaseProperty, DatabaseViewConfig } from "./types";
+import type {
+  DatabaseItem,
+  DatabaseNumberProperty,
+  DatabaseProperty,
+  DatabaseViewConfig,
+} from "./types";
 
 // What a number cell can say beside its number: how it changed, what band it falls in, a
 // length of time, and that it is still on its way; and an option's own picture.
@@ -325,6 +331,118 @@ export const DurationTyped: Story = {
     await waitFor(() =>
       expect(canvas.getByRole("button", { name: /Dauer: 2\smin 30\ss/ })).toBeVisible(),
     );
+  },
+};
+
+const LOAD: DatabaseNumberProperty = {
+  id: "ladezeit",
+  label: "Ladezeit",
+  type: "number",
+  format: "duration",
+  unit: "ms",
+  decimals: 1,
+};
+const ERRORS: DatabaseNumberProperty = {
+  id: "fehler",
+  label: "Fehlerquote",
+  type: "number",
+  format: "percent",
+  decimals: 2,
+};
+const LOADS: DatabaseItem[] = (
+  [
+    ["Startseite", 2000, 0.00004],
+    ["Speisekarte", 1230, 0.0121],
+    ["Anfahrt", 940, 0],
+    ["Jahresbericht", 74_000, 0.2],
+  ] as const
+).map(([title, ladezeit, fehler], at) => ({ id: `s${at}`, title, values: { ladezeit, fehler } }));
+
+/**
+ * A text beside a list says a number as the column does, since both are written by
+ * `formatDatabaseNumber`: load times with one decimal always („2,0 s“ beside „1,2 s“), and a share
+ * that is not 0 but too small for its decimals.
+ */
+function BesideAText({ label = "Seiten" }: { label?: string }) {
+  const { tag } = useLocale();
+  const first = LOADS[0]!;
+  const write = (property: DatabaseNumberProperty) =>
+    formatDatabaseNumber(Number(first.values[property.id]), { ...property, locale: tag });
+  return (
+    <>
+      <p data-testid="text" className="mb-4 text-sm text-fg-body">
+        {first.title}: {write(LOAD)} Ladezeit, {write(ERRORS)} Fehler.
+      </p>
+      <Demo
+        label={label}
+        properties={[LOAD, ERRORS]}
+        items={LOADS}
+        views={[{ id: "tabelle", label: "Seiten", type: "table" }]}
+      />
+    </>
+  );
+}
+
+/** A fixed decimal for lengths of time, and the same numbers in a sentence over the list. */
+export const WrittenBeside: Story = {
+  parameters: { visual: { viewport: { width: 720, height: 360 } } },
+  render: () => <BesideAText />,
+};
+
+/** As a test: the sentence and the cells say the same, in German and in English. */
+export const WrittenBesideSaid: Story = {
+  render: () => (
+    <>
+      <BesideAText />
+      <LocaleProvider locale="en">
+        <BesideAText label="Pages" />
+      </LocaleProvider>
+    </>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const [german, english] = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-slot="database-view-table"]'),
+    ].map((table) => heard(table));
+    await expect(german?.filter((_, at) => at % 2 === 0)).toEqual([
+      "2,0 s",
+      "1,2 s",
+      "0,9 s",
+      "1 min 14 s",
+    ]);
+    await expect(english?.slice(0, 2)).toEqual(["2.0 s", "< 0.01%"]);
+    const texts = canvas.getAllByTestId("text").map((text) => text.textContent);
+    for (const [at, cells] of [german, english].entries()) {
+      for (const cell of cells!.slice(0, 2)) {
+        await expect(texts[at]?.replaceAll("\u00a0", " ")).toContain(cell);
+      }
+    }
+  },
+};
+
+/**
+ * As a test: a column's decimals are for reading. The field opens with every digit („0,02 s“
+ * where the cell says „< 0,1 s“), so nothing is lost by changing one.
+ */
+export const DecimalsTyped: Story = {
+  render: () => (
+    <Demo
+      label="Seiten"
+      properties={[LOAD]}
+      items={[{ id: "s0", title: "Impressum", values: { ladezeit: 20 } }]}
+      views={[{ id: "tabelle", label: "Seiten", type: "table" }]}
+    />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("button", { name: /Ladezeit: <\s0,1\ss/ }));
+    const field = await page.findByRole("textbox", { name: "Ladezeit" });
+    await expect(field).toHaveValue("0,02 s");
+    await userEvent.clear(field);
+    await userEvent.type(field, "940 ms{Enter}");
+    await userEvent.click(await canvas.findByRole("button", { name: /Ladezeit: 0,9\ss/ }));
+    await expect(await page.findByRole("textbox", { name: "Ladezeit" })).toHaveValue("0,94 s");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(page.queryByRole("textbox", { name: "Ladezeit" })).toBeNull());
   },
 };
 

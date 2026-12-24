@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { formatValueChange, formatValueNumber } from "./database-view-value";
+import { formatValueChange } from "./database-view-value";
 import { changeOf, pointDecimals, sortItems } from "./model";
+import { type DatabaseNumberOptions, formatDatabaseNumber } from "./number-text";
 import type { DatabaseItem, DatabaseNumberProperty, DatabaseProperty } from "./types";
 
 const VIEWS: DatabaseProperty = {
@@ -81,22 +82,19 @@ describe("a number's change", () => {
 });
 
 describe("a change as it is written", () => {
+  const write = (change: Parameters<typeof formatValueChange>[0], locale = "de-DE") =>
+    plain(formatValueChange(change, locale, points, { least: 0, most: 1 }));
+
   it("keeps a decimal under a hundred percent", () => {
-    expect(plain(formatValueChange({ amount: -0.3989, kind: "relative" }, "de-DE", points))).toBe(
-      "-39,9 %",
-    );
-    expect(plain(formatValueChange({ amount: 0.42, kind: "relative" }, "de-DE", points))).toBe(
-      "+42 %",
-    );
-    expect(plain(formatValueChange({ amount: 1.564, kind: "relative" }, "de-DE", points))).toBe(
-      "+156 %",
-    );
-    expect(plain(formatValueChange({ amount: 0, kind: "relative" }, "de-DE", points))).toBe("0 %");
+    expect(write({ amount: -0.3989, kind: "relative" })).toBe("-39,9 %");
+    expect(write({ amount: 0.42, kind: "relative" })).toBe("+42 %");
+    expect(write({ amount: 1.564, kind: "relative" })).toBe("+156 %");
+    expect(write({ amount: 0, kind: "relative" })).toBe("0 %");
   });
 
   it("writes points with their word", () => {
-    expect(formatValueChange({ amount: -0.72, kind: "points" }, "de-DE", points)).toBe("-0,7 Pkt.");
-    expect(formatValueChange({ amount: 1.82, kind: "points" }, "en-GB", points)).toBe("+1.8 Pkt.");
+    expect(write({ amount: -0.72, kind: "points" })).toBe("-0,7 Pkt.");
+    expect(write({ amount: 1.82, kind: "points" }, "en-GB")).toBe("+1.8 Pkt.");
   });
 });
 
@@ -191,19 +189,19 @@ describe("a change in points", () => {
 });
 
 describe("a number in its format", () => {
-  const number = (format: "percent" | "duration", unit?: "ms") =>
-    ({ id: "n", label: "N", type: "number", format, unit }) as const;
+  const write = (value: number, options: DatabaseNumberOptions) =>
+    plain(formatDatabaseNumber(value, options));
 
   it("keeps a tenth of a small share", () => {
-    expect(plain(formatValueNumber(number("percent"), 0.0268, "de-DE"))).toBe("2,7 %");
-    expect(plain(formatValueNumber(number("percent"), 0.25, "de-DE"))).toBe("25 %");
-    expect(plain(formatValueNumber(number("percent"), 0.254, "de-DE"))).toBe("25 %");
+    expect(write(0.0268, { format: "percent" })).toBe("2,7 %");
+    expect(write(0.25, { format: "percent" })).toBe("25 %");
+    expect(write(0.254, { format: "percent" })).toBe("25 %");
   });
 
   it("writes a length of time from seconds or milliseconds", () => {
-    expect(plain(formatValueNumber(number("duration"), 754, "de-DE"))).toBe("12 min 34 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 1480, "de-DE"))).toBe("1,5 s");
-    expect(plain(formatValueNumber(number("duration", "ms"), 820, "en-GB"))).toBe("820 ms");
+    expect(write(754, { format: "duration" })).toBe("12 min 34 s");
+    expect(write(1480, { format: "duration", unit: "ms" })).toBe("1,5 s");
+    expect(write(820, { format: "duration", unit: "ms", locale: "en-GB" })).toBe("820 ms");
   });
 });
 

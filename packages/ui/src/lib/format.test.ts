@@ -272,6 +272,32 @@ describe("formatDuration", () => {
     expect(formatDuration(86_399)).toBe(`1${nb}d`);
   });
 
+  it("keeps the seconds' decimals where they are asked for", () => {
+    const write = (seconds: number, decimals: number) => formatDuration(seconds, { decimals });
+    expect(write(2, 1)).toBe(`2,0${nb}s`);
+    expect(write(1.23, 1)).toBe(`1,2${nb}s`);
+    expect(write(42, 1)).toBe(`42,0${nb}s`);
+    expect(write(0.95, 2)).toBe(`0,95${nb}s`);
+    expect(write(2.4, 0)).toBe(`2${nb}s`);
+    expect(formatDuration(2, { decimals: 1, locale: "en-GB" })).toBe(`2.0${nb}s`);
+  });
+
+  it("does not write what is too short for them as nothing", () => {
+    expect(formatDuration(0.02, { decimals: 1 })).toBe(`<${nb}0,1${nb}s`);
+    expect(formatDuration(0.4, { decimals: 0 })).toBe(`<${nb}1${nb}s`);
+    expect(formatDuration(0, { decimals: 1 })).toBe(`0,0${nb}s`);
+    expect(formatDuration(-5, { decimals: 1 })).toBe(`0,0${nb}s`);
+  });
+
+  it("stays in two whole units from a minute on, with decimals or without", () => {
+    expect(formatDuration(59.94, { decimals: 1 })).toBe(`59,9${nb}s`);
+    expect(formatDuration(59.96, { decimals: 1 })).toBe(`1${nb}min`);
+    expect(formatDuration(59.96, { decimals: 2 })).toBe(`59,96${nb}s`);
+    for (const seconds of [60, 60.4, 754, 3599, 3900, 187_200]) {
+      expect(formatDuration(seconds, { decimals: 1 })).toBe(formatDuration(seconds));
+    }
+  });
+
   it("writes nothing below zero", () => {
     expect(formatDuration(0)).toBe(`0${nb}s`);
     expect(formatDuration(-5)).toBe(`0${nb}s`);

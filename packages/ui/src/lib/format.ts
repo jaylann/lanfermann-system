@@ -190,6 +190,17 @@ export function formatPercent(share: number, { locale, ...options }: FormatOptio
   return numberFormatter(locale, { style: "percent", ...options }).format(share);
 }
 
+export type DurationOptions = {
+  /** German unless given. */
+  locale?: Intl.LocalesArgument;
+  /**
+   * The decimals of the seconds: exactly as many, and seconds for everything under a minute, so
+   * the times of one text or column can be compared („2,0 s“, „1,2 s“, „0,9 s“). A span too short
+   * for the last decimal says so („< 0,1 s“). From a minute on nothing changes („12 min 34 s“).
+   */
+  decimals?: number;
+};
+
 /** One step of a span's units: how many seconds it holds, and its symbol. */
 const durationUnits = [
   { seconds: 86_400, symbol: "d" },
@@ -206,13 +217,18 @@ const durationUnits = [
  * „59 min 60 s“. Under ten seconds a tenth is kept, under one the milliseconds. The symbols
  * are the international ones, the same in every language; only the decimal mark follows
  * `locale`. Each number keeps its symbol on its line (a no-break space). A span below zero, or
- * one that is no finite number, is „0 s“.
+ * one that is no finite number, is „0 s“. With `decimals` the seconds keep as many.
  */
 export function formatDuration(
   seconds: number,
-  { locale }: { locale?: Intl.LocalesArgument } = {},
+  { locale, decimals }: DurationOptions = {},
 ): string {
   const span = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  // Rounded first here too: 59,96 with one decimal are „1 min“, never „60,0 s“.
+  if (decimals !== undefined && Math.round(span * 10 ** decimals) < 60 * 10 ** decimals) {
+    const exact = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+    return `${neverAsZero(span, numberFormatter(locale, exact))}\u00a0s`;
+  }
   const write = (amount: number, symbol: string, digits = 0) =>
     `${numberFormatter(locale, { maximumFractionDigits: digits }).format(amount)}\u00a0${symbol}`;
   if (span === 0) return write(0, "s");
