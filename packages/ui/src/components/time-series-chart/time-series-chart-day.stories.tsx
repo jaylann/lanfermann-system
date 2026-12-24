@@ -6,6 +6,7 @@ import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
 import { LocaleProvider } from "@/locale/locale";
 
+import { revenueMonths } from "./story-data";
 import { of, visitorDays } from "./story-markers";
 import { chipOf, closed, entriesOf, listOf, opened, Pressed } from "./story-press";
 import {
@@ -191,6 +192,37 @@ export const OpeningInAGroup: Story = {
     visual: { viewport: { width: 1000, height: 560 }, motion: [{ name: "open", click: OPENS }] },
   },
   render: () => <Page above={24}>{grouped(four)}</Page>,
+};
+
+const months = revenueMonths();
+const OCTOBER = months.findIndex(({ monat }) => monat === "2026-10-01");
+/** What explains the figure first, as a page gives it. */
+const october: TimeSeriesChartMarker[] = [
+  { ...of("release"), at: "2026-10-30", label: "Hörgang fragt nach einer Bewertung" },
+  { ...of("price"), at: "2026-10-09", label: "Jahreskarte kostet 48 €" },
+  { ...of("press"), at: "2026-10-21", label: "Stadtradio: Gespräch mit der Kuratorin" },
+  { ...of("campaign"), at: "2026-10-09", label: "Herbstaktion für Familien" },
+];
+const revenue = (
+  props?: Pick<TimeSeriesChartProps<(typeof months)[number]>, "markers" | "marks">,
+) => (
+  <TimeSeriesChart
+    label="Umsatz pro Monat"
+    variant="area"
+    crosshair="band"
+    data={months}
+    x="monat"
+    series={[{ key: "umsatz", label: "Umsatz" }]}
+    format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }}
+    {...props}
+  />
+);
+const monthly = revenue({ markers: october });
+
+/** A point of a month: each says its day, so they are listed by it, whatever the chip shows first. */
+export const Month: Story = {
+  name: "Four in a month, open",
+  render: pressed(OCTOBER, monthly),
 };
 
 // --- how it is read, as tests -------------------------------------------------------------------
@@ -482,4 +514,39 @@ export const InEnglish: Story = {
       ),
     );
   },
+};
+
+export const MonthByDay: Story = {
+  name: "Four in a month, by their day",
+  render: () => <Page above={40}>{monthly}</Page>,
+  play: async ({ canvasElement }) => {
+    await user.click(chipOf(canvasElement, OCTOBER));
+    await expect(entriesOf(await opened())).toEqual(
+      [1, 3, 2, 0].map((place) => expect.stringContaining(october[place]!.label) as unknown),
+    );
+    await expect(entriesOf(listOf()!).join()).toMatch(/9\. Okt.*9\. Okt.*21\. Okt.*30\. Okt/);
+  },
+};
+
+const byDay = [1, 3, 2, 0].map((place) => october[place]!.label);
+
+/** Beside chips with names the readout says each one's day, so it goes by it as well. */
+const reads: Story["play"] = async ({ canvasElement }) => {
+  await user.hover(chipOf(canvasElement, OCTOBER));
+  await waitFor(() => expect(wordsOf(readoutOf(canvasElement))).toEqual(byDay));
+};
+export const MonthRead: Story = {
+  name: "Four in a month, in the readout",
+  render: () => wide(revenue({ markers: october, marks: "names" })),
+  play: reads,
+};
+export const MonthReadInAGroup: Story = {
+  name: "Four in a month, in a group's readout",
+  render: () =>
+    wide(
+      <TimeSeriesChartGroup label="Kasse" markers={october} marks="names" height={72}>
+        {revenue()}
+      </TimeSeriesChartGroup>,
+    ),
+  play: reads,
 };

@@ -8,6 +8,7 @@ import {
   marksLook,
   nearestDay,
   planStrip,
+  raisedDays,
   STRIP,
   stripHeight,
   walkDays,
@@ -156,6 +157,46 @@ describe("the plan of a strip", () => {
     };
     expect(dates("2026-06-01T00:00Z")).toEqual(["1. Juni", "1. Juni"]);
     expect(dates("2026-06")).toEqual(["Jun", undefined]);
+  });
+
+  it("lists the marks of a longer point by their day, and one day's as the caller gave them", () => {
+    const months = Array.from({ length: 12 }, (_, month) => Date.UTC(2026, month, 1));
+    const given = [
+      { at: "2026-10-30", label: "Neue Website" },
+      { at: "2026-10-09T18:00Z", label: "Lesung" },
+      { at: "2026-10-21", label: "Bericht" },
+      { at: "2026-10-09", label: "Suche" },
+    ];
+    const { strip } = plan(given, { times: months, interval: "month" });
+    const [october] = strip.told;
+    const labels = (markers: readonly ChartMarker[]) => markers.map(({ label }) => label);
+    const byDay = ["Lesung", "Suche", "Bericht", "Neue Website"];
+    expect(labels(strip.inOrder(october!.markers))).toEqual(byDay);
+    expect(labels(strip.listed!.map(({ marker }) => marker))).toEqual(byDay);
+    // The chip shows the symbols of the first ones as given: what explains the figures goes first.
+    expect(labels(october!.markers)).toEqual(labels(given));
+    // So does the list under a raised chip.
+    const clock = { ...chartClock([]), interval: "month" as const, zone: "UTC" };
+    const places = placeMarkers(keyMarkers(given), months, clock);
+    const raised = raisedDays(places, { times: months, xs: months, clock }, "de-DE");
+    expect(labels(raised.inOrder(places.flags[0]!.markers))).toEqual(byDay);
+    // A span goes by its first day, also where it is given back to front.
+    const back = [given[1]!, { at: "2026-10-28", until: "2026-10-05", label: "Umbau" }];
+    const spans = plan(back, { times: months, interval: "month" }).strip;
+    expect(labels(spans.inOrder(spans.told[0]!.markers))).toEqual(["Umbau", "Lesung"]);
+  });
+
+  it("leaves the marks of a chart of days as they are given", () => {
+    // Days without a point fall to the nearest one: the 5th holds two of the week that is missing.
+    const times = daysFrom(30).filter((_, day) => day < 5 || day > 10);
+    const given = [
+      { at: "2026-11-07", label: "Lesung" },
+      { at: "2026-11-06", label: "Neue Website" },
+    ];
+    const { strip } = plan(given, { times });
+    expect(strip.told).toHaveLength(1);
+    const names = strip.inOrder(strip.told[0]!.markers).map(({ label }) => label);
+    expect(names).toEqual(["Lesung", "Neue Website"]);
   });
 
   it("writes from when to when something lasted, beside its name as well", () => {

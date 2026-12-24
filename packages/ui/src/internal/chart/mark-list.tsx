@@ -436,7 +436,7 @@ export function MarkList({
                           : "mt-1.5 pointer-coarse:mt-0",
                       )}
                     >
-                      {markers.map(entry)}
+                      {said.days.inOrder(markers).map(entry)}
                     </ul>
                     {periods.length > 0 && (
                       <ul
@@ -444,7 +444,7 @@ export function MarkList({
                         aria-label={also}
                         className={cn(entries, "mt-3")}
                       >
-                        {periods.map(entry)}
+                        {said.days.inOrder(periods).map(entry)}
                       </ul>
                     )}
                   </div>

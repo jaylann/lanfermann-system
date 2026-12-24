@@ -935,7 +935,10 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   and never cut; the rows are laid out for seventeen widths of the plot (`NAME_TIERS`), and a
   container query shows one, as for the chips, so the server draws the strip at its height. Where one
   name has no place, all of them are a list under the chart with their whole labels, as wide as the
-  chart. The name is the marker's `short`, the day its own also where a point stands for weeks.
+  chart. The name is the marker's `short`, the day its own also where a point stands for weeks. Where
+  the marks of such a point are listed each with its day, what happened goes by the day, and one
+  day's in the caller's order. The chip and the names beside it keep the caller's order, in which
+  what explains the figures stands first.
   **A count opens.** Pressing a chip, a name or a notch opens everything on its days, in the sheet
   of the next rule, away from the strip; a finger takes every day within 22px. Space does
   the same from the keys, and Page Up and Page Down go from event to event. Enter follows the only
