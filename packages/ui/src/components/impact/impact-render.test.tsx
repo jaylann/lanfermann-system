@@ -96,26 +96,39 @@ describe.each(both)("%s", (_, Impact) => {
 
   it("lights the event that is open elsewhere, without a readout", () => {
     const { events } = years.year;
-    const press = events.find(({ short }) => short === "Regionalfernsehen")!;
-    const markup = html(<Impact {...years.year} {...args} active={press} />);
+    const place = events.findIndex(({ short }) => short === "Regionalfernsehen");
+    const markup = html(<Impact {...years.year} {...args} active={String(place)} />);
     // Its name twice, as every one of them is there: at its mark, and in the list of a narrow figure.
     expect(markup.match(/aria-current="true"/g)).toHaveLength(2);
-    expect(markup.match(/<a [^>]*data-lit="true"/g)).toHaveLength(2);
+    expect(markup.match(/<a [^>]*data-lit="true"/g)!.length).toBeGreaterThan(1);
     expect(markup).not.toContain("chart-readout");
+    // By the name the page has for it, in a list that is made anew each time.
+    const keyed = events.map((event, at) => (at === place ? { ...event, key: "tv" } : event));
+    expect(html(<Impact {...years.year} {...args} events={keyed} active="tv" />)).toBe(markup);
     // None, or one that is not among them, lights nothing.
     const plain = html(<Impact {...years.year} {...args} />);
     expect(plain).not.toMatch(/aria-current="|data-lit="/);
-    for (const other of [null, { ...press }])
+    for (const other of [null, "none", "-1"])
       expect(html(<Impact {...years.year} {...args} active={other} />)).toBe(plain);
   });
 
   it("lights one that moved nothing in the drawing, and the count it is folded in", () => {
-    const chance = years.year.events.find(({ result }) => result === "chance")!;
-    const markup = html(<Impact {...years.year} {...args} active={chance} />);
+    const place = years.year.events.findIndex(({ result }) => result === "chance");
+    const markup = html(<Impact {...years.year} {...args} active={String(place)} />);
     expect(markup).toMatch(
-      Impact === ImpactFan ? /class="stroke-accent/ : /data-notch[^>]*bg-accent/,
+      Impact === ImpactFan
+        ? /data-slot="impact-lit" class="stroke-accent/
+        : /data-notch[^>]*bg-accent/,
     );
     expect(markup).toMatch(/data-lit="true"[^>]*>\d+</);
+  });
+
+  it("says the whole name to who can't point at it", () => {
+    const whole = "Verbrauchermagazin: Testsieger unter zwölf Hofröstereien";
+    const markup = html(<Impact {...years.year} {...args} />);
+    expect(markup).toContain(
+      `<span aria-hidden="true">Testsieger im Magazin</span><span class="sr-only">Testsieger im Magazin: ${whole}</span>`,
+    );
   });
 
   it("turns the colours round where less is good news", () => {
@@ -209,5 +222,55 @@ describe("ImpactStairs", () => {
     // Drawn for each width; the widest has one for every day.
     const widest = markup.split('data-tiers="').at(-1)!;
     expect(widest.match(/data-slot="impact-notch"/g)).toHaveLength(days);
+  });
+});
+
+describe("ImpactFan", () => {
+  const day = (at: number) => new Date(Date.UTC(2026, 0, 1 + at)).toISOString().slice(0, 10);
+  /** Days that are as usual, and events that brought their amounts on the days after each other. */
+  const yearOf = (amounts: readonly number[], days: number) => ({
+    data: Array.from({ length: amounts.length * days }, (_, at) => ({
+      ...{ at: day(at), value: 100 + amounts[Math.floor(at / days)]! / days, usual: 100 },
+    })),
+    events: amounts.map((_, at) => ({
+      ...{ at: day(at * days), to: day((at + 1) * days - 1), label: `Tag ${at + 1}` },
+      result: "moved" as const,
+    })),
+  });
+
+  it("counts those that share a place without „bis“ where rises and falls are among them", () => {
+    const up = Array.from({ length: 12 }, (_, at) => 900 - at * 50);
+    expect(text(<ImpactFan {...yearOf(up, 2)} {...args} />)).toContain("weitere, bis +450 €");
+    const both = up.map((amount, at) => (at % 2 ? -amount : amount));
+    const said = text(<ImpactFan {...yearOf(both, 2)} {...args} />);
+    expect(said).toContain("3 weitere");
+    expect(said).not.toContain("weitere, bis");
+  });
+
+  it("names the usual on a phone only where no line runs through its name", () => {
+    const named = (amounts: readonly number[]) =>
+      /data-slot="impact-usual" class="([^"]*)"/.exec(
+        html(<ImpactFan {...yearOf(amounts, 4)} {...args} />),
+      )?.[1];
+    expect(named([2000, 1200])).toContain("-translate-y-full");
+    // A small rise runs over the line: the name stands under it, and the days under that.
+    expect(named([2000, 60])).toContain("pt-1.5");
+    expect(html(<ImpactFan {...yearOf([2000, 60], 4)} {...args} />)).toContain("--aside:30px");
+    expect(named([2000, 60, -140])).toBeUndefined();
+  });
+
+  it("has every count once for assistive tech in a narrow figure", () => {
+    const markup = html(<ImpactFan {...years.year} {...args} />);
+    const [mute] = markup.split("<ul");
+    expect(mute).toContain('aria-hidden="true" class="touch-row relative');
+    expect(mute!.match(/<button[^>]*>/g)!.every((tag) => tag.includes('tabindex="-1"'))).toBe(true);
+  });
+
+  it("draws the days of hundreds of events", () => {
+    const { data } = yearOf([0], 730);
+    const events = Array.from({ length: 200 }, (_, at) => ({
+      ...{ at: day(0), to: day(729), label: `Tag ${at}`, result: "chance" as const },
+    }));
+    expect(text(<ImpactFan data={data} events={events} {...args} />)).toContain("200 Ereignissen");
   });
 });

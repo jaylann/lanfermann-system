@@ -2,24 +2,11 @@
 
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import { forcedMark } from "@/internal/chart/forced-colors";
 import { disclosurePanel, disclosureUnfold } from "@/internal/disclosure";
 import { cn } from "@/lib/cn";
 
 import type { ImpactResult, PlacedEvent } from "./impact";
-import { KindList, type View } from "./impact-parts";
-
-/** The face of a count that opens what it counts: raised, and pressed in while that is open. */
-export const countFace = [
-  "relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs leading-none font-medium",
-  "bg-raised depth-raised text-fg-body transition-[scale,color,box-shadow] spring-seat",
-  "data-lit:text-accent",
-  forcedMark.chip,
-].join(" ");
-
-/** A count is lit where the event lit from outside is one of those it counts. */
-export const isLit = (view: View, events: readonly PlacedEvent[]) =>
-  events.some(({ key }) => key === view.active) || undefined;
+import { Count, KindList, type View } from "./impact-parts";
 
 const RESULTS = ["chance", "shared", "measuring", "unknown"] as const satisfies ImpactResult[];
 
@@ -29,12 +16,16 @@ const RESULTS = ["chance", "shared", "measuring", "unknown"] as const satisfies 
  */
 export function Others({
   view,
-  events,
+  events = view.impact.others,
+  active,
   alone,
   className,
 }: {
   view: View;
-  events: readonly PlacedEvent[];
+  /** Those of them that the drawing does not show. */
+  events?: readonly PlacedEvent[];
+  /** The one of them that is lit from outside. */
+  active: number | null;
   /** Nothing moved it, so there are no „others“: they are all there is. */
   alone: boolean;
   className?: string;
@@ -56,16 +47,7 @@ export function Others({
           "focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent",
         )}
       >
-        <span
-          data-lit={isLit(view, events)}
-          className={cn(
-            countFace,
-            "group-hover:depth-raised-hover group-hover:text-fg group-hover:spring-snap motion-safe:group-active:scale-94",
-            "group-data-panel-open:bg-pressed group-data-panel-open:depth-pressed group-data-panel-open:text-fg",
-          )}
-        >
-          {events.length}
-        </span>
+        <Count count={events.length} lit={active !== null} />
         <span className="pt-0.5 leading-5 text-pretty">
           <span className="text-fg-body">
             {(alone ? words.events : words.others)(events.length)}:
@@ -83,6 +65,7 @@ export function Others({
           <KindList
             view={view}
             events={events}
+            active={active}
             className="@xl/impact:columns-2 @4xl/impact:columns-3"
           />
         </div>

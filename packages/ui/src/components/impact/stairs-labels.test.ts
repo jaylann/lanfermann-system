@@ -276,11 +276,10 @@ describe("the labels of a stair", () => {
   });
 
   it("stand beside words from the tier on that the component shows them in", () => {
-    const source = readFileSync(join(import.meta.dirname, "impact-stairs.tsx"), "utf8");
-    const widths = [...source.matchAll(/@min-\[(\d+)px\]\/impact/g)].map(([, width]) =>
-      Number(width),
-    );
-    expect(new Set(widths)).toEqual(new Set([STAIR_TIERS[NAMED]]));
+    const css = readFileSync(join(import.meta.dirname, "../../styles/impact.css"), "utf8");
+    const [, width] =
+      /@custom-variant impact-wide \{\s*@container impact \(width >= (\d+)px\)/.exec(css)!;
+    expect(Number(width)).toBe(STAIR_TIERS[NAMED]);
   });
 
   it("have the widths the stylesheet picks them by", () => {

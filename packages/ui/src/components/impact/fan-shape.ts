@@ -9,12 +9,19 @@
  * Pure and server-safe.
  */
 
-import { fixed, linePath } from "@/internal/chart/path";
+import { linePath } from "@/internal/chart/path";
+import { betweenPath } from "@/internal/chart/way";
+import { textWidth } from "@/internal/text-width";
 
 import type { PlacedEvent } from "./impact";
 
 /** The room the ground keeps around the lines in it. */
 const ROOM = 1.04;
+
+/** Where the edge of chance is drawn from: its bend is at the first days, where most of them are. */
+const STEPS = Array.from({ length: 41 }, (_, step) => (step / 40) ** 2);
+
+type Line = Pick<PlacedEvent, "sums">;
 
 export type Fan = {
   /** How many days it spans: as many as the longest event has. */
@@ -24,37 +31,92 @@ export type Fan = {
   /** The ground of chance; empty where no event is said to be chance. */
   ground: string;
   /** The line of an event, from the start they all share. */
-  lineOf: (event: Pick<PlacedEvent, "sums">) => string;
+  lineOf: (event: Line) => string;
 };
 
-export function fanOf(
-  moved: readonly Pick<PlacedEvent, "sums">[],
-  chance: readonly Pick<PlacedEvent, "sums">[],
-): Fan {
-  const all = [...moved, ...chance];
-  const days = Math.max(1, ...all.map(({ sums }) => sums.length - 1));
-  const wide =
-    ROOM *
-    Math.max(
-      0,
-      ...chance.flatMap(({ sums }) =>
-        sums.map((sum, day) => (day === 0 ? 0 : Math.abs(sum) / Math.sqrt(day))),
-      ),
-    );
+const daysOf = ({ sums }: Line) => sums.length - 1;
+
+export function fanOf(moved: readonly Line[], chance: readonly Line[]): Fan {
+  // One by one, not spread into `Math.max`: they are as many as all days of all events.
+  let [days, wide, low, high] = [1, 0, 0, 0];
+  for (const event of [...moved, ...chance]) {
+    days = Math.max(days, daysOf(event));
+    for (const sum of event.sums) [low, high] = [Math.min(low, sum), Math.max(high, sum)];
+  }
+  for (const { sums } of chance)
+    sums.forEach((sum, day) => {
+      if (day > 0) wide = Math.max(wide, (ROOM * Math.abs(sum)) / Math.sqrt(day));
+    });
   const most = wide * Math.sqrt(days);
-  const ends = all.flatMap(({ sums }) => sums);
-  let [low, high] = [Math.min(-most, 0, ...ends), Math.max(most, 0, ...ends)];
+  [low, high] = [Math.min(low, -most), Math.max(high, most)];
   if (low === high) [low, high] = [-1, 1];
   const at = (amount: number) => (high - amount) / (high - low);
-  const edge = (side: 1 | -1) =>
-    Array.from({ length: 57 }, (_, step) => {
-      const x = step / 56;
-      return `${fixed(x)},${fixed(at(side * wide * Math.sqrt(x * days)))}`;
-    });
+  const edge = (side: 1 | -1) => STEPS.map((x) => ({ x, y: at(side * most * Math.sqrt(x)) }));
   return {
     ...{ days, at },
-    ground: wide > 0 ? `M${edge(1).join("L")}L${edge(-1).toReversed().join("L")}Z` : "",
+    ground: wide > 0 ? betweenPath(edge(1), edge(-1), "linear") : "",
     lineOf: ({ sums }) => linePath(sums.map((sum, day) => ({ x: day / days, y: at(sum) }))),
+  };
+}
+
+/** The most lines that end in a name: the others that moved it share one place among them. */
+const NAMED = 9;
+
+/** What stands at the ends of lines: an event, a count of those that share a place, or the usual. */
+export type Row = {
+  id: string;
+  kind: "event" | "more" | "chance" | "usual";
+  /** The event, or those that are counted. */
+  events: readonly PlacedEvent[];
+  /** Where the days of its line end, and how high, as shares of the drawing. */
+  x: number;
+  y: number;
+};
+
+/**
+ * The rows at the ends of the lines, from the one that brought the most down. `moved` comes with the
+ * one that moved it the most first. The usual has a row where no ground of chance lies around it.
+ */
+export function rowsOf(
+  moved: readonly PlacedEvent[],
+  chance: readonly PlacedEvent[],
+  { days, at }: Fan,
+): Row[] {
+  const rest = moved.slice(NAMED);
+  const mean = rest.reduce((sum, { amount }) => sum + amount, 0) / rest.length;
+  const longest = rest.reduce((most, event) => Math.max(most, daysOf(event)), 0);
+  const rows = moved.slice(0, NAMED).map((event): Row => {
+    const place = { x: daysOf(event) / days, y: at(event.amount) };
+    return { id: event.id, kind: "event", events: [event], ...place };
+  });
+  if (rest.length > 0)
+    rows.push({ id: "more", kind: "more", events: rest, x: longest / days, y: at(mean) });
+  if (chance.length > 0)
+    rows.push({ id: "chance", kind: "chance", events: chance, x: 1, y: at(0) });
+  else if (moved.length > 0) rows.push({ id: "usual", kind: "usual", events: [], x: 0, y: at(0) });
+  return rows.toSorted((a, b) => a.y - b.y);
+}
+
+/** How high the drawing is, in px, beside rows with words: a few lines need no hall. */
+export const fanHeight = (moved: number): number =>
+  moved === 0 ? STILL : Math.min(360, 180 + moved * 40);
+/** Where nothing left the ground of chance. */
+export const STILL = 150;
+
+/** The rows of one width in their places, in px, and the room they take beyond the drawing. */
+export type Places = { high: number; tops: readonly number[]; over: number; under: number };
+
+/** The rows beside a drawing `high` px high, `apart` px from each other at the least. */
+export function placed(rows: readonly Row[], high: number, apart: number): Places {
+  const tops = spread(
+    rows.map(({ y }) => y * high),
+    apart,
+  );
+  return {
+    ...{ high, tops },
+    over: Math.max(0, Math.ceil(14 - (tops[0] ?? 14))),
+    // Under the drawing stand its days already.
+    under: Math.max(0, Math.ceil((tops.at(-1) ?? 0) + 14 - high - 24)),
   };
 }
 
@@ -79,6 +141,30 @@ export function spread(ends: readonly number[], apart: number): number[] {
     .map((place, row) => place + row * apart);
 }
 
+/** How high a word on the line of the usual is with the room around it, in px, and how long at most. */
+const WORD = { near: 3, far: 18, long: 60 } as const;
+/** The narrowest a drawing is, in px. */
+const NARROWEST = 236;
+
+/**
+ * Which side of the line of the usual, at its end, has room for its name in a drawing `high` px high:
+ * where no other line runs, nor the way from its end on. Null where neither has.
+ */
+export function besideUsual(
+  { at, days }: Fan,
+  moved: readonly PlacedEvent[],
+  high: number,
+): "over" | "under" | null {
+  const from = Math.floor((1 - WORD.long / NARROWEST) * days);
+  const free = (side: 1 | -1) =>
+    moved.every(({ sums, amount }) => {
+      // How far each of its days there lies on that side of the usual, in px: it runs between them.
+      const off = [...sums.slice(from), amount].map((sum) => side * (at(0) - at(sum)) * high);
+      return off.every((far) => far < WORD.near) || off.every((far) => far > WORD.far);
+    });
+  return free(1) ? "over" : free(-1) ? "under" : null;
+}
+
 /** The days a line of `days` is marked at, after its start: a few even steps up to its end. */
 export function marksOf(days: number): number[] {
   const step =
@@ -86,4 +172,36 @@ export function marksOf(days: number): number[] {
       (one) => days % one === 0 && days / one <= 4 && days / one >= 2,
     ) ?? days;
   return Array.from({ length: Math.round(days / step) }, (_, mark) => (mark + 1) * step);
+}
+
+/** The least room between two marks, in px. */
+const APART = 12;
+
+/**
+ * The same days, each with the width of the drawing from which on it stands clear of the others, in
+ * px. The start and the last day are held inside; one half way stays longer than the rest.
+ */
+export function clearMarks(
+  days: number,
+  start: string,
+  write: (day: number) => string,
+): { day: number; from: number }[] {
+  const wide = (words: string) => textWidth(words, 12);
+  const all = marksOf(days);
+  /** How wide the drawing has to be for these. */
+  const needs = (marks: readonly number[]) => {
+    let [least, before, reach] = [0, 0, wide(start)];
+    for (const day of marks) {
+      const own = wide(write(day));
+      const half = day === days ? own : own / 2;
+      least = Math.max(least, (reach + APART + half) / ((day - before) / days));
+      [before, reach] = [day, half];
+    }
+    return Math.ceil(least);
+  };
+  const some = all.filter((day) => day === days || day * 2 === days);
+  return all.map((day) => ({
+    day,
+    from: day === days ? 0 : some.includes(day) ? needs(some) : needs(all),
+  }));
 }

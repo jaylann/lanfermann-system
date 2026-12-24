@@ -41,6 +41,11 @@ export type ImpactResult = "moved" | "chance" | "shared" | "measuring" | "unknow
 
 /** Something that was done or happened, and what came of it. */
 export type ImpactEvent = {
+  /**
+   * What the page calls it, one of its own: what `active` names. Without one it is called by its place
+   * in the list, `"0"` for the first.
+   */
+  key?: string;
   /** The day it happened. */
   at: TimeValue;
   /**
@@ -73,6 +78,8 @@ export type ImpactEvent = {
 export type PlacedEvent = {
   /** Its place in the caller's list. */
   key: number;
+  /** What stays the same while others join the list before it: its own `key`, else what it was and when. */
+  id: string;
   own: ImpactEvent;
   /** What came of it, as it can be drawn: a `moved` one without a day of its own is `shared`. */
   result: ImpactResult;
@@ -136,14 +143,20 @@ export function readImpact(
     const { value, usual } = data[index]!;
     return known(value) && known(usual) ? value - usual : null;
   });
+  const met = new Map<string, number>();
   const placed = events.flatMap((own, key): PlacedEvent[] => {
     const time = clock.read(own.at);
     if (!Number.isFinite(time)) return [];
+    const called = own.key ?? `${time} ${own.label ?? ""}`;
+    const before = met.get(called) ?? 0;
+    met.set(called, before + 1);
+    const id = before === 0 ? called : `${called} ${before}`;
     const begin = clock.read(own.from ?? own.at);
     const end = own.to === undefined ? Math.max(begin, time) : clock.read(own.to);
     const days = pointsIn(frame, Math.min(begin, end), Math.max(begin, end));
     const [from, to] = days ?? [0, -1];
-    return [{ ...added(from, to), key, own, time, on: pointAt(frame, time), result: own.result }];
+    const on = pointAt(frame, time);
+    return [{ ...added(from, to), key, id, own, time, on, result: own.result }];
   });
 
   /** The sums over a run of days. */

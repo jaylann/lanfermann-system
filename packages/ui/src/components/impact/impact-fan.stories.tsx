@@ -34,9 +34,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The end of the line of an event, by its short name. */
-const rowOf = (short: string) =>
-  `[data-slot="impact-row"]:has([data-mark="${years.year.events.findIndex((event) => event.short === short)}"])`;
+/** The place of an event in the list of its year, by its short name. */
+const placeOf = (short: string) => years.year.events.findIndex((event) => event.short === short);
+/** The end of its line. */
+const rowOf = (short: string) => `[data-slot="impact-row"][data-event="${placeOf(short)}"]`;
 
 /** Everything of a year from the same start: seven left the ground of chance. */
 export const Default: Story = {
@@ -109,7 +110,7 @@ export const Read: Story = {
 
 /** One is open beside the figure: its mark is lit, and the others stay as they are. */
 export const Active: Story = {
-  args: { active: years.year.events.find(({ short }) => short === "Regionalfernsehen")! },
+  args: { active: String(placeOf("Regionalfernsehen")) },
 };
 
 /** Presses the first count, as a reader does. */

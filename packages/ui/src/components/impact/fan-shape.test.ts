@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { fanOf, marksOf, spread } from "./fan-shape";
+import { textWidth } from "@/internal/text-width";
+
+import { besideUsual, clearMarks, fanOf, marksOf, placed, rowsOf, spread } from "./fan-shape";
+import type { PlacedEvent } from "./impact";
 
 const run = (...sums: number[]) => ({ sums: [0, ...sums] });
 
@@ -74,5 +77,86 @@ describe("marksOf", () => {
     [1, [1]],
   ])("marks %i days", (days, marks) => {
     expect(marksOf(days)).toEqual(marks);
+  });
+});
+
+describe("rowsOf", () => {
+  const event = (key: number, ...sums: number[]) =>
+    ({ ...run(...sums), key, id: `e${key}`, amount: sums.at(-1)! }) as unknown as PlacedEvent;
+  const rows = (moved: readonly PlacedEvent[], chance: readonly PlacedEvent[]) =>
+    rowsOf(moved, chance, fanOf(moved, chance));
+
+  it("names nine, and counts the others at the middle of their ends", () => {
+    const moved = Array.from({ length: 12 }, (_, at) => event(at, 5, 120 - at * 10));
+    const own = rows(moved, [event(20, 1, -1, 1)]);
+    expect(own.map(({ kind }) => kind)).toEqual([
+      ...Array.from({ length: 9 }, () => "event"),
+      ...["more", "chance"],
+    ]);
+    const more = own.find(({ kind }) => kind === "more")!;
+    expect(more.events).toHaveLength(3);
+    expect(more.y).toBeCloseTo(fanOf(moved, [event(20, 1, -1, 1)]).at(20));
+    expect(more.x).toBeCloseTo(2 / 3);
+  });
+
+  it("stand in the order of what each brought, the falls under chance", () => {
+    const own = rows([event(0, 90), event(1, -60), event(2, 30)], [event(3, 4)]);
+    expect(own.map(({ id }) => id)).toEqual(["e0", "e2", "chance", "e1"]);
+  });
+
+  it("names the usual only where no ground lies around it", () => {
+    expect(rows([event(0, 90)], []).map(({ id }) => id)).toEqual(["e0", "usual"]);
+    expect(rows([], [])).toEqual([]);
+  });
+
+  it("take the room they need over and under the drawing", () => {
+    const crowd = rows(
+      Array.from({ length: 9 }, (_, at) => event(at, 100 - at)),
+      [],
+    );
+    const { tops, over, under } = placed(crowd, 200, 34);
+    expect(tops[0]! + over).toBeGreaterThanOrEqual(14);
+    expect(tops.at(-1)! + 14).toBeLessThanOrEqual(200 + 24 + under);
+  });
+});
+
+describe("besideUsual", () => {
+  const side = (...ends: number[]) => {
+    const moved = ends.map(
+      (amount) => ({ ...run(amount / 2, amount), amount }) as unknown as PlacedEvent,
+    );
+    return besideUsual(fanOf(moved, []), moved, 260);
+  };
+  it("is where no line runs near its end", () => {
+    expect(side(100)).toBe("over");
+    expect(side(100, 5)).toBe("under");
+    expect(side(-100, -5)).toBe("over");
+    expect(side(100, 5, -5)).toBeNull();
+  });
+});
+
+describe("clearMarks", () => {
+  const write = (day: number) => `nach ${day} Tagen`;
+
+  it("keeps them apart at every width, whatever the days", () => {
+    for (const days of [2, 3, 4, 7, 8, 10, 14, 21, 28, 30, 45, 56, 60, 90, 120, 180, 360, 365]) {
+      const marks = clearMarks(days, "Beginn", write);
+      for (let width = 236; width < 1600; width += 7) {
+        let end = textWidth("Beginn", 12);
+        for (const { day, from } of marks) {
+          if (from > width) continue;
+          const own = textWidth(write(day), 12);
+          const left = day === days ? width - own : (day / days) * width - own / 2;
+          expect(left - end, `${day} of ${days} at ${width}px`).toBeGreaterThan(11);
+          end = left + own;
+        }
+      }
+    }
+  });
+
+  it("always says the last day, and one half way before the others", () => {
+    const at = new Map(clearMarks(56, "Beginn", write).map(({ day, from }) => [day, from]));
+    expect(at.get(56)).toBe(0);
+    expect(at.get(28)!).toBeLessThan(at.get(14)!);
   });
 });

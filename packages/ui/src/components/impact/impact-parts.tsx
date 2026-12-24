@@ -4,6 +4,7 @@ import { HelpCircleIcon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   type CSSProperties,
+  memo,
   type MouseEvent,
   type ReactNode,
   useMemo,
@@ -15,8 +16,10 @@ import { useMasked } from "@/components/masked/mask-context";
 import { maskUnit } from "@/components/masked/mask-unit";
 import { MASK_LENGTH, MaskedValue } from "@/components/masked/masked-glyphs";
 import { listNotes } from "@/components/time-series-chart/marker-layer";
+import { forcedMark } from "@/internal/chart/forced-colors";
 import { overAYear } from "@/internal/chart/frame";
 import { MarkChip, NO_SYMBOL } from "@/internal/chart/mark-chip";
+import { SIZE } from "@/internal/chart/path";
 import { Readout } from "@/internal/chart/readout";
 import { signedFormat } from "@/internal/chart/steps";
 import { daysText } from "@/internal/chart/stretches";
@@ -70,11 +73,11 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
    */
   onEventClick?: (event: ImpactEvent, click: MouseEvent<HTMLAnchorElement>) => void;
   /**
-   * The event that is open or pointed at somewhere else on the page, in the pane beside it for example:
-   * one of `events`, the same object. Its mark is lit in Indigo here too, without a readout, until one
-   * is pointed at in the figure itself.
+   * The `key` of the event that is open or pointed at somewhere else on the page, in the pane beside it
+   * for example. Its mark is lit in Indigo here too, without a readout, until one is pointed at in the
+   * figure itself.
    */
-  active?: ImpactEvent | null;
+  active?: string | null;
   /**
    * Hides the amounts behind glyphs. Their signs and the drawing stay: they say what was more than
    * what, and nothing of its size. Left out, it follows the nearest `MaskProvider`.
@@ -88,22 +91,10 @@ export type ImpactProps = Omit<ComponentProps<"figure">, "children"> & {
   timeZone?: string;
 };
 
-type Written = Pick<
-  ImpactProps,
-  | "data"
-  | "events"
-  | "interval"
-  | "format"
-  | "better"
-  | "colors"
-  | "onEventClick"
-  | "active"
-  | "masked"
-  | "locale"
-  | "timeZone"
->;
-
-/** What both drawings read: the days and events in their places, and how each is written. */
+/**
+ * What both drawings read: the days and events in their places, how each is written, and which one is
+ * lit from outside. What is left of the props is the figure's own.
+ */
 export function useImpact({
   data,
   events,
@@ -116,7 +107,8 @@ export function useImpact({
   timeZone,
   onEventClick,
   active,
-}: Written) {
+  ...figure
+}: Omit<ImpactProps, "label" | "summary" | "drawIn" | "className">) {
   const { messages, tag } = useLocale();
   const zone = useZone(timeZone);
   const masked = useMasked(maskedProp);
@@ -125,9 +117,8 @@ export function useImpact({
     () => readImpact(data, events, { interval, zone }),
     [data, events, interval, zone],
   );
-  const lit = active ? events.indexOf(active) : -1;
-  // Kept while a mark is read: nothing of it depends on which.
-  return useMemo(() => {
+  // Kept while a mark is read or lit: nothing of it depends on which.
+  const view = useMemo(() => {
     const write = signedFormat(language, format);
     const unit = maskUnit(language, format);
     const sign = (amount: number) => (write(amount) === write(0) ? "" : amount < 0 ? "−" : "+");
@@ -146,8 +137,6 @@ export function useImpact({
     return {
       ...{ impact, masked, unit, sign, colors, better, onEventClick, soFar },
       ...{ messages, language },
-      /** The key of the event that is lit from outside. */
-      active: lit === -1 ? null : lit,
       words: messages.impact,
       /** An amount with its sign, in words that hold nothing of it where it is hidden. */
       said: (amount: number) =>
@@ -168,10 +157,23 @@ export function useImpact({
             ? messages.timeline.chance
             : messages.impact.one[result],
     };
-  }, [impact, masked, language, format, better, colors, onEventClick, messages, lit]);
+  }, [impact, masked, language, format, better, colors, onEventClick, messages]);
+  const at =
+    active == null ? -1 : events.findIndex(({ key }, place) => (key ?? `${place}`) === active);
+  return { view, active: at === -1 ? null : at, figure };
 }
 
-export type View = ReturnType<typeof useImpact>;
+export type View = ReturnType<typeof useImpact>["view"];
+
+/**
+ * Whether an event is lit: the one that is read in the figure, else the one that is lit from outside,
+ * which is Indigo as long as it is.
+ */
+export const lightOf =
+  (read: number | null | undefined, active: number | null) => (key: number) => ({
+    lit: (read ?? active) === key,
+    current: active === key,
+  });
 
 /** Its symbol: what the caller gave it, a question mark where nothing is noted. */
 const symbolOf = ({ own }: PlacedEvent) =>
@@ -237,43 +239,64 @@ const followed = (view: View, event: PlacedEvent) =>
     if (plainPress(click)) view.onEventClick?.(event.own, click);
   });
 
-const chosenName = "aria-current:text-accent";
+/** The box the outlines of a drawing are written in, stretched over the plot. */
+export const drawing = {
+  "aria-hidden": true,
+  viewBox: `0 0 ${SIZE} ${SIZE}`,
+  preserveAspectRatio: "none",
+  className: "absolute inset-0 size-full overflow-visible",
+} as const;
 
 /** What it was: a link where it leads somewhere. */
 export function Name({
   view,
   event,
   short = false,
+  current = false,
   tabIndex,
   className,
 }: {
   view: View;
   event: PlacedEvent;
   short?: boolean;
+  current?: boolean;
   tabIndex?: number;
   className?: string;
 }) {
-  const words = short ? view.shortOf(event) : view.nameOf(event);
+  const [own, whole] = [short ? view.shortOf(event) : view.nameOf(event), view.nameOf(event)];
+  // Whoever hears it has no way to point at it: the whole name follows a short one, where it isn't in it.
+  const words =
+    own === whole ? (
+      whole
+    ) : (
+      <>
+        <span aria-hidden>{own}</span>
+        <span className="sr-only">{whole.includes(own) ? whole : `${own}: ${whole}`}</span>
+      </>
+    );
   const { href } = event.own;
-  const current = view.active === event.key || undefined;
   return href ? (
     <Link
       href={href}
       variant="quiet"
       tabIndex={tabIndex}
-      aria-current={current}
+      aria-current={current || undefined}
       onClick={followed(view, event)}
-      className={cn("text-fg decoration-line hover:decoration-current", className, chosenName)}
+      className={cn(
+        "text-fg decoration-line hover:decoration-current",
+        className,
+        current && "text-accent",
+      )}
     >
       {words}
     </Link>
   ) : (
     <span
-      aria-current={current}
+      aria-current={current || undefined}
       className={cn(
         event.own.label === undefined ? "text-fg-muted" : "text-fg",
         className,
-        chosenName,
+        current && "text-accent",
       )}
     >
       {words}
@@ -281,8 +304,18 @@ export function Name({
   );
 }
 
+/** The light under a lit chip, as `MarkChip` has it. */
+const markGlow =
+  "before:absolute before:inset-0 before:rounded-full before:shadow-[0_3px_14px_1px_color-mix(in_oklab,var(--mark)_38%,transparent)] forced-colors:before:hidden";
+const inIndigo = "text-accent [--mark:var(--lf-accent)]";
+
 /** Its raised chip, for the eye and the pointer: its words stand elsewhere. */
-export function Chip({ view, event, lit }: { view: View; event: PlacedEvent; lit: boolean }) {
+export function Chip({
+  view,
+  event,
+  lit,
+  current,
+}: { view: View; event: PlacedEvent } & ReturnType<ReturnType<typeof lightOf>>) {
   const { key, own } = event;
   const marker = { at: own.at, label: view.nameOf(event), icon: symbolOf(event), href: own.href };
   return (
@@ -291,9 +324,32 @@ export function Chip({ view, event, lit }: { view: View; event: PlacedEvent; lit
         days={[key]}
         markers={[{ ...marker, key, own: marker }]}
         lit={lit}
-        className={view.active === key ? "text-accent [--mark:var(--lf-accent)]" : undefined}
+        className={current ? inIndigo : undefined}
         onMarkerClick={view.onEventClick && ((_, click) => view.onEventClick?.(own, click))}
       />
+    </span>
+  );
+}
+
+/**
+ * The face of a count that opens what it counts, in a button that is a `group`: raised, and pressed in
+ * while that is open. It is lit where the event lit from outside is one of those it counts.
+ */
+export function Count({ count, lit }: { count: number; lit: boolean }) {
+  return (
+    <span
+      data-lit={lit || undefined}
+      className={cn(
+        "relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs leading-none font-medium",
+        "bg-raised depth-raised text-fg-body transition-[scale,color,box-shadow] spring-seat",
+        lit && `${inIndigo} ${markGlow}`,
+        "group-hover:depth-raised-hover group-hover:text-fg group-hover:spring-snap motion-safe:group-active:scale-94",
+        "group-data-panel-open:bg-pressed group-data-panel-open:depth-pressed group-data-panel-open:text-fg",
+        "group-data-popup-open:bg-pressed group-data-popup-open:depth-pressed group-data-popup-open:text-fg",
+        forcedMark.chip,
+      )}
+    >
+      {count}
     </span>
   );
 }
@@ -353,21 +409,30 @@ function sumOf({ impact, language, sign, soFar, words }: View, value: number) {
 export function Total({
   view,
   value,
+  room = Infinity,
   className,
   style,
 }: {
   view: View;
   value: number;
+  /** How wide it may be, in px: a sum that is wider is written smaller. */
+  room?: number;
   className?: string;
   /** For its place. */
   style?: CSSProperties;
 }) {
   const { name, open } = sumOf(view, value);
+  const wide = textWidth(open) + (amountWidth(view, value) * 18) / 14 > room;
   return (
     <div data-slot="impact-total" className={cn("whitespace-nowrap", className)} style={style}>
       <div className="text-sm leading-6 text-fg-muted">
         {open}
-        <Amount view={view} value={value} plain className="text-lg leading-6" />
+        <Amount
+          view={view}
+          value={value}
+          plain
+          className={wide ? undefined : "text-lg leading-6"}
+        />
       </div>
       <div className="text-xs text-fg-muted">{name}</div>
     </div>
@@ -381,15 +446,15 @@ const row =
 export function MovedList({
   view,
   events,
-  read,
+  light,
   onRead,
   total,
   className,
 }: {
   view: View;
   events: readonly PlacedEvent[];
-  read?: number;
-  onRead?: (key: number | null) => void;
+  light: ReturnType<typeof lightOf>;
+  onRead?: (event: PlacedEvent | null) => void;
   /** The last row adds them up. */
   total?: number;
   className?: string;
@@ -398,17 +463,17 @@ export function MovedList({
     <ul data-slot="impact-list" className={cn("border-t border-hairline", className)}>
       {events.map((event) => (
         <li
-          key={event.key}
+          key={event.id}
           className={cn(row, total === undefined && "last:border-b-0")}
-          onPointerEnter={() => onRead?.(event.key)}
+          onPointerEnter={() => onRead?.(event)}
           onPointerLeave={() => onRead?.(null)}
         >
           <span className="-my-0.5">
-            <Chip view={view} event={event} lit={(read ?? view.active) === event.key} />
+            <Chip view={view} event={event} {...light(event.key)} />
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-pretty wrap-anywhere">
-              <Name view={view} event={event} />
+              <Name view={view} event={event} current={light(event.key).current} />
             </span>
             <span className="text-xs text-fg-muted">{view.daysOf(event)}</span>
           </span>
@@ -432,14 +497,39 @@ export function MovedList({
   );
 }
 
+/** Kept while another is lit: a year has more than a hundred of them. */
+const KindRow = memo(function KindRow({
+  view,
+  event,
+  current,
+}: {
+  view: View;
+  event: PlacedEvent;
+  current: boolean;
+}) {
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 leading-5">
+      <span className="min-w-14 text-fg-muted">{view.dayOf(event)}</span>
+      <span className="text-pretty wrap-anywhere">
+        <Name view={view} event={event} current={current} className="text-fg-body" />
+        {event.result !== "chance" && (
+          <span className="text-fg-muted">, {view.verdictOf(event)}</span>
+        )}
+      </span>
+    </li>
+  );
+});
+
 /** Events by kind, those with the most first: which kinds were many and moved nothing. */
 export function KindList({
   view,
   events,
+  active,
   className,
 }: {
   view: View;
   events: readonly PlacedEvent[];
+  active: number | null;
   className?: string;
 }) {
   const kinds = [...new Set(events.map(({ own }) => own.kind))]
@@ -462,15 +552,7 @@ export function KindList({
           )}
           <ul className="mt-1.5 flex flex-col gap-1">
             {own.map((event) => (
-              <li key={event.key} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 leading-5">
-                <span className="min-w-14 text-fg-muted">{view.dayOf(event)}</span>
-                <span className="text-pretty wrap-anywhere">
-                  <Name view={view} event={event} className="text-fg-body" />
-                  {event.result !== "chance" && (
-                    <span className="text-fg-muted">, {view.verdictOf(event)}</span>
-                  )}
-                </span>
-              </li>
+              <KindRow key={event.id} view={view} event={event} current={active === event.key} />
             ))}
           </ul>
         </section>
