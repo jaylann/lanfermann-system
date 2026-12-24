@@ -2681,6 +2681,11 @@ Every component belongs to one of the four matters, and takes its treatment from
   well, an entry that only shares its days with an open one too, since what it brought is just as
   open. Where nobody wrote anything down the entry says „Nichts vermerkt“ and has no ring: nothing
   is known to have happened that day.
+  Several things on one day are one entry with a name to a line, 28px apart in a dated list as its
+  entries are, 44px for a finger, and each its own row to press. What came of them all stands on the
+  line of the last one, clear of the widest of them; on a phone it goes under them. A list or a
+  second paragraph goes under what came of it, in its size (picked overnight 2026-12-24, Justin to confirm;
+  #687).
 - **TimelineRun** folds entries without a figure of their own into one line. One entry alone stays
   as it is, for a line that hides one line says less. The rail runs behind the run in one piece and
   each entry covers it where its mark stands, so it is whole while they fade in and out over it.

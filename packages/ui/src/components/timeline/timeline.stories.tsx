@@ -387,6 +387,173 @@ export const Verdicts: Story = {
   },
 };
 
+const together = ["Gutscheine zum Ausdrucken", "Versand ab 60 € frei", "Neue Startseite"];
+const rows = (titles: readonly string[]) =>
+  titles.map((title, index) => (
+    <div key={title}>
+      <Link variant="title" href={`#zusammen-${index}`}>
+        {title}
+      </Link>
+    </div>
+  ));
+
+/**
+ * Several things on one day are one entry: a name to a line, each a link of its own, and what came
+ * of them all after the last one. An entry of one name stands beside each for comparison. Below, what
+ * is said under a name: a list, a second paragraph.
+ */
+export const Several: Story = {
+  parameters: { layout: "padded", visual: { viewport: { width: 820, height: 640 } } },
+  render: () => (
+    <Timeline variant="dated">
+      <TimelineItem
+        time="15. Dez."
+        icon={kinds.campaign.icon}
+        result={<TimelineVerdict state="measuring" day={8} of={14} />}
+      >
+        {rows(together)}
+      </TimelineItem>
+      <TimelineItem
+        time="14. Dez."
+        icon={kinds.campaign.icon}
+        result={<TimelineVerdict state="measuring" day={9} of={14} />}
+      >
+        <Link variant="title" href="#eins">
+          Gutscheine zum Ausdrucken
+        </Link>
+      </TimelineItem>
+      <TimelineItem
+        time="29. Nov."
+        icon={kinds.press.icon}
+        result={<TimelineResult {...shown(more)} />}
+      >
+        {rows(["Gartensendung stellt unseren Adventskalender mit Samen vor", together[1]!])}
+      </TimelineItem>
+      <TimelineItem
+        time="28. Nov."
+        icon={kinds.press.icon}
+        result={<TimelineResult {...shown(more)} />}
+      >
+        <Link variant="title" href="#zwei">
+          Gartensendung stellt unseren Adventskalender mit Samen vor
+        </Link>
+      </TimelineItem>
+      <TimelineItem
+        time="24. Nov."
+        icon={kinds.price.icon}
+        result={
+          <>
+            <TimelineVerdict
+              state="shared"
+              with={
+                <>
+                  Jahreskarte jetzt <Masked masked unit={"\u00a0€"} />
+                </>
+              }
+            />
+            <ul className="mt-1 list-disc ps-4">
+              <li>Einzelkarte wie bisher</li>
+              <li>Zehnerkarte entfällt</li>
+            </ul>
+          </>
+        }
+      >
+        Neue Preise ab Januar
+      </TimelineItem>
+      <TimelineItem time="21. Nov." icon={kinds.pictures.icon}>
+        Neue Fotos für alle Gehölze
+        <p className="text-sm text-fg-muted">Aufgenommen im Oktober, auch die Rückseiten.</p>
+      </TimelineItem>
+    </Timeline>
+  ),
+};
+
+/** On a phone what came of it stands under the names, and each name is a row of its own to press. */
+export const SeveralOnAPhone: Story = {
+  ...Several,
+  name: "Several, on a phone",
+  parameters: { layout: "padded", visual: { viewport: { width: 390, height: 900 } } },
+};
+
+/** The same in the list of the last days. */
+export const SeveralLately: Story = {
+  name: "Several, lately",
+  parameters: { visual: { viewport: { width: 620, height: 200 } } },
+  render: () => (
+    <Timeline className="w-[540px]">
+      <TimelineItem time="14:32" icon={Mail01Icon} result={<TimelineVerdict state="chance" />}>
+        {rows(together)}
+      </TimelineItem>
+      <TimelineItem time="11:05" icon={Mail01Icon} result={<TimelineVerdict state="chance" />}>
+        Gutscheine zum Ausdrucken
+      </TimelineItem>
+    </Timeline>
+  ),
+};
+
+/** Where the words after several names stand, measured against an entry of one. */
+export const SeveralMeasured: Story = {
+  ...Several,
+  name: "Several, measured",
+  play: async ({ canvasElement }) => {
+    const entries = [...canvasElement.querySelectorAll('[data-slot="timeline-entry"]')];
+    const box = (entry: number, selector: string) =>
+      [...entries[entry]!.querySelectorAll(selector)].at(-1)!.getBoundingClientRect();
+    /** From the last name down to what came of it. */
+    const down = (entry: number, selector: string) =>
+      Math.round(box(entry, selector).top - box(entry, "a").top);
+
+    await expect(down(0, '[data-slot="timeline-verdict"]')).toBe(
+      down(1, '[data-slot="timeline-verdict"]'),
+    );
+    await expect(down(0, '[data-slot="timeline-verdict"]')).toBeLessThan(8);
+    await expect(down(2, '[data-slot="timeline-result"]')).toBe(
+      down(3, '[data-slot="timeline-result"]'),
+    );
+    await expect(
+      canvasElement.querySelectorAll("p :is(div, p, ul), span :is(div, p, ul)"),
+    ).toHaveLength(0);
+  },
+};
+
+/** For a finger the whole entry opens its one name, and of several each has a row of its own. */
+export const SeveralPressed: Story = {
+  ...Several,
+  name: "Several, for a finger",
+  render: () => <div data-pointer="coarse">{Several.render?.({}, {} as never)}</div>,
+  play: async ({ canvasElement }) => {
+    const entries = [...canvasElement.querySelectorAll('[data-slot="timeline-entry"]')];
+    /** The words of the link a press opens, there where the part stands or `off` px under its middle. */
+    const pressed = (part: Element, off = 0) => {
+      const { left, top, width, height } = part.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2 + off);
+      return hit?.closest("a")?.textContent;
+    };
+    const names = [...entries[0]!.querySelectorAll("a")];
+    for (const [index, name] of names.entries()) {
+      await expect(pressed(name)).toBe(name.textContent);
+      // Halfway to the next one it is still its own.
+      const next = names[index + 1];
+      if (!next) continue;
+      await expect(pressed(name, 20)).toBe(name.textContent);
+      await expect(pressed(next, -20)).toBe(next.textContent);
+    }
+    const tops = names.map((name) => name.getBoundingClientRect().top);
+    await expect(tops.slice(1).map((top, index) => Math.round(top - tops[index]!))).toEqual([
+      44, 44,
+    ]);
+
+    const one = entries[1]!;
+    for (const part of ["time", '[data-slot="timeline-verdict"]', "a"]) {
+      await expect(pressed(one.querySelector(part)!)).toBe("Gutscheine zum Ausdrucken");
+    }
+    const figure = entries[3]!;
+    await expect(pressed(figure.querySelector('[data-slot="timeline-result"]')!)).toBe(
+      figure.querySelector("a")!.textContent,
+    );
+  },
+};
+
 function Folded(props: Omit<ComponentProps<typeof TimelineRun>, "children">) {
   return (
     <Timeline variant="dated">

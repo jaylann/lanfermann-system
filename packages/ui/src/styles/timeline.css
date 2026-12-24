@@ -38,6 +38,59 @@
     overflow-y: clip;
   }
 
+  /* What an entry says is running text, though it may hold blocks. */
+  [data-slot="timeline-title"],
+  [data-slot="timeline-outcome"] {
+    display: inline;
+  }
+  /*
+   * Several names on one day, each a block of its own, are one box that sits on the line of the last
+   * of them. What came of them all follows there, or right under it, as it does after one name.
+   */
+  [data-slot="timeline-title"]:has(> :is(div, p, ul, ol)) {
+    display: inline-block;
+  }
+  /* A block in what came of it is text of its own, not a word on the name's line. */
+  [data-slot="timeline-outcome"] > :is(div, p, ul, ol) {
+    line-height: 1.25rem;
+  }
+  /*
+   * Names one under the other, each a link that opens something: a little apart, or two of them would
+   * read as one that wraps. For a finger the whole entry opens what its name does; of several each has
+   * its own row, 44px from one to the next (`--timeline-name-reach`, over and under its line).
+   */
+  @media (pointer: coarse) {
+    [data-slot="timeline-text"] {
+      --timeline-name-reach: calc((2.75rem - 1lh) / 2);
+      --timeline-name-gap: 0px;
+    }
+  }
+  [data-pointer="coarse"] [data-slot="timeline-text"] {
+    --timeline-name-reach: calc((2.75rem - 1lh) / 2);
+    --timeline-name-gap: 0px;
+  }
+  [data-slot="timeline-text"] {
+    /* One that another follows, and one that follows another. */
+    & :is(div, p, li):has(> .touch-entry-link):has(+ :is(div, p, li) > .touch-entry-link) {
+      position: relative;
+      margin-top: calc(-1 * var(--timeline-name-reach, 0px));
+      padding-block: var(--timeline-name-reach, 0px);
+    }
+    & :is(div, p, li):has(> .touch-entry-link) + :is(div, p, li):has(> .touch-entry-link) {
+      position: relative;
+      margin-top: var(--timeline-name-gap, 0.25rem);
+      padding-block: var(--timeline-name-reach, 0px);
+
+      &:not(:has(+ :is(div, p, li) > .touch-entry-link)) {
+        margin-bottom: calc(-1 * var(--timeline-name-reach, 0px));
+      }
+    }
+    /* In one line of text each is its words. */
+    & .touch-entry-link:is(.touch-entry-link ~ *, :has(~ .touch-entry-link)) {
+      position: relative;
+    }
+  }
+
   /*
    * Each entry's piece of the rail ends clear of the mark of the entry below. What a run knows of the
    * one below it is not for the entries in it, but for its last one.
@@ -160,6 +213,15 @@
   @container timeline (width < 42rem) {
     & [data-slot="timeline-title"] {
       margin-inline-end: 0;
+
+      /* The words go under them, so each name has the whole width. */
+      &:has(> :is(div, p, ul, ol)) {
+        display: block;
+      }
+    }
+    /* As far from the last name as from what follows, or they would read as said of that one. */
+    & [data-slot="timeline-title"]:has(li + li, div + div, p + p) + [data-slot="timeline-outcome"] {
+      padding-top: calc(var(--timeline-name-reach, 0px) * 0.6);
     }
     /* With its day over it an entry is high enough for a finger, and without one it is made so. */
     @media (pointer: coarse) {
@@ -201,6 +263,11 @@
     }
     & [data-slot="timeline-outcome"]:not(:has([data-slot="timeline-result"])) {
       display: inline-block;
+
+      /* Its first words stay beside the name, and a block goes under both. */
+      &:has(> :is(div, p, ul, ol)) {
+        display: inline;
+      }
     }
   }
 }
