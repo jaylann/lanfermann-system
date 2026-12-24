@@ -23,6 +23,7 @@ import { ScrollFade } from "@/components/scroll-fade/scroll-fade";
 import { Shortcut, useShortcut } from "@/components/shortcut/shortcut";
 import { ChevronRightGlyph } from "@/internal/glyphs";
 import { overlayBackdrop } from "@/internal/overlay";
+import { pointAt } from "@/internal/point-at";
 import { listGroupLabel, listItem, listItemDetail } from "@/internal/popup";
 import { cn, mergeClassName } from "@/lib/cn";
 import { useLocale, useProvidedTag } from "@/locale/locale";
@@ -276,8 +277,7 @@ function useFirstEnabledHighlight(rows: RefObject<HTMLElement | null>) {
       if (!box?.querySelector('[data-slot="command-item"][data-highlighted][data-disabled]'))
         return;
       const row = box.querySelector<HTMLElement>('[data-slot="command-item"]:not([data-disabled])');
-      // WebKit takes a pointer to have moved only if the event says by how much.
-      row?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 1 }));
+      if (row) pointAt(row);
     });
   };
 }
