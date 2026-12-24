@@ -2726,9 +2726,10 @@ Every component belongs to one of the four matters, and takes its treatment from
   on, and keep the rates, which say who differs and not how much there is.
   Where only the worth is private, `maskCount={false}` leaves the counts (#724). It belongs with a
   `worth` of its own: left out, that is the distance to the others times the count, so whoever reads
-  the rates and the count has it. And it does not go together well with `maskScale`: the ground is as
-  wide as the count says, so with one that is read a ruler finds the hidden rates again. The two
-  may stand together, and then keep the rates from a passing glance alone.
+  the rates and the count has it, and so has who knows the price it was multiplied with. And it does
+  not go together well with `maskScale`: the ground is as wide as the count says, so with one that is
+  read a ruler finds how far each part is from the others, closely where the rates are about a half.
+  The two may stand together, and then keep that from a passing glance alone.
   Together with the drawing a rate does give a count away: the ground is as wide as chance allows, so
   one distance on it that is written anywhere, on the scale or as two rates of one part, is enough to
   work out how many were counted (1.165 for a hidden 1.180 in the sample). `maskScale` takes all of

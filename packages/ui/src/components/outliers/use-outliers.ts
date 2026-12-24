@@ -123,9 +123,12 @@ export type OutlierProps = Omit<ComponentProps<"figure">, "children"> & {
    * writes no counts.
    *
    * **Give a `worth` of its own with it.** Left out, that is the distance to the others times the count,
-   * and whoever reads the rates and the count has it. With `maskScale` it does not go together well: a
-   * count says how wide the ground is, and a ruler then finds the rates again, which are only kept from
-   * a passing glance.
+   * and whoever reads the rates and the count has it. One that is only that number times a price the
+   * reader knows does not stay hidden either.
+   *
+   * With `maskScale` it does not go together well: a count says how wide the ground is, and a ruler
+   * then finds how far each part is from the others, closely where the rates are about a half. The two
+   * together keep that from a passing glance only.
    */
   maskCount?: boolean;
   /**
