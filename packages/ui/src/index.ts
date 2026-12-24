@@ -1165,8 +1165,11 @@ export {
 export {
   TimeSeriesChart,
   type TimeSeriesChartActive,
+  type TimeSeriesChartAhead,
   type TimeSeriesChartIncomplete,
+  type TimeSeriesChartLift,
   type TimeSeriesChartMarker,
+  type TimeSeriesChartPassing,
   type TimeSeriesChartProps,
   type TimeSeriesChartSeries,
   type TimeSeriesChartWords,
@@ -1177,6 +1180,7 @@ export {
   type TimeSeriesChartGroupProps,
   type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
+export { type TimeSeriesChartWayWords } from "./components/time-series-chart/way-text";
 export {
   Timeline,
   TimelineGroup,

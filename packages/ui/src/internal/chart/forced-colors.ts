@@ -144,6 +144,16 @@ export const forcedSpan = ({
 export const forcedChance =
   "forced-colors:forced-color-adjust-none forced-colors:bg-[color-mix(in_srgb,GrayText_20%,Canvas)]";
 
+/**
+ * What the reader has picked, drawn among marks of the text colour: the highlight, as its accent is
+ * the one colour there. A box, a line and an area in SVG.
+ */
+export const forcedPicked = {
+  box: "forced-colors:bg-[Highlight]!",
+  stroke: "forced-colors:stroke-[Highlight]!",
+  fill: "forced-colors:fill-[Highlight]!",
+};
+
 /** A line of the value axis, a target, the line that joins two marks: the system's grey. */
 export const forcedRule = "forced-colors:bg-[GrayText]";
 

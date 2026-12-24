@@ -133,6 +133,52 @@ const german = {
     /** Between the first and the last day of one, and after the charts a row of it names. */
     until: "bis",
     andOthers: (count: number) => `und ${count} weitere`,
+    /**
+     * A time chart's way to its target (`ahead`, `distance`): what stands over today, at its marks
+     * and before how far it is from the target. The figures stand beside them.
+     */
+    way: {
+      today: "Heute",
+      /** The same where a point is no day: the last month, the last hour. */
+      now: "Jetzt",
+      /** Before what is estimated: „etwa 4.380 €“. */
+      about: "etwa",
+      /** What the estimate takes for granted, without a word of the caller's for it. */
+      ahead: "wenn es so weitergeht",
+      /** The room it may end in: „4.250 bis 5.350 €“ and „möglich“. */
+      span: (low: string, high: string) => `${low} bis ${high}`,
+      possible: "möglich",
+      /** Before what a rise makes, where it stands among figures of another day: „heute +1.170 €“. */
+      riseToday: "heute",
+      riseNow: "jetzt",
+      /** Before what it comes to with a step, on the days its line is only sketched: „am Ende 6.980 €“. */
+      atEnd: "am Ende",
+      /** After the target's name, by when it is to be reached: „Ziel bis 31. März“. */
+      by: (day: string) => `bis ${day}`,
+      /** Before how far the end is from the target: short of it, or over one to stay under. */
+      missing: "Es fehlen voraussichtlich",
+      tooMuch: "Voraussichtlich zu viel",
+      /** Before how far it is past it. */
+      above: "Voraussichtlich über dem Ziel",
+      below: "Voraussichtlich unter dem Ziel",
+      /** The same of today, where there is no estimate. */
+      missingToday: "Heute fehlen",
+      tooMuchToday: "Heute zu viel",
+      aboveToday: "Heute über dem Ziel",
+      belowToday: "Heute unter dem Ziel",
+      /** What the picked step leaves: „dann fehlen noch 3.872 €“, „dann noch 260 kg zu viel“. */
+      left: (figure: string) => `dann fehlen noch ${figure}`,
+      leftOver: (figure: string) => `dann noch ${figure} zu viel`,
+      enough: "damit ist das Ziel erreicht",
+      /** Before the day from which on it stays at the target, measured or estimated. */
+      reachedOn: "erreicht am",
+      reachedAboutOn: "erreicht etwa am",
+      /** The same before a month or a year. */
+      reached: "erreicht",
+      reachedAbout: "erreicht etwa",
+      /** While nobody can estimate it. */
+      unsaid: "Wohin es geht, lässt sich noch nicht sagen.",
+    },
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -1285,6 +1331,34 @@ export const en: Messages = {
     weekFrom: (day) => `Week of ${day}`,
     until: "to",
     andOthers: (count) => `and ${count} more`,
+    way: {
+      today: "Today",
+      now: "Now",
+      about: "about",
+      ahead: "if it goes on like this",
+      span: (low, high) => `${low} to ${high}`,
+      possible: "possible",
+      riseToday: "today",
+      riseNow: "now",
+      atEnd: "in the end",
+      by: (day) => `by ${day}`,
+      missing: "Expected to be short by",
+      tooMuch: "Expected to be over by",
+      above: "Expected above the goal by",
+      below: "Expected below the goal by",
+      missingToday: "Short today by",
+      tooMuchToday: "Over today by",
+      aboveToday: "Above the goal today by",
+      belowToday: "Below the goal today by",
+      left: (figure) => `then still short by ${figure}`,
+      leftOver: (figure) => `then still over by ${figure}`,
+      enough: "which reaches the goal",
+      reachedOn: "reached on",
+      reachedAboutOn: "reached around",
+      reached: "reached",
+      reachedAbout: "reached around",
+      unsaid: "Where it is heading cannot be said yet.",
+    },
     category: "Category",
     step: "Step",
     row: "Row",

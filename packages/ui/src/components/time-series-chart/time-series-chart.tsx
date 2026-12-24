@@ -73,7 +73,7 @@ import {
 } from "@/internal/chart/path";
 import { usePlotAside, valuesGiveWay } from "@/internal/chart/plot-aside";
 import { type ReadoutContent, type ReadoutRow } from "@/internal/chart/readout";
-import { extent, linesFor, nearest, rankAxis, valueAxis } from "@/internal/chart/scale";
+import { extent, known, linesFor, nearest, rankAxis, valueAxis } from "@/internal/chart/scale";
 import { type SeriesColor, seriesPaint, seriesPaintOf } from "@/internal/chart/series-color";
 import { furtherApart, missingAt, sameMoments } from "@/internal/chart/shared-time";
 import { placeOn, type SpikeAxis, spikeAxis } from "@/internal/chart/spike-axis";
@@ -91,6 +91,7 @@ import {
 } from "@/internal/chart/time";
 import { useDetails, useReadoutPlace, useSaid } from "@/internal/chart/use-details";
 import { type UsualBetter, type UsualColors, usualPaint } from "@/internal/chart/usual";
+import { wayValues } from "@/internal/chart/way";
 import { useLive } from "@/internal/presence";
 import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
@@ -115,7 +116,36 @@ import { StripLayer } from "./strip-layer";
 import { TimeLabels } from "./time-labels";
 import { useHeldLine } from "./use-held-line";
 import { useKeptMark } from "./use-kept-mark";
+import { useDrawnWay, useWay } from "./use-way";
 import { UsualCuts, UsualLines } from "./usual-lines";
+import {
+  type LineCut,
+  TodayLine,
+  WayClip,
+  WayDots,
+  WayGround,
+  WayPointer,
+  WayRise,
+} from "./way-marks";
+import {
+  type TimeSeriesChartWayWords,
+  type WayContext,
+  wayRows,
+  wayTable,
+  wayTexts,
+} from "./way-text";
+import {
+  besideWay,
+  LANE,
+  LANE_FOOT,
+  MEASURE,
+  riseTier,
+  WayAside,
+  WayBeside,
+  WayDay,
+  WayKeys,
+  WayLane,
+} from "./way-words";
 
 export type TimeSeriesChartSeries<Row> = {
   /**
@@ -199,6 +229,45 @@ export type TimeSeriesChartIncomplete = ChartIncomplete;
  * alone, for a stretch that is only set off; `href` makes its mark a link.
  */
 export type TimeSeriesChartMarker = ChartMarker;
+
+/**
+ * Where the line goes from its last measured point (`ahead`), as fields of the rows after it: the
+ * estimate itself, and between which two values it may end. The caller works them out; the chart
+ * only draws them.
+ */
+export type TimeSeriesChartAhead<Row> = {
+  /** The field that holds the estimate. */
+  key: keyof Row & string;
+  /** The fields that hold the lowest and the highest it may be, both or none. */
+  low?: keyof Row & string;
+  high?: keyof Row & string;
+  /**
+   * What the estimate takes for granted, said after its figure: „wenn nichts dazukommt“. „wenn es so
+   * weitergeht“ unless given; an empty one leaves its mark without a name, where a part beside the
+   * chart names it.
+   */
+  label?: string;
+};
+
+/**
+ * A step that is picked, and what it would change (`lift`): what it adds by the end of the estimate,
+ * less than 0 where it takes away. Or, where the caller knows them, the values with it on every day
+ * ahead (`key`), of which the last says what it adds.
+ */
+export type TimeSeriesChartLift<Row> = {
+  /** Said after its amount and beside its line: „mit dem nächsten Schritt“. */
+  label: string;
+} & ({ value: number; key?: undefined } | { key: keyof Row & string; value?: undefined });
+
+/**
+ * A rise or a fall that will pass (`passing`): the field that holds the level without it. The rows
+ * where the two differ are enough; on any other the level is the value itself.
+ */
+export type TimeSeriesChartPassing<Row> = {
+  key: keyof Row & string;
+  /** What it came with, before what it makes today: „nach dem Fernsehbeitrag“. */
+  label: string;
+};
 
 export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children" | "onChange"> & {
   /** One row per moment, oldest first (they are sorted if not). */
@@ -290,14 +359,16 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    */
   reversed?: boolean;
   /**
-   * The two colours of what lies beyond the usual (a series' `usual`): `status`, green for what is
-   * good news and red for what is not, or `accent`, with Indigo in place of the green. The group's
-   * where it is left out, else `status`.
+   * The two colours of news, of what lies beyond the usual (a series' `usual`) and of a rise that will
+   * pass (`passing`): `status`, green for what is good news and red for what is not, or `accent`, with
+   * Indigo in place of the green. The group's where it is left out, else `status`. Where a step can be
+   * picked (`lift`) it is `status` whatever is given: there Indigo is what is picked, and nothing else.
    */
   colors?: UsualColors;
   /**
-   * Which side of the usual is good news: `more` (orders, visits; the default), `less` (cancelled
-   * orders), or `neither`, which takes the text colour for both.
+   * Which side is good news, of the usual, of the `target` and of a rise that will pass: `more`
+   * (orders, visits; the default), `less` (cancelled orders, a cost), where the target is one to stay
+   * under, or `neither`, which takes the text colour for both.
    */
   better?: UsualBetter;
   /**
@@ -306,8 +377,45 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * group at most, the first of its charts.
    */
   total?: boolean;
-  /** A level to reach or stay under, drawn as a quiet line with its name. */
+  /**
+   * A level to reach or stay under, drawn as a quiet line with its name. With a `distance` its name
+   * and its value stand beside the plot instead of on the line.
+   */
   target?: { value: number; label: string };
+  /**
+   * Where the line goes if nothing changes, on the rows after the last one that has a value: dotted
+   * from there on, as what is not final is, on a soft ground from `low` to `high`. The last measured
+   * point is then named today, with its figure over the plot. Where no row has an estimate, the plot
+   * ends today and, with a `distance`, the chart says that nobody can say yet.
+   *
+   * This, `lift`, `passing` and `distance` are for the one series of a chart (a `comparison` may stand
+   * beside it) that is read for where it goes; with several, for ranks (`reversed`) and in a group
+   * they are ignored.
+   */
+  ahead?: TimeSeriesChartAhead<Row>;
+  /**
+   * A step the reader has picked, and where the line would end with it: a second dotted line in the
+   * accent, which leaves the first where the two part and ends as far from it as the step adds. A
+   * step too small to be seen as a line (under 8px at the end) has none. Without a `key` the way
+   * between is only sketched, so it is said by where it ends. The first line keeps its place, unless the
+   * step ends past the value axis, which then grows to hold it. `null` while no step is picked, where
+   * one could be: the place of its words is then kept (one line for its `label`; a longer one takes
+   * more once it is picked).
+   */
+  lift?: TimeSeriesChartLift<Row> | null;
+  /**
+   * A stretch of the line that will not last (a day of press, a sale), with the level it stands on:
+   * coloured where the two part, and named with what it makes today, as long as it still does.
+   */
+  passing?: TimeSeriesChartPassing<Row>;
+  /**
+   * Measures how far the end is from the `target`: a dimension line at the end of the plot, the figure
+   * in its middle, and beside it what every mark of the way is, with its figure. Where the chart is
+   * narrow the words are rows under it. With no estimate (`ahead`) it measures from today. Leave it
+   * off where a part beside the chart says so; the marks then only have their names, over the plot.
+   * Inside a `Shortfall`, which stands in its place, it never shows.
+   */
+  distance?: boolean;
   /**
    * What happened when: a raised mark over the plot with the symbol of its kind, tied to its day, or
    * a quiet ground under a span (`until`), with a mark where it begins unless `flag: false`. Each
@@ -339,7 +447,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   marks?: MarksLook;
   /**
    * Which side of the plot that strip stands on: `under` it where the room over it is taken (a
-   * figure of its own over each day), between the plot and its dates.
+   * figure of its own over each day), between the plot and its dates. A line on its way (`ahead`)
+   * has the words of today there, so its marks stand under it unless you say `over`.
    */
   marksAt?: MarksSide;
   /**
@@ -348,7 +457,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * `{ from: "2026-12-17" }` every point from a moment on, in the forms `x` takes, the point whose
    * stretch holds it included (on a chart of days, the whole 17th); `{ last: 3 }` the last three.
    * A moment before the data, or a count as large as it, dashes the whole line. Every series
-   * takes it, unless the series says otherwise (its own `incomplete`).
+   * takes it, unless the series says otherwise (its own `incomplete`). Of a line on its way (`ahead`)
+   * the last point is today's.
    */
   incomplete?: TimeSeriesChartIncomplete;
   /**
@@ -400,8 +510,9 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * tech calls the plot (`chart`), how its keyboard is explained after the name (`hint`), the
    * head of the table's first column (`time`), what the markers are called in the table and
    * when the keyboard reaches them (`markers`), the head of the table's column for your own
-   * lines (`details`), and what stands for a value at a moment that has none (`quiet`, for a
-   * series that names such moments: „Nichts zu messen“). Each one left out is the provider's.
+   * lines (`details`), what stands for a value at a moment that has none (`quiet`, for a series
+   * that names such moments: „Nichts zu messen“), and what is said of the way to its target (`way`,
+   * itself in part). Each one left out is the provider's.
    */
   words?: Partial<TimeSeriesChartWords>;
 };
@@ -414,6 +525,8 @@ export type TimeSeriesChartWords = {
   markers: string;
   details: string;
   quiet: string;
+  /** What it says of a way to its target (`ahead`, `distance`). */
+  way?: Partial<TimeSeriesChartWayWords>;
 };
 
 /**
@@ -534,9 +647,13 @@ export function TimeSeriesChart<Row>({
   better: betterProp,
   total = false,
   target,
+  ahead,
+  lift,
+  passing: passingRise,
+  distance = false,
   markers,
   marks,
-  marksAt: marksAtProp = "over",
+  marksAt: marksAtProp,
   incomplete = false,
   readout = true,
   details,
@@ -570,7 +687,7 @@ export function TimeSeriesChart<Row>({
   const id = `chart${useId().replace(/[^\w-]/g, "")}`;
   const live = useLive();
   const grouped = group !== null;
-  const marksAt = group ? "over" : marksAtProp;
+  const marksAt = group ? "over" : (marksAtProp ?? (ahead ? "under" : "over"));
   // A server does not know the days of a group's other charts: the marks wait for them, rather than
   // standing on this chart's own range first and jumping.
   const placed = !group || group.time !== undefined;
@@ -578,7 +695,6 @@ export function TimeSeriesChart<Row>({
   const inLanes = lanes !== undefined;
   const height =
     heightProp ?? (group ? Math.round(group.height * (lanes && total ? TOTAL : 1)) : 240);
-  const colors = colorsProp ?? group?.colors;
   const better = betterProp ?? group?.better;
   const { grid: axisGridRef, sizer: axisSizerRef } = useAxisColumn<
     HTMLDivElement,
@@ -598,12 +714,29 @@ export function TimeSeriesChart<Row>({
   // `held` are the chart's own points. In a group a row stands for each of the group's stops, so all
   // charts count alike; where this chart has none, `missing` says whether that is a gap in its line.
   // `passing` is the pass in which its new moments are not yet among the group's.
-  const { clock, held, rows, missing, passing } = useMemo(() => {
+  const main = series.filter((entry) => entry.kind !== "comparison");
+  // The one line that may be on a way to a target.
+  const alone = main.length === 1 && !grouped && !reversed;
+  const onWay = alone ? main[0] : undefined;
+  const aheadKey = alone ? ahead?.key : undefined;
+  // Where a step can be picked, Indigo says that it is, and nothing else.
+  const colors = alone && lift !== undefined ? "status" : (colorsProp ?? group?.colors);
+  const valueKeys = series.map((entry) => entry.key).join("\n");
+  const { clock, held, rows, missing, passing, until } = useMemo(() => {
     const clock =
       shared?.clock ?? chartClock(moments, { interval: grouped ? undefined : intervalProp, zone });
     const points = pointTimes(moments, clock, zone);
-    const held = points.map(({ index, time }) => ({ row: data[index], time }));
-    if (!shared) return { clock, held, rows: held, missing: undefined, passing: false };
+    let held = points.map(({ index, time }) => ({ row: data[index], time }));
+    const until = held.at(-1)?.time;
+    // Days nobody can say anything of are not drawn: a plot that waits for an estimate ends today.
+    if (aheadKey !== undefined) {
+      const says = [aheadKey, ...valueKeys.split("\n")];
+      held = held.slice(
+        0,
+        held.findLastIndex(({ row }) => says.some((key) => value(row, key) !== null)) + 1,
+      );
+    }
+    if (!shared) return { clock, held, rows: held, missing: undefined, passing: false, until };
     const at = shared.rowsAt(points);
     return {
       clock,
@@ -614,8 +747,9 @@ export function TimeSeriesChart<Row>({
       }),
       missing: missingAt(at, shared.times),
       passing: !sameMoments(shared.moments.get(id), moments),
+      until,
     };
-  }, [data, moments, intervalProp, zone, grouped, shared, id]);
+  }, [data, moments, intervalProp, zone, grouped, shared, id, aheadKey, valueKeys]);
   const { interval } = clock;
   const times = useMemo(() => rows.map((entry) => entry.time), [rows]);
   const start = times[0] ?? 0;
@@ -629,7 +763,6 @@ export function TimeSeriesChart<Row>({
   }, [rows, times, xs]);
 
   // Colours follow the series, not their place among those shown: hiding one repaints nothing.
-  const main = series.filter((entry) => entry.kind !== "comparison");
   const colorOf = (entry: TimeSeriesChartSeries<Row>) => {
     if (entry.color === undefined) {
       if (entry.kind === "comparison") return seriesPaint("muted").fill;
@@ -663,10 +796,32 @@ export function TimeSeriesChart<Row>({
   );
 
   const besides = aside?.values;
+  // The way to the target: read from the rows, before the axis, which has to hold it. A part beside
+  // the plot, on its scale, measures it already.
+  const aim =
+    distance && !aside && target !== undefined && known(target.value) ? target.value : undefined;
+  const way = useWay(
+    held,
+    {
+      // It goes with its line, where the legend hides that.
+      value: shown.find((entry) => entry === onWay)?.key,
+      ahead: ahead?.key,
+      low: ahead?.low,
+      high: ahead?.high,
+      next: lift?.key,
+      without: passingRise?.key,
+    },
+    { target: aim, better, lift: known(lift?.value) ? lift?.value : undefined },
+    value,
+  );
+  // With nothing to measure from, the target is the line with its name that it is without.
+  const measured = way !== undefined && aim !== undefined;
+
   const axis = useMemo((): SpikeAxis => {
     // What stands beside the line that is held against its usual, or everything without one.
     const values: (number | null)[] = target ? [target.value] : [];
     if (besides) values.push(...besides);
+    if (way) values.push(...wayValues(way));
     for (const entry of shown)
       if (entry !== against) for (const { row } of held) values.push(value(row, entry.key));
     const points = against ? held.map(({ row }) => heldAt(row)) : [];
@@ -703,8 +858,9 @@ export function TimeSeriesChart<Row>({
     held,
     series,
     hidden,
-    target,
+    target?.value,
     besides,
+    way,
     zero,
     reversed,
     area,
@@ -775,8 +931,22 @@ export function TimeSeriesChart<Row>({
     axis,
     lit: lanes?.lit,
   });
-  useMorph(svg, heldLine?.moving ?? shapes, passing);
-  const ticks = useMemo(() => timeTicks(start, end, clock), [start, end, clock]);
+  const drawnWay = useDrawnWay({
+    way,
+    shapes,
+    rowsOf,
+    xs,
+    height,
+    up,
+    order: onWay ? drawn.indexOf(onWay) : -1,
+  });
+  useMorph(svg, (heldLine ?? drawnWay)?.moving ?? shapes, passing);
+  // A way is read for when it gets there: it names more of its months than a chart of the past.
+  const dense = way !== undefined;
+  const ticks = useMemo(
+    () => timeTicks(start, end, dense ? { ...clock, counts: [10, 7, 3] } : clock),
+    [start, end, clock, dense],
+  );
 
   // Each marker keeps its place in the caller's list as its key, and the caller's own object.
   const hiddenValue = masked ? messages.masked.hidden : undefined;
@@ -857,7 +1027,11 @@ export function TimeSeriesChart<Row>({
       const point = points[rowsOf[order]!.indexOf(index)];
       return point ? [{ entry, index, point, marked: true }] : [];
     });
-    return [...alone.filter((dot) => !marked.some(({ index }) => index === dot.index)), ...marked];
+    return [
+      ...alone.filter((dot) => !marked.some(({ index }) => index === dot.index)),
+      ...marked,
+      // Today and the day it is reached have a mark of their own there.
+    ].filter(({ index }) => entry !== onWay || (index !== way?.today && index !== way?.reached));
   });
   const hasDisc = (entry: TimeSeriesChartSeries<Row>, index: number) =>
     discs.some((dot) => dot.entry === entry && dot.index === index);
@@ -889,7 +1063,60 @@ export function TimeSeriesChart<Row>({
       beyond: beyondAt(point) !== 0,
     };
   };
-  const readoutRows = (index: number): ReadoutRow[] =>
+  // What is said of the way: beside the plot, in the readout, by the keys and in the table.
+  const parts = drawnWay?.parts ?? null;
+  const saysWay = useMemo(
+    (): WayContext | undefined =>
+      way && {
+        way,
+        words: { ...messages.charts.way, ...wordsProp?.way },
+        labels: {
+          target: target?.label,
+          ahead: ahead?.label,
+          lift: lift?.label,
+          passing: passingRise?.label,
+        },
+        write: numbers.value,
+        locale: locale ?? tag,
+        format,
+        unit,
+        times,
+        interval,
+        zone: clock.zone,
+        colors,
+        better,
+        hidden: masked ? messages.masked.hidden : undefined,
+        until: until ?? 0,
+        expected: aheadKey !== undefined,
+        parts,
+      },
+    // Every text of it. `numbers` and `unit` are one per locale and format.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      way,
+      parts,
+      times,
+      until,
+      clock,
+      colors,
+      better,
+      numbers,
+      masked,
+      messages,
+      wordsProp?.way,
+      target?.label,
+      ahead?.label,
+      lift?.label,
+      passingRise?.label,
+      aheadKey,
+    ],
+  );
+  const wayColumns = useMemo(() => saysWay && wayTable(saysWay), [saysWay]);
+  const readoutRows = (index: number): ReadoutRow[] => [
+    ...valueRows(index),
+    ...(saysWay ? wayRows(saysWay, index) : []),
+  ];
+  const valueRows = (index: number): ReadoutRow[] =>
     shown.flatMap((entry): ReadoutRow[] => {
       const { row } = rows[index]!;
       const number = value(row, entry.key);
@@ -938,9 +1165,14 @@ export function TimeSeriesChart<Row>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [reached, lines, series, hidden, places, clock, messages, words.quiet],
   );
-  const { plot, reach, fit, above: over } = useReadoutPlace(details !== undefined || withFlags);
+  const {
+    plot,
+    reach,
+    fit,
+    above: over,
+  } = useReadoutPlace(details !== undefined || withFlags || way !== undefined);
   // Values alone are narrow enough to stand beside their point anywhere.
-  const above = details !== undefined || lit.length > 0 ? over : undefined;
+  const above = details !== undefined || lit.length > 0 || way !== undefined ? over : undefined;
   // What is said of the place being read: of a mark over several days each day and what happened on
   // it, else the point's values and marks. Without a readout only the marks are said: the figure
   // above says the value, and nothing else says what happened.
@@ -1260,6 +1492,10 @@ export function TimeSeriesChart<Row>({
 
   // The chart's dashed run, which a series without its own `incomplete` takes.
   const chartSplit = useMemo(() => splitAt(incomplete, own, clock), [incomplete, own, clock]);
+  // The days ahead of a line on its way are estimated, not counted: its own run ends today.
+  const waySplit = way
+    ? splitAt(onWay?.incomplete ?? incomplete, { times: times.slice(0, way.today + 1), xs }, clock)
+    : null;
   const activeX = active ? xs[active.index]! : 0;
   const step = rows.length > 1 ? 1 / (rows.length - 1) : 1;
   // The readout: what it says, and where. Of a mark over several days it stands beside them all, on
@@ -1282,6 +1518,15 @@ export function TimeSeriesChart<Row>({
   const inPlot = group ? shared && group.strip : strip;
   const isFirst = group?.first === undefined || group.first === id;
   const stripOver = marksAt === "over" && isFirst ? (group ? group.strip : strip) : undefined;
+  const stripUnder = strip !== undefined && !stripOver;
+
+  const wayTold = saysWay && wayTexts(saysWay);
+  const todayX = way ? xs[way.today]! : 0;
+  const tier = wayTold && riseTier(wayTold, todayX, measured);
+  const wayEnd = way ? (way.end ?? way.now) : 0;
+  const wayDay = way?.end === null ? undefined : wayTold?.day;
+  // The words of today stand over the markers' flags; a strip keeps a row of the grid under them.
+  const flagStrip = flagged ? FLAG_STRIP : 0;
 
   return (
     <figure
@@ -1295,13 +1540,14 @@ export function TimeSeriesChart<Row>({
           ? "relative col-span-full grid min-w-0 grid-cols-subgrid"
           : "flex min-w-0 flex-col gap-4",
         // The names under it, as a list, take its whole width.
-        strip && "@container",
+        way ? "@container/way" : strip && "@container",
         className,
       )}
       style={{ ...style, "--chart-height": `${height}px` } as CSSProperties}
       {...props}
     >
       {!group && series.length > 1 && <ChartLegend items={legendItems} onToggle={toggle} />}
+      {wayTold && !measured && <WayKeys texts={wayTold} tier={tier} />}
       {group && (
         <GroupHead
           name={label}
@@ -1324,11 +1570,20 @@ export function TimeSeriesChart<Row>({
             // The keys walk its marks, so the ring goes round them too, and round the dates.
             "rounded-xs has-[>[data-slot=time-series-chart-plot]:focus-visible]:outline-2 has-[>[data-slot=time-series-chart-plot]:focus-visible]:outline-offset-8 has-[>[data-slot=time-series-chart-plot]:focus-visible]:outline-accent",
           ],
+          // Where the words beside the plot are higher than it, the marks of time stay under it.
+          measured && (stripUnder ? "grid-rows-[auto_auto_1fr]" : "grid-rows-[auto_1fr]"),
           // Room above the plot for the markers' flags.
           flagged && "pt-9",
           !group && axisGrid,
           aside && valuesGiveWay.grid,
         )}
+        style={
+          wayTold &&
+          ({
+            paddingTop: flagStrip + LANE,
+            "--readout-after": measured ? `${MEASURE}px` : undefined,
+          } as CSSProperties)
+        }
       >
         {stripOver && (
           // In a row before the first: the plot and its axis keep theirs.
@@ -1363,6 +1618,9 @@ export function TimeSeriesChart<Row>({
           scaled &&
           (aside ? <div className={cn("contents", valuesGiveWay.values)}>{values}</div> : values)}
 
+        {wayTold && (
+          <WayLane texts={wayTold} x={todayX} tier={tier} apart={stripOver !== undefined} />
+        )}
         <PlotRow grouped={grouped}>
           <div
             ref={plot}
@@ -1394,14 +1652,14 @@ export function TimeSeriesChart<Row>({
               // A plot whose points can be chosen says so under the pointer.
               !group && onPointClick && "cursor-pointer",
               // The flags are kept inside the plot's width by its own (`MarkerLayer`), and so is a
-              // readout with lines of the caller's (`aboveAlong`).
-              (withFlags || details || group) && "@container",
+              // readout with lines of the caller's, or of a way (`aboveAlong`).
+              (withFlags || details || group || way) && "@container",
               // Browsers in which a size container stacks its content for itself would draw the
               // marks of time over a readout taller than the plot. Only while it shows, or the
               // chart stays over a page's sticky bar.
-              !group && details && active?.shown && "z-10",
+              !group && (details || way) && active?.shown && "z-10",
               // What a mark says may be taller than the plot too; still under a page's bar.
-              !group && !details && lit.length > 0 && "z-1",
+              !group && !details && !way && lit.length > 0 && "z-1",
               "rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
               strip && "focus-visible:outline-hidden",
             )}
@@ -1410,7 +1668,14 @@ export function TimeSeriesChart<Row>({
             {/* Lanes without any value say so once, in the first one, and draw nothing. */}
             {(rows.length > 0 || (group && !(inLanes && nothing))) && (
               <AxisLines
-                ticks={scaled && !axis.marked ? valueTicks : valueTicks.slice(foot, foot + 1)}
+                ticks={
+                  !scaled || axis.marked
+                    ? valueTicks.slice(foot, foot + 1)
+                    : measured
+                      ? // Where the target is a round value its own line takes that one's place.
+                        valueTicks.filter((tick) => tick.leaving || tick.value !== aim)
+                      : valueTicks
+                }
                 line={(value) => (value === 0 && axis.ticks[0]! < 0 ? "bg-line" : "bg-hairline")}
               />
             )}
@@ -1465,6 +1730,9 @@ export function TimeSeriesChart<Row>({
                 className={group ? through : undefined}
               />
             )}
+            {way && (
+              <TodayLine x={todayX} up={up(way.now)} over={stripOver ? 0 : flagStrip + LANE_FOOT} />
+            )}
             {flagged && <MarkLight lit={light} glow={crosshair === "line"} />}
             {withMarkers && !strip && (
               <MarkerLayer
@@ -1496,6 +1764,12 @@ export function TimeSeriesChart<Row>({
                   drawIn && "chart-draw",
                 )}
               >
+                {drawnWay && (
+                  <>
+                    <WayClip id={`${id}-level`} drawn={drawnWay} />
+                    <WayGround drawn={drawnWay} colors={colors} better={better} />
+                  </>
+                )}
                 {drawn.map((entry, order) => {
                   if (entry === against && heldLine)
                     return (
@@ -1515,9 +1789,11 @@ export function TimeSeriesChart<Row>({
                   const shape = shapes[order]!;
                   const color = colorOf(entry);
                   const split =
-                    entry.incomplete === undefined
-                      ? chartSplit
-                      : splitAt(entry.incomplete, own, clock);
+                    way && entry === onWay
+                      ? waySplit
+                      : entry.incomplete === undefined
+                        ? chartSplit
+                        : splitAt(entry.incomplete, own, clock);
                   // By its place, not its key, which may hold a space or a bracket.
                   const run = `${id}-${order}`;
                   // Where the line bridges moments without a value, it is drawn fainter (`bridge`).
@@ -1527,6 +1803,8 @@ export function TimeSeriesChart<Row>({
                           quietAt(rows[row]?.row, entry),
                         )
                       : [];
+                  // On a level it will leave again the line is drawn in the colour of that.
+                  const rises = entry === onWay && (drawnWay?.stretches.length ?? 0) > 0;
                   const line = {
                     "data-series": entry.key,
                     "data-shape": "line",
@@ -1539,6 +1817,20 @@ export function TimeSeriesChart<Row>({
                     // Canvas its colour was not chosen for.
                     className: forcedStroke[inkOf(entry)],
                   } as const;
+                  /** A line as it stands: fainter where it is bridged, dashed where it is counted. */
+                  const inParts = (stroke: (cut: LineCut) => ReactNode) =>
+                    (spans.length > 0 ? (["measured", "bridged"] as const) : [null]).map((part) => (
+                      <g
+                        key={part ?? "whole"}
+                        data-bridge={part === "bridged" ? "" : undefined}
+                        clipPath={part ? `url(#${run}-${part})` : undefined}
+                        className={part === "bridged" ? "opacity-40" : undefined}
+                      >
+                        {stroke({ clipPath: split !== null ? `url(#${run}-done)` : undefined })}
+                        {split !== null &&
+                          stroke({ strokeDasharray: "1 5", clipPath: `url(#${run}-open)` })}
+                      </g>
+                    ));
                   return (
                     <g
                       key={entry.key}
@@ -1627,32 +1919,20 @@ export function TimeSeriesChart<Row>({
                           </clipPath>
                         </defs>
                       )}
-                      {(spans.length > 0 ? (["measured", "bridged"] as const) : [null]).map(
-                        (part) => (
-                          <g
-                            key={part ?? "whole"}
-                            data-bridge={part === "bridged" ? "" : undefined}
-                            clipPath={part ? `url(#${run}-${part})` : undefined}
-                            className={part === "bridged" ? "opacity-40" : undefined}
-                          >
-                            <path
-                              {...line}
-                              d={morphless(shape, "line")}
-                              clipPath={split !== null ? `url(#${run}-done)` : undefined}
-                              style={{ stroke: color }}
-                            />
-                            {split !== null && (
-                              <path
-                                {...line}
-                                d={morphless(shape, "line")}
-                                strokeDasharray="1 5"
-                                clipPath={`url(#${run}-open)`}
-                                style={{ stroke: color }}
-                              />
-                            )}
-                          </g>
-                        ),
-                      )}
+                      <g clipPath={rises ? `url(#${id}-level)` : undefined}>
+                        {inParts((cut) => (
+                          <path
+                            {...line}
+                            d={morphless(shape, "line")}
+                            {...cut}
+                            style={{ stroke: color }}
+                          />
+                        ))}
+                      </g>
+                      {rises &&
+                        inParts((cut) => (
+                          <WayRise drawn={drawnWay!} colors={colors} better={better} cut={cut} />
+                        ))}
                     </g>
                   );
                 })}
@@ -1680,11 +1960,12 @@ export function TimeSeriesChart<Row>({
                 <div
                   className={cn(
                     "absolute inset-x-0 bottom-0 h-px translate-y-1/2 bg-fg-muted/60",
-                    forcedRule,
+                    // Measured to, it is a mark of its own and no line of the scale.
+                    measured ? forcedBox.text : forcedRule,
                   )}
                 />
                 <span className="absolute right-0 bottom-1.5 text-xs leading-none whitespace-nowrap text-fg-muted">
-                  {target.label}
+                  {!measured && target.label}
                 </span>
               </div>
             )}
@@ -1737,6 +2018,7 @@ export function TimeSeriesChart<Row>({
                   drawIn && "chart-draw",
                 )}
               >
+                {way && <WayDots way={way} xs={xs} up={up} />}
                 {discs.map(({ entry, index, point, marked }) => {
                   const reached = activeIndex === index || lit.includes(index);
                   return (
@@ -1834,6 +2116,9 @@ export function TimeSeriesChart<Row>({
                     />
                   );
                 })}
+                {drawnWay && (
+                  <WayPointer drawn={drawnWay} index={active.index} x={activeX} up={up} />
+                )}
               </div>
             )}
 
@@ -1844,6 +2129,7 @@ export function TimeSeriesChart<Row>({
                 // Above a plot too narrow for it the chips stand in one row.
                 strip={flagged ? FLAG_STRIP : stripOver ? stripHeight() : 0}
                 widest={widest}
+                namesWrap={way !== undefined}
                 plot={plot}
                 onFit={fit}
               />
@@ -1855,6 +2141,7 @@ export function TimeSeriesChart<Row>({
             {aside.render({ domain: axis.domain, height })}
           </div>
         )}
+        {aside && wayDay !== undefined && <WayDay>{wayDay}</WayDay>}
 
         {!group && (
           <TimeLabels
@@ -1865,15 +2152,47 @@ export function TimeSeriesChart<Row>({
             clock={clock}
             centred={strip !== undefined}
             className={cn(
-              strip && !stripOver ? "row-start-3" : "row-start-2",
+              stripUnder ? "row-start-3" : "row-start-2",
               // Under names its days keep further off, or they read as one more row of them.
-              strip && (!stripOver && strip.names.some(({ rows }) => rows > 0) ? "mt-4" : "mt-2"),
+              strip && (stripUnder && strip.names.some(({ rows }) => rows > 0) ? "mt-4" : "mt-2"),
             )}
           />
         )}
-        {strip && !stripOver && <MarkStripRoom strip={strip} className="col-start-2 row-start-2" />}
+        {stripUnder && <MarkStripRoom strip={strip} className="col-start-2 row-start-2" />}
+        {/* Twelve px under the dates, whether the rows keep a gap or, with a strip, none. */}
+        {aside?.foot?.(cn(valuesGiveWay.under, strip ? "mt-3" : "mt-1"))}
         {strip && (
-          <MarkNamesList strip={strip} label={words.markers} onMarkerClick={onMarkerClick} />
+          <MarkNamesList
+            strip={strip}
+            label={words.markers}
+            onMarkerClick={onMarkerClick}
+            // As wide as the chart is with what stands beside its plot.
+            className={measured ? besideWay : aside ? valuesGiveWay.under : undefined}
+          />
+        )}
+        {measured && way && wayTold && (
+          <>
+            <WayBeside
+              day={wayDay}
+              target={aim}
+              end={wayEnd}
+              lift={way.lift}
+              up={up}
+              height={height}
+              color={wayTold.answer?.good?.ink}
+            />
+            <WayAside
+              texts={wayTold}
+              y={{ target: (1 - up(aim)) * height, end: (1 - up(wayEnd)) * height }}
+              height={height}
+              tier={tier}
+              steps={lift !== undefined && way.end !== null}
+              under={stripUnder}
+              locale={locale ?? tag}
+              format={format}
+              masked={masked}
+            />
+          </>
         )}
       </div>
       {strip && (
@@ -1903,6 +2222,11 @@ export function TimeSeriesChart<Row>({
                     {entry.label}
                   </th>
                 ))}
+                {wayColumns?.heads.map(({ key, label }) => (
+                  <th key={key} scope="col">
+                    {label}
+                  </th>
+                ))}
                 {details && <th scope="col">{words.details}</th>}
                 {withMarkers && <th scope="col">{words.markers}</th>}
               </tr>
@@ -1925,6 +2249,9 @@ export function TimeSeriesChart<Row>({
                       </td>
                     );
                   })}
+                  {wayColumns?.cells[index]?.map((text, column) => (
+                    <td key={column}>{text}</td>
+                  ))}
                   {lines && <td>{sayDetails(lines[index]!)}</td>}
                   {withMarkers && (
                     <MarkerCell markers={places.at(index)} onMarkerClick={onMarkerClick} />
