@@ -61,6 +61,10 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
    *
    * Each day is held against its own, as a share of it: twice as much fills the height, and so
    * does nothing at all. `reach` says otherwise.
+   *
+   * Of a handful a day such shares say little, so there a rise is drawn in amounts: as many more as
+   * the stretch's busiest day usually has fill the height. That counts from ten a day downwards, so
+   * hand over the things themselves and not thousands of them. A fall stays a share.
    */
   usual?: number | null | readonly (number | null)[];
   /**
@@ -83,9 +87,9 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
    * heights.
    *
    * A day further off is not cut: it fills the height and its curve is drawn smaller. So is a curve
-   * that goes both ways, whose rise and fall share the height. Where a stretch has a day that is
-   * usually nought, or a usual is less than that, no share can be taken: the furthest day then fills
-   * the height unless a `reach` is given.
+   * that goes both ways, whose rise and fall share the height. Where all days of a stretch are
+   * usually nought, or a usual is less than that, there is nothing to hold them against: the
+   * furthest day then fills the height unless a `reach` is given.
    */
   reach?: number;
   /**

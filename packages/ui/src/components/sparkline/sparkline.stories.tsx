@@ -194,6 +194,20 @@ const of = (key: string): AgainstUsual => {
   return { data, usual, stretch };
 };
 
+/** A shop's week with a closed weekend. */
+const open = [8, 8, 8, 8, 8, 0, 0];
+
+/** One week that stood out, between two that were as usual. */
+const week = (usual: readonly number[], counted: number | readonly number[]): AgainstUsual => ({
+  data: [
+    ...usual,
+    ...usual.map((_, day) => (typeof counted === "number" ? counted : counted[day]!)),
+    ...usual,
+  ],
+  usual: [...usual, ...usual, ...usual],
+  stretch: { from: 7, to: 13 },
+});
+
 /**
  * What shape a rise or a fall had. The usual is a straight grey line, and only what stood out
  * leaves it. The days that lead into it and out of it are grey: chance explains them.
@@ -234,6 +248,26 @@ export const Reach: Story = {
       <Shape name="5 füllen die Höhe" {...room} reach={5} />
       <Shape name="Fernsehbeitrag, höchstens 580 mehr" {...of("turmuhr")} reach={600} />
       <Shape name="Lange Nacht, 155 mehr" {...of("nacht")} reach={600} />
+    </div>
+  ),
+};
+
+/**
+ * Of a handful a day, a rise is drawn in amounts: five every day stays one broad rise, whatever each
+ * weekday usually has, and a day that is usually closed changes nothing about the others. A fall
+ * stays a share, so nothing at all is as deep on every day.
+ */
+export const SmallNumbers: Story = {
+  name: "Small numbers",
+  parameters: { visual: { viewport: { width: 720, height: 230 } } },
+  render: () => (
+    <div className="grid w-[42rem] max-w-full grid-cols-3 gap-x-8 gap-y-6">
+      <Shape name="Üblich 1 bis 3, jeden Tag 5" {...week([1, 1, 2, 1, 1, 3, 1], 5)} />
+      <Shape name="Montags üblich 0" {...week([0, 1, 2, 1, 1, 3, 1], 5)} />
+      <Shape name="Kein einziger" {...week([1, 1, 2, 1, 1, 3, 1], 0)} />
+      <Shape name="Üblich 8, fünf Tage 11" {...week(open, [11, 11, 11, 11, 11, 0, 0])} />
+      <Shape name="Und sonntags einer" {...week(open, [11, 11, 11, 11, 11, 0, 1])} />
+      <Shape name="Sonntags geöffnet" {...week([60, 60, 60, 60, 60, 60, 0], 90)} />
     </div>
   ),
 };

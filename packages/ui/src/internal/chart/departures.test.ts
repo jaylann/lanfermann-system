@@ -148,6 +148,89 @@ describe("the reach of a curve", () => {
   });
 });
 
+describe("a small usual", () => {
+  /** The heights of a week between two usual ones, in percent of the place. */
+  const heights = (usual: number[], week: number[], direction?: Stretch["direction"]) =>
+    draw(
+      [...usual, ...week, ...usual],
+      [...usual, ...usual, ...usual],
+      [{ from: 7, to: 13, direction }],
+    )
+      .px.slice(7, 14)
+      .map((one) => Math.round((one! / row.room) * 100));
+  const five = flat(7, 5);
+
+  it("draws a rise in amounts, and as much again on the busiest day fills the height", () => {
+    expect(heights([1, 1, 2, 1, 1, 3, 1], five)).toEqual([100, 100, 75, 100, 100, 50, 100]);
+    expect(heights([1, 1, 1, 1, 1, 4, 1], [3, 1, 1, 1, 1, 8, 1])).toEqual([50, 0, 0, 0, 0, 100, 0]);
+  });
+
+  it("does not change its form where half a visit more or a single one makes the difference", () => {
+    expect(heights([0, 1, 2, 1, 1, 3, 1], five)).toEqual([100, 80, 60, 80, 80, 40, 80]);
+    expect(heights([0.5, 1, 2, 1, 1, 3, 1], five)).toEqual([100, 89, 67, 89, 89, 44, 89]);
+    const open = [8, 8, 8, 8, 8, 0, 0];
+    expect(heights(open, [11, 11, 11, 11, 11, 0, 0])).toEqual([38, 38, 38, 38, 38, 0, 0]);
+    expect(heights(open, [11, 11, 11, 11, 11, 0, 1])).toEqual([38, 38, 38, 38, 38, 0, 13]);
+  });
+
+  it("meets the shares of a larger one without a step", () => {
+    // Every day by half more, and the quietest usual day a little busier each time: from nought
+    // over a handful and a quarter of the busiest to as many as the busiest.
+    for (const busiest of [6, 30, 400]) {
+      let before: number[] | null = null;
+      for (let step = 0; step <= 400; step++) {
+        const usual = [
+          busiest,
+          busiest,
+          busiest,
+          busiest,
+          busiest,
+          busiest,
+          (busiest * step) / 400,
+        ];
+        const now = heights(usual, [...flat(6, busiest * 1.5), busiest * 0.8 + usual[6]!]);
+        if (before) {
+          now.forEach((one, day) => expect(Math.abs(one - before![day]!)).toBeLessThanOrEqual(3));
+        }
+        before = now;
+      }
+    }
+  });
+
+  it("holds a day that is usually quiet against the busy ones, however large they are", () => {
+    const busy = [300, 320, 340, 360, 400, 380];
+    const more = busy.map((one) => one * 1.4);
+    for (const quiet of [0, 2]) {
+      const drawn = heights([...busy, quiet], [...more, 20]);
+      expect(drawn.slice(0, 6)).toEqual(flat(6, 40));
+      expect(drawn[6]).toBeLessThan(6);
+    }
+    // A closed day that opened for once.
+    expect(heights([...flat(6, 60), 0], flat(7, 90))).toEqual([33, 33, 33, 33, 33, 33, 100]);
+  });
+
+  it("keeps the shares of each day from ten a day upwards, a weekend with three times as many", () => {
+    const usual = [14, 14, 16, 16, 20, 42, 38];
+    expect(
+      heights(
+        usual,
+        usual.map((one) => one * 1.5),
+      ),
+    ).toEqual(flat(7, 50));
+  });
+
+  it("hangs a fall to nothing at its full depth on every day that usually has something", () => {
+    expect(heights([1, 1, 2, 1, 1, 3, 1], flat(7, 0))).toEqual(flat(7, -100));
+    expect(heights([8, 8, 8, 8, 8, 0, 0], flat(7, 0))).toEqual([
+      -100, -100, -100, -100, -100, 0, 0,
+    ]);
+    // Also where a closed day had someone.
+    const { px } = draw([8, 0, 0, 1, 8], [8, 8, 8, 0, 8], [{ from: 1, to: 3 }]);
+    expect(px[1]).toBeCloseTo(px[2]!, 9);
+    expect(px[1]! / px[3]!).toBeCloseTo(-8, 6);
+  });
+});
+
 describe("what is not known, and what is not off", () => {
   it("is a gap where a day has no value or no usual, in the level as well", () => {
     const { px } = draw(
