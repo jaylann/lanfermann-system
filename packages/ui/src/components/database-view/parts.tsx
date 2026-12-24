@@ -18,20 +18,33 @@ import { TickGlyph } from "@/internal/glyphs";
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useLocale } from "@/locale/locale";
+import type { Messages } from "@/locale/messages";
 
 import { mayCreate } from "./abilities";
 import {
   type DatabaseDraft,
-  type DatabaseRecordWords,
   itemOfPlace,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
-import { type DatabaseSection, optionById, personById, starsOf, starsOrder } from "./model";
+import { BandDot } from "./database-view-value";
+import {
+  bandsOf,
+  type DatabaseSection,
+  type DatabaseSectionHead,
+  NO_BAND,
+  NO_VALUE,
+  optionById,
+  personById,
+  starsOf,
+  starsOrder,
+  unknownWordOf,
+} from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
 import type {
   DatabaseGroup,
   DatabaseItem,
+  DatabaseNumberProperty,
   DatabaseProperty,
   DatabaseRatingProperty,
   DatabaseSort,
@@ -60,25 +73,39 @@ export function titleLangOf(item: DatabaseItem): string | undefined {
   return item.title === "" ? undefined : item.titleLang;
 }
 
-/** What a group is called, in words: its option's, its person's, „4 Sterne“, or „Ohne Angabe“. */
+/**
+ * What a group is called, in words: its option's, its person's, „4 Sterne“, its band's, the word
+ * for a number nobody knows, or „Ohne Angabe“. `property` is the one the view is grouped by.
+ */
 export function sectionName(
-  { option, person, stars }: DatabaseSection,
-  words: Pick<DatabaseRecordWords, "noValue" | "stars">,
+  { key, group }: DatabaseSectionHead,
+  property: DatabaseProperty | undefined,
+  messages: GroupWords,
 ): string {
-  return option?.label ?? person?.name ?? (stars ? words.stars(stars.count) : words.noValue);
+  return property && group && group.value !== null
+    ? keyName(property, key, messages)
+    : messages.databaseView.noValue;
 }
 
+/** The words a group or a filter's value is named with. */
+export type GroupWords = Pick<Messages, "databaseView" | "bands">;
+
 /**
- * What a group or a filter's value is called by its key alone: its option's, its person's, or
- * „4 Sterne“. The key itself where the property no longer has it.
+ * What a group or a filter's value is called by its key alone: its option's, its person's, its
+ * band's (the band's own word, else its tone's) or „4 Sterne“. The key itself where the property no
+ * longer has it.
  */
-export function keyName(
-  property: DatabaseProperty,
-  key: string,
-  words: Pick<DatabaseRecordWords, "stars">,
-): string {
+export function keyName(property: DatabaseProperty, key: string, messages: GroupWords): string {
+  const words = messages.databaseView;
   if (property.type === "rating" && key !== "" && !Number.isNaN(Number(key))) {
     return words.stars(Number(key));
+  }
+  if (property.type === "number") {
+    const bands = bandsOf(property);
+    const band = bands.find((entry) => entry.key === key)?.band;
+    if (band) return band.label ?? messages.bands[band.tone];
+    if (key === NO_BAND) return bands.length > 0 ? words.noBand : words.known;
+    return unknownWordOf(key) ?? key;
   }
   return optionById(property, key)?.label ?? personById(property, key)?.name ?? key;
 }
@@ -90,6 +117,39 @@ export function keyName(
 export function StarCount({ count, max }: { count: number; max: number }) {
   const { messages } = useLocale();
   return <Rating value={count} max={max} label={messages.databaseView.stars(count)} />;
+}
+
+/**
+ * A number's group as a choice in the filter: the dot its numbers have in their cells, and its
+ * word. What has no dot keeps its place empty beside the bands, so that the words stand in a line.
+ */
+export function BandChoice({
+  section,
+  property,
+}: {
+  section: DatabaseSectionHead;
+  property: DatabaseNumberProperty;
+}) {
+  const { messages } = useLocale();
+  const { key, band, unknown } = section;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {band && band.tone !== "neutral" ? (
+        <BandDot tone={band.tone} />
+      ) : (
+        bandsOf(property).length > 0 && <span aria-hidden className="size-1.5 shrink-0" />
+      )}
+      <span
+        className={cn(
+          "truncate",
+          (unknown !== undefined || key === NO_VALUE) && "text-fg-muted",
+          unknown !== undefined && "italic",
+        )}
+      >
+        {sectionName(section, property, messages)}
+      </span>
+    </span>
+  );
 }
 
 /** What a record can be moved to or filtered by, drawn as it stands in a menu. */
@@ -135,14 +195,14 @@ export function groupChoices(
 
 /**
  * A group's name as it heads its rows or its column: the option's chip, a person's face, a row
- * of stars.
+ * of stars, a band's dot (none for a neutral one, as in a cell) and word, and in italics the word for a number nobody knows.
  *
  * In a header narrower than its parts the name gives way and is cut with an ellipsis, so the
  * count and the keys after it stay inside the list or the column. (A chip among a record's
  * values keeps its width; here it may shrink.)
  */
 export function GroupName({ section }: { section: DatabaseSection }) {
-  const { look } = useDatabaseView("GroupName");
+  const { look, groupProperty } = useDatabaseView("GroupName");
   const { messages } = useLocale();
   if (section.option) {
     return <OptionChip option={section.option} look={look.chips} className="shrink" />;
@@ -158,9 +218,23 @@ export function GroupName({ section }: { section: DatabaseSection }) {
     );
   }
   if (section.stars) return <StarCount {...section.stars} />;
+  const name = sectionName(section, groupProperty, messages);
+  if (section.band) {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
+        {section.band.tone !== "neutral" && <BandDot tone={section.band.tone} />}
+        <span className="truncate">{name}</span>
+      </span>
+    );
+  }
   return (
-    <span className="min-w-0 truncate text-sm font-medium text-fg-muted">
-      {messages.databaseView.noValue}
+    <span
+      className={cn(
+        "min-w-0 truncate text-sm font-medium text-fg-muted",
+        section.unknown !== undefined && "italic",
+      )}
+    >
+      {name}
     </span>
   );
 }

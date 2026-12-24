@@ -3292,6 +3292,26 @@ Every component belongs to one of the four matters, and takes its treatment from
   „0,9 s“, not „940 ms“), so a column of load times lines up; from a minute on its two units stay
   whole. `formatDatabaseNumber` is the column's own writer, exported, so a text beside a list says
   what the list says (picked overnight 2026-12-24, Justin to confirm; #586).
+  A record may say the band of its number itself (`band`, by the band's `id`), where the cell shows
+  only part of what decides: the first of three measurements, and the worst of them judges. The
+  dot, the coloured number and the word read out then follow the record, never the range, and
+  where it names no band the number stands plain. While a new number is typed the old one keeps
+  its band; after that the record is asked again as it then stands (#677).
+  A choice whose records all have a value (`required`) leaves „Ohne Angabe“ out of its filter and
+  of the menu that changes one value, except from a filter that asks for it already, where it
+  stays to be taken away (#677).
+  A number with `bands` is filtered and grouped by them as a choice is by its options, one more way
+  beside the number itself. A band stands in the filter and at a group's head as in a cell, its dot
+  and its word, not as a chip: a chip is a value somebody picked. They go in the property's own
+  order whatever the view sorts by, since a small number may be the good one. After them come the
+  numbers in no band („Andere Werte“, only while there are any; „Mit Wert“ where a property has
+  words for the unknown and no bands), each word that stands for a number nobody knows, in its
+  italics, and last what is empty. „Ohne Angabe“ in the filter still finds every empty number, with
+  a word or without, so that a view kept from before finds what it did. A record is not carried
+  into another band and none is made in one, since a band says no number to write; „Neu“ stands in
+  the group without one. The number stays on the rows, as the group says only its band, and a new
+  board takes a band for its columns only where nothing else can make them (picked overnight
+  2026-12-24, Justin to confirm; #677).
   A `rating` is a row of stars (`Rating`), without a chip or a dot, in a column as wide as its stars
   that is never cut: where it stands first and a phone has no room for ten of them, the title gives
   way, to the stars and not to a long name of their column, which is cut. A rating that is empty

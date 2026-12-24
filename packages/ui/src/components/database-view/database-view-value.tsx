@@ -8,7 +8,7 @@ import { Rating } from "@/components/rating/rating";
 import { Skeleton } from "@/components/skeleton/skeleton";
 import { StatChange } from "@/components/stat/stat";
 import { TickGlyph } from "@/internal/glyphs";
-import { type Band, bandOf, type BandTone } from "@/lib/bands";
+import type { BandTone } from "@/lib/bands";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
@@ -16,6 +16,7 @@ import { useLocale } from "@/locale/locale";
 import { momentOf } from "./calendar/calendar-time";
 import { clockTime } from "./calendar/calendar-words";
 import {
+  bandShown,
   changeOf,
   type DatabaseValueChange,
   isEmpty,
@@ -83,6 +84,12 @@ export type DatabaseViewValueProps = Omit<ComponentProps<"span">, "children" | "
    * `unknown(item)`). Without it an empty value draws nothing.
    */
   unknown?: DatabaseUnknown | null;
+  /**
+   * For a number property whose records say their band themselves: the record's answer,
+   * `property.band?.(item)`. Without it such a number shows no band; one whose `bands` go by the
+   * number alone needs nothing here.
+   */
+  band?: string | null;
   /**
    * How a banded number says its band: `dot` (the default) or `text` (`DatabaseViewLook`'s
    * `bands`).
@@ -179,6 +186,17 @@ const bandDot: Record<BandTone, string> = {
   neutral: "bg-fg-muted",
 };
 
+/** The dot of a band, as it stands before a number, in the filter and at a group's head. */
+export function BandDot({ tone }: { tone: BandTone }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="database-view-band"
+      className={cn("size-1.5 shrink-0 rounded-full forced-colors:bg-[CanvasText]", bandDot[tone])}
+    />
+  );
+}
+
 /**
  * The placeholder of a value that is still on its way, about a figure wide and one line of the
  * cell's text high, so the row is as tall while it waits as when the value has come. It shows
@@ -226,6 +244,7 @@ export function DatabaseViewValue({
   link = true,
   earlier,
   unknown,
+  band: ownBand,
   bandLook = "dot",
   layout = "inline",
   line = false,
@@ -311,7 +330,7 @@ export function DatabaseViewValue({
       );
     case "number": {
       if (typeof value !== "number") return null;
-      const band: Band | undefined = bandOf(value, property.bands);
+      const band = bandShown(property, value, ownBand)?.band;
       const tone = band?.tone ?? "neutral";
       const change = changeOf(property, {
         [property.id]: value,
@@ -324,16 +343,7 @@ export function DatabaseViewValue({
           data-band={band ? tone : undefined}
           className="inline-flex min-w-0 items-center gap-1.5"
         >
-          {band && bandLook === "dot" && tone !== "neutral" && (
-            <span
-              aria-hidden
-              data-slot="database-view-band"
-              className={cn(
-                "size-1.5 shrink-0 rounded-full forced-colors:bg-[CanvasText]",
-                bandDot[tone],
-              )}
-            />
-          )}
+          {band && bandLook === "dot" && tone !== "neutral" && <BandDot tone={tone} />}
           <span
             className={cn(
               "truncate text-sm tabular-nums",

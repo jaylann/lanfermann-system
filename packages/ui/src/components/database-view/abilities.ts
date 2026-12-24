@@ -3,7 +3,14 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import { type DatabaseSection, NO_VALUE, sectionsOf } from "./model";
+import {
+  alwaysSet,
+  canGroupBy,
+  type DatabaseSection,
+  groupIsValue,
+  NO_VALUE,
+  sectionsOf,
+} from "./model";
 import type {
   DatabaseGroup,
   DatabaseItem,
@@ -61,6 +68,30 @@ export function firstToCreate(
 }
 
 /**
+ * The abilities in a view grouped by `groupProperty`. In a number's band no record is made, nor
+ * under a word for one nobody knows: neither says a number to begin with. It begins in the group
+ * without one. Of a choice that always has a value (`required`) it is the group without one that
+ * makes none.
+ */
+export function abilitiesIn(
+  can: DatabaseAbilities,
+  groupProperty: DatabaseProperty | undefined,
+): DatabaseAbilities {
+  if (can.create === false || !groupProperty || !canGroupBy(groupProperty)) return can;
+  const closed = alwaysSet(groupProperty)
+    ? (value: string | null) => value === null
+    : groupIsValue(groupProperty)
+      ? undefined
+      : (value: string | null) => value !== null;
+  if (!closed) return can;
+  return {
+    ...can,
+    create: (group) =>
+      !(group?.property === groupProperty.id && closed(group.value)) && mayCreate(can, group),
+  };
+}
+
+/**
  * The key of the group a „Neu“ outside the groups starts in: the first that takes a new record,
  * one that is `preferred` before the rest (`firstToCreate`). In a view by a rating it is the group
  * without one, also before that holds a record: the first is a number of stars, which nobody gave.
@@ -95,13 +126,14 @@ export function sectionsToCreateIn(
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   started?: string,
 ): ReturnType<typeof sectionsOf> {
-  if (started === NO_VALUE) {
-    return sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
-  }
-  const found = sectionsOf(visible, properties, view, { keepEmpty: true });
-  if (typeof can.create === "boolean" || firstToCreate(can, found.sections)) return found;
   const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
-  return firstToCreate(can, all.sections) ? all : found;
+  if (started === NO_VALUE) return all;
+  const sections = all.sections.filter(({ key, items }) => key !== NO_VALUE || items.length > 0);
+  const onlyThere =
+    typeof can.create !== "boolean" &&
+    !firstToCreate(can, sections) &&
+    firstToCreate(can, all.sections);
+  return onlyThere ? all : { ...all, sections };
 }
 
 /**

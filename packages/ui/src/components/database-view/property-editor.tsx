@@ -30,7 +30,7 @@ import { useDatabaseView } from "./database-view-context";
 import { DatabaseViewValue, DatabaseViewValuePending, showsValue } from "./database-view-value";
 import { durationField, readDuration } from "./duration";
 import { type FocusHome, focusHome } from "./focus-home";
-import { holdsSeveral, isEmpty, starsOf, unknownOf, valuesOf } from "./model";
+import { alwaysSet, holdsSeveral, isEmpty, ownBand, starsOf, unknownOf, valuesOf } from "./model";
 import { durationUnit } from "./number-text";
 import { OptionChip } from "./option-chip";
 import { nonModal } from "./parts";
@@ -173,6 +173,7 @@ export function PropertyEditor({
     property.type === "number"
       ? {
           earlier: property.change ? item.values[property.change.from] : undefined,
+          band: ownBand(property, item),
           bandLook: look.bands,
           layout: spread
             ? ("spread" as const)
@@ -359,9 +360,11 @@ export function PropertyEditor({
                   {choice.label}
                 </MenuRadioItem>
               ))}
-              <MenuRadioItem value={NONE} closeOnClick>
-                <span className="text-fg-muted">{words.noValue}</span>
-              </MenuRadioItem>
+              {!alwaysSet(property) && (
+                <MenuRadioItem value={NONE} closeOnClick>
+                  <span className="text-fg-muted">{words.noValue}</span>
+                </MenuRadioItem>
+              )}
             </MenuRadioGroup>
           )}
         </MenuContent>

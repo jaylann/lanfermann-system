@@ -38,6 +38,7 @@ import {
   movesBetweenGroups,
   ordersByHand,
   placeKey,
+  takesMoves,
   useDatabaseView,
   useRecordWords,
 } from "./database-view-context";
@@ -337,6 +338,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     marksUnread,
   } = state;
   const words = useRecordWords();
+  const { messages } = useLocale();
   const shown = useMemo(() => shownProperties(properties, view), [properties, view]);
   const several = groupProperty ? holdsSeveral(groupProperty) : false;
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
@@ -400,7 +402,7 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     // Within its column a card keeps the sort's place (or the page's) where it has no own order;
     // across columns it moves only where the column's property may change.
     const allowed =
-      toKey === fromSection ? ordersByHand(view, can) : movesBetweenGroups(groupProperty);
+      toKey === fromSection ? ordersByHand(view, can) : takesMoves(groupProperty, toKey);
     if (!allowed) return null;
     const others = to.items.map((item) => item.id).filter((id) => !moving.includes(id));
     const place = placeAt(others, Math.min(index, others.length));
@@ -415,11 +417,16 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     return { to, place, count: others.length + moving.length };
   };
 
-  /** The records a hand or a key carries from a card: every chosen one where it is chosen. */
+  /**
+   * The records a hand or a key carries from a card: every chosen one where it is chosen, but only
+   * those of its own column where no record may change columns.
+   */
   const carriedFrom = (key: string): string[] => {
     const id = itemOfPlace(key);
     if (!selected.has(id)) return [id];
+    const own = places.find((place) => place.key === key)?.item.section;
     return columns
+      .filter((section) => takesMoves(groupProperty, section.key) || section.key === own)
       .flatMap((section) => section.items.map((item) => item.id))
       .filter((other, index, all) => selected.has(other) && all.indexOf(other) === index);
   };
@@ -436,7 +443,10 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       "horizontal",
     );
     const across = target !== null && target.section !== entry.section;
-    if (!target || (across ? !movesBetweenGroups(groupProperty) : !ordersByHand(view, can))) {
+    if (
+      !target ||
+      (across ? !takesMoves(groupProperty, target.section) : !ordersByHand(view, can))
+    ) {
       announce(words.atEdge);
       return;
     }
@@ -448,7 +458,12 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
     announce(
       done.to.key === entry.section
         ? words.movedHere(title, done.place.index + 1, done.count)
-        : words.moved(title, sectionName(done.to, words), done.place.index + 1, done.count),
+        : words.moved(
+            title,
+            sectionName(done.to, groupProperty, messages),
+            done.place.index + 1,
+            done.count,
+          ),
     );
   };
 
@@ -486,10 +501,15 @@ export function DatabaseViewBoard({ className }: DatabaseViewBoardProps) {
       const title = items.find((item) => item.id === moving[0])?.title || words.untitled;
       announce(
         moving.length > 1
-          ? words.movedMany(moving.length, sectionName(done.to, words))
+          ? words.movedMany(moving.length, sectionName(done.to, groupProperty, messages))
           : done.to.key === from
             ? words.movedHere(title, done.place.index + 1, done.count)
-            : words.moved(title, sectionName(done.to, words), done.place.index + 1, done.count),
+            : words.moved(
+                title,
+                sectionName(done.to, groupProperty, messages),
+                done.place.index + 1,
+                done.count,
+              ),
       );
       // The grabbed card's place first: the copy lands on it.
       return moving.map((id) => placeKey(done.to.key, id, several));
@@ -646,10 +666,10 @@ function BoardColumn({
   takesTouch,
   draftIndex,
 }: BoardColumnProps) {
-  const { startNew, newLabel, can } = useDatabaseView("DatabaseViewBoard");
+  const { startNew, newLabel, can, groupProperty } = useDatabaseView("DatabaseViewBoard");
   const { messages } = useLocale();
   const words = messages.databaseView;
-  const name = sectionName(section, words);
+  const name = sectionName(section, groupProperty, messages);
   const ids = section.items.map((item) => item.id);
   const more = section.items.length - limit;
   const creates = mayCreate(can, section.group);

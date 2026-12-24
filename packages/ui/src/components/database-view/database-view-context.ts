@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { IconSvgElement } from "@/components/icon/icon";
 import type { Messages } from "@/locale/messages";
 
-import type { DatabaseSection } from "./model";
+import { alwaysSet, type DatabaseSection, groupIsValue, NO_VALUE } from "./model";
 import type { DatabaseNewStart } from "./new-record";
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -264,9 +264,23 @@ export function ordersByHand(view: DatabaseViewConfig, can: Required<DatabaseVie
   return !view.sort && can.reorder;
 }
 
-/** Whether records may move between the groups of a view: not where its property is read only. */
+/**
+ * Whether records may move between the groups of a view: not where its property is read only, and
+ * not between a number's bands, since a band says no number to write.
+ */
 export function movesBetweenGroups(groupProperty: DatabaseProperty | undefined): boolean {
-  return groupProperty !== undefined && !groupProperty.readOnly;
+  return groupProperty !== undefined && !groupProperty.readOnly && groupIsValue(groupProperty);
+}
+
+/**
+ * Whether records may move into this group from another: into any where they move at all, but not
+ * into the empty one of a property that always has a value (`required`).
+ */
+export function takesMoves(groupProperty: DatabaseProperty | undefined, key: string): boolean {
+  return (
+    movesBetweenGroups(groupProperty) &&
+    !(key === NO_VALUE && groupProperty !== undefined && alwaysSet(groupProperty))
+  );
 }
 
 export const DatabaseViewContext = createContext<DatabaseViewState | null>(null);

@@ -174,9 +174,10 @@ type PropertyWithUnknown = {
    *
    * Every layout that shows values (a calendar does not) and the details show the word. Everything
    * else, the search too, takes the value as the empty one it is: it sorts last in both directions
-   * and passes a filter on `null`. A value that can be changed is changed by a press on the word,
-   * on a card by one on the property's name, since a card says a word once for all the values it
-   * is said of.
+   * and passes a filter on `null`. A number can be filtered and grouped by the word as well
+   * (`DatabaseFilter`), so keep it the same for the same reason. A value that can be changed is
+   * changed by a press on the word, on a card by one on the property's name, since a card says a
+   * word once for all the values it is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
@@ -198,6 +199,15 @@ export type DatabaseChoiceProperty = PropertyBase & {
   type: "status" | "select" | "multiSelect";
   /** In the order they are offered, and the order a board shows its columns in. */
   options: readonly DatabaseOption[];
+  /**
+   * Every record has a value here (a sensor is of some kind): „Ohne Angabe“, which would list
+   * nothing, is left out of the filter, and of the menu that changes a `status` or a `select`, so
+   * that a value is changed and never taken away. A filter that asks for the empty ones already
+   * keeps its entry, to be ticked off. A record without a value all the same is shown as ever,
+   * and a group of such records too; none is moved into that group or made in it. Of a
+   * `multiSelect` the menu still unticks the last one.
+   */
+  required?: boolean;
 };
 
 /** A property that names people: one, or several with `multiple`. */
@@ -267,9 +277,35 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * What the number means by the range it falls in (`Band`, `bandOf`): a score that is good
      * from 90 and poor under 50, a load time that is good up to 2500 ms. The cell shows the band's
      * tone beside the number (`DatabaseViewLook`'s `bands`: a dot before it, or the number in the
-     * tone), and assistive tech hears the band's word. Sorting and filtering stay on the number.
+     * tone), and assistive tech hears the band's word. Sorting stays on the number.
+     *
+     * A view can be filtered and grouped by the bands, each with its dot and its word (the tone's
+     * own, „Gut“, without a `label`), in the order they have here. The numbers in none of them are
+     * „Andere Werte“, there only while there are any, then come the words of `unknown` and last what
+     * is empty. A property with `unknown` alone has „Mit Wert“ in the bands' place. A record is not
+     * carried into another band, and none is made in one: a band says no number to write. The
+     * search does not read their words.
      */
     bands?: readonly Band[];
+    /**
+     * Which of the `bands` a record is in, where that takes more than the number its cell shows:
+     * the first of three measurements stands there, and the worst of them decides. The band's `id`
+     * (its tone, where it has none: `Band`), or `null` for none; an id `bands` does not hold is
+     * none as well. The ranges of `bands` are then not read, so `{ id: "gut", tone: "success",
+     * label: "Gut" }` is enough.
+     *
+     * Called with the record, and only where it has a number. Keep it quick, and use no hooks in
+     * it. While somebody types a new number the cell keeps the old one and its band; once it is
+     * taken the function is asked again with the record as it then stands. What it reads from
+     * another value (a rating the server keeps) is therefore the old one until the page hands over
+     * the record with the new one: write both in `onItemsChange`, or work the band out from the
+     * measurements themselves.
+     *
+     * ```tsx
+     * band: ({ values }) => (typeof values.urteil === "string" ? values.urteil : null)
+     * ```
+     */
+    band?: (item: DatabaseItem) => string | null;
     /**
      * The number is shown with how it changed: „1.317 ↘ −39,9 %“. See `DatabaseNumberChange`.
      */
@@ -562,6 +598,11 @@ export type DatabaseSort = {
 /**
  * Records whose property holds any of these values: option or person ids, `true` or `false` for
  * a checkbox, a rating's whole stars as text (`"4"`), and `null` for the empty ones.
+ *
+ * Of a number with `bands` or `unknown`: a band's `id` (or its tone, see `Band`), `"__value__"` for
+ * a number in no band, and `"unknown:"` with its word for one nobody knows (`"unknown:k. A."`).
+ * `null` finds every empty one, whether it has such a word or not. A page that filters on its server
+ * reads these as well; `matchesDatabaseFilters` answers them for a record.
  */
 export type DatabaseFilter = {
   property: string;
@@ -578,11 +619,13 @@ export type DatabaseViewConfig = {
   icon?: ReactNode;
   /**
    * The property its groups (a board's columns) are made of: a status, select, multi-select,
-   * person or rating. A board needs one; a list or a table without it is one run of rows.
+   * person or rating, or a number with `bands` or `unknown`. A board needs one; a list or a table
+   * without it is one run of rows.
    */
   groupBy?: string | null;
   /**
-   * The properties a row or a card shows, in order. All but `groupBy` when not given. An id that
+   * The properties a row or a card shows, in order. All but `groupBy` when not given (a number
+   * stays, since its group says only the band). An id that
    * names none of the page's properties draws nothing and keeps its place through every change,
    * so a property that is left out for a while (its source did not answer) comes back where it
    * stood.
@@ -626,7 +669,10 @@ export function databaseViewOf(
 
 /**
  * A group of a grouped view: a property and one of its values, `null` for the empty ones. A
- * rating's is its whole stars as text, `"4"`.
+ * rating's is its whole stars as text, `"4"`, and a number's what a filter asks for
+ * (`DatabaseFilter`), but with only those under `null` that have no word of their own. That is no
+ * value to write: a record moved within a number's band names the band as its group, and keeps its
+ * number.
  */
 export type DatabaseGroup = { property: string; value: string | null };
 

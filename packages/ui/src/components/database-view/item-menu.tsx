@@ -123,7 +123,7 @@ export function ItemMenuEntries({ id, onRename, children }: ItemMenuEntriesProps
     groupProperty && movesBetweenGroups(groupProperty)
       ? groupChoices(groupProperty, look.chips, view.sort)
       : [];
-  const held = item && groupProperty ? heldKeys(groupProperty, item.values[groupProperty.id]) : [];
+  const held = item && groupProperty ? heldKeys(groupProperty, item) : [];
   const pageActions = item ? rowActions(item) : [];
   const pageEntries = itemMenu?.(actions.targets);
   const fromPage = pageActions.length > 0 || holdsEntries(pageEntries);
