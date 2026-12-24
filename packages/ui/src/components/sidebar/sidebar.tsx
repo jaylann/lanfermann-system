@@ -7,6 +7,7 @@ import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import {
   type ComponentProps,
   createContext,
+  isValidElement,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -35,6 +36,7 @@ import {
 } from "@/components/tooltip/tooltip";
 import { disclosureChevron, disclosurePanel } from "@/internal/disclosure";
 import { ChevronRightGlyph } from "@/internal/glyphs";
+import { onceStill, placeProps, usePresence } from "@/internal/presence";
 import { renderAs } from "@/internal/render-as";
 import { useTravellingMark } from "@/internal/travelling-mark";
 import { cn } from "@/lib/cn";
@@ -828,6 +830,86 @@ function RowContent({
   );
 }
 
+/**
+ * How an entry shows where the reader is, a page (`SidebarItem`) and a menu (`SidebarMenu`)
+ * alike: on the entry itself (`current`), or on one of the subpages under it (`within`).
+ */
+function standing({ current, within, rail }: { current: boolean; within: boolean; rail: boolean }) {
+  const inside = within && !current;
+  // The tint is the subpage's to wear. Where it cannot be seen there (folded away on the rail),
+  // the entry above wears it.
+  const tinted = current || (inside && rail);
+  return {
+    // On the rail there is no room for subpages: they fold away, and come back with it.
+    unfolded: (current || within) && !rail,
+    tinted,
+    marks: {
+      "data-current": tinted ? "" : undefined,
+      "data-within": inside ? "" : undefined,
+    },
+  };
+}
+
+/**
+ * The subpages under an entry. They fold open and shut, and what stands below moves with them.
+ * One that comes in while the entry stands is `joining`; what is there on load is not.
+ */
+function SubpageList({
+  open,
+  joining = false,
+  className,
+  children,
+  ...props
+}: ComponentProps<"div"> & { open: boolean; joining?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Only as it comes in. A list that kept its mark would open from nothing each time it is drawn
+  // again (its group unfolds, the sidebar is back from the drawer), and the group measures it
+  // while it is still shut. Asking for what runs lets the browser take the start up; the mark has
+  // done its work then.
+  useLayoutEffect(() => {
+    if (!joining) return;
+    box.current?.getAnimations();
+    box.current?.removeAttribute("data-joining");
+  }, [joining]);
+  return (
+    <div
+      {...props}
+      ref={box}
+      data-slot="sidebar-sub"
+      data-open={open ? "" : undefined}
+      data-joining={joining ? "" : undefined}
+      // Folded away they are still in the page, so they can fold open and shut; nothing in
+      // them can be reached then.
+      inert={!open}
+      // A row that opens from nothing (`0fr`) on `settle` and closes on the faster `leave`.
+      // The box clips; what it holds overflows its row on the way, which is what a row of a
+      // fraction needs (motion.md).
+      className={cn(
+        "grid grid-rows-[0fr] overflow-hidden opacity-0 transition-[grid-template-rows,opacity,visibility] spring-leave",
+        "invisible data-open:visible data-open:grid-rows-[1fr] data-open:opacity-100 data-open:spring-settle",
+        // It clips, so it is 4px wider than its entries to both sides: the focus outline of
+        // a subpage is whole.
+        "-mx-1 px-1",
+        className,
+      )}
+    >
+      <div className="min-h-0">
+        {/* The space around the list is a padding, not the list's margin: a margin is not
+            part of what the box says it holds, and the tint asks it how tall it will be
+            (`folds` in `useTravellingMark`). */}
+        <div className="pt-1 pb-1.5">
+          {/* The hairline runs down from the middle of the symbol above it, and the list
+              ends where the rows end. Its width is a length, not what is left: nothing in
+              it reflows while the sidebar collapses. */}
+          <ul className="ml-[calc(var(--sidebar-pad)+0.5rem-0.5px)] flex w-[calc(var(--sidebar-row)-var(--sidebar-pad)-0.5rem+0.5px)] flex-col gap-0.5 border-l border-hairline">
+            {children}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // A link's own `media` (the media query of what it leads to, a string) gives way to the row's.
 export type SidebarItemProps = Omit<useRender.ComponentProps<"a">, "className" | "media"> &
   RowParts & {
@@ -869,19 +951,12 @@ export function SidebarItem({
   ...props
 }: SidebarItemProps) {
   const { rail, onNavigate } = useContext(SidebarLayoutContext);
-  // On the rail there is no room for subpages: they fold away, and come back with it.
-  const unfolded = (current || open) && !rail;
-  // One of its subpages is the current page.
-  const within = open && !current;
-  // The tint is the subpage's to wear. Where it cannot be seen there (folded away on the
-  // rail), the page above wears it.
-  const tinted = current || (within && rail);
+  const { unfolded, marks } = standing({ current, within: open, rail });
   const link = renderAs("a", render, {
     ...props,
     "data-slot": "sidebar-item",
     "aria-current": current ? "page" : undefined,
-    "data-current": tinted ? "" : undefined,
-    "data-within": within ? "" : undefined,
+    ...marks,
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       onClick?.(event);
       onNavigate?.();
@@ -908,39 +983,7 @@ export function SidebarItem({
           {children}
         </TooltipContent>
       </Tooltip>
-      {sub ? (
-        <div
-          data-slot="sidebar-sub"
-          data-open={unfolded ? "" : undefined}
-          // Folded away they are still in the page, so they can fold open and shut; nothing in
-          // them can be reached then.
-          inert={!unfolded}
-          // A row that opens from nothing (`0fr`) on `settle` and closes on the faster `leave`.
-          // The box clips; what it holds overflows its row on the way, which is what a row of a
-          // fraction needs (motion.md).
-          className={cn(
-            "grid grid-rows-[0fr] overflow-hidden opacity-0 transition-[grid-template-rows,opacity,visibility] spring-leave",
-            "invisible data-open:visible data-open:grid-rows-[1fr] data-open:opacity-100 data-open:spring-settle",
-            // It clips, so it is 4px wider than its entries to both sides: the focus outline of
-            // a subpage is whole.
-            "-mx-1 px-1",
-          )}
-        >
-          <div className="min-h-0">
-            {/* The space around the list is a padding, not the list's margin: a margin is not
-                part of what the box says it holds, and the tint asks it how tall it will be
-                (`folds` in `useTravellingMark`). */}
-            <div className="pt-1 pb-1.5">
-              {/* The hairline runs down from the middle of the symbol above it, and the list
-                  ends where the rows end. Its width is a length, not what is left: nothing in
-                  it reflows while the sidebar collapses. */}
-              <ul className="ml-[calc(var(--sidebar-pad)+0.5rem-0.5px)] flex w-[calc(var(--sidebar-row)-var(--sidebar-pad)-0.5rem+0.5px)] flex-col gap-0.5 border-l border-hairline">
-                {sub}
-              </ul>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {sub ? <SubpageList open={unfolded}>{sub}</SubpageList> : null}
     </li>
   );
 }
@@ -972,6 +1015,12 @@ export type SidebarSubItemProps = Omit<useRender.ComponentProps<"a">, "className
   };
 
 /**
+ * The subpages an entry holds are those of a place the reader has left, and only stay until they
+ * have folded away (`SidebarMenu`): none of them is the page being read any more.
+ */
+const SubpagesLeftContext = createContext(false);
+
+/**
  * The tint's own shape on a subpage, set in from the hairline. The hairline stands on a half
  * pixel (the middle of the symbol above); the half pixel here puts the shape back on whole
  * ones, where the travelling tint is measured, and its name on the line of the names above.
@@ -990,7 +1039,7 @@ const subItemShape = [
 export function SidebarSubItem({
   icon,
   iconMotion = "none",
-  current = false,
+  current: said = false,
   render,
   className,
   onClick,
@@ -998,6 +1047,8 @@ export function SidebarSubItem({
   ...props
 }: SidebarSubItemProps) {
   const { rail, onNavigate } = useContext(SidebarLayoutContext);
+  const left = useContext(SubpagesLeftContext);
+  const current = said && !left;
   const link = renderAs("a", render, {
     ...props,
     "data-slot": "sidebar-sub-item",
@@ -1041,7 +1092,47 @@ export type SidebarMenuProps = Omit<useRender.ComponentProps<"button">, "classNa
     items: ReactNode;
     /** One of the places in the menu is the page being worked on: the entry stands on the tint. */
     current?: boolean;
+    /**
+     * What lies under the place in the menu that is being read, as `SidebarSubItem`s: shown under
+     * the entry as they are under a `SidebarItem`, while the entry is `current` or the reader is
+     * `within`. Give them only while their place is read, if that is simpler: they still fold
+     * open when they come and fold away when they go. Where several places have subpages, give
+     * each place's list a `key` (`<Fragment key="artikel">`): one then folds away while the
+     * next one opens. Without a `key` one place's rows replace the other's at once.
+     */
+    sub?: ReactNode;
+    /**
+     * The reader is on a subpage of one of the places in the menu, which then wears `current`
+     * itself: `sub` shows and the entry stays in the text colour. On the rail, where the subpage
+     * is folded away, the entry wears the tint in its place. What `open` says on a
+     * `SidebarItem`; here `open` is the menu's own state.
+     */
+    within?: boolean;
   };
+
+/** The subpages of one place in a menu, told from those of another by the `key` they were given. */
+type Subpages = { key: string; sub: ReactNode };
+const keyOfSubpages = (subpages: Subpages) => subpages.key;
+
+function subpagesOf(sub: ReactNode): Subpages[] {
+  if (!sub) return [];
+  return [{ key: (isValidElement(sub) ? sub.key : null) ?? "subpages", sub }];
+}
+
+/** A list that comes in while the entry stands: it opens from nothing. */
+const joins =
+  "data-joining:data-open:starting:grid-rows-[0fr] data-joining:data-open:starting:opacity-0";
+
+/**
+ * A list that gives way to another one: its place closes on the spring the other opens on, so
+ * what stands below goes straight to where it will stand. On its own `leave`, which is faster, it
+ * would dip and come back. The names still fade on `leave`. One duration for each property of
+ * `SubpageList`'s transition: height, opacity, visibility.
+ */
+const givesWay = [
+  "data-leaving:[transition-duration:var(--transition-duration-spring-settle),var(--transition-duration-spring-leave),var(--transition-duration-spring-settle)]",
+  "data-leaving:[transition-timing-function:var(--ease-spring-settle),var(--ease-spring-leave),var(--ease-spring-settle)]",
+].join(" ");
 
 /** How a menu that opens beside the sidebar avoids the window's edge: see `SidebarMenu`. */
 const MENU_BESIDE = { fallbackAxisSide: "end" } as const;
@@ -1053,8 +1144,17 @@ const MENU_BESIDE = { fallbackAxisSide: "end" } as const;
  * drawer of a narrow window it opens below the entry. So it does beside a sidebar that stands in
  * a window with no room for the menu on either side (a specimen on a phone's page).
  *
- * Name it as what the menu holds, a noun, and put the places inside as `items`. What is needed
- * every day stays in the list as a `SidebarItem`.
+ * Name it as what the menu holds, a noun, and put the places inside as `items`, the one being
+ * read marked with `current`. What is needed every day stays in the list as a `SidebarItem`.
+ *
+ * A place in the menu may have subpages (`sub`): while it is read they stand under the entry,
+ * and fold, take the tint and give way on the rail as those of a `SidebarItem` do.
+ *
+ * While one of its places is read, keep the symbol and add the place's name: „Mehr · Artikel“.
+ * Do not give the entry the place's own symbol and name: it would look like a page and open a
+ * menu. About 15 characters fit after „Mehr · “; a longer name is cut and stands whole in the
+ * menu and in the rail's tooltip. The entry only opens the menu, so the place's own page is
+ * reached by its row there.
  */
 export function SidebarMenu({
   icon,
@@ -1063,6 +1163,8 @@ export function SidebarMenu({
   srSuffix,
   items,
   current = false,
+  sub,
+  within = false,
   open,
   defaultOpen = false,
   onOpenChange,
@@ -1075,15 +1177,30 @@ export function SidebarMenu({
   const { rail, onNavigate } = useContext(SidebarLayoutContext);
   const drawer = onNavigate !== undefined;
   // Kept here as well, so the tooltip of the rail gives way to the menu while that is open.
-  const [unfolded, setUnfolded] = useState(defaultOpen);
-  const shown = open ?? unfolded;
+  const [menuOpen, setMenuOpen] = useState(defaultOpen);
+  const shown = open ?? menuOpen;
+  // In the drawer the menu lies over the subpages: as wide as the entry, so that no tint of
+  // theirs sticks out beside it. Asked while it is open, so that a choice, which brings or takes
+  // subpages, does not change the width of the sheet that is closing.
+  const [overSub, setOverSub] = useState(Boolean(sub));
+  if (shown && overSub !== Boolean(sub)) setOverSub(Boolean(sub));
+  const { unfolded, tinted, marks } = standing({ current, within, rail });
+  // The subpages belong to whichever place is read, so they come and go with it. Those the
+  // reader leaves stay until they have folded away, and those that come open from nothing.
+  const entry = useRef<HTMLLIElement>(null);
+  const { places, left } = usePresence(
+    useMemo(() => subpagesOf(sub), [sub]),
+    keyOfSubpages,
+    entry,
+  );
   const trigger = renderAs("button", render, {
     type: "button",
     ...props,
     "data-slot": "sidebar-menu",
-    // Not a page itself, so not `page`: the current one is among what it holds.
-    "aria-current": current ? "true" : undefined,
-    "data-current": current ? "" : undefined,
+    // Not a page itself, so not `page`: the current one is among what it holds. On the rail it
+    // says so for a subpage too, which is folded away there and cannot say it itself.
+    "aria-current": tinted ? "true" : undefined,
+    ...marks,
     className: cn(row, className),
     children: (
       <RowContent
@@ -1098,13 +1215,13 @@ export function SidebarMenu({
     ),
   });
   return (
-    <li data-slot="sidebar-entry" className="flex flex-col">
+    <li ref={entry} data-slot="sidebar-entry" className="flex flex-col">
       <Menu
         open={open}
         defaultOpen={defaultOpen}
         modal={modal}
         onOpenChange={(next, details) => {
-          setUnfolded(next);
+          setMenuOpen(next);
           onOpenChange?.(next, details);
         }}
       >
@@ -1125,6 +1242,7 @@ export function SidebarMenu({
           // A standing sidebar takes most of a narrow window: the menu fits neither beside it
           // nor on its other side, and would leave the window. It goes under the entry then.
           collisionAvoidance={drawer ? undefined : MENU_BESIDE}
+          className={drawer && overSub ? "min-w-(--anchor-width)" : undefined}
           // A place was chosen: the drawer has done its work. A press on the sheet itself, on a
           // group's name or on a row that is disabled chooses nothing.
           onClick={(event) => {
@@ -1135,6 +1253,25 @@ export function SidebarMenu({
           {items}
         </MenuContent>
       </Menu>
+      {places.map((place) => {
+        const own = placeProps(place, left);
+        return (
+          <SubpagesLeftContext key={place.key} value={place.leaving}>
+            <SubpageList
+              {...own}
+              // Only its closed place says that it has left: where it gives way, its names have
+              // faded before.
+              onTransitionEnd={onceStill("grid-template-rows", own.onTransitionEnd)}
+              onTransitionCancel={onceStill("grid-template-rows", own.onTransitionCancel)}
+              open={unfolded && !place.leaving}
+              joining={place.joining}
+              className={cn(place.joining && joins, place.leaving && sub ? givesWay : undefined)}
+            >
+              {place.item.sub}
+            </SubpageList>
+          </SubpagesLeftContext>
+        );
+      })}
     </li>
   );
 }

@@ -177,13 +177,42 @@ export function usePresence<Item>(
   return { places, left };
 }
 
+/** Whether a transition of `property` runs on the element itself. */
+const runs = (element: Element, property: string) =>
+  element
+    .getAnimations()
+    .some((running) => "transitionProperty" in running && running.transitionProperty === property);
+
+/**
+ * For a place that has left once one property of it has arrived (its height, while its names
+ * have faded before): whichever of its transitions ends, the place has left if none of `property`
+ * runs. The end of that one alone is not enough to wait for: it may have come before the place
+ * was taken out, with another transition still on its way, and would never come again.
+ */
+export function onceStill(
+  property: string,
+  handler: (event: TransitionEvent<HTMLElement>) => void,
+): (event: TransitionEvent<HTMLElement>) => void {
+  return (event) => {
+    if (!runs(event.currentTarget, property)) handler(event);
+  };
+}
+
 /**
  * What every place carries: its key, whether it is leaving, and the two events that say it has
  * left. What has left the owner's list can no longer be pressed or focused (`inert`).
+ *
+ * A place taken out while it still comes in turns round: its entrance is cancelled, and its way
+ * out runs in the entrance's place. That cancel comes when the place is already leaving and does
+ * not say that it has left. Only the same property is asked, not whether anything runs: a glide
+ * may outlast the fade that says a place has left (`onFaded`).
  */
 export function placeProps(place: Place<unknown>, left: (key: string) => void) {
   const ended = (event: TransitionEvent<HTMLElement>) => {
-    if (place.leaving && event.target === event.currentTarget) left(place.key);
+    if (!place.leaving || event.target !== event.currentTarget) return;
+    // React names the property for `transitionend` only; for a transition that was cancelled just
+    // the browser's own event does.
+    if (!runs(event.currentTarget, event.nativeEvent.propertyName)) left(place.key);
   };
   return {
     "data-key": place.key,
