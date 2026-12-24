@@ -14,7 +14,7 @@ import { type SeriesPaint, seriesPaint } from "./series-color";
  * How much of the accent each part keeps, in percent, by how many parts there are. Three are
  * Justin's (2026-12-24); the others keep to the same way down.
  *
- * Between 75 and 88 neither the light nor the dark text reads at 4.5:1 on some surface, so no step
+ * Between 76 and 88 neither the light nor the dark text reads at 4.5:1 on some surface, so no step
  * lies there, and six parts begin with a wider step than they go on with. Checked on every surface
  * of every ground in `tokens.test.ts`, with how far neighbours stand apart.
  */

@@ -254,13 +254,21 @@ export const Ordered: Story = {
   parameters: {
     visual: {
       viewport: { width: 620, height: 260 },
-      // The last part: what stays when a pale one is pointed at.
-      target: '[data-slot="segmented-bar"] [role="img"] > div > :last-child',
+      // The name of the last part: what stays when the palest one is pointed at.
+      target: '[data-slot="segmented-bar"] li:last-child',
+      motion: [{ name: "pointing", hover: '[data-slot="segmented-bar"] li:last-child' }],
     },
   },
   render: () => (
     <div className="flex w-[34rem] max-w-full flex-col gap-8">
-      <SegmentedBar label="Verträge nach Ende" size="tall" scale="ordered" data={renewals} />
+      <SegmentedBar
+        label="Verträge nach Ende"
+        size="tall"
+        scale="ordered"
+        data={renewals}
+        // So that the strip shows the parts step back, and not the bar being drawn.
+        drawIn={false}
+      />
       <SegmentedBar label="Verträge nach Ende" scale="ordered" data={renewals} />
     </div>
   ),
