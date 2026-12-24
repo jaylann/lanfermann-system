@@ -95,6 +95,7 @@ export function OutlierList({
   colors,
   better,
   masked,
+  maskCount,
   maskScale,
   drawIn = true,
   defaultOpen = false,
@@ -113,6 +114,7 @@ export function OutlierList({
     rateFormat,
     locale,
     masked,
+    maskCount,
     maskScale,
     words: wordsProp,
   });

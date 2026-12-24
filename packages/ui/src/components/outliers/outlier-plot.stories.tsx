@@ -7,6 +7,7 @@ import {
   atLeastAQuarter,
   branchArgs,
   courseArgs,
+  feeArgs,
   kinds,
   landingArgs,
   longNames,
@@ -143,6 +144,15 @@ export const LeastDistance: Story = {
 
 /** Hidden amounts: the rates stay, and so does who differs. */
 export const Masked: Story = { args: { masked: true } };
+
+/**
+ * Only what the parts are worth is private here, as it is money. With `maskCount={false}` how many seats
+ * there were is read as ever.
+ */
+export const MaskedWorth: Story = {
+  name: "Masked worth",
+  args: { ...feeArgs, masked: true, maskCount: false },
+};
 
 /**
  * With `maskScale` nothing is left that the drawing could be measured by: no scale and no rate, which

@@ -7,7 +7,15 @@ import { LocaleProvider } from "@/locale/locale";
 
 import { OutlierList } from "./outlier-list";
 import { OutlierPlot, type OutlierPlotProps } from "./outlier-plot";
-import { branchArgs, courseArgs, courses, kinds, many, single } from "./outlier-story-data";
+import {
+  branchArgs,
+  courseArgs,
+  courses,
+  feeArgs,
+  kinds,
+  many,
+  single,
+} from "./outlier-story-data";
 import type { OutlierPart } from "./outliers";
 
 const { title: label, period: _period, ...shared } = courseArgs;
@@ -30,40 +38,6 @@ const number = (text: string) => Number(text.replace("−", "-").replace(",", ".
 
 const PART = courses.find(({ name }) => name === "Yoga am Morgen")!;
 
-/**
- * How many a part was counted on, as somebody finds it who knows how far chance reaches (99 of 100):
- * the ground is as wide as `2.58 * √(p (1 - p) / n)` at the height the part stands at. All it takes is
- * one distance on the plot that is written anywhere, on its scale or as two rates of one part.
- */
-function countReadFrom(html: string): number | null {
-  const ground = [...html.matchAll(/points="([^"]+)"/g)][0]![1]!
-    .split(" ")
-    .map((point) => point.split(",").map(Number) as [number, number]);
-  const mark = new RegExp(`data-mark="${PART.name}"[^>]*style="left:([\\d.]+)%;top:([\\d.]+)rem`);
-  const [x, y] = mark.exec(html)!.slice(1).map(Number) as [number, number];
-  const nought = Number(/bg-line[^"]*" style="left:([\d.]+)%/.exec(html)![1]);
-
-  const text = plain(html);
-  const tick = [
-    ...html.matchAll(/style="left:([\d.]+)%[^"]*"><span[^>]*><\/span>([+−][\d,]+)/g),
-  ][0];
-  const rates = new RegExp(`${PART.name}[^%]*?([\\d,]+) % statt ([\\d,]+) %`).exec(text);
-  /** So many points of the rate to a hundredth of the plot's width. */
-  const scale = tick
-    ? number(tick[2]!) / (Number(tick[1]) - nought)
-    : rates
-      ? (number(rates[1]!) - number(rates[2]!)) / (x - nought)
-      : null;
-  if (scale === null) return null;
-  const side = ground.slice(0, ground.length / 2);
-  const [edge] = side.reduce((near, one) =>
-    Math.abs(one[1] - y * 16) < Math.abs(near[1] - y * 16) ? one : near,
-  );
-  const wide = (Math.abs(edge / 10 - nought) * Math.abs(scale)) / 100;
-  // Whatever the rate is, half and half is not far off.
-  return (2.58 ** 2 * 0.25) / wide ** 2;
-}
-
 /** The ground's two sides from the top down, in hundredths of the plot's width, and the others' line. */
 function drawnGround(html: string) {
   const points = /points="([^"]+)"/
@@ -76,6 +50,41 @@ function drawnGround(html: string) {
   return { nought, lows: points.slice(0, half), highs: points.slice(half).reverse() };
 }
 
+/** Where a part's mark stands: across in hundredths of the plot's width, down in px. */
+function placeOf(html: string, name: string): [x: number, y: number] {
+  const mark = new RegExp(`data-mark="${name}"[^>]*style="left:([\\d.]+)%;top:([\\d.]+)rem`);
+  const [x, y] = mark.exec(html)!.slice(1).map(Number) as [number, number];
+  return [x, y * 16];
+}
+
+/** Where a side of the ground is at a height. */
+const edgeAt = (side: readonly (readonly [x: number, y: number])[], y: number) =>
+  side.reduce((near, one) => (Math.abs(one[1] - y) < Math.abs(near[1] - y) ? one : near))[0];
+
+/**
+ * How many a part was counted on, as somebody finds it who knows how far chance reaches (99 of 100):
+ * the ground is as wide as `2.58 * √(p (1 - p) / n)` at the height the part stands at. All it takes is
+ * one distance on the plot that is written anywhere, on its scale or as two rates of one part.
+ */
+function countReadFrom(html: string): number | null {
+  const { nought, lows } = drawnGround(html);
+  const [x, y] = placeOf(html, PART.name);
+  const tick = [
+    ...html.matchAll(/style="left:([\d.]+)%[^"]*"><span[^>]*><\/span>([+−][\d,]+)/g),
+  ][0];
+  const rates = new RegExp(`${PART.name}[^%]*?([\\d,]+) % statt ([\\d,]+) %`).exec(plain(html));
+  /** So many points of the rate to a hundredth of the plot's width. */
+  const scale = tick
+    ? number(tick[2]!) / (Number(tick[1]) - nought)
+    : rates
+      ? (number(rates[1]!) - number(rates[2]!)) / (x - nought)
+      : null;
+  if (scale === null) return null;
+  const wide = (Math.abs(edgeAt(lows, y) - nought) * Math.abs(scale)) / 100;
+  // Whatever the rate is, half and half is not far off.
+  return (2.58 ** 2 * 0.25) / wide ** 2;
+}
+
 /**
  * How many cases a part had, and how many of them too many, as somebody finds it with a ruler who
  * knows that a ground of chance can only stop at a rate of nought: from there to the others' line is
@@ -85,13 +94,9 @@ function casesReadFrom(html: string, name: string) {
   const { nought, lows, highs } = drawnGround(html);
   const stop = lows.find(([x, y], at) => at > 0 && x === lows[at - 1]![0] && y > lows[at - 1]![1]);
   if (!stop) return null;
-  const mark = new RegExp(`data-mark="${name}"[^>]*style="left:([\\d.]+)%;top:([\\d.]+)rem`);
-  const [x, y] = mark.exec(html)!.slice(1).map(Number) as [number, number];
-  const [edge] = highs.reduce((near, one) =>
-    Math.abs(one[1] - y * 16) < Math.abs(near[1] - y * 16) ? one : near,
-  );
+  const [x, y] = placeOf(html, name);
   const others = nought - stop[0];
-  const expected = ((2.58 * others) / (edge - nought)) ** 2;
+  const expected = ((2.58 * others) / (edgeAt(highs, y) - nought)) ** 2;
   const more = (expected * (x - nought)) / others;
   return { cases: expected + more, more };
 }
@@ -119,6 +124,52 @@ describe("a masked OutlierPlot", () => {
     const html = plot({ masked: true });
     expect(plain(html)).not.toMatch(/1\.180|206/);
     expect(countReadFrom(html)! / PART.of).toBeCloseTo(1, 1);
+  });
+
+  describe("whose counts may be seen (`maskCount={false}`)", () => {
+    const { title: _title, ...fees } = feeArgs;
+    const open = { ...fees, masked: true, maskCount: false };
+    const provided = (node: ReactNode) => <MaskProvider masked>{node}</MaskProvider>;
+
+    it("writes them at both ends, and what the parts are worth nowhere", () => {
+      for (const html of [plot(open), plot({ ...fees, maskCount: false }, provided)]) {
+        expect(plain(html)).toContain("viele Plätze, bis 1.180");
+        expect(plain(html)).toContain("wenige Plätze, ab 71");
+        expect(plain(html)).toContain("Unterschied in Einnahmen: Ausgeblendet €");
+        for (const { worth } of feeArgs.data)
+          expect(plain(html)).not.toContain(Math.abs(worth!).toLocaleString("de-DE") + " €");
+      }
+      const other = plain(plot(open, (node) => english(node)));
+      expect(other).toMatch(/up to 1,180.*from 71/);
+    });
+
+    it("says nothing else than a figure whose counts are hidden", () => {
+      const [shown, hidden] = [plot(open), plot({ ...open, maskCount: undefined })];
+      expect(plain(hidden)).not.toMatch(/1\.180|ab 71/);
+      // Which glyphs stand somewhere follows from the place, and so the rest is compared as it is said.
+      const ends = /(viele Plätze, bis|wenige Plätze, ab) (Ausgeblendet|[\d.]+)/g;
+      expect(plain(shown).replace(ends, "$1")).toBe(plain(hidden).replace(ends, "$1"));
+    });
+
+    it("changes nothing in a list, which writes none, and nothing that is not masked", () => {
+      expect(list({ ...open, maskCount: false })).toBe(list(open));
+      expect(list(open)).toBe(list({ ...fees }));
+      expect(plot({ ...fees, maskCount: false })).toBe(plot(fees));
+      expect(plot({ ...fees, maskCount: false, masked: false }, provided)).toBe(plot(fees));
+      expect(plot({ ...open, maskCount: true })).toBe(plot({ ...fees, masked: true }));
+    });
+
+    it("hides the rates and the scale all the same with `maskScale`, but a ruler finds them again", () => {
+      const html = plot({ ...open, maskScale: true });
+      expect(new Set(figuresIn(html))).toEqual(new Set(["1.180", "71", "41"]));
+      expect(scaleOf(html).map(({ word }) => word)).toHaveLength(3);
+      // As the doc says: how many it was says how wide the ground is, for a rate about half and half.
+      const { nought, lows } = drawnGround(html);
+      const [x, y] = placeOf(html, PART.name);
+      const reach = 2.58 * Math.sqrt(0.25 / PART.of);
+      const found = ((x - nought) * reach) / (nought - edgeAt(lows, y));
+      expect(found / (PART.rate! - PART.others!)).toBeCloseTo(1, 1);
+    });
   });
 
   it("has nothing left to measure by with `maskScale`, also not a rate", () => {
