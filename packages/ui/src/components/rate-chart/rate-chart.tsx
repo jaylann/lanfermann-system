@@ -89,13 +89,19 @@ export type RateChartWords = RateAnswerWords &
     hint: string;
   };
 
+/**
+ * A moment or a span marked under the stretches (`markers`): what happened, or with `flag: false` a
+ * stretch that is only set off. The same as a `TimeSeriesChartMarker`, so one list serves both.
+ */
+export type RateChartMarker = ChartMarker;
+
 /** A stretch the pointer, a finger or the keys are on (`onActiveChange`), or chose (`onPointClick`). */
 export type RateChartActive = {
   /** Its place among the stretches, oldest first. */
   index: number;
   stretch: RateStretch;
   /** What happened in it: the caller's own objects, in the caller's order. */
-  markers: readonly ChartMarker[];
+  markers: readonly RateChartMarker[];
 };
 
 export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChange"> & {
@@ -184,7 +190,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * in the readout, the table and the keys' announcement by its words. A `TimeSeriesChart` takes
    * the same ones.
    */
-  markers?: readonly ChartMarker[];
+  markers?: readonly RateChartMarker[];
   /**
    * How they stand in the strip under the plot. `chips`: a chip on every stretch something happened
    * in. `names` writes a name beside each (a marker's `short`, else its `label`), with its `value`
@@ -210,7 +216,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * Told which linked marker was followed, for an app that opens it in place
    * (`event.preventDefault()`), as in a `TimeSeriesChart`.
    */
-  onMarkerClick?: (marker: ChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
+  onMarkerClick?: (marker: RateChartMarker, event: MouseEvent<HTMLAnchorElement>) => void;
   /** Data is being fetched again: the chart keeps its picture, quieter, until it arrives. */
   pending?: boolean;
   /**

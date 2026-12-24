@@ -1,8 +1,6 @@
 import { Megaphone01Icon, News01Icon, Rocket01Icon, Tag01Icon } from "@hugeicons/core-free-icons";
 
-import type { ChartMarker } from "@/internal/chart/markers";
-
-import type { RateStretch } from "./rate-reading";
+import type { RateChartMarker, RateStretch } from "./rate-chart";
 
 /** The stories' numbers: a small coffee roastery with an order page. All of it is made up. */
 
@@ -164,7 +162,7 @@ const price = { kind: "Preis", icon: Tag01Icon };
 const start = { kind: "Start", icon: Rocket01Icon };
 const campaign = { kind: "Kampagne", icon: Megaphone01Icon };
 
-export const events: ChartMarker[] = [
+export const events: RateChartMarker[] = [
   {
     at: "2026-01-27",
     label: "Bericht in der Stadtzeitung über die neue Rösterei am Hafen",
@@ -188,7 +186,7 @@ export const events: ChartMarker[] = [
 ];
 
 /** The same, told apart: what the shop did itself counts, what others wrote is there for the record. */
-export const weighed: ChartMarker[] = events.map((event) => ({
+export const weighed: RateChartMarker[] = events.map((event) => ({
   ...event,
   minor: event.kind === "Presse",
 }));
