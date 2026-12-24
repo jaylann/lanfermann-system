@@ -1091,7 +1091,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   never dropped, and where nothing else is there the line says so. From 32rem of its own width on
   the line, the key and the scale are one row, the key before the scale, so the scale does not move
   when the key arrives with the amounts. Where the row is too short the scale's words go first (up
-  to 42rem), then the unit, then the share, then the name is cut, never the amount.
+  to 42rem), then the unit, then the share, then the name is cut, never the amount. Beside a long `text`,
+  where nothing would be left of the name, „Am meisten“ goes.
   - **Every country can be read.** One with a `text` and no value (an amount in a currency nobody has
     a rate for) comes after all amounts in the keys and the table and is read and pressed as they
     are. It has no colour of the scale and is never the one with the most; it is drawn as an amount
@@ -1113,8 +1114,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     is 7px wide on a phone and 13px on a card of 530px. It is the view before anyone touches the
     map, as every `default…` is: with a width the view follows the map's width until the key or the
     arrows change it, and the key says „Vergrößern“ from the start. CSS decides by the container
-    alone, so the server's page is right at any width and nothing zooms on load or when the amounts
-    arrive. (picked overnight 2026-12-24, Justin to confirm; #600)
+    alone, so the server's page is right at any width and nothing zooms on load, nor on the whole
+    world when the amounts arrive. (picked overnight 2026-12-24, Justin to confirm; #600)
   - **Nothing is no secret.** While the amounts are hidden, a country without one still says so
     („Frankreich · 0 Besucher“), as the map draws it so either way; glyphs there would claim an
     amount. Everything else is hidden, also what has no colour: a refund, a text without a value, and

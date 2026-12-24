@@ -184,3 +184,40 @@ export const AmountsArrive: Story = {
     await expect(moved).toHaveBeenCalledWith("transform");
   },
 };
+
+/**
+ * The arrows change the view only where a country is cut by the frame. On the whole world nothing
+ * is, so a map that goes by its width still does when its card gets narrow afterwards.
+ */
+export const ArrowsOnTheWholeWorld: Story = {
+  name: "Arrows on the whole world",
+  render: () => (
+    <div className="w-150" data-box="">
+      <Visitors data={visitorsWithShare} defaultWhole="@lg" />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const box = canvasElement.querySelector<HTMLElement>("[data-box]")!;
+    const toTheUSA = async () => {
+      part(box, "map").focus();
+      await userEvent.keyboard("{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+      await waitFor(() => expect(lineOf(box)).toHaveTextContent(/USA/));
+    };
+    const goTo = async (width: number) => {
+      box.style.width = `${width}px`;
+      await nextFrame();
+      await settled(box);
+    };
+    await toTheUSA();
+    await expect(zoomNow(box)).toBe(1);
+    await goTo(380);
+    await expect(zoomNow(box)).toBeGreaterThan(2);
+    // There the frame cuts the USA: the arrows show the whole world, and it stays.
+    await toTheUSA();
+    await settled(box);
+    await expect(zoomNow(box)).toBe(1);
+    await goTo(600);
+    await goTo(380);
+    await expect(zoomNow(box)).toBe(1);
+  },
+};

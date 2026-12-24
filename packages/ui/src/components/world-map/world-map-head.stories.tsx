@@ -164,3 +164,33 @@ export const LongestName: Story = {
     }
   },
 };
+
+/** Beside a long text of the page's own „Am meisten“ gives way, so the name and the text both show. */
+export const LongText: Story = {
+  name: "Long text in one row",
+  render: () => (
+    <div className="flex flex-col gap-6">
+      {[512, 816].map((width) => (
+        <div key={width} style={{ width }} data-width={width}>
+          <Visitors
+            label={`Besucher nach Land bei ${width} px`}
+            data={[
+              { code: "DE", value: 3000, text: "zwischen 1.000 und 5.000 Besucher" },
+              { code: "AT", value: 40 },
+            ]}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    for (const box of canvasElement.querySelectorAll<HTMLElement>("[data-width]")) {
+      const [, words, amount] = lineOf(box).children;
+      const [first, name] = [...words!.children].map((each) => each.getBoundingClientRect());
+      await expect(first!.width > 0, box.dataset.width).toBe(box.dataset.width === "816");
+      await expect(name!.width).toBeGreaterThan(30);
+      await expect(name!.right).toBeLessThanOrEqual(amount!.getBoundingClientRect().left);
+    }
+  },
+};

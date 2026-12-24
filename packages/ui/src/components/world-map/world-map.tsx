@@ -114,9 +114,10 @@ export type WorldMapProps = Omit<ComponentProps<"figure">, "children"> & {
    * amount: always, or from a width of its own on (`WorldMapWholeFrom`). `"@lg"` shows the world at
    * a glance on a wide card, and a phone, where Germany would be 7px wide, still opens close up.
    * With a width the view follows the map's width until the key or the arrow keys change it; from
-   * then on it stays as the reader left it. It is right in the server's page, nothing zooms on load,
-   * and nothing when the amounts arrive. The key says the way back from the start. Without effect
-   * where the amounts come from far apart, as the map then shows the whole world anyway.
+   * then on it stays as the reader left it. It is right in the server's page, so nothing zooms on
+   * load, nor on the whole world when the amounts arrive. The key says the way back from the start.
+   * Without effect where the amounts come from far apart, as the map then shows the whole world
+   * anyway.
    */
   defaultWhole?: boolean | WorldMapWholeFrom;
   /**
@@ -166,6 +167,8 @@ const nameLink = cn(linkVariants({ variant: "row" }), "pointer-coarse:decoration
 
 /** As many letters as the glyphs of a hidden amount take. */
 const GLYPHS = "000000";
+/** How many letters of a name have to fit after „Am meisten“, or that goes and the name stays. */
+const LEAST_NAME = 3;
 
 /**
  * A part of the line above that shows only where the line has room for it whole, told from how
@@ -178,7 +181,7 @@ function WhereRoom({ letters, children }: { letters: number; children: ReactNode
   return (
     <span
       suppressHydrationWarning
-      className="overflow-hidden whitespace-pre"
+      className="shrink-0 overflow-hidden whitespace-pre"
       style={{ maxWidth: `calc((100cqw - ${width}em) * 999)` }}
     >
       {children}
@@ -354,14 +357,16 @@ export function WorldMap({
     return { at, scale, drawn: countryAt(at, marks, codeOn(top ?? null)) };
   };
 
+  /** Whether the whole world is shown. Where the map goes by its width, only the page knows. */
+  const showsWhole = () => {
+    if (typeof whole === "boolean") return whole;
+    if (map.current === null) return false;
+    return Number(getComputedStyle(map.current).getPropertyValue("--map-whole")) === 1;
+  };
   /** From the frame to the whole world, or back. */
   const turn = () => {
     onKey.current = false;
-    // Where the map goes by its width, only the page knows what it shows.
-    const shown = () =>
-      map.current !== null &&
-      Number(getComputedStyle(map.current).getPropertyValue("--map-whole")) === 1;
-    setChosen(!(typeof whole === "string" ? shown() : whole));
+    setChosen(!showsWhole());
   };
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
@@ -460,8 +465,9 @@ export function WorldMap({
     setPointed(null);
     setKeyed(code);
     // The keys go to every country, so the map shows the whole world once one is cut by its frame.
+    // Where it does already, nothing is chosen, and the view still follows the width.
     const place = PLACES.get(code);
-    if (frame && place && !standsIn(place, frame)) setChosen(true);
+    if (frame && place && !standsIn(place, frame) && !showsWhole()) setChosen(true);
   };
 
   // --- drawing in ---------------------------------------------------------------------------------
@@ -483,7 +489,8 @@ export function WorldMap({
   /**
    * What the line above says, in its parts. Where it is too short for all of them, also without the
    * words of the scale beside it, the unit goes first (the figure's title mostly says it too), then
-   * the second fact, and only then is the name cut, never the amount.
+   * the second fact, and only then is the name cut, never the amount. Beside a long `text`, where
+   * nothing would be left of the name, „Am meisten“ goes as well.
    */
   const line = (code: string) => {
     const first = active === null && ranked.length > 1 ? `${words.most}: ` : "";
@@ -493,8 +500,10 @@ export function WorldMap({
     const hidden = told.hidden(code);
     const counts = hidden ? hidden.word : text === undefined && written.unit(found?.value ?? 0);
     const detail = told.detail(code);
-    const least =
-      `${first}${told.name(code)}${hidden ? GLYPHS : value}`.length + (detail?.length ?? 0);
+    const name = told.name(code);
+    const amount = hidden ? GLYPHS : value;
+    const least = `${first}${name}${amount}`.length + (detail?.length ?? 0);
+    const cut = `${first}${name.slice(0, LEAST_NAME)}${amount}`.length;
     return (
       <>
         <span
@@ -504,7 +513,7 @@ export function WorldMap({
         />
         {/* The name is cut by itself: a box around both would cut a link's room for a finger, too. */}
         <span className="flex min-w-0 text-fg">
-          {first && <span className="shrink-0 whitespace-pre">{first}</span>}
+          {first && <WhereRoom letters={cut}>{first}</WhereRoom>}
           {told.linked(code, nameLink)}
         </span>
         <span className="flex shrink-0 text-fg-muted tabular-nums">
