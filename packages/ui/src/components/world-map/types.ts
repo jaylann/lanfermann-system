@@ -23,7 +23,8 @@ export type WorldMapCountry = {
    * Words in the place of the amount and its unit, for one that is not to be read as a number:
    * „unter 10 Besucher“. The colour still goes by `value`. One without a value has no colour of the
    * scale and is never the one with the most, but is read, listed and pressed as the others are,
-   * after them.
+   * after them. Several of them for one country go into one text („12,50 CHF und 40,00 $“): of a
+   * country given twice only the numbers can be put together.
    */
   text?: string;
   /**
