@@ -398,6 +398,41 @@ export const Keyboard: Story = {
   },
 };
 
+/** On a chart of ranks the places are said as they are, and what a rise makes as the line goes. */
+export const RanksKeyboard: Story = {
+  name: "Ranks, keyboard",
+  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const readout = () => canvasElement.querySelector('[data-slot="chart-readout"]');
+    const said = canvasElement.querySelector('[aria-live="polite"]');
+    await userEvent.tab();
+    await expect(canvas.getByRole("group", { name: /Platz im Kursverzeichnis/ })).toHaveFocus();
+
+    await step("At the end the rise is gone, and the step ends higher up", async () => {
+      await userEvent.keyboard("{ArrowRight}");
+      await waitFor(() => expect(readout()).toHaveTextContent("31. März 2027"));
+      await expect(readout()).toHaveTextContent(/8,2\s*wenn nichts dazukommt/);
+      await expect(readout()).toHaveTextContent(/6,6\s*mit dem nächsten Schritt/);
+      await expect(readout()).not.toHaveTextContent("nach der Erwähnung");
+    });
+
+    await step("Tomorrow what is left of it is said beside the level it stands on", async () => {
+      for (let day = 0; day < 132; day++) await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("19. Nov. 2026"));
+      await expect(readout()).toHaveTextContent(/9,1\s*wenn nichts dazukommt/);
+      await expect(readout()).toHaveTextContent(/\+3,\d Plätze\s*nach der Erwähnung/);
+      await expect(said).toHaveTextContent(/nach der Erwähnung \+3,\d Plätze/);
+    });
+
+    await step("Today it is said beside the place", async () => {
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(readout()).toHaveTextContent("18. Nov. 2026"));
+      await expect(readout()).toHaveTextContent(/5,9\s*Platz im Kursverzeichnis/);
+      await expect(readout()).toHaveTextContent(/\+3,2 Plätze\s*nach der Erwähnung/);
+    });
+  },
+};
+
 /** The pointer reads both ways ahead from where they part, and what will pass before today. */
 export const Pointer: Story = {
   render: () => <Way of={pottery} passing={broadcast} lift={large} />,
