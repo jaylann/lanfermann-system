@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 
+import { itemAcross } from "@/components/selection/use-selection";
 import { PlusGlyph } from "@/internal/glyphs";
 import { toIsoDate } from "@/internal/iso-date";
 import { cn } from "@/lib/cn";
@@ -112,6 +113,30 @@ export function gridKeys(
       ),
     ];
   });
+}
+
+/**
+ * Up and down in a grid of hours stay in the entry's day: the days beside it have hours of their
+ * own. In the hours the nearest card counts, also among cards side by side. The strip of entries
+ * without a time comes before them, whatever the hours are scrolled to: a card scrolled away
+ * lies higher on the screen than the strip.
+ */
+export function gridAcross(
+  byDay: ReadonlyMap<string, readonly CalendarEntry[]>,
+): typeof itemAcross {
+  return (boxes, from, direction) => {
+    const day = [...byDay.values()].find((entries) => entries.some(({ item }) => item.id === from));
+    const strip = new Set(day?.filter((entry) => !timed(entry)).map(({ item }) => item.id));
+    const hours = new Set(day?.filter(timed).map(({ item }) => item.id));
+    const inStrip = boxes.filter((box) => strip.has(box.id));
+    const inHours = boxes.filter((box) => hours.has(box.id));
+    if (strip.has(from)) {
+      const next = itemAcross(inStrip, from, direction);
+      return next ?? (direction === "down" ? (inHours[0]?.id ?? null) : null);
+    }
+    const next = itemAcross(inHours, from, direction);
+    return next ?? (direction === "up" ? (inStrip.at(-1)?.id ?? null) : null);
+  };
 }
 
 /** The time it is on the records' clock: the page's, else the reader's, read every minute. */

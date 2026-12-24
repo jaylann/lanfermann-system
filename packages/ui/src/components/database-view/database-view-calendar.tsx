@@ -43,7 +43,7 @@ import {
   timeOfMinutes,
   valueOf,
 } from "./calendar/calendar-time";
-import { CalendarTimeGrid, gridDays, gridKeys } from "./calendar/calendar-time-grid";
+import { CalendarTimeGrid, gridAcross, gridDays, gridKeys } from "./calendar/calendar-time-grid";
 import { clockTime, fullDay } from "./calendar/calendar-words";
 import { useCalendar, useCalendarEntries } from "./calendar/use-calendar";
 import { useCalendarDrag } from "./calendar/use-calendar-drag";
@@ -341,8 +341,8 @@ function Calendar({
   const selection = useViewSelection({
     keys,
     layout: "grid",
-    // In a month up and down stay in the day's column; among cards in lanes the nearest counts.
-    across: span === "month" ? cardAcross : undefined,
+    // Up and down stay in the day; among an hour's cards in lanes the nearest counts.
+    across: span === "month" ? cardAcross : gridAcross(byDay),
     beside: itemBeside,
   });
 

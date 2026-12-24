@@ -391,6 +391,43 @@ export const WeekCrowded: Story = {
   render: () => <Demo span="week" items={CROWDED} />,
 };
 
+/** Up and down stay in the day, also past entries of another day that start sooner. */
+export const WeekKeyboard: Story = {
+  render: () => (
+    <div style={{ width: 960 }}>
+      <Demo span="week" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const card = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-calendar-entry="${id}"]`);
+    await waitFor(() => expect(card("t12")).not.toBeNull());
+    card("t12")!.focus();
+    for (const [key, to] of [
+      ["ArrowDown", "t13"],
+      ["ArrowDown", "t13"],
+      ["ArrowUp", "t12"],
+      ["ArrowUp", "t12"],
+      ["ArrowRight", "t14"],
+      ["ArrowDown", "t14"],
+    ] as const) {
+      await userEvent.keyboard(`{${key}}`);
+      await expect(document.activeElement).toBe(card(to));
+    }
+    // From the strip into the hours, which are scrolled, and on to the nearest card below: 10:00
+    // stands beside 09:30, so it is a press to the right.
+    card("t20")!.focus();
+    for (const to of ["t15", "t16", "t18", "t19", "t19"]) {
+      await userEvent.keyboard("{ArrowDown}");
+      await expect(document.activeElement).toBe(card(to));
+    }
+    for (const to of ["t18", "t17", "t15", "t20", "t20"]) {
+      await userEvent.keyboard("{ArrowUp}");
+      await expect(document.activeElement).toBe(card(to));
+    }
+  },
+};
+
 /** A day: one column of hours, the cards with room for two lines. */
 export const Day: Story = {
   render: () => <Demo span="day" items={CROWDED} />,
