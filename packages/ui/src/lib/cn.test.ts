@@ -34,6 +34,11 @@ describe("cn", () => {
     expect(cn("duration-200 ease-out", "spring-seat")).toBe("spring-seat");
   });
 
+  it("lets the later inset of a row of figures win, at each width", () => {
+    expect(cn("stat-inset-5", "stat-inset-6")).toBe("stat-inset-6");
+    expect(cn("stat-inset-5 sm:stat-inset-6", "stat-inset-4")).toBe("sm:stat-inset-6 stat-inset-4");
+  });
+
   it("does not mistake the type scale for a colour", () => {
     expect(cn("text-base text-fg", "text-sm")).toBe("text-fg text-sm");
     expect(cn("text-fg", "text-fg-muted")).toBe("text-fg-muted");

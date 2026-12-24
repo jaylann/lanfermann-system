@@ -1,0 +1,243 @@
+/*
+ * The figures of a `StatGroup`: how many stand side by side, and how far in from the edge.
+ *
+ * A row goes by the group's own width, not by the window's. The group is no size container for it,
+ * as it has to keep taking its figures' width beside something else; only a compact one with a
+ * `max` is, and as wide as its place. `auto-fit` alone puts as many into a row as fit and leaves
+ * what is over in the last one, so eight figures stand six and two. Here a row takes no more than
+ * an even division needs. The rows are as many as `auto-fit` would make, so the group never grows
+ * taller for it: eight where six would fit stand four and four, five where four would fit stand
+ * three and two.
+ *
+ * It is all said through the least width of a column, the one thing `auto-fit` goes by. A column a
+ * little wider than 1/(n + 1) of the row lets no more than n stand in it. So the least width is
+ * the largest of
+ *
+ *   - `--stat-least`, how narrow a figure may be,
+ *   - the width that keeps a row to `--stat-most`, the group's `max`,
+ *   - the width that keeps it to `--stat-even` as long as `--stat-next` have no room (or `max`
+ *     does not let them), and a second such pair where two divisions follow each other.
+ *
+ * How many figures there are is read off the page (`:has()`), so it does not matter which
+ * component drew them. From thirteen on a row takes what fits.
+ */
+@layer components {
+  [data-slot="stat-group"] {
+    /* From the edge of a ruled row to its figures, and from its hairlines to them. In a card they
+       stand on the line of the card's title, which `CardBar` and `CardHeader` say themselves. */
+    --stat-inset: --spacing(5);
+    @media (width < 40rem) {
+      --stat-inset: --spacing(4);
+    }
+    [data-slot="card-bar"] ~ & {
+      --stat-inset: --spacing(5);
+    }
+    [data-slot="card-header"] ~ & {
+      --stat-inset: --spacing(6);
+    }
+  }
+
+  [data-slot="stat-group-figures"] {
+    --stat-gap: 0rem;
+    --stat-tile: 10.5rem;
+    --stat-least: min(100%, var(--stat-tile));
+    --stat-most: 99;
+    --stat-even: 99;
+    --stat-next: 0;
+    --stat-even-2: 99;
+    --stat-next-2: 0;
+    /* Where the last of an odd number stands: `grid-column`. */
+    --stat-last: auto;
+
+    gap: var(--stat-gap);
+    [data-variant="cards"] > & {
+      --stat-gap: --spacing(3);
+    }
+    [data-variant="compact"] > & {
+      --stat-gap: --spacing(2);
+      grid-template-columns: repeat(var(--stat-columns, 2), minmax(0, 1fr));
+    }
+  }
+
+  /* Every group but a compact one without a `max`, which keeps to its number of columns. */
+  [data-slot="stat-group"]:not([data-variant="compact"]:not([data-max]))
+    > [data-slot="stat-group-figures"] {
+    /* A label's row and a figure's, over and over: each `Stat` takes both. The first is only ever
+       as high as the highest label in it; what else a figure needs goes to the second. */
+    grid-auto-rows: minmax(min-content, 0) auto;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(
+        max(
+          var(--stat-least),
+          (100% + var(--stat-gap)) / (var(--stat-most) + 1) - var(--stat-gap) + 0.1px,
+          min(
+            (100% + var(--stat-gap)) / (var(--stat-even) + 1) - var(--stat-gap) + 0.1px,
+            max(
+              (var(--stat-next) * (var(--stat-tile) + var(--stat-gap)) - var(--stat-gap) - 100%) *
+                100000,
+              (var(--stat-next) - var(--stat-most) - 0.5) * 100000px
+            )
+          ),
+          min(
+            (100% + var(--stat-gap)) / (var(--stat-even-2) + 1) - var(--stat-gap) + 0.1px,
+            max(
+              (var(--stat-next-2) * (var(--stat-tile) + var(--stat-gap)) - var(--stat-gap) - 100%) *
+                100000,
+              (var(--stat-next-2) - var(--stat-most) - 0.5) * 100000px
+            )
+          )
+        ),
+        1fr
+      )
+    );
+
+    > * {
+      grid-row: span 2;
+    }
+
+    /* A figure that takes two columns makes its own division. */
+    &:not(:has(> [class*="col-span-"])) {
+      &:has(> :nth-child(4):last-child) {
+        --stat-even: 2;
+        --stat-next: 4;
+      }
+      &:has(> :nth-child(5):last-child) {
+        --stat-even: 3;
+        --stat-next: 5;
+      }
+      &:has(> :nth-child(6):last-child) {
+        --stat-even: 3;
+        --stat-next: 6;
+      }
+      &:has(> :nth-child(7):last-child) {
+        --stat-even: 4;
+        --stat-next: 7;
+      }
+      &:has(> :nth-child(8):last-child) {
+        --stat-even: 4;
+        --stat-next: 8;
+      }
+      &:has(> :nth-child(9):last-child) {
+        --stat-even: 5;
+        --stat-next: 9;
+        --stat-even-2: 3;
+        --stat-next-2: 5;
+      }
+      &:has(> :nth-child(10):last-child) {
+        --stat-even: 5;
+        --stat-next: 10;
+      }
+      &:has(> :nth-child(11):last-child) {
+        --stat-even: 6;
+        --stat-next: 11;
+        --stat-even-2: 4;
+        --stat-next-2: 6;
+      }
+      &:has(> :nth-child(12):last-child) {
+        --stat-even: 6;
+        --stat-next: 12;
+        --stat-even-2: 4;
+        --stat-next-2: 6;
+      }
+    }
+
+    /* On a phone two stand side by side, however narrow, and one alone has the row for itself. The
+       number is said outright: in a box that sizes to its content, `auto-fit` asks for the width
+       of one figure, and the two would be squeezed into it. */
+    @media (width < 40rem) {
+      :not([data-variant="compact"]) > & {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        --stat-last: 1 / -1;
+      }
+      :not([data-variant="compact"]) > &:has(> :only-child),
+      :not([data-variant="compact"])[data-max="1"] > & {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* A pane's small tiles: never fewer than two, unless `max` is one. */
+    [data-variant="compact"] > & {
+      --stat-tile: 7.5rem;
+      --stat-least: min((100% - var(--stat-gap)) / 2 - 0.1px, var(--stat-tile));
+    }
+
+    /* Where two stand abreast, the last of an odd number takes the row: no hole beside it. That is
+       on a phone (above), with a `max` of two, and in a compact group narrower than three of its
+       tiles with their gaps. Not where a figure takes two columns already, nor where a page sets the
+       columns by a class of its own (`[&>div]:grid-cols-3`): how many those are is not known here. */
+    @container stat-group (width < 23.5rem) {
+      --stat-last: 1 / -1;
+    }
+    [data-max="2"] > & {
+      --stat-last: 1 / -1;
+    }
+    &:has(> [class*="col-span-"]),
+    [class*="grid-cols-"] > & {
+      --stat-last: auto;
+    }
+  }
+  [data-slot="stat-group"][data-variant="compact"][data-max] {
+    container: stat-group / inline-size;
+  }
+
+  /* A label and a figure keep to one line, the label cut short. In a row and on cards a label wraps
+     instead, and so do words in a figure's place (`isWords`). Only a long compound is hyphenated,
+     as in the tabs on cards (Safari is not asked to: it cannot be told to leave short words
+     whole). A compact group has wrapping of its own on the parts. All of it gives way to a class
+     of the caller's. */
+  [data-slot="stat-label"],
+  [data-slot="stat-label-words"],
+  [data-slot="stat-value"] {
+    white-space: nowrap;
+  }
+  [data-slot="stat-label"]:not(:has(> [data-slot="stat-label-words"])),
+  [data-slot="stat-label-words"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-slot="stat-group"]:not([data-variant="compact"])
+    :is(
+      [data-slot="stat-label"],
+      [data-slot="stat-label-words"],
+      [data-slot="stat-value"][data-words]
+    ) {
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphenate-limit-chars: 15 6 5;
+    @supports (hyphenate-limit-chars: 15) {
+      hyphens: auto;
+    }
+  }
+
+  /* The grid says it and the figure reads it: a figure styled by what `:has()` asks of the grid
+     would have the browser style the page again with every change in it (has-rules.test.ts). */
+  [data-slot="stat-group-figures"] > :last-child:nth-child(odd) {
+    grid-column: var(--stat-last);
+  }
+
+  /* A last row that is not full: the hairline over it runs on to the group's edge, and the grid
+     cuts it off there. */
+  [data-variant="ruled"] > [data-slot="stat-group-figures"] > [data-slot="stat"]:last-child {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 100%;
+      width: 100vw;
+      border-top: 1px solid var(--lf-hairline);
+    }
+  }
+}
+
+/*
+ * `stat-inset-<n>`, on a ruled `StatGroup`: how far its figures stand from its edges, for a card
+ * that is padded by a class. `n` counts as in `p-<n>`, so it is the card's own number, at each
+ * width: `<Card className="p-5 sm:p-6">` holds `<StatGroup className="-mx-5 stat-inset-5 sm:-mx-6
+ * sm:stat-inset-6">`, whose hairlines run to the card's edges and whose figures stand under its
+ * title.
+ */
+@utility stat-inset-* {
+  --stat-inset: --spacing(--value(integer));
+}
