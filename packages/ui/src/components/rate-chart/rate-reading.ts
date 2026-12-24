@@ -194,7 +194,7 @@ export function courseOf(
   data: readonly RateStretch[],
   {
     usual: given,
-    share: said = true,
+    share: isShare = true,
     confidence,
     interval,
     zone,
@@ -246,9 +246,6 @@ export function courseOf(
   });
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null && whole > 0).length > 1;
-  // More of them than there are is no share, whatever is said.
-  const counts = typeof given === "object" ? [...known, given] : known;
-  const isShare = said && !counts.some(({ part, whole }) => part !== null && part > whole!);
   const { usual, on } = namedUsual(given, isShare) ?? {
     usual: compared ? usualOf(known) : null,
     on: Infinity,

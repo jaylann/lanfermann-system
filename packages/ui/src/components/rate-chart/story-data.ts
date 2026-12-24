@@ -128,11 +128,11 @@ export const months: RateStretch[] = [
 
 /** Parcels that came back, week by week, and those of the one week before a new box. */
 export const parcels = course("2026-09-07", 7, [
-  [31, 236],
-  [27, 214],
+  [38, 236],
+  [29, 214],
   [24, 251],
-  [33, 228],
-  [25, 243],
+  [40, 228],
+  [31, 243],
   [14, 209],
   [26, 262],
   [16, 247],

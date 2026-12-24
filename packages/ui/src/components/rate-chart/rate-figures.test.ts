@@ -90,8 +90,8 @@ describe("the figures in the plot", () => {
     const struck = (px: number) =>
       struckBy(up(course.stretches[3]!.share!) + px / height, figures, up, height);
     // Its figure stands 10 to 22px over the mark of 10,6 %.
-    expect([0, 7, 9, 16, 23, 25].map((px) => struck(px).includes(3))).toEqual([
-      ...[false, false, true, true, true, false],
+    expect([-3, 0, 3, 9, 16, 23, 25].map((px) => struck(px).includes(3))).toEqual([
+      ...[false, false, true, true, true, true, false],
     ]);
     // Under it on the other side.
     const low = up(course.stretches[5]!.share!) * height;

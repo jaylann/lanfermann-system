@@ -157,6 +157,14 @@ describe("a usual that was counted itself", () => {
     }
   });
 
+  it("counts whole cases, also of a share that does not multiply back to them", () => {
+    // 4 / 49 * 49 is a hair less than 4 and 7 / 25 * 25 one more than 7, which would skip a case.
+    // All four fall to the smaller one: (49 / 294) ** 4 = 0.0008.
+    expect(verdictOf({ part: 0, whole: 245 }, 4 / 49, 0.95, { on: 49 })).toBe("below");
+    // Seven or eight of eight: 8 * 0.49 ** 7 * 0.51 + 0.49 ** 8 = 0.031, which is over 0.025.
+    expect(verdictOf({ part: 1, whole: 26 }, 7 / 25, 0.95, { on: 25 })).toBe("few");
+  });
+
   it("says nothing where the usual was counted on too few, unless no chance brings it about", () => {
     expect(verdictOf({ part: 240, whole: 3000 }, 2 / 14, 0.95, { on: 14 })).toBe("few");
     // Half of forty, and hardly any of three thousand since.

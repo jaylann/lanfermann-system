@@ -175,17 +175,18 @@ export const OwnVerdict: Story = {
 
 /**
  * Repairs per bicycle are no share: one can come in twice, and there are more of them than bicycles.
- * Chance has more room for such counts, and the usual may lie over 100 %.
+ * Chance has more room for such counts. `format` writes them as what they are, 1,12 for each.
  */
 export const NoShare: Story = {
   name: "No share",
   parameters: { visual: { viewport: { width: 832, height: 470 } } },
   render: () => (
     <Rate
-      title="Reparaturen auf 100 Leihräder, je Monat"
+      title="Reparaturen je Leihrad und Monat"
       data={repairs}
       of="Rädern"
       share={false}
+      format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
       better="less"
       markers={[
         { at: "2026-07-04", label: "Dreißig Räder mit neuen Bremsen", kind: "Umbau" },

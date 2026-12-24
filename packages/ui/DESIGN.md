@@ -1582,13 +1582,14 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     calls it clear, by the same reckoning as the ground's (two shares on the angle scale). A bare
     number is exact, a promise. Left out, the usual is the share of all stretches together, each of
     which is part of it: the ground is then a little too wide (4% with twelve, 41% with two), so it
-    says chance rather than clear, never the other way.
+    rather says chance than clear.
   - **Counts that are no share say so** (`share={false}`, #678): orders per visit, faults per machine,
     where one of the whole can bring several or some come from none. They swing further than a share
     and have no upper end, so their ground is wider and the rate may be over 100%; „too few“ then asks
     only for four expected, not for four that did not. The counts read „129 bei 118 Rädern“ in place
-    of „von“, and the table's column is „Quote“ in place of „Anteil“. A chart whose counts can't be a
-    share, more of them than there are, takes them so by itself.
+    of „von“, and the table's column is „Quote“ in place of „Anteil“. The chart does not guess it from
+    the counts: one order more than visits in a week that has just begun would turn round what it says
+    of all the others.
   - A page with a rule of its own gives its verdict with the stretch (`unusual`, as a part of an
     `OutlierPlot` has it), and the ground gives way to it: what the page writes beside the chart and
     what is drawn are then never of two minds.
@@ -1602,7 +1603,8 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     can't, at any width, and the usual is named there too. The line is nearly in ink, the usual's is
     grey: in one grey they were the same line in the legend. It moves by a transform and at once, as a
     slider may hold it, the scale grows only once it lies past it, and a share it would run through
-    fades, for a number standing on a line reads as that line's; the readout still says it.
+    fades, or one it would part from its dot, for a number standing on a line reads as that line's; the
+    readout still says it.
   - **A stretch is as wide as it is long**, and its share runs on level to where the course begins
     and ends. Nought is a share like any other. On too few to say anything (under four expected
     cases, unless far more came than chance can bring about) it is a hollow ring on the usual line; nobody counted, a gap in the ground and the line;

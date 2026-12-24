@@ -45,7 +45,8 @@ export const asideOf = ([before, after]: Figured["free"], width: number, wide = 
 const [HIGH, CLEAR] = [12, 2];
 
 /**
- * The stretches whose figure a level `at` (0 at the foot of the plot, 1 at its head) would run through.
+ * The stretches whose figure a level `at` (0 at the foot of the plot, 1 at its head) would run through,
+ * or between it and its mark, where the figure would read as the level's.
  */
 export function struckBy(
   at: number,
@@ -55,7 +56,7 @@ export function struckBy(
 ): number[] {
   return figures.flatMap(({ one, side }) => {
     const out = (at - up(one.share!)) * height * (side === "above" ? 1 : -1);
-    return out > OUT - CLEAR && out < OUT + HIGH + CLEAR ? [one.index] : [];
+    return out > 1 && out < OUT + HIGH + CLEAR ? [one.index] : [];
   });
 }
 

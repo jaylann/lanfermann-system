@@ -161,7 +161,7 @@ describe("the table behind a rate", () => {
         <LocaleProvider locale="en">{node}</LocaleProvider>
       )),
     );
-    expect([english[0]![1], english[1]![3]]).toEqual(["Rate", "129 in 118 bicycles"]);
+    expect([english[0]![1], english[1]![3]]).toEqual(["Rate", "129 for 118 bicycles"]);
     expect(rows(draw({ ...wheels, words: { per: "auf", rate: "Je Rad" } }))[0]![1]).toBe("Je Rad");
     expect(rows(draw({ ...wheels, words: { per: "auf" } }))[1]![3]).toBe("129 auf 118 Rädern");
   });

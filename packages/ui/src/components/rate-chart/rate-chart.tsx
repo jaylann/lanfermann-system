@@ -124,9 +124,9 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * `false` where one of them can bring several, or where some come from none of them: orders per
    * visit, calls per customer, faults per machine, whether the rate is over 100 % already or not. Such
    * counts swing further by chance than a share does, so the ground is wider, and more so the higher
-   * the rate; it may be over 100 %, and the words say „bei“ in place of „von“. Where a stretch holds
-   * more than its whole, the chart takes them so by itself, but its ground then changes on that day.
-   * To write 1,24 and not 124 %, give `format`.
+   * the rate; it may be over 100 %, and the words say „bei“ in place of „von“. The chart does not
+   * guess it from the counts, or its ground would change on the first day that holds more than its
+   * whole. To write 1,24 and not 124 %, give `format`.
    */
   share?: boolean;
   /**
@@ -139,8 +139,8 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    *
    * Without it, or where it can be no share, the share all stretches make together. Each of them is part
    * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
-   * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it calls too few clear and never
-   * too many; with only a few stretches, name the usual.
+   * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it rather says chance than clear;
+   * with only a few stretches, name the usual.
    */
   usual?: number | { part: number; whole: number };
   /**
@@ -148,7 +148,8 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * It judges nothing: what is clear is still held against the usual. Its name and its rate stand in
    * the answer over the plot, after the line they are drawn with, and never in the plot, so give the
    * `label` the form of `words.usual`, a word or three after the figure („Ziel“, „laut Vertrag“). The
-   * scale reaches to it. A `TimeSeriesChart` takes the same.
+   * scale reaches to it. Where there is no answer, with one stretch alone or too few in all of them,
+   * there is no level either. A `TimeSeriesChart` takes the same.
    */
   target?: { value: number; label: string };
   /**

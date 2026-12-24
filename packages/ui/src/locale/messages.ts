@@ -1619,7 +1619,7 @@ export const en: Messages = {
       unknown: "not known",
       counting: "still counting",
       alone: "Nothing to compare with yet",
-      per: "in",
+      per: "for",
       period: "Period",
       share: "Share",
       rate: "Rate",

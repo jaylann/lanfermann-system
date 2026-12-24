@@ -104,6 +104,13 @@ export function usualOf(counted: readonly Counted[]): number | null {
 export const sideOf = (share: number, { low, high }: Room) =>
   share > high ? "above" : share < low ? "below" : "within";
 
+/** The cases a share of `whole` was: 4 of 49 are 4 again, and not a hair less, which counts as 3. */
+function countOf(share: number, whole: number): number {
+  const count = share * whole;
+  const near = Math.round(count);
+  return Math.abs(count - near) < 1e-6 ? near : count;
+}
+
 /** Whether a stretch differs from the usual by more than chance allows (`roomOf`). */
 export function verdictOf(
   { part, whole }: Counted,
@@ -116,7 +123,7 @@ export function verdictOf(
   const side = sideOf(part / whole, roomOf(usual, whole, confidence, { on, share }));
   // What to expect if the two were alike: of an exact usual its share, else that of both together.
   const exact = on === Infinity;
-  const alike = exact ? usual : (part + usual * on) / (whole + on);
+  const alike = exact ? usual : (part + countOf(usual, on)) / (whole + on);
   // Of a share there are two kinds, those that did and those that did not, and the rarer one counts.
   const rare = !share || alike < 0.5;
   const rarer = rare ? alike : 1 - alike;
@@ -127,7 +134,7 @@ export function verdictOf(
   // Fifty where one was expected are no few: what chance cannot bring about is said all the same.
   const casesOf = (did: number, all: number) => (rare ? did : all - did);
   const mine = casesOf(part, whole);
-  const theirs = exact ? 0 : casesOf(usual * on, on);
+  const theirs = exact ? 0 : casesOf(countOf(usual, on), on);
   const own = whole <= on;
   const seen = own ? mine : theirs;
   const far = side === (rare === own ? "above" : "below");

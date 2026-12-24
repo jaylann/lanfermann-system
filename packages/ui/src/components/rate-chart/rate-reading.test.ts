@@ -93,15 +93,17 @@ describe("a course read from its counts", () => {
     // The usual may be over it, too, by itself or counted.
     expect(read(repairs, { share: false, usual: 1.5 }).usual).toBe(1.5);
     expect(read(shop, { usual: 1.5 }).usual).toBe(read(shop).usual);
-    expect(read(shop, { usual: { part: 9, whole: 8 } })).toMatchObject({ usual: 1.125 });
+    const counted = { usual: { part: 9, whole: 8 } };
+    expect(read(repairs, { share: false, ...counted }).usual).toBe(1.125);
+    expect(read(shop, counted).usual).toBe(read(shop).usual);
   });
 
-  it("sees by itself that counts are no share once one has more than its whole", () => {
-    expect(read(repairs).share).toBe(false);
-    expect(read(repairs)).toMatchObject({ usual: read(repairs, { share: false }).usual });
-    expect(read(repairs).stretches.some(({ verdict }) => verdict === "few")).toBe(false);
-    expect(read(shop).share).toBe(true);
-    expect(read(holes).share).toBe(true);
+  it("leaves the others as they are where one stretch has more than its whole", () => {
+    // One order more than visits in a last week that has just begun turns nothing round.
+    const verdicts = read(shop).stretches.map(({ verdict }) => verdict);
+    const later = read([...shop, { from: "2026-12-21", part: 2, whole: 1 }]);
+    expect(later.share).toBe(true);
+    expect(later.stretches.map(({ verdict }) => verdict)).toEqual([...verdicts, "few"]);
   });
 
   it("takes the caller's verdict, and lets the ground give way to it", () => {
@@ -184,7 +186,7 @@ describe("a level beside the usual", () => {
   });
 
   it("is a rate as the course's own are", () => {
-    const [share, counts] = [read(shop), read(repairs)];
+    const [share, counts] = [read(shop), read(repairs, { share: false })];
     expect([0, 0.3, 1].every((value) => isLevel(value, share))).toBe(true);
     // 9 is meant as percent: it would draw the course flat.
     expect([9, -0.1, Number.NaN, Infinity, undefined].some((one) => isLevel(one, share))).toBe(
