@@ -16,6 +16,7 @@ import { useZone } from "@/internal/use-zone";
 import { cn } from "@/lib/cn";
 import { formatDate, numberFormatter } from "@/lib/format";
 import { useLocale } from "@/locale/locale";
+import { ownWords } from "@/locale/own-words";
 
 import {
   type Figure,
@@ -175,14 +176,13 @@ export function TrackRecord({
   const plot = useRef<HTMLDivElement>(null);
   // It draws itself in once: a row put in another place would otherwise play it again.
   const [drawn, setDrawn] = useState(false);
-  const words = useMemo(
-    (): TrackRecordWords => ({
-      ...messages.trackRecord,
-      ...wordsProp,
-      outcomes: { ...messages.trackRecord.outcomes, ...wordsProp?.outcomes },
-    }),
-    [messages, wordsProp],
-  );
+  const words = useMemo((): TrackRecordWords => {
+    const { outcomes, ...own } = wordsProp ?? {};
+    return {
+      ...ownWords(messages.trackRecord, own),
+      outcomes: ownWords(messages.trackRecord.outcomes, outcomes),
+    };
+  }, [messages, wordsProp]);
   const zone = useZone(timeZone);
   const units = useAmount(unit, format, language);
   const hiddenWord = messages.masked.hidden;
@@ -453,10 +453,18 @@ function Count({ judged, figure }: { judged: JudgedKind; figure: Figure }) {
         counts,
         "flex flex-col items-end @min-[42rem]/track:items-start @min-[42rem]/track:pb-2.5",
       )}
-      data-slot="track-record-sum"
+      data-slot="track-record-count"
     >
       <Share judged={judged} figure={figure} level />
-      <span className="max-w-32 text-end text-xs text-wrap text-fg-muted tabular-nums @min-[42rem]/track:text-start">
+      <span
+        data-slot="track-record-sum"
+        // There is little room under a count: a long word for what is counted is divided, or it would lie
+        // on the plot.
+        className={cn(
+          "max-w-32 text-end text-xs text-wrap text-fg-muted tabular-nums @min-[42rem]/track:max-w-24 @min-[42rem]/track:text-start",
+          "wrap-anywhere [hyphenate-limit-chars:15_6_5] supports-[hyphenate-limit-chars:15]:hyphens-auto",
+        )}
+      >
         {masked ? <MaskedValue unit={masked.amount} /> : said}
       </span>
     </span>

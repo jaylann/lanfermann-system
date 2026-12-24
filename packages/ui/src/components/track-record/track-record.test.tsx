@@ -94,6 +94,11 @@ describe("the sum of a kind", () => {
     expect(html).toContain("Zusammen Ausgeblendet");
     expect(draw({ data: summed, words: { sum: "In Summe" } })).toContain(". In Summe +492");
   });
+
+  it("keeps the page's word where the caller's is undefined", () => {
+    const none = { sum: undefined, usual: undefined, outcomes: { worked: undefined } };
+    expect(draw({ data: summed, words: none })).toBe(draw({ data: summed }));
+  });
 });
 
 describe("what is no kind of its own", () => {

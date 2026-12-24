@@ -3,7 +3,7 @@ import { useState } from "react";
 import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
 import type { TrackRecordActive } from "./reading";
-import { awaited, donations, drives, luck, outliers, resultsIn } from "./story-data";
+import { awaited, donations, drives, luck, outliers, resultsIn, summed } from "./story-data";
 import { TrackRecord } from "./track-record";
 
 // How a `TrackRecord` behaves, as tests: nothing here is meant to be looked at.
@@ -291,6 +291,35 @@ export const LongUnit: Story = {
       await expect(sheet).toHaveTextContent("Anmeldungen zum Newsletter");
       await waitFor(() => expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth));
     }
+  },
+};
+
+/** Under its count a sum keeps to its column, however long the word for what is counted. */
+export const SumKeepsToItsColumn: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-24 pt-16">
+      {["Anmeldungen zum Newsletter", "Erstspendetermine"].flatMap((other) =>
+        ["20rem", "42rem", "48rem"].map((width) => (
+          <TrackRecord
+            key={`${other} ${width}`}
+            style={{ width }}
+            {...blood}
+            data={summed}
+            unit={{ one: other, other }}
+            label={`${other}, ${width}`}
+          />
+        )),
+      )}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const figure of canvas.getAllByRole("figure"))
+      for (const sum of figure.querySelectorAll<HTMLElement>('[data-slot="track-record-sum"]')) {
+        const [own, column] = [sum, sum.parentElement!].map((one) => one.getBoundingClientRect());
+        await expect(sum.scrollWidth).toBeLessThanOrEqual(sum.clientWidth);
+        await expect(own!.right).toBeLessThanOrEqual(column!.right + 0.5);
+        await expect(own!.left).toBeGreaterThanOrEqual(column!.left - 0.5);
+      }
   },
 };
 
