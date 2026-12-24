@@ -1234,6 +1234,14 @@ export {
   TraceSummary,
   type TraceSummaryProps,
 } from "./components/trace/trace";
+export type { TrackRecordWords } from "./components/track-record/figure";
+export type {
+  TrackRecordChance,
+  TrackRecordKind,
+  TrackRecordTry,
+} from "./components/track-record/judge";
+export type { TrackRecordActive } from "./components/track-record/reading";
+export { TrackRecord, type TrackRecordProps } from "./components/track-record/track-record";
 export {
   Tracker,
   type TrackerItem,

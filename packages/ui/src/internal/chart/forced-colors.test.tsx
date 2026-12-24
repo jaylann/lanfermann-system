@@ -25,6 +25,8 @@ import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Shortfall } from "@/components/shortfall/shortfall";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import type { TrackRecordKind } from "@/components/track-record/judge";
+import { TrackRecord } from "@/components/track-record/track-record";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
 import { WithinLimits } from "@/components/within-limits/within-limits";
@@ -400,6 +402,20 @@ const courses: OutlierPart[] = [
   { name: "Schach", of: 0, rate: null, others: null, chance: null },
 ];
 
+/** A try of each outcome, one far beyond the others among them. */
+const letters: TrackRecordKind[] = [
+  {
+    name: "Brief",
+    tries: [
+      ...[31, 24, -27, 3, 260].map((value) => ({ name: "Mai", value })),
+      { name: "Juni", value: 12, incomplete: true },
+      { name: "Juli", value: 6, chance: null },
+      { name: "August", value: 22, chance: [-30, 30] },
+      { name: "September", value: null },
+    ],
+  },
+];
+
 /** Every chart as a page shows it before the pointer comes. */
 const sources: [name: string, draw: ReactNode][] = [
   ...charts.map(([name, , draw]): [string, ReactNode] => [name, draw]),
@@ -526,6 +542,7 @@ const sources: [name: string, draw: ReactNode][] = [
       data={[{ name: "Stundensatz", from: 80, to: 92 }]}
     />,
   ],
+  ["a TrackRecord", <TrackRecord key="record" label="Briefe" data={letters} chance={[-10, 10]} />],
   ["a Tracker", <Tracker key="tracker" label="Verfügbarkeit" data={days} />],
   ["a Funnel", <Funnel key="funnel" aria-label="Angebote" data={steps} />],
   ["a Funnel in Indigo", <Funnel key="indigo" aria-label="Angebote" data={steps} tone="accent" />],

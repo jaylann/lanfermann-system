@@ -1,0 +1,74 @@
+/*
+ * The tries of a `TrackRecord` (`src/components/track-record/`): which of the places worked out for
+ * a few widths of the figure holds, the ring of a try that is still open, and the second difference
+ * between what worked and its contrary.
+ */
+
+/*
+ * The marks are laid out for three widths of the figure (`TIERS` in `layout.ts`; a test compares the
+ * two), and an element carries its places for all of them in one custom property, each behind a switch
+ * (`perTier` in `figure.ts`): `--x: var(--tier-a, …) var(--tier-b, …) var(--tier-c, …)`. The switches
+ * stand once, on the plot. One that is `initial` lets its place through, an empty one leaves nothing, so
+ * the server draws the final picture.
+ *
+ * `--side` is what a row's name and count take beside its marks, the two gaps between the three
+ * included: nothing while they stand over them, and a longer name where the figure is wide.
+ */
+@utility track-tiers {
+  --tier-a: initial;
+  --tier-b: ;
+  --tier-c: ;
+  --side: 0px;
+  @container track (width >= 19.5rem) {
+    --tier-a: ;
+    --tier-b: initial;
+  }
+  @container track (width >= 42rem) {
+    --side: 20rem;
+  }
+  @container track (width >= 48.5rem) {
+    --tier-b: ;
+    --tier-c: initial;
+  }
+  @container track (width >= 60rem) {
+    --side: 25rem;
+  }
+}
+
+/*
+ * The dashed ring of a try that is still open: eight dashes, a good px strong. Drawn and not a dashed border,
+ * of which Safari leaves out a side at this size and Firefox half of the dashes. It is a layer of its
+ * own, since a mask would cut off the ring around a mark that is read.
+ */
+@utility track-open {
+  &::before {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--lf-text-muted);
+    content: "";
+    mask:
+      radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px)),
+      repeating-conic-gradient(from -15deg, #000 0deg 27deg, transparent 30deg 42deg, #000 45deg);
+    mask-composite: intersect;
+  }
+  @media (forced-colors: active) {
+    &::before {
+      background: CanvasText;
+    }
+  }
+}
+
+/*
+ * What did the contrary is a disc in the bad colour, on the other side of the ground than what
+ * worked. On Indigo every status is white (`status.css`), so there it is an open ring as well: its
+ * middle, `--track-core`, is left out, as forced colours leave it out (`looks` in `figure.ts`). Named on
+ * every ground, so that one inside another has its own.
+ */
+[data-theme] {
+  --track-core: initial;
+}
+[data-theme="indigo"] {
+  --track-core: transparent;
+}
