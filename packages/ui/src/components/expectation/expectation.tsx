@@ -25,10 +25,10 @@ import {
 } from "./look";
 import { CutMark, GroundLayer, LineLayer, MomentMark, NowMark } from "./marks";
 import { apart, momentOf, plotOf } from "./plot";
-import { dayOf, standingOf } from "./reading";
+import { dayOf, type Standing } from "./reading";
 import { datesShown, keyColumns, leftOver, ringShown, shownIn } from "./room";
 import { useDay } from "./use-day";
-import { Along, DAY, DayTable, type End, EndMark, Key, PinWords } from "./words";
+import { Along, DAY, DayTable, eitherWayOf, type End, EndMark, Key, PinWords } from "./words";
 
 export type { ExpectationWords };
 
@@ -69,8 +69,9 @@ const LINE = 20;
  * stands lower than its figure until the last day. **What is expected always points up**, a fall
  * that is hoped for as well: several expectations are then read alike, and the figures carry the sign.
  *
- * `chance` is the caller's to work out, as only the page knows how its figure swings; null while
- * nobody can say, and then there is no verdict. A page that never knows takes a `TimeSeriesChart` with
+ * `chance` is the caller's to work out, as only the page knows how its figure swings: one figure for
+ * the last day, or one for each where the days hang on each other; null while nobody can say, and then
+ * there is no verdict. `judgedFrom` keeps the first days, which swing far, from being judged. A page that never knows takes a `TimeSeriesChart` with
  * a `target`. For the same in a list or a table take an `ExpectationRow`, to sort a list
  * `readExpectation`.
  *
@@ -82,7 +83,9 @@ export function Expectation({
   days: dayCount,
   expected,
   chance,
+  judgedFrom,
   measured: changes,
+  needs,
   label,
   today: todayProp,
   colors,
@@ -98,12 +101,23 @@ export function Expectation({
   ...props
 }: ExpectationProps) {
   const look = useLook({
-    ...{ from, expected, chance, colors, better, format, unit, locale, masked },
+    ...{ from, expected, chance, judgedFrom, needs },
+    ...{ colors, better, format, unit, locale, masked },
     ...{ days: dayCount, measured: changes, words: wordsProp },
   });
-  const { reading, words, day, change, reach, paint, unit: glyphs } = look;
+  const { reading, words, day, change, paint, unit: glyphs } = look;
   const { charts } = useLocale().messages;
-  const { days, isKnown, now, stage, blank, missing, size } = reading;
+  const {
+    days,
+    isKnown,
+    isLeast,
+    judgedFrom: firstJudged,
+    now,
+    stage,
+    blank,
+    missing,
+    size,
+  } = reading;
   const today = useToday(todayProp);
   const nowDay = today === "" ? null : dayOf(from, today);
 
@@ -139,7 +153,10 @@ export function Expectation({
     { key: "expected", value: size, text: words.expected(change(size)) },
     { key: "before", value: 0, text: words.before },
   ];
-  if (isKnown) ends.push({ key: "chance", value: edge, text: words.chance(change(edge)) });
+  if (isKnown || isLeast) {
+    const reaches = isLeast ? words.atLeast(change(edge)) : change(edge);
+    ends.push({ key: "chance", value: edge, text: words.chance(reaches) });
+  }
   if (now && (stage === "done" || plot.leads))
     ends.push({
       key: "change",
@@ -174,7 +191,8 @@ export function Expectation({
   );
   const isRead = stops.length > 0;
   const contentOf = (n: number): ReadoutContent => {
-    const { change: value, edge } = days[n - 1]!;
+    const { change: value, edge, standing } = days[n - 1]!;
+    const wouldTell = edge < size && n >= firstJudged;
     const row = (key: string, text: string, label: string): ReadoutRow => ({
       ...{ key, label, mark: "none", color: "transparent" },
       value: spoken(look, text),
@@ -185,13 +203,9 @@ export function Expectation({
       title: words.by(day(n), n),
       rows: [
         value === null
-          ? row("ahead", change(size, true), edge < size ? words.wouldTell : words.wouldNotTell)
-          : row(
-              "change",
-              change(value, true),
-              isKnown ? stands[standingOf(value, edge)] : words.change,
-            ),
-        ...(isKnown ? [row("chance", words.eitherWay(reach(edge, true)), words.byChance)] : []),
+          ? row("ahead", change(size, true), wouldTell ? words.wouldTell : words.wouldNotTell)
+          : row("change", change(value, true), standing ? stands[standing] : words.change),
+        ...(isKnown || isLeast ? [row("chance", eitherWayOf(look, edge), words.byChance)] : []),
       ],
     };
   };
@@ -414,8 +428,8 @@ export function Expectation({
 
 const dotColor = (
   { paint }: Look,
-  { change, edge }: { change: number | null; edge: number },
+  { change, standing }: { change: number | null; standing: Standing | null },
 ): string => {
   if (change === null) return "var(--lf-text-muted)";
-  return paint(standingOf(change, edge))?.ink ?? "var(--lf-text)";
+  return paint(standing)?.ink ?? "var(--lf-text)";
 };

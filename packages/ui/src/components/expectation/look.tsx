@@ -24,6 +24,12 @@ export type ExpectationWords = Messages["expectation"];
 /** What an expectation is drawn from, and how: the same props large and in a row. */
 export type ExpectationOptions = ExpectationData & {
   /**
+   * Whether the answer says how many days it would take („erst nach 88 Tagen“) where the expected change
+   * is too small for its own. `false` where nobody would wait that long. It is left out by itself
+   * where nobody can say: chance is given for each day, and how it goes on after them is not.
+   */
+  needs?: boolean;
+  /**
    * The two colours of a change beyond chance. `status` (the default): green for good news, red for
    * bad. `accent`: Indigo in place of the green, for a page that keeps to one hue. Words and the side
    * of the grey ground say it as well.
@@ -83,7 +89,10 @@ export type Look = {
   reach: (size: number, exact?: boolean) => string;
   /** The `n`th day: „24. Nov.“, which never breaks. */
   day: (n: number) => string;
-  paint: (standing: Standing) => UsualPaint | null;
+  /** Null for a change within chance, and for one nobody judges. */
+  paint: (standing: Standing | null) => UsualPaint | null;
+  /** Whether it is said how many days it would take. */
+  saysNeeds: boolean;
 };
 
 /** Everything the drawing and its words need besides where they stand. */
@@ -92,7 +101,9 @@ export function useLook({
   days,
   expected,
   chance,
+  judgedFrom,
   measured,
+  needs: saysNeeds = true,
   colors,
   better,
   format,
@@ -106,7 +117,7 @@ export function useLook({
   const tag = locale ?? provided;
   // Kept while a day is read: nothing of it changes then, and all of it is drawn from this.
   return useMemo(() => {
-    const reading = readingOf({ from, days, expected, chance, measured });
+    const reading = readingOf({ from, days, expected, chance, judgedFrom, measured });
     const { up } = reading;
     const suffix = unit === undefined ? "" : `\u00a0${unit}`;
     const formatOf = (value: number, exact: boolean, options?: Intl.NumberFormatOptions) => {
@@ -131,7 +142,7 @@ export function useLook({
     const dates = { locale: tag, withYear: reading.days.length > 360, zone: "UTC" };
     const glyphs = maskUnit(tag, format ?? (unit === undefined ? { style: "percent" } : {}));
     return {
-      ...{ reading, tag },
+      ...{ reading, tag, saysNeeds },
       words: { ...messages.expectation, ...words },
       unit: masked ? { ...glyphs, after: glyphs.after + suffix } : undefined,
       hidden: messages.masked.hidden,
@@ -143,7 +154,7 @@ export function useLook({
         return known(time) ? shortLabel(time, "day", dates).replaceAll(" ", "\u00a0") : "";
       },
       paint: (standing) =>
-        standing === "within"
+        standing === null || standing === "within"
           ? null
           : usualPaint(
               (standing === "with") === (up === 1) ? "more" : "less",
@@ -157,7 +168,9 @@ export function useLook({
     days,
     expected,
     chance,
+    judgedFrom,
     measured,
+    saysNeeds,
     colors,
     better,
     format,
@@ -212,18 +225,20 @@ export function answerOf(look: Look): Answer {
     missing > 0
       ? words.tooFew(change(size), counted, stage === "done")
       : words.tooSmall(change(size), days.length);
+  const stands = { with: words.beyond, against: words.against, within: words.within };
+  const said = now.standing === null ? judgedWords(look) : stands[now.standing];
   if (stage === "running") {
-    const stands = { with: words.beyond, against: words.against, within: words.within };
-    const said = stands[now.standing];
+    const isPlain = now.standing === null || now.standing === "within";
     return {
       lead: words.soFar(change(now.change)),
       tone,
-      rest: now.standing === "within" && tells === null ? `${said}, ${tooSmall}` : said,
+      rest: isPlain && tells === null ? `${said}, ${tooSmall}` : said,
     };
   }
   if (outcome === "came") return { lead: words.came, tone, rest: words[compared ?? "beyond"] };
   if (outcome === "opposite") return { lead: words.opposite, tone };
   if (outcome === "missed") return { lead: words.missed, rest: words.within };
+  if (now.standing === null) return { lead: words.untold, rest: said };
   return { lead: words.untold, rest: tells === null ? tooSmall : words.either };
 }
 
@@ -243,7 +258,7 @@ export function shortAnswerOf(look: Look): Answer {
     const ahead = tells !== null && tells > now.n ? words.tells(change(size), day(tells)) : null;
     const later = tells === null ? words.neverLater : (ahead ?? words.within);
     const stands = { with: words.beyond, against: words.against, within: later };
-    return { lead: words.soFar(measured), tone, rest: stands[now.standing] };
+    return { lead: words.soFar(measured), tone, rest: stands[now.standing ?? "within"] };
   }
   const leads = {
     came: words.came,
@@ -258,22 +273,26 @@ export function shortAnswerOf(look: Look): Answer {
  * What there is to say, large and in a row, where no expectation can come true or fail: nobody counted
  * a day, nobody knows how far chance reaches, or no change is expected. Null for any other.
  */
-function plainAnswerOf({ reading, words, change, paint }: Look): Answer | null {
-  const { blank, days, isKnown, size, now, stage } = reading;
+function plainAnswerOf(look: Look): Answer | null {
+  const { reading, words, change, paint } = look;
+  const { blank, days, isKnown, isLeast, size, now, stage } = reading;
   if (blank) return { lead: words.notCounted(days.length) };
   if (isKnown && size > 0) return null;
   const lead = !now
     ? words.expected(change(size))
     : (stage === "done" ? words.measured : words.soFar)(change(now.change));
-  if (!isKnown) return { lead, rest: words.noChance };
+  // Within what chance does at least it is chance, however much further that goes.
+  if (now?.standing === "within") return { lead, rest: words.within };
+  if (!isKnown) return { lead, rest: isLeast ? words.leastChance : words.noChance };
   if (!now) return { lead };
-  const isWithin = now.standing === "within";
-  return {
-    lead,
-    tone: paint(now.standing)?.text,
-    rest: isWithin ? words.within : words.beyond,
-  };
+  if (now.standing === null) return { lead, rest: judgedWords(look) };
+  return { lead, tone: paint(now.standing)?.text, rest: words.beyond };
 }
 
-const needsWords = ({ words, tag }: Look, needs: number): string | undefined =>
-  Number.isFinite(needs) ? words.needs(formatNumber(needs, { locale: tag })) : undefined;
+const judgedWords = ({ reading, words, day }: Look): string =>
+  words.judgedFrom(day(reading.judgedFrom));
+
+const needsWords = ({ words, tag, saysNeeds }: Look, needs: number): string | undefined =>
+  saysNeeds && Number.isFinite(needs)
+    ? words.needs(formatNumber(needs, { locale: tag }))
+    : undefined;

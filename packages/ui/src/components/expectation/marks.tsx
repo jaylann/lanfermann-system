@@ -22,11 +22,18 @@ const stroke = {
   vectorEffect: "non-scaling-stroke",
 } as const;
 
-export type Paint = (standing: Standing) => UsualPaint | null;
+export type Paint = (standing: Standing | null) => UsualPaint | null;
 
-/** What stands still: the ground of chance, and the line of as before. */
+/**
+ * What stands still: the ground of chance, and the line of as before. A ground that is known only at
+ * the least has no edge: it runs out in steps, the widest and faintest first. Forced colours have one
+ * grey for it, and there it ends where it is known to.
+ */
 export const GroundLayer = ({ plot }: { plot: Plot }) => (
   <svg {...view} aria-hidden className={layer}>
+    {plot.fade.map((step) => (
+      <path key={step} d={step} className="fill-chance opacity-25 forced-colors:hidden" />
+    ))}
     <path d={plot.ground} className={cn("fill-chance", forcedBetween.quiet)} />
     <path
       {...stroke}
@@ -190,7 +197,7 @@ export const NowMark = ({
   isSmall = false,
 }: {
   at: Point;
-  standing: Standing;
+  standing: Standing | null;
   paint: Paint;
   isSmall?: boolean;
 }) => (

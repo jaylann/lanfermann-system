@@ -1609,6 +1609,25 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     own past, which the part does not have. Null where nobody can say yet: then there is no ground, no
     ring and no verdict, only what was expected and what was measured („Zufall nicht bekannt“). A page
     that never knows it takes a `TimeSeriesChart` with a `target`.
+  - **One figure for the last day, or one for each** (#705). The root of the days holds where they are
+    free of each other. Of a figure that wanders, as a place in a ranking does, a day more makes little
+    surer: `chance` is then a list, and the ground goes from evening to evening through it. As that may
+    widen again, the day it could be told is the one since which it is so to the end. How it goes on
+    after its days nobody can say, so „erst nach 88 Tagen“ is left out there by itself; `needs={false}`
+    leaves it out anywhere.
+  - **Nothing is judged before `judgedFrom`**, a whole week for a shop: until that evening a change has
+    no colour, no ring, no dotted lead and no verdict, however far it swings, and the day it could be told
+    is no earlier. The answer says from when on it is judged instead („beurteilt ab 21. Nov.“). The
+    ground stands from the first day on all the same, and today's disc may lie outside of it: it says
+    how far chance reaches, not who judges. Not taken: no ground until then, as it would grow out of
+    nothing on the seventh day; a line at that day, as the pin stands there already (picked overnight
+    2026-12-24, Justin to confirm).
+  - **A ground without an edge** where it is known only how far chance reaches at least
+    (`chance={{ atLeast: 0.06 }}`): full up to there, then running out in five steps to 1.4 times of it,
+    named „Zufall bis mindestens +6 %“. A change within it is chance. Of one outside nobody can say,
+    so it has no colour and no ring, and the answer is „Zufall nicht genau bekannt“. Not taken: an edge
+    drawn as a dotted line, which means an estimate of where today leads. In forced colours it ends
+    where it is known to (picked overnight 2026-12-24, Justin to confirm).
   - **Every figure is a mean of the days until then**, never a sum: „-8,1 Laibe je Abend“. So a day
     that is read is headed „Bis 28. Nov., Tag 20“, and a `unit` says per what.
   - **Days nobody counted** take no room and narrow nothing. They are said once, at the ends as well, and

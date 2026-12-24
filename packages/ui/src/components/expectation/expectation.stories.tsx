@@ -9,11 +9,15 @@ import { cn } from "@/lib/cn";
 import { Expectation, type ExpectationProps } from "./expectation";
 import { ExpectationRow, type ExpectationRowProps } from "./expectation-row";
 import {
+  beyondLeast,
   blank,
   came,
   early,
   fresh,
   gap,
+  hasty,
+  judged,
+  least,
   long,
   missed,
   opposite,
@@ -25,6 +29,7 @@ import {
   turning,
   unknown,
   untold,
+  wandering,
 } from "./story-data";
 
 const meta = {
@@ -41,8 +46,8 @@ const board = (width: number, height: number) => ({
 });
 
 /** What a trial is drawn from, without what the page says of it. */
-const dataOf = ({ from, days, expected, chance, measured }: Trial) => ({
-  ...{ from, days, expected, chance, measured },
+const dataOf = ({ from, days, expected, chance, judgedFrom, measured }: Trial) => ({
+  ...{ from, days, expected, chance, judgedFrom, measured },
 });
 
 /** The evening the last of its days was counted on, which is today in these stories. */
@@ -317,6 +322,91 @@ export const UnitAndBetter: Story = {
   ),
 };
 
+/** Whole and tenths of a place: a figure that is no share. */
+const places = { unit: "Plätze", format: { maximumFractionDigits: 1 } };
+
+/**
+ * A place in a search wanders, each day hanging on the one before: chance is given for each day and
+ * hardly narrows. Beside it what one figure for the last day would make of the same.
+ */
+export const ChancePerDay: Story = {
+  name: "Chance per day",
+  parameters: board(1440, 560),
+  render: () => (
+    <div className="grid w-full gap-5">
+      <div className="grid w-full items-start gap-5 md:grid-cols-2">
+        <Sheet of={wandering} {...places} />
+        <Sheet of={wandering} {...places} chance={4.47} />
+      </div>
+      <List trials={[wandering]} {...places} />
+    </div>
+  ),
+};
+
+/**
+ * Nothing is judged before a whole week (`judgedFrom={7}`): three days that swung far have no colour
+ * and no ring of their own, and the day the change could be told is the seventh. Beside it the same
+ * three days judged at once, and under them ten days later.
+ */
+export const JudgedFrom: Story = {
+  name: "Judged from",
+  parameters: board(1440, 1060),
+  render: () => (
+    <div className="grid w-full gap-5">
+      <div className="grid w-full items-start gap-5 md:grid-cols-2">
+        <Sheet of={hasty} />
+        <Sheet of={hasty} judgedFrom={1} />
+        <Sheet of={judged} />
+        <Sheet of={judged} judgedFrom={1} />
+      </div>
+      <List trials={[hasty, judged]} />
+    </div>
+  ),
+};
+
+/**
+ * Nobody can say how far chance reaches, but how far at least (`chance={{ atLeast: 0.06 }}`): the ground
+ * runs out where that ends. Within it a change is chance; beyond it nobody can say.
+ */
+export const AtLeast: Story = {
+  name: "At least",
+  parameters: board(1440, 640),
+  render: () => (
+    <div className="grid w-full gap-5">
+      <Sheets className="md:grid-cols-2" trials={[least, beyondLeast]} />
+      <List trials={[least, beyondLeast]} />
+    </div>
+  ),
+};
+
+/** Too small for its days, with and without how many it would take (`needs={false}`). */
+export const WithoutNeeds: Story = {
+  name: "Without needs",
+  parameters: board(1440, 540),
+  render: () => (
+    <div className="grid w-full gap-5">
+      <div className="grid w-full items-start gap-5 md:grid-cols-2">
+        <Sheet of={tiny} />
+        <Sheet of={tiny} needs={false} />
+      </div>
+      <List trials={[tiny]} needs={false} />
+    </div>
+  ),
+};
+
+/** What the caller knows of chance, as narrow as a phone. */
+export const KnownOnAPhone: Story = {
+  name: "Known on a phone",
+  parameters: board(390, 3180),
+  render: () => (
+    <div className="grid w-full gap-5">
+      <Sheet of={wandering} {...places} />
+      <Sheets trials={[hasty, judged, least, beyondLeast]} />
+      <List trials={[hasty, judged, least, beyondLeast]} />
+    </div>
+  ),
+};
+
 const onPlot = (canvas: HTMLElement): HTMLElement =>
   canvas.querySelector<HTMLElement>('[data-slot="expectation-plot"]')!;
 
@@ -351,6 +441,49 @@ export const Keyboard: Story = {
     await expect(
       canvasElement.querySelector('[data-slot="expectation-plot"] [data-shown]'),
     ).toBeNull();
+  },
+};
+
+/** The days before the first one that is judged are read without a verdict. */
+export const KeyboardBeforeJudging: Story = {
+  name: "Keyboard before judging",
+  render: () => (
+    <Framed>
+      <Sheet of={hasty} />
+    </Framed>
+  ),
+  play: async ({ canvasElement }) => {
+    const live = canvasElement.querySelector('[aria-live="polite"]')!;
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}{ArrowRight}");
+    await expect(live).toHaveTextContent(
+      "Bis 16. Nov., Tag 2: +29 % bisher, ±18,7 % durch Zufall möglich",
+    );
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+    // Chance alone would let it be told on the fifth day.
+    await expect(live).toHaveTextContent(
+      "Bis 20. Nov., Tag 6: +12 % wären noch nicht erkennbar, ±10,8 % durch Zufall möglich",
+    );
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(live).toHaveTextContent("Bis 21. Nov., Tag 7: +12 % wären erkennbar");
+  },
+};
+
+/** Where only the least of chance is known, each day that was counted says so. */
+export const KeyboardAtLeast: Story = {
+  name: "Keyboard at least",
+  render: () => (
+    <Framed>
+      <Sheet of={beyondLeast} />
+    </Framed>
+  ),
+  play: async ({ canvasElement }) => {
+    const live = canvasElement.querySelector('[aria-live="polite"]')!;
+    await userEvent.tab();
+    await userEvent.keyboard("{End}");
+    await expect(live).toHaveTextContent(
+      "Bis 8. Nov., Tag 28: +12,6 % bisher, mindestens ±5 % durch Zufall möglich",
+    );
   },
 };
 

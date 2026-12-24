@@ -7,10 +7,14 @@ import { LocaleProvider } from "@/locale/locale";
 import { Expectation, type ExpectationProps } from "./expectation";
 import { ExpectationRow, type ExpectationRowProps } from "./expectation-row";
 import {
+  beyondLeast,
   blank,
   came,
   early,
   gap,
+  hasty,
+  judged,
+  least,
   missed,
   opposite,
   planned,
@@ -20,10 +24,11 @@ import {
   turning,
   unknown,
   untold,
+  wandering,
 } from "./story-data";
 
-const dataOf = ({ from, days, expected, chance, measured }: Trial) => ({
-  ...{ from, days, expected, chance, measured },
+const dataOf = ({ from, days, expected, chance, judgedFrom, measured }: Trial) => ({
+  ...{ from, days, expected, chance, judgedFrom, measured },
 });
 
 const large = (of: Trial, props: Partial<ExpectationProps> = {}) =>
@@ -100,6 +105,60 @@ describe("an Expectation", () => {
     expect(large(blank)).not.toMatch(/tabindex|Pfeiltasten/);
     expect(large(running)).toMatch(/tabindex="0"/);
     expect(textOf(large(blank)).match(/14 Tage nicht gezählt/g)).toHaveLength(1);
+  });
+
+  it("draws no ring and no colour before the first day that is judged", () => {
+    const colours = /text-success|--lf-(status-)?success|clip-path="url/;
+    // Judged at once, three days that swung far are good news.
+    expect(answerOf(large({ ...hasty, judgedFrom: undefined }))).toBe(
+      "+24 % bisher mehr als Zufall",
+    );
+    expect(large({ ...hasty, judgedFrom: undefined })).toMatch(colours);
+    expect(answerOf(large(hasty))).toBe("+24 % bisher beurteilt ab 21. Nov.");
+    expect(large(hasty)).not.toMatch(colours);
+    expect(textOf(large(hasty))).not.toMatch(/seit|bleibt es so/);
+    expect(answerOf(row(hasty))).toBe("+24 % bisher +12 % wären ab 21. Nov. erkennbar");
+    expect(row(hasty)).not.toMatch(colours);
+    // From then on as ever, and clear since that day at the earliest.
+    expect(answerOf(large(judged))).toBe("+16 % bisher mehr als Zufall");
+    expect(textOf(large(judged))).toContain("seit 11. Nov. erkennbar");
+    const over = {
+      ...hasty,
+      measured: Array.from({ length: 28 }, (_, day) => (day < 5 ? 0.3 : null)),
+    };
+    expect(answerOf(large(over))).toContain("Nicht zu erkennen beurteilt ab 21. Nov.");
+  });
+
+  it("leaves out how many days it would take where it is told to", () => {
+    expect(answerOf(large(tiny, { needs: false }))).toBe("In 14 Tagen nicht zu erkennen");
+    expect(answerOf(row(tiny))).toBe("Nicht zu erkennen erst nach 88 Tagen");
+    expect(answerOf(row(tiny, { needs: false }))).toBe("Nicht zu erkennen");
+  });
+
+  it("takes how far chance reaches for each day", () => {
+    const html = large(wandering, { unit: "Plätze" });
+    expect(textOf(html)).toContain("26. Okt. +3 Plätze ±7,4 Plätze");
+    expect(textOf(html)).toContain("Zufall bis -4,5 Plätze");
+    // One figure for the last day makes it three times as wide on the first.
+    expect(textOf(large(wandering, { unit: "Plätze", chance: 4.47 }))).toContain("±23,7 Plätze");
+    // Too small, and nobody can say for how long.
+    const small = { ...wandering, expected: -1, measured: [] };
+    expect(answerOf(large(small, { unit: "Plätze" }))).toBe("In 28 Tagen nicht zu erkennen");
+  });
+
+  it("draws the ground of the least that chance does, without a verdict beyond it", () => {
+    const grounds = (html: string) => html.match(/fill-chance/g)?.length ?? 0;
+    expect(grounds(large(least))).toBe(6);
+    expect(grounds(large(running))).toBe(1);
+    expect(answerOf(large(least))).toBe("+7 % bisher im Rahmen des Zufalls");
+    expect(textOf(large(least))).toContain("Zufall bis mindestens +6 %");
+    expect(textOf(large(least))).toContain("17. Nov. +7 % mindestens ±10,6 %");
+    for (const draw of [large, row]) {
+      expect(answerOf(draw(beyondLeast))).toBe("+13 % gemessen Zufall nicht genau bekannt");
+      expect(draw(beyondLeast)).not.toContain("text-success");
+      expect(textOf(draw(beyondLeast))).not.toContain("erkennbar");
+    }
+    expect(textOf(large(least, { masked: true }))).toContain("mindestens ±Ausgeblendet");
   });
 
   it("counts every day nobody counted, also before the first one and after the last", () => {

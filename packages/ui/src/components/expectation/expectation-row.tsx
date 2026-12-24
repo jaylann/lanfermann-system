@@ -30,7 +30,9 @@ export function ExpectationRow({
   days,
   expected,
   chance,
+  judgedFrom,
   measured,
+  needs,
   colors,
   better,
   format,
@@ -42,7 +44,7 @@ export function ExpectationRow({
   ...props
 }: ExpectationRowProps) {
   const look = useLook({
-    ...{ from, days, expected, chance, measured },
+    ...{ from, days, expected, chance, judgedFrom, measured, needs },
     ...{ colors, better, format, unit, locale, masked, words },
   });
   const { reading, paint } = look;

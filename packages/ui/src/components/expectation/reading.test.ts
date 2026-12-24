@@ -103,6 +103,109 @@ describe("readingOf", () => {
   });
 });
 
+describe("chance that is given for each day", () => {
+  const daily = { ...base, days: 6, chance: [0.3, 0.25, 0.2, 0.15, 0.11, 0.1] };
+  const edgesOf = (data: Parameters<typeof readingOf>[0]) =>
+    readingOf(data).days.map(({ edge }) => edge);
+
+  it("reaches as far as it is said to on each evening, and not by the root of the days", () => {
+    expect(edgesOf(daily)).toEqual(daily.chance);
+    expect(readingOf(daily)).toMatchObject({ isKnown: true, byRoot: false, tells: 5, needs: 5 });
+    // The one figure for the last day would have it more than twice as wide on the first.
+    expect(edgesOf({ ...daily, chance: 0.1 })[0]).toBeCloseTo(0.245, 3);
+    // A day nobody counted takes nothing from what is said of the others.
+    expect(edgesOf({ ...daily, measured: [0.1, null, 0.1] })).toEqual(daily.chance);
+  });
+
+  it("is told from the day on since which it is so to the end", () => {
+    const widening = [0.3, 0.1, 0.2, 0.15, 0.11, 0.1];
+    expect(readingOf({ ...daily, chance: widening }).tells).toBe(5);
+    expect(readingOf({ ...daily, chance: [0.3, 0.1, 0.1, 0.1, 0.1, 0.2] }).tells).toBeNull();
+  });
+
+  it("says no number of days where none of them is enough, as nobody can", () => {
+    const { tells, needs } = readExpectation({ ...daily, expected: 0.05 });
+    expect(tells).toBeNull();
+    expect(needs).toBe(Infinity);
+  });
+
+  it("takes for a day that is left out the range of the one before", () => {
+    expect(edgesOf({ ...daily, chance: [null, 0.3, null, 0.2] })).toEqual([
+      ...[0.3, 0.3, 0.3, 0.2, 0.2, 0.2],
+    ]);
+    for (const chance of [[], [null, NaN]])
+      expect(readingOf({ ...daily, chance })).toMatchObject({ isKnown: false, needs: Infinity });
+  });
+
+  it("holds each day against its own", () => {
+    const measured = [0.28, 0.24, 0.21, 0.16];
+    const { now, since } = readingOf({ ...daily, measured });
+    expect(now!.standing).toBe("with");
+    expect(since).toBe(3);
+  });
+});
+
+describe("the first day that is judged", () => {
+  const week = { ...base, chance: 0.05, judgedFrom: 7 };
+  const swing = [0.34, 0.29, 0.24];
+
+  it("gives no verdict before it, however far the first days swing", () => {
+    expect(readExpectation({ ...week, judgedFrom: undefined, measured: swing })).toMatchObject({
+      ...{ standing: "with", since: "2026-11-09", tells: "2026-11-13" },
+    });
+    expect(readExpectation({ ...week, measured: swing })).toMatchObject({
+      ...{ standing: null, since: null, tells: "2026-11-15" },
+    });
+  });
+
+  it("counts since when it is clear from there on", () => {
+    const measured = Array.from({ length: 9 }, () => 0.3);
+    expect(readingOf({ ...week, measured })).toMatchObject({ since: 7, now: { standing: "with" } });
+  });
+
+  it("changes nothing where chance takes longer", () => {
+    expect(readingOf({ ...base, judgedFrom: 7 }).tells).toBe(readingOf(base).tells);
+  });
+
+  it("always judges the last day", () => {
+    const measured = Array.from({ length: 28 }, () => 0.3);
+    expect(readingOf({ ...week, judgedFrom: 90, measured })).toMatchObject({
+      ...{ judgedFrom: 28, tells: 28, since: 28, outcome: "came" },
+    });
+    for (const odd of [0, -3, NaN])
+      expect(readingOf({ ...week, judgedFrom: odd }).judgedFrom).toBe(1);
+  });
+
+  it("cannot tell where nobody counted a day from there on", () => {
+    const measured = Array.from({ length: 28 }, (_, day) => (day < 5 ? 0.3 : null));
+    expect(readExpectation({ ...week, measured })).toMatchObject({
+      ...{ stage: "done", standing: null, tells: null, outcome: "untold" },
+    });
+  });
+});
+
+describe("chance of which only the least is known", () => {
+  const atLeast = { ...base, chance: { atLeast: 0.06 } };
+
+  it("calls a change within it chance, and one outside nothing", () => {
+    expect(readExpectation({ ...atLeast, measured: [0.2] })).toMatchObject({ standing: "within" });
+    expect(readExpectation({ ...atLeast, measured: [0.5] })).toEqual({
+      ...{ stage: "running", day: 1, change: 0.5, needs: Infinity },
+      ...{ standing: null, tells: null, since: null, outcome: null },
+    });
+  });
+
+  it("has a range on each day as any other, given for one or for all", () => {
+    const { days, isKnown, isLeast } = readingOf(atLeast);
+    expect({ isKnown, isLeast }).toEqual({ isKnown: false, isLeast: true });
+    expect(days[27]!.edge).toBeCloseTo(0.06, 12);
+    expect(days[6]!.edge).toBeCloseTo(0.12, 12);
+    const daily = readingOf({ ...base, days: 3, chance: { atLeast: [0.2, null, 0.1] } });
+    expect(daily.days.map(({ edge }) => edge)).toEqual([0.2, 0.2, 0.1]);
+    expect(readingOf({ ...base, chance: { atLeast: [] } }).isLeast).toBe(false);
+  });
+});
+
 describe("where something is not known", () => {
   it("is over, but untold, where nobody counted a day of it", () => {
     const { blank, now, days, countedBy } = readingOf(trials.blank);

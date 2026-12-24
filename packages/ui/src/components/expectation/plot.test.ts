@@ -23,7 +23,7 @@ describe.each(all)("the plot of „%s“", (_, trial) => {
   const [line, area] = [lineOf(reading, plot), toldArea(reading, plot)];
 
   it("keeps everything it draws in its box", () => {
-    for (const { x, y } of [plot.ground, line, area].flatMap(pointsOf)) {
+    for (const { x, y } of [plot.ground, ...plot.fade, line, area].flatMap(pointsOf)) {
       expect(x).toBeGreaterThanOrEqual(-1e-6);
       expect(x).toBeLessThanOrEqual(1 + 1e-6);
       expect(y).toBeGreaterThanOrEqual(-1e-6);
@@ -37,7 +37,7 @@ describe.each(all)("the plot of „%s“", (_, trial) => {
     expect(plot.x(days.length)).toBe(1);
     expect(plot.at(days.length, size)).toEqual({ x: 1, y: plot.y(size) });
     // Where chance is not known there is no edge to draw.
-    if (!reading.isKnown) return expect(plot.edge(1)).toBe(0);
+    if (!reading.isKnown && !reading.isLeast) return expect(plot.edge(1)).toBe(0);
     expect(plot.edge(1)).toBeCloseTo(days.at(-1)!.edge, 12);
     // What a day's change is held against and the edge that is drawn are the same place.
     for (const { n, edge, missing } of days)
@@ -104,6 +104,41 @@ describe("plotOf", () => {
       expect(plot.ground).not.toMatch(/NaN|Infinity/);
       expect(lineOf(reading, plot)).not.toMatch(/NaN|Infinity/);
     }
+  });
+});
+
+describe("the ground", () => {
+  const widthAt = (path: string, share: number) => {
+    const at = pointsOf(path).filter(({ x }) => Math.abs(x - share) < 1e-3);
+    return Math.max(...at.map(({ y }) => y)) - Math.min(...at.map(({ y }) => y));
+  };
+
+  it("goes from evening to evening where chance is given for each day", () => {
+    const chance = [0.2, 0.2, 0.2, 0.1];
+    const reading = readingOf({ ...trials.running, days: 4, chance, measured: [0.1] });
+    const plot = plotOf(reading, 1, 220);
+    // The third day reaches further than the last one: 0.15 of the total against 0.1.
+    [0.05, 0.1, 0.15, 0.1].forEach((edge, index) =>
+      expect(plot.edge((index + 1) / 4)).toBeCloseTo(edge, 12),
+    );
+    expect(widthAt(plot.ground, 0.75)).toBeGreaterThan(widthAt(plot.ground, 1));
+    expect(plot.y(0.15)).toBeCloseTo(0, 1);
+    expect(plot.fade).toEqual([]);
+  });
+
+  it("runs out where only the least of chance is known, from the widest in", () => {
+    const { ground, fade } = plotOf(readingOf(trials.least), 1.06, 220);
+    const widths = [...fade, ground].map((path) => widthAt(path, 1));
+    expect(widths).toHaveLength(6);
+    expect(widths).toEqual(widths.toSorted((a, b) => b - a));
+    expect(new Set(widths).size).toBe(6);
+  });
+
+  it("leads nowhere before the first day that is judged, nor from the least of chance", () => {
+    expect(plotOf(readingOf(trials.hasty), 1, 220).leads).toBe(false);
+    expect(plotOf(readingOf({ ...trials.hasty, judgedFrom: 1 }), 1, 220).leads).toBe(true);
+    expect(plotOf(readingOf(trials.judged), 1, 220).leads).toBe(true);
+    expect(plotOf(readingOf(trials.least), 1, 220).leads).toBe(false);
   });
 });
 

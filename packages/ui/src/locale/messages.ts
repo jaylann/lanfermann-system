@@ -345,6 +345,11 @@ const german = {
     either: "Zufall oder Erwartung, beides ist möglich",
     /** Behind the figures where nobody can say how far chance reaches (`chance={null}`). */
     noChance: "Zufall nicht bekannt",
+    /** The same where it is known how far at least, and how that is said: „Zufall bis mindestens +6 %“. */
+    leastChance: "Zufall nicht genau bekannt",
+    atLeast: (size: string) => `mindestens ${size}`,
+    /** Behind the change so far, on the days before the first one that is judged (`judgedFrom`). */
+    judgedFrom: (day: string) => `beurteilt ab ${day}`,
     /** The same in a row, where there is room for two or three words. */
     tellsShort: (day: string) => `Erkennbar ab ${day}`,
     neverShort: "Nicht zu erkennen",
@@ -1668,6 +1673,9 @@ export const en: Messages = {
       `the expected ${size} is too little for ${isOver ? "" : "at most "}${days === 1 ? "one counted day" : `${days} counted days`}`,
     either: "chance or the expectation, both are possible",
     noChance: "chance not known",
+    leastChance: "chance not known exactly",
+    atLeast: (size) => `at least ${size}`,
+    judgedFrom: (day) => `judged from ${day}`,
     tellsShort: (day) => `Would show from ${day}`,
     neverShort: "Would not show",
     neverLater: "would not show",
