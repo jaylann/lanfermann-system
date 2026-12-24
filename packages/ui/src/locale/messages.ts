@@ -473,8 +473,11 @@ const german = {
     ofPlaces: (count: number): string => (count === 1 ? "Platz" : "Plätzen"),
     /** Words around what stays missing (`missingAll` and its kin) where that is one place: „1 Platz fehlt“. */
     onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
-    /** The same words where a step brings about its amount: what stays missing is then no least. */
-    roughly: (words: string): string => words.replace("mindestens", "etwa"),
+    /**
+     * Those words, and `enoughFor`, where a step brings about its amount: what stays missing is then no
+     * least, and nothing is exact.
+     */
+    roughly: (words: string): string => words.replace(/mindestens|genau/, "etwa"),
     /**
      * Around what stays missing with every step: under the figure, the same in a narrow column, and
      * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
@@ -1776,7 +1779,7 @@ export const en: Messages = {
     places: (count) => (count === 1 ? "place" : "places"),
     ofPlaces: (count) => (count === 1 ? "place" : "places"),
     onePlace: (words) => words,
-    roughly: (words) => words.replace("or more", "or so").replace("at least", "about"),
+    roughly: (words) => words.replace("or more", "or so").replace(/at least|exactly/, "about"),
     missingAll: {
       under: "or more missing, even with every step",
       brief: "missing with every step",

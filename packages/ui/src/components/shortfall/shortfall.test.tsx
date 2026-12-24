@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -88,6 +91,51 @@ describe("a Shortfall without a browser", () => {
     expect(html.length).toBeLessThan(60_000);
   });
 
+  it("takes no number at a width that the stylesheet does not hand on", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    const handed = [...css.matchAll(/(--[a-z]+): var\((\1-\d)\);/g)].map(([, , own]) => own);
+    const taken = (values: readonly number[], props?: Partial<ShortfallProps>) => {
+      const some = values.map((value, index) => ({ name: `Schritt ${index}`, value }));
+      const html = renderToStaticMarkup(
+        <Shortfall label="Bis zum Ziel" from={4000} to={8000} {...props} steps={some} />,
+      );
+      return [...new Set([...html.matchAll(/(--[a-z]+-\d):/g)].map(([, own]) => own!))];
+    };
+    // A tiny step has 2px, also where another width has the end of the pile in its place, with none.
+    const tiny = [
+      taken([400, 300, 200, 100, 2]),
+      taken([400, 300, 200, 3, 2]),
+      taken([400, 2, 300, 200, 100]),
+      taken([10, 8, 6, 4, 0.1], { from: 90, to: 10, reversed: true }),
+    ];
+    for (const own of tiny) {
+      expect(own).toContain("--least-4");
+      expect(own.filter((name) => !handed.includes(name))).toEqual([]);
+    }
+    const measure = taken([400, 300, 200, 100, 2], {
+      variant: "measure",
+      defaultPicked: ["Schritt 4"],
+    });
+    expect(measure.filter((name) => !handed.includes(name))).toEqual([]);
+  });
+
+  it("sets the chips of every width beside each other", () => {
+    const some = Array.from({ length: 5 }, (_, index) => ({
+      name: `Schritt ${index}`,
+      value: 300,
+    }));
+    const html = renderToStaticMarkup(<Shortfall {...month} steps={some} format={euro} />);
+    TIERS.forEach((width, tier) => {
+      const places = [...atWidth(html, tier).matchAll(/style="([^"]*)translate:var\(--x\)/g)].map(
+        ([, style]) => Number(new RegExp(`--x(?:-${tier})?:([\\d.]+)px`).exec(style!)?.[1]),
+      );
+      const pitch = places[1]!;
+      expect(places.length, `at ${width}px`).toBe(Math.min(5, Math.floor((width + 8) / pitch)));
+      // The first ones stand in the page as they do in the row, the one for the others after them.
+      expect(places, `at ${width}px`).toEqual(places.map((_, index) => index * pitch));
+    });
+  });
+
   it.each(drawings)(
     "says of an estimate about how much it is, $variant $orientation",
     (drawing) => {
@@ -112,6 +160,58 @@ describe("a Shortfall without a browser", () => {
       ).not.toMatch(/etwa|or more|at least/);
     },
   );
+
+  it.each(drawings)("does so beside unknown ones too, $variant $orientation", (drawing) => {
+    const some = [
+      { name: "Gutscheine setzen", value: 400, kind: "about" as const },
+      { name: "Kurs für Kinder", value: null },
+    ];
+    const chart = (
+      <Shortfall label="Bis zum Ziel" from={4000} to={8000} {...drawing} steps={some} />
+    );
+    // The line of a lying part has its words before the figure, a column under it.
+    const lying = drawing.orientation === "horizontal";
+    expect(textOf(chart)).toContain(
+      lying ? "mit den bekannten fehlenetwa 3.600" : "etwa 3.600fehlen ohne die unbekannten",
+    );
+    expect(textOf(<LocaleProvider locale="en">{chart}</LocaleProvider>)).toContain(
+      lying
+        ? "missing with the known ones:about 3,600"
+        : "about 3,600missing without the unknown ones",
+    );
+  });
+
+  it.each(drawings)("never says exactly of an estimate, $variant $orientation", (drawing) => {
+    const said = (kind?: "about") =>
+      textOf(
+        <Shortfall
+          label="Bis zum Ziel"
+          from={4000}
+          to={8000}
+          {...drawing}
+          steps={[
+            { name: "Gutscheine setzen", value: 3000 },
+            { name: "Kurs für Kinder", value: 1000, kind },
+          ]}
+        />,
+      );
+    expect(said()).toMatch(/Kann reichen,? ?genau bis zum Ziel/);
+    expect(said("about")).toMatch(/Kann reichen,? ?etwa bis zum Ziel/);
+    expect(said("about")).not.toContain("genau");
+  });
+
+  it("has no word before a hidden amount", () => {
+    const some = [steps[0]!, { ...steps[1]!, kind: "about" as const }];
+    const heard = (masked: boolean) =>
+      [
+        ...renderToStaticMarkup(
+          <Shortfall {...month} steps={some} format={euro} masked={masked} />,
+        ).matchAll(/<span class="sr-only"><span>([^<]*)<\/span>([^<]*)</g),
+      ].map(([, name, amount]) => (name! + amount!).replaceAll("\u00a0", " "));
+    // The amount after it is the one that is seen, or „Ausgeblendet“.
+    expect(heard(false)).toEqual(["Warteliste anschreiben, bis ", "Gutscheine setzen, etwa "]);
+    expect(heard(true)).toEqual(["Warteliste anschreiben, ", "Gutscheine setzen, "]);
+  });
 
   it.each(drawings)("says what language a step's name is in, $variant $orientation", (drawing) => {
     const [first, ...others] = steps;

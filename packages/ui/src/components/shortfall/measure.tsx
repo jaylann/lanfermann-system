@@ -119,7 +119,7 @@ function OnePiece({
   way: Way;
 }) {
   const { piece } = item;
-  useReadToTheEnd(piece.key);
+  useReadToTheEnd({ key: piece.key });
   const look = tiered(at.map((drawn) => drawn && spanOf(drawn.from, drawn.to, 2)));
   return (
     <span

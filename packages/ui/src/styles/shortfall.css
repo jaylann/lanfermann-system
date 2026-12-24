@@ -27,6 +27,7 @@
   @container (width < 208px) {
     --from: var(--from-0);
     --to: var(--to-0);
+    --least: var(--least-0);
     --cut: var(--cut-0);
     --near: var(--near-0);
     --far: var(--far-0);
@@ -40,6 +41,7 @@
   @container (208px <= width < 264px) {
     --from: var(--from-1);
     --to: var(--to-1);
+    --least: var(--least-1);
     --cut: var(--cut-1);
     --near: var(--near-1);
     --far: var(--far-1);
@@ -53,6 +55,7 @@
   @container (264px <= width < 320px) {
     --from: var(--from-2);
     --to: var(--to-2);
+    --least: var(--least-2);
     --cut: var(--cut-2);
     --near: var(--near-2);
     --far: var(--far-2);
@@ -66,6 +69,7 @@
   @container (320px <= width < 392px) {
     --from: var(--from-3);
     --to: var(--to-3);
+    --least: var(--least-3);
     --cut: var(--cut-3);
     --near: var(--near-3);
     --far: var(--far-3);
@@ -79,6 +83,7 @@
   @container (392px <= width < 472px) {
     --from: var(--from-4);
     --to: var(--to-4);
+    --least: var(--least-4);
     --cut: var(--cut-4);
     --near: var(--near-4);
     --far: var(--far-4);
@@ -92,6 +97,7 @@
   @container (472px <= width < 552px) {
     --from: var(--from-5);
     --to: var(--to-5);
+    --least: var(--least-5);
     --cut: var(--cut-5);
     --near: var(--near-5);
     --far: var(--far-5);
@@ -105,6 +111,7 @@
   @container (552px <= width < 680px) {
     --from: var(--from-6);
     --to: var(--to-6);
+    --least: var(--least-6);
     --cut: var(--cut-6);
     --near: var(--near-6);
     --far: var(--far-6);
@@ -118,6 +125,7 @@
   @container (680px <= width < 860px) {
     --from: var(--from-7);
     --to: var(--to-7);
+    --least: var(--least-7);
     --cut: var(--cut-7);
     --near: var(--near-7);
     --far: var(--far-7);
@@ -131,6 +139,7 @@
   @container (860px <= width < 1080px) {
     --from: var(--from-8);
     --to: var(--to-8);
+    --least: var(--least-8);
     --cut: var(--cut-8);
     --near: var(--near-8);
     --far: var(--far-8);
@@ -144,6 +153,7 @@
   @container (width >= 1080px) {
     --from: var(--from-9);
     --to: var(--to-9);
+    --least: var(--least-9);
     --cut: var(--cut-9);
     --near: var(--near-9);
     --far: var(--far-9);

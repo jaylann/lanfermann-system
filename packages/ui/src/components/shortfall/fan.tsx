@@ -2,7 +2,7 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { Toggle } from "@base-ui/react/toggle";
-import { type ComponentProps, type CSSProperties, useMemo } from "react";
+import { type ComponentProps, type CSSProperties, useMemo, useState } from "react";
 
 import { fixed } from "@/internal/chart/fixed";
 import type { PlotScale } from "@/internal/chart/plot-aside";
@@ -119,8 +119,10 @@ function Chip({ lit, className, ...props }: ComponentProps<"button"> & { lit: bo
 function BranchChip({ view, branch }: { view: View; branch: Branch }) {
   const { kind, steps, picked } = branch;
   const { words } = view;
-  const over = { ...useReadsOver(branch), ...useReadsFocus(branch) };
-  useReadToTheEnd(branch.key);
+  const [by] = useState(() => ({}));
+  const reading = { ...branch, by };
+  const over = { ...useReadsOver(reading), ...useReadsFocus(reading) };
+  useReadToTheEnd(reading);
   const lit = picked.length > 0;
   if (kind === "one") return <StepChip view={view} step={steps[0]!} lit={lit} over={over} />;
   return (
@@ -166,7 +168,7 @@ function StepChip({
   over: ReturnType<typeof useReadsOver> & ReturnType<typeof useReadsFocus>;
 }) {
   const steps = useMemo(() => [step], [step]);
-  const { ref, ...keepsFocus } = useKey(steps);
+  const { ref, onFocus, onBlur } = useKey(steps);
   return (
     <Toggle
       ref={ref}
@@ -174,7 +176,7 @@ function StepChip({
       pressed={lit}
       onPressedChange={() => view.toggle(step.key)}
       render={<Chip lit={lit} />}
-      {...mergeProps<typeof Toggle>(over, keepsFocus)}
+      {...mergeProps<typeof Toggle>(over, { onFocus, onBlur })}
     >
       <span className="sr-only">
         <span lang={step.lang}>{step.name}</span>
@@ -405,7 +407,7 @@ function Band({ view, drawn: { item, at }, way }: BandProps) {
  */
 function PlacedChip({
   view,
-  chip: { at },
+  chip: { item, at },
   width,
   top,
 }: {
@@ -415,8 +417,14 @@ function PlacedChip({
   width: number;
   top: number;
 }) {
-  // Behind „3 weitere“ and „7 weitere“ are others, so these are two keys at one place.
-  const behind = variants(at, ({ branch }) => idOf(branch.steps));
+  const { branch } = item;
+  // Behind „3 weitere“ are others from width to width, and new data shares them out anew. So it is a key
+  // of its own at every width: that one stays, with its list open and the focus on it.
+  const chips =
+    branch.kind === "rest"
+      ? at.flatMap((place, tier) => (place ? [{ branch: place.branch, tier }] : []))
+      : [{ branch, tier: "all" }];
+  useReadToTheEnd(branch);
   const { style, ...tiers } = tiered(at.map((place) => place && { "--x": `${place.x}px` }));
   return (
     <span
@@ -433,13 +441,13 @@ function PlacedChip({
         // It gives way with the chip when that is pressed, or the band would end beside it.
         className="absolute -inset-px rounded-full bg-(--surface-below) transition-[scale] spring-seat motion-safe:group-active/chip:scale-94 motion-safe:group-active/chip:spring-snap forced-colors:hidden"
       />
-      {behind.map(({ key, item: { branch }, at: where }) => (
+      {chips.map(({ branch: own, tier }) => (
         <span
-          key={key}
+          key={tier}
           className="shortfall-tiered contents"
-          {...tiered(where.map((place) => place && {}))}
+          {...tiered(at.map((_, other) => (tier === "all" || tier === other ? {} : undefined)))}
         >
-          <BranchChip view={view} branch={branch} />
+          <BranchChip view={view} branch={own} />
         </span>
       ))}
     </span>

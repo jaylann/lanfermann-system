@@ -33,8 +33,11 @@ export type ShortfallWords = Messages["shortfall"];
 /** What a `Shortfall` can leave out, as something beside it says it already (`omit`). */
 export type ShortfallPart = "goal" | "missing" | "rest" | "end";
 
-/** What is read: a piece or a chip by its key, and the steps it stands for. */
-type Reading = { key: string; steps: readonly Step[] };
+/**
+ * What is read: a piece or a chip by its key, and the steps it stands for. `by` is the element that reads
+ * it, where several stand for the same place, each at a width of its own.
+ */
+type Reading = { key: string; steps: readonly Step[]; by?: object };
 
 const ReadingContext = createContext<Reading | null>(null);
 const OnReadContext = createContext<Dispatch<SetStateAction<Reading | null>>>(() => {});
@@ -63,18 +66,25 @@ export function useReading({ steps }: Pick<View, "steps">): Reading | null {
   return now.length > 0 ? { key: read.key, steps: now } : null;
 }
 
-/** Ends the reading of a piece or chip that goes: the browser then says nothing about leaving it. */
-export function useReadToTheEnd(key: string) {
+/**
+ * Ends the reading of a piece or chip that goes: the browser then says nothing about leaving it. With `by`
+ * only what that element has read, as others stand for the same place at other widths.
+ */
+export function useReadToTheEnd({ key, by }: Pick<Reading, "key" | "by">) {
   const onRead = useContext(OnReadContext);
-  useEffect(() => () => onRead((read) => (read?.key === key ? null : read)), [key, onRead]);
+  useEffect(
+    () => () =>
+      onRead((read) => (read?.key === key && (by === undefined || read.by === by) ? null : read)),
+    [key, by, onRead],
+  );
 }
 
 /** Reads a piece or chip while the mouse is over it; a finger that lands on something picks it. */
-export function useReadsOver({ key, steps }: Reading) {
+export function useReadsOver({ key, steps, by }: Reading) {
   const onRead = useContext(OnReadContext);
   return {
     onPointerEnter: (event: PointerEvent) => {
-      if (event.pointerType === "mouse") onRead({ key, steps });
+      if (event.pointerType === "mouse") onRead({ key, steps, by });
     },
     onPointerLeave: () => onRead(null),
   };
@@ -102,11 +112,11 @@ function ReadsOver({ read, at }: { read: Reading; at: readonly (Look | undefined
 }
 
 /** The same while the keyboard is on it: a finger leaves the focus on what it pressed, and has gone. */
-export function useReadsFocus({ key, steps }: Reading) {
+export function useReadsFocus({ key, steps, by }: Reading) {
   const onRead = useContext(OnReadContext);
   return {
     onFocus: ({ currentTarget }: FocusEvent<HTMLElement>) => {
-      if (currentTarget.matches(":focus-visible")) onRead({ key, steps });
+      if (currentTarget.matches(":focus-visible")) onRead({ key, steps, by });
     },
     onBlur: () => onRead(null),
   };
@@ -271,22 +281,30 @@ export function sayRest(view: Omit<View, "said">): Said {
   });
   if (gap.state === "reached")
     return plain(words.reached, words.reachedBy, `${words.reachedBy}, ${words.goal}`);
-  if (gap.state === "exact")
-    return plain(words.enough, words.enoughFor, `${words.enoughFor} ${words.of}`);
-  if (gap.state === "over") {
-    const text = boundOf(view, steps) + writeFar(view, gap.rest);
-    const figure = (
+  if (gap.state === "exact") {
+    // From an estimate nothing is exact.
+    const to = isAbout(steps) ? words.roughly(words.enoughFor) : words.enoughFor;
+    return plain(words.enough, to, `${to} ${words.of}`);
+  }
+  const amount = (bound = ""): Pick<Said, "figure" | "text"> => ({
+    figure: (
       <>
-        {boundOf(view, steps)}
+        {bound}
         <Amount view={view} value={gap.rest} far />
       </>
-    );
-    return { ...plain(text, words.above, `${words.aboveGoal} ${words.of}`), figure };
-  }
+    ),
+    text: bound + writeFar(view, gap.rest),
+  });
+  if (gap.state === "over")
+    return {
+      ...plain("", words.above, `${words.aboveGoal} ${words.of}`),
+      ...amount(boundOf(view, steps)),
+    };
+  const known = gap.total > 0 && steps.some(({ value }) => value === null);
   const said =
     gap.total <= 0
       ? words.missing
-      : steps.some(({ value }) => value === null)
+      : known
         ? words.missingKnown
         : steps.length === 1
           ? words.missingOne
@@ -302,8 +320,8 @@ export function sayRest(view: Omit<View, "said">): Said {
     before: fit(said.before),
     short: fit(said.short),
     least: fit(said.least),
-    figure: <Amount view={view} value={gap.rest} far />,
-    text: writeFar(view, gap.rest),
+    // Those words name no least, as nobody knows what the others bring: so it stands at the figure.
+    ...amount(known && isAbout(steps) ? `${words.about} ` : ""),
     behind: "",
     goal: undefined,
   };
@@ -413,7 +431,8 @@ export function Figure({
   children: ReactNode;
 }) {
   // A digit keeps room at its left, which would set the figure in from its words.
-  const digits = view.gap.state === "open";
+  const { gap, said } = view;
+  const digits = gap.state === "open" && said.text === writeFar(view, gap.rest);
   return (
     <>
       <div
@@ -423,7 +442,7 @@ export function Figure({
           narrow ? ["text-lg", digits && "-ms-px"] : ["text-xl", digits && "-ms-0.5"],
         )}
       >
-        {view.said.figure}
+        {said.figure}
       </div>
       <div className={cn("text-balance text-fg-muted", narrow ? "text-xs" : "text-sm")}>
         {children}

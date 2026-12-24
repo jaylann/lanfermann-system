@@ -44,7 +44,8 @@ export type ShortfallStep = {
    * What kind of amount that is, which is the word before it:
    * - `most` (the default): no more than that, „bis 148 €“.
    * - `about`: an estimate, that may be passed as well, „etwa 40 €“. A sum with one of these is an
-   *   estimate too, and what stays missing is then „etwa“ so much, no longer „mindestens“.
+   *   estimate too: what stays missing is then „etwa“ so much, no longer „mindestens“, and where they
+   *   just reach the goal it is „etwa“ up to it, no longer „genau“.
    */
   kind?: "most" | "about";
   /** The language of `name`, where it is not the page's: „en“ for the title of an English song. */

@@ -330,6 +330,35 @@ export const Estimates: Story = {
   ),
 };
 
+/** Beside a step nobody can size „etwa“ stands at the figure, and estimates that just reach the goal do so „etwa“. */
+export const EstimatesHardCases: Story = {
+  parameters: { visual: { viewport: { width: 960, height: 520 } } },
+  render: () => (
+    <div className="grid w-max grid-cols-[repeat(2,26rem)] gap-x-10">
+      {[
+        { name: "Mit einem unbekannten", more: { value: null } },
+        { name: "Reicht genau", more: { value: 2820 } },
+      ].map(({ name, more }) => {
+        const steps = [...estimated, { key: "e5", name: "Kurs für Familien", ...more }];
+        return (
+          <div key={name} className="flex flex-col gap-6">
+            <div className="text-xs text-fg-muted">{name}</div>
+            <Shortfall
+              {...studio}
+              steps={steps}
+              label={`${name}, stehend`}
+              orientation="vertical"
+              domain={[4000, 9000]}
+              height={300}
+            />
+            <Shortfall {...studio} steps={steps} label={`${name}, liegend`} />
+          </div>
+        );
+      })}
+    </div>
+  ),
+};
+
 export const EstimatesBesideAChart: Story = {
   parameters: { visual: { viewport: wide } },
   render: () => (
@@ -1001,4 +1030,105 @@ export const FocusTaken: Story = {
     await new Promise((done) => setTimeout(done, 200));
     await expect(canvas.getByRole("button", { name: "Angehen" })).toHaveFocus();
   },
+};
+
+/** New data as a page would fetch it: so many steps, told from outside, as a click would close a list. */
+const fetched = new EventTarget();
+const fetchSteps = (count: number) =>
+  fetched.dispatchEvent(new CustomEvent("steps", { detail: count }));
+
+const nine = stepsOf([420, 380, 340, 300, 260, 220, 180, 140, 100]).map((each, index) =>
+  index === 5 ? { ...each, name: "Open studio on the first Friday", lang: "en" } : each,
+);
+
+function FetchedSteps() {
+  const [count, setCount] = useState(nine.length);
+  useEffect(() => {
+    const take = (event: Event) => setCount((event as CustomEvent<number>).detail);
+    fetched.addEventListener("steps", take);
+    return () => fetched.removeEventListener("steps", take);
+  }, []);
+  return (
+    <div style={{ width: 360 }}>
+      <Shortfall {...studio} steps={nine.slice(0, count)} defaultPicked={[]} />
+    </div>
+  );
+}
+
+/**
+ * As a test: new data leaves an open list open and the focus where it is, however many steps are behind
+ * the key then. Where the key itself goes, the focus goes to the one that has a step of it.
+ */
+export const ListStaysOpen: Story = {
+  render: () => <FetchedSteps />,
+  play: async ({ canvas, canvasElement, userEvent, step }) => {
+    const key = () => inSight(canvasElement, "more")[0] as HTMLElement;
+    const inList = () => document.activeElement?.closest('[role="menu"]');
+    const rows = () => screen.getAllByRole("menuitemcheckbox").length;
+    const more = key();
+
+    await step("Six steps in the list become five, and then three", async () => {
+      more.focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(inList()).toBeTruthy());
+      const list = inList();
+      await expect(rows()).toBe(6);
+      const row = screen.getByRole("menuitemcheckbox", { name: /^Open studio/ });
+      await expect(row.querySelector('[lang="en"]')).toHaveTextContent("Open studio");
+      for (const [count, behind] of [
+        [8, 5],
+        [6, 3],
+      ] as const) {
+        fetchSteps(count);
+        await waitFor(() => expect(rows()).toBe(behind));
+        await expect(key()).toBe(more);
+        await expect(inList()).toBe(list);
+      }
+    });
+
+    await step("Closed, the key has the focus, and keeps it", async () => {
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(more).toHaveFocus());
+      fetchSteps(8);
+      await waitFor(() => expect(more).toHaveTextContent("5 weitere"));
+      await expect(more).toHaveFocus();
+    });
+
+    const fourth = { name: /^Ferienkurs für Kinder/ };
+    await step("With four steps each has a chip, and the focus goes to the fourth", async () => {
+      fetchSteps(4);
+      await waitFor(() => expect(canvas.getByRole("button", fourth)).toHaveFocus());
+    });
+
+    await step("So it does where the list was open", async () => {
+      fetchSteps(9);
+      await waitFor(() => expect(key()).toBeVisible());
+      key().focus();
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(inList()).toBeTruthy());
+      fetchSteps(4);
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await waitFor(() => expect(canvas.getByRole("button", fourth)).toHaveFocus());
+    });
+  },
+};
+
+/** A last step as small as a hair keeps its piece at every width, on a phone and on a wide page. */
+export const TinyLast: Story = {
+  parameters: { visual: { viewport: { width: 1140, height: 420 } } },
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {[342, 1080].map((width) => (
+        <div key={width} style={{ width }}>
+          <Shortfall
+            {...studio}
+            from={4000}
+            to={8000}
+            steps={stepsOf([400, 300, 200, 100, 2])}
+            defaultPicked={["s5"]}
+          />
+        </div>
+      ))}
+    </div>
+  ),
 };

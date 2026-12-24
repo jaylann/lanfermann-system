@@ -30,7 +30,7 @@ export function KeyRing({ children }: { children: ReactNode }) {
 export const isSeen = (element: Element) => element.getClientRects().length > 0;
 
 /** The key that is there now for as many of these steps as one has, and for as few others as can be. */
-function seenKey(keys: Keys, steps: readonly string[]): HTMLElement | undefined {
+export function seenKey(keys: Keys, steps: readonly string[]): HTMLElement | undefined {
   let found: { element: HTMLElement; has: number; of: number } | undefined;
   for (const [element, own] of keys) {
     const has = steps.filter((step) => own.includes(step)).length;
@@ -49,35 +49,39 @@ export function useSeenKey() {
 
 /**
  * Makes a key known by the steps it stands for, and hands its focus on. A pick may open a pane beside
- * the part, whose box then grows narrower, and the key that was pressed goes with its layout: a browser
- * drops the focus to the page then, and says nothing. So the key is watched while it has the focus.
+ * the part, whose box then grows narrower, and the key that was pressed goes with its layout; or new data
+ * has no use for it. A browser drops the focus to the page then, and says nothing. So the key is watched
+ * while it has the focus, also past its end, and what it stood for last is kept for that.
  */
 export function useKey(steps: readonly Step[]) {
   const keys = useContext(KeysContext);
   const ref = useRef<HTMLButtonElement>(null);
   const watch = useRef<ResizeObserver>(undefined);
+  const own = useRef<readonly string[]>([]);
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    keys.set(
-      element,
-      steps.map(({ key }) => key),
-    );
+    own.current = steps.map(({ key }) => key);
+    keys.set(element, own.current);
     return () => void keys.delete(element);
   }, [keys, steps]);
-  useEffect(() => () => watch.current?.disconnect(), []);
 
+  const handOn = useCallback(
+    (element: HTMLElement, focusVisible?: boolean) => {
+      // Not where someone, or the pane that opened, has put it by now.
+      const { activeElement, body } = element.ownerDocument;
+      if (activeElement !== element && activeElement !== body) return;
+      seenKey(keys, own.current)?.focus({ preventScroll: true, focusVisible });
+    },
+    [keys],
+  );
   const onFocus = ({ currentTarget: element }: FocusEvent<HTMLElement>) => {
     const shown = element.matches(":focus-visible");
     watch.current?.disconnect();
     watch.current = new ResizeObserver(() => {
       if (isSeen(element)) return;
       watch.current?.disconnect();
-      // Not where someone, or the pane that opened, has put it by now.
-      const { activeElement, body } = element.ownerDocument;
-      if (activeElement !== element && activeElement !== body) return;
-      const next = seenKey(keys, keys.get(element) ?? []);
-      next?.focus({ preventScroll: true, focusVisible: shown });
+      handOn(element, shown);
     });
     watch.current.observe(element);
   };
@@ -85,5 +89,5 @@ export function useKey(steps: readonly Step[]) {
   const onBlur = ({ currentTarget }: FocusEvent<HTMLElement>) => {
     if (isSeen(currentTarget)) watch.current?.disconnect();
   };
-  return { ref, onFocus, onBlur };
+  return { ref, handOn, onFocus, onBlur };
 }

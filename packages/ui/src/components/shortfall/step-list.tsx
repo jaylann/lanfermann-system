@@ -27,7 +27,7 @@ export function StepList({
   trigger: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
-  const { ref: key, ...keepsFocus } = useKey(steps);
+  const { ref: key, handOn, onFocus, onBlur } = useKey(steps);
   const seenKey = useSeenKey();
   const last = useRef<string>(undefined);
   useEffect(() => {
@@ -39,6 +39,18 @@ export function StepList({
     watch.observe(element);
     return () => watch.disconnect();
   }, [open, key]);
+  // New data may have no use for the key while its list has the focus, which then goes on as the key's.
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = open;
+  }, [open]);
+  useEffect(() => {
+    const element = key.current;
+    return () => {
+      // A frame later the keys that took its steps are there.
+      if (element && isOpen.current) requestAnimationFrame(() => handOn(element));
+    };
+  }, [key, handOn]);
   const next = () => {
     if (!key.current || isSeen(key.current)) return true;
     const all = steps.map((step) => step.key);
@@ -53,7 +65,7 @@ export function StepList({
         setOpen(opens);
       }}
     >
-      <MenuTrigger ref={key} {...keepsFocus} render={trigger} />
+      <MenuTrigger ref={key} onFocus={onFocus} onBlur={onBlur} render={trigger} />
       <MenuContent
         data-slot="shortfall-list"
         finalFocus={next}

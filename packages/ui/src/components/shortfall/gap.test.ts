@@ -342,6 +342,7 @@ describe("the width steps of a lying part", () => {
     expect(names).toEqual([
       "--from",
       "--to",
+      "--least",
       "--cut",
       "--near",
       "--far",
@@ -350,6 +351,15 @@ describe("the width steps of a lying part", () => {
       "--x",
     ]);
     expect(own).toEqual(TIERS.flatMap((_, tier) => names.map((name) => [name, String(tier)])));
+  });
+
+  it("cut a stretch by all of them", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/shortfall.css"), "utf8");
+    for (const way of ["along", "up"]) {
+      const cut = new RegExp(`@utility shortfall-stretch-${way} \\{([^}]*)\\}`).exec(css)?.[1];
+      for (const name of ["--from", "--to", "--least", "--cut"])
+        expect(cut, `${way} ${name}`).toContain(`var(${name}`);
+    }
   });
 
   it("are each drawn once, equal ones together", () => {
