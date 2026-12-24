@@ -17,6 +17,19 @@ describe("breakPieces", () => {
     ]);
   });
 
+  it("breaks a query before each &, so a parameter stays whole", () => {
+    expect(
+      breakPieces("https://muster.example/brot?utm_source=brief&utm_medium=post&seite=2", "url"),
+    ).toEqual([
+      "https://",
+      "muster.example/",
+      "brot?utm_source=brief",
+      "&utm_medium=post",
+      "&seite=2",
+    ]);
+    expect(breakPieces("muster.example/brot&", "url")).toEqual(["muster.example/", "brot&"]);
+  });
+
   it("does not break after a slash that ends the text", () => {
     expect(breakPieces("go.lanfermann.dev/", "url")).toEqual(["go.lanfermann.dev/"]);
   });
