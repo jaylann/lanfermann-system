@@ -13,6 +13,7 @@ import {
   flatWidth,
   gapFor,
   short,
+  sizeOf,
   type StarLines,
   starPlaces,
   type StarsGiven,
@@ -238,14 +239,16 @@ export function StarDrawing({
   stars: { max, given, whole, begun },
   columns,
   rows,
-  size = 14,
-  gap = gapFor(size),
+  size: asked,
+  gap: apart,
   tone = "neutral",
   label,
   "aria-label": ariaLabel = label,
   className,
   ...props
 }: StarDrawingProps) {
+  const size = sizeOf(asked);
+  const gap = apart !== undefined && Number.isFinite(apart) ? apart : gapFor(size);
   const id = useId();
   const [givenId, socketId, glossId] = [`${id}given`, `${id}socket`, `${id}gloss`];
   const star = starOf(size);

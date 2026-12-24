@@ -80,6 +80,15 @@ describe("a star", () => {
     expect(size(<Star size={32} fill={0.5} />)).toEqual([32, 32]);
   });
 
+  it("is the usual size where it is told none that can be drawn", () => {
+    for (const none of [0, -3, Number.NaN, Infinity]) {
+      expect(size(<Star size={none} fill={0.5} />)).toEqual([14, 14]);
+      expect(html(<StarRow value={2.5} size={none} gap={none} />)).not.toMatch(/NaN|Infinity/);
+    }
+    expect(size(<StarRow value={3} gap={0} />)).toEqual([70, 14]);
+    expect(size(<StarRow value={3} gap={Number.NaN} />)).toEqual([78, 14]);
+  });
+
   it("takes its tone, and a colour of the caller's in its place", () => {
     expect(html(<Star tone="accent" />)).toContain("text-accent");
     const own = html(<Star className="text-info" />);

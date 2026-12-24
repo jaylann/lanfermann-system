@@ -76,6 +76,13 @@ export function starPlaces(count: number, { columns, rows }: StarLines) {
   };
 }
 
+/** The edge of a star in px where nobody says: beside words. */
+const DEFAULT_SIZE = 14;
+
+/** The size a star can be drawn at. One that is none (0, less, not a number) is the usual one. */
+export const sizeOf = (size: number = DEFAULT_SIZE) =>
+  size > 0 && Number.isFinite(size) ? size : DEFAULT_SIZE;
+
 /** The gap between two stars that belongs to their size, in px. */
 export const gapFor = (size: number) => Math.max(2, Math.round(size * 0.14));
 
