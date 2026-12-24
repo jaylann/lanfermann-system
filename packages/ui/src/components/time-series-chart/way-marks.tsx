@@ -270,9 +270,12 @@ export function WayGround({ drawn, colors, better }: Tones & { drawn: DrawnWay }
                 {...at("left", `area-${index}`)}
                 d={left.get(`area-${index}`)}
                 className={forcedBetween.text}
-                style={{ fill: usualPaint(direction, better, colors).fill }}
+                // Thinner than what is measured, and as opaque: no ground of chance shows through.
+                style={{
+                  fill: `color-mix(in oklab, ${usualPaint(direction, better, colors).fill} 45%, var(--surface-below))`,
+                }}
               />
-              {/* Estimated, as all of it is from today on. */}
+              {/* Dotted, as all of it is from today on. */}
               <path
                 {...at("left", `line-${index}`)}
                 {...dots}

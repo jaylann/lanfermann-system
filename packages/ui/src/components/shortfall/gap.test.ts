@@ -8,7 +8,9 @@ import {
   branches,
   byTier,
   CHIP,
+  endWith,
   gapOf,
+  isAhead,
   LINE,
   lyingFan,
   pile,
@@ -48,6 +50,27 @@ describe("how steps and gap compare", () => {
     expect(gapOf(0.7, 1, steps(0.1, 0.2)).state).toBe("exact");
     // A real cent is a real cent.
     expect(gapOf(0, 0.31, steps(0.1, 0.2)).state).toBe("open");
+  });
+
+  it("counts places in a ranking towards the smaller number, and none before the first", () => {
+    const gap = gapOf(7.5, 3, steps(1, 0.5), true);
+    expect(gap).toMatchObject({ missing: 4.5, total: 1.5, state: "open", rest: 3 });
+    expect([endWith(gap, 1.5), endWith(gap, 20), endWith(gap, 0)]).toEqual([6, 1, 7.5]);
+    expect(gapOf(2, 3, steps(1), true)).toMatchObject({ state: "reached", missing: 0 });
+    // Ten places more than there are bring it to the first, which is two over the goal.
+    expect(gapOf(7.5, 3, steps(12), true)).toMatchObject({ state: "over", rest: 2 });
+    expect([isAhead(gap), isAhead(gapOf(2, 3, [], true)), isAhead(gapOf(2, 3, []))]).toEqual([
+      ...[true, false, true],
+    ]);
+  });
+
+  it("stands on a scale turned over as it does on the other one", () => {
+    const list = steps(1, 0.5);
+    const up = standingFan(gapOf(7.5, 12, list), list, new Set(), { domain: [0, 14], height: 280 });
+    const over = standingFan(gapOf(7.5, 3, list, true), list, new Set(), {
+      ...{ domain: [15, 1], height: 280 },
+    });
+    expect(over).toEqual({ ...up, placed: up.placed });
   });
 
   it("takes what is written as nought for nought", () => {

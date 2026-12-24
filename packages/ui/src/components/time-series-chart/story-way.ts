@@ -110,7 +110,8 @@ function make({
   const setsOff = of.rest ? days[last]!.ohne! : now;
   for (let after = 1; after <= of.ahead; after++) {
     const at = (knots: Knots | undefined) =>
-      knots && round(through([[0, setsOff], ...knots], after));
+      // An estimate is no reading: it has no steps of its own.
+      knots && Number(through([[0, setsOff], ...knots], after).toFixed(digits && digits + 2));
     const rest = of.rest && through([[0, now - setsOff], ...of.rest], after);
     days.push({
       tag: iso(start + (last + after) * DAY),
@@ -119,7 +120,7 @@ function make({
       tief: at(of.low),
       hoch: at(of.high),
       mitSchritt: at(of.step),
-      ...(rest && { mitRest: round(at(of.middle)! + rest) }),
+      ...(rest && { mitRest: Number((at(of.middle)! + rest).toFixed(digits && digits + 2)) }),
     });
   }
   const before = of.before;

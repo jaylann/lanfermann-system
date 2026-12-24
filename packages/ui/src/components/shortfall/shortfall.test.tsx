@@ -143,6 +143,48 @@ describe("a Shortfall without a browser", () => {
   });
 });
 
+describe("a place in a ranking", () => {
+  const rank = {
+    ...{ label: "Bis zum Ziel", from: 7.5, to: 3, reversed: true },
+    ...{
+      steps: [
+        { name: "Fotos zeigen", value: 1.2 },
+        { name: "Texte kürzen", value: 0.8 },
+      ],
+    },
+    format: { maximumFractionDigits: 1 },
+  } satisfies ShortfallProps;
+
+  it.each(drawings)("counts what is missing in places, $variant $orientation", (drawing) => {
+    const text = textOf(<Shortfall {...rank} {...drawing} defaultPicked={["Fotos zeigen"]} />);
+    expect(text).toContain("2,5 Plätze");
+    expect(text).toMatch(/1,2 Plätze/);
+    expect(text).not.toMatch(/erreicht/);
+    if (drawing.orientation === "vertical") {
+      expect(text).toContain("Ziel 3");
+      // A step climbs: from 7,5 to 6,3.
+      expect(text).toContain("6,3");
+    } else expect(text).toContain("4,5 Plätze bis zum Ziel");
+  });
+
+  it("says one place in the singular, and that it is reached at the goal or above", () => {
+    expect(textOf(<Shortfall {...rank} to={4.5} orientation="vertical" />)).toMatch(
+      /1 Platzfehlt mindestens/,
+    );
+    expect(textOf(<Shortfall {...rank} from={2.4} />)).toContain("Ziel erreicht");
+  });
+
+  it("speaks English, and hides how many places it is", () => {
+    const english = (
+      <LocaleProvider locale="en">
+        <Shortfall {...rank} orientation="vertical" />
+      </LocaleProvider>
+    );
+    expect(textOf(english)).toContain("2.5 places");
+    expect(textOf(<Shortfall {...rank} orientation="vertical" masked />)).not.toMatch(/\d,\d/);
+  });
+});
+
 describe("a chart with a Shortfall beside it", () => {
   const chart = (
     <TimeSeriesChart

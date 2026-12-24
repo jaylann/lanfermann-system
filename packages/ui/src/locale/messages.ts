@@ -213,6 +213,8 @@ const german = {
       unsaid: "Wohin es geht, lässt sich noch nicht sagen.",
       /** What a distance in a ranking is counted in, after its figure: „4,5 Plätze“, „1 Platz“. */
       places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
+      /** Words around such a distance where it is one place: „Es fehlt voraussichtlich 1 Platz“. */
+      onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
     },
     category: "Kategorie",
     step: "Schritt",
@@ -461,6 +463,10 @@ const german = {
     of: "von",
     /** After all that is missing: „4.020 € bis zum Ziel“. */
     toGoal: "bis zum Ziel",
+    /** What steps and gap are counted in for a place in a ranking: „4,5 Plätze“, „1 Platz“. */
+    places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
+    /** Words around what stays missing (`missingAll` and its kin) where that is one place: „1 Platz fehlt“. */
+    onePlace: (words: string): string => words.replace("fehlen", "fehlt"),
     /**
      * Around what stays missing with every step: under the figure, the same in a narrow column, and
      * before it in a line, in full, and in two shorter forms for a line that is as long as the gap. A
@@ -1592,6 +1598,7 @@ export const en: Messages = {
       reachedAbout: "reached around",
       unsaid: "Where it is heading cannot be said yet.",
       places: (count) => (count === 1 ? "place" : "places"),
+      onePlace: (words) => words,
     },
     category: "Category",
     step: "Step",
@@ -1756,6 +1763,8 @@ export const en: Messages = {
     then: "then",
     of: "of",
     toGoal: "to the goal",
+    places: (count) => (count === 1 ? "place" : "places"),
+    onePlace: (words) => words,
     missingAll: {
       under: "or more missing, even with every step",
       brief: "missing with every step",

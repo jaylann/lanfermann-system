@@ -13,6 +13,8 @@ import {
   BAR,
   type Block,
   byTier,
+  endWith,
+  isAhead,
   type Piece,
   pile,
   pushed,
@@ -226,7 +228,7 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
             <>
               {(brings || !tight) && ", "}
               <span className="whitespace-nowrap">
-                {words.then} <Amount view={view} value={gap.from + sumOf(steps)} />
+                {words.then} <Amount view={view} value={endWith(gap, sumOf(steps))} />
               </span>
             </>
           )}
@@ -235,6 +237,10 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
     </span>
   );
 }
+
+/** How wide the wide form of a standing measure is. */
+export const measureWidth = (view: View): number =>
+  Math.min(304, Math.max(256, BAR.up + 12 + textWidth(sayKey(view), TYPE.sm) + KEY));
 
 /** Standing beside a plot, on its scale. The narrow form leaves key and names to `MeasureFoot`. */
 export function StandingMeasure({
@@ -251,9 +257,7 @@ export function StandingMeasure({
   const span = Math.abs(plot.domain[1] - plot.domain[0]) || 1;
   const pieces = pile(steps, picked, (LEAST / height) * span);
   const texts = BAR.up + 12;
-  const width = narrow
-    ? Math.max(112, slimWidth(view))
-    : Math.min(304, Math.max(256, texts + textWidth(sayKey(view), TYPE.sm) + KEY));
+  const width = narrow ? Math.max(112, slimWidth(view)) : measureWidth(view);
   const { goal, foot, head, names, figure, keys, brief, tight } = standingMeasure(gap, plot, {
     narrow,
     figure: says("rest"),
@@ -461,7 +465,7 @@ export function LyingMeasure({ view }: { view: View }) {
             ))}
           </div>
         </div>
-        {gap.to >= gap.from && <LyingGoalMark at={gap.missing / whole} className="inset-y-0" />}
+        {isAhead(gap) && <LyingGoalMark at={gap.missing / whole} className="inset-y-0" />}
       </div>
       {texts}
     </div>

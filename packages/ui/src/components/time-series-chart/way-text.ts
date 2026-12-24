@@ -105,11 +105,12 @@ function wayDay(
  * What a distance on a chart of ranks is counted in. A figure alone would be read as a place there,
  * and its sign against the axis; hidden, it does not tell one from several.
  */
-function placesOf({ way, write, words, hidden }: WayContext, distance: number): string | undefined {
-  if (!way.ranks) return undefined;
-  const one = hidden === undefined && write(Math.abs(distance)) === write(1);
-  return words.places(one ? 1 : 2);
-}
+const placesOf = (context: WayContext, distance: number): string | undefined =>
+  context.way.ranks ? context.words.places(isOnePlace(context, distance) ? 1 : 2) : undefined;
+
+/** Whether a distance is a single place, which German says in the singular. */
+const isOnePlace = ({ way, write, hidden }: WayContext, distance: number): boolean =>
+  way.ranks && hidden === undefined && write(Math.abs(distance)) === write(1);
 
 /** How the figures of a way are written: hidden ones never carry their value. */
 const writer = (context: WayContext) => {
@@ -177,7 +178,8 @@ export function wayTexts(context: WayContext): WayTexts {
     if (meets(end + lift, target, side) || write(rest) === write(0))
       return met ? undefined : { before: words.enough, figure: undefined, after: "" };
     // Told around the figure, which is written on its own.
-    const [before = "", after = ""] = (under ? words.leftOver : words.left)("\n")
+    const said = (under ? words.leftOver : words.left)("\n");
+    const [before = "", after = ""] = (isOnePlace(context, rest) ? words.onePlace(said) : said)
       .split("\n")
       .map((part) => part.trim());
     return { before, figure: apartBy(rest), after };
@@ -191,7 +193,7 @@ export function wayTexts(context: WayContext): WayTexts {
       target === null
         ? undefined
         : {
-            words: answerWords(),
+            words: isOnePlace(context, far) ? words.onePlace(answerWords()) : answerWords(),
             // The words say on which side it is, so it carries no sign.
             value: far,
             counted: placesOf(context, far),

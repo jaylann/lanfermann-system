@@ -19,7 +19,7 @@ import { tabular, textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 import type { Messages } from "@/locale/messages";
 
-import { amountOf, BAR, type Gap, type Step, sumOf } from "./gap";
+import { amountOf, BAR, endWith, type Gap, type Step, sumOf } from "./gap";
 import { css, px, stretch } from "./shapes";
 
 /** The font sizes its words stand in, in px: `text-xs`, `text-sm` and, the figure of a line, `text-lg`. */
@@ -108,23 +108,50 @@ export type View = {
   live: boolean;
 };
 
-/** An amount, or glyphs in its place. */
-export function Amount({ view, value }: { view: Pick<View, "masked" | "write">; value: number }) {
+type Written = Pick<View, "gap" | "words" | "write" | "masked">;
+
+/** Whether an amount is a single place in a ranking, which German says in the singular; not of a hidden one. */
+const isOnePlace = ({ gap, write, masked }: Written, value: number) =>
+  gap.ranks && !masked && write(value) === write(1);
+
+/**
+ * What stands after how far two places in a ranking lie apart („4,5 Plätze“): a number alone would be
+ * read as a place. Nothing after amounts, whose format says what they are.
+ */
+const countedIn = (view: Written, value: number) =>
+  view.gap.ranks ? `\u00a0${view.words.places(isOnePlace(view, value) ? 1 : 2)}` : "";
+
+/** A distance as it is written: what a step brings, what is missing. */
+export const writeFar = (view: Written, value: number) =>
+  view.write(value) + countedIn(view, value);
+
+/** An amount, or glyphs in its place; `far` for a distance and not a level. */
+export function Amount({
+  view,
+  value,
+  far = false,
+}: {
+  view: Written;
+  value: number;
+  far?: boolean;
+}) {
   const { masked, write } = view;
-  if (!masked) return write(value);
+  const after = far ? countedIn(view, value) : "";
+  if (!masked) return write(value) + after;
   return (
     <>
       <span className="sr-only">{masked.hidden}</span>
-      <MaskedValue unit={masked.unit} count={3} />
+      <MaskedValue unit={{ ...masked.unit, after: masked.unit.after + after }} count={3} />
     </>
   );
 }
 
 /** What steps bring together, at most: „bis 148 €“, or that nobody knows. */
-export function brought({ words, write }: View, steps: readonly Step[]): string {
+export function brought(view: View, steps: readonly Step[]): string {
+  const { words } = view;
   if (steps.every(({ value }) => value === null)) return words.unknown;
   const sum = sumOf(steps);
-  return sum > 0 ? `${words.upTo} ${write(sum)}` : write(0);
+  return sum > 0 ? `${words.upTo} ${writeFar(view, sum)}` : writeFar(view, 0);
 }
 
 /** The same for a name that is only heard. */
@@ -140,7 +167,7 @@ export function Brings({ view, steps }: { view: View; steps: readonly Step[] }) 
   return (
     <span className="whitespace-nowrap">
       {sum > 0 && `${view.words.upTo} `}
-      <Amount view={view} value={sum} />
+      <Amount view={view} value={sum} far />
     </span>
   );
 }
@@ -191,7 +218,7 @@ export type Said = {
 };
 
 export function sayRest(view: Omit<View, "said">): Said {
-  const { gap, steps, words, write } = view;
+  const { gap, steps, words } = view;
   const plain = (text: string, behind: string, goal: string): Said => ({
     figure: text,
     text,
@@ -208,10 +235,10 @@ export function sayRest(view: Omit<View, "said">): Said {
   if (gap.state === "exact")
     return plain(words.enough, words.enoughFor, `${words.enoughFor} ${words.of}`);
   if (gap.state === "over") {
-    const text = `${words.upTo} ${write(gap.rest)}`;
+    const text = `${words.upTo} ${writeFar(view, gap.rest)}`;
     const figure = (
       <>
-        {words.upTo} <Amount view={view} value={gap.rest} />
+        {words.upTo} <Amount view={view} value={gap.rest} far />
       </>
     );
     return { ...plain(text, words.above, `${words.aboveGoal} ${words.of}`), figure };
@@ -224,10 +251,15 @@ export function sayRest(view: Omit<View, "said">): Said {
         : steps.length === 1
           ? words.missingOne
           : words.missingAll;
+  const fit = isOnePlace(view, gap.rest) ? words.onePlace : (text: string) => text;
   return {
-    ...said,
-    figure: <Amount view={view} value={gap.rest} />,
-    text: write(gap.rest),
+    under: fit(said.under),
+    brief: fit(said.brief),
+    before: fit(said.before),
+    short: fit(said.short),
+    least: fit(said.least),
+    figure: <Amount view={view} value={gap.rest} far />,
+    text: writeFar(view, gap.rest),
     behind: "",
     goal: undefined,
   };
@@ -251,8 +283,8 @@ export const saysMissing = ({ gap, says }: View) =>
 export const figureWidth = ({ text }: Said) => textWidth(tabular(text), TYPE.lg);
 
 /** About how wide „4.020 € bis zum Ziel“ is. */
-export const missingWidth = ({ gap, words, write }: View) =>
-  textWidth(`${write(gap.missing)} ${words.toGoal}`, TYPE.sm);
+export const missingWidth = (view: View) =>
+  textWidth(`${writeFar(view, view.gap.missing)} ${view.words.toGoal}`, TYPE.sm);
 
 /**
  * That line, for so much room; with `all`, what is missing in all is said as well. Its words are never
@@ -318,7 +350,7 @@ export function Missing({ view, of }: { view: View; of?: string }) {
   return (
     <span className="whitespace-nowrap">
       {of && `${of} `}
-      <Amount view={view} value={view.gap.missing} /> {view.words.toGoal}
+      <Amount view={view} value={view.gap.missing} far /> {view.words.toGoal}
     </span>
   );
 }
@@ -471,7 +503,7 @@ export function Ends({
       {lift > 0 && (
         <div className="text-fg-muted">
           <span className="text-fg">
-            <Amount view={view} value={gap.from + lift} />
+            <Amount view={view} value={endWith(gap, lift)} />
           </span>{" "}
           {unknown ? words.withKnown : own ? looked : chosen}
         </div>
