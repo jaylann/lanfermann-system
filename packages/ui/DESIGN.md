@@ -3570,7 +3570,18 @@ Every component belongs to one of the four matters, and takes its treatment from
   numbers in no band („Andere Werte“, only while there are any; „Mit Wert“ where a property has
   words for the unknown and no bands), each word that stands for a number nobody knows, in its
   italics, and last what is empty. „Ohne Angabe“ in the filter still finds every empty number, with
-  a word or without, so that a view kept from before finds what it did. A record is not carried
+  a word or without, so that a view kept from before finds what it did. For a number with such words
+  the filter offers it only while a record is empty without one, or where the view asks for it
+  already: where every empty record says „k. A.“, the two entries found the same records and nothing
+  told them apart. A number still on its way does not count, since its record may yet say a word.
+  A word goes into what a view keeps by its `id` (`"unknown:none-yet"`), as a band does by its own, so
+  a filter, a group and a hidden group mean the same on a page in another language and after a word
+  is changed. Without an `id` it is the word, as before; a view kept by the word finds its records
+  also once the word has an `id`, and is kept by that with its next change. The chip and the menu
+  take the word from the records; an `id` no record has stands there itself, but not
+  while the records load: until then the chip names what it can, or the property alone, and no menu
+  has an entry for it. Two words under one `id` are one group and one entry, called by the first of
+  them (picked overnight 2026-12-24, Justin to confirm; #712). A record is not carried
   into another band and none is made in one, since a band says no number to write; „Neu“ stands in
   the group without one. The number stays on the rows, as the group says only its band, and a new
   board takes a band for its columns only where nothing else can make them (picked overnight

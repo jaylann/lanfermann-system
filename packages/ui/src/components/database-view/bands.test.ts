@@ -22,11 +22,14 @@ import {
   newView,
   NO_BAND,
   NO_VALUE,
+  numberFilter,
   ownBand,
   reflects,
   sectionsOf,
   shownProperties,
+  unknownsOf,
   valuesForNew,
+  withoutHidden,
 } from "./model";
 import { groupChoices, keyName, sectionName } from "./parts";
 import { HUMIDITY, ROOM_ITEMS, ROOM_PROPERTIES, SENSOR, WARMTH } from "./story-bands";
@@ -287,6 +290,193 @@ describe("grouping by a band", () => {
   it("is not what a board starts with where a choice can make its columns", () => {
     expect(layoutPatch(ROOM_PROPERTIES, {}, "board")?.groupBy).toBe("fuehler");
     expect(layoutPatch([HUMIDITY], {}, "board")?.groupBy).toBe("feuchte");
+  });
+});
+
+describe("an unknown number that goes by an id", () => {
+  const WORDS = {
+    de: { wenige: "zu wenige", ausfall: "k. A." },
+    en: { wenige: "too few", ausfall: "n/a" },
+  };
+  const IDS = { wenige: "few", ausfall: "none-yet" };
+  const VERDICTS = ["gut", "grenzwertig", "schlecht"];
+  /** The humidity as a page in one language has it, with ids or as before without. */
+  const said = (language: "de" | "en", ids = true): DatabaseNumberProperty => ({
+    ...HUMIDITY,
+    unknown: ({ values }) => {
+      const why = values.grund;
+      if (why !== "wenige" && why !== "ausfall") return null;
+      return { ...(ids && { id: IDS[why] }), word: WORDS[language][why], reason: "Darum" };
+    },
+  });
+  const found = (property: DatabaseNumberProperty, value: string) =>
+    ids(
+      ROOM_ITEMS.filter((room) =>
+        matchesFilters(room, [property], [{ property: property.id, values: [value] }]),
+      ),
+    );
+  const grouped = (property: DatabaseNumberProperty, hiddenGroups: string[] = []) => {
+    const { sections, hidden } = sectionsOf(ROOM_ITEMS, [property], {
+      groupBy: property.id,
+      hiddenGroups,
+    });
+    const names = (list: typeof sections) =>
+      list.map((section) => [section.key, sectionName(section, property, en)]);
+    const noBand = names(sections).filter(([key]) => !VERDICTS.includes(key!));
+    return { sections: noBand, hidden: names(hidden) };
+  };
+
+  it("is found by it in either language, and named in the page's", () => {
+    for (const language of ["de", "en"] as const) {
+      const property = said(language);
+      expect(found(property, "unknown:few")).toEqual(["r4", "r10"]);
+      expect(grouped(property, ["unknown:none-yet"])).toEqual({
+        sections: [
+          ["unknown:few", WORDS[language].wenige],
+          [NO_VALUE, "Not set"],
+        ],
+        hidden: [["unknown:none-yet", WORDS[language].ausfall]],
+      });
+    }
+  });
+
+  it("is still found by its word, where the view was kept before there was an id", () => {
+    const property = said("de");
+    expect(found(property, "unknown:zu wenige")).toEqual(["r4", "r10"]);
+    const { sections, hidden } = grouped(property, ["unknown:zu wenige", "gut"]);
+    expect(sections.map(([key]) => key)).toEqual(["unknown:none-yet", NO_VALUE]);
+    expect(hidden).toEqual([
+      ["gut", "Gut"],
+      ["unknown:few", "zu wenige"],
+    ]);
+  });
+
+  it("goes by its word without one, as ever", () => {
+    expect(found(said("en", false), "unknown:too few")).toEqual(["r4", "r10"]);
+    expect(found(said("en", false), "unknown:few")).toEqual([]);
+  });
+
+  it("is named by a record out of sight where it is hidden and none in sight has it", () => {
+    const { hidden } = sectionsOf(
+      ROOM_ITEMS.slice(0, 2),
+      [said("en")],
+      { groupBy: "feuchte", hiddenGroups: ["unknown:few"] },
+      { items: ROOM_ITEMS },
+    );
+    expect(hidden.map((section) => sectionName(section, said("en"), en))).toEqual(["too few"]);
+  });
+
+  it("is shown again by either key it may have been hidden by", () => {
+    const [few] = sectionsOf(ROOM_ITEMS, [said("de")], {
+      groupBy: "feuchte",
+      hiddenGroups: ["unknown:zu wenige"],
+    }).hidden;
+    const words = unknownsOf(said("de"), ROOM_ITEMS);
+    expect(withoutHidden(["gut", "unknown:zu wenige"], few!.key, words)).toEqual(["gut"]);
+    expect(withoutHidden(["unknown:few", "gut"], few!.key, words)).toEqual(["gut"]);
+    expect(withoutHidden(undefined, few!.key, words)).toEqual([]);
+  });
+
+  it("stands once in the filter, ticked, where the view asks by the word", () => {
+    const { asked, groups } = numberFilter(said("de"), ROOM_ITEMS, ["unknown:zu wenige", "gut"]);
+    expect(asked).toEqual(["unknown:few", "gut"]);
+    expect(groups.filter(({ unknown }) => unknown).map(({ key }) => key)).toEqual([
+      "unknown:none-yet",
+      "unknown:few",
+    ]);
+    // A word of another language names nothing here, but can still be taken away.
+    expect(numberFilter(said("en"), ROOM_ITEMS, ["unknown:zu wenige"]).asked).toEqual([
+      "unknown:zu wenige",
+    ]);
+  });
+
+  it("leaves out what no record names yet, while the records are on their way", () => {
+    const entries = (waiting: boolean) => {
+      const { asked, groups } = numberFilter(said("de"), [], ["unknown:few", "gut"], waiting);
+      return { asked, unknown: groups.flatMap(({ unknown }) => unknown ?? []) };
+    };
+    // It is still asked for, so that a tick set meanwhile takes nothing away.
+    expect(entries(true)).toEqual({ asked: ["unknown:few", "gut"], unknown: [] });
+    expect(entries(false).unknown).toEqual(["few"]);
+  });
+
+  describe("shared by two words", () => {
+    const shared: DatabaseNumberProperty = {
+      ...HUMIDITY,
+      unknown: (room) => {
+        const own = said("de").unknown?.(room);
+        return own ? { ...own, id: "none" } : null;
+      },
+    };
+    const words = unknownsOf(shared, ROOM_ITEMS);
+
+    it("is one group, and hidden whichever of the words it was kept by", () => {
+      expect(grouped(shared).sections).toEqual([
+        ["unknown:none", "k. A."],
+        [NO_VALUE, "Not set"],
+      ]);
+      for (const key of ["unknown:k. A.", "unknown:zu wenige", "unknown:none"]) {
+        expect(grouped(shared, [key]), key).toEqual({
+          sections: [[NO_VALUE, "Not set"]],
+          hidden: [["unknown:none", "k. A."]],
+        });
+        expect(withoutHidden([key, "gut"], "unknown:none", words), key).toEqual(["gut"]);
+      }
+    });
+
+    it("is one entry in the filter, ticked by either word", () => {
+      for (const key of ["unknown:k. A.", "unknown:zu wenige"]) {
+        const { asked, groups } = numberFilter(shared, ROOM_ITEMS, [key]);
+        expect(asked, key).toEqual(["unknown:none"]);
+        expect(
+          groups.filter(({ unknown }) => unknown).map(({ key }) => key),
+          key,
+        ).toEqual(["unknown:none"]);
+      }
+    });
+  });
+
+  it("is shown again alone where two ids share the word it was hidden by", () => {
+    const words = [
+      { key: "unknown:a", word: "k. A." },
+      { key: "unknown:b", word: "k. A." },
+    ];
+    expect(withoutHidden(["unknown:k. A."], "unknown:a", words)).toEqual(["unknown:b"]);
+  });
+});
+
+describe("the filter's entry for the empty ones", () => {
+  const offers = (
+    property: DatabaseNumberProperty,
+    items: readonly DatabaseItem[],
+    asked: DatabaseFilter["values"] = [],
+  ) => numberFilter(property, items, asked).groups.some(({ key }) => key === NO_VALUE);
+  const room = (id: string) => ROOM_ITEMS.filter((item) => item.id === id);
+
+  it("is there while a record is empty without a word", () => {
+    expect(offers(HUMIDITY, ROOM_ITEMS)).toBe(true);
+    expect(offers(HUMIDITY, room("r9"))).toBe(true);
+  });
+
+  it("is not where every empty one has a word, or none is empty", () => {
+    const said = ROOM_ITEMS.filter(({ id }) => id !== "r9");
+    expect(offers(HUMIDITY, said)).toBe(false);
+    expect(offers(HUMIDITY, room("r1"))).toBe(false);
+  });
+
+  it("does not count a number that is still on its way", () => {
+    const waiting = room("r9").map((item) => ({ ...item, pending: ["feuchte"] }));
+    expect(offers(HUMIDITY, waiting)).toBe(false);
+  });
+
+  it("stays where the view asks for it, to be taken away", () => {
+    expect(offers(HUMIDITY, room("r1"), [null])).toBe(true);
+  });
+
+  it("stays where a number has no words, and where the list would be empty", () => {
+    expect(offers({ ...HUMIDITY, unknown: undefined }, room("r1"))).toBe(true);
+    expect(offers({ ...plain, unknown: () => null }, [])).toBe(true);
+    expect(offers({ ...plain, unknown: () => null }, [item(1)])).toBe(false);
   });
 });
 

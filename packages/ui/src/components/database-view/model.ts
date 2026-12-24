@@ -35,13 +35,30 @@ export const NO_VALUE = "__none__";
 /** The key of the numbers that are there and in no band, in a filter and as a group. */
 export const NO_BAND = "__value__";
 
-/** What the key of a number nobody knows begins with, before its word: `"unknown:k. A."`. */
+/**
+ * What the key of a number nobody knows begins with, before its `id` or, without one, its word:
+ * `"unknown:none-yet"`, `"unknown:k. A."`.
+ */
 const UNKNOWN = "unknown:";
 
-/** The word of a number nobody knows that a key stands for, `undefined` for any other key. */
+/**
+ * What follows in the key of a number nobody knows, `undefined` for any other key: its word, or an
+ * `id`, whose word only the records can tell (`KeyedUnknown`).
+ */
 export function unknownWordOf(key: string): string | undefined {
   return key.startsWith(UNKNOWN) ? key.slice(UNKNOWN.length) : undefined;
 }
+
+/**
+ * The word of a number nobody knows and the key it goes by, in a filter and as a group. Two words
+ * under one `id` are two of them: a view can have been kept by either.
+ */
+export type KeyedUnknown = { key: string; word: string };
+
+const keyedUnknown = ({ id, word }: DatabaseUnknown): KeyedUnknown => ({
+  key: UNKNOWN + (id || word),
+  word,
+});
 
 /** A group's key: the value it stands for, or `NO_VALUE`. */
 export function groupKey(value: string | null): string {
@@ -87,21 +104,31 @@ export function starsOf(property: DatabaseRatingProperty): number {
  * The keys of the groups a record stands in, and what a filter asks for: the ids its value holds,
  * a rating's whole stars as text (`"4"` for 4.6, the row of stars that looks like its own), or a
  * number's band. A number in no band has a key of its own (`NO_BAND`), as it is not empty, and one
- * nobody knows the key of its word (`unknown`).
+ * nobody knows the key of its `id` or its word (`unknown`).
  */
 export function heldKeys(property: DatabaseProperty, item: DatabaseItem): string[] {
+  return standing(property, item).keys;
+}
+
+/** `heldKeys`, with what stands in the place of a number nobody knows. */
+function standing(
+  property: DatabaseProperty,
+  item: DatabaseItem,
+): { keys: string[]; unknown?: KeyedUnknown } {
   const value = item.values[property.id];
   if (property.type === "number") {
-    if (!canGroupBy(property)) return [];
+    if (!canGroupBy(property)) return { keys: [] };
     if (!isEmpty(value)) {
-      return [bandShown(property, value, ownBand(property, item))?.key ?? NO_BAND];
+      return { keys: [bandShown(property, value, ownBand(property, item))?.key ?? NO_BAND] };
     }
-    const unknown = unknownOf(property, item);
-    return unknown ? [UNKNOWN + unknown.word] : [];
+    const said = unknownOf(property, item);
+    if (!said) return { keys: [] };
+    const unknown = keyedUnknown(said);
+    return { keys: [unknown.key], unknown };
   }
-  if (property.type !== "rating") return valuesOf(value);
-  if (typeof value !== "number" || isEmpty(value)) return [];
-  return [String(starsGiven(value, property.max).whole)];
+  if (property.type !== "rating") return { keys: valuesOf(value) };
+  if (typeof value !== "number" || isEmpty(value)) return { keys: [] };
+  return { keys: [String(starsGiven(value, property.max).whole)] };
 }
 
 /** Whether a value says nothing. `false` is a value: a checkbox that is not ticked. */
@@ -565,7 +592,8 @@ export function matchesQuery(
  * Whether a record passes a view's filters (`view.filters`), as the view itself asks before it
  * draws one: its value of each filter's property is among the filter's `values`, where `null`
  * stands for none, `"4"` for a rating of four whole stars (4.6 as well), and the key of a band for
- * a number in it (`DatabaseFilter`). A property with
+ * a number in it (`DatabaseFilter`). A number nobody knows is found by its `id` and, for a view kept
+ * from before it had one, by its word. A property with
  * several values passes with any of them; a filter without values, or on a property that is gone,
  * lets every record pass. What is searched for is not asked. For a page that counts beside the
  * view what the filters leave.
@@ -582,8 +610,12 @@ export function matchesFilters(
     const value = item.values[property.id];
     if (property.type === "checkbox") return filter.values.includes(value === true);
     if (isEmpty(value) && filter.values.includes(null)) return true;
-    const held = heldKeys(property, item);
-    return filter.values.some((wanted) => typeof wanted === "string" && held.includes(wanted));
+    const { keys, unknown } = standing(property, item);
+    return filter.values.some(
+      (wanted) =>
+        typeof wanted === "string" &&
+        (keys.includes(wanted) || (unknown !== undefined && wanted === UNKNOWN + unknown.word)),
+    );
   });
 }
 
@@ -822,13 +854,13 @@ export function groupsInOrder(sections: readonly DatabaseSection[]): string[] {
  * The groups a property makes, in order: the empty one first, then each option or person. A
  * rating's go by its stars (`starsOrder`, which reads the view's `sort`), and there the empty one
  * stands last either way, as what has no value does in a sort. So it does after a number's bands,
- * which go in the order the property has them; before it stand the numbers in no band and the
- * `unknown` words, which only the records can tell.
+ * which go in the order the property has them; before it stand the numbers in no band and those
+ * nobody knows (`unknown`), whose words only the records can tell.
  */
 export function groupsOf(
   property: DatabaseProperty,
   sort?: DatabaseSort | null,
-  unknown: readonly string[] = [],
+  unknown: readonly KeyedUnknown[] = [],
 ): DatabaseSectionHead[] {
   const none = { key: NO_VALUE, group: { property: property.id, value: null } };
   if ("options" in property) {
@@ -877,7 +909,10 @@ export function groupsOf(
     return [
       ...bands.map(({ key, band }) => ({ ...group(key), band })),
       { ...group(NO_BAND), onlyHeld: true },
-      ...unknown.map((word) => ({ ...group(UNKNOWN + word), unknown: word, onlyHeld: true })),
+      // Two words under one `id` are one group, called by the first.
+      ...unknown
+        .filter(({ key }, index) => unknown.findIndex((other) => other.key === key) === index)
+        .map(({ key, word }) => ({ ...group(key), unknown: word, onlyHeld: true })),
       none,
     ];
   }
@@ -885,17 +920,111 @@ export function groupsOf(
 }
 
 /**
- * The words for a number nobody knows among `keys` (`heldKeys` of the records, a filter's values,
- * the hidden groups), each once and in the order of the alphabet, so that they keep their places
- * whatever the records' order is.
+ * What the records hold of a property, each asked once (the page's `band` and `unknown` answer for
+ * it): their keys, and the words of the numbers nobody knows, each once and in the order of the
+ * alphabet, so that they keep their places whatever the records' order is.
  */
-export function unknownWords(keys: Iterable<unknown>): string[] {
-  const words = new Set<string>();
-  for (const key of keys) {
-    const word = typeof key === "string" ? unknownWordOf(key) : undefined;
-    if (word !== undefined) words.add(word);
-  }
-  return [...words].toSorted(collator("de").compare);
+function heldBy(
+  property: DatabaseProperty,
+  items: readonly DatabaseItem[],
+): { keys: string[][]; unknowns: KeyedUnknown[] } {
+  const held = items.map((item) => standing(property, item));
+  return {
+    keys: held.map(({ keys }) => keys),
+    unknowns: inOrder(held.flatMap(({ unknown }) => unknown ?? [])),
+  };
+}
+
+/** The words of the numbers nobody knows, for what is named by a key alone (a filter's chip). */
+export const unknownsOf = (
+  property: DatabaseProperty,
+  items: readonly DatabaseItem[],
+): KeyedUnknown[] => heldBy(property, items).unknowns;
+
+function inOrder(unknowns: readonly KeyedUnknown[]): KeyedUnknown[] {
+  const { compare } = collator("de");
+  const sorted = unknowns.toSorted((a, b) => compare(a.word, b.word) || compare(a.key, b.key));
+  return sorted.filter(
+    ({ key, word }, at) => sorted[at - 1]?.key !== key || sorted[at - 1]?.word !== word,
+  );
+}
+
+/**
+ * Whether a key a view keeps is of a number nobody knows and no record says its word. It may be an
+ * `id`, which is no word to show while the records are on their way (`onTheirWay`).
+ */
+export const unnamed = (key: unknown, unknowns: readonly KeyedUnknown[]): key is string =>
+  typeof key === "string" &&
+  unknownWordOf(key) !== undefined &&
+  !unknowns.some((unknown) => unknown.key === key || UNKNOWN + unknown.word === key);
+
+/** Whether records, or their values of this property, may still come and say a word. */
+export const onTheirWay = (
+  { id }: DatabaseProperty,
+  items: readonly DatabaseItem[],
+  loading: boolean,
+): boolean => loading || items.some(({ pending }) => pending?.includes(id));
+
+/**
+ * The keys a view keeps (a filter's values, its hidden groups) as the records have them now: one
+ * kept by its word, from before the page gave that an `id`, is the `id`'s. Each once.
+ */
+function keysNow<Value>(
+  kept: readonly Value[],
+  unknowns: readonly KeyedUnknown[],
+): (Value | string)[] {
+  const now = kept.flatMap((key): readonly (Value | string)[] => {
+    if (unknowns.some((unknown) => unknown.key === key)) return [key];
+    const byWord = unknowns.filter(({ word }) => UNKNOWN + word === key);
+    return byWord.length > 0 ? byWord.map((unknown) => unknown.key) : [key];
+  });
+  return [...new Set(now)];
+}
+
+/** With those a view asks for or hides (`kept`) that no record has: they are named by their key. */
+function withKept(unknowns: readonly KeyedUnknown[], kept: readonly unknown[]): KeyedUnknown[] {
+  const gone = kept.flatMap((key) =>
+    unnamed(key, unknowns) ? [{ key, word: unknownWordOf(key) ?? key }] : [],
+  );
+  return gone.length > 0 ? inOrder([...unknowns, ...gone]) : [...unknowns];
+}
+
+/**
+ * What a number can be filtered by, as its groups, and the values the view asks for (`asked`) as the
+ * records have them now. The numbers in no band and each word for one nobody knows are there only
+ * while a record has them or the view asks for them. So is the empty entry of a number with such
+ * words (`unknown`): where every empty record has one, it would find the same as they do. A number
+ * on its way (`pending`) does not count, as its record may still say a word. While they are on their
+ * way (`waiting`) what no record names yet has no entry, and stays asked for.
+ */
+export function numberFilter(
+  property: DatabaseNumberProperty,
+  items: readonly DatabaseItem[],
+  asked: DatabaseFilter["values"],
+  waiting = false,
+): { asked: DatabaseFilter["values"]; groups: DatabaseSectionHead[] } {
+  const held = heldBy(property, items);
+  const now = keysNow(asked, held.unknowns);
+  const keys = new Set<unknown>([...now, ...held.keys.flat()]);
+  const empty = () =>
+    !property.unknown ||
+    now.includes(null) ||
+    items.some((item, at) => !held.keys[at]?.length && !item.pending?.includes(property.id));
+  const all = groupsOf(property, null, waiting ? held.unknowns : withKept(held.unknowns, now));
+  const groups = all.filter(({ key, onlyHeld }) =>
+    key === NO_VALUE ? empty() : !onlyHeld || keys.has(key),
+  );
+  // Of a number with words alone while there is no record yet: a list with nothing in it is none.
+  return { asked: now, groups: groups.length > 0 ? groups : all.slice(-1) };
+}
+
+/** The hidden groups of a view once one is shown again, by whichever key it was hidden. */
+export function withoutHidden(
+  hidden: readonly string[] = [],
+  shown: string,
+  unknowns: readonly KeyedUnknown[],
+): string[] {
+  return keysNow(hidden, unknowns).filter((key) => key !== shown);
 }
 
 /**
@@ -904,35 +1033,42 @@ export function unknownWords(keys: Iterable<unknown>): string[] {
  * any, or with `keepNoValue`, and so do a rating's group of no whole star (no star is no choice)
  * and a number's of no band and of a word (`onlyHeld`). `keepEmpty` keeps the other empty groups (a
  * board's columns), else they are left out (a list). Hidden groups are left out and given apart,
- * for the menu that shows them again.
+ * for the menu that shows them again. One that none of the `visible` records is in is named by the
+ * rest of the view's (`items`).
  */
 export function sectionsOf(
   visible: readonly DatabaseItem[],
   properties: readonly DatabaseProperty[],
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
-  { keepEmpty = false, keepNoValue = false }: { keepEmpty?: boolean; keepNoValue?: boolean } = {},
+  {
+    keepEmpty = false,
+    keepNoValue = false,
+    items: every = visible,
+  }: { keepEmpty?: boolean; keepNoValue?: boolean; items?: readonly DatabaseItem[] } = {},
 ): { sections: DatabaseSection[]; hidden: DatabaseSection[] } {
   const property = propertyById(properties, view.groupBy);
   if (!property || !canGroupBy(property)) {
     return { sections: [{ key: "all", group: null, items: [...visible] }], hidden: [] };
   }
-  // Asked once per record: the page's `band` and `unknown` answer for it.
-  const heldBy = visible.map((item) => heldKeys(property, item));
-  const words =
-    property.type === "number"
-      ? unknownWords([...heldBy.flat(), ...(view.hiddenGroups ?? [])])
-      : [];
-  const all = groupsOf(property, view.sort, words).map((section) => ({
+  const held = heldBy(property, visible);
+  const kept = view.hiddenGroups ?? [];
+  let { unknowns } = held;
+  const unseen = kept.some((key) => unnamed(key, unknowns));
+  if (property.type === "number" && unseen && every !== visible) {
+    unknowns = inOrder([...unknowns, ...unknownsOf(property, every)]);
+  }
+  const hiddenKeys = new Set(keysNow(kept, unknowns));
+  if (property.type === "number") unknowns = withKept(unknowns, [...hiddenKeys]);
+  const all = groupsOf(property, view.sort, unknowns).map((section) => ({
     ...section,
     items: [] as DatabaseItem[],
   }));
   const byKey = new Map(all.map((section) => [section.key, section]));
   visible.forEach((item, index) => {
-    const held = heldBy[index] ?? [];
-    const keys = held.length === 0 ? [NO_VALUE] : held.map(groupKey);
+    const its = held.keys[index] ?? [];
+    const keys = its.length === 0 ? [NO_VALUE] : its.map(groupKey);
     for (const key of new Set(keys)) byKey.get(key)?.items.push(item);
   });
-  const hiddenKeys = new Set(view.hiddenGroups ?? []);
   const shown = all.filter(({ key, onlyHeld, items }) => {
     if (items.length > 0) return true;
     return key === NO_VALUE ? keepNoValue : keepEmpty && !onlyHeld;

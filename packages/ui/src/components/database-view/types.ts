@@ -162,6 +162,16 @@ export type DatabaseUnknown = {
    * the word stands alone and opens nothing.
    */
   reason: string;
+  /**
+   * What a view keeps it by, in a filter and as a group of a number (`"unknown:none-yet"`,
+   * `DatabaseFilter`). Without it that is the word, and a view kept on a German page („k. A.“) finds
+   * nothing on the English one („n/a“), nor once the word is changed. Give one to every word of a
+   * property where views are kept, the same on every page: short and in letters one can read, since
+   * a filter whose word no record has is named by it. A view kept from before, by the word, still
+   * finds its records as long as they have that word. It must not equal the word of another
+   * entry: a view kept by that word would mean both.
+   */
+  id?: string;
 };
 
 /**
@@ -178,9 +188,9 @@ type PropertyWithUnknown = {
    * Every layout that shows values (a calendar does not) and the details show the word. Everything
    * else, the search too, takes the value as the empty one it is: it sorts last in both directions
    * and passes a filter on `null`. A number can be filtered and grouped by the word as well
-   * (`DatabaseFilter`), so keep it the same for the same reason. A value that can be changed is
-   * changed by a press on the word, on a card by one on the property's name, since a card says a
-   * word once for all the values it is said of.
+   * (`DatabaseFilter`), so keep it the same for the same reason, or give it an `id`. A value that
+   * can be changed is changed by a press on the word, on a card by one on the property's name, since
+   * a card says a word once for all the values it is said of.
    *
    * It is called for every record of the view, not only for those in sight: keep it quick, and
    * use no hooks in it. Define the properties outside the component (or in a `useMemo`), so the
@@ -285,7 +295,8 @@ export type DatabaseNumberProperty = PropertyWithDetails &
      * A view can be filtered and grouped by the bands, each with its dot and its word (the tone's
      * own, „Gut“, without a `label`), in the order they have here. The numbers in none of them are
      * „Andere Werte“, there only while there are any, then come the words of `unknown` and last what
-     * is empty. A property with `unknown` alone has „Mit Wert“ in the bands' place. A record is not
+     * is empty (in the filter only while a record is empty without a word, or the view asks for it).
+     * A property with `unknown` alone has „Mit Wert“ in the bands' place. A record is not
      * carried into another band, and none is made in one: a band says no number to write. The
      * search does not read their words.
      */
@@ -603,7 +614,8 @@ export type DatabaseSort = {
  * a checkbox, a rating's whole stars as text (`"4"`), and `null` for the empty ones.
  *
  * Of a number with `bands` or `unknown`: a band's `id` (or its tone, see `Band`), `"__value__"` for
- * a number in no band, and `"unknown:"` with its word for one nobody knows (`"unknown:k. A."`).
+ * a number in no band, and `"unknown:"` with the `id` of its word for one nobody knows
+ * (`"unknown:none-yet"`), or with the word itself where it has none (`"unknown:k. A."`).
  * `null` finds every empty one, whether it has such a word or not. A page that filters on its server
  * reads these as well; `matchesDatabaseFilters` answers them for a record.
  */
