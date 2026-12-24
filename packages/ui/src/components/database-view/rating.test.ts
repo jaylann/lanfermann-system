@@ -323,7 +323,7 @@ describe("grouping by stars", () => {
   });
 
   it("names a group in words", () => {
-    const names = groupsOf(stars).map((group) => sectionName({ ...group, items: [] }, stars, de));
+    const names = groupsOf(stars).map((group) => sectionName(group, stars, de));
     expect(names).toEqual([
       "5 Sterne",
       "4 Sterne",

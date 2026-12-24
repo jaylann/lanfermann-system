@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import { allAbilities } from "./database-view-context";
-import { canGroupBy, type DatabaseSection, NO_VALUE, sectionsOf } from "./model";
+import { canGroupBy, type DatabaseSection, groupIsValue, NO_VALUE, sectionsOf } from "./model";
 import type {
   DatabaseGroup,
   DatabaseItem,
@@ -69,9 +69,8 @@ export function abilitiesIn(
   can: DatabaseAbilities,
   groupProperty: DatabaseProperty | undefined,
 ): DatabaseAbilities {
-  if (can.create === false || groupProperty?.type !== "number" || !canGroupBy(groupProperty)) {
-    return can;
-  }
+  if (can.create === false || !groupProperty || !canGroupBy(groupProperty)) return can;
+  if (groupIsValue(groupProperty)) return can;
   return {
     ...can,
     create: (group) =>
@@ -114,13 +113,14 @@ export function sectionsToCreateIn(
   view: Pick<DatabaseViewConfig, "groupBy" | "hiddenGroups" | "sort">,
   started?: string,
 ): ReturnType<typeof sectionsOf> {
-  if (started === NO_VALUE) {
-    return sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
-  }
-  const found = sectionsOf(visible, properties, view, { keepEmpty: true });
-  if (typeof can.create === "boolean" || firstToCreate(can, found.sections)) return found;
   const all = sectionsOf(visible, properties, view, { keepEmpty: true, keepNoValue: true });
-  return firstToCreate(can, all.sections) ? all : found;
+  if (started === NO_VALUE) return all;
+  const sections = all.sections.filter(({ key, items }) => key !== NO_VALUE || items.length > 0);
+  const onlyThere =
+    typeof can.create !== "boolean" &&
+    !firstToCreate(can, sections) &&
+    firstToCreate(can, all.sections);
+  return onlyThere ? all : { ...all, sections };
 }
 
 /**

@@ -77,7 +77,6 @@ import {
   heldKeys,
   hideProperty,
   layoutPatch,
-  NO_BAND,
   NO_VALUE,
   propertyById,
   shownProperties,
@@ -86,7 +85,15 @@ import {
   unknownWords,
 } from "./model";
 import { OptionChip, type OptionChipLook } from "./option-chip";
-import { BandChoice, type GroupWords, keyName, nonModal, starChoices, StarCount } from "./parts";
+import {
+  BandChoice,
+  type GroupWords,
+  keyName,
+  nonModal,
+  sectionName,
+  starChoices,
+  StarCount,
+} from "./parts";
 import { ownOrderIcon, propertyIcon, titleIcon, viewIcons, viewLayouts } from "./property-icon";
 import type { DatabaseFilter, DatabaseItem, DatabaseProperty, DatabaseViewType } from "./types";
 
@@ -432,6 +439,8 @@ function choicesOf(
   look: OptionChipLook,
 ): { value: string | boolean | null; label: ReactNode }[] {
   const words = messages.databaseView;
+  /** The keys the records hold, with those the filter asks for. */
+  const inUse = () => new Set([...held, ...items.flatMap((item) => heldKeys(property, item))]);
   if (property.type === "checkbox") {
     return [
       { value: true, label: words.yes },
@@ -464,23 +473,23 @@ function choicesOf(
     ];
   }
   if (property.type === "rating") {
-    const none = held.includes("0") || items.some((item) => heldKeys(property, item).includes("0"));
     // What is chosen here are values, not the view's groups: the most stars first, whatever way
     // the view goes, so the list does not turn round under a hand that knows it.
     return [
       ...starChoices(property).map(({ id, label }) => ({ value: id, label })),
-      ...(none ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }] : []),
+      ...(inUse().has("0")
+        ? [{ value: "0", label: <StarCount count={0} max={starsOf(property)} /> }]
+        : []),
       empty,
     ];
   }
   if (property.type === "number") {
-    const loose =
-      held.includes(NO_BAND) || items.some((item) => heldKeys(property, item).includes(NO_BAND));
-    return groupsOf(property, null, unknownWords(property, items, held))
-      .filter(({ key }) => key !== NO_BAND || loose)
+    const keys = inUse();
+    return groupsOf(property, null, unknownWords(keys))
+      .filter(({ key, onlyHeld }) => !onlyHeld || keys.has(key))
       .map((group) => ({
         value: group.key === NO_VALUE ? null : group.key,
-        label: <BandChoice section={{ ...group, items: [] }} property={property} />,
+        label: <BandChoice section={group} property={property} />,
       }));
   }
   return [];
@@ -648,11 +657,6 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
   const group = propertyById(properties, view.groupBy);
   // A calendar is made of a span and a date property, not of groups.
   const calendar = useCalendar("DatabaseViewOptions");
-  const nameOf = (key: string) => {
-    if (!group) return key;
-    if (key === NO_VALUE) return words.noValue;
-    return keyName(group, key, messages);
-  };
   return (
     <>
       <Menu defaultOpen={defaultOpen} {...nonModal}>
@@ -797,7 +801,7 @@ export function DatabaseViewOptions({ className, defaultOpen }: DatabaseViewOpti
                       })
                     }
                   >
-                    {nameOf(section.key)}
+                    {sectionName(section, group, messages)}
                     <span className="ms-auto ps-3 text-fg-muted tabular-nums">
                       {section.items.length}
                     </span>

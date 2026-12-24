@@ -31,7 +31,7 @@ import { BandDot } from "./database-view-value";
 import {
   bandsOf,
   type DatabaseSection,
-  type KeyedBand,
+  type DatabaseSectionHead,
   NO_BAND,
   NO_VALUE,
   optionById,
@@ -78,41 +78,33 @@ export function titleLangOf(item: DatabaseItem): string | undefined {
  * for a number nobody knows, or „Ohne Angabe“. `property` is the one the view is grouped by.
  */
 export function sectionName(
-  { key, option, person, stars, band, unknown }: DatabaseSection,
+  { key, group }: DatabaseSectionHead,
   property: DatabaseProperty | undefined,
   messages: GroupWords,
 ): string {
-  if (band || key === NO_BAND) return bandName(property, band, messages);
-  const words = messages.databaseView;
-  return (
-    option?.label ?? person?.name ?? unknown ?? (stars ? words.stars(stars.count) : words.noValue)
-  );
+  return property && group && group.value !== null
+    ? keyName(property, key, messages)
+    : messages.databaseView.noValue;
 }
 
 /** The words a group or a filter's value is named with. */
 export type GroupWords = Pick<Messages, "databaseView" | "bands">;
 
-/** What a band is called: its own word, or its tone's. Without one, what the other numbers are. */
-export function bandName(
-  property: DatabaseProperty | undefined,
-  band: KeyedBand | undefined,
-  { bands, databaseView: words }: GroupWords,
-): string {
-  if (band) return band.band.label ?? bands[band.band.tone];
-  return property?.type === "number" && bandsOf(property).length > 0 ? words.noBand : words.known;
-}
-
 /**
  * What a group or a filter's value is called by its key alone: its option's, its person's, its
- * band's or „4 Sterne“. The key itself where the property no longer has it.
+ * band's (the band's own word, else its tone's) or „4 Sterne“. The key itself where the property no
+ * longer has it.
  */
 export function keyName(property: DatabaseProperty, key: string, messages: GroupWords): string {
+  const words = messages.databaseView;
   if (property.type === "rating" && key !== "" && !Number.isNaN(Number(key))) {
-    return messages.databaseView.stars(Number(key));
+    return words.stars(Number(key));
   }
   if (property.type === "number") {
-    const band = bandsOf(property).find((entry) => entry.key === key);
-    if (band || key === NO_BAND) return bandName(property, band, messages);
+    const bands = bandsOf(property);
+    const band = bands.find((entry) => entry.key === key)?.band;
+    if (band) return band.label ?? messages.bands[band.tone];
+    if (key === NO_BAND) return bands.length > 0 ? words.noBand : words.known;
     return unknownWordOf(key) ?? key;
   }
   return optionById(property, key)?.label ?? personById(property, key)?.name ?? key;
@@ -135,7 +127,7 @@ export function BandChoice({
   section,
   property,
 }: {
-  section: DatabaseSection;
+  section: DatabaseSectionHead;
   property: DatabaseNumberProperty;
 }) {
   const { messages } = useLocale();
@@ -143,7 +135,7 @@ export function BandChoice({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {band ? (
-        <BandDot tone={band.band.tone} />
+        <BandDot tone={band.tone} />
       ) : (
         bandsOf(property).length > 0 && <span aria-hidden className="size-1.5 shrink-0" />
       )}
@@ -230,7 +222,7 @@ export function GroupName({ section }: { section: DatabaseSection }) {
   if (section.band) {
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
-        <BandDot tone={section.band.band.tone} />
+        <BandDot tone={section.band.tone} />
         <span className="truncate">{name}</span>
       </span>
     );

@@ -5,7 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { IconSvgElement } from "@/components/icon/icon";
 import type { Messages } from "@/locale/messages";
 
-import type { DatabaseSection } from "./model";
+import { type DatabaseSection, groupIsValue } from "./model";
 import type { DatabaseNewStart } from "./new-record";
 import type { OptionChipLook } from "./option-chip";
 import type {
@@ -269,7 +269,7 @@ export function ordersByHand(view: DatabaseViewConfig, can: Required<DatabaseVie
  * not between a number's bands, since a band says no number to write.
  */
 export function movesBetweenGroups(groupProperty: DatabaseProperty | undefined): boolean {
-  return groupProperty !== undefined && !groupProperty.readOnly && groupProperty.type !== "number";
+  return groupProperty !== undefined && !groupProperty.readOnly && groupIsValue(groupProperty);
 }
 
 export const DatabaseViewContext = createContext<DatabaseViewState | null>(null);
