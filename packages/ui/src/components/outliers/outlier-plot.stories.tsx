@@ -8,6 +8,7 @@ import {
   branchArgs,
   courseArgs,
   kinds,
+  landingArgs,
   longNames,
   machineArgs,
   many,
@@ -94,6 +95,12 @@ export const TooEarly: Story = {
 
 /** Two parts, each held against the other. */
 export const TwoParts: Story = { name: "Two parts", args: { data: pair } };
+
+/**
+ * Two parts of nearly one size whose ranges are of different widths: the ground goes on from them as
+ * chance does, and the scale ends where what is counted does.
+ */
+export const NearlyOneSize: Story = { name: "Nearly one size", args: landingArgs };
 
 /** One part has nothing to be held against, and none at all is the caller's to word. */
 export const OneAndNone: Story = {

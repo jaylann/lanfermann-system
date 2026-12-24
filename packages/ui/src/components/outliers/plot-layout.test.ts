@@ -335,6 +335,111 @@ describe("the ground of chance", () => {
     expect(steep(corner) / steep(corner - 1)).toBeCloseTo(1, 0);
   });
 
+  /** A few parts of nearly one size, or of any, with ranges of every kind a caller may have. */
+  const few = (seed: number): OutlierPart[] => {
+    const next = dice(seed * 7919);
+    const [base, apart] = [10 ** (1 + next() * 4), 10 ** (next() * 4 - 3)];
+    return Array.from({ length: 1 + Math.floor(next() * 6) }, (_, at): OutlierPart => {
+      const of = Math.max(1, Math.round(base * (1 + apart * next())));
+      const others = 0.002 + next() * 0.6;
+      // By chance alone, or by a rule of the caller's own that has nothing to do with the size.
+      const reach =
+        next() < 0.5 ? 1.96 * Math.sqrt((others * (1 - others)) / of) : others * (0.02 + next());
+      const [low, high] = [reach * (0.2 + next()), reach * (0.2 + next())];
+      return {
+        name: `${at}`,
+        of,
+        rate: Math.max(0, others + (next() * 4 - 2) * reach),
+        others,
+        chance: [Math.max(0, others - low), others + high],
+      };
+    });
+  };
+  /** How often the widest distance that is counted fits between nought and the scale's end. */
+  const overOf = (parts: readonly OutlierPart[]) => {
+    const judged = ranked(parts).filter(isJudged);
+    const counted = judged.flatMap(({ gap, low, high }) => [gap, low, high].map(Math.abs));
+    return Math.max(...layoutOf(judged).axis.domain.map(Math.abs)) / Math.max(...counted);
+  };
+
+  it("never carries the scale's ends past what is counted, however few or alike the parts", () => {
+    for (let seed = 1; seed <= 1500; seed++) {
+      expect(overOf(few(seed)), `the parts of ${seed}`).toBeLessThan(3);
+    }
+  });
+
+  it.each<[string, OutlierPart[]]>([
+    [
+      "two of nearly one size, the smaller one's range the wider",
+      [
+        { name: "a", of: 640, rate: 0.31, others: 0.12, chance: [0.08, 0.16] },
+        { name: "b", of: 610, rate: 0.12, others: 0.31, chance: [0.22, 0.4] },
+      ],
+    ],
+    [
+      "the same, the larger one's the wider",
+      [
+        { name: "a", of: 640, rate: 0.12, others: 0.31, chance: [0.22, 0.4] },
+        { name: "b", of: 636, rate: 0.31, others: 0.12, chance: [0.08, 0.16] },
+      ],
+    ],
+    [
+      "two of one size",
+      [
+        { name: "a", of: 640, rate: 0.31, others: 0.12, chance: [0.08, 0.16] },
+        { name: "b", of: 640, rate: 0.12, others: 0.31, chance: [0.22, 0.4] },
+      ],
+    ],
+    ["one", [{ name: "a", of: 640, rate: 0.31, others: 0.12, chance: [0.08, 0.16] }]],
+    [
+      "one that has hardly a range beside one that has",
+      [
+        { name: "a", of: 640, rate: 0.12, others: 0.12, chance: [0.12, 0.120001] },
+        { name: "b", of: 620, rate: 0.31, others: 0.31, chance: [0.22, 0.4] },
+      ],
+    ],
+    [
+      "ranges that don't hold the others' own rate",
+      [
+        { name: "a", of: 640, rate: 0.31, others: 0.12, chance: [0.14, 0.16] },
+        { name: "b", of: 620, rate: 0.12, others: 0.31, chance: [0.33, 0.4] },
+      ],
+    ],
+  ])("stays believable at sizes nobody has: %s", (_, parts) => {
+    expect(overOf(parts)).toBeLessThan(2.5);
+    const judged = ranked(parts).filter(isJudged);
+    const heights = heightsOf(
+      judged.map(({ part }) => part.of),
+      HEIGHT,
+    );
+    const { at } = groundOf(judged, heights);
+    const wide = (y: number) => at(y).high - at(y).low;
+    const largest = Math.max(...parts.map(({ of }) => of));
+    const smallest = Math.min(...parts.map(({ of }) => of));
+    // Over the largest part it is about as wide as beside it or narrower, under the smallest one wider:
+    // never faster than the sizes change.
+    const [top, end] = [heights.down(largest), heights.down(smallest)];
+    expect(wide(0) / wide(top)).toBeLessThan(1.1);
+    expect(wide(0) / wide(top)).toBeGreaterThan(largest / heights.sizeAt(0) / 1.1);
+    expect(wide(HEIGHT) / wide(end)).toBeGreaterThan(0.9);
+    expect(wide(HEIGHT) / wide(end)).toBeLessThan((smallest / heights.sizeAt(HEIGHT)) * 1.1);
+  });
+
+  it("measures nothing where every rate is the others' and has no range", () => {
+    // Nobody complained anywhere.
+    const parts = [900, 410, 95].map((of, at): OutlierPart => ({
+      name: `${at}`,
+      of,
+      rate: 0,
+      others: 0,
+      chance: [0, 0],
+    }));
+    const { axis, ticks, dots } = layoutOf(ranked(parts).filter(isJudged));
+    expect(axis.at(0)).toBeCloseTo(0.5);
+    expect(ticks.map(({ value }) => value)).toEqual([0]);
+    expect(dots.map(({ x }) => x)).toEqual([0.5, 0.5, 0.5]);
+  });
+
   it("does not fill the plot from side to side", () => {
     for (const one of samples) {
       const { ground } = layoutOf(sample(one.seed, one.count, one.outliers, one.base));

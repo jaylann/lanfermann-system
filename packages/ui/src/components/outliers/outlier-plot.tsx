@@ -95,6 +95,10 @@ type Lit = { key: string; by: "mouse" | "touch" | "keys" | "row"; entry: number 
  * `Dumbbell`, for one amount per row a `BarList`, for a goal per row a `Bullet`: none of them knows
  * what is only chance.
  *
+ * It is meant for about ten parts and more. A handful has no crowd to stand out from, and says little of
+ * how chance narrows with the size: the plot is right for them too, but an `OutlierList` says it in as
+ * many rows.
+ *
  * The caller says how far chance reaches (`chance`). Among many parts that has to be far, 99 of 100, or
  * some stand out by luck alone: see `OutlierPart`. Pointing at a mark reads its figures. The names are
  * the parts' links and the keyboard's stops; on a phone, and where some have no room beside their disc,

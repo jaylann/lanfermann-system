@@ -59,6 +59,8 @@ const SPAN = 4;
 export type Heights = {
   down: (of: number) => number;
   sizeAt: (y: number) => number;
+  /** How much the logarithm of the size falls with every px down. */
+  fall: number;
 };
 
 /** How much more the sizes would have to span to reach from end to end, as a logarithm. */
@@ -80,6 +82,7 @@ export function heightsOf(sizes: readonly number[], height: number): Heights {
   return {
     down: (of) => INSET.top + ((high - Math.log(of)) / (high - low)) * inner,
     sizeAt: (y) => Math.exp(high - ((y - INSET.top) / inner) * (high - low)),
+    fall: (high - low) / inner,
   };
 }
 
@@ -91,6 +94,13 @@ const NEAR = 40;
 const CROWD = 50;
 /** The curve is worked out at every so many px, and is straight in between. */
 const STEP = 4;
+/**
+ * How far a width may lean from what chance does as the sizes shrink, which is to grow with their
+ * root: from not growing at all to growing as fast as they shrink (a half to either side), and a
+ * little more where the curve rounds a corner between the two. Two parts of nearly one size may lean
+ * any way at all, and carried on to sizes nobody has that would leave the plot.
+ */
+const LEAN = 0.55;
 
 /**
  * One value for every step from the first point to the last: the mean of those that stand there, and
@@ -117,9 +127,12 @@ function evenly(points: readonly (readonly [y: number, value: number])[]) {
 
 /**
  * A smooth curve through points that lie a little off each other: at each height the straight line
- * nearest to those around it, and level where there is only one.
+ * nearest to those around it, no steeper than `steepest` a px, and level where there is only one.
  */
-function smooth(points: readonly (readonly [y: number, value: number])[]): (y: number) => number {
+function smooth(
+  points: readonly (readonly [y: number, value: number])[],
+  steepest: number,
+): (y: number) => number {
   const near = NEAR * Math.max(1, CROWD / points.length);
   const even = evenly(points);
   const at = (from: number) => {
@@ -136,7 +149,8 @@ function smooth(points: readonly (readonly [y: number, value: number])[]): (y: n
     const [off, value] = [offs / weights, values / weights];
     const spread = squares / weights - off * off;
     // Points on nearly one height don't say which way the curve leans.
-    return value - ((products / weights - off * value) / (spread + STEP * STEP)) * off;
+    const slope = (products / weights - off * value) / (spread + STEP * STEP);
+    return value - Math.min(steepest, Math.max(-steepest, slope)) * off;
   };
   const known = new Map<number, number>();
   const knownAt = (step: number) => {
@@ -175,7 +189,7 @@ const NONE = 1e-9;
  * something else: who asks for a least distance as well has a ground that goes straight up where
  * chance would be narrower than that.
  */
-export function groundOf(parts: readonly Judged[], { down, sizeAt }: Heights): Ground {
+export function groundOf(parts: readonly Judged[], { down, sizeAt, fall }: Heights): Ground {
   const sorted = [...parts].sort((a, b) => b.part.of - a.part.of);
   // A rate that can't be below nought has no ground there either: where the caller's ranges stop at
   // nought, so does it.
@@ -196,7 +210,10 @@ export function groundOf(parts: readonly Judged[], { down, sizeAt }: Heights): G
       widths.filter(({ width }) => width > 0),
       widths,
     ].find((some) => some.length > 0)!;
-    return smooth(told.map(({ of, width }) => [down(of), scaled(width, of)]));
+    return smooth(
+      told.map(({ of, width }) => [down(of), scaled(width, of)]),
+      LEAN * fall,
+    );
   };
   const [highs, lows] = [curve(1), curve(-1)];
 
@@ -370,7 +387,12 @@ export function plotLayout(
     low * 1.12,
     high * 1.12,
   ]);
-  const axis = rowAxis([...parts.map(({ gap }) => gap), ...ends], 0.04);
+  // Where every rate is the others' and none has a range (nobody complained anywhere) there is
+  // nothing to measure: the others' line stands in the middle, without a scale of billionths.
+  const isFlat = parts.every((held) =>
+    [held.gap, held.low, held.high].every((value) => Math.abs(value) <= NONE),
+  );
+  const axis = rowAxis(isFlat ? [-1, 1] : [...parts.map(({ gap }) => gap), ...ends], 0.04);
 
   const rows = [
     ...Array.from({ length: Math.ceil(height / 8) + 1 }, (_, at) => Math.min(height, at * 8)),
@@ -411,7 +433,7 @@ export function plotLayout(
     .map((held) => ({ ...place(held), size: parts.length > 100 ? 5 : 6 }));
 
   const step = niceStep(axis.domain[1] - axis.domain[0], 4);
-  const ticks = Array.from({ length: 21 }, (_, at) => (at - 10) / 2)
+  const ticks = (isFlat ? [0] : Array.from({ length: 21 }, (_, at) => (at - 10) / 2))
     .map((steps) => ({ steps, value: steps * step, x: share(steps * step, axis.domain) }))
     .map(({ steps, value, x }) => ({
       value,

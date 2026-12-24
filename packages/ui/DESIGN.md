@@ -1646,8 +1646,13 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
   - In the plot the ground is one smooth curve to each side, fitted to the callers' ranges, which are
     each a little off the next one's. It leaves that curve only where a part would stand on the wrong
     side of it. For a caller who asks for a least distance beside chance it goes straight up where
-    chance would be narrower. Upwards a plot has the sizes as a logarithm; the ends say the counts, but not where all
-    parts are nearly as large, as none of them stands near an end there.
+    chance would be narrower. At sizes nobody has it goes on in between: no narrower for a smaller
+    part, and no faster wider than the sizes shrink. So the scale ends where what is counted does, also
+    where two parts of nearly one size have ranges far off each other (#678: carried on in a straight
+    line those two took it to hundreds of points). The plot is meant for about ten parts and more: a
+    handful has no crowd to stand out from, and the list says it better. Upwards a plot has the sizes
+    as a logarithm; the ends say the counts, but not where all parts are nearly as large, as none of
+    them stands near an end there.
   - **The names in the plot are laid out on the server**, for five widths of the figure: how much room
     letters take is an upper bound told from the letters (`internal/text-width.ts`), and a
     container query takes the right layout. A name stands beside its disc, no further than 6px above or

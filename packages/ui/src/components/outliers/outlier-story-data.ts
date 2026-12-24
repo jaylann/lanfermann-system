@@ -124,13 +124,15 @@ export const many: OutlierPart[] = against(
   }),
 );
 
-/** Its range as wide as a quarter of the others' rate at the least. */
-export function atLeastAQuarter(part: OutlierPart): OutlierPart {
+/** Its range as wide as a share of the others' rate at the least. */
+function atLeast(share: number, part: OutlierPart): OutlierPart {
   const { chance, others } = part;
   if (chance === null || others === null) return part;
   const [low, high] = chance;
-  return { ...part, chance: [Math.min(low, others * 0.75), Math.max(high, others * 1.25)] };
+  const [least, most] = [others * (1 - share), others * (1 + share)];
+  return { ...part, chance: [Math.min(low, least), Math.max(high, most)] };
 }
+export const atLeastAQuarter = (part: OutlierPart) => atLeast(1 / 4, part);
 
 /** Long names, two parts on nearly the same spot, and one worth far more than the rest. */
 export const longNames = against([
@@ -147,6 +149,15 @@ export const longNames = against([
   ["Holzwerken", 120, 53],
   ["Klavier", 96, 45],
 ]);
+
+/**
+ * Two parts of nearly one size, off by a third of the others' rate at the least: their ranges are of
+ * different widths at nearly one height of the plot, and say nothing of how chance goes on from there.
+ */
+const landings = against([
+  ["Seebrücke", 640, 198],
+  ["Alter Hafen", 610, 73],
+]).map((part) => atLeast(1 / 3, part));
 
 /** Parcels that came back: here less is the good news. */
 const branches = against([
@@ -206,6 +217,17 @@ export const branchArgs = {
   unit: parcels,
   worthUnit: parcels,
   words: { rate: "Zurück", worth: "Unterschied in Paketen" },
+  better: "less",
+} satisfies Subject;
+
+const departures = { one: "Abfahrt", other: "Abfahrten" };
+export const landingArgs = {
+  title: "Verspätete Abfahrten nach Anleger",
+  period: "Sommer 2026",
+  data: landings,
+  unit: departures,
+  worthUnit: departures,
+  words: { rate: "Verspätet", worth: "Unterschied in Abfahrten" },
   better: "less",
 } satisfies Subject;
 
