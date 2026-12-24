@@ -97,6 +97,64 @@ export const courses: Setting = {
   ],
 };
 
+/** What it would take lies far past the end, with others on the scale. */
+export const seats: Setting = {
+  name: "Karten für den Sommer",
+  defaultValue: 24,
+  max: 150,
+  format: whole,
+  marks: [
+    { value: 24, label: "heute", origin: true },
+    { value: 110, label: "letztes Jahr" },
+    { value: 480, label: "decken den Saal", goal: true },
+  ],
+};
+
+/** The scale runs in multiples of today, and the amounts are hidden. */
+export const hidden: Setting = {
+  name: "Einnahmen gegenüber heute",
+  defaultValue: 1,
+  max: 3,
+  step: 0.1,
+  format: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+  marks: [
+    { value: 1, label: "heute", origin: true },
+    { value: 2.2, label: "letztes Jahr" },
+    { value: 9.4, label: "decken den Saal", goal: true },
+  ].map((mark) => ({ ...mark, text: "•••\u00a0€" })),
+};
+
+/** Long words close to each other, which stand on rows, the last of them past the end. */
+export const rent: Setting = {
+  name: "Miete für den Saal",
+  defaultValue: 620,
+  max: 900,
+  step: 10,
+  format: euro,
+  marks: [
+    { value: 620, label: "heute", origin: true },
+    { value: 700, label: "üblich in der Stadt" },
+    { value: 840, label: "teuerster Saal am Ort" },
+    { value: 1450, label: "deckt auch die Heizung", goal: true },
+  ],
+};
+
+/** One that lies before the start of the scale. */
+export const cooling: Setting = {
+  name: "Kühlraum",
+  defaultValue: 6,
+  min: 2,
+  max: 12,
+  format: unit("celsius"),
+  marks: [
+    { value: -18, label: "für Tiefkühlware" },
+    { value: 6, label: "heute", origin: true },
+  ],
+};
+
+/** Past the end of the scale: alone with today, beside others, on rows, hidden, before its start. */
+export const past = [courses, seats, rent, hidden, cooling];
+
 export const discount: Setting = {
   name: "Rabatt für Stammkunden",
   defaultValue: 0.1,

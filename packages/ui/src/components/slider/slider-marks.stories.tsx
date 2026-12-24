@@ -17,8 +17,10 @@ import {
   loudness,
   Marked,
   overtime,
+  past,
   quality,
   roof,
+  seats,
   type Setting,
   warmth,
 } from "./story-marks";
@@ -190,6 +192,28 @@ export const Tight: Story = {
     <Column className="w-[168px]">
       <Marked {...roof} />
       <Marked {...hour} />
+    </Column>
+  ),
+};
+
+/**
+ * One past the end of the scale is text under an arrow, with no line that says it could be pressed:
+ * beside another, on rows, as a list, with hidden amounts, before the start of the scale, and with
+ * the thumb at the end, which is not there yet. Last one that can be pressed, since the page says
+ * it goes further than the scale (`press`).
+ */
+export const PastTheEnd: Story = {
+  parameters: { visual: { viewport: { width: 390, height: 1440 } } },
+  render: () => (
+    <Column className="w-[342px]">
+      {past.map((setting) => (
+        <Marked key={setting.name} {...setting} />
+      ))}
+      <div className="w-[168px]">
+        <Marked {...seats} />
+      </div>
+      <Marked {...seats} defaultValue={150} />
+      <Marked {...seats} marks={seats.marks.map((mark) => ({ ...mark, press: true }))} />
     </Column>
   ),
 };
