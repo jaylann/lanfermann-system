@@ -1,7 +1,7 @@
 "use client";
 
 import { Attachment01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { type CSSProperties, type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 
 import { Button } from "@/components/button/button";
 import { ChipGroup } from "@/components/chip/chip-group";
@@ -129,7 +129,7 @@ export function PromptInputMenu({
                     data-slot="prompt-input-menu"
                     data-set={set === 0 ? undefined : ""}
                     className={cn(
-                      "group/add relative w-(--control-md) shrink-0 gap-1 rounded-[calc(var(--field-radius)-4px)] px-0 text-fg-muted hover:text-fg data-popup-open:text-fg",
+                      "group/add relative w-(--control-md) shrink-0 gap-1 rounded-[calc(var(--field-radius)-4px)] px-0 text-fg-muted hover:text-fg aria-expanded:text-fg",
                       "@max-[27rem]/prompt:data-set:w-auto @max-[27rem]/prompt:data-set:px-2",
                       className,
                     )}
@@ -139,10 +139,12 @@ export function PromptInputMenu({
             }
           >
             <span className="sr-only">{label}</span>
+            {/* `aria-expanded` is the menu's alone; `data-popup-open` is also set by the tooltip,
+                which would show the cross over a menu that is shut. */}
             <Icon
               icon={PlusSignIcon}
               size={18}
-              className="transition-[rotate] spring-seat group-data-popup-open/add:rotate-45 motion-reduce:transition-none"
+              className="transition-[rotate] spring-seat group-aria-expanded/add:rotate-45 motion-reduce:transition-none"
             />
             {set === 0 ? null : (
               <span
@@ -224,7 +226,7 @@ function ChosenOption({ option }: { option: PromptInputOption }) {
             render={
               <MenuTrigger
                 disabled={prompt.disabled}
-                className="touch-target relative flex h-full min-w-0 items-center gap-1.5 rounded-[inherit] px-2 outline-offset-2 select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent data-disabled:text-on-disabled data-popup-open:text-fg"
+                className="touch-target relative flex h-full min-w-0 items-center gap-1.5 rounded-[inherit] px-2 outline-offset-2 select-none hover:text-fg focus-visible:outline-2 focus-visible:outline-accent aria-expanded:text-fg data-disabled:text-on-disabled"
               />
             }
           >
@@ -291,11 +293,15 @@ export function PromptInputChosen({ className }: PromptInputChosenProps) {
     <ChipGroup
       aria-label={messages.promptInput.chosen}
       data-slot="prompt-input-chosen"
-      style={{ "--chosen": set.length } as CSSProperties}
       className={cn(
-        "min-w-[calc(var(--chosen)*5rem)] shrink-[100000] flex-nowrap empty:hidden",
+        // Never narrower than what its chips need: a short one its whole width, a longer one 5rem.
+        "min-w-min shrink-[100000] flex-nowrap empty:hidden",
         "[&_[data-slot=prompt-input-option]]:shrink [&>[data-slot=chip-place]]:min-w-0 [&>[data-slot=chip-place]]:shrink",
         "[&>[data-slot=chip-place]:has([data-short])]:shrink-0",
+        // A track from 5rem up to the chip's own width: the place then counts as 5rem in the
+        // group's least width, where a line of text would count whole.
+        "@min-[40rem]/prompt:[&>[data-slot=chip-place]:not(:has([data-short]))]:grid @min-[40rem]/prompt:[&>[data-slot=chip-place]:not(:has([data-short]))]:grid-cols-[minmax(5rem,max-content)]",
+        "@min-[40rem]/prompt:[&>[data-slot=chip-place]:not(:has([data-short]))]:min-w-20",
         "@max-[40rem]/prompt:min-w-0 @max-[40rem]/prompt:shrink-0 @max-[27rem]/prompt:hidden",
         className,
       )}

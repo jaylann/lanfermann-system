@@ -30,13 +30,19 @@ export type PromptInputSettingsProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** On the sheet: its width. */
+  /**
+   * Whether the page behind the open sheet is locked (the default), as `Menu`'s `modal`: a press
+   * beside the sheet closes it and does nothing else. With `false` it also acts on what it hits.
+   */
+  modal?: boolean;
+  /** On the sheet: its width, which never goes past the window's. */
   className?: string;
 } & Pick<PopoverContentProps, "align">;
 
 /**
  * Several settings behind one key that says how they stand: the shape, size and quality of an
- * image, the length and loop of a sound. Its sheet stays open, so all of them are set in one go.
+ * image, the length and loop of a sound. Its sheet stays open, so all of them are set in one go;
+ * where the window is too low for it, it scrolls.
  * Put it in the prompt's `ButtonGroup`, beside the model it belongs to.
  */
 export function PromptInputSettings({
@@ -47,12 +53,13 @@ export function PromptInputSettings({
   open,
   defaultOpen,
   onOpenChange,
+  modal = true,
   align = "start",
   className,
 }: PromptInputSettingsProps) {
   const prompt = usePrompt("PromptInputSettings");
   return (
-    <Popover open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <Popover open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} modal={modal}>
       <PopoverTrigger
         disabled={prompt.disabled}
         render={<Button data-slot="prompt-input-settings" className="font-normal" />}
@@ -75,7 +82,12 @@ export function PromptInputSettings({
         // On a phone as far off the window's edge as a docked prompt stands.
         collisionPadding={12}
         aria-label={label}
-        className={cn("w-88 gap-4", className)}
+        className={cn(
+          "max-h-(--available-height) w-88 max-w-(--available-width) gap-4 *:shrink-0",
+          // A field or tile that takes the focus comes into view clear of the edge, ring and all.
+          "scroll-py-4 overflow-y-auto overscroll-contain",
+          className,
+        )}
       >
         {children}
       </PopoverContent>
