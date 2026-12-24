@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { orderedPaint } from "@/internal/chart/ordered-scale";
 import { LocaleProvider } from "@/locale/locale";
 
 import { SegmentedBar } from "./segmented-bar";
@@ -30,6 +31,39 @@ describe("the parts of a segmented bar", () => {
     );
     expect(html).not.toContain("clip-path");
     expect(html).toContain("Offen 0 %");
+  });
+});
+
+describe("an ordered bar", () => {
+  const due = [
+    { name: "Diese Woche", value: 5, color: 3 as const },
+    { name: "Diesen Monat", value: 0 },
+    { name: "Später", value: 3 },
+  ];
+  const draw = (scale?: "series" | "ordered") =>
+    renderToStaticMarkup(<SegmentedBar label="Fristen" size="tall" scale={scale} data={due} />);
+  const fills = (html: string) =>
+    [...html.matchAll(/background-color:([^;"]+)/g)].map(([, fill]) => fill);
+
+  it("wears the steps by place, whatever colour a part names, and a part of nought keeps its own", () => {
+    const [first, second, third] = [1, 2, 3].map((step) => orderedPaint(step, 3));
+    // The parts that are drawn, then the legend, which names all of them.
+    expect(fills(draw("ordered"))).toEqual(
+      [first, third, first, second, third].map((paint) => paint!.fill),
+    );
+    expect(draw("ordered")).toContain(`;color:${third!.on}`);
+    expect(draw("ordered")).not.toContain("var(--lf-series-3)");
+  });
+
+  it("is asked for: the series colours stay what a bar wears without it", () => {
+    expect(draw()).toBe(draw("series"));
+    expect(fills(draw())).toEqual([3, 3, 3, 2, 3].map((color) => `var(--lf-series-${color})`));
+    expect(draw()).not.toContain("color-mix");
+  });
+
+  it("says the same as any other", () => {
+    const name = (html: string) => /aria-label="([^"]*)"/.exec(html)?.[1];
+    expect(name(draw("ordered"))).toBe(name(draw()));
   });
 });
 

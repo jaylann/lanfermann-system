@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { STEP_MIX } from "../components/heatmap/heat-scale";
+import { ORDERED_QUIET, ORDERED_SHARES } from "../internal/chart/ordered-scale";
 
 /**
  * The colour tokens carry their own proof: every text/ground pair a component may form is checked
@@ -476,6 +477,49 @@ describe("ground tokens", () => {
       for (const mix of [0, last]) {
         expect(contrast(tokens.get("--lf-accent")!, at(mix)), "the dot").toBeGreaterThanOrEqual(3);
       }
+    });
+  });
+
+  // The ordered scale (`SegmentedBar` with `scale="ordered"`): series 1 stepping towards the surface
+  // it lies on, whichever that is. The share is printed on every step, and on the wash of a part
+  // that steps back while another is pointed at.
+  describe.each([...byScope.keys()])("the ordered scale on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    const reach = Number(tokens.get("--lf-ordered-reach"));
+    const hue = tokens.get("--lf-series-1")!;
+    const surfaces = [
+      "ground",
+      "surface",
+      "surface-quiet",
+      "sheet",
+      "well",
+      "tint",
+      "floor",
+      "opening",
+    ];
+    const cases = [2, 3, 4, 5, 6].flatMap((count) =>
+      surfaces.map((surface): [number, string] => [count, surface]),
+    );
+    it.each(cases)("%s parts on the %s", (count, surface) => {
+      const below = resolve(tokens, `--lf-${surface}`)!;
+      const steps = ORDERED_SHARES[count]!.map((share) =>
+        mixOklab(hue, below, 1 - ((100 - share) / 100) * reach),
+      );
+      expect(steps).toHaveLength(count);
+      for (const [index, step] of steps.entries()) {
+        const on = tokens.get(index === 0 ? "--lf-on-series-1" : "--lf-on-ordered")!;
+        expect(contrast(on, step), `the text on step ${index + 1}`).toBeGreaterThanOrEqual(TEXT);
+      }
+      // Six steps cannot stand 3:1 apart. Each stands off the next one, and the last off the
+      // surface, by 1.2; the gap between two parts and their names say the rest.
+      for (const [index, step] of [...steps.slice(1), below].entries()) {
+        const apart = contrast(steps[index]!, step);
+        expect(apart, `step ${index + 1} from the next`).toBeGreaterThanOrEqual(1.2);
+      }
+      const quiet = mixOklab(hue, below, ORDERED_QUIET / 100);
+      const text = resolve(tokens, "--lf-text-body")!;
+      expect(contrast(text, quiet), "the text on a quiet part").toBeGreaterThanOrEqual(TEXT);
+      expect(contrast(steps.at(-1)!, quiet), "the last step from it").toBeGreaterThan(1.12);
     });
   });
 

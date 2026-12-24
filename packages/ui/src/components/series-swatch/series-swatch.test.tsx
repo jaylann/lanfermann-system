@@ -43,6 +43,23 @@ describe("the swatch of a series", () => {
     expect(legend()).toContain(renderToStaticMarkup(<SeriesSwatch color={1} />));
   });
 
+  it("takes the step of an ordered bar, as that bar's legend draws it", () => {
+    const names = ["Bald", "Später", "Viel später"];
+    const bar = renderToStaticMarkup(
+      <SegmentedBar
+        label="Akten"
+        scale="ordered"
+        data={names.map((name) => ({ name, value: 1 }))}
+      />,
+    );
+    const swatches = names.map((_, index) =>
+      renderToStaticMarkup(<SeriesSwatch step={index + 1} of={3} />),
+    );
+    expect(new Set(swatches).size).toBe(3);
+    for (const swatch of swatches) expect(bar).toContain(swatch);
+    expect(swatches[0]).toBe(renderToStaticMarkup(<SeriesSwatch color={1} />));
+  });
+
   it("has the shape, the colour and the edge in forced colours of a chart's legend", () => {
     const legend = renderToStaticMarkup(
       <ChartLegend
