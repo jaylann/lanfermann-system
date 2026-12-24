@@ -150,7 +150,10 @@ function Ranks({
   );
 }
 
-/** A place stands on one line down the column, whatever else its row draws. */
+/**
+ * The places stand on one line down the column, whatever else a row draws. A disc less than a place
+ * behind its goal stands right beside the ring, and its number says how near it is.
+ */
 export const InATable: Story = {
   name: "In a table",
   parameters: { visual: { viewport: { width: 560, height: 380 } } },
@@ -212,6 +215,28 @@ export const Standings: Story = {
 export const Fields: Story = {
   parameters: { visual: { viewport: { width: 1080, height: 1200 } } },
   render: () => <Board rows={FIELDS} />,
+};
+
+const NEAR: (RankProps & { say: string })[] = [
+  { say: "Kurz hinter dem ersten", place: 1.4, of: 10, reach: 1 },
+  { say: "Fast gleichauf", place: 3.1, of: 10, reach: 3 },
+  { say: "Dicht dahinter", place: 3.6, of: 10, reach: 3 },
+  { say: "Dicht hinter einer Spanne", place: 3.6, of: 10, reach: [1, 3] },
+  { say: "Vor dem letzten", place: 9.4, of: 10, reach: 9 },
+  { say: "Fast der letzte", place: 9.7, of: 10, reach: 9 },
+  { say: "Kurz dahinter von 28", place: 12.5, of: 28, reach: 12 },
+  { say: "Der vorletzte von 60", place: 59, of: 60, reach: 58 },
+  { say: "Spanne kurz vor dem Ende", place: 27.4, of: 28, reach: [26, 27] },
+];
+
+/**
+ * Less than a place away there is no room for an arrow: the ring stands whole beside our disc, at
+ * either end as well, so that there is something within reach is seen.
+ */
+export const JustAhead: Story = {
+  name: "Just ahead",
+  parameters: { visual: { viewport: { width: 1080, height: 1100 } } },
+  render: () => <Board rows={NEAR} />,
 };
 
 const ELSEWHERE: { title: string; head: string; column?: string; one: RankProps; rows: Row[] }[] = [
@@ -352,6 +377,52 @@ export const InALine: Story = {
   ),
 };
 
+/**
+ * A place nobody knows, where the page would write the number: the part says so itself, and the
+ * rows under it keep their column.
+ */
+export const NotKnown: Story = {
+  name: "Not known",
+  parameters: { visual: { viewport: { width: 640, height: 420 } } },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <ul className="divide-y divide-hairline">
+          {[
+            { say: "Ausleihen je Einwohner", place: 7, reach: 3 },
+            { say: "Besuche im Lesesaal", place: null },
+            { say: "Neue Bücher im Jahr", place: 2 },
+          ].map(({ say, place, reach }) => (
+            <li key={say} className="flex items-center gap-x-4 px-5 py-2.5 text-control">
+              <span className="min-w-0 flex-1 text-fg-body">{say}</span>
+              <Rank size="sm" value={false} place={place} of={12} reach={reach} />
+              <span className="w-24 text-sm text-fg-muted max-sm:hidden" aria-hidden>
+                {place === null ? null : `Platz ${place} von 12`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <div className="grid grid-cols-2 gap-6 max-sm:grid-cols-1">
+        {[
+          { say: "Mittlerer Platz im November", written: "4,8", place: 4.8 },
+          { say: "Mittlerer Platz im Dezember", written: "–", place: null },
+        ].map(({ say, written, place }) => (
+          <Card key={say}>
+            <CardContent className="flex flex-col gap-3">
+              <Stat>
+                <StatLabel>{say}</StatLabel>
+                <StatValue>{written}</StatValue>
+              </Stat>
+              <Rank place={place} of={10} reach={2} value={false} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  ),
+};
+
 /** Its own words for a place that is no plain number, and for one nobody has given yet. */
 export const OwnWords: Story = {
   name: "Own words",
@@ -469,13 +540,13 @@ export const Read: Story = {
   },
 };
 
-/** At any width nothing leaves the box, and no mark lies on another one but our disc on a ring's line. */
+/** At any width nothing leaves the box, and from the narrowest it is meant for no mark lies on another. */
 export const Fits: Story = {
   render: () => (
     <div className="flex flex-col gap-6">
       {[200, 230, 280, 340, 520, 900].map((width) => (
         <div key={width} data-width={width} style={{ width }} className="flex flex-col gap-6">
-          {[...STANDINGS, ...FIELDS].flatMap(({ say, ...rank }) => [
+          {[...STANDINGS, ...FIELDS, ...NEAR].flatMap(({ say, ...rank }) => [
             <Rank key={`${say} md`} {...rank} size="md" />,
             <Rank key={`${say} lg`} {...rank} size="lg" />,
           ])}
@@ -508,9 +579,7 @@ export const Fits: Story = {
       marks.forEach(({ slot, rect }, i) => {
         const next = marks[i + 1];
         if (!next) return;
-        const isOnRing = slot === "rank-ring" && next.slot === "rank-own";
-        if (next.rect.left < rect.right + (isOnRing ? -2.1 : 0.5))
-          faults.push(`${slot} touches ${next.slot}: ${at}`);
+        if (next.rect.left < rect.right + 0.5) faults.push(`${slot} touches ${next.slot}: ${at}`);
       });
     }
     await expect(faults).toEqual([]);

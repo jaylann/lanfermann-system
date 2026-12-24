@@ -68,15 +68,17 @@ const hardlyAny: OfHundredProps = {
   open: { name: "noch ohne Antwort", value: 431 },
 };
 
+const tickets = (subscribed: number, single: number): OfHundredProps["parts"] => [
+  { name: "im Abo", value: subscribed },
+  { name: "einzeln", value: single },
+];
+
 const seats: OfHundredProps = {
   value: 64,
   of: 88,
   noun: "Plätzen",
   says: "sind verkauft",
-  parts: [
-    { name: "im Abo", value: 22 },
-    { name: "einzeln", value: 42 },
-  ],
+  parts: tickets(22, 42),
   rest: "frei",
 };
 
@@ -86,6 +88,11 @@ const damaged: OfHundredProps = {
   noun: "Paletten",
   says: { one: "kam beschädigt an", other: "kamen beschädigt an" },
 };
+
+const returned = (inTime: number, late: number): OfHundredProps["parts"] => [
+  { name: "pünktlich", value: inTime },
+  { name: "verspätet", value: late },
+];
 
 /** Several, each on a card of its own. */
 function Cards({ children }: { children: ReactNode }) {
@@ -225,10 +232,7 @@ export const Mixed: Story = {
         ...seats,
         value: 620,
         of: 620,
-        parts: [
-          { name: "im Abo", value: 401 },
-          { name: "einzeln", value: 219 },
-        ],
+        parts: tickets(401, 219),
       })}
       {card({
         value: 1,
@@ -249,6 +253,68 @@ export const TooFewAndUnknown: Story = {
     <Cards>
       {card({ value: 2, of: 6, noun: "Angeboten", says: "sind angenommen", tooFew: true })}
       {card(byTrain)}
+    </Cards>
+  ),
+};
+
+/**
+ * The two parts from the largest mark to the smallest: the second is paler than the first and far
+ * larger than what does not count, on every ground, so the two are told apart without the legend.
+ */
+export const TwoParts: Story = {
+  name: "Two parts",
+  parameters: { visual: { viewport: { width: 780, height: 460 } } },
+  render: () => (
+    <Cards>
+      {card(bikes)}
+      {card({
+        value: 14,
+        of: 23,
+        noun: "Fahrrädern",
+        says: "sind repariert",
+        parts: [
+          { name: "in der Werkstatt", value: 9 },
+          { name: "von den Eltern", value: 5 },
+        ],
+      })}
+      {card({ ...seats, value: 315, of: 315, parts: tickets(208, 107) })}
+      {card({ ...seats, value: 960, of: 960, parts: tickets(590, 370) })}
+    </Cards>
+  ),
+};
+
+/**
+ * More than the whole: more came back in a month than was lent in it. Every mark is one that came
+ * back, so its parts are still told, and a line says how many more they are.
+ */
+export const MoreThanAll: Story = {
+  name: "More than all",
+  parameters: { visual: { viewport: { width: 780, height: 520 } } },
+  render: () => (
+    <Cards>
+      {card({
+        value: 386,
+        of: 340,
+        noun: "Büchern",
+        says: "kamen im Januar zurück",
+        parts: returned(301, 85),
+        note: "Auch solche, die im Dezember ausgeliehen wurden.",
+      })}
+      {card({
+        value: 14,
+        of: 9,
+        noun: "Leihrädern",
+        says: "kamen am Montag zurück",
+        parts: returned(8, 6),
+      })}
+      {card({
+        value: 1480,
+        of: 1210,
+        noun: "Büchern",
+        says: "kamen im ganzen Jahr zurück",
+        parts: returned(1105, 375),
+      })}
+      {card({ value: 7, of: 5, noun: "Schlüsseln", says: "wurden heute abgegeben" })}
     </Cards>
   ),
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { apportion, type MarkKind, shareOf } from "./share";
+import { apportion, countOf, hasPicture, type MarkKind, shareOf } from "./share";
 
 const sum = (counts: readonly number[]) => counts.reduce((all, count) => all + count, 0);
 
@@ -8,7 +8,7 @@ const sum = (counts: readonly number[]) => counts.reduce((all, count) => all + c
 const marks = (share: ReturnType<typeof shareOf>, kind: MarkKind) =>
   share.runs.find((run) => run.kind === kind)?.count ?? 0;
 
-const drawn = (share: ReturnType<typeof shareOf>) => sum(share.runs.map((run) => run.count));
+const drawn = ({ runs }: ReturnType<typeof shareOf>) => (hasPicture(runs) ? countOf(runs) : 0);
 
 describe("apportion", () => {
   it("adds up to the total, whatever the amounts", () => {
@@ -91,8 +91,36 @@ describe("shareOf", () => {
 
   it("draws nothing past a thousand marks", () => {
     expect(drawn(shareOf({ value: 1, of: 1000 }))).toBe(1000);
-    expect(shareOf({ value: 3, of: 20_000 })).toMatchObject({ whole: 6700, runs: [] });
-    expect(shareOf({ value: 0, of: 1400 })).toMatchObject({ figure: 0, whole: 1400, runs: [] });
+    expect(shareOf({ value: 3, of: 20_000 }).whole).toBe(6700);
+    expect(drawn(shareOf({ value: 3, of: 20_000 }))).toBe(0);
+    expect(shareOf({ value: 0, of: 1400 })).toMatchObject({ figure: 0, whole: 1400 });
+    expect(drawn(shareOf({ value: 0, of: 1400 }))).toBe(0);
+  });
+
+  it("counts what all of too many to draw are made of", () => {
+    const share = shareOf({ value: 1400, of: 1400, parts: [900, 500] });
+    expect(share).toMatchObject({ divided: true });
+    expect([marks(share, "lit"), marks(share, "later"), drawn(share)]).toEqual([900, 500, 0]);
+  });
+
+  it("gives each of a value above its whole a mark, and the parts of it theirs", () => {
+    for (const [value, of] of [
+      [14, 9],
+      [101, 100],
+      [386, 340],
+      [1000, 3],
+      [5, 0],
+    ] as const) {
+      const parts = [value - 2, 2] as const;
+      const share = shareOf({ value, of, parts });
+      expect(share).toMatchObject({ figure: value, whole: of, rate: false, divided: true });
+      expect(drawn(share)).toBe(value);
+      expect([marks(share, "lit"), marks(share, "later")]).toEqual(parts);
+      // Without parts they are all of one kind, and nobody is undecided or left over.
+      expect(shareOf({ value, of, open: 4 }).runs).toEqual([{ kind: "lit", count: value }]);
+    }
+    expect(drawn(shareOf({ value: 1480, of: 1210, parts: [1105, 375] }))).toBe(0);
+    expect(shareOf({ value: 14, of: 9, parts: [8, 5] })).toMatchObject({ divided: false });
   });
 
   it("says and draws none and all as they are", () => {
@@ -157,11 +185,10 @@ describe("shareOf", () => {
     expect(marks(shareOf({ value: 11, of: 860, parts: [0, 11] }), "later")).toBe(1);
   });
 
-  it("draws amounts that cannot be: too many, below nought, no number", () => {
-    expect(shareOf({ value: 12, of: 9 }).runs).toEqual([{ kind: "lit", count: 9 }]);
+  it("draws amounts that cannot be: too many undecided, below nought, no number", () => {
     expect(shareOf({ value: -3, of: 9 })).toMatchObject({ figure: 0 });
     expect(drawn(shareOf({ value: 5, of: 9, open: 40 }))).toBe(9);
     expect(shareOf({ value: 0, of: 0 }).runs).toEqual([]);
-    expect(shareOf({ value: 4, of: Number.NaN }).runs).toEqual([]);
+    expect(shareOf({ value: Number.NaN, of: 9 }).runs).toEqual([{ kind: "rest", count: 9 }]);
   });
 });

@@ -29,7 +29,7 @@ export type RankProps = Omit<ComponentProps<"div">, "children"> & {
   /**
    * Where one stands, 1 the first. A mean place may lie between two (6.4). `"beyond"` where one is
    * only known to stand past the end of the list, `null` (or a 0) where nobody knows: the word for it
-   * then stands alone, in muted italics, and nothing is drawn.
+   * then stands alone, in muted italics, and nothing is drawn, with `value={false}` too.
    */
   place: RankPlace;
   /**
@@ -64,7 +64,8 @@ export type RankProps = Omit<ComponentProps<"div">, "children"> & {
    * What is written as the place, in a word or two, where it is not the number: „geteilter 3.“,
    * „nicht gelistet“. Assistive tech hears it too, unless `label` says more. `false` where the page
    * writes it already (a `Stat`'s figure, „Platz 9 von 14“ beside it in a line, which it then hides
-   * from assistive tech) or where its title has to stay the loudest.
+   * from assistive tech) or where its title has to stay the loudest. A place nobody knows is written
+   * even so („Platz unbekannt“), since there is no drawing to say it: the page needs no word for it.
    */
   value?: ReactNode;
   /** How the place is written, as `Intl.NumberFormat` options; one decimal at most unless given. */
@@ -118,14 +119,16 @@ export function Rank({
   const decimals = decimalsOf(format);
   const standing = standingOf(place, of, reach, decimals);
   const isSmall = size === "sm";
+  // Where nobody knows the place there is nothing to draw, and the word says it.
   const layout = rankLayout(standing, size);
-  const { own, words } = layout;
+  /** Whether the word stands in the drawing's stead, as the page writes the places itself. */
+  const isInstead = !layout && value === false;
   const isNumber = typeof standing.place === "number";
-  const written = value !== false && (
+  const written = (value !== false || isInstead) && (
     <span
       data-slot="rank-value"
       className={cn(
-        own && "whitespace-nowrap",
+        layout && "whitespace-nowrap",
         // Digits of one width only where they stand under each other.
         isSmall && "tabular-nums",
         isNumber
@@ -137,23 +140,35 @@ export function Rank({
             ]
           : [
               "text-sm font-normal",
-              !isSmall && "leading-6",
+              // In a drawing's stead it makes its row no higher than the drawing did.
+              isSmall ? isInstead && "leading-none" : "leading-6",
               // At `lg` our own words are no quieter than those about the reach.
-              own && size === "lg" ? "text-fg-body" : "text-fg-muted",
-              !own && "italic",
+              layout && size === "lg" ? "text-fg-body" : "text-fg-muted",
+              !layout && "italic",
             ],
       )}
     >
-      {value ?? <RankFigure {...figureOf(standing)} format={format} size={size} />}
+      {isInstead ? (
+        // Nothing beside it says that this is about a place.
+        <RankLabel {...figureOf(standing)} />
+      ) : (
+        (value ?? <RankFigure {...figureOf(standing)} format={format} size={size} />)
+      )}
     </span>
   );
   const reached = standing.reach && (reachLabel ?? <RankReachWords {...standing.reach} />);
   const spoken = label ?? (value || <RankLabel {...figureOf(standing)} format={format} />);
-  // Where nobody knows the place the word says it, and there is nothing to draw.
-  const isDrawn = own !== null || value === false;
-  const drawing = isDrawn && <Drawing layout={layout} size={size} tone={tone} isKnown={isNumber} />;
+  const drawing = layout && <Drawing layout={layout} size={size} tone={tone} isKnown={isNumber} />;
 
-  if (isSmall)
+  if (isSmall) {
+    // So that what stands beside it makes a column: a number is as wide as the longest place of the
+    // list with its decimals, or „> 10“, the word in a drawing's stead as wide as the drawing.
+    const longest = String(standing.of).length + 1 + Math.max(1, decimals);
+    const roomOfWord = isInstead
+      ? rankSizes.sm.least
+      : layout
+        ? `var(--rank-number, ${longest}ch)`
+        : undefined;
     return (
       <span
         data-slot="rank"
@@ -172,25 +187,14 @@ export function Rank({
           {reached && <>, {reached}</>}
         </span>
         {written && (
-          <span
-            aria-hidden
-            // As wide as the longest place of the list with its decimals, or „> 10“: the drawings make
-            // a column.
-            style={
-              isDrawn
-                ? {
-                    minWidth: `var(--rank-number, ${String(standing.of).length + 1 + Math.max(1, decimals)}ch)`,
-                  }
-                : undefined
-            }
-            className="text-control"
-          >
+          <span aria-hidden style={{ minWidth: roomOfWord }} className="text-control">
             {written}
           </span>
         )}
         {drawing}
       </span>
     );
+  }
 
   return (
     <div
@@ -209,15 +213,15 @@ export function Rank({
           {detail}
         </div>
       )}
-      <div className={cn("@container", (name || detail) && isDrawn && "mt-2")}>
-        <div className="relative [--rank-dir:1] rtl:[--rank-dir:-1]" style={layout.properties}>
+      <div className={cn("@container", (name || detail) && layout && "mt-2")}>
+        <div className="relative [--rank-dir:1] rtl:[--rank-dir:-1]" style={layout?.properties}>
           <span className="sr-only">{spoken}</span>
           {written &&
-            (own ? (
+            (layout ? (
               <div aria-hidden className={cn("relative", size === "lg" ? "h-10" : "h-6")}>
                 <span
                   className="absolute start-0 bottom-0 w-max"
-                  style={beginningAt(`${own.css} - 50%`)}
+                  style={beginningAt(`${layout.own.css} - 50%`)}
                 >
                   {written}
                 </span>
@@ -226,7 +230,7 @@ export function Rank({
               <div aria-hidden>{written}</div>
             ))}
           {drawing}
-          {isDrawn && layout.numbers.length > 0 && (
+          {layout && layout.numbers.length > 0 && (
             <div
               aria-hidden
               data-slot="rank-numbers"
@@ -248,14 +252,14 @@ export function Rank({
               ))}
             </div>
           )}
-          {words && (
+          {layout?.words && (
             <div
               data-slot="rank-reach"
               className={cn(
                 "w-max max-w-full text-sm leading-5",
                 size === "lg" ? "mt-2 text-fg-body" : "mt-1.5 text-fg-muted",
               )}
-              style={beginningAt(words.css)}
+              style={beginningAt(layout.words.css)}
             >
               <div>{reached}</div>
               {reachDetail && <div className="text-fg-muted">{reachDetail}</div>}
@@ -314,16 +318,14 @@ function Drawing({
           <Dot key={mark.place} mark={mark} />
         ),
       )}
-      {own && (
-        <span
-          data-slot="rank-own"
-          className={cn(
-            "absolute top-0 rounded-full",
-            isKnown ? cn("bg-current", forcedBox.text) : cn("bg-fg-muted", forcedBox.quiet),
-          )}
-          style={{ insetInlineStart: cssOf(plus(own, -c.disc / 2)), width: c.disc, height: c.disc }}
-        />
-      )}
+      <span
+        data-slot="rank-own"
+        className={cn(
+          "absolute top-0 rounded-full",
+          isKnown ? cn("bg-current", forcedBox.text) : cn("bg-fg-muted", forcedBox.quiet),
+        )}
+        style={{ insetInlineStart: cssOf(plus(own, -c.disc / 2)), width: c.disc, height: c.disc }}
+      />
     </span>
   );
 }
