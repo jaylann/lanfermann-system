@@ -388,7 +388,7 @@ export const PhoneSheet: Story = {
   },
 };
 
-/** Read while its list changes: another one that now stands in its place is not read for it. */
+/** Read while its list grows at the front: it is the same one that stays read, and has the focus. */
 export const Changing: Story = {
   render: function Changing(args) {
     const [events, setEvents] = useState(args.events);
@@ -408,9 +408,14 @@ export const Changing: Story = {
     const chipAt = canvasElement.querySelector(chip(keyOf(years.year, television)))!;
     send(chipAt, "pointermove", { ...at(chipAt), pointerType: "mouse" });
     await waitFor(() => expect(sheetOf(canvasElement)).toBe(television));
+    const link = canvasElement.querySelector<HTMLElement>(
+      `li[data-event="${keyOf(years.year, television)}"] a`,
+    )!;
+    link.focus();
     canvas.getByRole("button", { name: "Neues Schild eintragen" }).click();
-    await waitFor(() => expect(litOf(canvasElement)).toEqual([]));
-    await expect(sheetOf(canvasElement)).toBe("");
+    await waitFor(() => expect(litOf(canvasElement)).toEqual([keyOf(years.year, television) + 1]));
+    await expect(sheetOf(canvasElement)).toBe(television);
+    await expect(link).toHaveFocus();
   },
 };
 

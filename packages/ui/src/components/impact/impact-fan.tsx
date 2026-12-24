@@ -266,14 +266,15 @@ export function ImpactFan({ label, summary, drawIn = true, className, ...props }
           </div>
           <Ties {...{ rows, drawIn, reads, active }} places={narrow} width={NARROW.tie} />
           <Ties {...{ rows, drawIn, reads, active }} places={wide} width={WIDE.tie} wide />
-          {/* Without words the chips are for the eye and the pointer: the list has all of them. */}
+          {/* Without words the chips are for the eye and the pointer: the list has all of them. A row
+              is moved by its margin: a `translate` would be a layer, and hold the targets in it. */}
           <div aria-hidden className="touch-row relative impact-wide:hidden">
             {rows.map((row, at) =>
               row.kind === "usual" ? null : (
                 <div
                   key={row.id}
                   data-event={row.kind === "event" ? row.events[0]!.key : undefined}
-                  className="absolute inset-x-0 flex -translate-y-1/2"
+                  className="absolute inset-x-0 -mt-3 flex h-6"
                   style={placeIn(narrow, row, at)}
                 >
                   {row.kind === "event" ? (
