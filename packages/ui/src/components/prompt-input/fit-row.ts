@@ -190,7 +190,8 @@ export type FittedRow = HTMLElement & { stopFitting?: () => void };
  *
  * `__name` is esbuild's: a server bundled with its `keepNames` (as Wrangler does) has a call of it
  * round every function inside, and the helper itself outside, where the page does not have it.
+ * Where a build leaves something else out, the row goes by the prompt's width until React is there.
  */
 export function fitScript(): string {
-  return `(function(r,__name){r.stopFitting=(${fitRow.toString()})(r)})(document.currentScript.parentElement,function(f){return f})`;
+  return `(function(r,__name){try{r.stopFitting=(${fitRow.toString()})(r)}catch(e){}})(document.currentScript.parentElement,function(f){return f})`;
 }

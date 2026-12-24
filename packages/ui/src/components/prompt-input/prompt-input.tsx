@@ -413,7 +413,7 @@ export type PromptInputActionsProps = ComponentProps<"div"> & {
  * the names on the chips, the keys' chevrons, the chips themselves (into the + menu, which counts
  * them), the settings from their last part to their first, and last the model's name. All of it is
  * still read out. A key or a text of your own counts at its full width, and the parts above give
- * way for it: keep it short.
+ * way for it: keep it short, or let a text take what is left (`w-0 min-w-16 flex-1 truncate`).
  */
 export function PromptInputActions({
   className,
