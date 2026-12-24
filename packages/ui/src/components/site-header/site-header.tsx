@@ -18,6 +18,7 @@ import { Button } from "@/components/button/button";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { Icon } from "@/components/icon/icon";
 import { useScrollEdges } from "@/components/scroll-fade/use-scroll-edges";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/locale/locale";
 
@@ -164,6 +165,7 @@ export function SiteHeaderMenu({
     sheet.current = node;
     setMounted(node !== null);
   }, []);
+  const popupRef = useClosingPopup(sheetRef, undefined);
   const close = () => menu.current?.close();
   return (
     <DialogPrimitive.Root actionsRef={menu} {...dialog}>
@@ -182,7 +184,7 @@ export function SiteHeaderMenu({
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Popup
-          ref={sheetRef}
+          ref={popupRef}
           // The menu itself takes the focus, so it is announced by its name, and Tab goes from
           // the top row down, as it is read.
           initialFocus={sheet}
@@ -201,7 +203,8 @@ export function SiteHeaderMenu({
           className={cn(
             "group/menu fixed inset-x-0 top-0 z-50 h-lvh overflow-y-auto overscroll-contain bg-ground/99 text-base text-fg-body outline-hidden",
             "transition-opacity spring-sheet data-starting-style:opacity-0",
-            "data-ending-style:opacity-0 data-ending-style:spring-leave",
+            // A press while it fades goes past it, as Base UI does it for a sheet in a viewport.
+            "data-closed:pointer-events-none data-ending-style:opacity-0 data-ending-style:spring-leave",
           )}
         >
           <div className="flex min-h-lvh flex-col pb-[calc(100lvh-100dvh)]">

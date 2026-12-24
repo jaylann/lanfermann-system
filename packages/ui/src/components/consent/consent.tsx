@@ -17,6 +17,7 @@ import {
 import { useGround } from "@/components/ground/ground";
 import { linkVariants } from "@/components/link/link-variants";
 import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { cn, mergeClassName } from "@/lib/cn";
 
 import { ConsentCard, type ConsentView } from "./consent-card";
@@ -331,6 +332,7 @@ function ConsentBanner({ defaultView, ...card }: ConsentBannerProps) {
       popup.current = null;
     };
   }, []);
+  const popupRef = useClosingPopup(watch, undefined);
 
   return (
     <DialogPrimitive.Portal>
@@ -340,7 +342,7 @@ function ConsentBanner({ defaultView, ...card }: ConsentBannerProps) {
         className={consentAnchor}
       >
         <DialogPrimitive.Popup
-          ref={watch}
+          ref={popupRef}
           data-slot="consent-banner"
           data-theme={pageGround}
           // First visit: the card itself, not a button (that would lean towards an answer).

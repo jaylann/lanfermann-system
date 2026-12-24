@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { toasterSurface } from "@/components/toast/toaster-surface";
+import { useClosingPopup } from "@/internal/closing-popup";
 import {
   overlayBackdrop,
   overlayDescription,
@@ -38,6 +39,7 @@ export function AlertDialogClose(props: AlertDialogPrimitive.Close.Props) {
 export function AlertDialogContent({ className, ...props }: AlertDialogPrimitive.Popup.Props) {
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Backdrop
@@ -55,6 +57,7 @@ export function AlertDialogContent({ className, ...props }: AlertDialogPrimitive
           data-mode={groundMode}
           className={mergeClassName([overlayPopup, "max-w-sm"], className)}
           {...props}
+          ref={popupRef}
         />
       </AlertDialogPrimitive.Viewport>
     </AlertDialogPrimitive.Portal>

@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/button/button";
 import { useGround, useGroundMode } from "@/components/ground/ground";
 import { comesFromToast, toasterSurface } from "@/components/toast/toaster-surface";
+import { useClosingPopup } from "@/internal/closing-popup";
 import { CloseGlyph } from "@/internal/glyphs";
 import {
   overlayBackdrop,
@@ -70,6 +71,7 @@ export function DialogContent({
   const { messages } = useLocale();
   const ground = useGround();
   const groundMode = useGroundMode();
+  const popupRef = useClosingPopup(props.ref, props.finalFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop data-slot="dialog-backdrop" className={overlayBackdrop} />
@@ -84,6 +86,7 @@ export function DialogContent({
           data-mode={groundMode}
           className={mergeClassName(overlayPopup, className)}
           {...props}
+          ref={popupRef}
         >
           {children}
           {/* Last in the DOM, so focus lands on the content first, not on the way out. */}
