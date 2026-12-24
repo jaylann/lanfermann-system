@@ -98,8 +98,13 @@ export {
   CardDescription,
   CardFooter,
   CardHeader,
+  CardOpens,
+  CardPicture,
+  CardRow,
+  type CardRowProps,
   CardTitle,
 } from "./components/card/card";
+export { CardLink, type CardLinkProps } from "./components/card/card-link";
 export { Checkbox, type CheckboxProps } from "./components/checkbox/checkbox";
 export { CheckboxCard, type CheckboxCardProps } from "./components/checkbox-card/checkbox-card";
 export {
@@ -486,6 +491,17 @@ export {
   type EmptyTitleProps,
 } from "./components/empty/empty";
 export {
+  Expectation,
+  type ExpectationProps,
+  type ExpectationWords,
+} from "./components/expectation/expectation";
+export { ExpectationRow, type ExpectationRowProps } from "./components/expectation/expectation-row";
+export {
+  type ExpectationOutcome,
+  type ExpectationReading,
+  readExpectation,
+} from "./components/expectation/reading";
+export {
   Field,
   FieldDescription,
   FieldError,
@@ -564,6 +580,11 @@ export {
 } from "./components/file-upload/files";
 export { FirstLine, type FirstLineProps } from "./components/first-line/first-line";
 export { Form, type FormProps } from "./components/form/form";
+export type {
+  FunnelRiverEnd,
+  FunnelRiverEnds,
+  FunnelRiverLoss,
+} from "./components/funnel/across/across-types";
 export {
   Funnel,
   type FunnelMark,
@@ -639,6 +660,9 @@ export {
   type IconTileImageProps,
   type IconTileProps,
 } from "./components/icon-tile/icon-tile";
+export { type ImpactDay, type ImpactEvent, type ImpactResult } from "./components/impact/impact";
+export { ImpactFan, type ImpactFanProps } from "./components/impact/impact-fan";
+export { ImpactStairs, type ImpactStairsProps } from "./components/impact/impact-stairs";
 export { Input, type InputProps } from "./components/input/input";
 export {
   InputGroup,
@@ -939,6 +963,7 @@ export {
   type UseSelectionOptions,
 } from "./components/selection/use-selection";
 export { Separator, type SeparatorProps } from "./components/separator/separator";
+export { SeriesSwatch, type SeriesSwatchProps } from "./components/series-swatch/series-swatch";
 export { Shimmer, type ShimmerProps } from "./components/shimmer/shimmer";
 export {
   Shortcut,
@@ -1061,6 +1086,9 @@ export {
   type SparklineStretch,
 } from "./components/sparkline/sparkline";
 export { Spinner, type SpinnerProps } from "./components/spinner/spinner";
+export { Star, type StarProps } from "./components/star/star";
+export type { StarTone } from "./components/star/star-drawing";
+export { StarRow, type StarRowProps } from "./components/star/star-row";
 export {
   Stat,
   StatChange,
@@ -1157,8 +1185,11 @@ export {
 export {
   TimeSeriesChart,
   type TimeSeriesChartActive,
+  type TimeSeriesChartAhead,
   type TimeSeriesChartIncomplete,
+  type TimeSeriesChartLift,
   type TimeSeriesChartMarker,
+  type TimeSeriesChartPassing,
   type TimeSeriesChartProps,
   type TimeSeriesChartSeries,
   type TimeSeriesChartWords,
@@ -1169,6 +1200,7 @@ export {
   type TimeSeriesChartGroupProps,
   type TimeSeriesChartStretch,
 } from "./components/time-series-chart/time-series-chart-group";
+export { type TimeSeriesChartWayWords } from "./components/time-series-chart/way-text";
 export {
   Timeline,
   TimelineGroup,
@@ -1226,6 +1258,14 @@ export {
   TraceSummary,
   type TraceSummaryProps,
 } from "./components/trace/trace";
+export type { TrackRecordWords } from "./components/track-record/figure";
+export type {
+  TrackRecordChance,
+  TrackRecordKind,
+  TrackRecordTry,
+} from "./components/track-record/judge";
+export type { TrackRecordActive } from "./components/track-record/reading";
+export { TrackRecord, type TrackRecordProps } from "./components/track-record/track-record";
 export {
   Tracker,
   type TrackerItem,

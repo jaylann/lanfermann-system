@@ -29,10 +29,10 @@ export function bentAt(share: number): number {
   return HOLD + (1 - HOLD) * (1.5 * along * (1 - along) + along ** 3);
 }
 /** How far from a corner a circle's handle stands, as a share of its radius. */
-const ROUND = 0.4477;
-const CORNER = 4;
+export const ROUND = 0.4477;
+export const CORNER = 4;
 /** How deep a tongue reaches, in px and as a share of its stream's width. */
-const TONGUE = { most: 6, share: 0.16 } as const;
+export const TONGUE = { most: 6, share: 0.16 } as const;
 /** About how wide the river and how high a row is, in px: only for how steep a bank runs. */
 const USUAL = { river: 170, row: 84 } as const;
 /** The narrowest river (`funnel-river.css`, `--river`), in px. */

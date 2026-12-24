@@ -1,7 +1,7 @@
 /**
  * How wide words are, told from their letters, so that a server can lay out words nothing has
- * measured. Take `textWidth` and `wrapped` where the typeface is the one that is drawn and a px more
- * or less is no harm; take `textWidthAtMost`, `linesIn` and `roomFor` where two texts must never
+ * measured. Take `textWidth`, `wrapped` and `lineCount` where the typeface is the one that is drawn
+ * and a px more or less is no harm; take `textWidthAtMost`, `linesIn` and `roomFor` where two texts must never
  * touch, also in the face the typeface falls back to (`type.css`) or in another script. Where the
  * browser can size a box to its words, let it.
  *
@@ -10,7 +10,8 @@
 
 /**
  * The font's own advance widths of Sofia Sans, in hundredths of the font size, at weight 500 (400 is
- * never wider by more than a hundredth). Digits are the proportional ones, not `tabular-nums`.
+ * never wider by more than a hundredth). Digits are the proportional ones, not `tabular-nums`. Of
+ * other alphabets it has the letters in use that are wider than `AT_MOST` takes them for.
  */
 const ADVANCES: readonly (readonly [number, string])[] = [
   [11, "\u202f"],
@@ -47,23 +48,45 @@ const ADVANCES: readonly (readonly [number, string])[] = [
   [65, "OQUÖÜ"],
   [66, "GHN"],
   [67, "&"],
-  [72, "w…"],
-  [74, "–"],
-  [77, "M"],
+  [71, "жф"],
+  [72, "w…ŵ"],
+  [73, "ы"],
+  [74, "–юљ"],
+  [75, "Ή"],
+  [77, "MМΜφψ"],
+  [78, "æωώ"],
+  [80, "Ψ"],
+  [81, "Φ"],
+  [82, "њЫ"],
+  [83, "ш"],
+  [84, "œÆтщФ"],
   [85, "m"],
-  [86, "W"],
+  [86, "WŴ"],
+  [87, "ЖЉ"],
+  [88, "ŒЮ"],
+  [89, "Ш"],
+  [90, "Щ"],
   [94, "%"],
+  [97, "Њ"],
 ];
 
 const ADVANCE = new Map(ADVANCES.flatMap(([width, chars]) => [...chars].map((c) => [c, width])));
 
+/** A letter without an advance of its own is as wide as it is at the most; a sign is a wide one. */
+function unknownWidth(char: string): number {
+  const most = widthAtMost(char);
+  return most === 0 || /\p{L}/u.test(char) ? 100 * most : 100;
+}
+
 /** The width of `text` in px at `size` px, up to a px on the generous side. */
 export function textWidth(text: string, size: number): number {
   let sum = 0;
-  // A letter it does not know is taken as a wide one: of a font for another script, or a sign.
-  for (const char of text) sum += ADVANCE.get(char) ?? 100;
+  for (const char of text) sum += ADVANCE.get(char) ?? unknownWidth(char);
   return Math.ceil((sum * size) / 100);
 }
+
+/** What to give `textWidth` for a text set in `tabular-nums`: each digit is as wide as a "€". */
+export const tabular = (text: string): string => text.replace(/\d/g, "€");
 
 /** The lines `text` takes when it may be `room` px wide, or null where a word alone is wider. */
 export function wrapped(text: string, size: number, room: number): string[] | null {
@@ -78,11 +101,32 @@ export function wrapped(text: string, size: number, room: number): string[] | nu
   return lines;
 }
 
+/** On how many lines `text` stands in `room` px. A word wider than that goes on in the next line. */
+export function lineCount(text: string, size: number, room: number): number {
+  let lines = 1;
+  let line = "";
+  for (const word of text.split(" ")) {
+    const longer = line === "" ? word : `${line} ${word}`;
+    if (textWidth(longer, size) <= room) {
+      line = longer;
+      continue;
+    }
+    if (line !== "") lines++;
+    lines += Math.ceil(textWidth(word, size) / room) - 1;
+    line = word;
+  }
+  return lines;
+}
+
 /**
  * The most a letter takes, in shares of the font's size: as wide as in the wider of the typeface and
  * the face it falls back to. The first that holds a letter counts; a figure is a tabular one.
  */
 const AT_MOST: readonly [letters: RegExp, width: number][] = [
+  // The sign that makes an emoji of the one before it, which alone counts as less.
+  [/\ufe0f/u, 0.6],
+  // A mark on the letter before it, and what is not seen in the middle of a line.
+  [/[\p{Mn}\u00ad\u200b-\u200f]/u, 0],
   [/[mw]/u, 0.86],
   [/[ijlIJ.,:;!|'’‘·\s]/u, 0.29],
   [/[frt()[\]/„“”"\-‐]/u, 0.4],

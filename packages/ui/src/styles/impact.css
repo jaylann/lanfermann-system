@@ -1,0 +1,205 @@
+/*
+ * Where the figure is wide enough for words beside its marks: under it they are a list. `NAMED` in
+ * `stairs-labels.ts` is the tier it begins with.
+ */
+@custom-variant impact-wide {
+  @container impact (width >= 792px) {
+    @slot;
+  }
+}
+
+/*
+ * What moved a figure, as a stair (`ImpactStairs`). Nobody measures it: the places of its chips and of
+ * their words are worked out for a few widths of the whole figure (`STAIR_TIERS` in
+ * `src/components/impact/stairs-labels.ts`; a test compares the two), and each mark takes the one of
+ * the width it stands in. So a server draws the final picture.
+ *
+ * `--y` is the middle of its chip. A mark is without a chip in the tiers of `data-lost`, has its words
+ * beside it in those of `data-named`, and before it in those of `data-before`. Elsewhere its words are
+ * cut to nothing and not hidden: assistive tech reads them, in the order of the days.
+ */
+@utility impact-mark {
+  --side: 1;
+  --words-align: flex-start;
+  @container impact (width < 340px) {
+    --y: var(--y-0);
+    &[data-lost~="0"] {
+      --chip: none;
+    }
+  }
+  @container impact (340px <= width < 400px) {
+    --y: var(--y-1);
+    &[data-lost~="1"] {
+      --chip: none;
+    }
+  }
+  @container impact (400px <= width < 480px) {
+    --y: var(--y-2);
+    &[data-lost~="2"] {
+      --chip: none;
+    }
+  }
+  @container impact (480px <= width < 560px) {
+    --y: var(--y-3);
+    &[data-lost~="3"] {
+      --chip: none;
+    }
+  }
+  @container impact (560px <= width < 660px) {
+    --y: var(--y-4);
+    &[data-lost~="4"] {
+      --chip: none;
+    }
+  }
+  @container impact (660px <= width < 792px) {
+    --y: var(--y-5);
+    &[data-lost~="5"] {
+      --chip: none;
+    }
+  }
+  @container impact (792px <= width < 860px) {
+    --y: var(--y-6);
+    &[data-lost~="6"] {
+      --chip: none;
+    }
+    &[data-named~="6"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="6"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (860px <= width < 940px) {
+    --y: var(--y-7);
+    &[data-lost~="7"] {
+      --chip: none;
+    }
+    &[data-named~="7"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="7"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (940px <= width < 1040px) {
+    --y: var(--y-8);
+    &[data-lost~="8"] {
+      --chip: none;
+    }
+    &[data-named~="8"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="8"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (1040px <= width < 1160px) {
+    --y: var(--y-9);
+    &[data-lost~="9"] {
+      --chip: none;
+    }
+    &[data-named~="9"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="9"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (1160px <= width < 1300px) {
+    --y: var(--y-10);
+    &[data-lost~="10"] {
+      --chip: none;
+    }
+    &[data-named~="10"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="10"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (1300px <= width < 1480px) {
+    --y: var(--y-11);
+    &[data-lost~="11"] {
+      --chip: none;
+    }
+    &[data-named~="11"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="11"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+  @container impact (width >= 1480px) {
+    --y: var(--y-12);
+    &[data-lost~="12"] {
+      --chip: none;
+    }
+    &[data-named~="12"] {
+      --words: auto;
+      --words-flow: visible;
+      --words-cut: none;
+      --sheet: none;
+      --sheet-name: block;
+    }
+    &[data-before~="12"] {
+      --side: -1;
+      --words-align: flex-end;
+    }
+  }
+}
+
+/* Its line, from the end of its step to its chip and to the level it found: as long as what it brought. */
+@utility impact-tie {
+  top: min(var(--foot), var(--found), var(--y));
+  height: calc(max(var(--foot), var(--found), var(--y)) - min(var(--foot), var(--found), var(--y)));
+  display: var(--chip, block);
+  /* The line of an upright step is in the same place: only what lies beyond it is drawn, and a pixel
+     into it, so that the two meet. */
+  &[data-upright] {
+    top: min(var(--y), max(var(--foot), var(--found)) - 1px);
+    height: max(
+      0px,
+      var(--y) - max(var(--foot), var(--found)) + 1px,
+      min(var(--foot), var(--found)) - var(--y) + 1px
+    );
+  }
+}
+
+@utility impact-words {
+  width: var(--words, 1px);
+  overflow: var(--words-flow, hidden);
+  clip-path: var(--words-cut, inset(50%));
+  align-items: var(--words-align);
+  /* Beside the chip, on either side of it. */
+  translate: calc(var(--side) * 20px + (var(--side) - 1) * 50%) -50%;
+}

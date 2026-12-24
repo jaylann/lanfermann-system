@@ -5,6 +5,8 @@ import { expect, waitFor } from "storybook/test";
 import { Button } from "@/components/button/button";
 import { Card, CardBar } from "@/components/card/card";
 import { Heading } from "@/components/heading/heading";
+import { SeriesSwatch } from "@/components/series-swatch/series-swatch";
+import { seriesColorAt } from "@/internal/chart/series-color";
 
 import { SegmentedBar, type SegmentedBarItem } from "./segmented-bar";
 
@@ -91,11 +93,7 @@ export const InAList: Story = {
         <ul className="flex flex-col divide-y divide-hairline text-control">
           {invoices.map((item, index) => (
             <li key={item.name} className="flex items-center gap-2 py-2">
-              <span
-                aria-hidden
-                className="size-2.5 rounded-[3px]"
-                style={{ backgroundColor: `var(--lf-series-${index + 1})` }}
-              />
+              <SeriesSwatch color={seriesColorAt(index)} />
               <span className="text-fg-body">{item.name}</span>
               <span className="ml-auto text-fg tabular-nums">
                 {item.value.toLocaleString("de-DE")} €

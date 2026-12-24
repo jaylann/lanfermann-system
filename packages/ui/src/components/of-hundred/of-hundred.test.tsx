@@ -19,6 +19,12 @@ const parts = [
   { name: "mit dem eigenen", value: 163 },
 ] as const;
 
+const returned = (inTime: number, late: number) =>
+  [
+    { name: "pünktlich", value: inTime },
+    { name: "verspätet", value: late },
+  ] as const;
+
 const draw = (node: ReactNode) => renderToStaticMarkup(node);
 /** The guests with something else about them; which props go together is for the types to say. */
 const part = (props: Partial<OfHundredProps> = {}) => (
@@ -73,6 +79,21 @@ describe("OfHundred, as it is read out", () => {
     );
   });
 
+  it("tells the parts of a value above its whole, and that it is no mistake", () => {
+    const back = { noun: "Büchern", says: "kamen zurück" };
+    expect(spoken({ ...back, value: 386, of: 340, parts: returned(301, 85), rest: "fehlen" })).toBe(
+      "386 von 340 Büchern kamen zurück: 301 pünktlich, 85 verspätet; 46 mehr als 340.",
+    );
+    expect(spoken({ ...back, value: 7, of: 5 })).toBe(
+      "7 von 5 Büchern kamen zurück, 2 mehr als 5.",
+    );
+    // Too many to draw, where the words are all there is.
+    const html = draw(part({ ...back, value: 1480, of: 1210, parts: returned(1105, 375) }));
+    expect(html).not.toContain("<svg");
+    expect(seen(html, "legend")).toContain("1.105");
+    expect(seen(html, "exact")).toBe("270 mehr als 1.210");
+  });
+
   it("asks what nobody knows, in the caller's words", () => {
     expect(spoken({ value: null })).toBe(
       "Nicht bekanntWie viele von 860 Gästen kamen mit dem Rad?",
@@ -100,6 +121,7 @@ describe("OfHundred, as it is read out", () => {
     expect(english({})).toBe("35 of every 100 guests came by bike, exactly 1,301 of 3,718.");
     expect(english({ value: null })).toBe("Not knownHow many of 3,718 guests came by bike?");
     expect(english({ tooFew: true })).toContain("Too few to tell.");
+    expect(english({ value: 3718, of: 3000 })).toContain("bike, 718 more than 3,000.");
   });
 });
 
@@ -142,7 +164,6 @@ describe("OfHundred, as it is seen", () => {
     expect(spoken({ value: -3, open: { name: "offen", value: 90 }, rest: "nicht" })).toContain(
       "0 von je 100 Gästen kamen mit dem Rad; 10 offen, 90 nicht; genau 0 von 860.",
     );
-    expect(spoken({ value: 12, of: 9 })).toContain("12 von 9 Gästen");
   });
 
   it("leaves no room for a line that is not there", () => {
@@ -184,6 +205,17 @@ describe("OfHundred, as it is seen", () => {
     expect(spokenText(html)).toContain("unter 1 mit einem Tandem, 34 allein");
     expect(html).toMatch(/<path data-mark="lit"[^>]* stroke-width="6"/);
     expect(html).toMatch(/<path data-mark="later"[^>]* stroke-width="9"/);
+  });
+
+  it("draws the parts of a value above its whole, each mark one of the value", () => {
+    const of = 9;
+    const html = draw(part({ value: 14, of, parts: returned(8, 6) }));
+    const discs = (kind: string) =>
+      new RegExp(`<path data-mark="${kind}" d="([^"]*)"`).exec(html)?.[1]?.match(/M/g)?.length;
+    expect([discs("lit"), discs("later"), discs("rest")]).toEqual([8, 6, undefined]);
+    expect(keys(html)).toBe("8 6");
+    // All of them and no more needs no such line.
+    expect(seen(draw(part({ value: of, of })), "exact")).toBeUndefined();
   });
 
   it("leaves out parts that do not add up, and those of too few", () => {

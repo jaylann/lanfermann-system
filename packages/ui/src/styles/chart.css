@@ -31,6 +31,12 @@
  * that meet or overlap are one ground and no hairline runs through it. A little stronger than the bed
  * of a `FunnelRiver` (7 %), since its edge is what a value is read against, and stronger on a dark
  * ground, where a wash of the same share is hardly seen. No text stands on it.
+ *
+ * `--lf-second-part` is how strong the second of two parts is that are both the figure, in marks one
+ * can count (`OfHundred`): the text colour at this opacity. Paler than the first on any ground and in
+ * the smallest mark, by brightness alone, and stronger than half, or the first part would be taken for
+ * the figure. The same share is a smaller step on a dark ground, so it is less there. How far it
+ * stands from the first and from the page is held in `tokens.test.ts`.
  */
 
 :root,
@@ -48,6 +54,7 @@
   --lf-series-6: #b855a6;
   --lf-series-muted: #b4b3c2;
   --lf-chance: 10%;
+  --lf-second-part: 0.6;
 
   /* Text on a series fill (the share in a tall `SegmentedBar`), whichever of white and ink reads
      at 4.5:1. On magenta neither quite does, so it is black. */
@@ -102,6 +109,7 @@
   --lf-series-6: #bc65aa;
   --lf-series-muted: #5a5969;
   --lf-chance: 11%;
+  --lf-second-part: 0.55;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;
@@ -154,6 +162,7 @@
   --lf-series-6: #fec1f0;
   --lf-series-muted: #9a8fe8;
   --lf-chance: 12%;
+  --lf-second-part: 0.55;
 
   --lf-on-series-1: #13121c;
   --lf-on-series-2: #13121c;

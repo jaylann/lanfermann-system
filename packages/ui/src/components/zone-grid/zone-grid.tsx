@@ -27,7 +27,7 @@ import { useLocale } from "@/locale/locale";
 
 import { detailCell, stuckName, stuckRule, ZoneGridLine, type ZoneReading } from "./zone-grid-line";
 import { Dash, Dot, zoneFace, zoneStyle } from "./zone-grid-marks";
-import { columnName, standingAt, tallyZones, zoneLooks } from "./zones";
+import { longestReadings, readingAt, tallyZones, zoneLooks } from "./zones";
 
 export type ZoneGridZone = {
   /** Tells the zone apart; what a cell names as its `zone`. */
@@ -185,7 +185,8 @@ const BESIDE_WORDS = 4;
  * and a place the row has no entry for (nothing at all).
  *
  * The line above reads the cell under the pointer, a finger or the keyboard in full names, and
- * counts while none is read. A step's key reads its cell too. Keyboard: the cells are one stop, the
+ * counts while none is read; the legend stands beside it only where the longest cell to read leaves
+ * it the room, else under it. A step's key reads its cell too. Keyboard: the cells are one stop, the
  * arrows move by row and column, Home and End go to the ends of the row, Ctrl+Home and Ctrl+End to
  * the first and the last cell; the steps' keys follow, each a stop of its own. Assistive tech walks
  * it as a table and hears each step once, on its key.
@@ -257,6 +258,22 @@ export function ZoneGrid({
   const looks = useMemo(() => zoneLooks(zones), [zones]);
   const tally = useMemo(() => tallyZones(rows, columns, looks), [rows, columns, looks]);
 
+  const read = active && readingAt(rows[active.row], columns[active.column], looks, placeSaid);
+  // CSS writes them, so no one finds them in the page.
+  const longest = useMemo(
+    () =>
+      longestReadings(rows, columns, looks, placeSaid).map(({ row, column, said }, index) => (
+        <span key={index} className={cn(readLine, "invisible")}>
+          <span data-text={row} className={cn(readRow, "before:content-[attr(data-text)]")} />
+          <span
+            data-text={column + said}
+            className={cn(readPlace, "before:content-[attr(data-text)]")}
+          />
+        </span>
+      )),
+    [rows, columns, looks, placeSaid],
+  );
+
   // Without a figure to write, a cell writes its zone, and only what has no name in the cells is
   // left for the legend to explain. A grid in which nothing is reached has no word to write.
   const inWords = !tally.figures && tally.reached > 0;
@@ -302,7 +319,15 @@ export function ZoneGrid({
           {written(tally.reached)}
         </span>{" "}
         {messages.charts.of} {written(tally.all)} {words.reached}
-        {tally.unknown > 0 && `, ${written(tally.unknown)} ${words.unknown}`}
+        {tally.unknown > 0 && (
+          <>
+            {", "}
+            {/* On a narrow grid it goes to the next line whole: a count stays with its words. */}
+            <span className="inline-block">
+              {written(tally.unknown)} {words.unknown}
+            </span>
+          </>
+        )}
       </>
     ));
   const openWords = hasSteps && words.open(tally.steps);
@@ -329,14 +354,17 @@ export function ZoneGrid({
           <div
             aria-hidden
             data-slot="zone-grid-head"
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5 @2xl:flex-nowrap"
+            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5"
           >
-            {/* What is read stands over what is said at rest, which keeps its room, so reading a cell
-                never moves the grid. */}
-            <p className="grid w-full min-w-0 @2xl:w-auto @2xl:flex-1">
+            {/* What is read stands over what is said at rest and over the longest there is to read,
+                unseen, which both keep their room. So the legend stands beside it, or under it where
+                the two do not fit, before anything is read, and reading a cell moves nothing. */}
+            <p className="grid w-full min-w-0 @2xl:w-auto @2xl:grow">
+              {/* `min-w-full` wins, so it always has the whole width. `max-w` only limits what it
+                  asks for beside the legend, two fifths less the gap: a long summary wraps. */}
               <span
                 className={cn(
-                  "col-start-1 row-start-1 flex min-w-0 items-baseline justify-between gap-x-4 @2xl:justify-start",
+                  "col-start-1 row-start-1 flex max-w-[calc(40cqw-1.5rem)] min-w-full items-baseline justify-between gap-x-4 @2xl:justify-start",
                   active && "invisible",
                 )}
               >
@@ -345,20 +373,15 @@ export function ZoneGrid({
                 </span>
                 {hasSteps && openSteps(cn("shrink-0", beside && "@2xl:hidden"))}
               </span>
-              {active && (
-                // The row's name gives way first, and nothing else while it can: it is in sight,
-                // while the column's may be two letters.
-                <span
-                  data-slot="zone-grid-readout"
-                  className="col-start-1 row-start-1 flex h-7 min-w-0 leading-7"
-                >
-                  <span className="shrink-[99999] truncate">{rows[active.row]?.label}</span>
-                  <span className="truncate">
-                    , {columnName(columns[active.column])}
-                    <span className="text-fg-muted">
-                      {" · "}
-                      {placeSaid(standingAt(rows[active.row], columns[active.column], looks))}
-                    </span>
+              {longest}
+              {/* It takes the room that is kept and asks for none itself. The margin is for what
+                  their letters do not tell about the longest: a px or two, which would wrap it. */}
+              {read && (
+                <span data-slot="zone-grid-readout" className={cn(readLine, "-me-1 contain-size")}>
+                  <span className={readRow}>{read.row}</span>
+                  <span className={readPlace}>
+                    {read.column}
+                    <span className="text-fg-muted">{read.said}</span>
                   </span>
                 </span>
               )}
@@ -366,7 +389,7 @@ export function ZoneGrid({
             {(legend.length > 0 || tally.unknown > 0) && (
               <p
                 data-slot="zone-grid-legend"
-                className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-fg-muted @2xl:max-w-3/5 @2xl:shrink-0 @2xl:justify-end @2xl:gap-x-3"
+                className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-fg-muted @2xl:gap-x-3"
               >
                 {legend.map((look) => (
                   <span key={look.zone.key} className="flex items-baseline gap-1 @2xl:gap-1.5">
@@ -505,3 +528,12 @@ export function ZoneGrid({
     </figure>
   );
 }
+
+/**
+ * The line that reads a cell, over what is said at rest: the row's name and what stands there, which
+ * goes under it where the line has no room for both.
+ */
+const readLine =
+  "col-start-1 row-start-1 flex min-w-0 flex-wrap content-start items-baseline leading-7 tabular-nums";
+const readRow = "max-w-full truncate";
+const readPlace = "max-w-full truncate leading-5";

@@ -112,12 +112,16 @@ export type ShortfallProps = Omit<ComponentProps<"div">, "children"> & {
 };
 
 /**
- * The column as it is drawn now. The chart asks for it once (`Aside`) and is not drawn again with every
- * step the pointer passes.
+ * The column as it is drawn now, and its words under a narrow plot. The chart asks for both once
+ * (`Aside`, `Under`) and is not drawn again with every step the pointer passes.
  */
-const ColumnContext = createContext<(plot: PlotScale) => ReactNode>(() => null);
+const DrawnContext = createContext<{
+  column: (plot: PlotScale) => ReactNode;
+  foot: (className: string) => ReactNode;
+}>({ column: () => null, foot: () => null });
 
-const Aside = ({ plot }: { plot: PlotScale }) => useContext(ColumnContext)(plot);
+const Aside = ({ plot }: { plot: PlotScale }) => useContext(DrawnContext).column(plot);
+const Under = ({ className }: { className: string }) => useContext(DrawnContext).foot(className);
 
 /** The narrowest box the wide column stands in: alone (`LEAST_WIDE` in `fan.tsx`), and beside a chart. */
 const wide = {
@@ -184,7 +188,11 @@ export function Shortfall({
   // From where it ends to the goal, or to the end of the steps where they go over it.
   const top = Math.max(to, from + gap.total);
   const aside = useMemo(
-    (): PlotAside => ({ values: [from, to, top], render: (plot) => <Aside plot={plot} /> }),
+    (): PlotAside => ({
+      values: [from, to, top],
+      render: (plot) => <Aside plot={plot} />,
+      foot: (className) => <Under className={className} />,
+    }),
     [from, to, top],
   );
 
@@ -252,8 +260,8 @@ export function Shortfall({
       </div>
     </div>
   );
-  const foot = (
-    <div className={cn("mt-3", quieter, shows.slim)}>
+  const foot = (className: string) => (
+    <div className={cn(className, quieter, shows.slim)}>
       <Foot view={view} />
     </div>
   );
@@ -278,7 +286,7 @@ export function Shortfall({
       >
         <Readable>
           {column({ domain: domain ?? [Math.min(from, to), top], height })}
-          {foot}
+          {foot("mt-3")}
         </Readable>
       </div>
     );
@@ -292,10 +300,9 @@ export function Shortfall({
       {...props}
     >
       <Readable>
-        <ColumnContext value={column}>
+        <DrawnContext value={{ column, foot }}>
           <PlotAsideProvider value={aside}>{children}</PlotAsideProvider>
-        </ColumnContext>
-        {foot}
+        </DrawnContext>
       </Readable>
     </div>
   );

@@ -88,6 +88,16 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/** `top` at an opacity over `base`, as a browser lays the two over each other. */
+function thinned(top: string, base: string, opacity: number): string {
+  const channels = (hex: string) =>
+    [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `#${channels(top)
+    .map((channel, index) => channel * opacity + channels(base)[index]! * (1 - opacity))
+    .map((channel) => Math.round(channel).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 /** A colour as OKLab, from `#rrggbb`. */
 function toOklab(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -131,6 +141,18 @@ function mixOklab(hue: string, base: string, share: number): string {
   const [from, to] = [toOklab(hue), toOklab(base)];
   const at = (index: 0 | 1 | 2) => from[index] * share + to[index] * (1 - share);
   return fromOklab([at(0), at(1), at(2)]);
+}
+
+/** A translucent `rgb(r g b / a)` laid over a hex, as the two are seen. */
+function laidOver(base: string, wash: string | undefined): string {
+  const [, r, g, b, alpha] = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(wash ?? "")!.map(Number);
+  const below = Number.parseInt(base.slice(1), 16);
+  return `#${[r!, g!, b!]
+    .map((channel, at) =>
+      Math.round(channel * alpha! + ((below >> (16 - at * 8)) & 255) * (1 - alpha!)),
+    )
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`;
 }
 
 const css =
@@ -187,6 +209,12 @@ const pairs: [string, string, number][] = [
   // A symbol on a raised plate (a raised `IconTile`, a menu's `Tile`): decoration, a mark.
   ["text-muted", "raised", MARK],
   ["text", "raised-pressed", TEXT],
+  // A card that opens as a whole, up and down; its gloss and its light are tested below.
+  ...["opening", "opening-pressed"].flatMap((face): [string, string, number][] => [
+    ["text", face, TEXT],
+    ["text-body", face, TEXT],
+    ["text-muted", face, TEXT],
+  ]),
   ["text", "sheet", TEXT],
   ["text-muted", "sheet", TEXT],
   // Segment labels sit on the trough, card footers on the well.
@@ -365,18 +393,8 @@ describe("ground tokens", () => {
   // the face its words stand on is the two mixed (`dangerRow` in menu.tsx).
   it.each([...byScope.keys()])("a highlighted danger row reads on %s", (scope) => {
     const tokens = byScope.get(scope)!;
-    const wash = tokens.get("--lf-danger-soft")!;
-    const hover = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(tokens.get("--lf-hover") ?? "");
-    expect(hover, `--lf-hover on ${scope}`).not.toBeNull();
-    const alpha = Number(hover![4]);
-    const base = Number.parseInt(wash.slice(1), 16);
-    const face = [base >> 16, (base >> 8) & 255, base & 255]
-      .map((channel, index) =>
-        Math.round(Number(hover![index + 1]) * alpha + channel * (1 - alpha)),
-      )
-      .map((channel) => channel.toString(16).padStart(2, "0"))
-      .join("");
-    expect(contrast(tokens.get("--lf-danger")!, `#${face}`)).toBeGreaterThanOrEqual(TEXT);
+    const face = laidOver(tokens.get("--lf-danger-soft")!, tokens.get("--lf-hover"));
+    expect(contrast(tokens.get("--lf-danger")!, face)).toBeGreaterThanOrEqual(TEXT);
   });
 
   // A chosen watermark card (`choiceCardWatermark`): its words stand on the surface under a wash
@@ -386,20 +404,24 @@ describe("ground tokens", () => {
   it.each([...byScope.keys()])("a chosen watermark card reads on %s", (scope) => {
     const tokens = byScope.get(scope)!;
     const accent = resolve(tokens, "--lf-accent")!;
-    const over = (top: string, base: string, alpha: number) => {
-      const [a, b] = [Number.parseInt(top.slice(1), 16), Number.parseInt(base.slice(1), 16)];
-      return `#${[16, 8, 0]
-        .map((shift) =>
-          Math.round(((a >> shift) & 255) * alpha + ((b >> shift) & 255) * (1 - alpha)),
-        )
-        .map((channel) => channel.toString(16).padStart(2, "0"))
-        .join("")}`;
-    };
-    const wash = over(accent, resolve(tokens, "--lf-surface")!, 0.08);
+    const wash = thinned(accent, resolve(tokens, "--lf-surface")!, 0.08);
     for (const text of ["--lf-text", "--lf-text-muted"]) {
       const colour = resolve(tokens, text)!;
       expect(contrast(colour, wash), `${text} on the wash`).toBeGreaterThanOrEqual(TEXT);
     }
+  });
+
+  // The words of a card that opens stand on its gloss, at its strongest here, and under the
+  // pointer on the light as well; there the quiet ones step up to the body colour.
+  it.each(SCOPES)("the words of a card that opens read on its gloss on $ground, $mode", (scope) => {
+    const tokens = byScope.get(label(scope))!;
+    const depth = tokensFor(scope.ground, scope.mode, depthCss, "--depth-");
+    const glossy = laidOver(resolve(tokens, "--lf-opening")!, depth.get("--depth-opening-gloss"));
+    for (const text of ["--lf-text", "--lf-text-body", "--lf-text-muted"])
+      expect(contrast(resolve(tokens, text)!, glossy), text).toBeGreaterThanOrEqual(TEXT);
+    const lit = laidOver(glossy, depth.get("--depth-opening-light"));
+    for (const text of ["--lf-text", "--lf-text-body"])
+      expect(contrast(resolve(tokens, text)!, lit), `${text}, lit`).toBeGreaterThanOrEqual(TEXT);
   });
 
   // A value written in a `HeatGrid` cell stands on a step of the heat scale: the hue (series 1,
@@ -473,6 +495,19 @@ describe("ground tokens", () => {
     });
   });
 
+  // The second of two parts in marks one can count (`OfHundred`) is the text colour at
+  // `--lf-second-part`. In marks 3px across it has to be told from the first by brightness alone,
+  // and it counts as much, so it stays nearer to the text than to the page.
+  describe.each([...byScope.keys()])("the second part on %s", (scope) => {
+    const tokens = byScope.get(scope)!;
+    it.each(["ground", "surface", "sheet"])("on the %s", (below) => {
+      const [text, surface] = [resolve(tokens, "--lf-text")!, resolve(tokens, `--lf-${below}`)!];
+      const second = thinned(text, surface, Number(tokens.get("--lf-second-part")));
+      expect(contrast(text, second), "to the first part").toBeGreaterThanOrEqual(2);
+      expect(contrast(second, surface), "to the page").toBeGreaterThan(contrast(text, second));
+    });
+  });
+
   // The hairline inside the country a `WorldMap`'s line names lies on the strongest step
   // (`HAIRLINE` in `map-shapes.tsx`): a line, so 3:1.
   describe.each(["accent", "neutral"] as const)("the named country's line on %s", (tone) => {
@@ -509,13 +544,7 @@ describe("ground tokens", () => {
       tokens.get("--lf-trough")!,
       resolve(tokens, "--lf-raised")!,
     ];
-    const channels = (hex: string) =>
-      [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-    const fadedOn = (below: string) =>
-      `#${channels(text)
-        .map((channel, index) => Math.round(channel * fade + channels(below)[index]! * (1 - fade)))
-        .map((channel) => channel.toString(16).padStart(2, "0"))
-        .join("")}`;
+    const fadedOn = (below: string) => thinned(text, below, fade);
     expect(contrast(fadedOn(trough), trough), "on the trough").toBeGreaterThanOrEqual(MARK);
     expect(contrast(fadedOn(thumb), thumb), "in the thumb").toBeGreaterThanOrEqual(MARK);
     expect(contrast(fadedOn(trough), trough)).toBeLessThanOrEqual(contrast(muted, trough));

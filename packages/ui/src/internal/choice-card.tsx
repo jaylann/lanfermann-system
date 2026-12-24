@@ -39,6 +39,8 @@ export const choiceCard = [
   // fades in under the pointer and out when it leaves. Not on a touch screen, which has no
   // pointer to follow, and not on a card that cannot be chosen.
   "before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0",
+  // The place is the card's alone (it does not inherit), so a move styles nothing but the light.
+  "before:[--light-x:inherit] before:[--light-y:inherit]",
   "before:bg-[radial-gradient(240px_circle_at_var(--light-x,50%)_var(--light-y,50%),var(--depth-bevel-light),transparent_70%)]",
   "before:transition-opacity before:spring-settle not-has-[[data-slot=choice-control][data-disabled]]:hover:before:opacity-100",
   "has-[[data-slot=choice-control]:focus-visible]:outline-2 has-[[data-slot=choice-control]:focus-visible]:outline-offset-2 has-[[data-slot=choice-control]:focus-visible]:outline-accent",
@@ -47,11 +49,14 @@ export const choiceCard = [
 
 /**
  * Where the pointer is on the card, for its light: written straight onto the card as two custom
- * properties, so a move never renders. Put it on the card as `onPointerMove`.
+ * properties, so a move never renders. Put it on the card as `onPointerMove`. A part that covers
+ * the card and hears the moves in its place (a `CardLink`) names the card.
  */
-export function followPointer(event: PointerEvent<HTMLElement>) {
+export function followPointer(
+  event: PointerEvent<HTMLElement>,
+  card: HTMLElement = event.currentTarget,
+) {
   if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-  const card = event.currentTarget;
   const box = card.getBoundingClientRect();
   card.style.setProperty("--light-x", `${event.clientX - box.left}px`);
   card.style.setProperty("--light-y", `${event.clientY - box.top}px`);

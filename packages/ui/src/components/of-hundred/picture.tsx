@@ -1,7 +1,7 @@
 import { forcedStroke } from "@/internal/chart/forced-colors";
 import { cn } from "@/lib/cn";
 
-import type { MarkKind, MarkRun } from "./share";
+import { countOf, type MarkKind, type MarkRun } from "./share";
 
 /** The marks of one size, in px of a text of 16px; drawn in rem, so they grow with the words. */
 type Scale = {
@@ -33,19 +33,17 @@ const wideOf = ({ pitch, r }: Scale) => (ACROSS - 1) * pitch + 2 * r;
 const rem = (px: number) => `${px / 16}rem`;
 
 /**
- * What a mark is drawn with. The second part stays close to the first, since both count: at half
- * the ink the eye took the first part alone for the figure. It is paler by `opacity`, never by the
- * colour's own: WebKit paints the cap of a line without length twice, which made it as strong.
+ * What a mark is drawn with. The second part is paler by `opacity` (`--lf-second-part`, `chart.css`),
+ * never by the colour's own: WebKit paints the cap of a line without length twice, which made it as
+ * strong as the first.
  */
 const strokes: Record<"lit" | "later" | "few" | "open" | "rest", string> = {
   lit: cn("stroke-fg", forcedStroke.text),
-  later: cn("stroke-fg opacity-70", forcedStroke.text),
+  later: cn("stroke-fg opacity-(--lf-second-part)", forcedStroke.text),
   few: cn("stroke-fg-muted", forcedStroke.text),
   open: cn("stroke-fg-muted", forcedStroke.text),
   rest: cn("stroke-line", forcedStroke.quiet),
 };
-
-const countOf = (runs: readonly MarkRun[]) => runs.reduce((all, run) => all + run.count, 0);
 
 type Place = readonly [x: number, y: number];
 

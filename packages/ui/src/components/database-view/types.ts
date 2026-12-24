@@ -335,7 +335,7 @@ export type DatabaseNumberChange = {
  * or shows them before any `status` and `select`: the order of the view's properties decides. Of
  * more than five they stand there in figures, „7 von 10“.
  *
- * At a row's size 4,7 and 4,95 are drawn alike, so averages need a number property beside it.
+ * At a row's size 4,8 and 4,95 are drawn alike, so averages need a number property beside it.
  */
 export type DatabaseRatingProperty = PropertyBase &
   PropertyWithUnknown & {

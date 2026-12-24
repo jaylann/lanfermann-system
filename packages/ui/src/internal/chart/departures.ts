@@ -10,12 +10,15 @@
 import { extent, known } from "./scale";
 import { type Direction, type Stretch, type UsualPoint, usualPoints } from "./usual";
 
+/**
+ * How far from its usual a day has to be to fill the height: in the values' own unit, or as a share
+ * of the busiest usual day among those that stood out. Above nought, either.
+ */
+export type UsualReach = number | { share: number };
+
 export type DepartureOptions = {
-  /**
-   * How far from its usual a day has to be to fill the height, in the values' own unit, above
-   * nought. Left out, each day is taken as a share of its usual, and as much again fills it.
-   */
-  reach?: number;
+  /** Left out, each day is taken as a share of its own usual, and as much again fills the height. */
+  reach?: UsualReach;
   /** How high the drawing is, in px, without the half stroke at its head and its foot. */
   room: number;
   /** The width of its line, in px. */
@@ -33,6 +36,48 @@ export type Departures = {
 
 /** The lowest and the highest of some departures, and the level, which is always between them. */
 const around = (off: readonly (number | null)[]) => extent([0, ...off])!;
+
+const above = (one: number | undefined) => (known(one) && one > 0 ? one : undefined);
+
+/**
+ * How far each day is from its usual, and how far fills the height.
+ *
+ * As a share of its own usual, unless a `reach` is in the values' unit. A share of nothing says
+ * nothing, so where a day is usually nought, or a `reach` asks for it, a rise is held against the
+ * busiest usual day of the stretches: one more on a quiet day is then not worth a whole day. A fall
+ * keeps its own usual even there, or a day on which nothing came would not be at full depth.
+ */
+function departuresOf(
+  values: readonly (number | null)[],
+  usual: readonly (number | null)[],
+  beyond: (day: number) => boolean,
+  reach: UsualReach | undefined,
+): { off: (number | null)[]; full: number } {
+  const amount = above(typeof reach === "number" ? reach : undefined);
+  const share = above(typeof reach === "object" ? reach.share : undefined);
+  const each = (of: (value: number, one: number) => number) =>
+    values.map((value, day) => {
+      const one = usual[day];
+      return known(value) && known(one) ? of(value, one) : null;
+    });
+
+  // A day that is usually nought and was nought, a closed one, is as usual and needs no share.
+  const lone = values.some((value, day) => !!value && usual[day] === 0 && beyond(day));
+  const busiest = Math.max(0, ...usual.map((one, day) => (known(one) && beyond(day) ? one : 0)));
+  // Nor does a share of less than nothing say anything (a winter's degrees).
+  const shares = usual.every((one) => !known(one) || one >= 0);
+  if (amount !== undefined || !shares || ((lone || share !== undefined) && busiest === 0)) {
+    // Amounts without a `reach` have nothing to be held against but their own furthest day.
+    return { off: each((value, one) => value - one), full: amount ?? 0 };
+  }
+  if (!lone && share === undefined) {
+    return { off: each((value, one) => (one === 0 ? 0 : value / one - 1)), full: 1 };
+  }
+  return {
+    off: each((value, one) => (value - one) / (value < one && one > 0 ? one : busiest)),
+    full: share ?? 1,
+  };
+}
 
 /**
  * Where each day stands against a straight level.
@@ -63,23 +108,9 @@ export function usualDepartures(
     }))
     .filter(({ from, to }) => from <= to);
   const beyond = (day: number) => stretches.some(({ from, to }) => day >= from && day <= to);
-  const asked = known(reach) && reach > 0 ? reach : undefined;
-  // A share of nothing says nothing, nor does one of less than nothing (a winter's degrees). A day
-  // that is usually nought and was nought, a closed one, is as usual and needs no share.
-  const shares =
-    asked === undefined &&
-    usual.every((one) => !known(one) || one >= 0) &&
-    !values.some((value, day) => !!value && usual[day] === 0 && beyond(day));
-  const off = values.map((value, day) => {
-    const one = usual[day];
-    if (!known(value) || !known(one)) return null;
-    if (!shares) return value - one;
-    return one === 0 ? 0 : value / one - 1;
-  });
+  const { off, full } = departuresOf(values, usual, beyond, reach);
   const days = ({ from, to }: Stretch) => off.slice(from, to + 1);
   const [least, most] = around(stretches.flatMap(days));
-  // Amounts without a `reach` have nothing to be held against but their own furthest day.
-  const full = asked ?? (shares ? 1 : 0);
   const px = room / (Math.max(most - least, full) || 1);
 
   const level = off.map((one) => (one === null ? null : 0));

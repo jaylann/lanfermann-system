@@ -25,6 +25,8 @@ import { SegmentedBar } from "@/components/segmented-bar/segmented-bar";
 import { Shortfall } from "@/components/shortfall/shortfall";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { TimeSeriesChart } from "@/components/time-series-chart/time-series-chart";
+import type { TrackRecordKind } from "@/components/track-record/judge";
+import { TrackRecord } from "@/components/track-record/track-record";
 import { Tracker } from "@/components/tracker/tracker";
 import { Waterfall } from "@/components/waterfall/waterfall";
 import { WithinLimits } from "@/components/within-limits/within-limits";
@@ -45,6 +47,7 @@ import {
   forcedHairline,
   forcedKeyLine,
   forcedMark,
+  forcedPicked,
   forcedPointer,
   forcedPointerDot,
   forcedRule,
@@ -117,6 +120,7 @@ const recipeClasses = [
   ...Object.values(forcedPointerDot),
   ...Object.values(forcedMark),
   ...Object.values(forcedHairline),
+  ...Object.values(forcedPicked),
   forcedChance,
   forcedSpan(),
   forcedRule,
@@ -248,6 +252,10 @@ const MAKES: Record<string, readonly [declarations: string, when?: string]> = {
   "forced-colors:stroke-[GrayText]!": ["stroke: GrayText !important"],
   "forced-colors:fill-[CanvasText]!": ["fill: CanvasText !important"],
   "forced-colors:fill-[GrayText]!": ["fill: GrayText !important"],
+  // The picked step of a chart on its way to a target, and the disc of the day it is reached.
+  "forced-colors:stroke-[Highlight]!": ["stroke: Highlight !important"],
+  "forced-colors:fill-[Highlight]!": ["fill: Highlight !important"],
+  "forced-colors:bg-[Canvas]!": ["background-color: Canvas !important"],
   "forced-colors:fill-[color-mix(in_srgb,CanvasText_20%,Canvas)]!": [
     "fill: color-mix(in srgb,CanvasText 20%,Canvas) !important",
   ],
@@ -286,6 +294,14 @@ const months = [
   { month: "2026-10-01", revenue: 12, costs: 4, before: 9 },
   { month: "2026-11-01", revenue: 18, costs: 6, before: 11 },
   { month: "2026-12-01", revenue: 15, costs: 5, before: 14 },
+];
+/** Measured on a level it will leave, then estimated past the target. */
+const way = [
+  { month: "2026-09-01", revenue: 12, without: 12 },
+  { month: "2026-10-01", revenue: 18, without: 11 },
+  { month: "2026-11-01", revenue: null, ahead: 24, low: 20, high: 29 },
+  { month: "2026-12-01", revenue: null, ahead: 33, low: 25, high: 40 },
+  { month: "2027-01-01", revenue: null, ahead: 34, low: 26, high: 41 },
 ];
 const one = [{ key: "revenue", label: "Umsatz" }] as const;
 const two = [...one, { key: "costs", label: "Kosten" }] as const;
@@ -400,6 +416,20 @@ const courses: OutlierPart[] = [
   { name: "Schach", of: 0, rate: null, others: null, chance: null },
 ];
 
+/** A try of each outcome, one far beyond the others among them. */
+const letters: TrackRecordKind[] = [
+  {
+    name: "Brief",
+    tries: [
+      ...[31, 24, -27, 3, 260].map((value) => ({ name: "Mai", value })),
+      { name: "Juni", value: 12, incomplete: true },
+      { name: "Juli", value: 6, chance: null },
+      { name: "August", value: 22, chance: [-30, 30] },
+      { name: "September", value: null },
+    ],
+  },
+];
+
 /** Every chart as a page shows it before the pointer comes. */
 const sources: [name: string, draw: ReactNode][] = [
   ...charts.map(([name, , draw]): [string, ReactNode] => [name, draw]),
@@ -451,6 +481,21 @@ const sources: [name: string, draw: ReactNode][] = [
         { at: "2026-11-01", until: "2026-12-01", label: "Herbstaktion" },
         { at: "2026-12-01", label: "Preise angepasst", tone: 3 },
       ]}
+    />,
+  ],
+  [
+    "a TimeSeriesChart on its way to a target, with a step and a rise that will pass",
+    <TimeSeriesChart
+      key="way"
+      data={way}
+      x="month"
+      series={one}
+      label="Umsatz"
+      target={{ value: 30, label: "Ziel" }}
+      ahead={{ key: "ahead", low: "low", high: "high" }}
+      lift={{ label: "mit dem Schritt", value: 14 }}
+      passing={{ key: "without", label: "nach dem Beitrag" }}
+      distance
     />,
   ],
   [
@@ -526,6 +571,7 @@ const sources: [name: string, draw: ReactNode][] = [
       data={[{ name: "Stundensatz", from: 80, to: 92 }]}
     />,
   ],
+  ["a TrackRecord", <TrackRecord key="record" label="Briefe" data={letters} chance={[-10, 10]} />],
   ["a Tracker", <Tracker key="tracker" label="Verfügbarkeit" data={days} />],
   ["a Funnel", <Funnel key="funnel" aria-label="Angebote" data={steps} />],
   ["a Funnel in Indigo", <Funnel key="indigo" aria-label="Angebote" data={steps} tone="accent" />],

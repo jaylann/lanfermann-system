@@ -16,10 +16,19 @@ import { MaskedValue } from "@/components/masked/masked-glyphs";
 import { cn } from "@/lib/cn";
 
 import type { ReadoutDetail, ReadoutWidest } from "./details";
-import { forcedBox, forcedEmpty, forcedKeyLine, forcedSpan, type MarkInk } from "./forced-colors";
+import {
+  forcedBox,
+  forcedChance,
+  forcedEmpty,
+  forcedKeyLine,
+  forcedPicked,
+  forcedSpan,
+  type MarkInk,
+} from "./forced-colors";
 import { type MarkFigure, MarkValue } from "./mark-value";
 import { MarkWords } from "./mark-words";
 import { DetailLine, fitNames, ReadoutRoom, ReadoutTextRoom } from "./readout-details";
+import { swatchShape } from "./swatch";
 
 export type ReadoutRow = {
   key: string;
@@ -29,10 +38,11 @@ export type ReadoutRow = {
    */
   color: string;
   /**
-   * A short line for a line, a swatch for what is filled, an empty square for nothing. `none` where
-   * the names alone tell the rows apart (a chart each): then no row has a mark, nor room for one.
+   * A short line for a line, dots for one that is estimated, a swatch for what is filled, one of the
+   * ground of chance for what is possible, an empty square for nothing. `none` where the names alone
+   * tell the rows apart (a chart each): then no row has a mark, nor room for one.
    */
-  mark: "line" | "swatch" | "empty" | "none";
+  mark: "line" | "dots" | "swatch" | "chance" | "empty" | "none";
   value: string;
   /**
    * `value` is words in the place of a figure (a moment known without a value): written after
@@ -53,14 +63,25 @@ export type ReadoutRow = {
    * What the mark becomes in forced colours, as the chart's own marks of this series do. Its
    * colour and an edge (`kept`) unless the chart says more; a `transparent` one stays unseen.
    */
-  forced?: MarkInk;
+  forced?: MarkInk | "picked";
 };
+
+const markLook = {
+  line: "h-0.5 w-3 rounded-full",
+  dots: "h-0.5 w-3 mask-[radial-gradient(circle_closest-side,black_95%,transparent)] mask-size-[4px_2px]",
+  swatch: swatchShape,
+  chance: cn(swatchShape, "bg-chance"),
+  empty: cn(swatchShape, "inset-ring inset-ring-line"),
+} satisfies Record<Exclude<ReadoutRow["mark"], "none">, string>;
 
 /** The mark of a row in forced colours: inked as its series, an edge for nothing, or unseen. */
 function forcedMark(row: ReadoutRow): string | undefined {
   if (row.mark === "empty") return forcedEmpty;
+  if (row.mark === "chance") return forcedChance;
+  if (row.forced === "picked") return forcedPicked.box;
   if (row.color === "transparent") return undefined;
-  return (row.mark === "line" ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
+  const line = row.mark === "line" || row.mark === "dots";
+  return (line ? forcedKeyLine : forcedBox)[row.forced ?? "kept"];
 }
 
 /**
@@ -99,15 +120,30 @@ export type ReadoutContent = {
   rows?: readonly ReadoutRow[];
   details?: readonly ReadoutDetail[];
   notes?: readonly ReadoutNote[];
-  /** Under the notes, where some are left out: „3 weitere“. */
+  /** Under the notes of what happened, where some are left out: „3 weitere“. */
   more?: string;
 };
+
+/** What keys a ground without a mark: a slice of it, fainter where it is quiet. */
+export function GroundKey({ quiet, color }: { quiet?: boolean; color: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "mx-[3px] mt-[3px] h-3.5 w-2 shrink-0",
+        quiet ? "bg-current/20" : "bg-current/35",
+        forcedSpan(),
+      )}
+      style={{ color }}
+    />
+  );
+}
 
 /**
  * The words of a readout: when or what (muted, above), a row per series, the caller's own lines in
  * the same columns, then what is marked.
  */
-function Body({
+export function ReadoutBody({
   title,
   rows,
   details = [],
@@ -115,13 +151,24 @@ function Body({
   more,
   widest,
   wraps = false,
-}: ReadoutContent & { widest?: ReadoutWidest; wraps?: boolean }) {
+  namesWrap = false,
+  className,
+}: ReadoutContent & {
+  widest?: ReadoutWidest;
+  wraps?: boolean;
+  namesWrap?: boolean;
+  /** For its insets, on a sheet that has some of its own. */
+  className?: string;
+}) {
   // With lines of the caller's the readout has a widest size, so its words wrap.
-  const words = widest ? "wrap-anywhere" : "whitespace-nowrap";
+  const words = widest || namesWrap ? "wrap-anywhere" : "whitespace-nowrap";
   const keyed = rows?.some((row) => row.mark !== "none") ?? false;
   const alone = !rows && details.length === 0 && notes.length === 0;
+  // The count is of what happened, so it stands before the periods that are only keyed.
+  const counted = notes.findLastIndex(({ ground }) => !ground);
+  const rest = more !== undefined && <li className="text-xs text-fg-muted">{more}</li>;
   return (
-    <div className="px-2.5 pt-1.5 pb-2">
+    <div className={cn("px-2.5 pt-1.5 pb-2", className)}>
       {title !== undefined && (
         <p
           className={cn(
@@ -150,15 +197,12 @@ function Body({
             {row.mark !== "none" && (
               <span
                 aria-hidden
-                className={cn(
-                  row.mark === "line"
-                    ? "h-0.5 w-3 rounded-full"
-                    : row.mark === "empty"
-                      ? "size-2.5 rounded-[3px] inset-ring inset-ring-line"
-                      : "size-2.5 rounded-[3px]",
-                  forcedMark(row),
-                )}
-                style={row.mark === "empty" ? undefined : { backgroundColor: row.color }}
+                className={cn(markLook[row.mark], forcedMark(row))}
+                style={
+                  row.mark === "empty" || row.mark === "chance"
+                    ? undefined
+                    : { backgroundColor: row.color }
+                }
               />
             )}
             {row.quiet ? (
@@ -170,10 +214,17 @@ function Body({
               </span>
             ) : (
               <>
-                <span className="text-right font-medium whitespace-nowrap tabular-nums">
+                <span
+                  className={cn(
+                    "text-right font-medium tabular-nums",
+                    wraps ? "wrap-break-word" : "whitespace-nowrap",
+                  )}
+                >
                   {row.masked ? <MaskedValue unit={row.masked} /> : row.value}
                 </span>
-                <span className={cn("text-fg-muted", words)}>{row.label}</span>
+                <span className={cn("text-fg-muted", wraps ? "wrap-break-word" : words)}>
+                  {row.label}
+                </span>
               </>
             )}
           </li>
@@ -200,15 +251,7 @@ function Body({
               )}
               <li data-note="" className="flex max-w-64 items-start gap-2">
                 {note.ground ? (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mx-[3px] mt-[3px] h-3.5 w-2 shrink-0",
-                      note.quiet ? "bg-current/20" : "bg-current/35",
-                      forcedSpan(),
-                    )}
-                    style={{ color: note.color }}
-                  />
+                  <GroundKey quiet={note.quiet} color={note.color} />
                 ) : (
                   <Icon
                     icon={note.icon}
@@ -230,9 +273,10 @@ function Body({
                 {/* At the sheet's edge: in the words a figure would read as part of them. */}
                 <MarkValue of={note} className="ml-auto pl-1" />
               </li>
+              {index === counted && rest}
             </Fragment>
           ))}
-          {more !== undefined && <li className="text-xs text-fg-muted">{more}</li>}
+          {counted < 0 && rest}
         </ul>
       )}
     </div>
@@ -253,7 +297,7 @@ export function untitledSize(readout: Element): { width: number; height: number 
     const words = line.lastElementChild as HTMLElement;
     return words.offsetLeft + words.offsetWidth - line.offsetLeft;
   });
-  // The insets are those of `Body`.
+  // The insets are those of `ReadoutBody`.
   return {
     width: Math.max(...widths) + 20,
     height: last.offsetTop + last.offsetHeight - lines[0]!.offsetTop + 14,
@@ -283,6 +327,7 @@ export function Readout({
   more,
   widest,
   wraps = false,
+  namesWrap = false,
   plot,
   onFit,
   swap,
@@ -297,10 +342,15 @@ export function Readout({
    */
   widest?: ReadoutWidest;
   /**
-   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end.
-   * Its rows stay on one line each.
+   * Whether a title, which may be a long name, wraps where 20rem or the chart (a size container) end,
+   * and so does a row that needs more than that: a figure with a long unit.
    */
   wraps?: boolean;
+  /**
+   * Whether the names of the rows wrap where the chart (a size container) ends, as they do with a
+   * `widest`. What of the chart stands after its plot is `--readout-after`.
+   */
+  namesWrap?: boolean;
   /** The plot it stands in, for a chart that places it by its width: a new size of it counts too. */
   plot?: RefObject<HTMLElement | null>;
   /** Told how wide it is before it is painted, and again when it or its `plot` changes size. */
@@ -389,7 +439,10 @@ export function Readout({
           className={cn(
             "relative w-max",
             rows && "min-w-36",
-            (widest || wraps) && "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]",
+            widest || wraps
+              ? "max-w-[min(20rem,calc(100cqw+var(--readout-before,0px)))]"
+              : namesWrap &&
+                  "max-w-[calc(100cqw+var(--readout-before,0px)+var(--readout-after,0px))]",
           )}
         >
           {leaving && (
@@ -399,7 +452,7 @@ export function Readout({
               className="absolute inset-x-0 top-0 translate-x-[calc(var(--way)*-0.75rem)] opacity-0 transition-[translate,opacity] spring-leave motion-reduce:translate-x-0 starting:translate-x-0 starting:opacity-100"
               style={{ "--way": leaving.way } as CSSProperties}
             >
-              <Body
+              <ReadoutBody
                 title={leaving.title}
                 rows={leaving.rows}
                 details={leaving.details}
@@ -407,6 +460,7 @@ export function Readout({
                 more={leaving.more}
                 widest={widest}
                 wraps={wraps}
+                namesWrap={namesWrap}
               />
             </div>
           )}
@@ -420,7 +474,7 @@ export function Readout({
             )}
             style={{ "--way": shown.way } as CSSProperties}
           >
-            <Body
+            <ReadoutBody
               title={title}
               rows={rows}
               details={details}
@@ -428,6 +482,7 @@ export function Readout({
               more={more}
               widest={widest}
               wraps={wraps}
+              namesWrap={namesWrap}
             />
           </div>
         </div>

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { linesIn, roomFor, textWidth, textWidthAtMost } from "./text-width";
+import {
+  lineCount,
+  linesIn,
+  roomFor,
+  tabular,
+  textWidth,
+  textWidthAtMost,
+  wrapped,
+} from "./text-width";
 
 /** Widths in thousandths of the font size, as Chromium measures Sofia Sans at 400. */
 const measured: Record<string, number> = {
@@ -97,6 +105,7 @@ describe("textWidthAtMost", () => {
   it("knows letters it has no width for", () => {
     expect(textWidthAtMost("東京", 10)).toBeGreaterThanOrEqual(20);
     expect(textWidthAtMost("Ж", 10)).toBeGreaterThan(5);
+    expect(textWidthAtMost("⚠\ufe0f", 10)).toBeGreaterThanOrEqual(11);
     expect(textWidthAtMost("", 10)).toBe(0);
   });
 
@@ -109,6 +118,65 @@ describe("textWidthAtMost", () => {
       expect(textWidthAtMost(text, 1000)).toBeGreaterThan(textWidth(text, 1000));
     }
   });
+});
+
+describe("textWidth", () => {
+  // Drawn: in Sofia Sans at 500 and 100px, as Chromium measures it.
+  it.each([
+    ["Neue Website mit Kalender", 1168, 1.02],
+    ["Příští výstava šperků", 893, 1.15],
+    ["Zażółć gęślą jaźń", 725, 1.25],
+    ["Læseprøve på færgen", 923, 1.01],
+    ["Жёлтые шторы", 762, 1.15],
+    ["Выставка книжных иллюстраций", 1541, 1.2],
+    ["Νέα ιστοσελίδα", 679, 1.35],
+  ])("is not under what is drawn, and not far over it: %s", (text, drawn, most) => {
+    expect(textWidth(text, 100)).toBeGreaterThanOrEqual(drawn);
+    expect(textWidth(text, 100)).toBeLessThanOrEqual(drawn * most);
+  });
+
+  it("takes a sign it does not know for a wide one", () => {
+    expect(textWidth("→", 100)).toBe(100);
+    expect(textWidth("東", 100)).toBeGreaterThanOrEqual(100);
+  });
+
+  it("takes each digit of a tabular figure for as wide as the next", () => {
+    expect(textWidth(tabular("1.111"), 100)).toBe(textWidth(tabular("8.888"), 100));
+    expect(textWidth(tabular("1.111"), 100)).toBeGreaterThan(textWidth("1.111", 100));
+    expect(tabular("Woche")).toBe("Woche");
+  });
+});
+
+describe("lineCount", () => {
+  const words = "fehlen mindestens, auch mit allen Schritten";
+
+  it("breaks between words where a line is full", () => {
+    const counts = [1000, 249, 120].map((room) => lineCount(words, 13.5, room));
+    expect(counts).toEqual([1, 2, 3]);
+    expect(lineCount(words, 13.5, 120)).toBe(wrapped(words, 13.5, 120)!.length);
+    expect(lineCount("", 13.5, 120)).toBe(1);
+  });
+
+  it("keeps the other words apart where one is wider than the room", () => {
+    // All of it would fill less than two lines, but the long word stands alone.
+    expect(lineCount("auch Gutscheinverkauf bis", 13.5, 100)).toBe(4);
+    expect(textWidth("auch Gutscheinverkauf bis", 13.5)).toBeLessThan(200);
+  });
+
+  it("goes on in the next line with a word that is wider than the room", () => {
+    expect(wrapped("Donaudampfschifffahrt", 13.5, 60)).toBeNull();
+    expect(lineCount("Donaudampfschifffahrt", 13.5, 60)).toBe(3);
+  });
+});
+
+describe("an accent written apart and a hyphen that is not seen", () => {
+  it.each([["textWidth", textWidth] as const, ["textWidthAtMost", textWidthAtMost] as const])(
+    "take no room in %s",
+    (_, width) => {
+      expect(width("Gu\u0308rtel", 100)).toBe(width("Gurtel", 100));
+      expect(width("Gurt\u00adband", 100)).toBe(width("Gurtband", 100));
+    },
+  );
 });
 
 describe("linesIn", () => {

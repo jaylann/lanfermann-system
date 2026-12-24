@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { usualDepartures } from "./departures";
+import { usualDepartures, type UsualReach } from "./departures";
 import type { Stretch } from "./usual";
 
 /** A row's curve: 37px high with a line of 1.5px. */
@@ -12,7 +12,7 @@ const draw = (
   values: (number | null)[],
   usual: number | (number | null)[],
   stretches: Stretch[],
-  options: { reach?: number } = {},
+  options: { reach?: UsualReach } = {},
 ) => {
   const level = typeof usual === "number" ? flat(values.length, usual) : usual;
   const { points, stretches: told } = usualDepartures(values, level, stretches, {
@@ -134,6 +134,57 @@ describe("the reach of a curve", () => {
     expect([px[2], px[5]]).toEqual([0, 0]);
   });
 
+  it("is the busiest usual day where it is a share: an even rise stays even among a few a day", () => {
+    const usual = [1, 1, 2, 1, 1, 3, 1];
+    const week = { from: 0, to: 6 };
+    const { px } = draw(flat(7, 5), usual, [week], { reach: { share: 1 } });
+    // Held against three a day: the furthest, four more, fills the height.
+    expect(px.map((one) => one! / row.room)).toEqual(
+      [1, 1, 3 / 4, 1, 1, 2 / 4, 1].map((one) => expect.closeTo(one, 9) as number),
+    );
+    // The same picture whether a day usually has none or half a one.
+    const [none, half] = [0, 0.5].map((first) =>
+      draw(flat(7, 5), [first, ...usual.slice(1)], [week], { reach: { share: 1 } }),
+    );
+    none!.px.forEach((one, day) => expect(Math.abs(one! - half!.px[day]!)).toBeLessThan(4));
+  });
+
+  it("is filled by its share of that day, and a fall by the same share of its own", () => {
+    const usual = [10, 20, 10, 20];
+    const rise = draw([10, 25, 10, 20], usual, [{ from: 1, to: 1 }], { reach: { share: 0.5 } });
+    expect(rise.px[1]).toBeCloseTo(row.room / 2, 9);
+    const fall = draw([10, 10, 5, 20], usual, [{ from: 1, to: 2 }], { reach: { share: 0.5 } });
+    expect(fall.px.slice(1, 3)).toEqual([
+      expect.closeTo(-row.room, 9) as number,
+      expect.closeTo(-row.room, 9) as number,
+    ]);
+  });
+
+  it("is that day by itself where something came on a day that usually has none", () => {
+    const usual = [8, 8, 8, 8, 8, 0, 0];
+    const week = [{ from: 0, to: 6 }];
+    const without = draw([11, 11, 11, 11, 11, 0, 0], usual, week);
+    const one = draw([11, 11, 11, 11, 11, 0, 1], usual, week);
+    // One more on the last day leaves the five before it as high as they were.
+    expect(without.px[0]).toBeCloseTo((3 / 8) * row.room, 9);
+    expect(one.px.slice(0, 5)).toEqual(without.px.slice(0, 5));
+    expect(one.px[6]).toBeCloseTo(row.room / 8, 9);
+  });
+
+  it("keeps a day on which nothing came at full depth beside one that usually has none", () => {
+    const { px } = draw([0, 0, 0, 0, 1], [8, 2, 5, 0, 0], [{ from: 0, to: 4, direction: "less" }]);
+    for (const day of [0, 1, 2]) expect(px[day]).toBeCloseTo(px[0]!, 9);
+    expect(px[3]).toBe(0);
+    expect(px[0]! - px[4]!).toBeLessThan(-0.85 * row.room);
+  });
+
+  it("is a share of the usual again where the one it was given says nothing", () => {
+    const plain = draw([10, 15, 10], 10, [{ from: 1, to: 1 }]);
+    for (const reach of [0, -1, Number.NaN, { share: 0 }, { share: Number.NaN }]) {
+      expect(draw([10, 15, 10], 10, [{ from: 1, to: 1 }], { reach })).toEqual(plain);
+    }
+  });
+
   it("is the furthest day where a share of the usual says nothing", () => {
     // Usually nothing, and a winter's degrees below nought.
     expect(draw([0, 40, 80, 0], 0, [{ from: 1, to: 2 }]).px).toEqual([
@@ -145,6 +196,9 @@ describe("the reach of a curve", () => {
     const cold = draw([-4, -4, -12, -4], -4, [{ from: 2, to: 2 }]);
     expect(cold.told[0]!.direction).toBe("less");
     expect(cold.px[2]).toBeCloseTo(-row.room, 9);
+    // Nor does a share of either.
+    const nothing = draw([0, 40, 0], 0, [{ from: 1, to: 1 }], { reach: { share: 1 } });
+    expect(nothing.px[1]).toBeCloseTo(row.room, 9);
   });
 });
 

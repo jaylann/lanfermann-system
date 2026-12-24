@@ -188,6 +188,20 @@ export const hasFlag = ({ until, flag }: ChartMarker) =>
   flag !== false || until === undefined || !Number.isFinite(momentIn(until));
 
 /**
+ * What the keys say of the markers of a point: what happened after its `heading` („Ereignisse: …“),
+ * and the periods without a flag in a part of their own, which are none of it. Alone, they are what
+ * there is to say under it.
+ */
+export function sayMarked(markers: readonly ChartMarker[], heading: string): string[] {
+  const listed = (these: readonly ChartMarker[]) => these.map(spokenOf).join(", ");
+  const happened = markers.filter(hasFlag);
+  const over = markers.filter((marker) => !hasFlag(marker));
+  if (markers.length === 0) return [];
+  if (happened.length === 0 || over.length === 0) return [`${heading}: ${listed(markers)}`];
+  return [`${heading}: ${listed(happened)}`, listed(over)];
+}
+
+/**
  * Where the markers stand among the points at `times` (sorted, oldest first), each of which
  * stands for one unit of the chart's `clock`, which reads the markers as it read the points.
  */

@@ -4,8 +4,9 @@ import type { CSSProperties } from "react";
 
 import { Button } from "@/components/button/button";
 import type { PlotScale } from "@/internal/chart/plot-aside";
-import { textLines, textWidth } from "@/internal/chart/text-width";
+import { swatchShape } from "@/internal/chart/swatch";
 import { ChevronDownGlyph } from "@/internal/glyphs";
+import { lineCount, textWidth } from "@/internal/text-width";
 import { cn } from "@/lib/cn";
 
 import {
@@ -26,6 +27,7 @@ import {
   Brings,
   brought,
   Figure,
+  figureWidth,
   GoalMark,
   GoalName,
   isDrawn,
@@ -42,8 +44,8 @@ import {
   RestText,
   saysMissing,
   slimWidth,
-  swatch,
   travels,
+  TYPE,
   useEntrance,
   useReading,
   useReadsOver,
@@ -140,6 +142,9 @@ function Rest({ view, way, from, to }: { view: View; way: Way; from: Place; to: 
 /** What the key to all steps has beside its words: square, chevron and padding. */
 const KEY = 64;
 
+/** What the words in the line have beside theirs: a gap, padding, and a bit of the line on both sides. */
+const INLINE = 6 + 24 + 22;
+
 /** About what the key to all steps says, to leave it its room. */
 function sayKey(view: View): string {
   const { steps, words } = view;
@@ -207,7 +212,7 @@ function Named({ view, ends, tight = false }: { view: View; ends: boolean; tight
       data-slot="shortfall-name"
       className="flex max-w-full min-w-0 items-baseline gap-2 text-fg"
     >
-      {drawn && <span aria-hidden className={cn(swatch, piecePaint(lit, true))} />}
+      {drawn && <span aria-hidden className={cn(swatchShape, piecePaint(lit, true))} />}
       <span className="min-w-0">
         <span className={cn(tight && "block truncate")}>{namesOf(view, steps, 1)}</span>
         <span className="text-fg-muted">
@@ -248,12 +253,12 @@ export function StandingMeasure({
   const texts = BAR.up + 12;
   const width = narrow
     ? Math.max(112, slimWidth(view))
-    : Math.min(304, Math.max(256, texts + textWidth(sayKey(view), 14) + KEY));
+    : Math.min(304, Math.max(256, texts + textWidth(sayKey(view), TYPE.sm) + KEY));
   const { goal, foot, head, names, figure, keys, brief, tight } = standingMeasure(gap, plot, {
     narrow,
     figure: says("rest"),
     keyed: steps.length > 0,
-    keyLines: textLines(sayKey(view), width - texts - KEY, 14),
+    keyLines: lineCount(sayKey(view), TYPE.sm, width - texts - KEY),
   });
   const at = (value: number) => px(Math.min(height, height - foot + (value / span) * height));
   const open = gap.state === "open";
@@ -358,7 +363,7 @@ export function LyingMeasure({ view }: { view: View }) {
   const whole = Math.max(gap.missing, gap.total) || 1;
   const open = gap.state === "open";
   const missing = saysMissing(view);
-  const key = textWidth(sayKey(view), 14) + KEY;
+  const key = textWidth(sayKey(view), TYPE.sm) + KEY;
   const at = (value: number): Place => ({ share: value / whole, px: 0 });
   // The words by width; the bar is drawn once under them, so it moves with new data at any width.
   const layouts = byTier((width) => {
@@ -366,7 +371,7 @@ export function LyingMeasure({ view }: { view: View }) {
     const stretch = open ? (gap.rest / whole) * width : 0;
     const inline = says("rest")
       ? [said.before, said.short, said.least].find(
-          (before) => stretch >= textWidth(before, 14) + textWidth(said.text, 18) + 62,
+          (before) => stretch >= textWidth(before, TYPE.sm) + figureWidth(said) + INLINE,
         )
       : undefined;
     const written = inline !== undefined || !says("rest");

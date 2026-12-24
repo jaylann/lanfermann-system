@@ -45,24 +45,33 @@ export const noteOf = (marker: KeyedMarker): ReadoutNote => ({
 /** The most a readout lists of what happened; where it stands over a chart there is less room. */
 const LISTED = { beside: 5, above: 3 };
 
-/** What a readout lists, and in a line how many it leaves out. */
+/**
+ * What a readout lists, and in a line how many it leaves out. A period without a flag (`ground`) is
+ * nothing that happened: it takes no event's place, is not counted, and is keyed after them. Only
+ * a day with nothing but such periods lists and counts those.
+ */
 export function listNotes(
-  notes: readonly ReadoutNote[],
+  marked: readonly ReadoutNote[],
   above: boolean,
   others: (count: number) => string,
 ): Pick<ReadoutContent, "notes" | "more"> {
+  const happened = marked.filter(({ ground }) => !ground);
+  if (happened.length > 0 && happened.length < marked.length) {
+    const { notes = [], more } = listNotes(happened, above, others);
+    return { notes: [...notes, ...marked.filter(({ ground }) => ground)], more };
+  }
   const most = above ? LISTED.above : LISTED.beside;
   // One more than fits takes the line that would only say so.
-  if (notes.length <= most + 1) return { notes };
+  if (marked.length <= most + 1) return { notes: marked };
   // What counts stays, then the caller's first ones, each in its place among the days.
-  const telling = notes
+  const telling = marked
     .toSorted(
       (a, b) => Number(a.minor ?? 0) - Number(b.minor ?? 0) || Number(a.key) - Number(b.key),
     )
     .slice(0, most);
   return {
-    notes: notes.filter((note) => telling.includes(note)),
-    more: others(notes.length - most),
+    notes: marked.filter((note) => telling.includes(note)),
+    more: others(marked.length - most),
   };
 }
 
@@ -167,7 +176,7 @@ export function followOnlyLink(
  *
  * Pointing at a chip reads all of its days, anywhere else in the plot the day under the pointer;
  * the chip is lit in both cases (`lit`), and `MarkLight` lights the days. One of a single linked
- * marker is that link.
+ * marker is that link, and one of several opens them all (`opens`).
  */
 export function MarkerLayer({
   places,
@@ -177,6 +186,7 @@ export function MarkerLayer({
   ink,
   drawIn = false,
   live = false,
+  opens = false,
   onMarkerClick,
   only,
   className,
@@ -192,6 +202,8 @@ export function MarkerLayer({
   drawIn?: boolean;
   /** Whether the chart has stood for a frame: what joins later comes in at once. */
   live?: boolean;
+  /** Whether a press on a chip of more than one marker opens them all (`useMarkList`). */
+  opens?: boolean;
   onMarkerClick: OnMarkerClick | undefined;
   /** One half of it, for a group: its rules lie under every chart, its marks over the first. */
   only?: "rules" | "marks";
@@ -269,6 +281,7 @@ export function MarkerLayer({
                 lit={lit.filter((day) => mark.days.some(({ index }) => index === day))}
                 ties={only === undefined}
                 arrives={drawIn && !live}
+                opens={opens && mark.markers.length > 1}
                 onMarkerClick={onMarkerClick}
               />
             ))}
@@ -321,6 +334,7 @@ function MarkOver({
   lit,
   ties,
   arrives,
+  opens,
   onMarkerClick,
 }: {
   mark: Mark<KeyedMarker>;
@@ -329,6 +343,7 @@ function MarkOver({
   lit: readonly number[];
   ties: boolean;
   arrives: boolean;
+  opens: boolean;
   onMarkerClick: OnMarkerClick | undefined;
 }) {
   // Read once: a mark that joins later does not wait for a line that has long been drawn.
@@ -432,6 +447,7 @@ function MarkOver({
             days={days.map(({ index }) => index)}
             markers={markers}
             lit={lit.length > 0}
+            opens={opens}
             onMarkerClick={onMarkerClick}
           />
         </span>

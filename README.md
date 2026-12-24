@@ -224,7 +224,7 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `SideNavTree`, `TableOfContents`, `Pager`, `ParameterList`, `ReferenceEntry`, `DocsLayout`,
   `Sidebar`, `AppShell`, `AppFramePreview`, `PageHeader`, `Banner`, `FirstLine`, `Empty`,
   `Skeleton`, `SkeletonGroup`, `Loaded`, `Pagination`, `CursorPager`, `Stat`, `StatGroup`, `ScoreRing`, `Rating`,
-  `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
+  `Star`, `StarRow`, `RollingNumber`, `RelativeTime`, `DescriptionList`, `DescriptionGrid`, `LabeledPart`,
   `DetailPane`, `DetailPaneLayout`, `StickyDetailPane`, `StickyRail`, `ReflowGrid`,
   `ReflowGridSkeleton`, `Timeline`, `Steps`, `Toolbar`, `Accordion`, `Collapsible`, `ScrollFade`,
   `Shimmer`, `Grow`, `Trace`, `TraceSummary`, `Message`, `Conversation`, `Sources`, `Attachment`,
@@ -232,13 +232,13 @@ do not start with its own: `Breadcrumbs` for `BreadcrumbItem`, `BreadcrumbLink` 
   `FileThumbSkeleton`, `FileThumbStack`, `FileDropArea`, `MiddleTruncate`, `EditableName`,
   `MediaPreview`, `MediaFrame`, `ShortcutList`, `DatabaseView`.
 - **Charts**, panels as well: `TimeSeriesChart`, `TimeSeriesChartGroup`, `BarChart`, `BarList`,
-  `Sparkline`, `SegmentedBar`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`,
-  `Shortfall`, `Bullet`, `WithinLimits`, `Waterfall`, `Dumbbell`, `OutlierPlot`, `OutlierList`, `RateChart`, `Sankey`, and `WorldMap`, from
+  `Sparkline`, `SegmentedBar`, `SeriesSwatch`, `OfHundred`, `Tracker`, `Heatmap`, `HeatGrid`, `ZoneGrid`, `HeatLegend`, `Funnel`, `FunnelDoors`, `FunnelRiver`, `ImpactStairs`, `ImpactFan`,
+  `Shortfall`, `Bullet`, `WithinLimits`, `TrackRecord`, `Expectation`, `ExpectationRow`, `Waterfall`, `Dumbbell`, `OutlierPlot`, `OutlierList`, `RateChart`, `Sankey`, and `WorldMap`, from
   [an entry of its own](#world-map), with its `WorldMapSkeleton`.
 - **Fitting**, anything pressed: `Button`, `ButtonGroup`, `CopyButton`, `CopyPill`, `CopyPage`,
   `SegmentedControl`, `SectionSelect`, `ThemeSwitch`, `Tabs`, `StatTabsList`, `Select`,
   `SelectField`, `Kbd`, `Shortcut`, `Chip`, `ChipGroup`, `Toggle`, `ToggleGroup`, `RadioCard`,
-  `CheckboxCard`, `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack`
+  `CheckboxCard`, `CardLink`, `CardRow`, `FileTile`, `Calendar`, `Cta`, `ActionBar`, `SearchDock`, `SaveBar`; `DockStack`
   draws nothing: it only stacks a `SearchDock` over an `ActionBar`.
 - **Socket**, anything that takes a value: `Input`, `TextField`, `InputGroup`, `SearchField`,
   `Textarea`, `TokenField`, `NumberField`, `Combobox`, `DateField`, `DateRangeField`, `TimeField`, `OtpField`,

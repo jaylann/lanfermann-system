@@ -227,7 +227,7 @@ export const ReadOnly: Story = {
 };
 
 /**
- * Averages fill their last star as far as it goes. 4,7 and 4,95 look the same at this size, so
+ * Averages fill their last star as far as it goes. 4,8 and 4,95 look the same at this size, so
  * the number stands in a column beside them.
  */
 export const Averages: Story = {
@@ -319,11 +319,9 @@ const ONE_COLUMN: DatabaseViewConfig[] = [
   { id: "t", label: "Alle", type: "table", shown: ["sterne"] },
 ];
 
-/** How many stars are drawn filled in the sheet, whatever is chosen. */
+/** How many stars are drawn given in the sheet, whole or begun, whatever is chosen. */
 const filledIn = (sheet: HTMLElement) =>
-  [...sheet.querySelectorAll('[role="radio"] svg')].filter((star) =>
-    [...star.querySelectorAll("path")].some((path) => getComputedStyle(path).fill !== "none"),
-  ).length;
+  sheet.querySelectorAll('[role="radio"] [data-slot="star"]:not([data-given="0"])').length;
 
 /** A star pressed is the whole answer; the one given already keeps the rating. */
 export const Press: Story = {
@@ -602,7 +600,7 @@ export const KeyboardFromAnAverage: Story = {
     <Demo
       properties={[STARS]}
       items={[
-        { id: "kiste", title: "Brotkiste im Abo", values: { sterne: 4.4 } },
+        { id: "kiste", title: "Brotkiste im Abo", values: { sterne: 4.6 } },
         { id: "blech", title: "Obstkuchen vom Blech", values: { sterne: 4.05 } },
         { id: "datschi", title: "Zwetschgendatschi", values: { sterne: 0.5 } },
       ]}
@@ -614,7 +612,7 @@ export const KeyboardFromAnAverage: Story = {
     saved.mockClear();
     const page = sheetOf(canvasElement);
     await step("opened and left, it keeps its decimals", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "Sterne: 4,4 von 5 Sternen" }));
+      await userEvent.click(canvas.getByRole("button", { name: "Sterne: 4,6 von 5 Sternen" }));
       await page.findByRole("radiogroup", { name: "Sterne" });
       await expect(page.queryByRole("radio", { checked: true })).toBeNull();
       await userEvent.keyboard("{Escape}");
@@ -622,7 +620,7 @@ export const KeyboardFromAnAverage: Story = {
       await expect(saved).not.toHaveBeenCalled();
     });
     await step("a step on is five", async () => {
-      canvas.getByRole("button", { name: "Sterne: 4,4 von 5 Sternen" }).focus();
+      canvas.getByRole("button", { name: "Sterne: 4,6 von 5 Sternen" }).focus();
       await userEvent.keyboard("{Enter}");
       const sheet = await page.findByRole("radiogroup", { name: "Sterne" });
       await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));

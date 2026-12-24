@@ -10,7 +10,7 @@ import {
 } from "./usual";
 
 /** A line's stroke, whatever the box it is drawn in is stretched to. */
-const line = {
+export const line = {
   fill: "none",
   strokeLinecap: "round",
   strokeLinejoin: "round",

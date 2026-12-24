@@ -12,8 +12,8 @@ const english = (node: ReactNode) => said(<LocaleProvider locale="en">{node}</Lo
 
 describe("a rating's words", () => {
   it("are one sentence, in the page's language", () => {
-    expect(said(<Rating value={4.4} />)).toBe("4,4 von 5 Sternen");
-    expect(english(<Rating value={4.4} />)).toBe("4.4 out of 5 stars");
+    expect(said(<Rating value={4.6} />)).toBe("4,6 von 5 Sternen");
+    expect(english(<Rating value={4.6} />)).toBe("4.6 out of 5 stars");
     expect(said(<Rating value={1} />)).toBe("1 von 5 Sternen");
     expect(said(<Rating value={3} max={10} />)).toBe("3 von 10 Sternen");
   });
@@ -42,17 +42,18 @@ describe("a rating's words", () => {
 });
 
 describe("a rating's drawing", () => {
-  it("is hidden from assistive tech and has no id that two on a page would share", () => {
-    const html = renderToStaticMarkup(<Rating value={4.4} />);
-    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(1);
-    expect(html).not.toMatch(/\sid="/);
+  it("is hidden from assistive tech, as one drawing", () => {
+    const html = renderToStaticMarkup(<Rating value={4.6} />);
+    expect(html.match(/data-slot="star-row"/g)).toHaveLength(1);
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*data-slot="star-row"/);
+    expect(html).not.toContain("aria-label");
   });
 
   it("is as wide as its stars, whatever is given", () => {
     const width = (node: ReactNode) =>
       /<svg[^>]*\swidth="(\d+)"/.exec(renderToStaticMarkup(node))?.[1];
     expect(width(<Rating value={0} />)).toBe(width(<Rating value={5} />));
-    expect(width(<Rating value={null} />)).toBe(width(<Rating value={4.4} />));
+    expect(width(<Rating value={null} />)).toBe(width(<Rating value={4.6} />));
     expect(Number(width(<Rating value={3} max={10} />))).toBeGreaterThan(
       Number(width(<Rating value={3} />)),
     );

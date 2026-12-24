@@ -787,6 +787,10 @@ export const TableHeaderOpen: Story = {
 
 /** Walks the open menu to an entry with the arrows, and chooses it with Enter. */
 async function enterByKeys(keyboard: (text: string) => Promise<void>, entry: HTMLElement) {
+  // A menu takes the focus a moment after it is there. An arrow pressed before that is lost, or
+  // moves in the menu it was opened from.
+  const menu = entry.closest<HTMLElement>('[role="menu"]')!;
+  await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
   for (let tries = 0; tries < 4 && document.activeElement !== entry; tries += 1) {
     await keyboard("{ArrowDown}");
   }

@@ -3,8 +3,9 @@
  * component follows. The look is "Fase" (see DESIGN.md): glossy faces, 1px edges in the fill's
  * own hue, a light top edge, short soft shadows.
  *
- * The rule: only what moves casts a shadow. The one exception is the seam, where a website's
- * sections lie on each other as plates (Justin, 2026-11-16).
+ * The rule: only what moves casts a shadow. The two exceptions are the seam, where a website's
+ * sections lie on each other as plates (Justin, 2026-11-16), and a star that was given, raised
+ * though nobody presses it (Justin, 2026-12-23).
  *   Panel    content and ground                  flat; rules and lines, no shadow
  *   Fitting  what a hand presses                 depth-raised (+ -hover, depth-pressed)
  *   Plug     a fitting seated in a socket        depth-plug (a checked box)
@@ -13,13 +14,17 @@
  *                                                the page, without the wide shadow); depth-bevel
  *                                                and depth-gloss, a card cut like a fitting for
  *                                                what is handled (-chosen: one of several, taken;
- *                                                shadow-bevel-pressed under a press)
+ *                                                shadow-bevel-pressed under a press);
+ *                                                depth-opening, a card that is one key and leads
+ *                                                to a page (-pressed)
  *   Sheet    what floats temporarily             depth-floating, depth-overlay; depth-dock, a
  *                                                fitting that floats (the action bar; -focus,
  *                                                -invalid and -invalid-focus: a docked field
  *                                                that is typed into)
  *   Bar      the site's bar over the page        depth-bar
  *   Seam     where two sections of a site meet   depth-seam (components/seam)
+ *   Star     a star somebody gave, and the       --depth-star-*: a star is no box, so no
+ *            hollow of one that is not given     box-shadow draws it (components/star)
  *
  * One light, from above, tinted: edges and contact shadows come from Ink (19 18 28), ambient
  * shadows from Ink mixed 30% toward Indigo (42 37 82), never neutral black.
@@ -72,6 +77,18 @@
 @property --d-card-edge {
   syntax: "*";
   inherits: false;
+}
+@property --opening-face {
+  syntax: "*";
+  inherits: false;
+}
+/* The gloss of a card that opens. A gradient cannot ease, its colour can: registered as one, it
+   goes out under a press instead of being switched off. It eases on the card alone: handed on, every
+   frame would style again all that stands in the card. */
+@property --opening-gloss {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
 }
 
 :root,
@@ -157,6 +174,33 @@
   --depth-tile-lo: rgb(42 37 82 / 0.16);
   --depth-tile-contact: rgb(19 18 28 / 0.14);
   --depth-tile-ambient: rgb(42 37 82 / 0.16);
+
+  /* a star (`Star`): the key's cut on a face in body text's colour or a tone's, so its edge is
+     that colour, darkened. One that is not given is a hollow in the ground, see-through, so it
+     is let into whatever lies under it. These are its colours; how wide each is and how much of
+     the shades a small star takes depends on its size and stands in components/star. */
+  --depth-star-gloss-top: rgb(255 255 255 / 0.24);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0.08);
+  --depth-star-gloss-foot: rgb(255 255 255 / 0);
+  --depth-star-hi: rgb(255 255 255 / 0.2);
+  --depth-star-lo: rgb(0 0 0 / 0.26);
+  --depth-star-edge: color-mix(in oklab, currentColor 60%, #08070c);
+  --depth-star-contact: rgb(19 18 28 / 0.13);
+  --depth-star-socket: color-mix(in oklab, var(--lf-line) 24%, transparent);
+  --depth-star-socket-shade: rgb(19 18 28 / 0.14);
+  --depth-star-rim: var(--lf-line);
+
+  /* a card that opens as a whole: a key's gloss on a large face. A face that is white already
+     is shaded towards its foot, a darker one is lit from its top. `reach` is how far the gloss
+     goes, `top` the light along the upper edge of a drawing, `below` the face as it is at the
+     height of a drawing, for what cuts itself out of it (`--surface-below`), `light` the light
+     that follows the pointer, a choice card's made stronger for a larger face. */
+  --depth-opening-gloss: rgb(42 37 82 / 0.1);
+  --depth-opening-way: to top;
+  --depth-opening-reach: min(max(5rem, 75%), 9rem, 100%);
+  --depth-opening-top: rgb(255 255 255 / 0);
+  --depth-opening-below: color-mix(in srgb, var(--lf-opening), rgb(42 37 82) 4%);
+  --depth-opening-light: rgb(95 80 208 / 0.095);
 
   --depth-socket-rim: rgb(19 18 28 / 0.24);
   --depth-socket-shade: rgb(19 18 28 / 0.1);
@@ -282,6 +326,24 @@
   --depth-tile-lo: rgb(0 0 0 / 0.25);
   --depth-tile-contact: rgb(8 7 12 / 0.6);
   --depth-tile-ambient: rgb(8 7 12 / 0.35);
+
+  --depth-star-gloss-top: rgb(255 255 255 / 0.5);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0);
+  --depth-star-gloss-foot: rgb(19 18 28 / 0.14);
+  --depth-star-hi: rgb(255 255 255 / 0.7);
+  --depth-star-lo: rgb(19 18 28 / 0.18);
+  --depth-star-edge: rgb(8 7 12 / 0.6);
+  --depth-star-contact: rgb(8 7 12 / 0.19);
+  --depth-star-socket: rgb(8 7 12 / 0.42);
+  --depth-star-socket-shade: rgb(8 7 12 / 0.4);
+  --depth-star-rim: var(--lf-line);
+
+  --depth-opening-gloss: rgb(255 255 255 / 0.075);
+  --depth-opening-way: to bottom;
+  --depth-opening-reach: min(8rem, 100%);
+  --depth-opening-top: rgb(255 255 255 / 0.2);
+  --depth-opening-below: color-mix(in srgb, var(--lf-opening), white 2%);
+  --depth-opening-light: rgb(255 255 255 / 0.0815);
 
   --depth-socket-rim: rgb(255 255 255 / 0.22);
   --depth-socket-shade: rgb(8 7 12 / 0.5);
@@ -438,6 +500,24 @@
   --depth-tile-contact: rgb(19 18 28 / 0.26);
   --depth-tile-ambient: rgb(19 18 28 / 0.22);
 
+  --depth-star-gloss-top: rgb(255 255 255 / 0.5);
+  --depth-star-gloss-mid: rgb(255 255 255 / 0);
+  --depth-star-gloss-foot: rgb(42 37 82 / 0.24);
+  --depth-star-hi: rgb(255 255 255 / 0.7);
+  --depth-star-lo: rgb(42 37 82 / 0.2);
+  --depth-star-edge: rgb(19 18 28 / 0.28);
+  --depth-star-contact: rgb(19 18 28 / 0.17);
+  --depth-star-socket: rgb(19 18 28 / 0.18);
+  --depth-star-socket-shade: rgb(19 18 28 / 0.28);
+  --depth-star-rim: var(--lf-line);
+
+  --depth-opening-gloss: rgb(255 255 255 / 0.09);
+  --depth-opening-way: to bottom;
+  --depth-opening-reach: min(8rem, 100%);
+  --depth-opening-top: rgb(255 255 255 / 0.3);
+  --depth-opening-below: var(--lf-opening);
+  --depth-opening-light: rgb(255 255 255 / 0.1075);
+
   --depth-socket-rim: rgb(255 255 255 / 0.5);
   --depth-socket-shade: rgb(19 18 28 / 0.25);
   --depth-trough-edge: rgb(19 18 28 / 0.12);
@@ -572,6 +652,13 @@
   /* Glanz: the bevelled card with a face that visibly shines, Clerk's prompt cards on dark. */
   --inset-shadow-gloss:
     inset 0 1px 0 0 var(--depth-gloss-hi), inset 0 -1px 0 0 var(--depth-gloss-lo);
+
+  /* A card that opens as a whole: the clear cut of a small plate (`--depth-tile-*`), since a
+     button's quiet edge is lost round a large face, and a card's shadow under it, a little
+     shorter. */
+  --shadow-opening:
+    0 0 0 1px var(--depth-tile-edge), 0 1px 2px 0 var(--depth-tile-contact),
+    0 6px 16px -5px var(--depth-tile-ambient);
 
   /* The dock: a fitting's face that floats over the page for as long as a selection lasts (the
      `ActionBar`). The edge, light and lip of a key, and a long, wide float under it (Justin,
@@ -802,6 +889,60 @@
   @media (forced-colors: active) {
     outline: 1px solid ButtonBorder;
     outline-offset: -1px;
+  }
+}
+/* A card that is a key as a whole (a `Card` with a `CardLink`). Its gloss has a height of its own,
+   so a tall card shines as a low one does, and it thins out towards its end, or the eye finds the
+   line where it begins. `--opening-face` is handed on for a card whose upper part is covered by a
+   drawing: there the face begins under it (opening-card.css). */
+@utility depth-opening {
+  @apply shadow-opening inset-shadow-raised depth-tone-tile;
+  --opening-gloss: var(--depth-opening-gloss);
+  --opening-face: linear-gradient(
+    var(--depth-opening-way),
+    var(--opening-gloss),
+    color-mix(in srgb, var(--opening-gloss) 68%, transparent)
+      calc(var(--depth-opening-reach) * 0.25),
+    color-mix(in srgb, var(--opening-gloss) 38%, transparent) calc(var(--depth-opening-reach) * 0.5),
+    color-mix(in srgb, var(--opening-gloss) 14%, transparent)
+      calc(var(--depth-opening-reach) * 0.75),
+    transparent var(--depth-opening-reach)
+  );
+  background-image: var(--opening-face);
+  @media (forced-colors: active) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+}
+/* Down. Worn over `depth-opening`, whose face it keeps: what goes is the gloss's colour. */
+@utility depth-opening-pressed {
+  @apply shadow-pressed inset-shadow-pressed;
+  --opening-gloss: transparent;
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/* Worn over `depth-opening` where a drawing covers the upper part: its light, and its shade while
+   it is down, would lie hidden under the drawing, so `::after` draws them over it, as
+   `depth-raised-over` does. The card must be positioned. */
+@utility depth-opening-over {
+  @apply inset-shadow-flat;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    --d-hi: var(--depth-opening-top);
+    --d-lo: var(--depth-tile-lo);
+    @apply inset-shadow-raised;
+  }
+}
+@utility depth-opening-over-pressed {
+  @apply inset-shadow-flat;
+  &::after {
+    @apply inset-shadow-pressed;
   }
 }
 /* Worn over `depth-bevel`: the accent as its edge, outside and in; the shadow is the card's. */

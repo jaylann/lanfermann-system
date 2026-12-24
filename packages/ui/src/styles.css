@@ -23,9 +23,11 @@
 @import "./styles/chart.css";
 @import "./styles/chart-cells.css";
 @import "./styles/world-map.css";
+@import "./styles/track-record.css";
 @import "./styles/options.css";
 @import "./styles/sankey.css";
 @import "./styles/funnel-river.css";
+@import "./styles/funnel-river-across.css";
 @import "./styles/shortfall.css";
 @import "./styles/outliers.css";
 @import "./styles/copy.css";
@@ -37,10 +39,13 @@
 @import "./styles/motion.generated.css";
 @import "./styles/motion.css";
 @import "./styles/marks.css";
+@import "./styles/dashed-ring.css";
 @import "./styles/checker.css";
 @import "./styles/picture.css";
+@import "./styles/opening-card.css";
 @import "./styles/rail.css";
 @import "./styles/timeline.css";
+@import "./styles/impact.css";
 @import "./styles/avatar.css";
 @import "./styles/travel.css";
 @import "./styles/drag.css";

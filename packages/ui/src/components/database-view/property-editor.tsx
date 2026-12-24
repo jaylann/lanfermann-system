@@ -99,9 +99,9 @@ type ValueKeyProps = {
   "aria-describedby"?: string;
 };
 
-/** On the key's wash the outline of an empty star is too faint for what one is about to press. */
+/** On the key's wash the rim of an empty star is too faint for what one is about to press. */
 const ratingKey =
-  "hover:[--rating-empty:var(--lf-text-muted)] focus-visible:[--rating-empty:var(--lf-text-muted)] data-popup-open:[--rating-empty:var(--lf-text-muted)]";
+  "hover:[--depth-star-rim:var(--lf-text-muted)] focus-visible:[--depth-star-rim:var(--lf-text-muted)] data-popup-open:[--depth-star-rim:var(--lf-text-muted)]";
 
 /** The dotted line of a value that can say more. */
 const hintLine =

@@ -94,8 +94,9 @@ export function useTouchElsewhere(
       if (event.target instanceof Node && box.current?.contains(event.target)) return;
       release();
     };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
+    // Before the chart that is touched next reads its own, so that what two charts share ends with that.
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
   }, [box, touched]);
 }
 

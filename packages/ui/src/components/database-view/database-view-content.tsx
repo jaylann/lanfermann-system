@@ -39,10 +39,10 @@ export type DatabaseViewContentProps = {
    */
   calendarKeeps?: DatabaseViewCalendarProps["keeps"];
   /**
-   * For a phone's month only: which record's mark warns. The month keeps it in sight on a full
-   * day, in its place by its time. Where „+n“ has two digits and leaves one mark, that of a kept
-   * one is shown, else one that warns, and a red one is counted (`DatabaseViewCalendar`'s
-   * `markWarns`).
+   * Which record's mark warns. A week's narrow card keeps it in place of the time, and a phone's
+   * month keeps it in sight on a full day, in its place by its time. Where „+n“ has two digits
+   * and leaves one mark, that of a kept one is shown, else one that warns, and a red one is
+   * counted (`DatabaseViewCalendar`'s `markWarns`).
    */
   calendarMarkWarns?: DatabaseViewCalendarProps["markWarns"];
   /** Where a calendar takes a new or a moved record (`DatabaseViewCalendar`'s `allows`). */

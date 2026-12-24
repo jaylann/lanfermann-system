@@ -43,6 +43,32 @@ describe("Rank", () => {
     expect(partsOf(html, "rank-reach")).toHaveLength(0);
   });
 
+  it.each(sizes)(
+    "says at %s that nobody knows the place, where the page writes the places",
+    (size) => {
+      const html = drawn({ size, place: null, of: 10, reach: 3, value: false });
+      expect(partsOf(html, "rank-value")).toHaveLength(1);
+      expect(html.replace(/<span class="sr-only">.*?<\/span>/, "")).toContain("Platz unbekannt");
+      // No empty scale, which would look like nobody stood anywhere.
+      for (const slot of ["rank-drawing", "rank-numbers", "rank-reach"])
+        expect(partsOf(html, slot)).toHaveLength(0);
+      expect(heard(<Rank size={size} place={null} of={10} value={false} />)).toBe(
+        "Platz unbekannt",
+      );
+      // The page's own words are for assistive tech alone here too.
+      expect(
+        heard(<Rank size={size} place={null} of={10} value={false} label="Noch nicht gewertet" />),
+      ).toBe("Noch nicht gewertet");
+    },
+  );
+
+  it("keeps the column of drawings in a list where a place is not known", () => {
+    const column = /min-width:125px/;
+    expect(drawn({ size: "sm", place: null, of: 12, value: false })).toMatch(column);
+    // In a table the word stands where the numbers do.
+    expect(drawn({ size: "sm", place: null, of: 12 })).not.toMatch(column);
+  });
+
   it("numbers the places in the largest size only", () => {
     expect(partsOf(drawn({ size: "lg", place: 4, of: 10 }), "rank-numbers")).toHaveLength(1);
     expect(partsOf(drawn({ size: "md", place: 4, of: 10 }), "rank-numbers")).toHaveLength(0);

@@ -14,6 +14,30 @@ export type Locale = "de" | "en";
 /** The BCP 47 tag each language formats numbers and dates with. */
 export const localeTags: Record<Locale, string> = { de: "de-DE", en: "en-US" };
 
+/** „in 7 Tagen“, „nach einem Jahr“: a span of time after a word, by the unit it is counted in. */
+const germanSpans = (word: string) => {
+  const of = (one: string, other: string) => (count: number) =>
+    `${word} ${count === 1 ? one : `${count} ${other}`}`;
+  return {
+    hour: of("einer Stunde", "Stunden"),
+    day: of("einem Tag", "Tagen"),
+    week: of("einer Woche", "Wochen"),
+    month: of("einem Monat", "Monaten"),
+    year: of("einem Jahr", "Jahren"),
+  };
+};
+const englishSpans = (word: string) => {
+  const of = (unit: string) => (count: number) =>
+    `${word} ${count} ${count === 1 ? unit : `${unit}s`}`;
+  return {
+    hour: of("hour"),
+    day: of("day"),
+    week: of("week"),
+    month: of("month"),
+    year: of("year"),
+  };
+};
+
 const german = {
   message: {
     good: "Gute Antwort",
@@ -92,6 +116,8 @@ const german = {
     /** Between a value and its goal: „12 von 20“, „60 % vom Ziel“. */
     of: "von",
     ofTarget: "vom Ziel",
+    /** After a part's name, for a share that is there and would round to 0 %: „unter 1 %“. */
+    underShare: (least: string) => `unter ${least}`,
     /** What assistive tech calls the plot, and how its keyboard is explained after the name. */
     chart: "Diagramm",
     calendar: "Kalender",
@@ -99,6 +125,8 @@ const german = {
     /** After it, for a time chart whose events stand in a strip. */
     hintMarkers:
       "Mit Bild auf und Bild ab von Ereignis zu Ereignis gehen, mit der Leertaste alle eines Tages öffnen.",
+    /** And for one with a chip over each day, where a day holds more than one event. */
+    hintOpen: "Mit der Leertaste alle Ereignisse eines Tages öffnen.",
     hintSteps: "Mit den Pfeiltasten durch die Schritte gehen.",
     hintRows: "Mit den Pfeiltasten durch die Zeilen gehen.",
     hintDays: "Mit den Pfeiltasten durch die Tage gehen.",
@@ -109,6 +137,8 @@ const german = {
     time: "Zeitpunkt",
     /** The column of a time chart's table, and its announcement, for what is marked on it. */
     markers: "Ereignisse",
+    /** How many there are, at the head of a day's list. */
+    markersCount: (count: number) => `${count} Ereignisse`,
     /** The column of a chart's table for the lines a caller adds to its readout. */
     details: "Weitere Angaben",
     /** In the place of a value at a moment a time chart knows and has no value for. */
@@ -133,6 +163,52 @@ const german = {
     /** Between the first and the last day of one, and after the charts a row of it names. */
     until: "bis",
     andOthers: (count: number) => `und ${count} weitere`,
+    /**
+     * A time chart's way to its target (`ahead`, `distance`): what stands over today, at its marks
+     * and before how far it is from the target. The figures stand beside them.
+     */
+    way: {
+      today: "Heute",
+      /** The same where a point is no day: the last month, the last hour. */
+      now: "Jetzt",
+      /** Before what is estimated: „etwa 4.380 €“. */
+      about: "etwa",
+      /** What the estimate takes for granted, without a word of the caller's for it. */
+      ahead: "wenn es so weitergeht",
+      /** The room it may end in: „4.250 bis 5.350 €“ and „möglich“. */
+      span: (low: string, high: string) => `${low} bis ${high}`,
+      possible: "möglich",
+      /** Before what a rise makes, where it stands among figures of another day: „heute +1.170 €“. */
+      riseToday: "heute",
+      riseNow: "jetzt",
+      /** Before what it comes to with a step, on the days its line is only sketched: „am Ende 6.980 €“. */
+      atEnd: "am Ende",
+      /** After the target's name, by when it is to be reached: „Ziel bis 31. März“. */
+      by: (day: string) => `bis ${day}`,
+      /** Before how far the end is from the target: short of it, or over one to stay under. */
+      missing: "Es fehlen voraussichtlich",
+      tooMuch: "Voraussichtlich zu viel",
+      /** Before how far it is past it. */
+      above: "Voraussichtlich über dem Ziel",
+      below: "Voraussichtlich unter dem Ziel",
+      /** The same of today, where there is no estimate. */
+      missingToday: "Heute fehlen",
+      tooMuchToday: "Heute zu viel",
+      aboveToday: "Heute über dem Ziel",
+      belowToday: "Heute unter dem Ziel",
+      /** What the picked step leaves: „dann fehlen noch 3.872 €“, „dann noch 260 kg zu viel“. */
+      left: (figure: string) => `dann fehlen noch ${figure}`,
+      leftOver: (figure: string) => `dann noch ${figure} zu viel`,
+      enough: "damit ist das Ziel erreicht",
+      /** Before the day from which on it stays at the target, measured or estimated. */
+      reachedOn: "erreicht am",
+      reachedAboutOn: "erreicht etwa am",
+      /** The same before a month or a year. */
+      reached: "erreicht",
+      reachedAbout: "erreicht etwa",
+      /** While nobody can estimate it. */
+      unsaid: "Wohin es geht, lässt sich noch nicht sagen.",
+    },
     category: "Kategorie",
     step: "Schritt",
     row: "Zeile",
@@ -162,6 +238,19 @@ const german = {
     notJoined: (joined = "Gemeinsam") => `nicht in ${joined} gezählt`,
     /** Before the doors' parts of the joined flow's first step: „davon 390 Website“. */
     origin: "davon",
+    /** A `FunnelRiver` that runs across: its lists, for assistive tech, and what goes on. */
+    doors: "Eingänge",
+    ends: "Am Ende",
+    left: (step: string) => `Nach „${step}“ nicht weiter`,
+    asFarAs: (step: string) => `bis „${step}“`,
+    goOn: "weiter",
+    /** Those who left without a reason, and a door whose stream does not join. */
+    gone: "nicht weiter",
+    notCounted: "nicht mitgezählt",
+    /** `widthApart` and `widthsApart` for a stream that lies on its side, or may. */
+    streamApart: "Die Stärke des Stroms zeigt den Anteil am Üblichen, nicht die Anzahl.",
+    streamsApart:
+      "Steht ein Anteil am Üblichen dabei, zeigt die Stärke des Stroms ihn und nicht die Anzahl.",
     /** A Sankey: its keys, the heads of its table, its readout and what it says when pinned. */
     hintFlows: "Mit den Pfeiltasten dem Fluss folgen, mit der Eingabetaste festhalten.",
     from: "Von",
@@ -215,6 +304,85 @@ const german = {
       counted: "Gezählt",
       compared: "Gegenüber üblich",
     },
+  },
+  /**
+   * What an `Expectation` says. `size` is a change with its sign („+12 %“), `day` a date („24. Nov.“).
+   */
+  expectation: {
+    /** The answer before the first day, and what takes so many days that none of its own is enough. */
+    tells: (size: string, day: string) => `${size} wären ab ${day} erkennbar`,
+    never: (days: number) =>
+      days === 1 ? "An einem Tag nicht zu erkennen" : `In ${days} Tagen nicht zu erkennen`,
+    needs: (days: string) => `erst nach ${days} Tagen`,
+    /** The answer while its days are counted, and how the change stands against chance. */
+    soFar: (size: string) => `${size} bisher`,
+    within: "im Rahmen des Zufalls",
+    beyond: "mehr als Zufall",
+    against: "entgegen der Erwartung",
+    /** The answer once they are over. */
+    came: "Eingetreten",
+    missed: "Nicht eingetreten",
+    opposite: "Das Gegenteil ist eingetreten",
+    untold: "Nicht zu erkennen",
+    alike: "etwa so viel wie erwartet",
+    more: "mehr als erwartet",
+    less: "weniger als erwartet",
+    /**
+     * Why nobody can say: the expected change was too small for its days, or for the ones of them that
+     * were counted (`isOver`) or still can be, or it was not.
+     */
+    tooSmall: (size: string, days: number) =>
+      `die erwarteten ${size} sind zu wenig für ${days === 1 ? "einen Tag" : `${days} Tage`}`,
+    tooFew: (size: string, days: number, isOver: boolean) =>
+      `die erwarteten ${size} sind zu wenig für ${isOver ? "" : "höchstens "}${days === 1 ? "einen gezählten Tag" : `${days} gezählte Tage`}`,
+    either: "Zufall oder Erwartung, beides ist möglich",
+    /** Behind the figures where nobody can say how far chance reaches (`chance={null}`). */
+    noChance: "Zufall nicht bekannt",
+    /** The same in a row, where there is room for two or three words. */
+    tellsShort: (day: string) => `Erkennbar ab ${day}`,
+    neverShort: "Nicht zu erkennen",
+    neverLater: "nicht zu erkennen",
+    oppositeShort: "Gegenteil",
+    /**
+     * Over the marked day, whose date stands over its pin: with more words where there is room, with the
+     * date near the start or at the end where one side has none. The bare ones are for a phone.
+     */
+    tellsIn: (size: string, day: string, days: number) =>
+      `${size} wären ab ${day} erkennbar, ${days === 1 ? "morgen" : `in ${days} Tagen`}`,
+    tellsEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar`,
+    tellsLate: (size: string, day: string) => `${size} wären erkennbar ab ${day}`,
+    tellsBare: (size: string, day: string) => `${size} ab ${day} erkennbar`,
+    tellsBareEarly: (size: string, day: string) => `ab ${day} ${size} erkennbar`,
+    /** The same once its days are over and it did not come. */
+    told: (size: string, day: string) => `${size} wären ab ${day} erkennbar gewesen`,
+    toldEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar gewesen`,
+    toldLate: (size: string, day: string) => `${size} wären erkennbar gewesen ab ${day}`,
+    toldBare: (size: string, day: string) => `${size} wären ab ${day} erkennbar`,
+    toldBareEarly: (size: string, day: string) => `ab ${day} wären ${size} erkennbar`,
+    /** The same once the change itself is more than chance. */
+    since: (day: string) => `seit ${day} erkennbar`,
+    sinceTurned: (day: string) => `erkennbar seit ${day}`,
+    onDay: (day: string, n: number) => `${day}, Tag ${n}`,
+    /** What the last day would say, by its lines and grounds, and the word over them. */
+    addedUp: (day: string) => `zusammengezählt bis ${day}`,
+    expected: (size: string) => `${size} erwartet`,
+    measured: (size: string) => `${size} gemessen`,
+    leads: (size: string) => `${size}, bleibt es so`,
+    before: "wie davor",
+    chance: (size: string) => `Zufall bis ${size}`,
+    today: "Heute",
+    notCounted: (days: number) =>
+      days === 1 ? "1 Tag nicht gezählt" : `${days} Tage nicht gezählt`,
+    /** Over the figures of a day that is read: they are those of all days until then together. */
+    by: (day: string, n: number) => `Bis ${day}, Tag ${n}`,
+    /** What is read of one day, and the columns of the table: „±15,7 %“ and „durch Zufall möglich“. */
+    eitherWay: (size: string) => `±${size}`,
+    byChance: "durch Zufall möglich",
+    change: "bisher",
+    /** Of the expected change, on a day ahead: „+12 % wären erkennbar“. */
+    wouldTell: "wären erkennbar",
+    wouldNotTell: "wären noch nicht erkennbar",
+    uncounted: "nicht gezählt",
   },
   /** The verdicts of a `WithinLimits`, and how it says its limits. */
   withinLimits: {
@@ -361,6 +529,46 @@ const german = {
     fewer: "Weniger anzeigen",
     /** After a distance between two percentages: „+10 Pkt.“. */
     points: "Pkt.",
+  },
+  /** What several kinds of tries brought (`TrackRecord`). */
+  trackRecord: {
+    /** Over the counts, and before one in words: „Gewirkt 11 von 13“. */
+    worked: "Gewirkt",
+    of: (judged: string) => `von ${judged}`,
+    /** The nought of the scale, and the ground around it. */
+    usual: "Üblich",
+    chance: "Im Rahmen des Zufalls",
+    /** What did the contrary, in the key. */
+    worse: "Geschadet",
+    /** A try that was judged by another range than the others, in the key and in its readout. */
+    ownRange: "Mit eigenem Rahmen",
+    range: (low: string, high: string) => `${low} bis ${high}`,
+    wouldBeChance: "wäre Zufall",
+    /** Over the kinds that were tried too rarely, and in a count's place where nothing was. */
+    unjudged: "Noch kein Urteil",
+    never: "noch nicht versucht",
+    /** What came of one try. */
+    outcomes: {
+      worked: "gewirkt",
+      chance: "kann Zufall sein",
+      worse: "geschadet",
+      few: "zu wenig Daten",
+      open: "noch offen",
+      unknown: "nicht bekannt",
+    },
+    /** Under a kind's name: how many tries there are where a word stands in the count's place. */
+    tries: (count: string) => `${count} Versuche`,
+    /** Under it too: what its count leaves out. */
+    openCount: (count: string) => `${count} noch offen`,
+    fewCount: (count: string) => `${count} mit zu wenig Daten`,
+    unknownCount: (count: string) => `${count} nicht bekannt`,
+    /** The heads of the table behind it. */
+    tried: "Versuch",
+    date: "Tag",
+    value: "Gegenüber üblich",
+    outcome: "Ergebnis",
+    hint: "Mit den Pfeiltasten durch die Versuche gehen.",
+    hintOpen: "Mit den Pfeiltasten durch die Versuche gehen, mit der Eingabetaste einen öffnen.",
   },
   sources: {
     title: "Quellen",
@@ -823,6 +1031,63 @@ const german = {
     /** The same where the list begins with them. */
     runFirst: (entries: number) => `${entries} ohne eigenes Ergebnis`,
   },
+  impact: {
+    /**
+     * How many of all events moved the figure, in one sentence, and how often it moved with nothing
+     * noted for it (which is no event).
+     */
+    answer: (moved: number, events: number, unnoted: number) => {
+      const often = unnoted === 1 ? "einmal" : `${unnoted}-mal`;
+      if (events === 0)
+        return unnoted === 0
+          ? "Nichts eingetragen."
+          : `Nichts eingetragen, aber ${often} hat sich etwas bewegt.`;
+      const without = unnoted === 0 ? "." : `, ${often} ist nichts vermerkt.`;
+      if (moved === 0)
+        return events === 1
+          ? `Bei dem einzigen Ereignis ist keine Wirkung zu sehen${without}`
+          : `Bei keinem von ${events} Ereignissen ist eine Wirkung zu sehen${without}`;
+      if (events === 1) return `Das einzige Ereignis hat etwas bewegt${without}`;
+      if (moved === events)
+        return `${events === 2 ? "Beide" : `Alle ${events}`} Ereignisse haben etwas bewegt${without}`;
+      return moved === 1
+        ? `Eines von ${events} Ereignissen hat etwas bewegt${without}`
+        : `${moved} von ${events} Ereignissen haben etwas bewegt${without}`;
+    },
+    /** Under the sum of all of it, and, with a capital, before it as the last row of a list. */
+    together: (way: "more" | "less" | "even") =>
+      way === "even"
+        ? "zusammen wie üblich"
+        : `zusammen ${way === "less" ? "weniger" : "mehr"} als üblich`,
+    /** At the line all of it is held against. */
+    usual: "wie üblich",
+    /** After the count of what moved nothing: beside what did, and where nothing did. */
+    others: (count: number): string => (count === 1 ? "anderes" : "andere"),
+    events: (count: number): string => (count === 1 ? "Ereignis" : "Ereignisse"),
+    /** What came of so many of them, joined by commas. */
+    chance: (count: number) => `${count} im Rahmen des Zufalls`,
+    shared: (count: number) => `${count} an denselben Tagen wie ein anderes`,
+    measuring: (count: number) => `${count} ${count === 1 ? "wird" : "werden"} noch gezählt`,
+    unknown: (count: number) => `${count} mit zu wenig Daten`,
+    /** What came of one of them, after its name; no more than chance is `timeline.chance`. */
+    one: {
+      shared: "an denselben Tagen wie ein anderes",
+      measuring: "wird noch gezählt",
+      unknown: "zu wenig Daten",
+    },
+    /** The heading of those without a kind, in a list by kinds. */
+    noKind: "Ohne Art",
+    /**
+     * After a count of more that moved it, up to the largest of them: „15 weitere, bis +272 €“. Without
+     * that one where the figures are hidden.
+     */
+    more: (most?: string) => (most === undefined ? "weitere" : `weitere, bis ${most}`),
+    /** The start all lines share, a while after it, and over how long an event brought its figure. */
+    start: "Beginn",
+    after: germanSpans("nach"),
+    within: germanSpans("in"),
+    hint: "Mit den Pfeiltasten durch die Ereignisse gehen.",
+  },
   otpField: {
     /** The name of each box after the first. */
     slot: (position: number, total: number) => `Ziffer ${position} von ${total}`,
@@ -943,6 +1208,8 @@ const german = {
     lessThanOne: "unter 1",
     /** The real figures under such a rate. */
     exact: (value: string, of: string) => `genau ${value} von ${of}`,
+    /** In its place where the figure is more than what it is out of: „386 von 340“ is no mistake. */
+    moreThan: (more: string, of: string) => `${more} mehr als ${of}`,
     /** In the figure's place where nobody knows it. */
     unknown: "Nicht bekannt",
     /** Under it: what nobody knows, read on with the caller's words. */
@@ -1206,11 +1473,13 @@ export const en: Messages = {
     more: "More",
     of: "of",
     ofTarget: "of target",
+    underShare: (least) => `under ${least}`,
     chart: "Chart",
     calendar: "Calendar",
     hintValues: "Use the arrow keys to move through the values.",
     hintMarkers:
       "Use Page Up and Page Down to move between events, and Space to open all of a day.",
+    hintOpen: "Use Space to open all events of a day.",
     hintSteps: "Use the arrow keys to move through the steps.",
     hintRows: "Use the arrow keys to move through the rows.",
     hintDays: "Use the arrow keys to move through the days.",
@@ -1219,6 +1488,7 @@ export const en: Messages = {
     running: "Running total",
     time: "Time",
     markers: "Events",
+    markersCount: (count) => `${count} events`,
     details: "More details",
     quiet: "No value",
     missing: "No data",
@@ -1232,6 +1502,34 @@ export const en: Messages = {
     weekFrom: (day) => `Week of ${day}`,
     until: "to",
     andOthers: (count) => `and ${count} more`,
+    way: {
+      today: "Today",
+      now: "Now",
+      about: "about",
+      ahead: "if it goes on like this",
+      span: (low, high) => `${low} to ${high}`,
+      possible: "possible",
+      riseToday: "today",
+      riseNow: "now",
+      atEnd: "in the end",
+      by: (day) => `by ${day}`,
+      missing: "Expected to be short by",
+      tooMuch: "Expected to be over by",
+      above: "Expected above the goal by",
+      below: "Expected below the goal by",
+      missingToday: "Short today by",
+      tooMuchToday: "Over today by",
+      aboveToday: "Above the goal today by",
+      belowToday: "Below the goal today by",
+      left: (figure) => `then still short by ${figure}`,
+      leftOver: (figure) => `then still over by ${figure}`,
+      enough: "which reaches the goal",
+      reachedOn: "reached on",
+      reachedAboutOn: "reached around",
+      reached: "reached",
+      reachedAbout: "reached around",
+      unsaid: "Where it is heading cannot be said yet.",
+    },
     category: "Category",
     step: "Step",
     row: "Row",
@@ -1249,6 +1547,16 @@ export const en: Messages = {
     joined: "Combined",
     notJoined: (joined = "Combined") => `not counted in ${joined}`,
     origin: "of which",
+    doors: "Entries",
+    ends: "In the end",
+    left: (step) => `Did not go on after “${step}”`,
+    asFarAs: (step) => `as far as “${step}”`,
+    goOn: "went on",
+    gone: "did not go on",
+    notCounted: "not counted in",
+    streamApart: "The thickness of the stream shows the share of the usual, not the count.",
+    streamsApart:
+      "Where a share of the usual is given, the thickness of the stream shows that share, not the count.",
     hintFlows: "Use the arrow keys to follow the flow, Enter to pin it.",
     from: "From",
     to: "To",
@@ -1285,6 +1593,61 @@ export const en: Messages = {
       counted: "Counted",
       compared: "Against the usual",
     },
+  },
+  expectation: {
+    tells: (size, day) => `${size} would show from ${day}`,
+    never: (days) => (days === 1 ? "Would not show in one day" : `Would not show in ${days} days`),
+    needs: (days) => `only after ${days} days`,
+    soFar: (size) => `${size} so far`,
+    within: "no more than chance",
+    beyond: "more than chance",
+    against: "against what was expected",
+    came: "It came true",
+    missed: "It did not come true",
+    opposite: "The opposite came true",
+    untold: "Could not be told",
+    alike: "about as much as expected",
+    more: "more than expected",
+    less: "less than expected",
+    tooSmall: (size, days) =>
+      `the expected ${size} is too little for ${days === 1 ? "one day" : `${days} days`}`,
+    tooFew: (size, days, isOver) =>
+      `the expected ${size} is too little for ${isOver ? "" : "at most "}${days === 1 ? "one counted day" : `${days} counted days`}`,
+    either: "chance or the expectation, both are possible",
+    noChance: "chance not known",
+    tellsShort: (day) => `Would show from ${day}`,
+    neverShort: "Would not show",
+    neverLater: "would not show",
+    oppositeShort: "Opposite",
+    tellsIn: (size, day, days) =>
+      `${size} would show from ${day}, ${days === 1 ? "tomorrow" : `in ${days} days`}`,
+    tellsEarly: (size, day) => `from ${day}, ${size} would show`,
+    tellsLate: (size, day) => `${size} would show from ${day}`,
+    tellsBare: (size, day) => `${size} would show from ${day}`,
+    tellsBareEarly: (size, day) => `from ${day}, ${size} would show`,
+    told: (size, day) => `${size} would have shown from ${day}`,
+    toldEarly: (size, day) => `from ${day}, ${size} would have shown`,
+    toldLate: (size, day) => `${size} would have shown from ${day}`,
+    toldBare: (size, day) => `${size} would have shown from ${day}`,
+    toldBareEarly: (size, day) => `from ${day}, ${size} would have shown`,
+    since: (day) => `clear since ${day}`,
+    sinceTurned: (day) => `from ${day} on it is clear`,
+    onDay: (day, n) => `${day}, day ${n}`,
+    addedUp: (day) => `added up through ${day}`,
+    expected: (size) => `${size} expected`,
+    measured: (size) => `${size} measured`,
+    leads: (size) => `${size} if this holds`,
+    before: "as before",
+    chance: (size) => `by chance up to ${size}`,
+    today: "Today",
+    notCounted: (days) => (days === 1 ? "1 day not counted" : `${days} days not counted`),
+    by: (day, n) => `By ${day}, day ${n}`,
+    eitherWay: (size) => `±${size}`,
+    byChance: "possible by chance",
+    change: "so far",
+    wouldTell: "would show",
+    wouldNotTell: "would not show yet",
+    uncounted: "not counted",
   },
   withinLimits: {
     good: "good",
@@ -1386,6 +1749,36 @@ export const en: Messages = {
     all: (count) => `Show all ${count}`,
     fewer: "Show fewer",
     points: "pts",
+  },
+  trackRecord: {
+    worked: "Worked",
+    of: (judged) => `of ${judged}`,
+    usual: "Usual",
+    chance: "Within chance",
+    worse: "Backfired",
+    ownRange: "With a range of its own",
+    range: (low, high) => `${low} to ${high}`,
+    wouldBeChance: "would be chance",
+    unjudged: "No verdict yet",
+    never: "not tried yet",
+    outcomes: {
+      worked: "worked",
+      chance: "could be chance",
+      worse: "backfired",
+      few: "too little data",
+      open: "still counting",
+      unknown: "not known",
+    },
+    tries: (count) => `${count} tries`,
+    openCount: (count) => `${count} still counting`,
+    fewCount: (count) => `${count} with too little data`,
+    unknownCount: (count) => `${count} not known`,
+    tried: "Try",
+    date: "Day",
+    value: "Against the usual",
+    outcome: "Result",
+    hint: "Use the arrow keys to move through the tries.",
+    hintOpen: "Use the arrow keys to move through the tries, Enter to open one.",
   },
   sources: {
     title: "Sources",
@@ -1742,6 +2135,48 @@ export const en: Messages = {
     run: (entries) => `${entries} more without a result of their own`,
     runFirst: (entries) => `${entries} without a result of their own`,
   },
+  impact: {
+    answer: (moved, events, unnoted) => {
+      if (events === 0)
+        return unnoted === 0
+          ? "Nothing entered."
+          : `Nothing entered, yet it moved ${unnoted === 1 ? "once" : `${unnoted} times`}.`;
+      const without =
+        unnoted === 0
+          ? "."
+          : `, and ${unnoted === 1 ? "one change has" : `${unnoted} changes have`} no note.`;
+      if (moved === 0)
+        return events === 1
+          ? `The only event shows no effect${without}`
+          : `None of ${events} events shows an effect${without}`;
+      if (events === 1) return `The only event moved something${without}`;
+      if (moved === events)
+        return `${events === 2 ? "Both" : `All ${events}`} events moved something${without}`;
+      return `${moved} of ${events} events moved something${without}`;
+    },
+    together: (way) =>
+      way === "even"
+        ? "as usual in total"
+        : `${way === "less" ? "less" : "more"} than usual in total`,
+    usual: "as usual",
+    others: (count) => (count === 1 ? "other" : "others"),
+    events: (count) => (count === 1 ? "event" : "events"),
+    chance: (count) => `${count} within chance`,
+    shared: (count) => `${count} on the same days as another`,
+    measuring: (count) => `${count} still being counted`,
+    unknown: (count) => `${count} with too little data`,
+    one: {
+      shared: "on the same days as another",
+      measuring: "still being counted",
+      unknown: "too little data",
+    },
+    noKind: "No kind",
+    more: (most) => (most === undefined ? "more" : `more, up to ${most}`),
+    start: "Start",
+    after: englishSpans("after"),
+    within: englishSpans("in"),
+    hint: "Use the arrow keys to move through the events.",
+  },
   otpField: {
     slot: (position, total) => `Digit ${position} of ${total}`,
   },
@@ -1830,6 +2265,7 @@ export const en: Messages = {
     under: "Under 1",
     lessThanOne: "under 1",
     exact: (value, of) => `exactly ${value} of ${of}`,
+    moreThan: (more, of) => `${more} more than ${of}`,
     unknown: "Not known",
     howMany: (of) => `How many of ${of}`,
     howManyOfThem: "How many of the",

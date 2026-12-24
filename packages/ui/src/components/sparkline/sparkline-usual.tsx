@@ -1,4 +1,4 @@
-import { usualDepartures } from "@/internal/chart/departures";
+import { usualDepartures, type UsualReach } from "@/internal/chart/departures";
 import { forcedBox } from "@/internal/chart/forced-colors";
 import { lane, laneAt } from "@/internal/chart/lane";
 import { type Curve, SIZE } from "@/internal/chart/path";
@@ -38,7 +38,7 @@ export function SparklineUsual({
   data: readonly (number | null)[];
   usual: readonly (number | null)[];
   stretches: readonly Stretch[];
-  reach?: number;
+  reach?: UsualReach;
   /** The first day that is still being counted. */
   counting: number;
   better?: UsualBetter;
