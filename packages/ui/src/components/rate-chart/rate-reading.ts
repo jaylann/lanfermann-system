@@ -8,6 +8,7 @@
 import {
   type Confidence,
   type Counted,
+  enoughFor,
   type Room,
   roomOf,
   sideOf,
@@ -261,14 +262,15 @@ export function courseOf(
     const before = spans[index - 1];
     const own = data[points[index]!.index]!;
     const share = one.part === null || !one.whole ? null : one.part / one.whole;
-    const verdict =
-      usual === null
-        ? "few"
-        : judged(verdictOf(one, usual, confidence, against), share, usual, own.unusual);
+    const told = usual === null ? "few" : verdictOf(one, usual, confidence, against);
+    const verdict = usual === null ? told : judged(told, share, usual, own.unusual);
+    // Of too few that the page calls clear, the widest room the chart would draw of its own: theirs
+    // may be as high as the whole scale, and every other stretch flat beside it.
+    const cases = usual !== null && told === "few" ? enoughFor(usual, isShare) : 0;
     const room =
       usual === null || share === null || verdict === "few"
         ? null
-        : heldTo(roomOf(usual, one.whole!, confidence, against), share, verdict);
+        : heldTo(roomOf(usual, Math.max(one.whole!, cases), confidence, against), share, verdict);
     const [left, right] = [shareIn(span.start, [start, end]), shareIn(span.end, [start, end])];
     return {
       ...one,
@@ -378,7 +380,7 @@ export const says = ({ share, verdict }: Read) => share !== null && verdict !== 
  */
 export function tooFewIn({ stretches, usual }: Course): { part: number; whole: number } | null {
   if (usual === null || stretches.some(says)) return null;
-  return stretches.some(({ whole }) => whole !== null) ? totalOf(stretches) : null;
+  return stretches.some(({ share }) => share !== null) ? totalOf(stretches) : null;
 }
 
 /** The side of the usual a stretch clearly stands on; null for any other. */

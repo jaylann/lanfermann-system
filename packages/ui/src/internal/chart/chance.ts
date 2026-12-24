@@ -45,18 +45,43 @@ const REACH: Record<Confidence, number> = { 0.9: 1.645, 0.95: 1.96, 0.99: 2.576 
 /** Fewer than this many expected cases, of those that did or of those that did not, say nothing. */
 const LEAST_EXPECTED = 4;
 
-/**
- * How likely at least `seen` cases are where so few are `expected`, of `tries` that each bring one or
- * none; Infinity where cases come without. Summed up exactly, as the room below is too narrow by then.
- */
-function atLeast(seen: number, expected: number, tries: number): number {
+/** How likely it is that there are none, and how much more likely one more is than so many. */
+type Luck = { none: number; next: (cases: number) => number };
+
+/** Cases that come without tries, as many as `expected` in the middle. */
+const coming = (expected: number): Luck => ({
+  none: Math.exp(-expected),
+  next: (cases) => expected / (cases + 1),
+});
+
+/** Of so many `tries`, each brings one with the same luck. */
+const tried = (expected: number, tries: number): Luck => {
   const rare = expected / tries;
-  let one = tries === Infinity ? Math.exp(-expected) : (1 - rare) ** tries;
-  let fewer = 0;
+  return {
+    none: (1 - rare) ** tries,
+    next: (cases) => ((tries - cases) * (rare / (1 - rare))) / (cases + 1),
+  };
+};
+
+/** Of `all`, among which are so many `rare` ones, so many are `drawn`: how many of these are rare. */
+const drawnFrom = (all: number, rare: number, drawn: number): Luck => {
+  const [less, more] = [Math.min(rare, drawn), Math.max(rare, drawn)];
+  let none = 1;
+  for (let one = 0; one < less; one++) none *= (all - more - one) / (all - one);
+  return {
+    none,
+    next: (cases) =>
+      ((rare - cases) * (drawn - cases)) / ((cases + 1) * (all - more - less + cases + 1)),
+  };
+};
+
+/** How likely at least `seen` cases are. Summed up exactly, as the room below is too narrow for so few. */
+function atLeast(seen: number, { none, next }: Luck): number {
+  let [one, fewer] = [none, 0];
   // More than fifty where fewer than four are expected: never.
   for (let cases = 0; cases < Math.min(seen, 50); cases++) {
     fewer += one;
-    one *= (tries === Infinity ? expected : (tries - cases) * (rare / (1 - rare))) / (cases + 1);
+    one *= next(cases);
   }
   return 1 - fewer;
 }
@@ -97,6 +122,10 @@ export function totalOf(counted: readonly Counted[]): { part: number; whole: num
   }
   return { part, whole };
 }
+
+/** The fewest cases that are enough to say something of a share or a count that is usually `usual`. */
+export const enoughFor = (usual: number, share: boolean): number =>
+  LEAST_EXPECTED / (share ? Math.min(usual, 1 - usual) : usual);
 
 /** The share all of them make together: the usual of a course that names no other. */
 export function usualOf(counted: readonly Counted[]): number | null {
@@ -142,9 +171,25 @@ export function verdictOf(
   const theirs = exact ? 0 : casesOf(named, on);
   const own = whole <= on;
   const seen = own ? mine : theirs;
-  const far = side === (rare === own ? "above" : "below");
-  if (!far || seen < LEAST_EXPECTED) return "few";
-  // Held against counts, each case of either is a try: it falls to the smaller of the two, or not.
-  const tries = exact ? (share ? whole : Infinity) : mine + theirs;
-  return atLeast(seen, expected, tries) < (1 - confidence) / 2 ? side : "few";
+  const many = side === (rare === own ? "above" : "below");
+  if (side === "within" || (many && seen < LEAST_EXPECTED)) return "few";
+  // Beside an exact usual what is expected stands whatever was seen, and none where few are expected
+  // says nothing. Beside counts fewer are expected the fewer there are, so that none of ten would be
+  // too few to say what one of ten says: there both sides count, and what was seen itself by half, as
+  // the comparison above does it for many.
+  if (exact && !many) return "few";
+  const [both, all] = [mine + theirs, whole + on];
+  // Held against counts, all cases there are fall to one of the two, and to the smaller as often as it
+  // is large: rare ones of a share are dealt out with all others, of counts each by itself.
+  const chance = exact
+    ? share
+      ? tried(expected, whole)
+      : coming(expected)
+    : share
+      ? drawnFrom(all, both, Math.min(whole, on))
+      : tried(expected, both);
+  const orMore = atLeast(seen, chance);
+  const half = (orMore + atLeast(seen + 1, chance)) / 2;
+  const luck = exact ? orMore : many ? half : 1 - half;
+  return luck < (1 - confidence) / 2 ? side : "few";
 }

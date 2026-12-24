@@ -98,6 +98,14 @@ describe("a course read from its counts", () => {
     expect(read(shop, counted).usual).toBe(read(shop).usual);
   });
 
+  it("draws no wider room for too few than it would of its own", () => {
+    const three = { from: "2026-12-21", part: 0, whole: 3, unusual: true };
+    const { stretches, domain } = read([...shop, three]);
+    expect(stretches.at(-1)).toMatchObject({ verdict: "below", share: 0 });
+    // Of three visits chance would allow half of them, and the others would lie flat under that.
+    expect(domain[1]).toBeLessThan(0.2);
+  });
+
   it("leaves the others as they are where one stretch has more than its whole", () => {
     // One order more than visits in a last week that has just begun turns nothing round.
     const verdicts = read(shop).stretches.map(({ verdict }) => verdict);

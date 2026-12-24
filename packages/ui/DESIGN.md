@@ -1579,8 +1579,9 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     hue: on Indigo both colours are nearly white.
   - **A usual that was counted is as unsure as its counts are few** (`usual={{ part, whole }}`, #678):
     the ground then widens by them, and a stretch is clear just where a comparison of the two shares
-    calls it clear, by the same reckoning as the ground's (two shares on the angle scale). A bare
-    number is exact, a promise. Left out, the usual is the share of all stretches together, each of
+    calls it clear, by the same reckoning as the ground's (two shares on the angle scale). Where few
+    are expected it is counted out exactly, so a share further away never says less than a nearer one.
+    A bare number is exact, a promise. Left out, the usual is the share of all stretches together, each of
     which is part of it: the ground is then a little too wide (4% with twelve, 41% with two), so it
     rather says chance than clear.
   - **Counts that are no share say so** (`share={false}`, #678): orders per visit, faults per machine,

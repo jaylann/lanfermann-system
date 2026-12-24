@@ -157,12 +157,31 @@ describe("a usual that was counted itself", () => {
     }
   });
 
+  it("never says less of a share that lies further away", () => {
+    // Beside 83 of 200, one of ten is clear, and none at all is too: ten drawn from 210 are all among
+    // the other 127 once in 170 times.
+    expect(verdictOf({ part: 1, whole: 10 }, 83 / 200, 0.95, { on: 200 })).toBe("below");
+    expect(verdictOf({ part: 0, whole: 10 }, 83 / 200, 0.95, { on: 200 })).toBe("below");
+    // The other way round, and beside 9 of 20 at the upper end: ten of ten once in 325 times.
+    expect(verdictOf({ part: 83, whole: 200 }, 0, 0.95, { on: 10 })).toBe("above");
+    expect(verdictOf({ part: 10, whole: 10 }, 9 / 20, 0.95, { on: 20 })).toBe("above");
+    for (const share of [true, false])
+      for (const whole of [6, 10, 17, 40, 90])
+        for (const on of [12, 20, 47, 200])
+          for (let usual = 0; usual <= on; usual += 3) {
+            const told = Array.from({ length: whole + 1 }, (_, part) =>
+              verdictOf({ part, whole }, usual / on, 0.95, { on, share }),
+            );
+            const [below, above] = [told.lastIndexOf("below"), told.indexOf("above")];
+            expect(told.slice(0, below + 1).every((one) => one === "below")).toBe(true);
+            expect(above < 0 || told.slice(above).every((one) => one === "above")).toBe(true);
+          }
+  });
+
   it("counts whole cases, also of a share that does not multiply back to them", () => {
-    // 4 / 49 * 49 is a hair less than 4 and 7 / 25 * 25 one more than 7, which would skip a case.
-    // All four fall to the smaller one: (49 / 294) ** 4 = 0.0008.
+    // 4 / 49 * 49 is a hair less than 4, which would be too few of them to say anything. That all four
+    // fall to the smaller one is 49 * 48 * 47 * 46 of 294 * 293 * 292 * 291: 0.0007.
     expect(verdictOf({ part: 0, whole: 245 }, 4 / 49, 0.95, { on: 49 })).toBe("below");
-    // Seven or eight of eight: 8 * 0.49 ** 7 * 0.51 + 0.49 ** 8 = 0.031, which is over 0.025.
-    expect(verdictOf({ part: 1, whole: 26 }, 7 / 25, 0.95, { on: 25 })).toBe("few");
   });
 
   it("says nothing where the usual was counted on too few, unless no chance brings it about", () => {

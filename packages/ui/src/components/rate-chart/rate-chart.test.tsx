@@ -249,6 +249,9 @@ describe("a rate with little to say", () => {
     expect(plain(draw({ data: holes.slice(1, 3) }))).toBe(words);
     expect(plain(draw({ data: [{ from: "2026-01-01", part: 0, whole: 0 }] }))).toBe(words);
     expect(plain(draw({ data: [], empty: "Noch keine Bestellung" }))).toBe("Noch keine Bestellung");
+    // As high as the chart, also with a usual that could be held against something.
+    const none = [1, 2].map((month) => ({ from: `2026-0${month}-01`, part: 0, whole: 0 }));
+    expect(draw({ data: none, usual: 0.06, height: 220 })).toContain("--chart-height:220px");
   });
 });
 
