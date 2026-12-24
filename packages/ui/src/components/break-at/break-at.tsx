@@ -71,7 +71,8 @@ export function BreakAt({ text, at, className, ...props }: BreakAtProps) {
     <span data-slot="break-at" className={cn("break-words hyphens-none", className)} {...props}>
       {breakPieces(text, at).map((piece, index) => (
         <Fragment key={index}>
-          {index > 0 && <wbr />}
+          {/* Hidden, or Chromium puts a space there into the name of a link, a heading, a cell. */}
+          {index > 0 && <wbr aria-hidden />}
           {piece}
         </Fragment>
       ))}
