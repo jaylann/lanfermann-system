@@ -255,3 +255,15 @@ export const room: AgainstUsual = {
   usual: 21,
   stretch: [{ from: 7, to: 11 }],
 };
+
+/** Three weeks of a shop that gets a handful of orders a day, the middle one with five every day. */
+const middle = (days: readonly number[], usual: readonly number[]): AgainstUsual => ({
+  data: [...usual, ...days, ...usual],
+  usual: [...usual, ...usual, ...usual],
+  stretch: { from: 7, to: 13 },
+});
+export const handful = middle([5, 5, 5, 5, 5, 5, 5], [1, 1, 2, 1, 1, 3, 1]);
+/** Closed at the weekend, and one came on the Sunday all the same. */
+export const closed = middle([11, 11, 11, 11, 11, 0, 1], [8, 8, 8, 8, 8, 0, 0]);
+/** Nothing came for five days, and one on a Sunday that usually has none. */
+export const nothing = middle([0, 0, 0, 0, 0, 0, 1], [8, 5, 6, 8, 8, 0, 0]);

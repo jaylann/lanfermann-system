@@ -82,12 +82,18 @@ export type SparklineProps = Omit<ComponentProps<"span">, "children" | "color"> 
    * blood pressure, a room's temperature), or give every curve of a list the same to compare their
    * heights.
    *
+   * `{ share: 1 }` holds a rise against the busiest usual day of the stretches and not each day
+   * against its own: as much again as that day fills the height, and nothing at all still does. Give
+   * it where only a handful come a day: one day usually has one and the next three, and an even rise
+   * would be drawn as peaks and dips. The curve does so by itself where a day of a stretch is usually
+   * nought, of which there is no share.
+   *
    * A day further off is not cut: it fills the height and its curve is drawn smaller. So is a curve
-   * that goes both ways, whose rise and fall share the height. Where a stretch has a day that is
-   * usually nought, or a usual is less than that, no share can be taken: the furthest day then fills
-   * the height unless a `reach` is given.
+   * that goes both ways, whose rise and fall share the height. Where every day of the stretches is
+   * usually nought, or a usual is less than that, the furthest day fills the height unless an amount
+   * is given.
    */
-  reach?: number;
+  reach?: number | { share: number };
   /**
    * Which of the last values are still being counted, drawn in dots: `true` the last one,
    * `{ last }` the last few. With a `usual` that is seen where they leave it: the level itself is
