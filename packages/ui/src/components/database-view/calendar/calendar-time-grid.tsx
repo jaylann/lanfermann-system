@@ -242,6 +242,22 @@ export function CalendarTimeGrid({ span, byDay, narrow, away }: CalendarTimeGrid
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The heads and the strip lie over the top of the hours, so a card that takes the focus is
+  // scrolled out from under them. How high they are goes by the fullest strip.
+  const head = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const top = head.current;
+    if (!box || !top) return;
+    const measure = () => {
+      box.style.scrollPaddingTop = `${top.offsetHeight}px`;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div data-slot="database-view-calendar-grid" className="flex min-h-0 flex-1 flex-col">
       {span === "week" && narrow && <WeekStrip />}
@@ -261,7 +277,10 @@ export function CalendarTimeGrid({ span, byDay, narrow, away }: CalendarTimeGrid
       >
         <div className="flex w-max min-w-full flex-col">
           {/* The days' heads and the days alone stay at the top while the hours scroll. */}
-          <div className="sticky top-0 z-4 flex flex-col border-b border-hairline bg-ground">
+          <div
+            ref={head}
+            className="sticky top-0 z-4 flex flex-col border-b border-hairline bg-ground"
+          >
             {/* A day alone is named by the title over the calendar, or by the strip of its week. */}
             {columns > 1 && (
               <div className="flex border-b border-hairline">

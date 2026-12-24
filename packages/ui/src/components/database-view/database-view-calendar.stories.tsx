@@ -425,6 +425,17 @@ export const WeekKeyboard: Story = {
       await userEvent.keyboard("{ArrowUp}");
       await expect(document.activeElement).toBe(card(to));
     }
+    // A card scrolled away under the days' heads comes out from under them.
+    const hours = canvasElement.querySelector('[data-slot="database-view-calendar-hours"]')!;
+    hours.scrollTop +=
+      card("t15")!.getBoundingClientRect().top - hours.getBoundingClientRect().top - 20;
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(document.activeElement).toBe(card("t15"));
+    await waitFor(() =>
+      expect(card("t15")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        card("t20")!.getBoundingClientRect().bottom,
+      ),
+    );
   },
 };
 
