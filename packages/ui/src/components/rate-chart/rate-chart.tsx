@@ -58,7 +58,7 @@ import { useLocale } from "@/locale/locale";
 import { RateAnswer, type RateAnswerWords } from "./rate-answer";
 import { RateDates } from "./rate-dates";
 import { periodOf } from "./rate-days";
-import { INSET } from "./rate-figures";
+import { figureWidth, INSET } from "./rate-figures";
 import { RateGround, RateMark, RateMarks } from "./rate-marks";
 import {
   countingFrom,
@@ -79,6 +79,7 @@ export type { RateStretch };
 export type RateChartWords = RateAnswerWords &
   RateTableWords & {
     alone: string;
+    per: string;
     chart: string;
     hint: string;
   };
@@ -104,9 +105,19 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   label: string;
   /**
    * What the share is of, in the form it takes after a number: „Besuchen“ gives „69 von 1.240
-   * Besuchen“ in the readout and in the table.
+   * Besuchen“ in the readout and in the table, and „69 bei 1.240 Besuchen“ with `share={false}`.
    */
   of: string;
+  /**
+   * Whether the counts are a share: each of `part` is one of `whole`, and counts once. Set it to
+   * `false` where one of them can bring several, or where some come from none of them: orders per
+   * visit, calls per customer, faults per machine, whether the rate is over 100 % already or not. Such
+   * counts swing further by chance than a share does, so the ground is wider, and more so the higher
+   * the rate; it may be over 100 %, and the words say „bei“ in place of „von“. Where a stretch holds
+   * more than its whole, the chart takes them so by itself, but its ground then changes on that day.
+   * To write 1,24 and not 124 %, give `format`.
+   */
+  share?: boolean;
   /**
    * The usual share that every stretch is held against. A number, 0 to 1, is taken as exact: a
    * promised rate, a law's limit. Where it was counted itself (the year before, the four weeks before),
@@ -115,7 +126,7 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
    * test of two shares on the angle scale, as good as one with a pooled share). Leave the stretches of
    * `data` out of them.
    *
-   * Without it, or where it is no share, the share all stretches make together. Each of them is part
+   * Without it, or where it can be no share, the share all stretches make together. Each of them is part
    * of that, which pulls it a little towards every one, and the ground is a little wider than it has to
    * be: 4 % with twelve stretches, 15 % with four, 41 % with two. So it calls too few clear and never
    * too many; with only a few stretches, name the usual.
@@ -197,9 +208,10 @@ export type RateChartProps = Omit<ComponentProps<"figure">, "children" | "onChan
   /**
    * The chart's own words, for one chart worded without a `LocaleProvider`: those of its answer
    * (`above`, `below`, `within`, `usual`, `few`, `unknown`, `counting`), what stands under a share
-   * with nothing beside it (`alone`), what assistive tech calls the plot and how its keys are
-   * explained (`chart`, `hint`), and the heads of the table (`period`, `share`, `counted`,
-   * `compared`, `markers`). Each one left out is the provider's.
+   * with nothing beside it (`alone`) and between two counts that are no share (`per`), what assistive
+   * tech calls the plot and how its keys are explained (`chart`, `hint`), and the heads of the table
+   * (`period`, `share`, or `rate` where it is none, `counted`, `compared`, `markers`). Each one left
+   * out is the provider's.
    */
   words?: Partial<RateChartWords>;
 };
@@ -229,6 +241,7 @@ export function RateChart({
   data,
   label,
   of,
+  share = true,
   usual,
   confidence,
   better = "more",
@@ -277,8 +290,8 @@ export function RateChart({
       usualPart !== undefined && usualWhole !== undefined
         ? { part: usualPart, whole: usualWhole }
         : usualPart;
-    return courseOf(data, { usual, confidence, interval, zone });
-  }, [data, usualPart, usualWhole, confidence, interval, zone]);
+    return courseOf(data, { usual, share, confidence, interval, zone });
+  }, [data, usualPart, usualWhole, share, confidence, interval, zone]);
   // By its number: `incomplete` is often written in place, another object on every render.
   const open = openFrom(read, incomplete);
   const course = useMemo(() => countingFrom(read, open), [read, open]);
@@ -365,6 +378,11 @@ export function RateChart({
   }, [mark, activeIndex, places]);
 
   const count = (value: number) => formatNumber(value, { locale: tag });
+  const joined = course.share ? messages.charts.of : words.per;
+  const among = useCallback(
+    (whole: number) => `${joined} ${formatNumber(whole, { locale: tag })} ${of}`,
+    [joined, of, tag],
+  );
   const rowsOf = (one: Read): ReadoutRow[] => {
     const row = (key: string, value: string, label: string): ReadoutRow => ({
       key,
@@ -375,9 +393,7 @@ export function RateChart({
       label,
     });
     const counted =
-      one.whole === null || masked
-        ? []
-        : [row("counted", count(one.part!), `${messages.charts.of} ${count(one.whole)} ${of}`)];
+      one.whole === null || masked ? [] : [row("counted", count(one.part!), among(one.whole))];
     if (!says(one))
       return [
         {
@@ -556,7 +572,14 @@ export function RateChart({
           lit: lit.length > 0,
         };
   const drawn = height - INSET.top - INSET.bottom;
-  const shape = useMemo(() => rateShape(course, drawn), [course, drawn]);
+  const wide = useMemo(
+    () =>
+      figureWidth(
+        masked ? [] : stretches.flatMap((one) => (directionOf(one) ? [write(one.share!)] : [])),
+      ),
+    [masked, stretches, write],
+  );
+  const shape = useMemo(() => rateShape(course, drawn, wide), [course, drawn, wide]);
   const up = (share: number) => shareIn(share, course.domain);
   const only = stretches.find(({ share }) => share !== null);
 
@@ -688,6 +711,7 @@ export function RateChart({
                   better={better}
                   colors={colors}
                   write={write}
+                  wide={wide}
                   masked={unit}
                   hushed={activeIndex !== null}
                   drawIn={drawIn}
@@ -762,7 +786,7 @@ export function RateChart({
             course={course}
             places={places}
             label={label}
-            of={of}
+            among={among}
             words={words}
             write={write}
             hidden={hiddenValue}

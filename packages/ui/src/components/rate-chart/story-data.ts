@@ -141,6 +141,24 @@ export const parcels = course("2026-09-07", 7, [
 ]);
 export const parcelsBefore = { part: 39, whole: 262 };
 
+/** Repairs of a bicycle rental, month by month: some wheels come in twice, so there may be more of them. */
+export const repairs: RateStretch[] = [
+  [129, 118],
+  [121, 126],
+  [146, 131],
+  [139, 134],
+  [234, 140],
+  [198, 143],
+  [181, 144],
+  [150, 139],
+  [109, 137],
+  [94, 128],
+].map(([part, whole], index) => ({
+  from: `2026-${String(index + 3).padStart(2, "0")}-01`,
+  part: part!,
+  whole: whole!,
+}));
+
 const press = { kind: "Presse", icon: News01Icon };
 const price = { kind: "Preis", icon: Tag01Icon };
 const start = { kind: "Start", icon: Rocket01Icon };

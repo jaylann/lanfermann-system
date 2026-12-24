@@ -12,7 +12,7 @@ import {
   runsOf,
   says,
 } from "./rate-reading";
-import { holes, months, shop, weeks } from "./story-data";
+import { busy, holes, months, repairs, shop, weeks } from "./story-data";
 
 const zone = "Europe/Berlin";
 const read = (data: readonly RateStretch[], more = {}) => courseOf(data, { zone, ...more });
@@ -67,10 +67,39 @@ describe("a course read from its counts", () => {
     expect(read(shop, { usual: { part: 1, whole: 12 } }).stretches[0]!.verdict).toBe("few");
     for (const none of [
       { part: 0, whole: 0 },
-      { part: 9, whole: 8 },
       { part: Number.NaN, whole: 8 },
     ])
       expect(read(shop, { usual: none }).usual).toBe(read(shop).usual);
+  });
+
+  it("takes counts that are no share, over 100 % as well", () => {
+    const { usual, share, stretches, domain } = read(repairs, { share: false });
+    expect(share).toBe(false);
+    expect(usual).toBeGreaterThan(1);
+    expect(domain[1]).toBeGreaterThan(1.5);
+    expect(stretches.map(({ verdict }) => verdict)).toEqual([
+      ...["within", "within", "within", "within", "above", "above"],
+      ...["within", "within", "below", "below"],
+    ]);
+    // Below 100 % as well: the same counts have more room than a share has.
+    const [asShare, asCounts] = [read(busy), read(busy, { share: false })];
+    asCounts.stretches.forEach(({ room }, index) => {
+      expect(room!.high - room!.low).toBeGreaterThan(
+        asShare.stretches[index]!.room!.high - asShare.stretches[index]!.room!.low,
+      );
+    });
+    // The usual may be over it, too, by itself or counted.
+    expect(read(repairs, { share: false, usual: 1.5 }).usual).toBe(1.5);
+    expect(read(shop, { usual: 1.5 }).usual).toBe(read(shop).usual);
+    expect(read(shop, { usual: { part: 9, whole: 8 } })).toMatchObject({ usual: 1.125 });
+  });
+
+  it("sees by itself that counts are no share once one has more than its whole", () => {
+    expect(read(repairs).share).toBe(false);
+    expect(read(repairs)).toMatchObject({ usual: read(repairs, { share: false }).usual });
+    expect(read(repairs).stretches.some(({ verdict }) => verdict === "few")).toBe(false);
+    expect(read(shop).share).toBe(true);
+    expect(read(holes).share).toBe(true);
   });
 
   it("takes the caller's verdict, and lets the ground give way to it", () => {

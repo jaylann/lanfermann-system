@@ -1582,6 +1582,12 @@ stands on a `Card` under a `CardBar`, like a table, with the figure it explains 
     number is exact, a promise. Left out, the usual is the share of all stretches together, each of
     which is part of it: the ground is then a little too wide (4% with twelve, 41% with two), so it
     says chance rather than clear, never the other way.
+  - **Counts that are no share say so** (`share={false}`, #678): orders per visit, faults per machine,
+    where one of the whole can bring several or some come from none. They swing further than a share
+    and have no upper end, so their ground is wider and the rate may be over 100%; „too few“ then asks
+    only for four expected, not for four that did not. The counts read „129 bei 118 Rädern“ in place
+    of „von“, and the table's column is „Quote“ in place of „Anteil“. A chart whose counts can't be a
+    share, more of them than there are, takes them so by itself.
   - A page with a rule of its own gives its verdict with the stretch (`unusual`, as a part of an
     `OutlierPlot` has it), and the ground gives way to it: what the page writes beside the chart and
     what is drawn are then never of two minds.

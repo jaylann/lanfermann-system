@@ -2,6 +2,8 @@
  * Where the figures of the clearest stretches find room in the plot of a `RateChart`. Pure.
  */
 
+import { tabular, textWidth } from "@/internal/text-width";
+
 import { type Read, runsOf, says } from "./rate-reading";
 
 /** The room a figure takes across, and how far it stands from its mark, in px. */
@@ -31,9 +33,13 @@ export type Figured = {
   free: readonly [before: number, after: number];
 };
 
+/** The room every one of `texts` has in the plot: `FIGURE`, or more for „124,5 %“. */
+export const figureWidth = (texts: readonly string[]): number =>
+  Math.max(FIGURE, ...texts.map((text) => textWidth(tabular(text), 12)));
+
 /** How far a figure stands aside from the middle of its mark in a plot `width` px wide, in px. */
-export const asideOf = ([before, after]: Figured["free"], width: number): number =>
-  Math.min(Math.max(0, FIGURE / 2 - before * width), after * width - FIGURE / 2);
+export const asideOf = ([before, after]: Figured["free"], width: number, wide = FIGURE): number =>
+  Math.min(Math.max(0, wide / 2 - before * width), after * width - wide / 2);
 
 /**
  * The figures written into the plot: of every run beyond chance the one furthest out, where neither
@@ -41,12 +47,14 @@ export const asideOf = ([before, after]: Figured["free"], width: number): number
  * of its sides is free. One that needs a wider plot shows from there on, one that never has room
  * does not: the readout says it.
  *
- * `up` places a share in the plot (0 at its foot, 1 at its head), which is `height` px high.
+ * `up` places a share in the plot (0 at its foot, 1 at its head), which is `height` px high. A figure
+ * is `wide` px wide (`figureWidth`).
  */
 export function figuresOf(
   stretches: readonly Read[],
   up: (share: number) => number,
   height: number,
+  wide = FIGURE,
 ): Figured[] {
   const placed: Figured[] = [];
   for (const side of ["above", "below"] as const) {
@@ -92,14 +100,16 @@ export function figuresOf(
       const has = (from: number) => {
         const width = Math.max(from, NARROWEST);
         return (
-          (free[0] + free[1]) * width >= FIGURE &&
+          (free[0] + free[1]) * width >= wide &&
           own.every(
             (other) =>
               other.from > from ||
               Math.abs(out(other.one) - out(one)) * height > LEVEL ||
               Math.abs(
-                (other.one.x - one.x) * width + asideOf(other.free, width) - asideOf(free, width),
-              ) >= FIGURE,
+                (other.one.x - one.x) * width +
+                  asideOf(other.free, width, wide) -
+                  asideOf(free, width, wide),
+              ) >= wide,
           )
         );
       };

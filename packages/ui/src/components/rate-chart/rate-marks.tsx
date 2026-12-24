@@ -16,7 +16,7 @@ import {
 import { dotted } from "@/internal/chart/usual-marks";
 import { cn } from "@/lib/cn";
 
-import { FIGURE, type Figured, INSET, OUT } from "./rate-figures";
+import { type Figured, INSET, OUT } from "./rate-figures";
 import { type Course, directionOf, MANY, says } from "./rate-reading";
 import { RateRing } from "./rate-ring";
 import type { RateShape } from "./rate-shape";
@@ -177,6 +177,8 @@ export const RateGround = memo(function RateGround({
 type RateMarksProps = Placed & {
   /** How a share is written. */
   write: (share: number) => string;
+  /** The room each of them has, in px (`figureWidth`). */
+  wide: number;
   /** The figures are hidden: glyphs with this unit stand in their place. */
   masked: MaskUnit | undefined;
   /** The figures make room for what is said over them: one is read, or its list stands open. */
@@ -193,6 +195,7 @@ export const RateMarks = memo(function RateMarks({
   better,
   colors,
   write,
+  wide,
   masked,
   hushed,
   drawIn,
@@ -281,7 +284,7 @@ export const RateMarks = memo(function RateMarks({
             style={{
               // Centred on its mark, aside where only one side of it is free (`asideOf`), and inside
               // the plot at either edge.
-              translate: `clamp(0px, calc(${cqw(one.x)} - 50% + clamp(${FIGURE / 2}px - ${cqw(before)}, 0px, ${cqw(after)} - ${FIGURE / 2}px)), calc(100cqw - 100%)) 0`,
+              translate: `clamp(0px, calc(${cqw(one.x)} - 50% + clamp(${wide / 2}px - ${cqw(before)}, 0px, ${cqw(after)} - ${wide / 2}px)), calc(100cqw - 100%)) 0`,
               [side === "above" ? "bottom" : "top"]:
                 `calc(${pc(side === "above" ? up(one.share!) : 1 - up(one.share!))} + ${OUT}px)`,
             }}

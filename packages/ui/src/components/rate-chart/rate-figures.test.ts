@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asideOf, FIGURE, FIGURE_WIDTHS, figuresOf, OUT } from "./rate-figures";
+import { asideOf, FIGURE, FIGURE_WIDTHS, figuresOf, figureWidth, OUT } from "./rate-figures";
 import { courseOf, type RateStretch } from "./rate-reading";
 import { busy, holes, months, shop, tiny, weeks } from "./story-data";
 
@@ -62,6 +62,17 @@ describe("the figures in the plot", () => {
         }
       }
     }
+  });
+
+  it("have the room their longest text takes, and never less than a share does", () => {
+    expect(figureWidth([])).toBe(FIGURE);
+    expect(figureWidth(["10,6 %", "0,31 %", "< 0,1 %"])).toBe(FIGURE);
+    expect(figureWidth(["98,7 %", "174,6 %"])).toBeGreaterThan(FIGURE);
+    // Two of them no longer stand side by side where two narrower ones do.
+    const course = read(shop);
+    const shown = (wide: number) =>
+      figuresOf(course.stretches, place(course), height, wide).filter(({ from }) => from === 0);
+    expect(shown(110).length).toBeLessThan(shown(FIGURE).length);
   });
 
   it("stand aside where the ground comes up on one side of their mark", () => {

@@ -299,8 +299,12 @@ const german = {
       counting: "läuft noch",
       /** Under the one share there is, with nothing beside it to compare it with. */
       alone: "Noch nichts zum Vergleichen",
+      /** Between the two counts where they are no share (`share={false}`): „46 bei 38 Rädern“. */
+      per: "bei",
       period: "Zeitraum",
       share: "Anteil",
+      /** The head of the same column where they are no share. */
+      rate: "Quote",
       counted: "Gezählt",
       compared: "Gegenüber üblich",
     },
@@ -1615,8 +1619,10 @@ export const en: Messages = {
       unknown: "not known",
       counting: "still counting",
       alone: "Nothing to compare with yet",
+      per: "in",
       period: "Period",
       share: "Share",
+      rate: "Rate",
       counted: "Counted",
       compared: "Against the usual",
     },

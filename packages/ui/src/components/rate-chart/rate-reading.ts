@@ -99,6 +99,8 @@ export type Course = {
   end: number;
   /** The usual share; null where there is nothing to hold a stretch against. */
   usual: number | null;
+  /** Whether the counts are a share: each of `part` one of `whole`. */
+  share: boolean;
   /** The shares at the foot and at the head of the plot. */
   domain: [number, number];
 };
@@ -155,18 +157,21 @@ function sameDayOf(next: number, start: number, interval: TimeInterval): number 
   return Date.UTC(unit.getUTCFullYear(), month, Math.min(from.getUTCDate(), days));
 }
 
-/** Whether a number is a share at all. */
-const isShare = (value: number | undefined): value is number =>
-  value !== undefined && value >= 0 && value <= 1;
+/** Whether a number can be a rate at all; one that is a `share` is no more than the whole. */
+const isRate = (value: number | undefined, share: boolean): value is number =>
+  value !== undefined && value >= 0 && value <= (share ? 1 : Number.MAX_VALUE);
 
 /**
- * The usual a caller names, and how many it was counted on: Infinity for a share by itself, which is
- * taken as exact. Null for what is no share.
+ * The usual a caller names, and how many it was counted on: Infinity for a rate by itself, which is
+ * taken as exact. Null for what is none.
  */
-function namedUsual(given: RateUsual | undefined): { usual: number; on: number } | null {
+function namedUsual(
+  given: RateUsual | undefined,
+  share: boolean,
+): { usual: number; on: number } | null {
   const [usual, on] =
     typeof given === "object" ? [given.part / given.whole, given.whole] : [given, Infinity];
-  return isShare(usual) && on > 0 ? { usual, on } : null;
+  return isRate(usual, share) && on > 0 ? { usual, on } : null;
 }
 
 /** The verdict on a stretch, which is the page's where it gives one (`unusual`). */
@@ -187,10 +192,17 @@ export function courseOf(
   data: readonly RateStretch[],
   {
     usual: given,
+    share: said = true,
     confidence,
     interval,
     zone,
-  }: { usual?: RateUsual; confidence?: Confidence; interval?: TimeInterval; zone?: string },
+  }: {
+    usual?: RateUsual;
+    share?: boolean;
+    confidence?: Confidence;
+    interval?: TimeInterval;
+    zone?: string;
+  },
 ): Course {
   const values = data.map(({ from }) => from);
   const inferred = chartClock(values, { interval, zone });
@@ -232,7 +244,10 @@ export function courseOf(
   });
   // One stretch by itself is its own usual: nothing to hold it against.
   const compared = known.filter(({ whole }) => whole !== null && whole > 0).length > 1;
-  const { usual, on } = namedUsual(given) ?? {
+  // More of them than there are is no share, whatever is said.
+  const counts = typeof given === "object" ? [...known, given] : known;
+  const isShare = said && !counts.some(({ part, whole }) => part !== null && part > whole!);
+  const { usual, on } = namedUsual(given, isShare) ?? {
     usual: compared ? usualOf(known) : null,
     on: Infinity,
   };
@@ -245,11 +260,16 @@ export function courseOf(
     const verdict =
       usual === null
         ? "few"
-        : judged(verdictOf(one, usual, confidence, { on }), share, usual, own.unusual);
+        : judged(
+            verdictOf(one, usual, confidence, { on, share: isShare }),
+            share,
+            usual,
+            own.unusual,
+          );
     const room =
       usual === null || share === null || verdict === "few"
         ? null
-        : roomOf(usual, one.whole!, confidence, { on });
+        : roomOf(usual, one.whole!, confidence, { on, share: isShare });
     const [left, right] = [shareIn(span.start, [start, end]), shareIn(span.end, [start, end])];
     return {
       ...one,
@@ -284,6 +304,7 @@ export function courseOf(
     start,
     end,
     usual,
+    share: isShare,
     // Nothing but the usual: it stands half way up.
     domain: high > low ? [low, high] : [(usual ?? 0) - 1, (usual ?? 0) + 1],
   };

@@ -15,6 +15,7 @@ import {
   months,
   parcels,
   parcelsBefore,
+  repairs,
   shop,
   sparse,
   tiny,
@@ -159,6 +160,28 @@ export const OwnVerdict: Story = {
       usual={parcelsBefore}
       better="less"
       words={{ usual: "mit dem alten Karton" }}
+    />
+  ),
+};
+
+/**
+ * Repairs per bicycle are no share: one can come in twice, and there are more of them than bicycles.
+ * Chance has more room for such counts, and the usual may lie over 100 %.
+ */
+export const NoShare: Story = {
+  name: "No share",
+  parameters: { visual: { viewport: { width: 832, height: 470 } } },
+  render: () => (
+    <Rate
+      title="Reparaturen auf 100 Leihräder, je Monat"
+      data={repairs}
+      of="Rädern"
+      share={false}
+      better="less"
+      markers={[
+        { at: "2026-07-04", label: "Dreißig Räder mit neuen Bremsen", kind: "Umbau" },
+        { at: "2026-10-12", label: "Werkstatt mit zweitem Montageplatz", kind: "Werkstatt" },
+      ]}
     />
   ),
 };

@@ -6,7 +6,7 @@ import { MaskProvider } from "@/components/masked/mask-context";
 import { LocaleProvider } from "@/locale/locale";
 
 import { RateChart, type RateChartProps } from "./rate-chart";
-import { events, holes, months, shop, sparse } from "./story-data";
+import { events, holes, months, repairs, shop, sparse } from "./story-data";
 
 const draw = (props: Partial<RateChartProps> = {}, wrap = (node: ReactNode) => node) =>
   renderToStaticMarkup(
@@ -101,6 +101,22 @@ describe("the table behind a rate", () => {
     expect(table[5]!.slice(1)).toEqual(["22,2 %", "zu wenige gezählt", "2 von 9 Besuchen"]);
     expect(table[8]!.slice(1)).toEqual(["0 %", "klar niedriger", "0 von 164 Besuchen"]);
     expect(table[12]![0]).toBe("23. Nov. – 20. Dez. 2026, läuft noch");
+  });
+
+  it("words counts that are no share as such, and as a share with nothing said", () => {
+    const wheels = { data: repairs, of: "Rädern", share: false };
+    const [head, first, , , , fifth] = rows(draw(wheels));
+    expect(head).toEqual(["Zeitraum", "Quote", "Gegenüber üblich", "Gezählt"]);
+    expect(first!.slice(1)).toEqual(["109,3 %", "im Rahmen des Zufalls", "129 bei 118 Rädern"]);
+    expect(fifth!.slice(1)).toEqual(["167,1 %", "klar höher", "234 bei 140 Rädern"]);
+    const english = rows(
+      draw({ ...wheels, of: "bicycles" }, (node) => (
+        <LocaleProvider locale="en">{node}</LocaleProvider>
+      )),
+    );
+    expect([english[0]![1], english[1]![3]]).toEqual(["Rate", "129 in 118 bicycles"]);
+    expect(rows(draw({ ...wheels, words: { per: "auf", rate: "Je Rad" } }))[0]![1]).toBe("Je Rad");
+    expect(rows(draw({ ...wheels, words: { per: "auf" } }))[1]![3]).toBe("129 auf 118 Rädern");
   });
 
   it("names whole months by their name", () => {

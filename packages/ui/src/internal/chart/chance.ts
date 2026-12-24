@@ -32,6 +32,11 @@ export type Confidence = 0.9 | 0.95 | 0.99;
 export type Against = {
   /** How many it was counted on itself; Infinity, as it is left out, where it is exact. */
   on?: number;
+  /**
+   * Whether what is counted is a share, each case one of the whole. `false` where one of the whole can
+   * bring several, or none is needed: such counts swing further, since nothing ends at the whole.
+   */
+  share?: boolean;
 };
 
 /** The standard deviations each of them reaches to either side. */
@@ -41,15 +46,17 @@ const REACH: Record<Confidence, number> = { 0.9: 1.645, 0.95: 1.96, 0.99: 2.576 
 const LEAST_EXPECTED = 4;
 
 /**
- * How likely at least `seen` cases are where so few are expected of `tries`: summed up exactly, as
- * the room below is too narrow by then. `rare` is how often one occurs.
+ * How likely at least `seen` cases are where so few are `expected`, of `tries` that each bring one or
+ * none; Infinity where cases come without. Summed up exactly, as the room below is too narrow by then.
  */
-function atLeast(seen: number, tries: number, rare: number): number {
-  let [one, fewer] = [(1 - rare) ** tries, 0];
+function atLeast(seen: number, expected: number, tries: number): number {
+  const rare = expected / tries;
+  let one = tries === Infinity ? Math.exp(-expected) : (1 - rare) ** tries;
+  let fewer = 0;
   // More than fifty where fewer than four are expected: never.
   for (let cases = 0; cases < Math.min(seen, 50); cases++) {
     fewer += one;
-    one *= ((tries - cases) / (cases + 1)) * (rare / (1 - rare));
+    one *= (tries === Infinity ? expected : (tries - cases) * (rare / (1 - rare))) / (cases + 1);
   }
   return 1 - fewer;
 }
@@ -57,7 +64,8 @@ function atLeast(seen: number, tries: number, rare: number): number {
 /**
  * The room around `usual` for a share counted on `whole` cases. On the angle scale (arcsine of the
  * root), where a share swings alike wherever it lies: near 0 the room is lopsided, as it should be,
- * and it never leaves 0 to 1.
+ * and it never leaves 0 to 1. Counts that are no share (`share: false`) swing alike on the scale of the
+ * root itself: their room is wider, and has no upper end.
  *
  * A usual that was counted itself (`on`) swings as well. The two add up (1/`whole` and 1/`on`), which is
  * the test of two shares against each other.
@@ -66,13 +74,17 @@ export function roomOf(
   usual: number,
   whole: number,
   confidence: Confidence = 0.95,
-  { on = Infinity }: Against = {},
+  { on = Infinity, share = true }: Against = {},
 ): Room {
-  if (!(whole > 0)) return { low: 0, high: 1 };
-  const angle = Math.asin(Math.sqrt(Math.min(1, Math.max(0, usual))));
+  if (!(whole > 0)) return { low: 0, high: share ? 1 : Infinity };
   // Two counts held against each other swing as a single one of this many would.
   const as = whole / (1 + whole / on);
   const swing = REACH[confidence] / (2 * Math.sqrt(as));
+  if (!share) {
+    const root = Math.sqrt(Math.max(0, usual));
+    return { low: Math.max(0, root - swing) ** 2, high: (root + swing) ** 2 };
+  }
+  const angle = Math.asin(Math.sqrt(Math.min(1, Math.max(0, usual))));
   const at = (turn: number) => Math.sin(Math.min(Math.PI / 2, Math.max(0, turn))) ** 2;
   return { low: at(angle - swing), high: at(angle + swing) };
 }
@@ -97,30 +109,33 @@ export function verdictOf(
   { part, whole }: Counted,
   usual: number,
   confidence: Confidence = 0.95,
-  { on = Infinity }: Against = {},
+  { on = Infinity, share = true }: Against = {},
 ): Verdict {
   if (part === null || whole === null) return "unknown";
   if (whole <= 0) return "few";
-  const side = sideOf(part / whole, roomOf(usual, whole, confidence, { on }));
+  const side = sideOf(part / whole, roomOf(usual, whole, confidence, { on, share }));
   // What to expect if the two were alike: of an exact usual its share, else that of both together.
-  const alike = on === Infinity ? usual : (part + usual * on) / (whole + on);
-  const rarer = Math.min(alike, 1 - alike);
+  const exact = on === Infinity;
+  const alike = exact ? usual : (part + usual * on) / (whole + on);
+  // Of a share there are two kinds, those that did and those that did not, and the rarer one counts.
+  const rare = !share || alike < 0.5;
+  const rarer = rare ? alike : 1 - alike;
   // Of the two, the one counted on fewer says whether there are enough.
   const fewer = Math.min(whole, on);
   // Where the usual is none or all of them there is no rarer kind to wait for.
   if (rarer === 0 || fewer * rarer >= LEAST_EXPECTED) return side;
   // Fifty where one was expected are no few: what chance cannot bring about is said all the same.
-  const exact = on === Infinity;
-  const [rare, own] = [alike < 0.5, whole <= on];
   const casesOf = (did: number, all: number) => (rare ? did : all - did);
   const mine = casesOf(part, whole);
   const theirs = exact ? 0 : casesOf(usual * on, on);
+  const own = whole <= on;
   const seen = own ? mine : theirs;
   const far = side === (rare === own ? "above" : "below");
   if (!far || seen < LEAST_EXPECTED) return "few";
+  const both = mine + theirs;
   const luck = exact
-    ? atLeast(seen, whole, rarer)
+    ? atLeast(seen, whole * rarer, share ? whole : Infinity)
     : // Were they alike, a case of either would fall to the smaller as often as that is large.
-      atLeast(seen, mine + theirs, fewer / (whole + on));
+      atLeast(seen, (both * fewer) / (whole + on), both);
   return luck < (1 - confidence) / 2 ? side : "few";
 }

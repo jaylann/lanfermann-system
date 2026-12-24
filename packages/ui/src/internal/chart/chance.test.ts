@@ -166,6 +166,88 @@ describe("a usual that was counted itself", () => {
   });
 });
 
+describe("counts that are no share", () => {
+  const counts = { share: false };
+
+  it("have a wider room than a share, on the scale of the root, and no upper end", () => {
+    // By hand: the root of 0.8 is 0.89443, 1.96 / 2 / √500 is 0.04383: 0.85060² and 0.93825².
+    const { low, high } = roomOf(0.8, 500, 0.95, counts);
+    expect(low).toBeCloseTo(0.7235, 4);
+    expect(high).toBeCloseTo(0.8803, 4);
+    // Down to 10 points at 0.99, where a share has not half of it.
+    expect(0.8 - roomOf(0.8, 500, 0.99, counts).low).toBeCloseTo(0.0997, 3);
+    expect(0.8 - roomOf(0.8, 500, 0.99).low).toBeCloseTo(0.048, 3);
+    // Few of many are the same either way: hardly any of them could have been two.
+    expect(roomOf(0.004, 90_000, 0.95, counts).high).toBeCloseTo(roomOf(0.004, 90_000).high, 5);
+    const over = roomOf(1.4, 300, 0.95, counts);
+    expect(over.low).toBeLessThan(1.4);
+    expect(over.high).toBeGreaterThan(1.4);
+    expect(roomOf(0, 300, 0.95, counts).low).toBe(0);
+  });
+
+  it("have a verdict however high the rate is", () => {
+    const usual = 1.2;
+    expect(verdictOf({ part: 360, whole: 300 }, usual, 0.95, counts)).toBe("within");
+    expect(verdictOf({ part: 390, whole: 300 }, usual, 0.95, counts)).toBe("within");
+    expect(verdictOf({ part: 402, whole: 300 }, usual, 0.95, counts)).toBe("above");
+    expect(verdictOf({ part: 320, whole: 300 }, usual, 0.95, counts)).toBe("below");
+    // Counted itself, on as many, the usual gives them more room.
+    expect(verdictOf({ part: 402, whole: 300 }, usual, 0.95, { ...counts, on: 300 })).toBe(
+      "within",
+    );
+  });
+
+  it("are few where few are expected, whether above 100 % or near it", () => {
+    expect(verdictOf({ part: 5, whole: 3 }, 1.2, 0.95, counts)).toBe("few");
+    expect(verdictOf({ part: 0, whole: 3 }, 1.2, 0.95, counts)).toBe("few");
+    expect(verdictOf({ part: 14, whole: 3 }, 1.2, 0.95, counts)).toBe("above");
+    // Nearly all of a share are few that did not; of counts nothing is missing.
+    expect(verdictOf({ part: 60, whole: 60 }, 0.98)).toBe("few");
+    expect(verdictOf({ part: 60, whole: 60 }, 0.98, 0.95, counts)).toBe("within");
+  });
+
+  it("stand out about once in twenty where nothing changed", () => {
+    for (const [usual, whole] of [
+      [1.2, 60],
+      [0.8, 250],
+      [3.4, 12],
+    ] as const) {
+      const expected = usual * whole;
+      let [one, clear] = [Math.exp(-expected), 0];
+      for (let part = 0; part < 4 * expected; part++) {
+        if (verdictOf({ part, whole }, usual, 0.95, counts) !== "within") clear += one;
+        one *= expected / (part + 1);
+      }
+      expect(clear).toBeGreaterThan(0.035);
+      expect(clear).toBeLessThan(0.065);
+    }
+  });
+
+  it("differ where a comparison of two such rates finds it, whichever is held against the other", () => {
+    const other = { above: "below", below: "above", within: "within", few: "few", unknown: "" };
+    for (const [theirs, on] of [
+      [260, 210],
+      [48, 60],
+      [900, 1400],
+    ] as const) {
+      for (let part = 60; part < 420; part += 3) {
+        const [whole, against] = [220, { on, share: false }];
+        const both = (part + theirs) / (whole + on);
+        const z = (part / whole - theirs / on) / Math.sqrt(both * (1 / whole + 1 / on));
+        const verdict = verdictOf({ part, whole }, theirs / on, 0.95, against);
+        const back = verdictOf({ part: theirs, whole: on }, part / whole, 0.95, {
+          on: whole,
+          share: false,
+        });
+        expect(back).toBe(other[verdict]);
+        // The most the two ways to reckon a border differ on so few.
+        if (Math.abs(Math.abs(z) - 1.96) < 0.08) continue;
+        expect(verdict).toBe(z > 1.96 ? "above" : z < -1.96 ? "below" : "within");
+      }
+    }
+  });
+});
+
 describe("the usual of a course", () => {
   it("is the share all make together, not the middle of their shares", () => {
     expect(
