@@ -459,6 +459,39 @@ export const ServerPage: Story = {
 };
 
 /**
+ * As a test: a choice in the open sheet changes the words on the key, and with them what has room
+ * in the row, but the sheet stays where it is under the finger.
+ */
+export const SheetStays: Story = {
+  render: () => (
+    <div data-walk className="flex h-[calc(100dvh-2rem)] flex-col justify-end">
+      <RowPrompt open chips={["Helle Flächen", "Huber"]} />
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    await document.fonts.ready;
+    const page = within(document.body);
+    const holder = canvasElement.querySelector<HTMLElement>("[data-walk]")!;
+    const sheet = await page.findByRole("dialog", { name: "Format und Größe" });
+    const key = canvasElement.querySelector('[data-slot="prompt-input-settings"]')!;
+    let moved = 0;
+    for (const width of [560, 540, 520, 500, 480]) {
+      holder.style.width = `${width}px`;
+      await userEvent.click(page.getByRole("radio", { name: "Hoch" }));
+      await waitFor(() => expect(getComputedStyle(sheet).scale).toBe("none"));
+      await new Promise((done) => setTimeout(done, 500));
+      const [stood, hung] = [box(key).left, box(sheet).left];
+      await userEvent.click(page.getByRole("radio", { name: "Automatisch" }));
+      await new Promise((done) => setTimeout(done, 500));
+      moved = Math.max(moved, Math.abs(box(key).left - stood));
+      await expect(box(sheet).left, `at ${width}px`).toBe(hung);
+    }
+    // Else this proves nothing.
+    await expect(moved).toBeGreaterThan(5);
+  },
+};
+
+/**
  * As a test: a chip that goes into the + key while the keyboard is on it, or in its open menu,
  * hands the keyboard to the + key and closes the menu.
  */

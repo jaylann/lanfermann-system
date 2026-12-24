@@ -3,7 +3,7 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { SlidersHorizontalIcon } from "@hugeicons/core-free-icons";
-import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/button/button";
 import { Icon } from "@/components/icon/icon";
@@ -74,9 +74,19 @@ export function PromptInputSettings({
   const parts = (Array.isArray(summary) ? (summary as readonly ReactNode[]) : [summary]).filter(
     (part) => drawn(part),
   ) as readonly ReactNode[];
+  const { key, anchor, forget } = useHeldPlace();
   return (
-    <Popover open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} modal={modal}>
+    <Popover
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(opened) => {
+        if (!opened) forget();
+      }}
+      modal={modal}
+    >
       <PopoverTrigger
+        ref={key}
         disabled={prompt.disabled}
         render={
           <Button
@@ -129,6 +139,7 @@ export function PromptInputSettings({
       <PopoverContent
         side="top"
         align={align}
+        anchor={modal ? anchor : undefined}
         sideOffset={SHEET_OFFSET}
         // On a phone as far off the window's edge as a docked prompt stands.
         collisionPadding={12}
@@ -146,6 +157,35 @@ export function PromptInputSettings({
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * Where a settings' sheet hangs: at its key, but sideways where the key stood when it opened. A
+ * choice in the sheet changes the words on the key, and with them what has room in the row, which
+ * may move the key; the tiles would move with it from under the finger that is choosing. Up and
+ * down it follows the key, and in a window of another width it finds it again.
+ */
+function useHeldPlace() {
+  const key = useRef<HTMLButtonElement>(null);
+  const held = useRef<{ left: number; width: number; window: number } | null>(null);
+  const [anchor] = useState(() => () => {
+    const element = key.current;
+    if (!element) return null;
+    return {
+      contextElement: element,
+      getBoundingClientRect: () => {
+        const now = element.getBoundingClientRect();
+        if (held.current?.window !== window.innerWidth) {
+          held.current = { left: now.left, width: now.width, window: window.innerWidth };
+        }
+        return new DOMRect(held.current.left, now.top, held.current.width, now.height);
+      },
+    };
+  });
+  const [forget] = useState(() => () => {
+    held.current = null;
+  });
+  return { key, anchor, forget };
 }
 
 /** One tile: a value drawn small, or said in a word, with a fact under it. */
