@@ -240,7 +240,7 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
 
   it("names no chart in its list while others may still come", () => {
     const whole = (
-      <TimeSeriesChart key="all" total label="Alle Wege" {...{ data: weeks, x: "woche", series }} />
+      <TimeSeriesChart key="all" total label="Insgesamt" {...{ data: weeks, x: "woche", series }} />
     );
     const html = lanes({ stretch: 0, children: [whole, <Behind key="behind" />] });
     // The whole is no part of itself, and its figure without a name would be one of nobody knows what.
@@ -288,7 +288,7 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
       { ...(written.props as object), key: "row" },
     );
     const total = (
-      <TimeSeriesChart key="all" total label="Alle Wege" {...{ data: weeks, x: "woche", series }} />
+      <TimeSeriesChart key="all" total label="Insgesamt" {...{ data: weeks, x: "woche", series }} />
     );
     const html = lanes({ stretch: 0, children: [total, lane, arrives] });
     expect(html).toContain('aria-label="Rundbriefe"');
@@ -338,7 +338,7 @@ describe("a TimeSeriesChartGroup with stretches on a server", () => {
           children: [
             <TimeSeriesChart
               key="all"
-              label="Alle Wege"
+              label="Insgesamt"
               total={total}
               data={weeks.map((week) => ({
                 ...week,
