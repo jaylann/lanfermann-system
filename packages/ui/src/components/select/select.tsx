@@ -224,7 +224,8 @@ const selectTriggerVariants = cva(
     "touch-target relative inline-flex min-w-40 shrink-0 items-center justify-between gap-2 bg-raised depth-raised text-left text-fg select-none",
     "transition-[box-shadow,background-color,scale] spring-seat",
     "hover:depth-raised-hover hover:spring-snap active:bg-raised-pressed active:depth-pressed active:spring-snap",
-    "data-popup-open:bg-raised-pressed data-popup-open:depth-pressed",
+    // `aria-expanded` is the list's alone; a tooltip around the trigger sets `data-popup-open` as well.
+    "aria-expanded:bg-raised-pressed aria-expanded:depth-pressed",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
     "data-invalid:depth-field-invalid",
     "data-disabled:pointer-events-none data-disabled:bg-disabled data-disabled:depth-flat data-disabled:text-on-disabled",
