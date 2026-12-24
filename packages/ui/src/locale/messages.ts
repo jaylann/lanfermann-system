@@ -211,6 +211,8 @@ const german = {
       reachedAbout: "erreicht etwa",
       /** While nobody can estimate it. */
       unsaid: "Wohin es geht, lässt sich noch nicht sagen.",
+      /** What a distance in a ranking is counted in, after its figure: „4,5 Plätze“, „1 Platz“. */
+      places: (count: number): string => (count === 1 ? "Platz" : "Plätze"),
     },
     category: "Kategorie",
     step: "Schritt",
@@ -1589,6 +1591,7 @@ export const en: Messages = {
       reached: "reached",
       reachedAbout: "reached around",
       unsaid: "Where it is heading cannot be said yet.",
+      places: (count) => (count === 1 ? "place" : "places"),
     },
     category: "Category",
     step: "Step",

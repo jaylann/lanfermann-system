@@ -15,6 +15,7 @@ import { type Shape, useMorph } from "@/internal/chart/morph";
 import { areaPath, linePath, type MaybePoint, SIZE } from "@/internal/chart/path";
 import {
   type Direction,
+  type Stretch,
   type UsualBetter,
   type UsualColors,
   type UsualPaint,
@@ -47,6 +48,8 @@ const names = {
   ground: " way ground",
   level: " way level",
   rise: " way rise",
+  under: " way under",
+  left: " way left",
   piece: " way piece",
 };
 
@@ -62,6 +65,9 @@ export type DrawnWay = {
   parts: number | null;
   /** The pieces of the measured line on a level it will leave, by their `data-shape`. */
   rise: ReadonlyMap<string, string>;
+  /** What is left of a rise on the days ahead, down to the estimate it closes on: its pieces alike. */
+  left: ReadonlyMap<string, string>;
+  leaves: readonly { index: number; direction: Direction }[];
   /** The stretches the line leaves its colour for, as shares of the width, and which way each goes. */
   stretches: readonly { index: number; from: number; to: number; direction: Direction }[];
 };
@@ -85,7 +91,7 @@ export function drawWay({
   /** Where the way with the step picked before parted: with none it goes back to the first from there. */
   parted: number | null;
 }): DrawnWay {
-  const { rows, today, now } = way;
+  const { rows, today, now, sets, passes } = way;
   const { base, curve } = line.shape;
   const point = (x: number, value: number | null): MaybePoint =>
     value === null ? null : { x, y: 1 - up(value) };
@@ -93,11 +99,7 @@ export function drawWay({
   const days = known ? rows.slice(today, way.last + 1).map((_, after) => today + after) : [];
   const along = (pick: (index: number) => number | null, reach = 1) =>
     days.map((index) =>
-      point(
-        xs[today]! + (xs[index]! - xs[today]!) * reach,
-        // The estimate sets off from what was measured last.
-        index === today ? now : pick(index),
-      ),
+      point(xs[today]! + (xs[index]! - xs[today]!) * reach, index === today ? sets : pick(index)),
     );
   const next = nextValues(way, xs);
   // The last dot stands inside the ground, not half over its edge.
@@ -130,15 +132,40 @@ export function drawWay({
   // each side give the curve there its slopes.
   const first = Math.max(0, levels.findIndex((level) => level !== null) - 3);
   const near = rowOf.slice(first, levels.findLastIndex((level) => level !== null) + 4);
-  const shapeOf = (points: readonly MaybePoint[], usual: readonly MaybePoint[]) =>
+  const against = (
+    at: readonly number[],
+    runs: readonly Stretch[],
+    points: readonly MaybePoint[],
+    usual: readonly MaybePoint[],
+  ) =>
     usualShape(
-      near.map((row, at) => ({
-        x: xs[row]!,
-        y: points[first + at]?.y ?? null,
-        usual: usual[first + at]?.y ?? null,
-      })),
-      runs.map(({ from, to }) => ({ from: from - first, to: to - first })),
+      at.map((x, place) => ({ x, y: points[place]?.y ?? null, usual: usual[place]?.y ?? null })),
+      runs,
       curve,
+    );
+  const shapeOf = (points: readonly MaybePoint[], usual: readonly MaybePoint[]) =>
+    against(
+      near.map((row) => xs[row]!),
+      runs.map(({ from, to }) => ({ from: from - first, to: to - first })),
+      points.slice(first),
+      usual.slice(first),
+    );
+  // What is left of the rise, from today's figure to the day it closes on the estimate.
+  const closing = passes === null ? [] : days.slice(0, passes - today + 4);
+  const under = closing.map((index) =>
+    point(xs[index]!, index === today ? sets : rows[index]!.ahead),
+  );
+  const left = closing.map((index) => {
+    const { ahead, risen } = rows[index]!;
+    // After the last day the rows say something of it, it is gone.
+    return point(xs[index]!, index === today ? now : index > passes! ? ahead : risen);
+  });
+  const leftOf = (points: readonly MaybePoint[], level: readonly MaybePoint[]) =>
+    against(
+      closing.map((index) => xs[index]!),
+      [{ from: 0, to: passes! - today }],
+      points,
+      level,
     );
   const piecesOf = ({ base: level, stretches }: ReturnType<typeof shapeOf>) =>
     new Map([
@@ -151,6 +178,7 @@ export function drawWay({
   const ground = (top: readonly MaybePoint[], foot: readonly MaybePoint[]) =>
     new Map([["ground", betweenPath(top, foot, curve)]]);
   const risen = runs.length > 0 ? shapeOf(line.shape.points, levels) : undefined;
+  const closes = closing.length > 0 ? leftOf(left, under) : undefined;
   const end = line.shape.points.length - 1;
 
   return {
@@ -180,12 +208,27 @@ export function drawWay({
             },
           ]
         : []),
+      ...(closes
+        ? [
+            { key: names.under, points: under, base, curve },
+            {
+              ...{ key: names.left, points: left, base, curve },
+              pieces: {
+                beside: names.under,
+                draw: (points: readonly MaybePoint[], level: readonly MaybePoint[]) =>
+                  piecesOf(leftOf(points, level)),
+              },
+            },
+          ]
+        : []),
     ],
     ahead: linePath(ahead, curve),
     next: linePath(forked, curve),
     ground: betweenPath(high, low, curve),
     parts,
     rise: risen ? piecesOf(risen) : new Map(),
+    left: closes ? piecesOf(closes) : new Map(),
+    leaves: closes?.stretches ?? [],
     stretches: (risen?.stretches ?? []).map(({ index, start, end: stop, direction }) => ({
       index,
       direction,
@@ -211,7 +254,7 @@ const at = (name: keyof typeof names, shape: string) => ({
  * level without a rise with what the rise lays on it. It goes into the plot's `<svg>`.
  */
 export function WayGround({ drawn, colors, better }: Tones & { drawn: DrawnWay }): ReactNode {
-  const { ahead, next, ground, parts, rise, stretches } = drawn;
+  const { ahead, next, ground, parts, rise, stretches, left, leaves } = drawn;
   return (
     <g>
       {ahead !== "" && (
@@ -221,6 +264,25 @@ export function WayGround({ drawn, colors, better }: Tones & { drawn: DrawnWay }
             d={ground}
             className={cn("fill-chance", forcedBetween.quiet)}
           />
+          {leaves.map(({ index, direction }) => (
+            <g key={index}>
+              <path
+                {...at("left", `area-${index}`)}
+                d={left.get(`area-${index}`)}
+                className={forcedBetween.text}
+                style={{ fill: usualPaint(direction, better, colors).fill }}
+              />
+              {/* Estimated, as all of it is from today on. */}
+              <path
+                {...at("left", `line-${index}`)}
+                {...dots}
+                d={left.get(`line-${index}`)}
+                strokeDashoffset={-3}
+                className={forcedStroke.text}
+                style={{ stroke: usualPaint(direction, better, colors).ink }}
+              />
+            </g>
+          ))}
           <path
             {...at("next", "line")}
             {...dots}

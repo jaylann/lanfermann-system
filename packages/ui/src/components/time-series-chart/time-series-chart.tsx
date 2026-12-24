@@ -269,7 +269,8 @@ export type TimeSeriesChartAhead<Row> = {
 /**
  * A step that is picked, and what it would change (`lift`): what it adds by the end of the estimate,
  * less than 0 where it takes away. Or, where the caller knows them, the values with it on every day
- * ahead (`key`), of which the last says what it adds.
+ * ahead (`key`), of which the last says what it adds. On a chart of ranks (`reversed`) it adds places
+ * climbed: a `value` of 1.5 ends on place 3 where the estimate ends on 4.5.
  */
 export type TimeSeriesChartLift<Row> = {
   /** Said after its amount and beside its line: „mit dem nächsten Schritt“. */
@@ -284,6 +285,12 @@ export type TimeSeriesChartPassing<Row> = {
   key: keyof Row & string;
   /** What it came with, before what it makes today: „nach dem Fernsehbeitrag“. */
   label: string;
+  /**
+   * The field that holds, on the days ahead, the estimate with what is left of the rise by then, where
+   * `ahead` is the level without it: the rise is then drawn closing on the estimate, day by day, and
+   * is gone where the two meet. Left out, it is drawn up to today.
+   */
+  ahead?: keyof Row & string;
 };
 
 export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children" | "onChange"> & {
@@ -348,6 +355,13 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * fine that its lines would stand closer than 24px, is ignored: the chart picks its own.
    */
   step?: number;
+  /**
+   * The highest value there can be, which no line of the value axis goes past: 5 for ratings from 1 to
+   * 5, 1 for a share. It is a limit and no goal: an axis whose values stay far under it ends where it
+   * would without it. Of ranks (`reversed`) it is the last place there is. One that a value lies past is
+   * ignored, as nothing is cut off.
+   */
+  max?: number;
   locale?: string;
   /**
    * The time zone its moments are written in and its days counted in (`"Europe/Berlin"`), on the
@@ -385,7 +399,8 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
   /**
    * Which side is good news, of the usual, of the `target` and of a rise that will pass: `more`
    * (orders, visits; the default), `less` (cancelled orders, a cost), where the target is one to stay
-   * under, or `neither`, which takes the text colour for both.
+   * under, or `neither`, which takes the text colour for both. Of ranks (`reversed`) a climb is good
+   * news without it, whichever of the two is given.
    */
   better?: UsualBetter;
   /**
@@ -420,15 +435,22 @@ export type TimeSeriesChartProps<Row> = Omit<ComponentProps<"figure">, "children
    * point is then named today, with its figure over the plot. Where no row has an estimate, the plot
    * ends today and, with a `distance`, the chart says that nobody can say yet.
    *
+   * Where a rise is still in today's figure (`passing`), an estimate of the level without it sets off
+   * from that level, and one that has the rise in it from today's figure: whichever its first day is
+   * nearer to.
+   *
    * This, `lift`, `passing` and `distance` are for the one series of a chart (a `comparison` may stand
-   * beside it) that is read for where it goes; with several, for ranks (`reversed`) and in a group
-   * they are ignored.
+   * beside it) that is read for where it goes; with several and in a group they are ignored. For places
+   * in a ranking (`reversed`) they say the same the other way round: the target is reached at its place
+   * or above, `low` is the better end, and what is missing, what a step adds and what a rise makes are
+   * counted in places, with a plus where the line climbs.
    */
   ahead?: TimeSeriesChartAhead<Row>;
   /**
    * A step the reader has picked, and where the line would end with it: a second dotted line in the
    * accent, which leaves the first where the two part and ends as far from it as the step adds. A
-   * step too small to be seen as a line (under 8px at the end) has none. Without a `key` the way
+   * step too small to be seen as a line (under 8px at the end) has none, and is named with its amount
+   * all the same. Without a `key` the way
    * between is only sketched, so it is said by where it ends. The first line keeps its place, unless the
    * step ends past the value axis, which then grows to hold it. `null` while no step is picked, where
    * one could be: the place of its words is then kept (one line for its `label`; a longer one takes
@@ -659,6 +681,7 @@ export function TimeSeriesChart<Row>({
   integer = reversed || writesWhole(format),
   // Not `step`: that is the width of one point's stretch, for the band below.
   step: lineStep,
+  max,
   locale,
   timeZone,
   interval: intervalProp,
@@ -717,7 +740,9 @@ export function TimeSeriesChart<Row>({
   const inLanes = lanes !== undefined;
   const height =
     heightProp ?? (group ? Math.round(group.height * (lanes && total ? TOTAL : 1)) : 240);
-  const better = betterProp ?? group?.better;
+  const given = betterProp ?? group?.better;
+  // Whoever says of ranks that less is better means the smaller number, and so the line that climbs.
+  const better = reversed && given === "less" ? "more" : given;
   const { grid: axisGridRef, sizer: axisSizerRef } = useAxisColumn<
     HTMLDivElement,
     HTMLDivElement
@@ -738,7 +763,7 @@ export function TimeSeriesChart<Row>({
   // `passing` is the pass in which its new moments are not yet among the group's.
   const main = ownSeries(series);
   // The one line that may be on a way to a target.
-  const alone = main.length === 1 && !grouped && !reversed;
+  const alone = main.length === 1 && !grouped;
   const onWay = alone ? main[0] : undefined;
   const aheadKey = alone ? ahead?.key : undefined;
   // Where a step can be picked, Indigo says that it is, and nothing else.
@@ -832,8 +857,9 @@ export function TimeSeriesChart<Row>({
       high: ahead?.high,
       next: lift?.key,
       without: passingRise?.key,
+      risen: passingRise?.ahead,
     },
-    { target: aim, better, lift: known(lift?.value) ? lift?.value : undefined },
+    { target: aim, better, lift: known(lift?.value) ? lift?.value : undefined, ranks: reversed },
     numberIn,
   );
   // With nothing to measure from, the target is the line with its name that it is without.
@@ -843,7 +869,7 @@ export function TimeSeriesChart<Row>({
     // What stands beside the line that is held against its usual, or everything without one.
     const values: (number | null)[] = target ? [target.value] : [];
     if (besides) values.push(...besides);
-    if (way) values.push(...wayValues(way));
+    if (way) values.push(...wayValues(way, max));
     for (const entry of shown)
       if (entry !== against) for (const { row } of held) values.push(numberIn(row, entry.key));
     const points = against ? held.map(({ row }) => heldAt(row)) : [];
@@ -870,6 +896,7 @@ export function TimeSeriesChart<Row>({
         integer,
         step: lineStep,
         maxLines: linesFor(height),
+        max,
       });
     const axis = axisOf(height < 160 ? 3 : 4);
     // A slim chart of a group keeps its numbers apart.
@@ -889,6 +916,7 @@ export function TimeSeriesChart<Row>({
     height,
     integer,
     lineStep,
+    max,
     grouped,
     inLanes,
   ]);
@@ -1604,7 +1632,7 @@ export function TimeSeriesChart<Row>({
 
   const wayTold = saysWay && wayTexts(saysWay);
   const todayX = way ? xs[way.today]! : 0;
-  const tier = wayTold && riseTier(wayTold, todayX, measured);
+  const tier = wayTold && riseTier(wayTold, todayX, measured, aside?.width && aside.width + 12);
   const wayEnd = way ? (way.end ?? way.now) : 0;
   const wayDay = way?.end === null ? undefined : wayTold?.day;
   // The words of today stand over the markers' flags; a strip keeps a row of the grid under them.

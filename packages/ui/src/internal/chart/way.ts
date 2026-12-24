@@ -27,6 +27,8 @@ export type WayRow = {
   next: number | null;
   /** The level without the rise that will pass. */
   without: number | null;
+  /** On the days ahead: the estimate with what is left of that rise by then. */
+  risen: number | null;
 };
 
 export type Way = {
@@ -34,20 +36,29 @@ export type Way = {
   /** The last measured row, and its value. */
   today: number;
   now: number;
+  /**
+   * Where the estimate sets off from today: from what was measured, or from the level without a rise
+   * that is still in it, where the estimate is that level's.
+   */
+  sets: number;
   /** The last row that has an estimate, or today's; and what it comes to, null while nobody can say. */
   last: number;
   end: number | null;
   /** Between which two values that may lie, the lower first. */
   range: readonly [number, number] | null;
   target: number | null;
-  /** Which side of the target is good. */
+  /** Which side of the target is good: of places in a ranking the smaller number, `less`. */
   side: Direction;
-  /** What the picked step adds by the end, less than 0 where it takes away; null while none is. */
+  /** Its values are places in a ranking: the line climbs to a smaller number (`gainOf`). */
+  ranks: boolean;
+  /** How far the picked step moves the end on the value axis; null while none is. */
   lift: number | null;
   /** The runs of rows that stand on a level they will go back to. */
   passing: readonly Stretch[];
-  /** What the last of them adds today; null where it is over. */
+  /** How far the last of them moves today's value; null where it is over. */
   extra: number | null;
+  /** The last row ahead that has something left of that rise; null where the rows say none has. */
+  passes: number | null;
   /** The row from which on it stays at the target; null where it does not. */
   reached: number | null;
 };
@@ -62,10 +73,35 @@ export const apart = (
 export const rangeOf = ({ low, high }: WayRow): readonly [number, number] | null =>
   low === null || high === null ? null : [Math.min(low, high), Math.max(low, high)];
 
+/** Whether something of the rise is left on a row ahead. */
+export const risenAt = (
+  row: WayRow | undefined,
+): row is WayRow & Record<"ahead" | "risen", number> =>
+  row !== undefined && row.ahead !== null && row.risen !== null && row.ahead !== row.risen;
+
+/**
+ * A difference as the line goes: more than 0 where it goes up. Of places that is towards a smaller
+ * number, so a climb from 5 to 3 is one of 2.
+ */
+export const gainOf = ({ ranks }: Pick<Way, "ranks">, difference: number): number =>
+  // Never minus nought.
+  ranks ? 0 - difference : difference;
+
 /** Everything the way says, from the chart's rows in their order; undefined without a value. */
 export function readWay(
   given: readonly WayRow[],
-  { target, side, lift }: { target?: number; side: Direction; lift?: number | null },
+  {
+    target,
+    side,
+    lift,
+    ranks = false,
+  }: {
+    target?: number;
+    side: Direction;
+    /** What the picked step adds by the end; of `ranks`, how many places it climbs. */
+    lift?: number | null;
+    ranks?: boolean;
+  },
 ): Way | undefined {
   // A day without a level of its own stands on it: a rise sets off from the day before it.
   const rows = given.map((row, index) =>
@@ -81,35 +117,73 @@ export function readWay(
   const end = last?.ahead ?? null;
   const passing = passingRuns(rows);
   const level = rows[today]!.without;
+  const extra = passing.at(-1)?.to === today && level !== null ? now - level : null;
+  const passes = extra === null ? -1 : rows.findLastIndex((row, at) => at > today && risenAt(row));
   return {
     rows,
     today,
     now,
+    sets: extra !== null && isLevels(rows, today, passes !== -1) ? now - extra : now,
     last: last ? estimated : today,
     end,
     range: last ? rangeOf(last) : null,
     target: target ?? null,
     side,
-    lift: end === null ? null : last?.next != null ? last.next - end : (lift ?? null),
+    ranks,
+    lift:
+      end === null
+        ? null
+        : last?.next != null
+          ? last.next - end
+          : lift == null
+            ? null
+            : // Nobody climbs past the first place.
+              ranks
+              ? Math.max(Math.min(1, end) - end, -lift)
+              : lift,
     passing,
-    extra: passing.at(-1)?.to === today && level !== null ? now - level : null,
+    extra,
+    passes: passes === -1 ? null : passes,
     reached: target === undefined ? null : reachedAt(rows, today, target, side),
   };
+}
+
+/**
+ * Whether the estimate goes on from the level without today's rise, and not from today's figure: where
+ * the rows say beside it what is left of the rise, and else by what it begins with. One that has the
+ * rise in it falls with it, day by day; one that has not begins at the level, and drawn from today's
+ * figure it would be a crash tomorrow.
+ */
+function isLevels(rows: readonly WayRow[], today: number, said: boolean): boolean {
+  const { value: now, without: level } = rows[today]!;
+  const first = rows.find(({ ahead }, index) => index > today && ahead !== null)?.ahead;
+  if (first == null || now === null || level === null) return false;
+  return said || Math.abs(first - level) < Math.abs(first - now);
 }
 
 /** Whether a value is as good as the target, on whichever side of it that is. */
 export const meets = (value: number, target: number, side: Direction): boolean =>
   side === "less" ? value <= target : value >= target;
 
-/** Every value the plot has to hold for it. A little over the target, so its line is no frame. */
-export function wayValues({ rows, today, end, lift, target }: Way): number[] {
+/**
+ * Every value the plot has to hold for it. A little past the target, so its line is no frame, but not
+ * past `max`, the highest value there can be.
+ */
+export function wayValues(
+  { rows, today, end, lift, target, ranks }: Way,
+  max = Infinity,
+): number[] {
   // Only what is drawn: an old estimate of a day that is measured by now is not, nor is a level alone.
   const values = rows.flatMap((row, index) => {
     if (index <= today) return apart(row) ? [row.without] : [];
-    return [row.ahead, row.low, row.high, row.next];
+    return [row.ahead, row.low, row.high, row.next, risenAt(row) ? row.risen : null];
   });
   if (end !== null && lift !== null) values.push(end + lift);
-  if (target !== null && target > 0) values.push(target * 1.05);
+  // Over the first place there is none.
+  if (target !== null && target > 0)
+    values.push(
+      ranks ? Math.max(1, target * 0.95) : Math.max(target, Math.min(max, target * 1.05)),
+    );
   return values.filter((value) => value !== null);
 }
 

@@ -18,6 +18,7 @@ const row = (values: Partial<WayRow>): WayRow => ({
   high: null,
   next: null,
   without: null,
+  risen: null,
   ...values,
 });
 

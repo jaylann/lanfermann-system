@@ -7,7 +7,7 @@ import {
   type UsualPaint,
   usualPaint,
 } from "@/internal/chart/usual";
-import { apart, meets, rangeOf, type Way } from "@/internal/chart/way";
+import { apart, gainOf, meets, rangeOf, risenAt, type Way } from "@/internal/chart/way";
 import { dateFormatter } from "@/lib/format";
 import type { Messages } from "@/locale/messages";
 
@@ -48,6 +48,8 @@ export type WayTexts = {
     | {
         words: string;
         value: number;
+        /** What it counts, where its format has no unit for that: „Plätze“. */
+        counted: string | undefined;
         /** Its colours where it is safely as good as the target. */
         good: UsualPaint | undefined;
         unsaid: string | undefined;
@@ -99,14 +101,37 @@ function wayDay(
     .replace(" ", "\u00a0");
 }
 
+/**
+ * What a distance on a chart of ranks is counted in. A figure alone would be read as a place there,
+ * and its sign against the axis; hidden, it does not tell one from several.
+ */
+function placesOf({ way, write, words, hidden }: WayContext, distance: number): string | undefined {
+  if (!way.ranks) return undefined;
+  const one = hidden === undefined && write(Math.abs(distance)) === write(1);
+  return words.places(one ? 1 : 2);
+}
+
 /** How the figures of a way are written: hidden ones never carry their value. */
-const writer = ({ write, locale, format, hidden, unit }: WayContext) => {
+const writer = (context: WayContext) => {
+  const { way, write, locale, format, hidden, unit } = context;
   const signed = signedFormat(locale, format);
   const figure = (text: string): WayFigure =>
     hidden === undefined ? { text, masked: undefined } : { text: hidden, masked: unit };
+  const distance = (value: number, text: string): WayFigure => {
+    const counted = placesOf(context, value);
+    if (counted === undefined) return figure(text);
+    const { masked } = figure(text);
+    const after = `\u00a0${counted}`;
+    return masked
+      ? { text: hidden!, masked: { ...masked, after: masked.after + after } }
+      : { text: text + after, masked };
+  };
   return {
     plain: (value: number) => figure(write(value)),
-    signed: (value: number) => figure(signed(value)),
+    /** How far two values lie apart, without a sign. */
+    far: (value: number) => distance(value, write(value)),
+    /** What something moves the line by, its sign as the line goes. */
+    signed: (value: number) => distance(value, signed(gainOf(way, value))),
     /** Two ends with one unit where it follows them: „4.250 bis 5.350 €“, but “€4,250 to €5,350”. */
     span: ([low, high]: readonly [number, number], join: (low: string, high: string) => string) => {
       const [from, to] = [write(low), write(high)];
@@ -120,8 +145,10 @@ const writer = ({ write, locale, format, hidden, unit }: WayContext) => {
 /** Everything that is written beside a way, over it and under it. */
 export function wayTexts(context: WayContext): WayTexts {
   const { way, words, labels, write, interval, times, colors, better, expected } = context;
-  const { target, side, end, now, today, range, lift, extra, reached } = way;
-  const { plain, signed, span } = writer(context);
+  const { target, side, end, now, today, range, lift, extra, reached, ranks } = way;
+  const { plain, signed, span, far: apartBy } = writer(context);
+  // Something to stay under is too much over it; a place in a ranking is missed like any aim.
+  const under = side === "less" && !ranks;
   const at = end ?? now;
   // By when the figure is, or, while there is none, by when there is to be one.
   const by = end === null ? context.until : times[way.last]!;
@@ -136,10 +163,10 @@ export function wayTexts(context: WayContext): WayTexts {
   const answerWords = () => {
     const now = end === null;
     if (met && !none) {
-      if (side === "less") return now ? words.belowToday : words.below;
+      if (under) return now ? words.belowToday : words.below;
       return now ? words.aboveToday : words.above;
     }
-    if (side === "less") return now ? words.tooMuchToday : words.tooMuch;
+    if (under) return now ? words.tooMuchToday : words.tooMuch;
     return now ? words.missingToday : words.missing;
   };
   const worst = range === null ? end : side === "less" ? range[1] : range[0];
@@ -150,10 +177,10 @@ export function wayTexts(context: WayContext): WayTexts {
     if (meets(end + lift, target, side) || write(rest) === write(0))
       return met ? undefined : { before: words.enough, figure: undefined, after: "" };
     // Told around the figure, which is written on its own.
-    const [before = "", after = ""] = (side === "less" ? words.leftOver : words.left)("\n")
+    const [before = "", after = ""] = (under ? words.leftOver : words.left)("\n")
       .split("\n")
       .map((part) => part.trim());
-    return { before, figure: plain(rest), after };
+    return { before, figure: apartBy(rest), after };
   };
 
   return {
@@ -167,10 +194,11 @@ export function wayTexts(context: WayContext): WayTexts {
             words: answerWords(),
             // The words say on which side it is, so it carries no sign.
             value: far,
+            counted: placesOf(context, far),
             // In colour only where even the poorer end of what is possible is as good as the target.
             good:
               met && !none && (worst === null || meets(worst, target, side))
-                ? usualPaint(side, better, colors)
+                ? usualPaint(under ? "less" : "more", better, colors)
                 : undefined,
             unsaid: end === null && expected ? words.unsaid : undefined,
           },
@@ -215,8 +243,8 @@ export function wayTexts(context: WayContext): WayTexts {
             quiet: true,
           },
     next:
-      // Only what is drawn is named: with no measure, a step too small for a line of its own is not.
-      lift === null || (target === null && !forked)
+      // Also where it is too small for a line of its own: its amount then says that it did something.
+      lift === null
         ? undefined
         : {
             mark: target === null ? "path" : forked ? "fork" : "next",
@@ -234,7 +262,7 @@ export function wayTexts(context: WayContext): WayTexts {
             figure: signed(extra),
             first: "label",
             about: interval === "day" ? words.riseToday : words.riseNow,
-            paint: usualPaint(extra < 0 ? "less" : "more", better, colors),
+            paint: usualPaint(gainOf(way, extra) < 0 ? "less" : "more", better, colors),
           },
   };
 }
@@ -257,18 +285,14 @@ export function wayRows(context: WayContext, index: number): ReadoutRow[] {
     masked: figure.masked,
     ...rest,
   });
-  if (index <= way.today) {
-    if (!apart(row)) return [];
-    const extra = row.value - row.without;
-    return [
-      said("rise", signed(extra), {
-        label: labels.passing ?? "",
-        mark: "swatch",
-        color: usualPaint(extra < 0 ? "less" : "more", better, colors).ink,
-        forced: "text",
-      }),
-    ];
-  }
+  const rise = (extra: number) =>
+    said("rise", signed(extra), {
+      label: labels.passing ?? "",
+      mark: "swatch",
+      color: usualPaint(gainOf(way, extra) < 0 ? "less" : "more", better, colors).ink,
+      forced: "text",
+    });
+  if (index <= way.today) return apart(row) ? [rise(row.value - row.without)] : [];
   const { ahead } = row;
   if (ahead === null) return [];
   const range = rangeOf(row);
@@ -301,6 +325,7 @@ export function wayRows(context: WayContext, index: number): ReadoutRow[] {
             ...step,
           }),
         ]),
+    ...(way.passes !== null && risenAt(row) ? [rise(row.risen - row.ahead)] : []),
   ];
 }
 

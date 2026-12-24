@@ -10,9 +10,15 @@ import { LocaleProvider } from "@/locale/locale";
 
 import {
   almost,
+  climbing,
   members,
+  mentioned,
+  newcomer,
+  onTop,
+  passing,
   past,
   pottery,
+  ratings,
   there,
   waste,
   type WayDay,
@@ -265,6 +271,67 @@ export const Masked: Story = {
       <Way of={pottery} passing={broadcast} lift={small} />
     </MaskProvider>
   ),
+};
+
+const left = { key: "ohne", ahead: "mitRest", label: "nach dem Fernsehbeitrag" } as const;
+
+/**
+ * The estimate is of the level without the rise, so it sets off from that level today, and the rise
+ * closes on it over the days it still has.
+ */
+export const RisePasses: Story = {
+  name: "The rise passes",
+  render: () => <Way of={passing} passing={left} lift={small} />,
+};
+
+/** The same where nobody says how the rise passes: it ends today, and nothing crashes tomorrow. */
+export const RiseEndsToday: Story = {
+  name: "The rise ends today",
+  render: () => <Way of={passing} passing={broadcast} />,
+};
+
+const listing = { key: "ohne", ahead: "mitRest", label: "nach der Erwähnung" } as const;
+const climb = { label: "mit dem nächsten Schritt", value: 1.6 };
+
+/** A place in a ranking: 1 stands on top, and what is missing is counted in places. */
+export const Ranks: Story = {
+  render: () => <Way of={climbing} reversed lift={climb} />,
+};
+
+/** Higher than it will stay: a climb has a plus, though the number gets smaller. */
+export const RanksRise: Story = {
+  name: "Ranks, a rise that passes",
+  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} />,
+};
+
+/** At the aim, and it stays there even at the poorer end of what is possible. */
+export const RanksReached: Story = {
+  name: "Ranks, reached",
+  render: () => <Way of={onTop} reversed />,
+};
+
+/** Too short a time to say where it goes: how far it is today. */
+export const RanksNotSaidYet: Story = {
+  name: "Ranks, not said yet",
+  render: () => <Way of={newcomer} reversed />,
+};
+
+export const RanksPhone: Story = {
+  name: "Ranks, phone",
+  parameters: { visual: { viewport: { width: 390, height: 720 } } },
+  render: () => <Way of={mentioned} reversed passing={listing} lift={climb} height={220} />,
+};
+
+/** Ratings from 1 to 5: no line of the axis goes past what there can be (`max`). */
+export const Limit: Story = {
+  render: () => <Way of={ratings} max={5} zero={false} lift={null} />,
+};
+
+/** Without the measure a step too small for a line of its own is named with its amount all the same. */
+export const TinyStep: Story = {
+  name: "Tiny step",
+  parameters: { visual: { viewport: { width: 1160, height: 560 } } },
+  render: () => <Way of={passing} passing={left} lift={{ ...small, value: 3 }} distance={false} />,
 };
 
 /** In English, with its own order of a unit and a date. */
