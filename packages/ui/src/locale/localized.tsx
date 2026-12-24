@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { neverAsZero, numberFormatter } from "@/lib/format";
 
 import { useLocale } from "./locale";
@@ -65,6 +67,44 @@ export function LocalizedSentence<
   if (typeof entry !== "function") return null;
   const said: unknown = Reflect.apply(entry, undefined, args);
   return typeof said === "string" ? said : null;
+}
+
+/** The sentences around one name. */
+type AroundOf<Namespace extends keyof Messages> = {
+  [Key in SentenceOf<Namespace>]: Messages[Namespace][Key] extends (name: string) => string
+    ? Key
+    : never;
+}[SentenceOf<Namespace>];
+
+/** Where the name goes: a character no text holds. */
+const PLACE = "\uE000";
+
+/**
+ * A sentence of the table around a name that is more than text (one with a hidden amount in it):
+ * the words stand as `LocalizedSentence` writes them, with the node where the name goes. Internal.
+ */
+export function LocalizedAround<Namespace extends keyof Messages>({
+  ns,
+  name,
+  children,
+}: {
+  ns: Namespace;
+  name: AroundOf<Namespace>;
+  children: ReactNode;
+}) {
+  const entries: Record<string, unknown> = useLocale().messages[ns];
+  const entry = entries[String(name)];
+  if (typeof entry !== "function") return null;
+  const said: unknown = Reflect.apply(entry, undefined, [PLACE]);
+  if (typeof said !== "string") return null;
+  const [before = "", ...after] = said.split(PLACE);
+  return (
+    <>
+      {before}
+      {after.length > 0 && children}
+      {after.join("")}
+    </>
+  );
 }
 
 export type LocalizedNumberProps = {

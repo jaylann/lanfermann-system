@@ -97,7 +97,8 @@ export type TimelineItemProps = Omit<ComponentProps<"li">, "children"> & {
   /**
    * What happened, as a sentence with the names in `<strong>`: „<strong>Anna Weber</strong> hat
    * das Angebot A-2026-0418 angenommen.“ Where the entry opens something, its name as a
-   * `Link variant="title"`.
+   * `Link variant="title"`. Several things on one day stand one under the other, each name in a block
+   * of its own (a `<div>` each, or an `<li>` each); on a touch screen each then opens by itself.
    *
    * Left out, nobody wrote anything down for it: it says „Nichts vermerkt“, with a question mark as
    * its symbol. That is for a rise or a fall that was found in the figures and not in the notes.
@@ -105,7 +106,8 @@ export type TimelineItemProps = Omit<ComponentProps<"li">, "children"> & {
   children?: ReactNode;
   /**
    * What came of it, right after its last word: a `TimelineResult` with its figure, a
-   * `TimelineVerdict` where there is none, or words of your own.
+   * `TimelineVerdict` where there is none, or words of your own. What is to stand below the name
+   * goes here too, after that: a short list, a second paragraph.
    */
   result?: ReactNode;
   /**
@@ -189,8 +191,8 @@ export function TimelineItem({
             />
           )}
         </span>
-        {/* The first line stands in the middle of the lead's height. */}
-        <p
+        {/* The first line stands in the middle of the lead's height. No <p>: it may hold blocks. */}
+        <div
           data-slot="timeline-text"
           className="py-[calc((var(--rail-line)-1lh)/2)] text-control text-pretty wrap-anywhere text-fg-body [&_strong]:font-medium [&_strong]:text-fg"
         >
@@ -199,20 +201,20 @@ export function TimelineItem({
             said
           ) : (
             <>
-              <span
+              <div
                 data-slot="timeline-title"
                 className="me-2 group-has-data-[slot=timeline-result]/entry:font-medium group-has-data-[slot=timeline-result]/entry:text-fg"
               >
                 {said}
-              </span>
+              </div>
               {/* A space, so that what is read aloud or copied is two words. */}{" "}
               {/* Smaller than the line, or it would push that apart by half a pixel. */}
-              <span data-slot="timeline-outcome" className="text-sm leading-4 text-fg-muted">
+              <div data-slot="timeline-outcome" className="text-sm leading-4 text-fg-muted">
                 {result}
-              </span>
+              </div>
             </>
           )}
-        </p>
+        </div>
         {drawn(time) && (
           <time
             data-slot="timeline-time"
