@@ -429,13 +429,33 @@ const stocks: WithinLimitsItem[] = [
   },
 ];
 
+/** One value just past a limit, with a unit of its own: what every kind of row says when narrow. */
+const kinds: WithinLimitsItem[] = [
+  ...delivery,
+  { name: "Lagerung", other: 6, value: 7.504, limits: { good: { to: 7.5 }, fair: { to: 12.5 } } },
+  {
+    name: "Umlagerung",
+    other: 40,
+    value: 130,
+    limits: { good: { to: 120 } },
+    format: (n) => `${n} Min.`,
+  },
+  {
+    name: "Rückläufer",
+    other: 0.05,
+    value: 0.02,
+    limits: { good: { from: 0.045 } },
+    format: { style: "percent", maximumFractionDigits: 1 },
+  },
+];
+
 /** As a test: nothing leaves its box and no two words meet, at every width a list is given. */
 export const Narrowing: Story = {
   parameters: { visual: { skip: true } },
   render: () => (
     <div className="flex flex-col gap-5">
-      {[260, 280, 320, 390, 520, 640, 700, 960].map((width) => (
-        <div key={width} style={{ width }} className="flex flex-col gap-5">
+      {[260, 280, 300, 320, 330, 345, 390, 520, 640, 700, 960].map((width) => (
+        <div key={width} style={{ width }} lang="de" className="flex flex-col gap-5">
           <WithinLimits
             aria-label={`Zustände bei ${width}`}
             data={hard}
@@ -460,6 +480,20 @@ export const Narrowing: Story = {
             sources={["Geplant", "Gezählt"]}
             format={euro}
           />
+          <WithinLimits
+            aria-label={`Lieferdienst bei ${width}`}
+            data={kinds}
+            sources={longSources}
+          />
+          {[hard, blood, kinds].map((data, index) => (
+            <WithinLimits
+              key={index}
+              aria-label={`Eng ${index} bei ${width}`}
+              data={data}
+              sources={["Geplant", "Gezählt"]}
+              variant="compact"
+            />
+          ))}
         </div>
       ))}
     </div>
@@ -479,10 +513,40 @@ export const Narrowing: Story = {
       return found;
     };
     const faults: string[] = [];
+    /** Whether a word is torn: it stands on two lines, though it has room on one. */
+    const torn = (box: Element) => {
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest(".sr-only, [aria-hidden]")) continue;
+        for (const { index, 0: word } of node.textContent!.matchAll(/[\p{L}\d]+/gu)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          if (range.getClientRects().length > 1) return word;
+        }
+      }
+      return null;
+    };
     for (const list of canvasElement.querySelectorAll('[data-slot="within-limits"]')) {
       const name = list.querySelector("ul")!.ariaLabel;
       const box = list.getBoundingClientRect();
       if (list.scrollWidth > list.clientWidth) faults.push(`${name}: scrolls sideways`);
+      for (const box of list.querySelectorAll('[data-slot="within-limits-name"]')) {
+        // „Durchschnittliche“ alone is wider than the least a name is given.
+        const word = name?.startsWith("Lieferdienst") ? torn(box) : null;
+        if (word) faults.push(`${name}: „${word}“ is torn`);
+      }
+      for (const tick of list.querySelectorAll('[data-slot="within-limits-tick"]')) {
+        const said = text(tick.nextElementSibling!);
+        if (said.length === 0) continue;
+        const line = tick.getBoundingClientRect().left;
+        const from = Math.min(...said.map(({ rect }) => rect.left));
+        const to = Math.max(...said.map(({ rect }) => rect.right));
+        // They begin at their tick, end at it or stand centred; a px is what a guess may be off by.
+        if (from < line - 1.5 && to > line + 1.5 && Math.abs((from + to) / 2 - line) > 1.5) {
+          faults.push(`${name}: „${said.map(({ words }) => words).join("")}“ lies across its tick`);
+        }
+      }
       for (const row of list.querySelectorAll("li")) {
         const words = text(row);
         for (const [index, one] of words.entries()) {

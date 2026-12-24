@@ -1,3 +1,4 @@
+import { textWidth } from "@/internal/text-width";
 import type { Messages } from "@/locale/messages";
 
 import type { Writes } from "./amounts";
@@ -34,6 +35,15 @@ export function widthOf(text: string): number {
   return width;
 }
 
+/** What a letter takes more, on average, in a browser that sets letters on whole px. */
+const ROUNDED = 0.12;
+
+/**
+ * The same by the kit's one table, which is a few px truer for most words: for what would change
+ * from one px of the plot to the next. The rest keeps the words it was looked at with.
+ */
+const trueWidthOf = (text: string): number => textWidth(text, 12) + text.length * ROUNDED;
+
 /**
  * The first form that has room for all it says (`[its words, their room]`), else the narrowest: said
  * short, an amount that isn't round is longer than its digits („12,345678 Mio.“).
@@ -41,10 +51,11 @@ export function widthOf(text: string): number {
 function firstWithRoom<Form>(
   forms: readonly Form[],
   said: (form: Form) => readonly (readonly [words: string, room: number])[],
+  width: (words: string) => number = widthOf,
 ): Form {
-  const widthIn = (form: Form) => said(form).reduce((sum, [words]) => sum + widthOf(words), 0);
+  const widthIn = (form: Form) => said(form).reduce((sum, [words]) => sum + width(words), 0);
   return (
-    forms.find((form) => said(form).every(([words, room]) => widthOf(words) <= room)) ??
+    forms.find((form) => said(form).every(([words, room]) => width(words) <= room)) ??
     forms.reduce((best, form) => (widthIn(form) < widthIn(best) ? form : best))
   );
 }
@@ -77,7 +88,7 @@ const NARROWEST = 280;
  * The widths of a narrow plot, in px, from each of which on its words may be longer. Up to the next
  * one a row says what has room at this one, so no word begins before the tick it belongs to.
  */
-export const STEPS = [260, 280, 300, PHONE, 336, 354, 372] as const;
+export const STEPS = [260, 280, 300, PHONE, 330, 342, 354, 372] as const;
 
 export type Caption = {
   /** The line it stands at, as a share of the plot. */
@@ -214,10 +225,14 @@ export function narrowPhrases(
       form(say.bare, ""),
       form(say.short, ""),
     ];
-    const said = firstWithRoom(forms, ({ good, poor }) => [
-      [good, (goodTo - goodFrom) * Math.min(width, PHONE)],
-      ...(hasFair ? [[poor, poorRoom + SLACK] as const] : []),
-    ]);
+    const said = firstWithRoom(
+      forms,
+      ({ good, poor }) => [
+        [good, (goodTo - goodFrom) * Math.min(width, PHONE)],
+        ...(hasFair ? [[poor, poorRoom + SLACK] as const] : []),
+      ],
+      trueWidthOf,
+    );
     return {
       good: { words: said.good, share: goodTo, align: "end" },
       poor: fairEnd === undefined ? null : said.poor,

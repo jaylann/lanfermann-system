@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { textWidth } from "@/internal/text-width";
+
 import { captionsOf, limitsSentence, narrowPhrases, type Say, STEPS, widthOf } from "./captions";
 import {
   CLEAR,
@@ -349,7 +351,7 @@ describe("the words of the limits", () => {
 
   it("lose their unit, then their verdict, before they begin left of their tick", () => {
     const at = (width: number, limits: Limits, unit: string) => said(limits, unit, [limits], width);
-    expect(at(336, upTo(8, 16), " Std.")).toEqual([
+    expect(at(330, upTo(8, 16), " Std.")).toEqual([
       "gut bis 8 Std.",
       "schlecht über 16 Std.",
       undefined,
@@ -379,8 +381,8 @@ describe("the words of the limits", () => {
         good < fair ? upTo(good, fair) : { good: { from: good }, fair: { from: fair } };
       for (const unit of units) {
         const { good: where, poor } = narrowPhrases(limits, columns, say(unit), width);
-        expect(widthOf(where.words)).toBeLessThanOrEqual(columns.goodTo * width + 1);
-        expect(widthOf(poor!)).toBeLessThanOrEqual((1 - columns.fairTo) * width + 1);
+        expect(textWidth(where.words, 12)).toBeLessThanOrEqual(columns.goodTo * width);
+        expect(textWidth(poor!, 12)).toBeLessThanOrEqual((1 - columns.fairTo) * width);
       }
     }
   });

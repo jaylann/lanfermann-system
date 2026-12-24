@@ -625,6 +625,7 @@ function Captions({ limits, columns, say, isMasked }: LimitWordsProps) {
 /** Where fair turns to poor: a tick at its words, under the marks and never across their line. */
 const Tick = ({ share, className }: { share: number; className: string }) => (
   <span
+    data-slot="within-limits-tick"
     className={cn("absolute border-l border-line forced-colors:border-[GrayText]", className)}
     style={{ left: percent(share) }}
   />
@@ -661,7 +662,8 @@ const FROM: Record<(typeof STEPS)[number], string> = {
   280: "hidden @[17.5rem]:block",
   300: "hidden @[18.75rem]:block",
   318: "hidden @[19.875rem]:block",
-  336: "hidden @[21rem]:block",
+  330: "hidden @[20.625rem]:block",
+  342: "hidden @[21.375rem]:block",
   354: "hidden @[22.125rem]:block",
   372: "hidden @[23.25rem]:block",
 };
@@ -670,7 +672,8 @@ const UP_TO: Record<(typeof STEPS)[number], string> = {
   280: "@[17.5rem]:hidden",
   300: "@[18.75rem]:hidden",
   318: "@[19.875rem]:hidden",
-  336: "@[21rem]:hidden",
+  330: "@[20.625rem]:hidden",
+  342: "@[21.375rem]:hidden",
   354: "@[22.125rem]:hidden",
   372: "@[23.25rem]:hidden",
 };
